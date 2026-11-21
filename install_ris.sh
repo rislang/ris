@@ -91,8 +91,13 @@ mv "$home.new" "$home"
 ln -sf "$home/bin/ris" "$prefix/bin/ris"
 
 say "installed $prefix/bin/ris ($("$prefix/bin/ris" version | head -n 1))"
-command -v cc >/dev/null 2>&1 ||
-  say "note: no C compiler on PATH; ris links through cc: install gcc or clang"
+if ! command -v cc >/dev/null 2>&1; then
+  case "$(uname -s)" in
+    Darwin) hint="xcode-select --install" ;;
+    *) hint="sudo apt install build-essential (or your system's gcc)" ;;
+  esac
+  say "note: ris links programs with the system linker (cc): $hint"
+fi
 case ":$PATH:" in
   *":$prefix/bin:"*) ;;
   *) say "note: add $prefix/bin to PATH:" \

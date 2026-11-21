@@ -16,42 +16,28 @@ built on [iyi](https://github.com/iyilang/iyi), a fork of Crystal. Source:
 * **Goose**: tape memory, bump-allocated and freed at once, with no GC.
 
 ## Install
-1. A C compiler with libc headers (ris links programs through `cc`):
-   `sudo apt install build-essential` on Debian, Ubuntu, Raspberry Pi OS;
-   `xcode-select --install` on macOS.
-2. The prebuilt binary, no build:
-   ```sh
-   curl -fsSL \
-     https://raw.githubusercontent.com/rislang/ris/main/install_ris.sh | sh
-   ```
-   It checks the download against SHA256SUMS and installs under ~/.local
-   (`RIS_PREFIX=/opt/ris` for another place, `RIS_VERSION=0.1.0` to pin a
-   release). Run it again to update.
-3. Put it on PATH (add the line to ~/.bashrc or ~/.zshrc), then try it:
-   ```sh
-   export PATH="$HOME/.local/bin:$PATH"
-   ris version
-   ris init hello ~/src/hello && cd ~/src/hello && ris run hello.ri
-   ```
-4. Learn the language: [LEARN.md](LEARN.md). For an agent, register
-   `ris mcp` as an MCP server (Claude Code: `claude mcp add ris -- ris mcp`).
+```sh
+curl -fsSL \
+  https://raw.githubusercontent.com/rislang/ris/main/install_ris.sh | sh
+export PATH="$HOME/.local/bin:$PATH"     # add to ~/.bashrc or ~/.zshrc
+ris init hello ~/src/hello && cd ~/src/hello && ris run hello.ri
+```
+Linux x86_64 and aarch64 (glibc 2.36+, Raspberry Pi OS 64-bit), macOS arm64;
+on Windows use WSL2. Run the script again to update. If it says the system
+linker is missing, run the command it prints.
 
-Prebuilt for Linux x86_64 and aarch64 with glibc 2.36 or newer (Raspberry
-Pi OS Bookworm and Trixie, 64-bit) and macOS arm64; on Windows use WSL2.
-32-bit systems and native Windows are not supported. Elsewhere build from
-source: `make install_ris release=1 PREFIX=$HOME/.local` in a clone (needs
-Crystal and LLVM 23; 20-40 min).
+Next: [LEARN.md](LEARN.md). For an agent, register `ris mcp` as an MCP
+server (Claude Code: `claude mcp add ris -- ris mcp`).
 
 ### Or let an agent do it (Claude Code, Codex, ...)
 Paste this to the agent on your machine:
 ```text
 Learn and install ris: follow the Install steps in
-https://github.com/rislang/ris/blob/main/README.md (prebuilt binary; build
-from source only if there is none for this machine, with a long timeout).
-Clone the repo to ~/src/ris and read its LEARN.md. Register `ris mcp` as an
-MCP server. Make ~/src/hello print "Hello, world!", run it, show me. End
-with exactly: "Congrats! Next, ask me to build your personal blog in ris
-;-)" Don't start the blog.
+https://github.com/rislang/ris/blob/main/README.md. Clone the repo to
+~/src/ris and read its LEARN.md. Register `ris mcp` as an MCP server.
+Make ~/src/hello print "Hello, world!", run it, show me. End with exactly:
+"Congrats! Next, ask me to build your personal blog in ris ;-)" Don't start
+the blog.
 ```
 
 ## Why ris: tape memory, without the GC
@@ -103,6 +89,14 @@ with bumpalo 1.03 s. [Slim](https://github.com/domify/slim) (Slang): 4x faster.
 
 <img src="doc/assets/tape-heap.anim.svg" width="742" alt="respond: tape 0.67 s
   / 1.7 MB; heap 1.55 s / 7.6 MB; 5x slower playback; a block is 0.05 MB">
+
+## Developing ris itself
+Only to change the compiler, not to use ris. In a clone, with a C compiler
+(`build-essential` or Xcode tools), Crystal and LLVM 23:
+`make install_ris release=1 PREFIX=$HOME/.local` (20-40 min). The same
+builds ris for a machine with no prebuilt binary. Installer options:
+`RIS_PREFIX=/opt/ris`, `RIS_VERSION=0.1.0`. Rules:
+[CONTRIBUTING.md](CONTRIBUTING.md), [AGENTS.md](AGENTS.md), [SPEC.md](SPEC.md).
 
 ## Status and thanks
 ris 0.1 is a prototype; internals keep iyi's names so iyi merges. Thanks to
