@@ -92,9 +92,12 @@ case "$(uname -s)" in
     fi
     ;;
   *)
+    # glibc's aarch64 crt1.o calls abort after __libc_start_main returns.
+    crt_extra=''
+    if [ "$(uname -m)" = aarch64 ]; then crt_extra='|abort'; fi
     added="$(nm -u exercise |
       sed -e 's/^ *[wU] *//' -e 's/@.*$//' |
-      grep -v -E '^(_ITM_deregisterTMCloneTable|_ITM_registerTMCloneTable|__cxa_finalize|__gmon_start__|__libc_start_main|_PROCEDURE_LINKAGE_TABLE_|mmap|mprotect)$' |
+      grep -v -E '^(_ITM_deregisterTMCloneTable|_ITM_registerTMCloneTable|__cxa_finalize|__gmon_start__|__libc_start_main|_PROCEDURE_LINKAGE_TABLE_|mmap|mprotect'"$crt_extra"')$' |
       grep -cv '^\s*$')"
     if [ "$added" -ne 0 ]; then
       echo "the runtime put $added undefined symbols back on the link line:"
