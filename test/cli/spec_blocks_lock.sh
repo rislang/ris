@@ -167,7 +167,7 @@ cd ..
 # spec.lock (now .spec.lock) fails.
 mkdir h && cd h
 printf '# Demo\n\n## 1. A\n\n* 1.1 One.\n' > SPEC.md
-printf 'module h\n\npub def one : Int32\n  1\nend\n\nspec 1.1\n  one == 1\nend\n' > h.ri
+printf 'module h\n\npub def one : Int32\n  1\nend\n\nspec 1.1\n  one() == 1\nend\n' > h.ri
 "$RIS" spec ack 1.1 > /dev/null 2>&1
 printf '# Changelog\n\n## 0.2.0 (unreleased)\n\n### 2026-01-01 · %s\n\nWhy.\n' \
   "$(version 1.1)" > CHANGELOG.md
