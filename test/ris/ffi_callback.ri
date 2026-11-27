@@ -8,9 +8,12 @@ module test/ris/ffi_callback
 lib LibCb
   fun qsort(base : UInt8*, count : UInt64, width : UInt64,
             compare : Void*, Void* -> Int32) : Void
+  # macOS has no C11 threads; check.sh runs "thread" on Linux only.
+  {% unless flag?(:darwin) %}
   fun thrd_create(thread : UInt64*, start : Void* -> Int32,
                   arg : Void*) : Int32
   fun thrd_join(thread : UInt64, result : Int32*) : Int32
+  {% end %}
 end
 
 mode = Program.args[0]? || "sort"
@@ -34,6 +37,7 @@ when "after"
   })
   raise "after #{numbers}"
 when "thread"
+  {% unless flag?(:darwin) %}
   thread = 0_u64
   LibCb.thrd_create(pointerof(thread), ->(arg : Void*) {
     tape do
@@ -44,4 +48,5 @@ when "thread"
   }, nil)
   LibCb.thrd_join(thread, nil)
   puts "joined"
+  {% end %}
 end

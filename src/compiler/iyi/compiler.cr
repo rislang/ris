@@ -3050,10 +3050,27 @@ module Iyi
       units
     end
 
+    # ris: another build's cleanup may delete an old cache directory between
+    # its check and this build taking the lock ("compiler.lock: No such file
+    # or directory"). Make the directory again, lock, and keep the lock only
+    # if the file locked is still the one at the path; else try once more.
     private def with_file_lock(output_dir, &)
-      File.open(File.join(output_dir, "compiler.lock"), "w") do |file|
-        file.flock_exclusive do
-          yield
+      lock = File.join(output_dir, "compiler.lock")
+      loop do
+        Dir.mkdir_p(output_dir)
+        file = begin
+          File.open(lock, "w")
+        rescue File::NotFoundError
+          next
+        end
+        begin
+          file.flock_exclusive
+          held = file.info
+          now = File.info?(lock)
+          next unless now && now.same_file?(held)
+          return yield
+        ensure
+          file.close
         end
       end
     end

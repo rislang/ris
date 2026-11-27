@@ -1395,6 +1395,8 @@ for spec in 'sort|123' \
     'after|ris: panic: after 123' \
     'thread|attached on a C thread'; do
   mode=${spec%%|*} want=${spec#*|}
+  # macOS has no C11 thrd_create to make a C thread with.
+  [ "$mode" = thread ] && [ "$(uname -s)" = Darwin ] && continue
   out=$("$RIS" run test/ris/ffi_callback.ri -- "$mode" 2>&1)
   if grep -qxF -- "$want" <<<"$out"; then echo "runs     ffi_callback $mode"
   else echo "FAILED   ffi_callback $mode: $out"; status=1; fi
