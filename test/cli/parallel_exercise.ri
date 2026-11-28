@@ -379,16 +379,23 @@
       # finds most of them still waiting in the pool rather than spawned
       # after it, into a group already cancelled: those start cancelled,
       # and the group does not wait a second per worker.
+      # The tasks spin rather than sleep: a sleep yields its worker, which
+      # then starts the next task, and none was left waiting in the pool.
+      # The failing task is local, so it needs no worker the spinners hold.
       started = __iyi_monotonic_ns
       waited = Tally.new
       group do |g|
-        g.spawn_parallel do
+        g.spawn do
           RisBoard.take(Ping)
           Boom.new
         end
         (IyiWorkers.count * 8).times do
           g.spawn_parallel do
-            waited.add(1_i64) unless sleep(1000).is_a?(Cancelled)
+            until_ns = __iyi_monotonic_ns + 1_000_000_000_i64
+            until IyiScheduler.current.cancelled || __iyi_monotonic_ns >= until_ns
+              IyiThread.spin_pause
+            end
+            waited.add(1_i64) unless IyiScheduler.current.cancelled
             0
           end
         end
