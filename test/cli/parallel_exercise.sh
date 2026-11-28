@@ -145,10 +145,13 @@ case "$(uname -s)" in
     ;;
   *)
     [ -n "$NM" ] || { echo "no nm here, so the symbol floor is not measured"; exit 1; }
+    # glibc's aarch64 crt1.o calls abort after __libc_start_main returns.
+    crt_extra=''
+    if [ "$(uname -m)" = aarch64 ]; then crt_extra='|abort'; fi
     for bin in exercise-plain exercise-release; do
       added="$("$NM" -u "$bin" |
         sed -e 's/^ *[wU] *//' -e 's/@.*$//' |
-        grep -v -E '^(_ITM_deregisterTMCloneTable|_ITM_registerTMCloneTable|__cxa_finalize|__gmon_start__|__libc_start_main|_PROCEDURE_LINKAGE_TABLE_|environ|__environ)$' |
+        grep -v -E '^(_ITM_deregisterTMCloneTable|_ITM_registerTMCloneTable|__cxa_finalize|__gmon_start__|__libc_start_main|_PROCEDURE_LINKAGE_TABLE_|environ|__environ'"$crt_extra"')$' |
         grep -v -E '^(pthread_create|pthread_join|pthread_attr_init|pthread_attr_setstack|pthread_attr_destroy)$' |
         grep -cv '^\s*$')"
       if [ "$added" -ne 0 ]; then

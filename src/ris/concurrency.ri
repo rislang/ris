@@ -1117,30 +1117,37 @@ end
 # stops anything: a collection takes no scheduler lock, so a thread
 # stopped holding this one stops nothing. The order, where both are taken,
 # is this one first.
+#
+# A ticket lock: taken in the order it was asked for. A test-and-set lock
+# starved on aarch64, where `yield` is no pause: six senders retrying a
+# full board's post took it back the instant they let it go, and the one
+# taker that could empty the board never got it (a livelock, every thread
+# in `lock`). A ticket holds a turn however fast the others come back.
 class IyiSchedLock
-  @@word : UInt64 = 0_u64
+  # The next ticket to hand out, and the ticket now served.
+  @@next : UInt64 = 0_u64
+  @@serving : UInt64 = 0_u64
   # The state of the thread holding it, so a panic raised inside a
   # critical section lets it go on its way out rather than spinning on it
   # forever in its own cleanup (`release_held`).
   @@holder : UInt64 = 0_u64
 
-  def self.word : Pointer(Atomic(UInt64))
-    Pointer(Atomic(UInt64)).new(pointerof(@@word).address)
+  def self.next_word : Pointer(Atomic(UInt64))
+    Pointer(Atomic(UInt64)).new(pointerof(@@next).address)
   end
 
-  # Read before the exchange, as the runtime lock is, so a spinner does
-  # not take the line for writing on every turn; past 128 turns it gives
-  # its core away, since a holder preempted with the lock is what it waits
-  # for then.
+  def self.serving_word : Pointer(Atomic(UInt64))
+    Pointer(Atomic(UInt64)).new(pointerof(@@serving).address)
+  end
+
+  # Past 128 turns a waiter gives its core away, since a holder (or the
+  # next ticket's owner) preempted is what it waits for then.
   def self.lock : Nil
     return unless IyiScheduler.shared?
-    word = self.word
+    ticket = next_word.value.add(1_u64)
+    serving = serving_word
     spins = 0
-    while true
-      if word.value.get == 0_u64 && word.value.compare_and_set(0_u64, 1_u64)[1]
-        @@holder = IyiScheduler.state_id
-        return
-      end
+    until serving.value.get == ticket
       spins = spins &+ 1
       {% if !flag?(:gc_boehm) %}
         IyiThread.yield_cpu if spins & 127 == 0
@@ -1151,19 +1158,21 @@ class IyiSchedLock
         asm("yield" :::: "volatile")
       {% end %}
     end
+    @@holder = IyiScheduler.state_id
   end
 
   def self.unlock : Nil
     return unless IyiScheduler.shared?
     @@holder = 0_u64
-    word.value.set(0_u64)
+    serving_word.value.add(1_u64)
   end
 
   # Whether this thread holds it.
   def self.held_here? : Bool
     return false unless IyiScheduler.shared?
     id = IyiScheduler.state_id
-    id != 0_u64 && word.value.get == 1_u64 && @@holder == id
+    id != 0_u64 && serving_word.value.get != next_word.value.get &&
+      @@holder == id
   end
 
   # Let go, when this thread holds it: a panic on its way to the task's
