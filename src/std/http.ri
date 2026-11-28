@@ -675,7 +675,10 @@ struct Conn
         keep_failure(first)
         return nil
       end
-      unless first && quiet?(true)
+      # This connection's peer may have closed in those 100 ms: the end
+      # makes the socket readable, yet it is no request, and closing the
+      # new one, its bytes unread, would reset it (macOS, 2 runs in 36).
+      unless first && (quiet?(true) || quiet?(false) && IyiSocket.peer_closed?(socket.fd))
         fresh.close
         next
       end

@@ -9,6 +9,7 @@ import socket
 import ssl
 import subprocess
 import tempfile
+import threading
 import time
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -16,6 +17,22 @@ RIS = os.environ.get("RIS", str(ROOT / "bin/ris"))
 # macOS serves one connection at a time and refuses more tasks (SPEC 5).
 DARWIN = platform.system() == "Darwin"
 COUNT = 1 if DARWIN else 3
+
+
+def expect_line(process, want, seconds=20):
+    """Read one stdout line; past the deadline kill and show stderr."""
+    box = []
+    reader = threading.Thread(
+        target=lambda: box.append(process.stdout.readline()), daemon=True)
+    reader.start()
+    reader.join(seconds)
+    if reader.is_alive():
+        process.kill()
+        _, errors = process.communicate()
+        raise AssertionError(f"no {want!r} from the server within "
+                             f"{seconds}s; stderr:\n{errors}")
+    got = box[0].strip()
+    assert got == want, (got, want)
 
 
 def unused_port():
@@ -55,7 +72,7 @@ def exercise(binary):
                                stderr=subprocess.PIPE, text=True, env=env)
     peers = []
     try:
-        assert process.stdout.readline().strip() == "READY"
+        expect_line(process, "READY")
 
         def exchange(_):
             with socket.create_connection(("127.0.0.1", port), 8) as peer:
@@ -116,7 +133,7 @@ def exercise(binary):
                 peer.sendall(b"GET / HTTP/1.1\r\n")
             peers.append(peer)
         process.send_signal(signal.SIGTERM)
-        assert process.stdout.readline().strip() == "STOPPED"
+        expect_line(process, "STOPPED")
         for peer in peers:
             peer.settimeout(0.2)
             try:
@@ -132,7 +149,9 @@ def exercise(binary):
             listener.listen()
         print("PASS: cancel closes clients and listeners; zero heap")
     except BaseException:
-        if process.poll() is not None:
+        if process.poll() is None:
+            process.kill()
+        if not process.stderr.closed:
             print(process.stderr.read(), flush=True)
         raise
     finally:
@@ -186,7 +205,7 @@ def exercise_tls(binary, cert, key):
                                stderr=subprocess.PIPE, text=True)
     peers = []
     try:
-        assert process.stdout.readline().strip() == "READY"
+        expect_line(process, "READY")
         context = ssl.create_default_context(cafile=str(cert))
         context.set_alpn_protocols(["http/1.1"])
         for _ in range(6):
@@ -217,7 +236,7 @@ def exercise_tls(binary, cert, key):
         for _ in range(6):
             peers.append(socket.create_connection(("127.0.0.1", port), 8))
         process.send_signal(signal.SIGTERM)
-        assert process.stdout.readline().strip() == "STOPPED"
+        expect_line(process, "STOPPED")
         for peer in peers:
             peer.settimeout(0.2)
             try:
@@ -228,7 +247,9 @@ def exercise_tls(binary, cert, key):
         assert process.returncode == 0, (tail, errors)
         print("PASS: cancel closes pending TLS handshakes and listeners")
     except BaseException:
-        if process.poll() is not None:
+        if process.poll() is None:
+            process.kill()
+        if not process.stderr.closed:
             print(process.stderr.read(), flush=True)
         raise
     finally:

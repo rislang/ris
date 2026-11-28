@@ -1638,6 +1638,14 @@ pub struct IyiSocket
     __sys_poll(fd, 1, 0) > 0
   end
 
+  # Whether *fd*'s peer has closed and nothing is left to read: a peek
+  # of one byte finds the end. A nonblocking socket never waits here.
+  @[NoSpec("SPEC 5.6 idle yield; proven by test/cli/std_http_idle_yield.ri")]
+  def self.peer_closed?(fd : Int32) : ::Bool
+    byte = 0_u8
+    __sys_peek(fd, pointerof(byte), 1_u64) == 0_i64
+  end
+
   # Which of *a* and *b*, both interests of *poll* (`watch`), is readable
   # first, waiting at most *ms* milliseconds (-1: no bound): *a* when both
   # are, 0 when the time ran out.
@@ -2403,6 +2411,11 @@ pub struct IyiSocket
       LibC.recv(fd, buf.as(Void*), len, 0)
     end
 
+    # recv with MSG_PEEK (2): the bytes stay queued.
+    def self.__sys_peek(fd : Int32, buf : Pointer(UInt8), len : UInt64) : Int64
+      LibC.recv(fd, buf.as(Void*), len, 2)
+    end
+
     def self.__sys_getsockname(fd : Int32, addr : Pointer(UInt8), addrlen : Pointer(UInt32)) : Int32
       LibC.getsockname(fd, addr.as(Void*), addrlen)
     end
@@ -2683,6 +2696,11 @@ pub struct IyiSocket
 
     def self.__sys_recv(fd : Int32, buf : Pointer(UInt8), len : UInt64) : Int64
       __sys6(SYS_RECVFROM, fd.to_i64, buf.address.to_i64, len.to_i64, 0_i64, 0_i64, 0_i64)
+    end
+
+    # recvfrom with MSG_PEEK (2): the bytes stay queued.
+    def self.__sys_peek(fd : Int32, buf : Pointer(UInt8), len : UInt64) : Int64
+      __sys6(SYS_RECVFROM, fd.to_i64, buf.address.to_i64, len.to_i64, 2_i64, 0_i64, 0_i64)
     end
 
     def self.__sys_getsockname(fd : Int32, addr : Pointer(UInt8), addrlen : Pointer(UInt32)) : Int32
@@ -3251,6 +3269,13 @@ pub struct IyiSocket
       __sys_error
     end
 
+    # recv with MSG_PEEK (2): the bytes stay queued.
+    def self.__sys_peek(fd : Int32, buf : Pointer(UInt8), len : UInt64) : Int64
+      n = LibWs2_32.recv(__sys_handle(fd), buf.as(Void*), len.to_i32, 2)
+      return n.to_i64 if n >= 0
+      __sys_error
+    end
+
     def self.__sys_getsockname(fd : Int32, addr : Pointer(UInt8), addrlen : Pointer(UInt32)) : Int32
       LibWs2_32.getsockname(__sys_handle(fd), addr.as(Void*), addrlen.as(Pointer(Int32)))
     end
@@ -3632,6 +3657,10 @@ pub struct IyiSocket
     end
 
     def self.__sys_recv(fd : Int32, buf : Pointer(UInt8), len : UInt64) : Int64
+      -1_i64
+    end
+
+    def self.__sys_peek(fd : Int32, buf : Pointer(UInt8), len : UInt64) : Int64
       -1_i64
     end
 

@@ -19,6 +19,8 @@
 # 5. Upgraded: A holds an upgrade; B asks. B is answered once A ends it.
 # 6. Connect only: B connects and sends nothing for 1 s. A's next
 #    request is answered on A's connection.
+# 8. A ends: B connects, A closes, then B asks within the first-byte
+#    wait. B is answered: A's end is no request to keep serving.
 # 7. Stop: the server is stopped while it waits on A and its listener;
 #    `serve` returns and A reads the end.
 #
@@ -439,6 +441,19 @@ group do |g|
   a.write(GET)
   check("6 connect only: A's second", answered(a, 2000), "HTTP/1.1 200 OK", failures)
   a.close
+  b.close
+
+  # 8, A ends while B's first byte is awaited: its end makes A readable,
+  # yet B, which then asks, is served, not reset.
+  a = dial(clear)
+  a.write(GET)
+  check("8 A ends: A's first", answered(a, 2000), "HTTP/1.1 200 OK", failures)
+  b = dial(clear)
+  sleep(30)
+  a.close
+  sleep(10)
+  b.write(GET)
+  check("8 A ends: B", answered(b, 2000), "HTTP/1.1 200 OK", failures)
   b.close
 
   RisYieldServer.stop(RisClearHandler)
