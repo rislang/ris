@@ -290,15 +290,21 @@ prove_fails "base printing broken" bad_base tape.ri \
 
 # 7. The rounding a column of numbers reads, in the file it lives in: the
 #    conversion's floor truncating, with the instruction out of the way.
-prove_fails "floor rounds the wrong way" bad_floor float.ri \
-  "number: floor goes down" \
-  's/^      rounds == 1$/      false/; s/^      LibIyiRounding.copysign(truncated > self ? truncated - 1.0 : truncated, self)$/      LibIyiRounding.copysign(truncated, self)/'
+# x86_64 only: aarch64 rounds by frintm, not this roundsd path.
+if [ "$(uname -m)" = x86_64 ]; then
+  prove_fails "floor rounds the wrong way" bad_floor float.ri \
+    "number: floor goes down" \
+    's/^      rounds == 1$/      false/; s/^      LibIyiRounding.copysign(truncated > self ? truncated - 1.0 : truncated, self)$/      LibIyiRounding.copysign(truncated, self)/'
+fi
 
 # 7b. The conversion's answer without the argument's sign: `(-0.3).ceil`
 #     is `0.0` again, where the instruction answers `-0.0`.
-prove_fails "a zero without its sign" unsigned_zero float.ri \
-  "number: floor and ceil as the other library answers them" \
-  's/^      rounds == 1$/      false/; s/^      LibIyiRounding.copysign(truncated < self ? truncated + 1.0 : truncated, self)$/      truncated < self ? truncated + 1.0 : truncated/'
+# x86_64 only: aarch64 rounds by frintm, not this roundsd path.
+if [ "$(uname -m)" = x86_64 ]; then
+  prove_fails "a zero without its sign" unsigned_zero float.ri \
+    "number: floor and ceil as the other library answers them" \
+    's/^      rounds == 1$/      false/; s/^      LibIyiRounding.copysign(truncated < self ? truncated + 1.0 : truncated, self)$/      truncated < self ? truncated + 1.0 : truncated/'
+fi
 
 # 7d. abs by a comparison again, which leaves `-0.0` as it is.
 prove_fails "abs keeps a zero's sign" abs_sign float.ri \
@@ -307,9 +313,12 @@ prove_fails "abs keeps a zero's sign" abs_sign float.ri \
 
 # 7c. The instruction told to truncate: `roundsd`'s mode 11 rather than
 #     9, which is what floor asks. Read on a processor that has it.
-prove_fails "the instruction truncates" roundsd_mode float.ri \
-  "number: floor goes down" \
-  's/roundsd \$\$9,/roundsd $$11,/'
+# x86_64 only: aarch64 rounds by frintm, not this roundsd path.
+if [ "$(uname -m)" = x86_64 ]; then
+  prove_fails "the instruction truncates" roundsd_mode float.ri \
+    "number: floor goes down" \
+    's/roundsd \$\$9,/roundsd $$11,/'
+fi
 
 # 8. And the rounding that has to be symmetric about zero.
 prove_fails "round is not symmetric" bad_round float.ri \

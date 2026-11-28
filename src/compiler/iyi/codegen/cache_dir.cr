@@ -215,7 +215,30 @@ module Iyi
         .sort_by! { |dir| File.info?(dir).try(&.modification_time) || Time.unix(0) }
         .reverse!
         .skip(10)
-        .each { |name| FileUtils.rm_rf(name) unless directory_in_use?(name) }
+        .each { |name| remove_unless_in_use(name) }
+    end
+
+    # ris: the check and the delete under one lock. Checked first and
+    # deleted after, a build could lock the directory in between and lose
+    # its files. This holds compiler.lock exclusive while deleting; a build
+    # that waited on it finds the lock file gone and makes the directory
+    # again (`Compiler#with_file_lock`).
+    private def remove_unless_in_use(dir : String) : Nil
+      lock = File.join(dir, "compiler.lock")
+      file = File.open(lock, "a")
+      begin
+        begin
+          file.flock_exclusive(blocking: false)
+        rescue IO::Error
+          return
+        end
+        return if lock_in_use?(File.join(dir, MACRO_LOCK))
+        FileUtils.rm_rf(dir)
+      ensure
+        file.close
+      end
+    rescue File::Error
+      # Unreadable, or already gone: leave it.
     end
 
     # iyi: whether a compiler is working in this directory right now.

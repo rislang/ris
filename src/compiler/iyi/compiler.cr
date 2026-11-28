@@ -3014,13 +3014,17 @@ module Iyi
 
       output_dir = CacheDir.instance.directory_for(sources)
 
-      bc_flags_changed = bc_flags_changed? output_dir
       target_triple = target_machine.triple
 
-      units = llvm_modules.map do |type_name, info|
-        llvm_mod = info.mod
-        llvm_mod.target = target_triple
-        CompilationUnit.new(self, program, type_name, llvm_mod, output_dir, bc_flags_changed)
+      # ris: bc_flags is written under compiler.lock, which another build's
+      # cleanup honours: written before it, the directory could be deleted
+      # in between ("bc_flags.o0: No such file or directory").
+      make_units = ->(changed : Bool) do
+        llvm_modules.map do |type_name, info|
+          llvm_mod = info.mod
+          llvm_mod.target = target_triple
+          CompilationUnit.new(self, program, type_name, llvm_mod, output_dir, changed)
+        end
       end
 
       {% if LibLLVM::IS_LT_170 %}
@@ -3030,10 +3034,12 @@ module Iyi
       {% end %}
 
       if @cross_compile
+        units = make_units.call(bc_flags_changed?(output_dir))
         cross_compile program, units, output_filename
       else
         units = with_file_lock(output_dir) do
-          codegen program, units, output_filename, output_dir
+          codegen program, make_units.call(bc_flags_changed?(output_dir)),
+            output_filename, output_dir
         end
 
         {% if flag?(:darwin) %}
