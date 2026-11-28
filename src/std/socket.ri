@@ -2412,6 +2412,7 @@ pub struct IyiSocket
     end
 
     # recv with MSG_PEEK (2): the bytes stay queued.
+    @[NoSpec("SPEC 5.6 idle yield; proven by test/cli/std_http_idle_yield.ri")]
     def self.__sys_peek(fd : Int32, buf : Pointer(UInt8), len : UInt64) : Int64
       LibC.recv(fd, buf.as(Void*), len, 2)
     end
@@ -2699,6 +2700,7 @@ pub struct IyiSocket
     end
 
     # recvfrom with MSG_PEEK (2): the bytes stay queued.
+    @[NoSpec("SPEC 5.6 idle yield; proven by test/cli/std_http_idle_yield.ri")]
     def self.__sys_peek(fd : Int32, buf : Pointer(UInt8), len : UInt64) : Int64
       __sys6(SYS_RECVFROM, fd.to_i64, buf.address.to_i64, len.to_i64, 2_i64, 0_i64, 0_i64)
     end
@@ -3270,6 +3272,7 @@ pub struct IyiSocket
     end
 
     # recv with MSG_PEEK (2): the bytes stay queued.
+    @[NoSpec("SPEC 5.6 idle yield; proven by test/cli/std_http_idle_yield.ri")]
     def self.__sys_peek(fd : Int32, buf : Pointer(UInt8), len : UInt64) : Int64
       n = LibWs2_32.recv(__sys_handle(fd), buf.as(Void*), len.to_i32, 2)
       return n.to_i64 if n >= 0
@@ -3659,6 +3662,8 @@ pub struct IyiSocket
     def self.__sys_recv(fd : Int32, buf : Pointer(UInt8), len : UInt64) : Int64
       -1_i64
     end
+
+    @[NoSpec("SPEC 5.6 idle yield; proven by test/cli/std_http_idle_yield.ri")]
 
     def self.__sys_peek(fd : Int32, buf : Pointer(UInt8), len : UInt64) : Int64
       -1_i64
