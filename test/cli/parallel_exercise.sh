@@ -70,10 +70,12 @@ for build in plain release; do
   step "every property, $build build"
   flag=""
   [ "$build" = release ] && flag="--release"
-  if ! "$RIS" build $flag "$REPO/test/cli/parallel_exercise.ri" -o "exercise-$build" > "build-$build.log" 2>&1; then
+  if ! timeout -k 5 600 "$RIS" build $flag "$REPO/test/cli/parallel_exercise.ri" -o "exercise-$build" > "build-$build.log" 2>&1; then
     echo "build failed:"; tail -20 "build-$build.log"; exit 1
   fi
-  timeout -k 5 600 "./exercise-$build" > "answers-$build.txt" 2>&1
+  # The plain run takes seconds: a stuck property shows its answers so far
+  # before the job's own limit kills the step silently.
+  timeout -k 5 120 "./exercise-$build" > "answers-$build.txt" 2>&1
   code=$?
   if [ "$code" -ne 0 ] || ! grep -q 'every property held' "answers-$build.txt"; then
     echo "the exercise failed (exit $code):"; cat "answers-$build.txt"; exit 1
