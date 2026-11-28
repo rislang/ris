@@ -433,6 +433,17 @@ prove_traps() { # prove_traps <label> <dir> <sed script>
     *)
       "$WORK/$dir/program" > "$WORK/$dir/out" 2>&1
       local code=$?
+      # aarch64's sdiv does not fault: it answers 0, and the guard there
+      # keeps the answer defined rather than the process alive.
+      if [ "$(uname -m)" = aarch64 ] || [ "$(uname -m)" = arm64 ]; then
+        if [ "$code" -ne 0 ]; then
+          echo "  $label: exited $code on arm, where sdiv does not fault"
+          status=1
+          return
+        fi
+        printf '  %s: arm does not fault (exit 0)\n' "$label"
+        return
+      fi
       if [ "$code" -lt 128 ]; then
         echo "  $label: exited $code rather than dying of a signal, so the guard proves nothing"
         status=1

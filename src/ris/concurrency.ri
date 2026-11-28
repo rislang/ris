@@ -1132,11 +1132,11 @@ class IyiSchedLock
   # forever in its own cleanup (`release_held`).
   @@holder : UInt64 = 0_u64
 
-  def self.next_word : Pointer(Atomic(UInt64))
+  private def self.next_word : Pointer(Atomic(UInt64))
     Pointer(Atomic(UInt64)).new(pointerof(@@next).address)
   end
 
-  def self.serving_word : Pointer(Atomic(UInt64))
+  private def self.serving_word : Pointer(Atomic(UInt64))
     Pointer(Atomic(UInt64)).new(pointerof(@@serving).address)
   end
 
