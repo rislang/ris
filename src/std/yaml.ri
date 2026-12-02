@@ -153,7 +153,7 @@ pub struct TapeMap(K, V)
     TapeMapping.new(keys, values)
   end
 
-  def each(& : K, V -> _) -> Nil
+  def each(&: K, V -> _) -> Nil
     i = @base
     while i < @keys.size
       yield @keys[i], @values[i]
@@ -190,7 +190,7 @@ pub struct TapeMapping
     !self[key]?.nil?
   end
 
-  def each(& : TapeValue, TapeValue -> _) -> Nil
+  def each(&: TapeValue, TapeValue -> _) -> Nil
     @keys.each_with_index { |key, i| yield key, @values[i] }
   end
 end

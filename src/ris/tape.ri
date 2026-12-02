@@ -162,7 +162,7 @@ struct String
   end
 
   # Allocate writable bytes on the caller's tape, including a C terminator.
-  def self.new(size: Int32, & : Pointer(UInt8) -> _) -> self
+  def self.new(size: Int32, &: Pointer(UInt8) -> _) -> self
     RisRegion.nonnegative(size.to_i64)
     bytes = Pointer(UInt8).new(RisRegion.tape_bytes(size.to_u64 + 1_u64))
     yield bytes
@@ -173,7 +173,7 @@ struct String
   # *size* bytes that the block sets by index in a zeroed `Array(UInt8)`,
   # in any order, as text on the caller's tape: a program's way to make
   # bytes that `String.new(size) { |pointer| }` makes in std.
-  def self.from_bytes(size: Int32, & : Array(UInt8) -> _) -> String
+  def self.from_bytes(size: Int32, &: Array(UInt8) -> _) -> String
     bytes = Array(UInt8).new(size, 0_u8)
     yield bytes
     new(size) do |text|
@@ -362,7 +362,7 @@ struct String
     String.new(@ptr + start, stop > start ? stop - start : 0)
   end
 
-  def each_byte(& : UInt8 -> _) -> Nil
+  def each_byte(&: UInt8 -> _) -> Nil
     i = 0
     while i < @bytesize
       yield @ptr[i]
@@ -373,7 +373,7 @@ struct String
   # Each line, as `String#each_line` (std/text) splits them: a final
   # newline closing the last rather than opening an empty one, and a `\r`
   # before a newline left off. Each line is a view: nothing is copied.
-  def each_line(& : String -> Nil) -> Nil
+  def each_line(&: String -> Nil) -> Nil
     start = 0
     at = 0
     while at < @bytesize
@@ -578,7 +578,7 @@ struct String
 
   # Writes the bytes the block pushes straight onto the tape, where the
   # string will stay: no buffer to copy out of.
-  def self.build(capacity: Int32 = 64, & : String::Builder -> _) -> String
+  def self.build(capacity: Int32 = 64, &: String::Builder -> _) -> String
     writer = String::Builder.new(capacity)
     yield writer
     writer.finish
@@ -661,7 +661,7 @@ struct String::Builder
   # the block answers how many it wrote. Only a `@[TapeUnsafe]` def calls
   # it, and only to hand the address to a system call: `socket.read`
   # (TapePointerChecker).
-  def unsafe_append(max: Int32, & : Pointer(UInt8) -> Int32) -> Int32
+  def unsafe_append(max: Int32, &: Pointer(UInt8) -> Int32) -> Int32
     room = RisRegion.nonnegative(max.to_i64)
     reserve(RisRegion.count(RisRegion.size_add(length.to_u64, room)).to_i32)
     cursor = @state.value
@@ -1163,7 +1163,7 @@ struct Array(T)
   # *count* elements, the block giving each by index, in room of exactly
   # that size. Linux reserves stable storage even if later appended to;
   # the block may allocate other growing values while filling it.
-  def self.new(count: Int32 | Int64, & : Int32 -> T) -> Array(T)
+  def self.new(count: Int32 | Int64, &: Int32 -> T) -> Array(T)
     array = Array(T).new(count)
     index = 0
     while index < count
@@ -1532,7 +1532,7 @@ struct Array(T)
 
   # Each element in order. The loop's own bound keeps the index in range,
   # so no element is checked again (Goose elides these too).
-  def each(& : T -> Nil) -> Nil
+  def each(&: T -> Nil) -> Nil
     index = 0
     count = size
     while index < count
@@ -1541,7 +1541,7 @@ struct Array(T)
     end
   end
 
-  def each_with_index(& : T, Int32 -> Nil) -> Nil
+  def each_with_index(&: T, Int32 -> Nil) -> Nil
     index = 0
     count = size
     while index < count
@@ -1552,7 +1552,7 @@ struct Array(T)
 
   # A new array of what the block gives for each element, sized first so
   # the block may put other values on the tape.
-  def map(& : T -> U) -> Array(U) forall U
+  def map(&: T -> U) -> Array(U) forall U
     Array(U).new(size) { |index| yield unsafe_at(index) }
   end
 
@@ -1626,28 +1626,28 @@ struct Array(T)
     nil
   end
 
-  def count(& : T -> Bool) -> Int32
+  def count(&: T -> Bool) -> Int32
     total = 0
     each { |value| total = total + 1 if yield value }
     total
   end
 
-  def any?(& : T -> Bool) -> Bool
+  def any?(&: T -> Bool) -> Bool
     each { |value| return true if yield value }
     false
   end
 
-  def all?(& : T -> Bool) -> Bool
+  def all?(&: T -> Bool) -> Bool
     each { |value| return false unless yield value }
     true
   end
 
-  def find(& : T -> Bool) -> T?
+  def find(&: T -> Bool) -> T?
     each { |value| return value if yield value }
     nil
   end
 
-  def reduce(initial: U, & : U, T -> U) -> U forall U
+  def reduce(initial: U, &: U, T -> U) -> U forall U
     accumulator = initial
     each { |value| accumulator = yield accumulator, value }
     accumulator
@@ -1655,7 +1655,7 @@ struct Array(T)
 
   # The element whose key is largest, or smallest, the first of equals; a
   # NaN key is above every other, as `Array#max_by` places it.
-  def max_by(& : T -> U) -> T forall U
+  def max_by(&: T -> U) -> T forall U
     raise "max_by of an empty array" if empty?
     best = unsafe_at(0)
     best_key = yield best
@@ -1673,7 +1673,7 @@ struct Array(T)
     best
   end
 
-  def min_by(& : T -> U) -> T forall U
+  def min_by(&: T -> U) -> T forall U
     raise "min_by of an empty array" if empty?
     best = unsafe_at(0)
     best_key = yield best
@@ -1693,13 +1693,13 @@ struct Array(T)
 
   # The arrays below are new ones on the same tape, freed with it, as
   # `Array`'s are new ones on the heap; an element may be a tape value.
-  def select(& : T -> Bool) -> self
+  def select(&: T -> Bool) -> self
     result = Array(T).new(size)
     each { |value| result.push(value) if yield value }
     result
   end
 
-  def reject(& : T -> Bool) -> self
+  def reject(&: T -> Bool) -> self
     result = Array(T).new(size)
     each { |value| result.push(value) unless yield value }
     result
@@ -1736,7 +1736,7 @@ struct Array(T)
 
   # Sorted as `Array#sort_in_place` sorts, stable: the block answers above
   # zero when its first element goes after the second.
-  def sort_in_place(& : T, T -> Int32) -> self
+  def sort_in_place(&: T, T -> Int32) -> self
     reorder(order { |a, b| yield unsafe_at(a), unsafe_at(b) })
   end
 
@@ -1745,12 +1745,12 @@ struct Array(T)
   end
 
   # Ascending by the key each element answers, computed once each.
-  def sort_in_place_by(& : T -> U) -> self forall U
+  def sort_in_place_by(&: T -> U) -> self forall U
     keys = map { |value| yield value }
     reorder(order { |a, b| keys.unchecked(b) < keys.unchecked(a) ? 1 : 0 })
   end
 
-  def sorted(& : T, T -> Int32) -> self
+  def sorted(&: T, T -> Int32) -> self
     dup.sort_in_place { |a, b| yield a, b }
   end
 
@@ -1758,7 +1758,7 @@ struct Array(T)
     dup.sort_in_place
   end
 
-  def sorted_by(& : T -> U) -> self forall U
+  def sorted_by(&: T -> U) -> self forall U
     dup.sort_in_place_by { |value| yield value }
   end
 
@@ -1780,7 +1780,7 @@ struct Array(T)
   # by insertion, then merged in pairs, as `Array#sort_in_place` does.
   # Indexes rather than elements are moved, so the scratch room is two
   # arrays of Int32 on the tape whatever `T` is.
-  private def order(& : Int32, Int32 -> Int32) -> Array(Int32)
+  private def order(&: Int32, Int32 -> Int32) -> Array(Int32)
     count = size
     from = Array(Int32).new(count) { |index| index }
     start = 0
@@ -1955,12 +1955,12 @@ struct Array::View(T)
   @offset: Int32
   @count: Int32
 
-  def any?(& : T -> Bool) -> Bool
+  def any?(&: T -> Bool) -> Bool
     each { |value| return true if yield value }
     false
   end
 
-  def find(& : T -> Bool) -> T?
+  def find(&: T -> Bool) -> T?
     each { |value| return value if yield value }
     nil
   end
@@ -2024,7 +2024,7 @@ struct Array::View(T)
     self[k] = value
   end
 
-  def each(& : T -> _) -> Nil
+  def each(&: T -> _) -> Nil
     i = 0
     while i < size
       yield self[i]
@@ -2189,7 +2189,7 @@ struct RisTree(T)
   end
 
   # Each child of the container at *index*, by index.
-  def each_child(index: Int32, & : Int32 -> _) -> Nil
+  def each_child(index: Int32, &: Int32 -> _) -> Nil
     child = index + 1
     last = stop(index)
     while child < last
@@ -3026,7 +3026,7 @@ struct RisCopyJob(T)
     # children finish. The store job runs after them, then tags the union.
     slot = work.slot(value)
     work.add(RisCopyStore(T, U).new(slot, target),
-      ->(address : UInt64, work : RisCopyWork) {
+      ->(address: UInt64, work: RisCopyWork) {
         RisCopyStore(T, U).perform(address, work)
       })
     value.__iyi_copy_into(slot, work)
@@ -3074,7 +3074,7 @@ struct RisCopyWork
     # its resolved union have the same layout but distinct pointer types.
     destination = target.as(Pointer(typeof(value)))
     add(RisCopyJob(typeof(value)).new(value, destination),
-      ->(address : UInt64, work : RisCopyWork) {
+      ->(address: UInt64, work: RisCopyWork) {
         RisCopyJob(typeof(value)).perform(address, work)
       })
   end
@@ -3548,7 +3548,7 @@ struct SlicePool(T)
       @size == 0
     end
 
-    def each(& : T -> _) -> Nil
+    def each(&: T -> _) -> Nil
       i = 0
       while i < @size
         yield self[i]
@@ -3556,7 +3556,7 @@ struct SlicePool(T)
       end
     end
 
-    def each_with_index(& : T, Int32 -> _) -> Nil
+    def each_with_index(&: T, Int32 -> _) -> Nil
       i = 0
       while i < @size
         yield self[i], i
@@ -3564,7 +3564,7 @@ struct SlicePool(T)
       end
     end
 
-    def map(& : T -> U) -> Array(U) forall U
+    def map(&: T -> U) -> Array(U) forall U
       Array(U).new(@size) { |i| yield self[i] }
     end
 
@@ -3684,7 +3684,7 @@ struct SlicePool::List(T)
     @state.value = state
   end
 
-  def each(& : T -> _) -> Nil
+  def each(&: T -> _) -> Nil
     i = 0
     while i < size
       yield self[i]

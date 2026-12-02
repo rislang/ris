@@ -191,7 +191,6 @@ def pem_certs(store: RisCertificateStore, text: String) -> Array(Certificate)
   store.kept_certificates
 end
 
-
 def median_ns(samples: Array(Int64)) -> Int64
   sorted = samples.sorted
   sorted[sorted.size // 2]

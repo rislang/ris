@@ -5,7 +5,7 @@ end
 def descend(a: Array(Int32), n: Int32) -> Int32
   return 0 if n == 0
   local = Array(Int32).new
-  callback = ->(scratch : Array(Int32), depth : Int32) do
+  callback = ->(scratch: Array(Int32), depth: Int32) do
     descend(scratch, depth - 1)
   end
   child = invoke(callback, a, n)

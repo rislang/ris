@@ -129,7 +129,7 @@ assert_true("includes?", a.includes?(3) && !a.includes?(30))
 
 puts "set: algebra vs python3"
 seed = 42_i64
-draw = ->(bound : Int32) : Int32 {
+draw = ->(bound: Int32) : Int32 {
   seed = (seed * 1103515245_i64 + 12345_i64) % 2147483648_i64
   ((seed >> 8) % bound.to_i64).to_i32
 }

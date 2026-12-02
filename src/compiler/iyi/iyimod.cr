@@ -2170,7 +2170,7 @@ module Iyi::IyiMod
       module, so a module reading `#{a_def.name}` from its `.rimod` has no \
       `yield` left to infer the block from.
 
-      Annotate it — `& : Elem -> Nil` — or leave the def unexported.
+      Annotate it — `&: Elem -> Nil` — or leave the def unexported.
       MSG
   end
 
@@ -3021,7 +3021,7 @@ module Iyi::IyiMod
         io << '('
         # ris: `x: T` and `-> R` (SPEC 7.7).
         parameters.join(io, ", ") { |parameter, sink| sink << parameter.sub(/\A([*&]*@{0,2}\w+[?!]?(?: \w+)?) : /, "\\1: ") }
-        block_parameter = block_parameter.sub(/\A(&\w+) : /, "\\1: ")
+        block_parameter = block_parameter.sub(/\A(&\w*) : /, "\\1: ")
         io << ", " unless parameters.empty? || block_parameter.empty?
         io << block_parameter
         io << ')'

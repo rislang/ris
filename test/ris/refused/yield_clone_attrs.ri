@@ -19,7 +19,7 @@ struct Dom
 
   @joined = String::Builder.new
 
-  def duplicate(& : Dom -> T) -> T forall T
+  def duplicate(&: Dom -> T) -> T forall T
     copy = Dom.new(Array(Attr).new)
     copy.copy_from(self)
     yield copy
@@ -59,7 +59,7 @@ struct Html
 
   def initialize(@dom: Dom); end
 
-  def duplicate(& : Html -> T) -> T forall T
+  def duplicate(&: Html -> T) -> T forall T
     @dom.duplicate { |dom| yield Html.new(dom) }
   end
 end

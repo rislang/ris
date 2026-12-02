@@ -77,7 +77,7 @@ struct String
     point
   end
 
-  private def each_point(& : Int32, Int32 -> _) -> Nil
+  private def each_point(&: Int32, Int32 -> _) -> Nil
     at = 0
     while at < bytesize
       width = point_width(at)
@@ -426,7 +426,7 @@ struct String
     sub(search.to_s, replacement)
   end
 
-  def sub(search: String, & : String -> String) -> String
+  def sub(search: String, &: String -> String) -> String
     idx = index(search)
     return self unless idx
     repl = yield search
@@ -435,7 +435,7 @@ struct String
 
   # The character's own bytes, as the non-block form asks: narrowed to one
   # byte, `'☃'` panicked with "arithmetic overflow" and `'é'` matched nothing.
-  def sub(search: Char, & : Char -> String) -> String
+  def sub(search: Char, &: Char -> String) -> String
     text = search.to_s
     idx = index(text)
     return self unless idx
@@ -456,7 +456,7 @@ struct String
     gsub(search.to_s, replacement)
   end
 
-  def gsub(search: String, & : String -> String) -> String
+  def gsub(search: String, &: String -> String) -> String
     # The empty search of `gsub("", replacement)` above.
     if search.empty?
       return String.build(bytesize + 16) do |io|
@@ -485,7 +485,7 @@ struct String
     end
   end
 
-  def gsub(search: Char, & : Char -> String) -> String
+  def gsub(search: Char, &: Char -> String) -> String
     text = search.to_s
     idx = index(text)
     return self unless idx
@@ -605,7 +605,7 @@ struct String
     deleted { |c| in_sets?(c.ord, compiled) }
   end
 
-  private def deleted(& : Char -> Bool) -> String
+  private def deleted(&: Char -> Bool) -> String
     String.build(bytesize) do |io|
       each_char { |c| io << c unless yield c }
     end
@@ -640,7 +640,7 @@ struct String
     squeezed { |c| in_sets?(c.ord, compiled) }
   end
 
-  private def squeezed(& : Char -> Bool) -> String
+  private def squeezed(&: Char -> Bool) -> String
     String.build(bytesize) do |io|
       started = false
       previous = ' '

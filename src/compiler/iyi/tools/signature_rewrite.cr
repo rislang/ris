@@ -2,6 +2,8 @@
 #
 #     def f(x : T, y : U = v) : R   ->  def f(x: T, y: U = v) -> R
 #     def f : R                     ->  def f -> R
+#     def f(& : T)                  ->  def f(&: T)
+#     ->(x : T) { }                 ->  ->(x: T) { }
 #
 # The old form is refused; the refusal carries this same edit, one def at a
 # time. A file written before the change holds hundreds, so `fix` makes
@@ -20,18 +22,20 @@ module Iyi
     # *text* with every old-form signature rewritten, and how many; nil when
     # there is none, or the file does not parse (the compile after says why).
     def self.rewrite(text : String, filename : String) : {String, Int32}?
-      return nil unless text.includes?(" : ")
+      return nil unless text.includes?(':')
       parser = Parser.new(text)
       parser.filename = filename
       parser.iyi_source_only = true
       # The spec section too: its `private def` helpers and blocks follow
       # the first `spec`, and a build drops them before this sees the tree.
       parser.ris_keep_spec = true
+      parser.ris_collect_old_params = true
       nodes = parser.parse
       olds = [] of RisOldSignature
       collector = Collector.new(olds)
       nodes.accept(collector)
-      return nil if olds.empty? && collector.fields.empty?
+      procs = parser.ris_old_proc_params
+      return nil if olds.empty? && collector.fields.empty? && procs.empty?
 
       chars = text.chars
       starts = line_starts(chars)
@@ -42,6 +46,15 @@ module Iyi
         at = offset(starts, type)
         next unless 0 <= from < at <= chars.size
         if (colon = colon_span(chars, from, at)) && chars[colon[0]] != ':'
+          spans << {colon[0], at, ": "}
+        end
+      end
+      # `->(x : T)`: the parser recorded each spaced parameter's type.
+      procs.each do |type|
+        next unless (location = type.location) && location.filename == filename
+        at = offset(starts, location)
+        next unless 0 < at <= chars.size
+        if colon = colon_span(chars, 0, at)
           spans << {colon[0], at, ": "}
         end
       end
@@ -71,7 +84,7 @@ module Iyi
       end
 
       def visit(node : Def) : Bool
-        if (old = node.ris_old_signature) && !node.ris_arrow_type
+        if old = node.ris_old_signature
           @olds << old
         end
         false
@@ -151,12 +164,12 @@ module Iyi
     # before the colon to *at*. Nil when no colon stands there.
     def self.colon_span(chars : Array(Char), from : Int32, at : Int32) : {Int32, Int32}?
       i = at - 1
-      while i > from && chars[i].in?(' ', '\t')
+      while i > from && chars[i].in?(' ', '\t', '\r', '\n')
         i -= 1
       end
       return nil unless chars[i]? == ':'
       j = i
-      while j > from && chars[j - 1].in?(' ', '\t')
+      while j > from && chars[j - 1].in?(' ', '\t', '\r', '\n')
         j -= 1
       end
       {j, at}

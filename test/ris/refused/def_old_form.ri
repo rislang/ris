@@ -1,4 +1,4 @@
-# spec: 7.7@357b3709
+# spec: 7.7@903def0b
 # The old signature form is refused; the error names the new one.
 def twice(x : Int32) : Int32
   x + x

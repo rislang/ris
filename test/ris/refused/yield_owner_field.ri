@@ -30,7 +30,7 @@ class Connection
     nil
   end
 
-  def query_one(& : Row -> T) -> T? forall T
+  def query_one(&: Row -> T) -> T? forall T
     row = Row.new("#{1}", self)
     step = 1
     result = step == 1 ? (yield row) : nil

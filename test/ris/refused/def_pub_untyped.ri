@@ -1,4 +1,4 @@
-# spec: 7.7@357b3709
+# spec: 7.7@903def0b
 # A `pub def` in the new form still writes every type (iyi R-2).
 module app/thing
 

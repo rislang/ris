@@ -1,5 +1,6 @@
 # Ris language specification
-Ris programming language is iyi/crystal plus Goose's memory without GC, and this file is its specification:
+Ris programming language is iyi/crystal plus Goose's memory without GC,
+and this file is its specification:
 what the compiler must do for every ris program. 
 
 Ris uses static data, scoped tapes and typed pools, no GC or 
@@ -360,10 +361,13 @@ section; a removed one leaves its number unused.
   (`-> Int32 | ParseError`, `-> Nil | ParseError`), used by iyi III.1 as
   before. `fail x` in a def whose R has an `Error` member returns x,
   whose type must be one of those members. A field is declared the same
-  way: `getter x: T`, `property x: T`, `@x: T`. The old form `x : T` /
-  `: R` of a def is refused in every file, the library's included; the
-  error names the new form and `ris check --fix` rewrites it to `x: T` /
-  `-> R`, fields too. 7.3's syntax rule holds except for signatures.
+  way: `getter x: T`, `property x: T`, `@x: T`, and so are a proc
+  literal's and a block's parameters: `->(age: Int32) { age >= 18 }`,
+  `&: Int32 -> Nil`, `&block: Int32 -> Nil`. The old form `x : T` /
+  `: R` of a def, `->(x : T)`, `& : T` and `&block : T` are refused in
+  every file, the library's included; the error names the new form and
+  `ris check --fix` rewrites it to `x: T` / `-> R`, fields too. 7.3's
+  syntax rule holds except for signatures.
 
 ## 8. Library
 

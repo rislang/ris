@@ -12,7 +12,7 @@ struct Doc
     @text[i, 1]
   end
 
-  def each(& : Int32 -> Nil) -> Nil
+  def each(&: Int32 -> Nil) -> Nil
     i = 0
     while i < @text.size
       yield i

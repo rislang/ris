@@ -27,7 +27,7 @@ import std/int
 
 # The bytes one call allocates, with the collector held back so that the
 # word the trigger reads counts every one of them.
-def bytes_for(& : -> _) -> UInt64
+def bytes_for(&: -> _) -> UInt64
   before = RisRegion.tape_bytes(1_u64)
   yield
   after = RisRegion.tape_bytes(1_u64)
@@ -563,7 +563,6 @@ end
   raise "pow_mod: the #{bits}-bit timing case disagrees with square-and-multiply" unless fast == slow && secret == slow
   # speed: big.pow8
   puts "powmod: #{b.to_s(16)} #{e.to_s(16)} #{m.to_s(16)} = #{fast.to_s(16)}"
-
 end
 
 puts "    modular exponentiation: pow_mod against square-and-multiply modulo #{roomy.size} moduli with room in their top word, #{full_word.size} full-word moduli, #{windowed} windowed exponents and 40 even moduli, Fermat modulo #{mersenne.size} Mersenne primes; pow_mod_secret against pow_mod #{secret_cases} times; 3000 cases for python"

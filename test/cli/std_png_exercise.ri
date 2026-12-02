@@ -192,7 +192,7 @@ end
 
 # The bytes one call allocates, with the collector held back so that the
 # word the trigger reads counts every one of them.
-def bytes_for(& : -> _) -> UInt64
+def bytes_for(&: -> _) -> UInt64
   before = RisRegion.tape_bytes(1_u64)
   yield
   after = RisRegion.tape_bytes(1_u64)
@@ -318,7 +318,7 @@ OWN_ADAM7 = [{0, 0, 8, 8}, {4, 0, 8, 8}, {0, 4, 4, 8}, {2, 0, 4, 4}, {0, 2, 2, 4
 
 # A PNG file made here from samples, *px* one array per pixel row-major,
 # every row of every pass filtered by `filter_of(row number)`.
-def own_png(w: Int32, h: Int32, depth: Int32, ctype: Int32, interlace: Bool, px: Array(Array(Int32)), extra: String, & : Int32 -> Int32) -> String
+def own_png(w: Int32, h: Int32, depth: Int32, ctype: Int32, interlace: Bool, px: Array(Array(Int32)), extra: String, &: Int32 -> Int32) -> String
   ch = px[0].size
   bpp = ch * depth // 8
   bpp = 1 if bpp < 1

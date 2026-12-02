@@ -1,6 +1,6 @@
 def invoke(callback: Proc(String::Builder, Nil), bytes: String::Builder)
   chosen = if Program.args.empty?
-             ->(value : String::Builder) { puts value.finish }
+             ->(value: String::Builder) { puts value.finish }
            else
              callback
            end
@@ -9,5 +9,5 @@ def invoke(callback: Proc(String::Builder, Nil), bytes: String::Builder)
   puts view
 end
 
-callback = ->(bytes : String::Builder) { bytes.clear; nil }
+callback = ->(bytes: String::Builder) { bytes.clear; nil }
 tape { invoke(callback, String::Builder.new) }

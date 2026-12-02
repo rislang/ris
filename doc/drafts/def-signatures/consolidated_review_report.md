@@ -42,3 +42,64 @@ Reviewers: design, zoom-out, implementation readiness (low effort),
 13. Verb name (readiness): `ris check --fix` (types step), since
     `ris fix` was removed in 0.1.0.
 14. Macro-expanded defs (design): no edit.
+
+## Proc and block parameters: uninterrupted EGM review, 2026-12-03
+
+Scope: only the final proc and block parameter addendum in draft.md.
+Earlier sections are historical. The compact colon decision was fixed.
+Feature range: first paragraph. Detailed range: final paragraph.
+
+Stages 5, 6, 7, 8 and 9 ran sequentially in fresh reviewer contexts.
+All requested personas and standards were read. Context was SPEC.md 7.7
+and CONTRIBUTING.md, omitted for comprehension. No outside links read.
+Stage reports remain in /tmp/hobune_proc_stage5.md through stage9.md.
+
+### Consolidated actions
+
+No blockers found.
+
+1. Major R1: Define whitespace precisely: spaces, tabs and newlines
+   before a parameter colon, including whitespace between `&` and `:`.
+   State exact rewrite outputs and formatter preservation expectations.
+   The existing literal-space guard and horizontal-only colon span
+   must not silently exclude other whitespace.
+2. Major R2: Name the exact parser, formatter, rewriter and test files
+   to modify, and the implementation/check order. Specify assertions
+   for multiple signatures, nested definitions, spec blocks, accepted
+   and old formatter inputs, and unchanged strings/comments/text.
+   Explicitly cover nested definitions: the current Def visitor stops
+   traversal. Name the final check and expected outcome.
+3. Nit C1: Define the Crystal bootstrap exception by file extension or
+   directory so a fresh reader can identify its boundary.
+
+### Traceability
+
+| Raw finding | Consolidated action |
+| --- | --- |
+| Stage 5 zoom-out: none | None |
+| Stage 5 catalyst: No false compromise detected | None |
+| Stage 6 bootstrap scope | C1 |
+| Stage 7 design, structural and style: none | None |
+| Stage 8 zoom-out: none | None |
+| Stage 9 whitespace contract | R1 |
+| Stage 9 actionable scope and verification | R2 |
+
+### Resolution
+
+R1 answered: the addendum now defines spaces, tabs and line breaks as
+old whitespace, including between `&` and `:`, with exact rewrite
+spacing. Proc literals inside def bodies are explicitly covered.
+Nested defs remain refused by the existing grammar; the review's
+suggestion to descend into nested defs is declined after a parser probe
+reported "can't define def inside def". The Def visitor need not change
+for invalid syntax.
+
+R2 answered: exact Modify paths now identify parser, rewriter,
+formatter and CLI tests. The addendum requires refusal replacement
+assertions, executing fixed files, preservation checks and failing
+regressions before fixes. Build, focused CLI and full checks are named.
+
+C1 answered: bootstrap means `.cr` files under src/ and test/.
+
+No production code or SPEC was changed by this review. No unresolved
+review finding blocks implementation.

@@ -512,7 +512,7 @@ pub class WebSocket
   # block, closed when it returns. The protocol and the permessage-deflate
   # terms are read back from *res*, the handler's answer; messages past *max_message*
   # bytes are refused, and compressed at *deflate_level*.
-  def self.serve(socket: IyiSocket | TlsStream, leftover: String, res: Outgoing, max_message: Int32 = MAX_MESSAGE, deflate_level: Int32 = 1, & : WebSocket -> Nil) -> Nil
+  def self.serve(socket: IyiSocket | TlsStream, leftover: String, res: Outgoing, max_message: Int32 = MAX_MESSAGE, deflate_level: Int32 = 1, &: WebSocket -> Nil) -> Nil
     raise "WebSocket: a deflate level is 0 to 9, not #{deflate_level}" if deflate_level < 0 || deflate_level > 9
     agreed = nil.as(PerMessageDeflate?)
     if said = res.header("Sec-WebSocket-Extensions")

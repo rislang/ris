@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# spec: 7.7@357b3709
+# spec: 7.7@903def0b
 # koja's def signature (SPEC 7.7), through the real verbs: `ris run` on a
 # new-form file prints what its `-> T | E` defs answer; `ris run` refuses
 # an old-form file, naming the new form, and `ris check types --fix`
@@ -66,11 +66,112 @@ fmt=$("$RIS" check format --fix "$WORK/formatted.ri" 2>&1) ||
   fail "format refuses the new form: $fmt"
 cmp -s "$WORK/new.ri" "$WORK/formatted.ri" ||
   fail "format changed the new form: $(diff "$WORK/new.ri" "$WORK/formatted.ri")"
-# A nameless block arg keeps its space: `& : T`, not `&: T`.
-printf 'def each_line(text: String, & : String -> Nil) -> Nil\n  yield text\nend\n' >"$WORK/block.ri"
-"$RIS" check format --fix "$WORK/block.ri" >/dev/null 2>&1 || true
-grep -qF '& : String -> Nil' "$WORK/block.ri" ||
-  fail "format changed a nameless block arg: $(cat "$WORK/block.ri")"
+# Lambda and block parameters take `name: T` too, and format keeps them.
+cat >"$WORK/block.ri" <<'EOF'
+def each_twice(n: Int32, &: Int32 -> Nil) -> Nil
+  yield n
+  yield n
+end
+
+def each_named(n: Int32, &block: Int32 -> Nil) -> Nil
+  block.call(n)
+end
+
+adult = ->(age: Int32) { age >= 18 }
+puts adult.call(20)
+each_twice(3) { |x| puts x }
+each_named(5) { |x| puts x }
+EOF
+cp "$WORK/block.ri" "$WORK/block_new.ri"
+out=$("$RIS" run "$WORK/block.ri" 2>&1) || fail "new lambda/block form does not run: $out"
+[ "$out" = $'true\n3\n3\n5' ] || fail "new lambda/block form printed: $out"
+fmt=$("$RIS" check format --fix "$WORK/block.ri" 2>&1) ||
+  fail "format refuses the new lambda/block form: $fmt"
+cmp -s "$WORK/block_new.ri" "$WORK/block.ri" ||
+  fail "format changed the lambda/block form: $(diff "$WORK/block_new.ri" "$WORK/block.ri")"
+
+# The old spaced forms are refused, naming the new form, and rewritten.
+cat >"$WORK/block_old.ri" <<'EOF'
+def each_twice(n: Int32, & : Int32 -> Nil) -> Nil
+  yield n
+  yield n
+end
+
+def each_named(n: Int32, &block : Int32 -> Nil) -> Nil
+  block.call(n)
+end
+
+def check(age: Int32) -> Bool
+  test = ->(a : Int32) { a >= 18 }
+  test.call(age)
+end
+
+adult = ->(age : Int32) { age >= 18 }
+puts adult.call(20)
+puts check(10)
+each_twice(3) { |x| puts x }
+each_named(5) { |x| puts x }
+EOF
+cp "$WORK/block_old.ri" "$WORK/block_old_formatted.ri"
+fmt=$("$RIS" check format --fix "$WORK/block_old_formatted.ri" 2>&1) ||
+  fail "format refuses old lambda/block syntax before types fixes it: $fmt"
+cmp -s "$WORK/block_old.ri" "$WORK/block_old_formatted.ri" ||
+  fail "format migrated old lambda/block syntax"
+# One old form at a time: each refusal names its own new form.
+for form in '&: Int32 -> Nil' '&block: Int32 -> Nil' '->(age: Int32)'; do
+  case $form in
+    '&: '*) sed 's/&block : /\&block: /; s/(age : /(age: /; s/(a : /(a: /' ;;
+    '&block'*) sed 's/& : /\&: /; s/(age : /(age: /; s/(a : /(a: /' ;;
+    *) sed 's/& : /\&: /; s/&block : /\&block: /; s/(a : /(a: /' ;;
+  esac <"$WORK/block_old.ri" >"$WORK/one_old.ri"
+  if refused=$("$RIS" run "$WORK/one_old.ri" 2>&1); then
+    fail "old form of '$form' runs: $refused"
+  fi
+  grep -qF -- "$form" <<<"$refused" ||
+    fail "old form of '$form' refused without the new form: $refused"
+done
+"$RIS" check types --fix "$WORK/block_old.ri" >/dev/null 2>&1 || true
+for line in \
+  'def each_twice(n: Int32, &: Int32 -> Nil) -> Nil' \
+  'def each_named(n: Int32, &block: Int32 -> Nil) -> Nil' \
+  'test = ->(a: Int32) { a >= 18 }' \
+  'adult = ->(age: Int32) { age >= 18 }'; do
+  grep -qF -- "$line" "$WORK/block_old.ri" ||
+    fail "not rewritten to '$line': $(cat "$WORK/block_old.ri")"
+done
+after=$("$RIS" run "$WORK/block_old.ri" 2>&1) ||
+  fail "rewritten lambda/block file does not run: $after"
+[ "$after" = $'true\nfalse\n3\n3\n5' ] ||
+  fail "rewritten lambda/block file printed: $after"
+
+# Whitespace before a colon includes tabs and newlines, not only spaces.
+for gap in $'\t' $'\n'; do
+  for form in proc anonymous named; do
+    case $form in
+      proc)
+        printf 'f = ->(x%s: Int32) { x }\nputs f.call(7)\n' "$gap" \
+          >"$WORK/whitespace.ri"
+        replacement='->(x: Int32)'
+        ;;
+      anonymous|named)
+        block='&'
+        [ "$form" = named ] && block='&block'
+        printf 'def f(%s%s: Int32 -> Nil) -> Nil\n  yield 7\nend\nf { |x| puts x }\n' \
+          "$block" "$gap" >"$WORK/whitespace.ri"
+        replacement="$block: Int32 -> Nil"
+        ;;
+    esac
+    if refused=$("$RIS" run "$WORK/whitespace.ri" 2>&1); then
+      fail "spaced $form parameter runs: $refused"
+    fi
+    grep -qF -- "$replacement" <<<"$refused" ||
+      fail "spaced $form refusal lacks replacement: $refused"
+    "$RIS" check types --fix "$WORK/whitespace.ri" >/dev/null 2>&1 || true
+    after=$("$RIS" run "$WORK/whitespace.ri" 2>&1) ||
+      fail "rewritten spaced $form does not run: $after"
+    [ "$after" = 7 ] || fail "rewritten spaced $form printed: $after"
+  done
+done
 
 cat >"$WORK/old.ri" <<EOF
 @[OnTape]
@@ -160,7 +261,8 @@ def first(n : Int32) : Int32
 end
 
 spec 1.1  # first answers its argument.
-  assert first(1) == 1
+  identity = ->(n : Int32) { n }
+  assert identity.call(first(1)) == 1
 end
 
 import app/extra::{helper}
@@ -170,14 +272,21 @@ private def prove_late : Bool
 end
 
 private def last(s : String) : String
-  s
+  # Leave `->(text : String)` and `& : String -> Nil` in comments.
+  literal = "->(text : String)"
+  identity = ->(text : String) { text }
+  identity.call(s)
 end
 EOF
 "$RIS" check types --fix --rewrite-only "$WORK/late.ri" >/dev/null 2>&1 || true
 for line in \
   'def first(n: Int32) -> Int32' \
   'private def prove_late -> Bool' \
-  'private def last(s: String) -> String'; do
+  'private def last(s: String) -> String' \
+  'identity = ->(n: Int32) { n }' \
+  'identity = ->(text: String) { text }' \
+  '# Leave `->(text : String)` and `& : String -> Nil` in comments.' \
+  'literal = "->(text : String)"'; do
   grep -qF -- "$line" "$WORK/late.ri" ||
     fail "late def not rewritten to '$line': $(cat "$WORK/late.ri")"
 done

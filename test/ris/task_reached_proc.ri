@@ -13,7 +13,7 @@ class Tally
   end
 
   def self.adder -> Proc(Int32, Int32)
-    ->(n : Int32) { n + @@base }
+    ->(n: Int32) { n + @@base }
   end
 end
 
@@ -27,7 +27,7 @@ group do |g|
   t = g.spawn { Tally.adder.call(5) }
   own = g.spawn do
     count = 0
-    bump = ->(n : Int32) { count += n; nil }
+    bump = ->(n: Int32) { count += n; nil }
     bump.call(2)
     count
   end

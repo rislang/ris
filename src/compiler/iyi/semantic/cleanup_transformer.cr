@@ -1795,7 +1795,7 @@ module Iyi
           arg.def.ris_foreign_entry = true
         elsif (file = node.location.try(&.original_filename)) &&
               @program.ffi_files.includes?(File.expand_path(file))
-          arg.raise "a Proc passed to C must be written in the call, as `->(x : Int32) { ... }`: ris guards a literal so a foreign thread attaches first and an exception stops at the foreign frame (SPEC 5.4)"
+          arg.raise "a Proc passed to C must be written in the call, as `->(x: Int32) { ... }`: ris guards a literal so a foreign thread attaches first and an exception stops at the foreign frame (SPEC 5.4)"
         end
       end
     end

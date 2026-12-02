@@ -6,11 +6,11 @@ tape do
   Array(Int32){1, 2}.each { |i| puts "item #{i}" }
   puts "ends its line\n"
 end
-proc = ->(i : Int32) { puts "heap #{i}" }
+proc = ->(i: Int32) { puts "heap #{i}" }
 proc.call(3)
-later = ->(i : Int32) { i }
+later = ->(i: Int32) { i }
 tape do
-  later = ->(i : Int32) { puts "no tape when called #{i}"; i }
+  later = ->(i: Int32) { puts "no tape when called #{i}"; i }
 end
 later.call(4)
 # Locals keep tape text; retained text is copied onto Program.tape.

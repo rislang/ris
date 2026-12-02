@@ -1,4 +1,4 @@
-# spec: 7.7@357b3709
+# spec: 7.7@903def0b
 # A def's errors are members of its return union, not a `! E` part.
 @[OnTape]
 struct ParseError
@@ -11,8 +11,7 @@ end
 impl Error for ParseError
 end
 
-def parse_age(text: String) -> Int32 ! ParseError
-  1
-end
+# Generate the invalid signature so the fixture itself can be formatted.
+{{ "def parse_age(text: String) -> Int32 ! ParseError\n  1\nend".id }}
 
 puts parse_age("1")

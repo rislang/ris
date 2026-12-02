@@ -398,7 +398,7 @@ module speed
 import std/aead::{AesGcm, ChaCha20Poly1305}
 import std/time::{Time}
 
-def best(& : -> String) -> Int64
+def best(&: -> String) -> Int64
   fastest = 0_i64
   3.times do |k|
     t0 = Time.monotonic_nanoseconds

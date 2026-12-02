@@ -6,7 +6,7 @@ class Head
   def initialize(@names: Array(String))
   end
 
-  def each_field(& : String, String -> Nil) -> Nil
+  def each_field(&: String, String -> Nil) -> Nil
     i = 0
     while i < @names.size
       yield @names[i], joined(i)

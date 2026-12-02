@@ -338,7 +338,7 @@ module kit/lib
 import std/enumerable::{Enumerable}
 
 pub trait Walk
-  abstract def walk(& : Int32 -> Nil) -> Nil
+  abstract def walk(&: Int32 -> Nil) -> Nil
 end
 
 pub struct B
@@ -347,7 +347,7 @@ pub struct B
 end
 
 impl Walk for B
-  def walk(& : Int32 -> Nil) -> Nil
+  def walk(&: Int32 -> Nil) -> Nil
     yield 3
     yield 4
   end
@@ -356,7 +356,7 @@ end
 impl Enumerable for B
   type Elem = Int32
 
-  def each(& : Int32 -> Nil) -> Nil
+  def each(&: Int32 -> Nil) -> Nil
     i = 0
     while i < @n
       yield i
@@ -420,7 +420,7 @@ pub struct S(T)
   end
 end
 
-pub def each_none(& : Int32 -> Nil) -> Nil
+pub def each_none(&: Int32 -> Nil) -> Nil
 end
 RIS
 cat > "$TRAVEL/empty_body/main.ri" <<'RIS'

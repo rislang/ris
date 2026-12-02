@@ -40,7 +40,7 @@ struct ::BitArray
     clear_unused_bits if initial
   end
 
-  def self.new(size: Int, & : Int32 -> _) -> self
+  def self.new(size: Int, &: Int32 -> _) -> self
     arr = new(size)
     i = 0
     s = size.to_i
@@ -251,7 +251,7 @@ struct ::BitArray
     nil
   end
 
-  def each(& : Bool -> Nil) -> Nil
+  def each(&: Bool -> Nil) -> Nil
     i = 0
     while i < @size
       yield unsafe_fetch(i)
@@ -259,7 +259,7 @@ struct ::BitArray
     end
   end
 
-  def each_with_index(offset: Int = 0, & : (Bool, Int32) -> Nil) -> Nil
+  def each_with_index(offset: Int = 0, &: (Bool, Int32) -> Nil) -> Nil
     i = 0
     off = offset.to_i
     while i < @size

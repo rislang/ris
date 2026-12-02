@@ -1,4 +1,4 @@
-# spec: 7.7@357b3709
+# spec: 7.7@903def0b
 # koja's def signature: `x: T`, defaults, `-> R` (errors as union members) and `fail`. Runs
 # silent; a wrong answer exits 1.
 @[OnTape]

@@ -445,7 +445,7 @@ pub struct RisParameters
     !self[key]?.nil?
   end
 
-  def each(& : String, String -> Nil) -> Nil
+  def each(&: String, String -> Nil) -> Nil
     @entries.each { |field| yield field.key, field.value }
   end
 end

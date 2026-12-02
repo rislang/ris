@@ -150,7 +150,7 @@ pub struct Params
   end
 
   # Iterates through each key-value pair.
-  def each(& : (String, String) -> Nil) -> Nil
+  def each(&: (String, String) -> Nil) -> Nil
     i = 0
     while i < @keys.size
       yield @keys[i], @values[i]

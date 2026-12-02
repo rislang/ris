@@ -302,13 +302,13 @@ index, never pushed. `@text` is `String::Builder.new(1024)`.
 
 ```
 # A header line, copied into this answer's own text.
-def header(name : String, value : String) : Nil
+def header(name: String, value: String) -> Nil
   header(name) { |w| w << value }
 end
 
 # A header line whose value the block writes into the answer's own
 # text, so a value made in the caller's def need not outlive it.
-def header(name : String, & : String::Builder -> Nil) : Nil
+def header(name: String, &: String::Builder -> Nil) -> Nil
 ```
 
 The rules of the block form, in the order it applies them:

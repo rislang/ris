@@ -32,8 +32,10 @@ Text parameters take `String` and borrow it; nothing copies it to accept it.
 * A signature is `def f(x: T, y: U = v) -> R`: R is the union callers
   get, errors included (`-> Int32 | ParseError`, `-> Nil | ParseError`),
   and `fail x` returns error x (SPEC 7.7). A field is `getter x: T` or
-  `@x: T`. The old `x : T` / `: R` is refused; `ris check --fix`
-  rewrites it.
+  `@x: T`. Proc and block parameters use the same colon:
+  `->(age: Int32) { age >= 18 }`, `&: Int32 -> Nil`,
+  `&block: Int32 -> Nil`. Spaced parameter colons and the old def return
+  `: R` are refused; `ris check types --fix` rewrites them.
 * `pub` exports. Every `pub def` writes all parameter and return types.
 * No reopening: classes are closed; `impl` goes in the trait's or type's module.
 * No pointers: `s[i]`, `s.byte_at(i)`, `s[a, n]`; a C module is `@[Ffi]`, a

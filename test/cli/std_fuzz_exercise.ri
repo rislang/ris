@@ -1906,10 +1906,10 @@ def run_tls_server(input: Array(UInt8)) -> String
   opt = input[0]
   template = input[1, input.size - 1]
   config = SERVER_CONFIGS[opt & 1_u8]
-  module_serves(->(socket : IyiSocket) {
+  module_serves(->(socket: IyiSocket) {
     conn = TlsServer.over(socket, config, MODULE_WAIT_MS)
     conn.is_a?(TlsError) ? refused(conn) : read_all(conn)
-  }, ->(socket : IyiSocket) { script_tls_client(socket, opt, template) })[0]
+  }, ->(socket: IyiSocket) { script_tls_client(socket, opt, template) })[0]
 end
 
 def run_tls_client(input: Array(UInt8)) -> String
@@ -1933,7 +1933,7 @@ def run_tls_client(input: Array(UInt8)) -> String
     else
       "no connection"
     end
-  }, ->(socket : IyiSocket) { script_tls_server(socket, opt, template) })
+  }, ->(socket: IyiSocket) { script_tls_server(socket, opt, template) })
 end
 
 # A ClientHello of the peer's own: its shares are the peer's keys.
@@ -2097,7 +2097,7 @@ TLS_WORDS = [[0x00_u8, 0x00_u8], [0xFF_u8, 0xFF_u8], [0x13_u8, 0x01_u8], [0x00_u
 # A handler that reads the body by `body_io`, whose failures are values:
 # a panic `Server.answer` contains to the connection, which `handle`
 # alone does not.
-HANDLER = ->(req : Incoming, res : Outgoing) {
+HANDLER = ->(req: Incoming, res: Outgoing) {
   got = req.body_io.read_all(Server::MAX_BODY.to_i64)
   if got.is_a?(String)
     res.body << "read " << got.bytesize
@@ -2114,10 +2114,10 @@ def run_h_server(input: Array(UInt8)) -> String
   return "empty" if input.empty?
   opt = input[0]
   bytes = input[1, input.size - 1]
-  verdict, heard = module_serves(->(socket : IyiSocket) {
+  verdict, heard = module_serves(->(socket: IyiSocket) {
     Server.handle(socket, HANDLER, stream_bodies: opt & 1_u8 != 0, compress: opt & 2_u8 != 0, timeout_ms: MODULE_WAIT_MS)
     "served"
-  }, ->(socket : IyiSocket) {
+  }, ->(socket: IyiSocket) {
     wire = Wire.new(socket)
     wire.write(bytes)
     wire.finish
@@ -2144,7 +2144,7 @@ def run_h_client(input: Array(UInt8), h2: Bool) -> String
     got = client.request(opt & 1_u8 != 0 ? "HEAD" : "GET", "http://#{host}:#{port}/fuzz", redirects: 0, decompress: opt & 2_u8 == 0)
     client.close
     got.is_a?(Response) ? "read #{got.status}, #{got.body.bytesize} bytes" : "refused: #{got.message}"
-  }, ->(socket : IyiSocket) {
+  }, ->(socket: IyiSocket) {
     wire = Wire.new(socket)
     h2 ? wire.need(24) : wire.wait_for(CRLF2)
     wire.write(bytes)

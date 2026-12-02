@@ -87,6 +87,7 @@ module Iyi
   private def self.literal_lines(filename : String, text : String) : Set(Int32)?
     lines = Set(Int32).new
     parser = Parser.new(text)
+    parser.ris_collect_old_params = true
     parser.filename = filename
     parser.macro_literal_breaks = lines
     parser.parse.accept(LiteralLines.new(lines))
@@ -118,6 +119,7 @@ module Iyi
     # exactly that.
     def self.format(source, filename = nil, flags : Array(String)? = nil)
       parser = Parser.new(source)
+      parser.ris_collect_old_params = true
       parser.filename = filename
       parser.iyi_source_only = true
       parser.ris_keep_spec = true
@@ -253,6 +255,7 @@ module Iyi
       @heredoc_fixes = [] of HeredocFix
       @last_is_heredoc = false
       @last_arg_is_skip = false
+      @block_arg_spaced = false
       @string_continuation = 0
       @inside_call_or_assign = 0
       @passed_backslash_newline = false
@@ -1727,6 +1730,8 @@ module Iyi
         wrote_newline = format_def_arg(wrote_newline, false) do
           format_parameter_annotations(block_arg)
           write_token :OP_AMP
+          # ris: `&: T` and `& : T` stay as written (SPEC 7.7).
+          @block_arg_spaced = @token.type.space? || @token.type.newline?
           skip_space_or_newline
 
           to_skip += 1 if at_skip?
@@ -2445,6 +2450,7 @@ module Iyi
       end
 
       parser = Parser.new(source, var_scopes: @vars.clone)
+      parser.ris_collect_old_params = true
       parser.iyi_source_only = true
       # iyi: in the file's own language. A macro body is formatted by a
       # second formatter over its text, and the text was handed over with no
@@ -2487,7 +2493,10 @@ module Iyi
         end
       end
 
+      nameless_spaced = false
       if node.name.empty?
+        nameless_spaced = @block_arg_spaced || @token.type.space? || @token.type.newline?
+        @block_arg_spaced = false
         skip_space_or_newline
       else
         @vars.last.add(node.name)
@@ -2515,8 +2524,8 @@ module Iyi
       if restriction
         # ris: `name: T` is the signature form (SPEC 7.7) and stays; `name :
         # T` is the old one, which `ris check --fix` rewrites, not format.
-        # A nameless block arg keeps `& : T`: its space was skipped above.
-        spaced = node.name.empty? || @token.type.space? || @token.type.newline?
+        # A nameless block arg too: `&: T`, its space was read above.
+        spaced = nameless_spaced || @token.type.space? || @token.type.newline?
         skip_space_or_newline
         write_token(spaced ? " " : "", :OP_COLON, " ")
         skip_space_or_newline

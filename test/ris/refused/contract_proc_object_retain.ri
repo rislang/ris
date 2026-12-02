@@ -15,8 +15,8 @@ def invoke(callback: Proc(Relay, Nil), relay: Relay)
   callback.call(relay)
 end
 
-sink = ->(text : String) { puts text }
-callback = ->(relay : Relay) { relay.pass; nil }
+sink = ->(text: String) { puts text }
+callback = ->(relay: Relay) { relay.pass; nil }
 tape do
   text = ""
   text << "abc"

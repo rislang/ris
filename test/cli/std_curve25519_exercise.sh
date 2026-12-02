@@ -392,7 +392,7 @@ module cost
 
 import std/curve25519::{X25519, Ed25519}
 
-def best_of(& : -> Nil) -> Int64
+def best_of(&: -> Nil) -> Int64
   best = 0_i64
   5.times do |k|
     t0 = __iyi_monotonic_ns

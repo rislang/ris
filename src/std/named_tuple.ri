@@ -64,7 +64,7 @@ struct ::NamedTuple
   end
 
   # Yields each key symbol in order.
-  def each_key(& : Symbol -> Nil) -> Nil
+  def each_key(&: Symbol -> Nil) -> Nil
     {% for k in T.keys %}
       yield {{k.symbolize}}
     {% end %}

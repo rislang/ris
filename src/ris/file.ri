@@ -32,7 +32,7 @@ class File
 
   def self.open(path: String, mode: String = "r",
                 buffer_size: Int32 = 4096, perm: Int32 = 0o644,
-                & : IyiIO -> Nil) -> Nil
+                &: IyiIO -> Nil) -> Nil
     io = open(path, mode, buffer_size, perm)
     defer io.close
     yield io
@@ -82,7 +82,7 @@ class File
     read_with(path) { |io, size| owner.run { io.read_all(size) } }
   end
 
-  private def self.read_with(path: String, & : IyiIO, Int64 -> String) -> String
+  private def self.read_with(path: String, &: IyiIO, Int64 -> String) -> String
     fd = __iyi_open_read(c_path(path))
     if fd < 0_i64
       # POSIX opens a directory and fails at the read, which is where the

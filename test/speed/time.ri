@@ -41,4 +41,3 @@ assert_true(spans.size == 16000 && spans[Span.new(4321_i64 * 37_i64, 4321 * 7919
 puts "hash table: 16000 Time keys took #{times_ns // 1000000} ms where tuples took #{pairs_ns // 1000000} ms"
 
 puts "hash table: 16000 Span keys took #{spans_ns // 1000000} ms where tuples took #{pairs_ns // 1000000} ms"
-

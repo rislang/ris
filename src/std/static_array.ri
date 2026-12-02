@@ -183,7 +183,7 @@ struct ::StaticArray(T, N)
   end
 
   # Yields each element in order.
-  def each(& : T -> Nil) -> Nil
+  def each(&: T -> Nil) -> Nil
     i = 0
     while i < N
       yield to_unsafe[i]
@@ -192,7 +192,7 @@ struct ::StaticArray(T, N)
   end
 
   # Yields each element alongside its index.
-  def each_with_index(offset: Int = 0, & : (T, Int32) -> Nil) -> Nil
+  def each_with_index(offset: Int = 0, &: (T, Int32) -> Nil) -> Nil
     i = 0
     off = offset.to_i
     while i < N
@@ -202,7 +202,7 @@ struct ::StaticArray(T, N)
   end
 
   # Yields elements in reverse order.
-  def reverse_each(& : T -> Nil) -> Nil
+  def reverse_each(&: T -> Nil) -> Nil
     i = N - 1
     while i >= 0
       yield to_unsafe[i]
@@ -366,7 +366,7 @@ struct ::StaticArray(T, N)
   end
 
   # The first entry matching the caller's predicate, without a copy.
-  def find(& : T -> Bool) -> T?
+  def find(&: T -> Bool) -> T?
     i = 0
     while i < N
       value = to_unsafe[i]

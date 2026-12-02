@@ -9,7 +9,7 @@ struct Row
   end
 end
 
-def each_row(& : Row -> Nil) -> Nil
+def each_row(&: Row -> Nil) -> Nil
   3.times { |i| yield Row.new("x#{i}"); nil }
   nil
 end

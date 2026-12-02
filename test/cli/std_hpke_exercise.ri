@@ -377,7 +377,7 @@ if args.size > 0 && args[0] == "oracle"
 end
 
 # The fastest of five runs of 200, in nanoseconds a call.
-def best_of(& : -> _) -> Int64
+def best_of(&: -> _) -> Int64
   fastest = 0_i64
   5.times do |k|
     t0 = __iyi_monotonic_ns

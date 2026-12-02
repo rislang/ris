@@ -57,7 +57,7 @@ pub def print_all(*objects: *T) -> Nil forall T
 end
 
 # Repeatedly executes the block until break.
-pub def loop(& : -> Nil) -> Nil
+pub def loop(&: -> Nil) -> Nil
   while true
     yield
   end

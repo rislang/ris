@@ -2489,7 +2489,7 @@ def raise(error: TypeCastError) -> NoReturn
 end
 
 # Until a `break`.
-def loop(& : -> Nil) -> Nil
+def loop(&: -> Nil) -> Nil
   while true
     yield
   end

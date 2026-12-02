@@ -205,7 +205,7 @@ end
 impl Enumerable for List(T) forall T
   type Elem = T
 
-  def each(& : T -> Nil) -> Nil
+  def each(&: T -> Nil) -> Nil
     @items.each { |x| yield x }
   end
 end

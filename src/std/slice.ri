@@ -74,7 +74,7 @@ pub struct Slice(T)
   end
 
   # Allocates a slice of *size* elements initialized by yielding each index.
-  def self.new(size: Int32, & : Int32 -> T) -> Slice(T)
+  def self.new(size: Int32, &: Int32 -> T) -> Slice(T)
     raise "negative size: #{size}" if size < 0
     pointer = Pointer(T).new(
       RisRegion.tape_bytes(size.to_u64 * sizeof(T).to_u64))
@@ -86,7 +86,7 @@ pub struct Slice(T)
     new(pointer, size, read_only: false)
   end
 
-  def self.new(size: Int32, *, read_only: Bool, & : Int32 -> T) -> Slice(T)
+  def self.new(size: Int32, *, read_only: Bool, &: Int32 -> T) -> Slice(T)
     raise "negative size: #{size}" if size < 0
     pointer = Pointer(T).new(
       RisRegion.tape_bytes(size.to_u64 * sizeof(T).to_u64))
@@ -315,7 +315,7 @@ pub struct Slice(T)
   end
 
   # Fills the entire slice by yielding each index to the block.
-  def fill(& : Int32 -> T) -> self
+  def fill(&: Int32 -> T) -> self
     raise "cannot write to read-only Slice" if @read_only
     i = 0
     while i < @size
@@ -358,7 +358,7 @@ pub struct Slice(T)
   end
 
   # Yields each element to the block.
-  def each(& : T -> Nil) -> Nil
+  def each(&: T -> Nil) -> Nil
     i = 0
     while i < @size
       yield @pointer[i]
@@ -367,7 +367,7 @@ pub struct Slice(T)
   end
 
   # Yields each element and its index to the block.
-  def each_with_index(& : T, Int32 -> Nil) -> Nil
+  def each_with_index(&: T, Int32 -> Nil) -> Nil
     i = 0
     while i < @size
       yield @pointer[i], i
@@ -499,7 +499,7 @@ end
 impl Enumerable for Slice(T) forall T
   type Elem = T
 
-  def each(& : T -> Nil) -> Nil
+  def each(&: T -> Nil) -> Nil
     i = 0
     while i < @size
       yield @pointer[i]

@@ -11,12 +11,12 @@ struct Array(T)
     !empty?
   end
 
-  def none?(& : T -> Bool) -> Bool
+  def none?(&: T -> Bool) -> Bool
     each { |e| return false if yield e }
     true
   end
 
-  def one?(& : T -> Bool) -> Bool
+  def one?(&: T -> Bool) -> Bool
     found = false
     each do |e|
       if yield e
@@ -27,7 +27,7 @@ struct Array(T)
     found
   end
 
-  def index(& : T -> Bool) -> Int32?
+  def index(&: T -> Bool) -> Int32?
     i = 0
     each do |e|
       return i if yield e
@@ -36,7 +36,7 @@ struct Array(T)
     nil
   end
 
-  def map_with_index(& : T, Int32 -> U) -> Array(U) forall U
+  def map_with_index(&: T, Int32 -> U) -> Array(U) forall U
     result = [] of U
     i = 0
     each do |e|
@@ -46,7 +46,7 @@ struct Array(T)
     result
   end
 
-  def partition(& : T -> Bool) -> Array(Array(T))
+  def partition(&: T -> Bool) -> Array(Array(T))
     yes = [] of T
     no = [] of T
     each do |e|
@@ -81,7 +81,7 @@ struct Array(T)
     result
   end
 
-  def take_while(& : T -> Bool) -> Array(T)
+  def take_while(&: T -> Bool) -> Array(T)
     result = [] of T
     each do |e|
       return result unless yield e
@@ -90,7 +90,7 @@ struct Array(T)
     result
   end
 
-  def skip_while(& : T -> Bool) -> Array(T)
+  def skip_while(&: T -> Bool) -> Array(T)
     result = [] of T
     skipping = true
     each do |e|
@@ -100,7 +100,7 @@ struct Array(T)
     result
   end
 
-  def each_with_object(obj: U, & : T, U -> Nil) -> U forall U
+  def each_with_object(obj: U, &: T, U -> Nil) -> U forall U
     each { |e| yield e, obj }
     obj
   end
@@ -137,11 +137,11 @@ struct Array(T)
     acc
   end
 
-  def max_by?(& : T -> U) -> T? forall U
+  def max_by?(&: T -> U) -> T? forall U
     max_by_entry { |e| yield e }[0]
   end
 
-  def group_by(& : T -> U) -> Hash(U, Array(T)) forall U
+  def group_by(&: T -> U) -> Hash(U, Array(T)) forall U
     groups = {} of U => Array(T)
     each do |e|
       key = yield e
@@ -155,13 +155,13 @@ struct Array(T)
     groups
   end
 
-  def index_by(& : T -> U) -> Hash(U, T) forall U
+  def index_by(&: T -> U) -> Hash(U, T) forall U
     result = {} of U => T
     each { |e| result[yield e] = e }
     result
   end
 
-  def to_h(& : T -> Tuple(K, V)) -> Hash(K, V) forall K, V
+  def to_h(&: T -> Tuple(K, V)) -> Hash(K, V) forall K, V
     result = {} of K => V
     each do |e|
       pair = yield e
@@ -170,7 +170,7 @@ struct Array(T)
     result
   end
 
-  def each_cons(n: Int32, & : Array(T) -> Nil) -> Nil
+  def each_cons(n: Int32, &: Array(T) -> Nil) -> Nil
     raise "cons size must be positive" if n <= 0
     window = [] of T
     each do |e|
@@ -203,7 +203,7 @@ struct Array(T)
     result
   end
 
-  def each_cons_pair(& : T, T -> Nil) -> Nil
+  def each_cons_pair(&: T, T -> Nil) -> Nil
     started = false
     previous = nil
     each do |e|
@@ -213,7 +213,7 @@ struct Array(T)
     end
   end
 
-  def each_step(n: Int32, & : T -> Nil) -> Nil
+  def each_step(n: Int32, &: T -> Nil) -> Nil
     raise "step size must be positive" if n <= 0
     i = 0
     each do |e|
@@ -222,7 +222,7 @@ struct Array(T)
     end
   end
 
-  def chunk_while(& : T, T -> Bool) -> Array(Array(T))
+  def chunk_while(&: T, T -> Bool) -> Array(Array(T))
     chunks = [] of Array(T)
     current = [] of T
     started = false
@@ -241,7 +241,7 @@ struct Array(T)
     chunks
   end
 
-  def cycle(n: Int32, & : T -> Nil) -> Nil
+  def cycle(n: Int32, &: T -> Nil) -> Nil
     i = 0
     while i < n
       each { |e| yield e }
@@ -249,7 +249,7 @@ struct Array(T)
     end
   end
 
-  def find_value(& : T -> U?) -> U? forall U
+  def find_value(&: T -> U?) -> U? forall U
     each do |e|
       value = yield e
       return value if value
@@ -257,7 +257,7 @@ struct Array(T)
     nil
   end
 
-  def accumulate(initial: U, & : U, T -> U) -> Array(U) forall U
+  def accumulate(initial: U, &: U, T -> U) -> Array(U) forall U
     acc = initial
     result = [acc]
     each do |e|
@@ -267,7 +267,7 @@ struct Array(T)
     result
   end
 
-  def reduce?(& : T, T -> T) -> T?
+  def reduce?(&: T, T -> T) -> T?
     found = false
     acc = nil
     each do |e|
@@ -289,11 +289,11 @@ struct Array(T)
     groups
   end
 
-  def min_by?(& : T -> U) -> T? forall U
+  def min_by?(&: T -> U) -> T? forall U
     min_by_entry { |e| yield e }[0]
   end
 
-  def max_of?(& : T -> U) -> U? forall U
+  def max_of?(&: T -> U) -> U? forall U
     best = nil
     each do |e|
       key = yield e
@@ -303,13 +303,13 @@ struct Array(T)
     best
   end
 
-  def max_of(& : T -> U) -> U forall U
+  def max_of(&: T -> U) -> U forall U
     found = max_of? { |e| yield e }
     return found unless found.nil?
     raise "max_of of an empty collection"
   end
 
-  def min_of?(& : T -> U) -> U? forall U
+  def min_of?(&: T -> U) -> U? forall U
     best = nil
     each do |e|
       key = yield e
@@ -319,7 +319,7 @@ struct Array(T)
     best
   end
 
-  def min_of(& : T -> U) -> U forall U
+  def min_of(&: T -> U) -> U forall U
     found = min_of? { |e| yield e }
     return found unless found.nil?
     raise "min_of of an empty collection"
@@ -347,18 +347,18 @@ struct Array(T)
     {low, high}
   end
 
-  def minmax_by?(& : T -> U) -> Tuple(T?, T?) forall U
+  def minmax_by?(&: T -> U) -> Tuple(T?, T?) forall U
     entry = minmax_by_entry { |e| yield e }
     {entry[0], entry[1]}
   end
 
-  def minmax_by(& : T -> U) -> Tuple(T, T) forall U
+  def minmax_by(&: T -> U) -> Tuple(T, T) forall U
     entry = minmax_by_entry { |e| yield e }
     raise "minmax_by of an empty collection" if entry[2].nil?
     {entry[0].as(T), entry[1].as(T)}
   end
 
-  def minmax_of?(& : T -> U) -> Tuple(U?, U?) forall U
+  def minmax_of?(&: T -> U) -> Tuple(U?, U?) forall U
     low = nil
     high = nil
     each do |e|
@@ -375,7 +375,7 @@ struct Array(T)
     {low, high}
   end
 
-  def minmax_of(& : T -> U) -> Tuple(U, U) forall U
+  def minmax_of(&: T -> U) -> Tuple(U, U) forall U
     pair = minmax_of? { |e| yield e }
     low = pair[0]
     high = pair[1]
@@ -385,7 +385,7 @@ struct Array(T)
     {low, high}
   end
 
-  def tally_by(& : T -> U) -> Hash(U, Int32) forall U
+  def tally_by(&: T -> U) -> Hash(U, Int32) forall U
     counts = {} of U => Int32
     each do |e|
       key = yield e
@@ -394,13 +394,13 @@ struct Array(T)
     counts
   end
 
-  def sum_by(& : T -> U) -> U forall U
+  def sum_by(&: T -> U) -> U forall U
     acc = U.zero
     each { |e| acc = acc + (yield e) }
     acc
   end
 
-  private def max_by_entry(& : T -> U) -> Tuple(T?, U?) forall U
+  private def max_by_entry(&: T -> U) -> Tuple(T?, U?) forall U
     best = nil
     best_key = nil
     each do |e|
@@ -414,7 +414,7 @@ struct Array(T)
     {best, best_key}
   end
 
-  private def min_by_entry(& : T -> U) -> Tuple(T?, U?) forall U
+  private def min_by_entry(&: T -> U) -> Tuple(T?, U?) forall U
     best = nil
     best_key = nil
     each do |e|
@@ -428,7 +428,7 @@ struct Array(T)
     {best, best_key}
   end
 
-  private def minmax_by_entry(& : T -> U) -> Tuple(T?, T?, U?) forall U
+  private def minmax_by_entry(&: T -> U) -> Tuple(T?, T?, U?) forall U
     min_elem = nil
     max_elem = nil
     min_key = nil

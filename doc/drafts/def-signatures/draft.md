@@ -125,3 +125,35 @@ makes only that rewrite. Fields take the same colon: `getter x: T`,
 either as written; the old field form is not refused. Private methods
 named `fail` in std/ became `bail`, since `fail` is a keyword in a `->`
 def. std/, src/ris/, samples/, test/ and the docs moved in one change.
+
+## Addendum 2026-12-02: proc and block parameters
+
+The user's decision extends the same colon to proc literal and block
+parameters: `->(age: Int32) { age >= 18 }`, `&: Int32 -> Nil`, and
+`&block: Int32 -> Nil`. This supersedes any earlier block spelling in
+this draft. The spaced forms are refused in every ris file, including
+the library; each error names the replacement. Crystal bootstrap files
+(`.cr` under src/ and test/) keep Crystal's syntax.
+
+`ris check types --fix` rewrites all three forms, including proc
+literals inside def bodies and spec sections. It preserves the type,
+body and unrelated text. The formatter keeps the colon spacing as
+written; it must preserve `&: T` and must not silently migrate old code.
+Parser and CLI tests cover acceptance, refusal, formatting and rewriting.
+
+Spaces, tabs and line breaks before the colon are old syntax, including
+between `&` and `:`. The rewrite removes that whitespace and puts one
+space after the colon. Proc literals inside def bodies are covered;
+nested defs remain refused.
+
+Modify the existing parser, formatter and rewrite paths:
+
+* `src/compiler/iyi/syntax/parser.cr`: identify old parameter colons.
+* `src/compiler/iyi/tools/signature_rewrite.cr`: migrate all whitespace
+  forms, including the proc parameters recorded inside def bodies.
+* `src/compiler/iyi/tools/formatter.cr`: preserve old syntax for migration.
+* `test/cli/def_signature.sh`: assert replacement text in each refusal,
+  run each fixed file, and compare formatting without migration.
+
+Run `make ris`, the signature CLI test, then `./bin/ris check`.
+The regression tests must fail before the corresponding fixes.

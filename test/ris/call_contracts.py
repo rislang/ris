@@ -173,7 +173,7 @@ class Counter
     callback.call(@value)
   end
 end
-Counter.new(42).visit(->(value : Int32) { puts value })
+Counter.new(42).visit(->(value: Int32) { puts value })
 puts TEXT, WORDS[0]
 ''')
     build(main)

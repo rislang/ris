@@ -308,7 +308,7 @@ struct IdleConns
     @head.value.handoff = fd
   end
 
-  def each_value(& : Conn ->) -> Nil
+  def each_value(&: Conn ->) -> Nil
     current = @head.value.first
     while current != 0_u64
       conn = Conn.new(current)
@@ -928,7 +928,7 @@ struct Conn
   # closed socket by panicking, so a protocol asks first, as std/websocket
   # does, while over TLS a write answers it as an error too. A listener
   # closed before the block starts closes the connection at once.
-  def held(& : -> Nil) -> Nil
+  def held(&: -> Nil) -> Nil
     idle = @state.value.idle
     listener = @state.value.listener
     if idle && listener
@@ -2231,7 +2231,7 @@ pub struct Incoming
   # reads them as they arrive (`Multipart#next_part`). False, the block
   # not called, when the `Content-Type` is not multipart or names no
   # boundary (`Multipart.boundary`).
-  def multipart(& : Multipart -> Nil) -> Bool
+  def multipart(&: Multipart -> Nil) -> Bool
     type = header("Content-Type")
     return false unless type
     boundary = Multipart.boundary(type)
@@ -2318,7 +2318,7 @@ pub struct Outgoing
   # A header line whose value the block writes into the answer's own
   # text, checked as `header(name, value)` checks one. A header written
   # inside the block raises: its bytes would land in this value.
-  def header(name: String, & : String::Builder -> Nil) -> Nil
+  def header(name: String, &: String::Builder -> Nil) -> Nil
     raise "HTTP: a header inside a header block" if @state[2] == 1
     if @state[4] == 1 || @state[4] == 2
       raise "HTTP: a header after the head was sent; write it before stream or send"
@@ -2419,7 +2419,7 @@ pub struct Outgoing
   # through *w*, then the body's end. An answer to HEAD runs no block.
   # A block that raises after the head went cuts the body: the client
   # never sees a second head.
-  def stream(& : BodyWriter -> Nil) -> Nil
+  def stream(&: BodyWriter -> Nil) -> Nil
     sink = take_end(1)
     sink.stream(self) { |w| yield w }
   end
@@ -2466,7 +2466,7 @@ pub struct Outgoing
   end
 
   # Each header line the block wrote, in order, viewing the answer's text.
-  def each_line(& : Field -> Nil) -> Nil
+  def each_line(&: Field -> Nil) -> Nil
     text = @text.to_s
     i = 0
     while i < @state[1]
@@ -2506,7 +2506,7 @@ class RisAnswerSink
   # The head of *res* now, then the block's body. A stream's coding is
   # gzip's or none (`Server.coding_for`); a body of a stated length goes
   # as it is.
-  def stream(res: Outgoing, & : BodyWriter -> Nil) -> Nil
+  def stream(res: Outgoing, &: BodyWriter -> Nil) -> Nil
     given = res.given_length
     coding = @compress && given < 0 ? Server.coding_for(@accept, res) : nil
     gzip = !coding.nil?
@@ -3955,7 +3955,7 @@ pub class HTTPClient
       redirects, jar, decompress, self, @timeout_ms, @proxy)
   end
 
-  def open(method: String, url: String, headers: Hash(String, String) = {} of String => String, body: String | IyiIO = "", redirects: Int32 = 10, jar: CookieStore? = nil, decompress: Bool = true, & : Response -> R) -> R | Cancelled | SocketError | HTTPError forall R
+  def open(method: String, url: String, headers: Hash(String, String) = {} of String => String, body: String | IyiIO = "", redirects: Int32 = 10, jar: CookieStore? = nil, decompress: Bool = true, &: Response -> R) -> R | Cancelled | SocketError | HTTPError forall R
     HTTP.open(method, url, headers, body, redirects, jar, decompress, self, @timeout_ms, @proxy) { |response| yield response }
   end
 
@@ -4770,7 +4770,7 @@ pub struct HTTP
     end
   end
 
-  private def self.handed(exchange: Exchange, & : Response -> R) -> R forall R
+  private def self.handed(exchange: Exchange, &: Response -> R) -> R forall R
     defer exchange.close
     yield exchange.response
   end

@@ -425,7 +425,7 @@ pub struct TapeMap(T)
     @pairs.empty?
   end
 
-  def each(& : String, T -> Nil) -> Nil
+  def each(&: String, T -> Nil) -> Nil
     @pairs.each { |pair| yield pair.key, pair.value }
   end
 end

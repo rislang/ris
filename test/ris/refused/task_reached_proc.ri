@@ -4,7 +4,7 @@ class Tally
   @@total = [] of Int32
 
   def self.adder -> Proc(Int32, Nil)
-    ->(n : Int32) { @@total << n; nil }
+    ->(n: Int32) { @@total << n; nil }
   end
 end
 

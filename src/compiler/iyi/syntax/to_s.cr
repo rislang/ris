@@ -934,7 +934,10 @@ module Iyi
       @str << "->"
       if node.def.args.size > 0
         @str << '('
+        # ris: `->(x: T)` (SPEC 7.7).
+        ris_def_args, @ris_def_args = @ris_def_args, node.def.ris_source?
         node.def.args.join(@str, ", ", &.accept self)
+        @ris_def_args = ris_def_args
         @str << ')'
       end
       if return_type = node.def.return_type
@@ -1234,7 +1237,7 @@ module Iyi
         @str << '?'
       end
       if restriction = node.restriction
-        @str << (@ris_def_args && !node.name.empty? ? ": " : " : ")
+        @str << (@ris_def_args ? ": " : " : ")
         restriction.accept self
       end
       if default_value = node.default_value

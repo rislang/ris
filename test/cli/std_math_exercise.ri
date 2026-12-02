@@ -369,7 +369,7 @@ puts "  they compile without the consumer importing std/float, and overflow to i
 # compiled from `test/cli/libm_oracle`: pairs of doubles, an argument and its
 # answer, for the one-argument functions, and triples, a base, an exponent
 # and the power, for pow. Every answer is required to the last bit.
-def against(path: String, name: String, source: String, least: Int32, & : Float64 -> Float64) -> Nil
+def against(path: String, name: String, source: String, least: Int32, &: Float64 -> Float64) -> Nil
   puts "\n== #{name} against #{source} #{name}, bit for bit"
   pairs = File.read(path)
   words = Oracle.new(pairs)
@@ -388,7 +388,7 @@ def against(path: String, name: String, source: String, least: Int32, & : Float6
 end
 
 # The same for a function of two, from a file of (x, y, answer) triples.
-def against_pairs(path: String, name: String, source: String, least: Int32, & : Float64, Float64 -> Float64) -> Nil
+def against_pairs(path: String, name: String, source: String, least: Int32, &: Float64, Float64 -> Float64) -> Nil
   puts "\n== #{name} against #{source} #{name}, bit for bit"
   triples = File.read(path)
   words = Oracle.new(triples)

@@ -17,5 +17,5 @@ def invoke(callback: Proc(Bag, Nil), bag: Bag)
   puts view
 end
 
-callback = ->(bag : Bag) { bag.drop; nil }
+callback = ->(bag: Bag) { bag.drop; nil }
 tape { invoke(callback, Bag.new(String::Builder.new)) }

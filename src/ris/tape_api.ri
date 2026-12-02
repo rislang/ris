@@ -13,7 +13,7 @@ struct Array(T)
     result
   end
 
-  def uniq(& : T -> U) -> Array(T) forall U
+  def uniq(&: T -> U) -> Array(T) forall U
     result = Array(T).new(size)
     seen = {} of U => Bool
     each do |value|
@@ -112,7 +112,7 @@ struct Array(T)
     result
   end
 
-  def zip(other: Array(U), & : T, U -> _) -> Nil forall U
+  def zip(other: Array(U), &: T, U -> _) -> Nil forall U
     index = 0
     while index < size
       yield self[index], other[index]
@@ -169,7 +169,7 @@ struct Hash(K, V)
     result.merge_in_place(other)
   end
 
-  def merge(other: Hash(L, W), & : L, V | W, W -> V | W) -> Hash(K | L, V | W) forall L, W
+  def merge(other: Hash(L, W), &: L, V | W, W -> V | W) -> Hash(K | L, V | W) forall L, W
     result = Hash(K | L, V | W).new
     result.merge_in_place(self)
     result.merge_in_place(other) { |key, mine, theirs| yield key, mine, theirs }
@@ -180,13 +180,13 @@ struct Hash(K, V)
     self
   end
 
-  def transform_keys(& : K, V -> L) -> Hash(L, V) forall L
+  def transform_keys(&: K, V -> L) -> Hash(L, V) forall L
     result = Hash(L, V).new
     each { |key, value| result[yield key, value] = value }
     result
   end
 
-  def select_in_place(& : K, V -> Bool) -> Hash(K, V)
+  def select_in_place(&: K, V -> Bool) -> Hash(K, V)
     reject_in_place { |key, value| !(yield key, value) }
   end
 
@@ -221,7 +221,7 @@ struct Hash(K, V)
     result
   end
 
-  def all?(& : K, V -> Bool) -> Bool
+  def all?(&: K, V -> Bool) -> Bool
     each { |key, value| return false unless yield key, value }
     true
   end
@@ -230,7 +230,7 @@ struct Hash(K, V)
     self
   end
 
-  def sorted_by(& : K, V -> U) -> Array(Tuple(K, V)) forall U
+  def sorted_by(&: K, V -> U) -> Array(Tuple(K, V)) forall U
     to_a.sorted_by { |pair| yield pair[0], pair[1] }
   end
 end
@@ -282,7 +282,7 @@ struct Array(T)
     self.class.new(count) { |i| self[start + i] }
   end
 
-  def sum(& : T -> U) -> U forall U
+  def sum(&: T -> U) -> U forall U
     total = U.zero
     each { |value| total += yield value }
     total
@@ -312,20 +312,20 @@ struct Array(T)
 end
 
 struct Hash(K, V)
-  def merge_in_place(other: Hash(L, W), & : L, V, W -> V) -> self forall L, W
+  def merge_in_place(other: Hash(L, W), &: L, V, W -> V) -> self forall L, W
     other.each do |key, value|
       self[key] = has_key?(key) ? (yield key, self[key], value) : value
     end
     self
   end
 
-  def update(key: K, & : V -> V) -> V
+  def update(key: K, &: V -> V) -> V
     old = self[key]
     self[key] = yield old
     old
   end
 
-  def transform_values_in_place(& : V, K -> V) -> self
+  def transform_values_in_place(&: V, K -> V) -> self
     each { |key, value| self[key] = yield value, key }
     self
   end
@@ -381,13 +381,13 @@ struct Hash(K, V)
     put_if_absent(key) { value }
   end
 
-  def put_if_absent(key: K, & : K -> V) -> V
+  def put_if_absent(key: K, &: K -> V) -> V
     return self[key] if has_key?(key)
     self[key] = yield key
     self[key]
   end
 
-  def delete(key: K, & : K -> U) -> V | U forall U
+  def delete(key: K, &: K -> U) -> V | U forall U
     return yield key unless has_key?(key)
     value = self[key]
     delete(key)

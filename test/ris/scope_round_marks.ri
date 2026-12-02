@@ -132,7 +132,7 @@ puts byte_scan(text)
 puts block_scan([1, 2, 3])
 puts builder_loop(text)
 puts yield_loop(text) { |at| "x#{at}".bytesize }
-puts proc_loop(text, ->(at : Int32) { "y#{at}".bytesize })
+puts proc_loop(text, ->(at: Int32) { "y#{at}".bytesize })
 puts String.build(64) { |w| escape_loop("a<b", w) }
 puts next_loop("abcdefghijklmnop")
 wides = Array(Wide).new(3)

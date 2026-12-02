@@ -270,7 +270,7 @@ struct ZipBytes
   end
 
   # A record of *n* bytes, zeros until *fill* writes it, as a String.
-  def self.build(n: Int32, & : Array(UInt8) -> _) -> String
+  def self.build(n: Int32, &: Array(UInt8) -> _) -> String
     dst = Array(UInt8).new(n, 0_u8)
     yield dst
     String.build(n) { |w| dst.each { |b| w.push(b) } }

@@ -281,7 +281,7 @@ def answer(&work: -> String) -> String
 end
 
 # A server's end of a fresh pair, for a refused call in `answer`'s task.
-def with_server_end(& : WebSocket -> String) -> String
+def with_server_end(&: WebSocket -> String) -> String
   pair_listener_1 = IyiSocket.listen("127.0.0.1", 0)
   unused_peer = IyiSocket.connect("127.0.0.1", pair_listener_1.local_port).or_panic
   b = pair_listener_1.accept.or_panic

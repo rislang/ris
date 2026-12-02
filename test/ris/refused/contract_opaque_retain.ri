@@ -2,7 +2,7 @@ def invoke(callback: Proc(String, Nil), text: String)
   callback.call(text)
 end
 
-callback = ->(text : String) { puts text }
+callback = ->(text: String) { puts text }
 tape do
   text = ""
   text << "abc"

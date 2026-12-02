@@ -1404,7 +1404,7 @@ module RisTlsConnectionState
   end
 
   # *block* under a deadline *ms* from now (none when 0), cleared after.
-  protected def within(ms: Int32, & : -> T) -> T forall T
+  protected def within(ms: Int32, &: -> T) -> T forall T
     @deadline_ns = ms > 0 ? Time.monotonic_nanoseconds.to_i64 + ms.to_i64 * 1000000_i64 : 0_i64
     answer = yield
     @deadline_ns = 0_i64
@@ -4467,7 +4467,7 @@ pub class RisTlsSessionSlot
   end
 
   # Yield each certificate's DER of the chain, leaf first.
-  def chain_each(& : Array::View(UInt8) ->) -> Nil
+  def chain_each(&: Array::View(UInt8) ->) -> Nil
     at = 0
     while at + 1 < @offsets.size
       first = @offsets[at]

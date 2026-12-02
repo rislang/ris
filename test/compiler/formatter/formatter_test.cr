@@ -1,3 +1,4 @@
+# spec: 7.7@903def0b
 require "spec"
 require "../../../src/compiler/iyi/formatter"
 
@@ -244,7 +245,7 @@ describe Iyi::Formatter do
   assert_format "def foo( x , & block  : Int32->Float64)\nend", "def foo(x, &block : Int32 -> Float64)\nend"
   assert_format "def foo( x , & block  :   ->)\nend", "def foo(x, &block : ->)\nend"
   assert_format "def foo( x , & : Int32 )\nend", "def foo(x, & : Int32)\nend"
-  assert_format "def foo(&: Int32)\nend", "def foo(& : Int32)\nend"
+  assert_format "def foo(&: Int32)\nend"
   assert_format "def foo(&block: Int32)\nend" # ris: `name: T` stays (SPEC 7.7)
   assert_format "def foo( x , * y )\nend", "def foo(x, *y)\nend"
   assert_format "class Bar\nprotected def foo(x)\na=b(c)\nend\nend", "class Bar\n  protected def foo(x)\n    a = b(c)\n  end\nend"

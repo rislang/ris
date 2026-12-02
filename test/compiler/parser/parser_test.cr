@@ -1,4 +1,4 @@
-# spec: 7.7@357b3709
+# spec: 7.7@903def0b
 require "../../support/syntax"
 
 private def regex(string, options = RegexOptions::None)
@@ -5018,11 +5018,22 @@ end").as(ClassDef)
       # and leaves no cleanup; it was refused as leaving the `defer`. A block
       # is the enclosing function's, so `!` in one still is.
       it "propagates out of a proc literal inside a `defer`" do
-        node = parse(%(defer (->(s : String) { parse(s)! }).call("x")), filename: "x.ri").as(Defer)
+        node = parse(%(defer (->(s: String) { parse(s)! }).call("x")), filename: "x.ri").as(Defer)
         node.to_s.should contain("parse(s)!")
         expect_raises(SyntaxException, "`!` can't propagate out of a `defer`") do
           parse("defer items.each { |x| close(x)! }", filename: "x.ri")
         end
+      end
+
+      # SPEC 7.7: a proc literal's parameters are `name: T` in ris.
+      it "reads `->(x: T)` and refuses `->(x : T)` in a ris file" do
+        node = parse("->(age: Int32) { age }", filename: "x.ri").as(ProcLiteral)
+        node.def.args[0].restriction.to_s.should eq("Int32")
+        node.to_s.should contain("->(age: Int32)")
+        expect_raises(SyntaxException, "write `->(age: Int32)`") do
+          parse("->(age : Int32) { age }", filename: "x.ri")
+        end
+        parse("->(age : Int32) { age }").should be_a(ProcLiteral)
       end
 
       it "still propagates after the `defer` body has been parsed" do

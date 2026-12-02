@@ -110,7 +110,7 @@ struct ::Enum
 
   # Every member in the order written, as `values` lists them: for a flags
   # enum, without `None` and `All`.
-  def self.each(& : self -> Nil) -> Nil
+  def self.each(&: self -> Nil) -> Nil
     values.each { |member| yield member }
   end
 end

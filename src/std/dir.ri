@@ -348,7 +348,7 @@ pub class Dir
     @closed
   end
 
-  def each(& : String -> Nil) -> Nil
+  def each(&: String -> Nil) -> Nil
     while entry = read
       yield entry
     end
@@ -389,7 +389,7 @@ pub class Dir
     Dir.split_names(listing(true))
   end
 
-  def each_child(& : String -> Nil) -> Nil
+  def each_child(&: String -> Nil) -> Nil
     rewind
     while entry = read
       if entry != "." && entry != ".."
@@ -506,7 +506,7 @@ pub class Dir
     trailing ? dir[0, dir.bytesize - 1] : dir
   end
 
-  def self.each(dirname: String | Path, & : String -> Nil) -> Nil
+  def self.each(dirname: String | Path, &: String -> Nil) -> Nil
     Dir.open(dirname) do |dir|
       dir.each do |filename|
         yield filename
@@ -518,7 +518,7 @@ pub class Dir
     Dir.split_names(Dir.listing(dirname, true))
   end
 
-  def self.each_child(dirname: String | Path, & : String -> Nil) -> Nil
+  def self.each_child(dirname: String | Path, &: String -> Nil) -> Nil
     Dir.open(dirname) do |dir|
       dir.each_child do |filename|
         yield filename
@@ -706,7 +706,7 @@ pub class Dir
     res
   end
 
-  def self.glob(patterns: String | Array(String), & : String -> Nil) -> Nil
+  def self.glob(patterns: String | Array(String), &: String -> Nil) -> Nil
     if patterns.is_a?(String)
       glob_single(patterns) { |entry| yield entry; nil }
     else
@@ -746,7 +746,7 @@ pub class Dir
   # nothing; and `*` backtracked at every position, four times slower for
   # each star - nine of them against one forty-character name took 30
   # seconds where `File.match?` takes none.
-  private def self.glob_single(pattern: String, & : String -> Nil) -> Nil
+  private def self.glob_single(pattern: String, &: String -> Nil) -> Nil
     expanded = [] of String
     texts = String::Builder.new(pattern.bytesize)
     glob_expand(pattern, expanded, texts)
@@ -888,7 +888,7 @@ pub class Dir
 
   # *tail* is the separator a pattern ends in, which asks for directories
   # and is written after each.
-  private def self.glob_yield(path: String, tail: String?, seen: Hash(String, Bool), texts: String::Builder, & : String -> Nil) -> Nil
+  private def self.glob_yield(path: String, tail: String?, seen: Hash(String, Bool), texts: String::Builder, &: String -> Nil) -> Nil
     if tail
       return unless Dir.exists?(path)
       path = glob_hold(texts, path + tail) unless glob_rooted?(path)
@@ -902,7 +902,7 @@ pub class Dir
   private def self.glob_step(path: String?, segs: Array(String),
                              seps: Array(String), index: Int32,
                              tail: String?, seen: Hash(String, Bool),
-                             texts: String::Builder, & : String -> Nil) -> Nil
+                             texts: String::Builder, &: String -> Nil) -> Nil
     pending = Array(Tuple(String?, Int32)).new
     pending << {path, index}
     children = Array(Tuple(String?, Int32)).new
@@ -949,7 +949,7 @@ pub class Dir
   # The names in *path* a wildcard may answer: every one but the hidden,
   # which only a segment written with a leading `.` answers - `.*` lists
   # them as a shell's does, and `*` and `**` pass over them.
-  private def self.glob_children(path: String?, hidden: Bool, & : String -> Nil) -> Nil
+  private def self.glob_children(path: String?, hidden: Bool, &: String -> Nil) -> Nil
     dir = path || "."
     return unless Dir.exists?(dir)
     Dir.each_child(dir) do |name|

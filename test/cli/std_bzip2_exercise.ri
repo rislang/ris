@@ -718,8 +718,6 @@ if args.size > 0
   assert_true crc.to_s(16).rjust(8, '0') == expect[1], "64 MiB: CRC-32 #{crc.to_s(16)}, Python's #{expect[1]}"
   assert_true most < 8_000_000_u64, "64 MiB read keeping #{most} bytes past the start, under 8 MB"
   puts "  #{total} bytes, the CRC-32 Python's; at most #{most} bytes kept past the start, in #{big_ms} ms"
-
-
 end
 
 puts "\nALL CHECKS PASSED"

@@ -54,7 +54,7 @@ pub trait Indexable
   # Enumerable`, which is one more line than the ergonomics claim implies
   # (iyi SPEC II.6) — the claim that this trait supplied it was false, and
   # `Array` went without `zip`, `take` and the rest until the line existed.
-  def each(& : Elem -> Nil) -> Nil
+  def each(&: Elem -> Nil) -> Nil
     i = 0
     while i < size
       yield unsafe_fetch(i)
@@ -68,7 +68,7 @@ pub trait Indexable
   end
 
   # Yields each valid index from 0 up to size - 1.
-  def each_index(& : Int32 -> Nil) -> Nil
+  def each_index(&: Int32 -> Nil) -> Nil
     i = 0
     while i < size
       yield i
@@ -77,7 +77,7 @@ pub trait Indexable
   end
 
   # Yields elements in reverse order, from size - 1 down to 0.
-  def reverse_each(& : Elem -> Nil) -> Nil
+  def reverse_each(&: Elem -> Nil) -> Nil
     i = size - 1
     while i >= 0
       yield unsafe_fetch(i)
@@ -120,7 +120,7 @@ pub trait Indexable
 
   # Returns the element at index. If out of bounds, yields the original index
   # to the given block and returns its result.
-  def fetch(index: Int32, & : Int32 -> Elem) -> Elem
+  def fetch(index: Int32, &: Int32 -> Elem) -> Elem
     orig = index
     index = size + index if index < 0
     if index < 0 || index >= size
@@ -167,7 +167,7 @@ pub trait Indexable
   end
 
   # Returns the first index for which the block returns true, or nil.
-  def index(& : Elem -> Bool) -> Int32?
+  def index(&: Elem -> Bool) -> Int32?
     i = 0
     while i < size
       return i if yield unsafe_fetch(i)
@@ -187,7 +187,7 @@ pub trait Indexable
   end
 
   # Returns the last index for which the block returns true, or nil.
-  def rindex(& : Elem -> Bool) -> Int32?
+  def rindex(&: Elem -> Bool) -> Int32?
     i = size - 1
     while i >= 0
       return i if yield unsafe_fetch(i)
@@ -198,14 +198,14 @@ pub trait Indexable
 
   # Binary search on a sorted collection. Returns the first element for which
   # the block returns true, or nil if no element matches.
-  def bsearch(& : Elem -> Bool) -> Elem?
+  def bsearch(&: Elem -> Bool) -> Elem?
     idx = bsearch_index { |val| yield val }
     idx ? unsafe_fetch(idx) : nil
   end
 
   # Binary search returning the index of the first element for which the block
   # returns true, or nil.
-  def bsearch_index(& : Elem -> Bool) -> Int32?
+  def bsearch_index(&: Elem -> Bool) -> Int32?
     low = 0
     high = size
     while low < high
@@ -244,7 +244,7 @@ pub trait Indexable
   end
 
   # Yields slices of n elements each to the given block.
-  def each_slice(n: Int32, & : Array(Elem) -> Nil) -> Nil
+  def each_slice(n: Int32, &: Array(Elem) -> Nil) -> Nil
     raise "slice size must be positive" if n <= 0
     i = 0
     while i < size
@@ -267,7 +267,7 @@ pub trait Indexable
   end
 
   # Yields consecutive overlapping windows of n elements each.
-  def each_cons(n: Int32, & : Array(Elem) -> Nil) -> Nil
+  def each_cons(n: Int32, &: Array(Elem) -> Nil) -> Nil
     raise "cons size must be positive" if n <= 0
     return if n > size
     i = 0
@@ -328,7 +328,7 @@ pub trait Indexable
   end
 
   # Returns a sample element using the index returned by the caller's block.
-  def sample(& : Int32 -> Int32) -> Elem
+  def sample(&: Int32 -> Int32) -> Elem
     raise "can't sample empty collection" if empty?
     idx = yield size
     self[idx]
@@ -360,7 +360,7 @@ pub trait Indexable
   end
 
   # Structural equality comparing elements with a custom predicate block.
-  def equals?(other: self, & : Elem, Elem -> Bool) -> Bool
+  def equals?(other: self, &: Elem, Elem -> Bool) -> Bool
     return false unless size == other.size
     i = 0
     while i < size
@@ -433,7 +433,7 @@ pub trait IndexableMutable : Indexable
 
   # Replaces the element at index with what the block answers for it,
   # and answers the new value.
-  def update(index: Int32, & : Elem -> Elem) -> Elem
+  def update(index: Int32, &: Elem -> Elem) -> Elem
     asked = index
     index = size + index if index < 0
     raise "index #{asked} out of range for #{size} elements" if index < 0 || index >= size
@@ -522,7 +522,7 @@ pub trait IndexableMutable : Indexable
   end
 
   # Every element becomes what the block answers for its index.
-  def fill(& : Int32 -> Elem) -> self
+  def fill(&: Int32 -> Elem) -> self
     i = 0
     while i < size
       unsafe_put(i, yield i)

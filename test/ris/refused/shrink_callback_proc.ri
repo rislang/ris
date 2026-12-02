@@ -6,7 +6,7 @@ def exercise
   b = String::Builder.new
   b << "abc"
   v = b.finish
-  callback = ->(bytes : String::Builder) { bytes.clear }
+  callback = ->(bytes: String::Builder) { bytes.clear }
   invoke(callback, b)
   puts v
 end

@@ -37,7 +37,7 @@ pub struct ParsedHead
   # spelled, and the values of all its lines joined with ", " (RFC 9110
   # §5.3), in one string. A head has a few fields, so a repeat is looked
   # for among them rather than through a table.
-  def each_field(& : String, String -> Nil) -> Nil
+  def each_field(&: String, String -> Nil) -> Nil
     i = 0
     while i < @fields.size
       yield @fields[i].name, joined_value(i) unless repeated?(i)

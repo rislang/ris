@@ -553,11 +553,11 @@ pub struct Path
     end
   end
 
-  def each_part(& : String -> Nil) -> Nil
+  def each_part(&: String -> Nil) -> Nil
     parts.each { |part| yield part }
   end
 
-  def each_parent(& : Path -> Nil) -> Nil
+  def each_parent(&: Path -> Nil) -> Nil
     parents.each { |path| yield path }
   end
 

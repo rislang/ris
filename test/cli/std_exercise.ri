@@ -53,7 +53,7 @@ end
 impl Enumerable for SimpleSeq
   type Elem = Int32
 
-  def each(& : Int32 -> Nil) -> Nil
+  def each(&: Int32 -> Nil) -> Nil
     @items.each { |x| yield x }
   end
 end
@@ -71,7 +71,7 @@ end
 impl Enumerable for OnceSeq
   type Elem = Int32
 
-  def each(& : Int32 -> Nil) -> Nil
+  def each(&: Int32 -> Nil) -> Nil
     @walks = @walks + 1
     while !@items.empty?
       yield @items.shift

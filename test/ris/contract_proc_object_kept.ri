@@ -20,7 +20,7 @@ def invoke(callback: Proc(Label, Nil), label: Label)
   puts "#{label.size} #{label.uses}"
 end
 
-callback = ->(label : Label) { label.use; nil }
+callback = ->(label: Label) { label.use; nil }
 tape do
   name = ""
   name << "tag"

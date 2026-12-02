@@ -1082,7 +1082,7 @@ struct CurveBytes
     data[offset, size - offset]
   end
 
-  def self.text(size: Int32, & : Array::View(UInt8) -> _) -> String
+  def self.text(size: Int32, &: Array::View(UInt8) -> _) -> String
     bytes = Array(UInt8).new(size, 0_u8)
     yield bytes[0, size]
     String.build(size) { |writer| bytes.each { |b| writer.push(b) } }

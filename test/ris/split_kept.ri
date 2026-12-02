@@ -2,7 +2,7 @@
 # `split` made by copying it onto the owner that outlives the round.
 module test/ris/split_kept
 
-def each_line(text: String, & : String -> Nil) -> Nil
+def each_line(text: String, &: String -> Nil) -> Nil
   3.times { yield text; nil }
   nil
 end

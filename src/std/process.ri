@@ -719,7 +719,7 @@ class ProcessChild
                    chdir: String?,
                    env: Hash(String, String) | Hash(String, String?) |
                         Hash(String, Nil) | Nil,
-                   & : String, Array(String)? -> Nil | ProcessError) -> Nil | ProcessError
+                   &: String, Array(String)? -> Nil | ProcessError) -> Nil | ProcessError
     raise "#{who}: the command is empty" if command.empty?
     check_text(who, command, "the command")
     args.each { |arg| check_text(who, arg, "an argument") }
@@ -912,7 +912,7 @@ class ProcessChild
   end
 
   # This program's variables, as the platform holds them.
-  def self.each_variable(& : String, String -> Nil) -> Nil
+  def self.each_variable(&: String, String -> Nil) -> Nil
     {% if flag?(:win32) %}
       block = ::LibIyiEnv.GetEnvironmentStringsW
       return if block.address == 0_u64
@@ -1566,7 +1566,7 @@ class ProcessChild
       words = pointerof(words_room).as(Pointer(UInt64))
       words[0] = IyiScheduler.pollfd.to_u64
       words[1] = ov.address
-      proc = ->(context : Void*, fired : UInt8) { ProcessChild.ended(context) }
+      proc = ->(context: Void*, fired: UInt8) { ProcessChild.ended(context) }
       callback = Pointer(Void).new(Pointer(UInt64).new(pointerof(proc).address).value)
       registration = Pointer(Void).new(0_u64)
       # INFINITE, WT_EXECUTEONLYONCE.

@@ -9,6 +9,7 @@ def run_of(byte: Int32, n: Int32) -> String
     end
   end
 end
+
 def assert_true(cond: Bool, msg: String) -> Nil
   raise "ASSERTION FAILED: #{msg}" unless cond
 end
@@ -34,4 +35,3 @@ best_many = 0_i64
 end
 
 puts "a thousand members and one of 8 MB took #{best_many // 1000000} ms where that one took #{best_one // 1000000} ms"
-

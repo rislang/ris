@@ -218,7 +218,7 @@ pub class EventParser
     @dispatched = dispatched
   end
 
-  def feed(text: String, & : Event -> Nil) -> Nil
+  def feed(text: String, &: Event -> Nil) -> Nil
     p = text
     n = text.bytesize
     i = 0
@@ -448,7 +448,7 @@ pub struct SSE
   end
 
   private def self.lines(text: String,
-                         & : String -> Nil) -> Nil
+                         &: String -> Nil) -> Nil
     start = 0
     at = 0
     while at < text.bytesize
@@ -542,7 +542,7 @@ pub struct SSE
   # wrote its own first, whose body *block* writes through an
   # `EventWriter` as it goes (`Outgoing#stream`). The stream ends when the
   # block returns. A `Content-Type` the handler wrote is refused.
-  def self.stream(res: Outgoing, & : EventWriter -> Nil) -> Nil
+  def self.stream(res: Outgoing, &: EventWriter -> Nil) -> Nil
     if res.header("Content-Type")
       raise "SSE: Content-Type is the stream's own, text/event-stream"
     end
@@ -619,7 +619,7 @@ pub struct SSE
 
   # One connection's answer read: true when the block stopped, false when
   # the stream ended, or why it could not be read.
-  protected def self.follow(response: Response, parser: EventParser, & : Event -> Bool) -> Bool | SSEError | Cancelled | SocketError | HTTPError
+  protected def self.follow(response: Response, parser: EventParser, &: Event -> Bool) -> Bool | SSEError | Cancelled | SocketError | HTTPError
     status = response.status
     return SSEError.new("the server answered #{status}, not 200", status) unless status == 200
     type = response.header("Content-Type")

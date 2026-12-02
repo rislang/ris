@@ -98,7 +98,7 @@ struct Int32
     result
   end
 
-  def times(& : Int32 -> Nil) -> Nil
+  def times(&: Int32 -> Nil) -> Nil
     index = 0
     while index < self
       yield index

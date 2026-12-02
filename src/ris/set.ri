@@ -43,7 +43,7 @@ struct Set(T)
   end
 
   # Every element, in the order it went in.
-  def each(& : T -> Nil) -> Nil
+  def each(&: T -> Nil) -> Nil
     @entries.each { |value, _| yield value }
   end
 

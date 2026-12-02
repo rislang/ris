@@ -420,7 +420,7 @@ pub struct RisJsonFields
     child < 0 ? nil : Any.new(@document, child)
   end
 
-  def each(& : String, Any -> _) -> Nil
+  def each(&: String, Any -> _) -> Nil
     @document.each(@index) { |child| yield @document.key(child), Any.new(@document, child) }
   end
 
@@ -1973,7 +1973,7 @@ pub class PullParser
     val
   end
 
-  def read_array(& : -> Nil) -> Nil
+  def read_array(&: -> Nil) -> Nil
     read_begin_array
     while kind != Kind::EndArray
       yield
@@ -1983,7 +1983,7 @@ pub class PullParser
 
   # Yields each key of the object the reader is on, with the reader at its
   # value. A key named twice is refused, as `JSON.parse` refuses it.
-  def read_object(& : String -> Nil) -> Nil
+  def read_object(&: String -> Nil) -> Nil
     read_begin_object
     mark = @keys.size
     object = next_object
@@ -2085,7 +2085,7 @@ pub class PullParser
   end
 
   # Reads an object, yields once at the value of `key`, and skips the rest.
-  def on_key(key: String, & : -> Nil) -> Nil
+  def on_key(key: String, &: -> Nil) -> Nil
     read_begin_object
     found = false
     mark = @keys.size
@@ -2323,7 +2323,7 @@ pub class Builder
     @buffer.append(93_u8) # ']'
   end
 
-  def array(& : -> Nil) -> Nil
+  def array(&: -> Nil) -> Nil
     start_array
     yield
     end_array
@@ -2355,7 +2355,7 @@ pub class Builder
     @buffer.append(125_u8) # '}'
   end
 
-  def object(& : -> Nil) -> Nil
+  def object(&: -> Nil) -> Nil
     start_object
     yield
     end_object
@@ -2423,7 +2423,7 @@ pub class Builder
     h
   end
 
-  def field(name: String, & : -> Nil) -> Nil
+  def field(name: String, &: -> Nil) -> Nil
     field(name)
     yield
   end
@@ -2648,7 +2648,7 @@ pub struct Writer
     @out.push(93_u8)
   end
 
-  def array(& : -> Nil) -> Nil
+  def array(&: -> Nil) -> Nil
     start_array
     yield
     end_array
@@ -2668,7 +2668,7 @@ pub struct Writer
     @out.push(125_u8)
   end
 
-  def object(& : -> Nil) -> Nil
+  def object(&: -> Nil) -> Nil
     start_object
     yield
     end_object
@@ -2792,7 +2792,7 @@ pub struct Writer
     table[1] = table[1] + 1
   end
 
-  def field(name: String, & : -> Nil) -> Nil
+  def field(name: String, &: -> Nil) -> Nil
     field(name)
     yield
   end
@@ -3082,7 +3082,7 @@ pub struct Document
   end
 
   # Each value of the array or object at *index*, by index.
-  def each(index: Int32, & : Int32 -> _) -> Nil
+  def each(index: Int32, &: Int32 -> _) -> Nil
     kind = @tree[index].kind
     raise "#{kind} is not an array or an object" unless kind == Kind::Array || kind == Kind::Object
     @tree.each_child(index) { |child| yield child }
@@ -3483,7 +3483,7 @@ pub struct JSON
   # through a `Writer` the block is handed: `build` makes a String,
   # `write` adds to one. Per-level state is on this method's stack;
   # key spans and hash bins grow on the caller's tape.
-  def self.write(writer: String::Builder, indent: String | Int32 | Nil = nil, ascii_only: Bool = false, & : Writer -> Nil) -> Nil
+  def self.write(writer: String::Builder, indent: String | Int32 | Nil = nil, ascii_only: Bool = false, &: Writer -> Nil) -> Nil
     slots = uninitialized Int32[784]
     text = case indent
            when Int32
@@ -3510,7 +3510,7 @@ pub struct JSON
 
   # Each byte of a string's text whose escapes the lexer has checked,
   # decoded: `\uXXXX` (a surrogate pair into one code point) as UTF-8.
-  def self.each_decoded_byte(bytes: String, & : UInt8 -> Nil) -> Nil
+  def self.each_decoded_byte(bytes: String, &: UInt8 -> Nil) -> Nil
     size = bytes.bytesize
     i = 0
     while i < size
@@ -3590,7 +3590,7 @@ pub struct JSON
   # UTF-8 the reader takes back (RFC 8259 §8.1: a String holds any bytes,
   # a file name or a log line). Under *ascii_only* every code point past
   # ASCII is a `\uXXXX`, a surrogate pair past the basic plane.
-  def self.each_escaped_byte(bytes: String, ascii_only: Bool, & : UInt8 -> Nil) -> Nil
+  def self.each_escaped_byte(bytes: String, ascii_only: Bool, &: UInt8 -> Nil) -> Nil
     len = bytes.bytesize
     yield 34_u8
     i = 0
@@ -3645,7 +3645,7 @@ pub struct JSON
     yield 34_u8
   end
 
-  private def self.hex_u4(val: Int32, & : UInt8 -> Nil) -> Nil
+  private def self.hex_u4(val: Int32, &: UInt8 -> Nil) -> Nil
     hex = "0123456789abcdef"
     yield 92_u8
     yield 117_u8
@@ -3670,7 +3670,7 @@ pub struct JSON
   # Text written through a `Builder` the block is handed. `indent` is a
   # count of spaces or the string one level is indented by. A block that
   # writes no value, or leaves a container open, is refused.
-  def self.build(indent: String | Int32 | Nil = nil, & : Builder -> Nil) -> String
+  def self.build(indent: String | Int32 | Nil = nil, &: Builder -> Nil) -> String
     builder = Builder.new
     if indent.is_a?(Int32)
       builder.indent = indent.as(Int32)
@@ -4172,11 +4172,11 @@ end
 # `w.json { |json| ... }` is `JSON.write(w) { |json| ... }`, with the
 # writer, and so the tape, first on the line.
 pub trait WritesJSON
-  abstract def json(indent: String | Int32 | Nil = nil, ascii_only: Bool = false, & : Writer -> Nil) -> Nil
+  abstract def json(indent: String | Int32 | Nil = nil, ascii_only: Bool = false, &: Writer -> Nil) -> Nil
 end
 
 impl WritesJSON for String::Builder
-  def json(indent: String | Int32 | Nil = nil, ascii_only: Bool = false, & : Std::Json::Writer -> Nil) -> Nil
+  def json(indent: String | Int32 | Nil = nil, ascii_only: Bool = false, &: Std::Json::Writer -> Nil) -> Nil
     Std::Json::JSON.write(self, indent, ascii_only) { |j| yield j }
   end
 end

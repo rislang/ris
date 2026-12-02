@@ -163,7 +163,7 @@ STEPS = [] of {String, String}
 
 # *script* served on a port of its own while the block runs as a client
 # of it; the server's lines, a NUL, then the DATA it read.
-def serve(script: Array({String, String}), & : Int32 -> Nil) -> String
+def serve(script: Array({String, String}), &: Int32 -> Nil) -> String
   listener = IyiSocket.listen("127.0.0.1", 0)
   port = listener.local_port
   STEPS.clear

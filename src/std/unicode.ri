@@ -3282,7 +3282,7 @@ pub struct Unicode
 
   # Yields the up to three code points of a `{code point, first, second,
   # third}` row, stopping at the first zero; answers whether there was a row.
-  private def self.yield_special(table: RisCodeTable, cp: Int32, & : Int32 -> Nil) -> Bool
+  private def self.yield_special(table: RisCodeTable, cp: Int32, &: Int32 -> Nil) -> Bool
     at = search_key(table, 4, cp)
     return false if at < 0
     data = table
@@ -3306,7 +3306,7 @@ pub struct Unicode
 
   # The full uppercase mapping, one character at a time: `ß` yields `S` twice,
   # `ŉ` yields `ʼ` and `N`.
-  def self.upcase(char: Char, options: CaseOptions = CaseOptions::None, & : Char -> Nil) -> Nil
+  def self.upcase(char: Char, options: CaseOptions = CaseOptions::None, &: Char -> Nil) -> Nil
     cp = char.ord
     if ascii_upcase?(cp, options)
       yield ascii_upcase(cp).unsafe_chr
@@ -3338,7 +3338,7 @@ pub struct Unicode
   end
 
   # The full lowercase mapping, one character at a time.
-  def self.downcase(char: Char, options: CaseOptions = CaseOptions::None, & : Char -> Nil) -> Nil
+  def self.downcase(char: Char, options: CaseOptions = CaseOptions::None, &: Char -> Nil) -> Nil
     if options.fold?
       foldcase(char) { |part| yield part }
       return
@@ -3377,7 +3377,7 @@ pub struct Unicode
   end
 
   # The full titlecase mapping, one character at a time: `ß` yields `S`, `s`.
-  def self.titlecase(char: Char, options: CaseOptions = CaseOptions::None, & : Char -> Nil) -> Nil
+  def self.titlecase(char: Char, options: CaseOptions = CaseOptions::None, &: Char -> Nil) -> Nil
     cp = char.ord
     if ascii_upcase?(cp, options)
       yield ascii_upcase(cp).unsafe_chr
@@ -3410,7 +3410,7 @@ pub struct Unicode
   end
 
   # The full case folding, one character at a time: `ß` yields `s` twice.
-  def self.foldcase(char: Char, & : Char -> Nil) -> Nil
+  def self.foldcase(char: Char, &: Char -> Nil) -> Nil
     cp = char.ord
     table = casefold_table
     at = search_range(table, 3, cp)
@@ -3456,7 +3456,7 @@ pub struct Unicode
   # them. A case-insensitive class folds itself against these, about 1,400
   # of them, rather than asking `case_orbit` of each of the hundred
   # thousand code points a class like `\p{L}` holds.
-  def self.each_case_orbit(& : Array(Int32) -> Nil) -> Nil
+  def self.each_case_orbit(&: Array(Int32) -> Nil) -> Nil
     table = orbit_table
     data = orbit_members_table
     row = 0
@@ -4074,7 +4074,7 @@ pub struct Unicode
   end
 
   # Each grapheme cluster, in order.
-  def self.each_grapheme(text: String, & : String -> _) -> Nil
+  def self.each_grapheme(text: String, &: String -> _) -> Nil
     bytes = text
     size = text.bytesize
     return if size == 0
@@ -4169,7 +4169,7 @@ struct ::String
     Std::Unicode::Unicode.grapheme_size(self)
   end
 
-  def each_grapheme(& : String -> _) -> Nil
+  def each_grapheme(&: String -> _) -> Nil
     Std::Unicode::Unicode.each_grapheme(self) { |cluster| yield cluster }
   end
 end

@@ -224,7 +224,7 @@ class SignalWaiter
       @@arrived.set(0_u64)
       @@port.set(0_u64)
       @@slot.set(0_u64)
-      proc = ->(event : Int32) { SignalWaiter.console_event(event) }
+      proc = ->(event: Int32) { SignalWaiter.console_event(event) }
       address = Pointer(Void).new(Pointer(UInt64).new(pointerof(proc).address).value)
       raise "Signal.wait: SetConsoleCtrlHandler refused" if LibKernel32.SetConsoleCtrlHandler(address, 1) == 0
     end
@@ -350,7 +350,7 @@ class SignalWaiter
     # rather than failed, and on x86_64 Linux the restorer the kernel
     # needs to return.
     private def self.handle(signal: Int32) -> Nil
-      entry = IyiStackGuard.address_of_handler(->(number : Int32, info : Void*, context : Void*) { SignalWaiter.arrived(number) })
+      entry = IyiStackGuard.address_of_handler(->(number: Int32, info: Void*, context: Void*) { SignalWaiter.arrived(number) })
       {% if flag?(:darwin) %}
         storage = uninitialized UInt64[2]
         action = pointerof(storage).as(Pointer(UInt64))

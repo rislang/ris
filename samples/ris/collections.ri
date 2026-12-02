@@ -25,7 +25,7 @@ end
 impl Enumerable for Nums
   type Elem = Int32
 
-  def each(& : Int32 -> Nil) -> Nil
+  def each(&: Int32 -> Nil) -> Nil
     @a.each { |x| yield x }
   end
 end
@@ -39,7 +39,7 @@ end
 impl Enumerable for Words
   type Elem = String
 
-  def each(& : String -> Nil) -> Nil
+  def each(&: String -> Nil) -> Nil
     @a.each { |x| yield x }
   end
 end

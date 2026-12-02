@@ -198,6 +198,12 @@ module Iyi
     # before the change (`Iyi::UsingRewrite`), and has to read it to.
     property iyi_reads_using = false
 
+    # ris: record a proc literal parameter written `name : T` (SPEC 7.7)
+    # in `ris_old_proc_params` rather than refusing it: `ris check --fix`
+    # reads the file to rewrite it (`Iyi::SignatureRewrite`).
+    property ris_collect_old_params = false
+    getter ris_old_proc_params = [] of ASTNode
+
     # iyi: the package this file is a module of, when it is one: its modules
     # live under the package's name (`Mod::ModFile.package_name`), so two
     # packages' `util`s are `Pa::Util` and `Pb::Util` and not one type. A
@@ -4208,6 +4214,7 @@ module Iyi
         end
 
         a_def = Def.new("->", params, body, return_type: return_type).at(location).at_end(end_location)
+        a_def.ris_source = iyi?
         ProcLiteral.new(a_def).at(location).at_end(end_location)
       end
       @inside_defer = inside_defer
@@ -4222,11 +4229,11 @@ module Iyi
         msg = String.build do |msg|
           msg << %[unexpected token: "|", proc literals specify their parameters like this: ->(]
           if @token.type.ident?
-            msg << @token.value.to_s << " : Type"
+            msg << @token.value.to_s << (iyi? ? ": Type" : " : Type")
             next_token_skip_space_or_newline
             msg << ", ..." if @token.type.op_comma?
           else
-            msg << "param : Type"
+            msg << (iyi? ? "param: Type" : "param : Type")
           end
           msg << ") { ... }"
         end
@@ -4239,13 +4246,23 @@ module Iyi
       name = check_ident
       location = @token.location
       end_location = token_end_location
-      next_token_skip_space_or_newline
+      next_token
+      spaced = @token.type.space? || @token.type.newline?
+      skip_space_or_newline
 
       if @token.type.op_colon?
         next_token_skip_space_or_newline
 
         type = parse_bare_proc_type
         end_location = type.end_location
+        # ris: `->(name: T)` is the parameter form (SPEC 7.7).
+        if iyi? && spaced
+          if @ris_collect_old_params
+            @ris_old_proc_params << type
+          else
+            raise "old proc literal parameter: write `->(#{name}: #{type})` (SPEC 7.7); `ris check --fix` makes the edit", location
+          end
+        end
       end
 
       if @token.type.op_comma?
@@ -6156,9 +6173,11 @@ module Iyi
       # The old form is recorded where its edit can be made: a def written
       # in a `.ri` file with a `name : T` or a `: R`.
       old_signature = nil
-      if iyi? && !arrow_type && (@ris_old_restrictions.present? || return_type)
+      # A def written with `-> R` may still hold an old `& : T`.
+      old_return = arrow_type ? nil : return_type
+      if iyi? && (@ris_old_restrictions.present? || old_return)
         if (stop = end_location) && signature_start.filename == stop.filename
-          old_signature = RisOldSignature.new(signature_start, stop, @ris_old_restrictions.dup, return_type)
+          old_signature = RisOldSignature.new(signature_start, stop, @ris_old_restrictions.dup, old_return)
         end
       end
       @ris_old_restrictions.clear
@@ -6576,14 +6595,18 @@ module Iyi
 
       if @token.type.op_amp?
         next_token
-        space_after_amp = @token.type.space?
+        space_after_amp = @token.type.space? || @token.type.newline?
         skip_space_or_newline
 
-        if @token.type.op_colon? && !space_after_amp # anonymous block arg without space
+        if @token.type.op_colon? && !space_after_amp && !iyi? # anonymous block arg without space
           warnings.add_warning_at @token.location, "space required before colon in type restriction (run `ris check format --fix` to fix this)"
         end
 
         block_param = parse_def_block_param(extra_assigns, annotations)
+        # ris: a nameless block param is `&: T` (SPEC 7.7); `& : T` is old.
+        if iyi? && space_after_amp && block_param.name.empty? && (old = block_param.restriction)
+          @ris_old_restrictions << old
+        end
         skip_space_or_newline
         # When block_param.name is empty, this is an anonymous parameter.
         # An anonymous parameter should not conflict other parameters names.
@@ -6732,6 +6755,7 @@ module Iyi
       else
         param_name, _external_name, found_space, uses_param = parse_param_name(name_location, extra_assigns, allow_external_name: false)
         @uses_block_arg = true if uses_param
+        skip_space_or_newline if iyi?
       end
 
       if @token.type.op_colon?

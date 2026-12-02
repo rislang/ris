@@ -357,7 +357,7 @@ prove_fails '* repeats once' repeat_once tape_api.ri \
 
 prove_fails 'uniq by a key keeps everything' uniq_key tape_api.ri \
   'array: uniq by a key keeps the first of each' \
-  '/^  def uniq(& : T -> U) -> Array(T) forall U$/,/^  end$/{/^      next if seen.has_key?(key)$/d;}'
+  '/^  def uniq(&: T -> U) -> Array(T) forall U$/,/^  end$/{/^      next if seen.has_key?(key)$/d;}'
 
 prove_fails 'fetch answers the default' fetch_default hash_tape.ri \
   'hash: fetch answers the value' \
@@ -381,7 +381,7 @@ prove_fails 'update answers the new value' update_new tape_api.ri \
 
 prove_fails 'the entry walk skips the oldest' entry_walk hash_tape.ri \
   'hash: each counts what size says' \
-  '/def each(\& : K, V -> Nil)/,/^  end$/s/^    i = 0$/    i = 1/'
+  '/def each(\&: K, V -> Nil)/,/^  end$/s/^    i = 0$/    i = 1/'
 
 prove_fails 'select_in_place rejects' select_rejects tape_api.ri \
   'hash: select_in_place keeps' \

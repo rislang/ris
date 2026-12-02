@@ -242,7 +242,7 @@ SCRIPT_SEPARATOR = "\u001E"
 # exactly as written, then closes it: a stream dropped where the test
 # wants it. Answers the request heads it read and the milliseconds
 # between one connection and the next (0 for the first).
-def scripted(answers: Array(String), & : String -> Nil) -> {Array(String), Array(Int64)}
+def scripted(answers: Array(String), &: String -> Nil) -> {Array(String), Array(Int64)}
   l = IyiSocket.listen("127.0.0.1", 0)
   port = l.local_port
   base = "http://127.0.0.1:#{port}/stream"

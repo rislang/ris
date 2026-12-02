@@ -70,7 +70,7 @@ pub class Deque(T)
   end
 
   # size elements, each what the block answers for its index.
-  def self.new(size: Int32, & : Int32 -> T) -> Deque(T)
+  def self.new(size: Int32, &: Int32 -> T) -> Deque(T)
     raise "negative size" if size < 0
     deq = Deque(T).new(size)
     i = 0

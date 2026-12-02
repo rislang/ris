@@ -151,7 +151,7 @@ end
 
 pub trait Steppable
   # Iterates from self to limit incrementing by step_val on each iteration.
-  def step(*, to limit: self? = nil, by step_val: self, exclusive: ::Bool = false, & : self -> ::Nil) -> ::Nil
+  def step(*, to limit: self? = nil, by step_val: self, exclusive: ::Bool = false, &: self -> ::Nil) -> ::Nil
     iter = self.step(to: limit, by: step_val, exclusive: exclusive)
     until (item = iter.next).is_a?(Stop)
       yield item

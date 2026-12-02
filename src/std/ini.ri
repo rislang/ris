@@ -308,7 +308,7 @@ pub struct RisIni
   end
 
   # Each key of *section* and its value, in order.
-  def each(section: String, & : String, String -> Nil) -> Nil
+  def each(section: String, &: String, String -> Nil) -> Nil
     at = @section_at[section]?
     return unless at
     @entries.each do |entry|

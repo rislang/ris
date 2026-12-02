@@ -445,9 +445,9 @@ describe Iyi::IyiMod do
     ]), io
     text = io.to_s
 
-    text.should contain "  def map(a: Int32, & : (Elem -> U)) -> Array(U) forall U"
+    text.should contain "  def map(a: Int32, &: (Elem -> U)) -> Array(U) forall U"
     # A block parameter alone still gets the parentheses it needs.
-    text.should contain "  abstract def each(& : (Elem -> Nil)) -> Nil"
+    text.should contain "  abstract def each(&: (Elem -> Nil)) -> Nil"
     text.should contain "  def self.zero -> self"
   end
 
@@ -1752,7 +1752,7 @@ describe Iyi::IyiMod do
           def initialize(@value: T)
           end
 
-          def map(& : T -> U) -> Box(U) forall U
+          def map(&: T -> U) -> Box(U) forall U
             Box(U).new(yield value)
           end
         end
@@ -5390,7 +5390,7 @@ describe Iyi::IyiMod do
     text = io.to_s
 
     text.should contain "pub struct List(T)"
-    text.should contain "  def each(& : (T -> Nil)) -> Nil\n  end\n"
+    text.should contain "  def each(&: (T -> Nil)) -> Nil\n  end\n"
     text.should contain "impl ::Std::Enumerable::Enumerable for ::Std::List::List(T) forall T\n  type Elem = T\nend\n"
   end
 

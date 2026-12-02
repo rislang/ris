@@ -3,6 +3,7 @@ import std/static_array
 def pair(x: Int32, y: Int32) -> StaticArray(Int32, 2)
   StaticArray(Int32, 2).new { |i| i == 0 ? x : y }
 end
+
 def assert_true(cond: Bool, msg: String) -> Nil
   raise "ASSERTION FAILED: #{msg}" unless cond
 end

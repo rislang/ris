@@ -147,7 +147,7 @@ pub struct Der
   # written, each with its depth below it: the whole tree read and every
   # length and tag checked. Primitive contents are not decoded; that is
   # the typed readers' job, asked of the values a schema names.
-  def self.walk(value: DerValue, & : DerValue, Int32 -> Nil) -> Nil | Asn1Error
+  def self.walk(value: DerValue, &: DerValue, Int32 -> Nil) -> Nil | Asn1Error
     # A stack of its own rather than the call stack, so a value nested a
     # million deep is a refusal at depth 65 and not an overflow, and in
     # the order written: each value's children pushed last first.
@@ -634,7 +634,7 @@ struct DerText
   end
 
   # The first offset in [*from*, *stop*) whose byte the block refuses, or -1.
-  def self.first_outside(data: Array::View(UInt8), from: Int32, stop: Int32, & : UInt8 -> Bool) -> Int32
+  def self.first_outside(data: Array::View(UInt8), from: Int32, stop: Int32, &: UInt8 -> Bool) -> Int32
     i = from
     while i < stop
       return i unless yield data[i]

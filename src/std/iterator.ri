@@ -42,7 +42,7 @@
 #
 # ## Why Enumerable does not have #lazy
 #
-# `Enumerable` defines `abstract def each(& : Elem -> Nil) -> Nil`. A push-based
+# `Enumerable` defines `abstract def each(&: Elem -> Nil) -> Nil`. A push-based
 # interface cannot be converted to a pull-based iterator without either:
 # 1. Buffering the entire sequence into an array, which destroys laziness and
 #    hangs on infinite sequences, or
@@ -187,7 +187,7 @@ pub trait Iterator
     WithIndexIterator(self, Elem).new(self, offset)
   end
 
-  def with_index(offset: Int32 = 0, & : Elem, Int32 -> Nil) -> Nil
+  def with_index(offset: Int32 = 0, &: Elem, Int32 -> Nil) -> Nil
     i = offset
     until (item = self.next).is_a?(Stop)
       yield item, i
@@ -217,7 +217,7 @@ pub trait Iterator
 
   # ---- terminals -----------------------------------------------------------
 
-  def each(& : Elem -> Nil) -> Nil
+  def each(&: Elem -> Nil) -> Nil
     until (item = self.next).is_a?(Stop)
       yield item
     end
@@ -233,13 +233,13 @@ pub trait Iterator
     result
   end
 
-  def reduce(initial: U, & : U, Elem -> U) -> U forall U
+  def reduce(initial: U, &: U, Elem -> U) -> U forall U
     acc = initial
     each { |e| acc = yield acc, e }
     acc
   end
 
-  def reduce?(& : Elem, Elem -> Elem) -> Elem?
+  def reduce?(&: Elem, Elem -> Elem) -> Elem?
     acc = nil
     each do |e|
       current = acc
@@ -254,7 +254,7 @@ pub trait Iterator
     n
   end
 
-  def count(& : Elem -> Bool) -> Int32
+  def count(&: Elem -> Bool) -> Int32
     n = 0
     each { |e| n = n + 1 if yield e }
     n
@@ -278,17 +278,17 @@ pub trait Iterator
     false
   end
 
-  def any?(& : Elem -> Bool) -> Bool
+  def any?(&: Elem -> Bool) -> Bool
     each { |e| return true if yield e }
     false
   end
 
-  def all?(& : Elem -> Bool) -> Bool
+  def all?(&: Elem -> Bool) -> Bool
     each { |e| return false unless yield e }
     true
   end
 
-  def none?(& : Elem -> Bool) -> Bool
+  def none?(&: Elem -> Bool) -> Bool
     each { |e| return false if yield e }
     true
   end
@@ -298,7 +298,7 @@ pub trait Iterator
   # wants the panic writes `|| raise` as the prelude does. `first?`/`first`
   # below keeps its pair — an exhausted iterator has no first element, which
   # is a question with no answer.
-  def find(& : Elem -> Bool) -> Elem?
+  def find(&: Elem -> Bool) -> Elem?
     each { |e| return e if yield e }
     nil
   end

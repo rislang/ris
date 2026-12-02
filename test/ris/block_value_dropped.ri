@@ -9,7 +9,7 @@ class Box
   end
 end
 
-def each_twice(& : Int32 -> _) -> Nil
+def each_twice(&: Int32 -> _) -> Nil
   yield 1
   i = 2
   while i < 4

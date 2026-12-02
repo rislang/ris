@@ -300,24 +300,24 @@ pub class Benchmark
     end
   end
 
-  def self.bm(& : BM::Job -> Nil) -> Nil
+  def self.bm(&: BM::Job -> Nil) -> Nil
     report = BM::Job.new
     yield report
     report.execute
   end
 
-  def self.ips(calculation: Std::Time::Span = Std::Time::Span.seconds(5), warmup: Std::Time::Span = Std::Time::Span.seconds(2), interactive: Bool = false, & : IPS::Job -> Nil) -> Nil
+  def self.ips(calculation: Std::Time::Span = Std::Time::Span.seconds(5), warmup: Std::Time::Span = Std::Time::Span.seconds(2), interactive: Bool = false, &: IPS::Job -> Nil) -> Nil
     job = IPS::Job.new(calculation, warmup, interactive)
     yield job
     job.execute
     job.report
   end
 
-  def self.ips(calculation: Int32 = 5, warmup: Int32 = 2, interactive: Bool = false, & : IPS::Job -> Nil) -> Nil
+  def self.ips(calculation: Int32 = 5, warmup: Int32 = 2, interactive: Bool = false, &: IPS::Job -> Nil) -> Nil
     ips(Std::Time::Span.seconds(calculation.to_i64), Std::Time::Span.seconds(warmup.to_i64), !!interactive) { |job| yield job }
   end
 
-  def self.measure(label: String = "", & : -> Nil) -> BM::Tms
+  def self.measure(label: String = "", &: -> Nil) -> BM::Tms
     t0 = Std::Time::Time.monotonic
     yield
     t1 = Std::Time::Time.monotonic
@@ -325,7 +325,7 @@ pub class Benchmark
     BM::Tms.new(real, label)
   end
 
-  def self.realtime(& : -> Nil) -> Std::Time::Span
+  def self.realtime(&: -> Nil) -> Std::Time::Span
     t0 = Std::Time::Time.monotonic
     yield
     t1 = Std::Time::Time.monotonic

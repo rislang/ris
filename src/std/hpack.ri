@@ -132,7 +132,7 @@ pub struct TapeHeaders
     @fields[index]
   end
 
-  def each(& : HeaderField -> Nil) -> Nil
+  def each(&: HeaderField -> Nil) -> Nil
     @fields.each { |field| yield field }
   end
 end

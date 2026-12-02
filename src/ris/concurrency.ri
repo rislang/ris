@@ -1434,7 +1434,7 @@ class IyiScheduler
 
   # Each live fiber of every thread, the one being linked in included,
   # and each parallel task waiting to start.
-  def self.each_fiber(& : IyiFiber -> Nil) -> Nil
+  def self.each_fiber(&: IyiFiber -> Nil) -> Nil
     fiber = @@pending
     while fiber.is_a?(IyiFiber)
       yield fiber
@@ -3554,7 +3554,7 @@ end
         page = __iyi_mmap(PAGE).address
         Pointer(UInt64).new(page + W_HANDLE).value = handle.address
         Pointer(UInt64).new(page + W_DOORBELL).value = LibC.CreateSemaphoreW(nil, 0_i32, 1_i32, nil).address
-        entry = ->(argument : UInt64) { IyiStdinReader.run(argument) }
+        entry = ->(argument: UInt64) { IyiStdinReader.run(argument) }
         thread = LibC.CreateThread(nil, 0_u64, Pointer(Void).new(Pointer(UInt64).new(pointerof(entry).address).value),
           Pointer(Void).new(0_u64), 4_i32, nil)
         if thread.address != 0_u64
@@ -4210,7 +4210,7 @@ class RisGroupSlot
     adopt(fiber)
     task = RisTaskSlot.take(fiber, self)
     words = pointerof(block).as(Pointer(Void*))
-    task.start(words[0], words[1], ->(run : RisTaskSlot) { RisTaskCall(T).run(run) })
+    task.start(words[0], words[1], ->(run: RisTaskSlot) { RisTaskCall(T).run(run) })
     fiber.task_run = task
     fiber.recycle = true
     track(task)
@@ -4231,7 +4231,7 @@ class RisGroupSlot
       fiber.parallel = true
       task = RisTaskSlot.take(fiber, self)
       words = pointerof(block).as(Pointer(Void*))
-      task.start(words[0], words[1], ->(run : RisTaskSlot) { RisTaskCall(T).run(run) })
+      task.start(words[0], words[1], ->(run: RisTaskSlot) { RisTaskCall(T).run(run) })
       fiber.task_run = task
       adopt(fiber)
       track(task)
@@ -4505,7 +4505,7 @@ end
 #
 # ris: the deferred close captures nothing, so it costs no closure: it
 # ends the innermost `group do` of this task (`IyiGroup.close_scoped`).
-def group(& : IyiGroup -> U) -> U forall U
+def group(&: IyiGroup -> U) -> U forall U
   g = IyiGroup.scoped
   defer IyiGroup.close_scoped
   answer = yield g
@@ -4588,7 +4588,7 @@ end
     end
 
     def self.handler_entry -> UInt64
-      address_of_handler(->(signal : Int32, info : Void*, context : Void*) { IyiStackGuard.faulted(signal, info.address, context.address) })
+      address_of_handler(->(signal: Int32, info: Void*, context: Void*) { IyiStackGuard.faulted(signal, info.address, context.address) })
     end
 
     # Per thread: an alternate stack for the handler to run on, because the

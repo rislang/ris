@@ -293,7 +293,7 @@ end
       answer
     end
 
-    private def self.each_certificate(array: Void*, & : Void* -> Nil) -> Nil
+    private def self.each_certificate(array: Void*, &: Void* -> Nil) -> Nil
       count = LibCoreFoundation.CFArrayGetCount(array)
       i = 0_i64
       while i < count
@@ -328,7 +328,7 @@ end
     # is { DWORD encoding; BYTE* encoded; DWORD size; ... } on the 64-bit
     # ABI: the bytes' pointer at 8, their count at 16. The enumeration
     # frees the context it is handed, so the last one needs no release.
-    private def self.each_der(name: String, & : Array(UInt8) -> Nil) -> Nil
+    private def self.each_der(name: String, &: Array(UInt8) -> Nil) -> Nil
       wide = Array(UInt16).new(name.bytesize + 1, 0_u16)
       i = 0
       while i < name.bytesize

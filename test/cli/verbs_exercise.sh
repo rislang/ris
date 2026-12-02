@@ -757,7 +757,7 @@ fmt_gives() { # fmt_gives <label> <input> [<want>]; <want> defaults to <input>
 fmt_gives "keeps a block's } off the last line, after a comment on its {" \
   $'def run(&)\n  yield\nend\n\nrun { # c\n  y = 1\n  puts y # d\n}\n'
 fmt_gives "keeps a proc literal's } off the last line, after a comment on its {" \
-  $'f = ->(b : Int32) { # c\n  x = b\n  x + 1 # d\n}\n'
+  $'f = ->(b: Int32) { # c\n  x = b\n  x + 1 # d\n}\n'
 fmt_gives "keeps a proc literal's end off the last line, after a comment on its do" \
   $'f = -> do # c\n  x = 1\n  x + 1 # d\nend\n'
 fmt_gives "keeps the comment lines under do |x| # c inside the block" \
@@ -802,7 +802,7 @@ refuses "a class method named or_panic" '`or_panic` is a reserved name in ris' -
 # `group do ... end` is the task group by name (iyi SPEC III.4.9), so a
 # class's own `def group` compiled and its call was lowered as a group:
 # "undefined method 'join' for Spawner". The def is refused now.
-printf 'module groupdef\n\nclass Pool\n  def group(& : Int32 -> Int32) -> Int32\n    yield 1\n  end\nend\n' > groupdef.ri
+printf 'module groupdef\n\nclass Pool\n  def group(&: Int32 -> Int32) -> Int32\n    yield 1\n  end\nend\n' > groupdef.ri
 refuses "a method named group" '`group` is a reserved name in ris' -- "$RIS" check types groupdef.ri
 # Under a comment on an `if` or `while` line, `/=` was read as a regex.
 fmt_gives "takes x /= y and x //= y under a comment on an if or while line" \

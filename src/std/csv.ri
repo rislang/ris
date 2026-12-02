@@ -57,7 +57,7 @@ pub struct CSV
     write_rows(rows, writer)
   end
 
-  def self.parse(text: String, & : Array(String) -> Nil) -> Nil
+  def self.parse(text: String, &: Array(String) -> Nil) -> Nil
     row = Array(String).new
     n = text.bytesize
     src = text
@@ -497,7 +497,7 @@ pub class CSVReader
   end
 
   # Each row left, in order; the error that stopped them, if one did.
-  def each(& : CSVRow -> Nil) -> Nil | CSVError
+  def each(&: CSVRow -> Nil) -> Nil | CSVError
     if @has_headers
       if bad = load_header
         return bad

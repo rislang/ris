@@ -161,7 +161,7 @@ prove_fails "trait block iteration default" mut4 "yield item" "nil"
 # builds, so the exercise has to notice doubles no longer step.
 prove_fails "doubles do not step" mut6 "impl Steppable for Float64
 end" "impl Steppable for Float64
-  def step(*, to limit: self? = nil, by step_val: self, exclusive: ::Bool = false, & : self -> ::Nil) -> ::Nil
+  def step(*, to limit: self? = nil, by step_val: self, exclusive: ::Bool = false, &: self -> ::Nil) -> ::Nil
   end
 end"
 prove_fails "overflow-safe gap compare" mut5 "gap = ((limit - @step) <=> @current)" "tmp = @current + @step

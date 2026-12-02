@@ -1048,7 +1048,7 @@ class RisDnsLog
     @entries.join(separator)
   end
 
-  def count(& : String -> Bool) -> Int32
+  def count(&: String -> Bool) -> Int32
     drain
     @entries.count { |entry| yield entry }
   end

@@ -157,7 +157,7 @@ struct String
     result
   end
 
-  def each_char(& : Char -> Nil) -> Nil
+  def each_char(&: Char -> Nil) -> Nil
     i = 0
     while i < bytesize
       lead = self[i].to_i32
@@ -227,11 +227,11 @@ struct Array(T)
     sorted
   end
 
-  def sort(& : T, T -> Int32) -> self
+  def sort(&: T, T -> Int32) -> self
     sorted { |a, b| yield a, b }
   end
 
-  def sort_by(& : T -> U) -> self forall U
+  def sort_by(&: T -> U) -> self forall U
     sorted_by { |v| yield v }
   end
 
@@ -249,7 +249,7 @@ struct Array(T)
     index >= 0 && index < size ? self[index] : nil
   end
 
-  def reject(& : T -> Bool) -> self
+  def reject(&: T -> Bool) -> self
     self.select { |v| !(yield v) }
   end
 
@@ -267,7 +267,7 @@ struct Array(T)
     best
   end
 
-  def each_slice(n: Int32, & : Array(T) -> Nil) -> Nil
+  def each_slice(n: Int32, &: Array(T) -> Nil) -> Nil
     raise "slice size must be positive" if n <= 0
     i = 0
     while i < size
@@ -282,18 +282,18 @@ struct Array(T)
     end
   end
 
-  def find(& : T -> Bool) -> T?
+  def find(&: T -> Bool) -> T?
     each { |v| return v if yield v }
     nil
   end
 
-  def reduce(initial: U, & : U, T -> U) -> U forall U
+  def reduce(initial: U, &: U, T -> U) -> U forall U
     acc = initial
     each { |v| acc = yield acc, v }
     acc
   end
 
-  def compact_map(& : T -> U?) -> Array(U) forall U
+  def compact_map(&: T -> U?) -> Array(U) forall U
     result = Array(U).new(size < 4 ? 4 : size)
     each do |v|
       got = yield v
@@ -302,7 +302,7 @@ struct Array(T)
     result
   end
 
-  def flat_map(& : T -> Array(U)) -> Array(U) forall U
+  def flat_map(&: T -> Array(U)) -> Array(U) forall U
     result = Array(U).new(size < 4 ? 4 : size)
     each { |v| (yield v).each { |u| result << u } }
     result
@@ -316,40 +316,40 @@ struct Array(T)
 end
 
 struct Hash(K, V)
-  def map(& : K, V -> U) -> Array(U) forall U
+  def map(&: K, V -> U) -> Array(U) forall U
     result = Array(U).new(size < 4 ? 4 : size)
     each { |k, v| result << (yield k, v) }
     result
   end
 
-  def select(& : K, V -> Bool) -> Hash(K, V)
+  def select(&: K, V -> Bool) -> Hash(K, V)
     result = Hash(K, V).new(size)
     each { |k, v| result[k] = v if yield k, v }
     result
   end
 
-  def reject(& : K, V -> Bool) -> Hash(K, V)
+  def reject(&: K, V -> Bool) -> Hash(K, V)
     self.select { |k, v| !(yield k, v) }
   end
 
-  def transform_values(& : V, K -> U) -> Hash(K, U) forall U
+  def transform_values(&: V, K -> U) -> Hash(K, U) forall U
     result = Hash(K, U).new(size)
     each { |k, v| result[k] = yield v, k }
     result
   end
 
-  def any?(& : K, V -> Bool) -> Bool
+  def any?(&: K, V -> Bool) -> Bool
     each { |k, v| return true if yield k, v }
     false
   end
 
-  def count(& : K, V -> Bool) -> Int32
+  def count(&: K, V -> Bool) -> Int32
     n = 0
     each { |k, v| n += 1 if yield k, v }
     n
   end
 
-  def sum(& : K, V -> U) -> U forall U
+  def sum(&: K, V -> U) -> U forall U
     n = U.zero
     each { |k, v| n += yield k, v }
     n
@@ -462,7 +462,7 @@ struct Hash(K, V)
     self[key]
   end
 
-  def fetch(key: K, & : K -> U) -> V | U forall U
+  def fetch(key: K, &: K -> U) -> V | U forall U
     index = find(key)
     index < 0 ? yield(key) : @values[index]
   end
@@ -536,7 +536,7 @@ struct Array(T)
 end
 
 struct Char
-  def each_byte(& : UInt8 -> _) -> Nil
+  def each_byte(&: UInt8 -> _) -> Nil
     point = ord
     if point < 0x80
       yield point.to_u8
@@ -605,7 +605,7 @@ struct StaticArray(T, N)
   # Creates a new StaticArray filled by invoking the block for each index.
   # In the runtime, so the loop keeps each element the block makes on the
   # caller's tape, as Array.new's does (a std loop round frees its own).
-  def self.new(& : Int32 -> T) -> self
+  def self.new(&: Int32 -> T) -> self
     array = uninitialized self
     i = 0
     while i < N
@@ -752,7 +752,7 @@ struct Array(T)
 end
 
 struct Array::View(T)
-  def map(& : T -> U) -> Array(U) forall U
+  def map(&: T -> U) -> Array(U) forall U
     Array(U).new(size) { |i| yield self[i] }
   end
 end
@@ -762,7 +762,7 @@ struct Hash(K, V)
     Tape.owner_copy(self, RisCurrentTape.new)
   end
 
-  def reject_in_place(& : K, V -> Bool) -> self
+  def reject_in_place(&: K, V -> Bool) -> self
     removed = Array(K).new(size)
     each { |key, value| removed << key if yield key, value }
     removed.each { |key| delete(key) }
@@ -830,7 +830,7 @@ struct Array::View(T)
 end
 
 struct Array::View(T)
-  def each_with_index(& : T, Int32 -> _) -> Nil
+  def each_with_index(&: T, Int32 -> _) -> Nil
     i = 0
     while i < size
       yield self[i], i
@@ -912,7 +912,7 @@ struct RisTree::View(T)
     @target.stop(index)
   end
 
-  def each_child(index: Int32, & : Int32 -> _) -> Nil
+  def each_child(index: Int32, &: Int32 -> _) -> Nil
     child = index + 1
     last = stop(index)
     while child < last
@@ -937,7 +937,7 @@ struct Array(T)
 end
 
 struct Array::View(T)
-  def all?(& : T -> Bool) -> Bool
+  def all?(&: T -> Bool) -> Bool
     each { |item| return false unless yield item }
     true
   end

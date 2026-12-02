@@ -22,7 +22,7 @@ struct Range(B, E)
   # `value <= @end` the last step left the type on the checked `+`, so
   # `(2147483645..2147483647).each` panicked with "arithmetic overflow" at
   # the value it was asked to yield last.
-  def each(& : B -> Nil) -> Nil
+  def each(&: B -> Nil) -> Nil
     value = @begin
     while value < @end
       yield value
@@ -45,13 +45,13 @@ struct Range(B, E)
 
   # The three a range is written for: a value per position, the positions
   # that answer, and the total.
-  def map(& : B -> U) -> Array(U) forall U
+  def map(&: B -> U) -> Array(U) forall U
     result = Array(U).new(size)
     each { |value| result << yield value }
     result
   end
 
-  def select(& : B -> Bool) -> Array(B)
+  def select(&: B -> Bool) -> Array(B)
     result = [] of B
     each { |value| result << value if yield value }
     result

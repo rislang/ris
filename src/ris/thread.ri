@@ -423,14 +423,14 @@
 
     def self.thread_entry -> UInt64
       {% if flag?(:linux) %}
-        address_of(->(line : UInt64) { IyiThread.run(line) })
+        address_of(->(line: UInt64) { IyiThread.run(line) })
       {% else %}
-        address_of(->(line : UInt64) { IyiThread.run(line) })
+        address_of(->(line: UInt64) { IyiThread.run(line) })
       {% end %}
     end
 
     def self.handler_entry -> UInt64
-      address_of_handler(->(signal : Int32, info : Void*, context : Void*) { IyiThread.stopped_by_signal(context.address) })
+      address_of_handler(->(signal: Int32, info: Void*, context: Void*) { IyiThread.stopped_by_signal(context.address) })
     end
 
     # ── Lines and the control page ──────────────────────────────────────

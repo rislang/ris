@@ -14,4 +14,3 @@ check(same == 1000, "== of equal megabytes")
   ms = (__iyi_monotonic_ns - started) // 1000000
   puts "1,000 == of equal megabytes: #{ms} ms"
 {% end %}
-

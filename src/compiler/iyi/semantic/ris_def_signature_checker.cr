@@ -33,7 +33,7 @@ class Iyi::RisDefSignatureChecker
     type.defs.try &.each_value do |defs_with_metadata|
       defs_with_metadata.each do |item|
         a_def = item.def
-        next if a_def.iyi_from_artifact? || a_def.ris_arrow_type
+        next if a_def.iyi_from_artifact?
         if old = a_def.ris_old_signature
           refuse_old_form(a_def, old)
         end
@@ -56,6 +56,8 @@ class Iyi::RisDefSignatureChecker
       replacement = replacement[0, edit_from - from] + written + replacement[(edit_to - from)..]
     end
 
+    # Nothing to rewrite (`*rest : *T`): not an old form this refuses.
+    return if replacement == text && a_def.ris_arrow_type
     shown = "#{a_def.name}#{replacement.starts_with?('(') ? "" : " "}#{replacement}"
     message = "old def signature: write `def #{shown}` (SPEC 7.7)"
     message += "; `ris check --fix` makes the edit" if replacement != text

@@ -1171,7 +1171,7 @@ pub struct RisMailMap(K, V)
     @values << value
   end
 
-  def each(& : K, V -> _) -> Nil
+  def each(&: K, V -> _) -> Nil
     @keys.each_with_index { |key, i| yield key, @values[i] }
   end
 end
@@ -2710,7 +2710,7 @@ pub struct Mail
 
     # This part, then each under it, depth first. The walk keeps its own
     # stack of node indices, so deep nesting does not recurse.
-    def walk(& : TapePart -> _) -> Nil
+    def walk(&: TapePart -> _) -> Nil
       stack = Array(Int32).new
       stack << @at
       top = 1

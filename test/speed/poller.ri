@@ -156,4 +156,3 @@ record CByte, n : Int32
   end
   puts "5000 round trips took #{crowded // 1000000} ms with 2000 readers parked, #{alone // 1000000} ms alone"
 {% end %}
-

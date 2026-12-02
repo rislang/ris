@@ -411,7 +411,7 @@ def main():
     # module - where `impl Comparable` is told the import.
     write("advice_enum.ri", (
         "struct Nums\nend\n\n"
-        "impl Enumerable for Nums\n  def each(& : Int32 -> Nil) -> Nil\n  end\nend\n"
+        "impl Enumerable for Nums\n  def each(&: Int32 -> Nil) -> Nil\n  end\nend\n"
     ))
     said = run("check", "types", "advice_enum.ri", cwd=work).stderr
     step("`impl Enumerable` without its import names the import",

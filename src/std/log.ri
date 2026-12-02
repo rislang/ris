@@ -122,7 +122,7 @@ pub struct TapeEntry
   def initialize(@source, @severity, @message, @timestamp, @data)
   end
 
-  def each_data(& : String, String -> Nil) -> Nil
+  def each_data(&: String, String -> Nil) -> Nil
     @data.each { |field| yield field.key, field.value }
   end
 
@@ -210,11 +210,11 @@ pub struct Metadata
     at == 0 ? nil : Metadata.new(@bytes[0, at])
   end
 
-  def each(& : String, String -> Nil) -> Nil
+  def each(&: String, String -> Nil) -> Nil
     Metadata.each_field(@bytes) { |key, value| yield key, value }
   end
 
-  def self.each_field(bytes: String, & : String, String -> Nil) -> Nil
+  def self.each_field(bytes: String, &: String, String -> Nil) -> Nil
     at = 0
     while at < bytes.bytesize
       keys = bytes.read_bytes_at(Int32, at)

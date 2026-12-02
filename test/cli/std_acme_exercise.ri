@@ -817,7 +817,7 @@ class Script
   # The JWS in *req* checked - its nonce, url, jwk or kid, and ES256
   # signature - yielded, or the problem it is answered with written to
   # *res*.
-  def verify(req: Incoming, need_jwk: Bool, res: Outgoing, & : Signed -> Nil) -> Nil
+  def verify(req: Incoming, need_jwk: Bool, res: Outgoing, &: Signed -> Nil) -> Nil
     fields = JSON.parse(req.body).as_h
     head = fields["protected"].as_s
     body = fields["payload"].as_s

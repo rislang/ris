@@ -67,7 +67,7 @@ pub struct Query
   end
 
   # The start and end of each part between `&` and `;` that is not empty.
-  protected def self.each_part(query: String, from: Int32, & : Int32, Int32 -> Nil) -> Nil
+  protected def self.each_part(query: String, from: Int32, &: Int32, Int32 -> Nil) -> Nil
     start = from
     i = from
     size = query.bytesize
@@ -197,7 +197,7 @@ pub struct Query
   end
 
   # Each name and value, in order.
-  def each(& : String, String -> Nil) -> Nil
+  def each(&: String, String -> Nil) -> Nil
     i = 0
     while i < @pairs.size
       pair = @pairs[i]

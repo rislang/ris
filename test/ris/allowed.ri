@@ -108,7 +108,7 @@ tape do
   owners << owner
   tuple = {owner, 1}
   optional : Workspace? = owner
-  callback = ->(w : Workspace) { w.items.size }
+  callback = ->(w: Workspace) { w.items.size }
   raise "owner callback" unless callback.call(owner) == 1
   raise "owner field" unless holder.owner.items[0] == 7
   raise "owner class field" unless class_holder.owner.items[0] == 7

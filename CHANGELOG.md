@@ -9,6 +9,19 @@ before 2026-11-11 were in SPEC_CHANGELOG.md.
 
 ## Unreleased
 
+### 2026-12-03 · 7.7@903def0b
+
+* Changed: a proc literal's and a block's parameters take the def form
+  `name: T`: `->(age: Int32) { ... }`, `&: Int32 -> Nil`,
+  `&block: Int32 -> Nil`. The spaced forms are refused with the new form
+  in the error, and `ris check types --fix` rewrites them. The formatter
+  keeps `&: T` as written. Ris sources and probes moved to the new form.
+  Draft: `doc/drafts/def-signatures/`, proc/block parameter addendum.
+  EGM review clarified whitespace and the Crystal bootstrap exception;
+  regressions cover tabs, line breaks and formatting before migration.
+  Why: the user's decision (2026-12-02): one parameter form everywhere,
+  so an agent writes `name: T` without asking where it stands.
+
 ### 2026-12-02 · 7.7@357b3709
 
 * Changed: the old def signature `def f(x : T) : R` is refused in every
