@@ -146,7 +146,13 @@ module Iyi
         # beside it has `Blog::Store`, the module; `import store::{Store}`
         # in blog.ri asked for the class, and `Store.new` met "undefined
         # method 'new' for Blog::Store:Module".
-        if lookup_in_namespace && type.iyi_unit? && (used = using_modules?)
+        #
+        # Only where the import is written: a global path (no location) or,
+        # at the root, a file other than the headerless script whose imports
+        # the root holds. `import pkg::{Pkg}` in such a script turned
+        # `::Pkg::Pkg::Buf`, written in pkg.ri, into `Pkg::Pkg::Pkg::Buf`.
+        if lookup_in_namespace && location && type.iyi_unit? && (used = using_modules?) &&
+           (!is_a?(Program) || location.original_filename == program.filename)
           explicit = used.select { |using_module| using_module.names.try(&.includes?(name)) }
           unless explicit.empty?
             imported = lookup_using_path_item(explicit, name, location)
@@ -178,9 +184,13 @@ module Iyi
       # II.3). Placed after our own types and our parents, because a local
       # definition beats a used one; and before the namespace, so that an
       # imported name shadows an enclosing scope the way a nested type does.
+      # The root's imports are a headerless script's, so at the root they
+      # answer only where the script reaches: in pkg/helper.ri, `Pkg`
+      # walled off went on to the script's `import pkg::{Pkg}`, the struct.
       if used = using_modules?
         match = lookup_using_path_item(used, name, location)
-        return match if match
+        return match if match && !(is_a?(Program) && match.is_a?(Type) &&
+                                   program.iyi_walled_unit?(location, match))
       end
 
       # Try our namespace, unless we are the top-level

@@ -474,6 +474,14 @@ else
   echo "FAILED   import beats module name: $out"; status=1
 fi
 
+# A headerless program's selective import stays out of the package's files.
+out=$(RIS="$RIS" bash test/cli/import_nested_struct.sh 2>&1)
+if [ "$?" -eq 0 ]; then
+  printf '%s\n' "$out"
+else
+  echo "FAILED   import nested struct: $out"; status=1
+fi
+
 # Runtime storage has no application API.
 expect message_storage_private 'undefined constant RisMessagePool'
 
