@@ -12,34 +12,25 @@
 @[NoSpec("sample program; its defs are shown, not promised")]
 module kemal/dsl
 
-import kemal/router::{Router, Context, IntoBody}
+import kemal/router::{Router}
 
 HTTP_METHODS = %w(get post put patch delete options head)
 
-# One application value, in place of `Kemal::RouteHandler::INSTANCE` and the
-# three singletons beside it. `router.cr:270` works around those being global
-# and mutable — "may have been cleared between tests" — and nothing about
-# separate compilation forced that; a clean sheet is just the moment to fix it.
-APP = Router.new
-
+# The caller owns the router and passes it to each registration.
 {% for method in HTTP_METHODS %}
-  pub def {{ method.id }}(path: String, &block: Context -> B) -> Nil forall B : IntoBody
-    APP.{{ method.id }}(path, &block)
+  pub def {{ method.id }}(router: Router, path: String, handler: H) -> Nil forall H
+    router.{{ method.id }}(path, handler)
   end
 {% end %}
 
-pub def before_all(path: String = "*", &block: Context -> B) -> Nil forall B : IntoBody
-  APP.before(path, &block)
+pub def before_all(router: Router, handler: H, path: String = "*") -> Nil forall H
+  router.before(handler, path)
 end
 
-pub def after_all(path: String = "*", &block: Context -> B) -> Nil forall B : IntoBody
-  APP.after(path, &block)
+pub def after_all(router: Router, handler: H, path: String = "*") -> Nil forall H
+  router.after(handler, path)
 end
 
-pub def mount(path: String, router: Router) -> Nil
-  APP.mount(path, router)
-end
-
-pub def app -> Router
-  APP
+pub def mount(app: Router, path: String, router: R) -> Nil forall R
+  app.mount(path, router)
 end

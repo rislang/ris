@@ -115,12 +115,13 @@ module Iyi
     end
 
     # ris: as a constant's (Normalizer#tape_text?): a program's .ri
-    # file, not std, the runtime or an artifact, initializes its
+    # file or artifact, not std or the runtime, initializes its
     # class variables on the program tape.
     private def ris_program_file?(location : Location?) : Bool
       file = location.try(&.original_filename).try(&.gsub('\\', '/'))
       return false unless file && location
-      file.ends_with?(".ri") && iyi_prelude? &&
+      (file.ends_with?(".ri") || file.ends_with?(".rimod")) &&
+        iyi_prelude? &&
         !TapeScopeRuntime.runtime?(location) &&
         !TapeScopeRuntime.library_file?(file)
     end

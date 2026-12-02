@@ -1194,6 +1194,15 @@ class Iyi::TapeShrinkChecker
 
   # Known owner types distinguish repeated names while recursive paths
   # fold onto the same typed ancestor, just as ordinary field roots do.
+  private def contract_roots(roots : Array(UInt64),
+                             paths : Array(Array(String)), env : Env)
+    roots.flat_map do |root|
+      paths.flat_map do |path|
+        aliases(path.reduce(root) { |r, name| field_root(r, name) }, env)
+      end
+    end.uniq
+  end
+
   private def handed_field(root : UInt64, name : String) : UInt64
     field_root(root, name)
   end
@@ -1315,21 +1324,29 @@ class Iyi::TapeShrinkChecker
     end
     @solving = nil
     return if @text_only
-    # Project root paths conservatively onto their parameter. The wire
-    # contract may overestimate a field effect, but never loses one.
+    # Keep field effects precise across artifact boundaries.
     @graph.defs.each_value do |target|
       next if target.is_a?(External)
       summary = summary(target).not_nil!
       effect = @graph.effects[target.object_id]
-      flags = summary.seeds.map do |seed|
+      shrink_paths = TapeCallGraph::Contract::Paths.new
+      grow_paths = TapeCallGraph::Contract::Paths.new
+      flags = summary.seeds.map_with_index do |seed, index|
         bits = 0
-        # Text append is stable growth, not invalidation. Keep the
-        # existing conservative shrink projection for other growth.
-        invalidates = summary.shrinks.keys + summary.grows.keys.reject do |r|
-          text_root?(r) || text_growth?(r)
+        shrinks = summary.shrinks.keys.compact_map do |r|
+          relative_path(r, seed)
+        end.uniq
+        grows = summary.grows.keys.compact_map do |r|
+          relative_path(r, seed)
+        end.uniq
+        unless shrinks.empty?
+          bits |= TapeCallGraph::Contract::SHRINK
+          shrink_paths[index] = shrinks
         end
-        bits |= TapeCallGraph::Contract::SHRINK if invalidates.any? { |r| relative_path(r, seed) }
-        bits |= TapeCallGraph::Contract::GROW if summary.grows.keys.any? { |r| relative_path(r, seed) }
+        unless grows.empty?
+          bits |= TapeCallGraph::Contract::GROW
+          grow_paths[index] = grows
+        end
         result_roots = summary.result.roots + summary.result.views.map(&.root)
         # A returned holder may carry the dependency in a nested slot.
         summary.stores.each do |root, contents|
@@ -1362,12 +1379,24 @@ class Iyi::TapeShrinkChecker
       # Default/named/splat expansions can reorder or omit arguments. A
       # signature is in the written order, never the expansion's order.
       if !origin.same?(target)
+        order = [0] + origin.args.map do |arg|
+          target.args.index { |actual| actual.name == arg.name }.try { |i| i + 1 }
+        end
+        [shrink_paths, grow_paths].each do |paths|
+          mapped = TapeCallGraph::Contract::Paths.new
+          order.each_with_index do |old, i|
+            mapped[i] = paths[old] if old && paths.has_key?(old)
+          end
+          paths.clear
+          paths.merge!(mapped)
+        end
         flags = [flags[0]] + origin.args.map do |arg|
           index = target.args.index { |actual| actual.name == arg.name }
           index ? flags[index + 1] : TapeCallGraph::Contract::ALL
         end
       end
-      checked = TapeCallGraph::Contract.new(flags, effect.allocation, effect.suspension)
+      checked = TapeCallGraph::Contract.new(flags, effect.allocation, effect.suspension,
+        shrink_paths, grow_paths)
       if old = origin.ris_call_contract
         checked = checked.join(TapeCallGraph::Contract.decode(old))
       end
@@ -3561,13 +3590,21 @@ class Iyi::TapeShrinkChecker
               constructing = i == 0 && TapeScopeChecker.constructor?(target) && !handed
               if bits & TapeCallGraph::Contract::SHRINK != 0 && !constructing
                 if found = handed ? handed_effect(handed, false) : WHOLE
-                  shrunk = found == WHOLE ? roots : roots.flat_map { |r| found.map { |f| handed_field(r, f) } }.uniq
+                  shrunk = if paths = checked.shrinks[i]?
+                    contract_roots(roots, paths, env)
+                  else
+                    found == WHOLE ? roots : roots.flat_map { |r| found.map { |f| handed_field(r, f) } }.uniq
+                  end
                   shrink(shrunk, node, chain("#{node.name} (opaque contract)"), env)
                 end
               end
               if bits & TapeCallGraph::Contract::GROW != 0 && !constructing
                 if found = handed ? handed_effect(handed, false) : WHOLE
-                  grown = found == WHOLE ? roots : roots.flat_map { |r| found.map { |f| handed_field(r, f) } }.uniq
+                  grown = if paths = checked.grows[i]?
+                    contract_roots(roots, paths, env)
+                  else
+                    found == WHOLE ? roots : roots.flat_map { |r| found.map { |f| handed_field(r, f) } }.uniq
+                  end
                   shrink(grown, node, chain("#{node.name} (opaque growth)"), env, true)
                 end
               end

@@ -32,7 +32,7 @@ end
 # The one thing every node can do. A trait rather than a base class, because
 # there is nothing to inherit and R-3 has no opinion to break here.
 pub trait Node
-  abstract def evaluate(scope: Hash(String, Int32)) -> Int32 | UnknownName | DividedByZero
+  abstract def evaluate(scope: Hash(String, Int32), nodes: Array(Number | Name | Binary)) -> Int32 | UnknownName | DividedByZero
 end
 
 pub struct Number
@@ -43,7 +43,7 @@ pub struct Number
 end
 
 impl Node for Number
-  def evaluate(scope: Hash(String, Int32)) -> Int32 | UnknownName | DividedByZero
+  def evaluate(scope: Hash(String, Int32), nodes: Array(Number | Name | Binary)) -> Int32 | UnknownName | DividedByZero
     value
   end
 end
@@ -57,25 +57,26 @@ pub struct Name
 end
 
 impl Node for Name
-  def evaluate(scope: Hash(String, Int32)) -> Int32 | UnknownName | DividedByZero
+  def evaluate(scope: Hash(String, Int32), nodes: Array(Number | Name | Binary)) -> Int32 | UnknownName | DividedByZero
     return UnknownName.new(name) unless scope.has_key?(name)
     scope[name]
   end
 end
 
-pub class Binary
+# Child indices refer to the caller's node array, never parser scratch.
+pub struct Binary
   getter op: Char
-  getter left: Number | Name | Binary
-  getter right: Number | Name | Binary
+  getter left: Int32
+  getter right: Int32
 
-  def initialize(@op: Char, @left: Number | Name | Binary, @right: Number | Name | Binary)
+  def initialize(@op: Char, @left: Int32, @right: Int32)
   end
 end
 
 impl Node for Binary
-  def evaluate(scope: Hash(String, Int32)) -> Int32 | UnknownName | DividedByZero
-    a = left.evaluate(scope)!
-    b = right.evaluate(scope)!
+  def evaluate(scope: Hash(String, Int32), nodes: Array(Number | Name | Binary)) -> Int32 | UnknownName | DividedByZero
+    a = nodes[left].evaluate(scope, nodes)!
+    b = nodes[right].evaluate(scope, nodes)!
 
     if op == '+'
       a + b

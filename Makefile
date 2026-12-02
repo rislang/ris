@@ -483,6 +483,12 @@ $(O)/compiler_test$(EXE): $(DEPS) $(SOURCES) $(TEST_SOURCES)
 	@mkdir -p $(O)
 	$(EXPORT_CC) CRYSTAL_SKIP_BUILT=1 ./bin/crystal build $(FLAGS) $(COMPILER_FLAGS) $(TEST_WARNINGS_OFF) -o $@ test/compiler_test.cr --release
 
+# The roundtrip gate needs syntax tests without the full codegen suite.
+$(O)/syntax_roundtrip_test$(EXE): $(DEPS) $(SOURCES) $(TEST_SOURCES)
+	$(call check_llvm_config)
+	@mkdir -p $(O)
+	$(EXPORT_CC) CRYSTAL_SKIP_BUILT=1 ./bin/crystal build $(FLAGS) $(TEST_WARNINGS_OFF) -o $@ test/syntax_roundtrip_test.cr
+
 $(O)/primitives_test$(EXE): $(O)/$(CRYSTAL_BIN) $(DEPS) $(SOURCES) $(TEST_SOURCES)
 	@mkdir -p $(O)
 	$(EXPORT_CC) ./bin/crystal build $(FLAGS) $(TEST_WARNINGS_OFF) -o $@ test/primitives_test.cr

@@ -3,56 +3,43 @@
 module samples/webapp
 
 import kemal/dsl::*
-import kemal/router::{Router, Context}
+import kemal/router::{Router, Context, BodyHandler}
 
-before_all do |env|
-  nil
-end
+app = Router.new
 
-get "/" do |env|
-  "home"
-end
+ignore = BodyHandler.new(->(env: Context) { nil })
+before_all app, ignore
 
-get "/users" do |env|
-  "all users"
-end
+home = BodyHandler.new(->(env: Context) { "home" })
+get app, "/", home
 
-post "/users" do |env|
-  "created"
-end
+all_users = BodyHandler.new(->(env: Context) { "all users" })
+get app, "/users", all_users
 
-# A route may return anything implementing `IntoBody`, which is strictly more
-# than Kemal allows: Kemal coerces non-String results to "" at runtime.
-get "/count" do |env|
-  42
-end
+created = BodyHandler.new(->(env: Context) { "created" })
+post app, "/users", created
 
-# A route returning a type with no impl is refused where it is written:
-#
-#   get "/bad" do |env|
-#     [1, 2, 3]
-#   end
-#   # => Array(Int32) does not implement Kemal::Router::IntoBody,
-#   #    required by `B` in `get`
-#
-# Kemal cannot say this. `HTTP::Server::Context -> _` accepts the block and
-# silently returns an empty body on every request.
+# Handlers borrow their caller's callback and adapt any IntoBody result.
+# Give each retained handler a name in the scope that owns the routers.
+count = BodyHandler.new(->(env: Context) { 42 })
+get app, "/count", count
+
+# A BodyHandler returning a type without IntoBody is refused when used.
 
 users = Router.new
-users.get "/" do |env|
-  "users index"
-end
+index = BodyHandler.new(->(env: Context) { "users index" })
+users.get "/", index
 
 # The sub-router is a block parameter rather than the block's `self`: R-2 asks
 # an exported `def` to describe its block, and a block whose `self` changes is
 # the one shape no annotation can describe yet. See `kemal/router.ri`.
-users.namespace "/admin" do |admin|
-  admin.get "/dashboard" do |env|
-    "dashboard"
-  end
+admin = Router.new
+dashboard = BodyHandler.new(->(env: Context) { "dashboard" })
+users.namespace "/admin", admin do |admin|
+  admin.get "/dashboard", dashboard
 end
 
-mount "/v1", users
+mount app, "/v1", users
 
 app.routes.each { |route| puts "#{route[0]} #{route[1]}" }
 puts app.dispatch(Context.new("GET", "/count"))

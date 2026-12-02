@@ -63,20 +63,39 @@ pairs = names.zip(scores).to_a
 puts "zipped pairs:            #{pairs}"
 
 # 4. Slicing and Windowing
+# Consume each growing slice in its round instead of retaining its scratch.
 data = Iterator.of([1, 2, 3, 4, 5, 6, 7])
-slices = data.each_slice(3).to_a
-puts "each_slice(3):           #{slices}"
+print "each_slice(3):           ["
+separator = ""
+data.each_slice(3).each do |slice|
+  print separator
+  print slice
+  separator = ", "
+end
+puts "]"
 
 window_source = Iterator.of([10, 20, 30, 40, 50])
-windows = window_source.each_cons(3).to_a
-puts "each_cons(3):            #{windows}"
+print "each_cons(3):            ["
+separator = ""
+window_source.each_cons(3).each do |window|
+  print separator
+  print window
+  separator = ", "
+end
+puts "]"
 
 # 5. Stepping, Cycling, and Indexing
 stepped = Iterator.of([0, 10, 20, 30, 40, 50, 60]).step(2).to_a
 puts "stepped by 2:            #{stepped}"
 
-cycled = Iterator.of(["tick", "tock"]).cycle(2).to_a
-puts "cycled 2 times:          #{cycled}"
+print "cycled 2 times:          ["
+separator = ""
+Iterator.of(["tick", "tock"]).cycle(2).each do |item|
+  print separator
+  print item.inspect
+  separator = ", "
+end
+puts "]"
 
 with_idx = Iterator.of(["alpha", "beta", "gamma"]).with_index(1).to_a
 puts "with_index(1):           #{with_idx}"

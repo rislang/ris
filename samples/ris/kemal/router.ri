@@ -55,12 +55,25 @@ impl IntoBody for Int32
   end
 end
 
+pub abstract class Handler
+  @[NoSpec("sample program; its defs are shown, not promised")]
+  abstract def call(ctx: Context) -> String
+end
+
+pub class BodyHandler(B) < Handler
+  def initialize(@block: Context -> B)
+  end
+
+  @[NoSpec("sample program; its defs are shown, not promised")]
+  def call(ctx: Context) -> String
+    @block.call(ctx).into_body
+  end
+end
+
 HTTP_METHODS   = %w(get post put patch delete options head)
 FILTER_METHODS = %w(get post put patch delete options)
 
 pub class Router
-  alias Handler = Context -> String
-
   @[OnTape]
   private record RouteDefinition,
     method : String,
@@ -93,28 +106,28 @@ pub class Router
 
   # The macro loop ports unchanged — it reads a module-local constant and
   # emits declarations into its own module, which is legal under R-5. The one
-  # addition is `forall B : IntoBody` on each generated signature.
+  # addition is `forall H` on each generated signature.
   {% for method in HTTP_METHODS %}
-    pub def {{ method.id }}(path: String, &block: Context -> B) -> Nil forall B : IntoBody
-      add_route({{ method.upcase }}, path, &block)
+    pub def {{ method.id }}(path: String, handler: H) -> Nil forall H
+      add_route({{ method.upcase }}, path, handler)
     end
   {% end %}
 
-  pub def before(path: String = "*", &block: Context -> B) -> Nil forall B : IntoBody
-    add_filter(:before, "ALL", path, &block)
+  pub def before(handler: H, path: String = "*") -> Nil forall H
+    add_filter(:before, "ALL", path, handler)
   end
 
-  pub def after(path: String = "*", &block: Context -> B) -> Nil forall B : IntoBody
-    add_filter(:after, "ALL", path, &block)
+  pub def after(handler: H, path: String = "*") -> Nil forall H
+    add_filter(:after, "ALL", path, handler)
   end
 
   {% for method in FILTER_METHODS %}
-    pub def before_{{ method.id }}(path: String = "*", &block: Context -> B) -> Nil forall B : IntoBody
-      add_filter(:before, {{ method.upcase }}, path, &block)
+    pub def before_{{ method.id }}(handler: H, path: String = "*") -> Nil forall H
+      add_filter(:before, {{ method.upcase }}, path, handler)
     end
 
-    pub def after_{{ method.id }}(path: String = "*", &block: Context -> B) -> Nil forall B : IntoBody
-      add_filter(:after, {{ method.upcase }}, path, &block)
+    pub def after_{{ method.id }}(handler: H, path: String = "*") -> Nil forall H
+      add_filter(:after, {{ method.upcase }}, path, handler)
     end
   {% end %}
 
@@ -134,13 +147,12 @@ pub class Router
   # which is a worse trade for a DSL than one extra `|r|`. Giving `with … yield`
   # a notation is open (iyi SPEC IV.2); until it has one, this is what an
   # exported block-taking method looks like.
-  pub def namespace(path: String, &: Router -> Nil) -> Nil
-    sub_router = Router.new
+  pub def namespace(path: String, sub_router: Router, &: Router -> Nil) -> Nil
     yield sub_router
     @sub_routers << SubRouter.new(path: path, router: sub_router)
   end
 
-  pub def mount(path: String, router: Router) -> Nil
+  pub def mount(path: String, router: R) -> Nil forall R
     @sub_routers << SubRouter.new(path: path, router: router)
   end
 
@@ -149,16 +161,23 @@ pub class Router
   pub def routes(base_prefix: String = "") -> Array(Tuple(String, String))
     full_prefix = join_paths(base_prefix, @prefix)
     collected = [] of Tuple(String, String)
+    collect_routes(full_prefix, collected)
+    collected
+  end
 
+  protected def collect_routes(full_prefix: String,
+                               collected: Array(Tuple(String, String))) -> Nil
     @routes.each do |route|
-      collected << {route.method, join_paths(full_prefix, route.path)}
+      collected << {route.method,
+                    join_paths(full_prefix, route.path).copy_to(Program.tape)}
     end
 
     @sub_routers.each do |sub|
-      collected.concat(sub.router.routes(join_paths(full_prefix, sub.path)))
+      prefix = join_paths(full_prefix, sub.path).copy_to(Program.tape)
+      sub.router.collect_routes(prefix, collected)
     end
 
-    collected
+    nil
   end
 
   # Ported from `register_filters`, which is the densest code in the file:
@@ -189,6 +208,12 @@ pub class Router
   end
 
   pub def dispatch(ctx: Context) -> String
+    body = String::Builder.new
+    dispatch(ctx, body)
+    body.finish
+  end
+
+  protected def dispatch(ctx: Context, body: String::Builder) -> Nil
     before = 0
     after = 0
     filters_for(ctx.method, ctx.path).each do |kind|
@@ -198,27 +223,28 @@ pub class Router
       end
     end
 
-    body = ""
+    body << before << "|"
+    start = body.bytesize
     @routes.each do |route|
       if route.method == ctx.method && join_paths(@prefix, route.path) == ctx.path
-        body = route.handler.call(ctx)
+        body << route.handler.call(ctx)
       end
+      nil
     end
 
     @sub_routers.each do |sub|
-      body = sub.router.dispatch(ctx) if body.empty?
+      sub.router.dispatch(ctx, body) if body.bytesize == start
     end
 
-    "#{before}|#{body}|#{after}"
+    body << "|" << after
+    nil
   end
 
-  private def add_route(method: String, path: String, &block: Context -> B) -> Nil forall B : IntoBody
-    handler = ->(ctx: Context) { block.call(ctx).into_body }
+  private def add_route(method: String, path: String, handler: H) -> Nil forall H
     @routes << RouteDefinition.new(method: method, path: path, handler: handler)
   end
 
-  private def add_filter(kind: Symbol, method: String, path: String, &block: Context -> B) -> Nil forall B : IntoBody
-    handler = ->(ctx: Context) { block.call(ctx).into_body }
+  private def add_filter(kind: Symbol, method: String, path: String, handler: H) -> Nil forall H
     @filters << FilterDefinition.new(kind: kind, method: method, path: path, handler: handler)
   end
 

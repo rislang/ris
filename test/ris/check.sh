@@ -77,6 +77,23 @@ expect() {
   fi
 }
 
+# Artifact consumers run with the imported sources removed.
+out=$(RIS="$(cd "$(dirname "$RIS")" && pwd)/$(basename "$RIS")" \
+  bash test/cli/samples_roundtrip.sh 2>&1)
+if [ "$?" -eq 0 ]; then
+  echo "runs     samples_roundtrip (source and artifact, debug and release)"
+else
+  echo "FAILED   samples_roundtrip: $out"; status=1
+fi
+
+# Parser printing and formatter fixed points use the compiler's own tests.
+out=$(bash test/cli/syntax_roundtrip.sh 2>&1)
+if [ "$?" -eq 0 ]; then
+  echo "runs     syntax_roundtrip: $out"
+else
+  echo "FAILED   syntax_roundtrip: $out"; status=1
+fi
+
 expect byte_char_equal 'A String index is a UInt8 byte'
 expect kept_struct_returned 'that holds more than texts'
 # Def signatures (SPEC 7.7): what `-> T` and `fail` refuse.

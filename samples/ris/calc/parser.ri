@@ -26,9 +26,9 @@ end
 @[OnTape]
 pub struct Statement
   getter target: String
-  getter body: Number | Name | Binary
+  getter body: Int32
 
-  def initialize(@target: String, @body: Number | Name | Binary)
+  def initialize(@target: String, @body: Int32)
   end
 end
 
@@ -53,60 +53,63 @@ pub class Reader
   end
 end
 
-pub def parse(tokens: Array(Token)) -> Array(Statement) | SyntaxError
+pub def parse(tokens: Array(Token), statements: Array(Statement), nodes: Array(Number | Name | Binary)) -> Array(Statement) | SyntaxError
   reader = Reader.new(tokens)
-  statements = [] of Statement
 
   while reader.peek.kind != "end"
-    statements << statement(reader)!
+    statements << statement(reader, nodes)!
   end
 
   statements
 end
 
-def statement(reader: Reader) -> Statement | SyntaxError
+def statement(reader: Reader, nodes: Array(Number | Name | Binary)) -> Statement | SyntaxError
   first = reader.peek
 
   if first.kind == "name" && reader.tokens[reader.at + 1].text == "="
     reader.advance
     reader.advance
-    Statement.new(first.text, expression(reader)!)
+    Statement.new(first.text, expression(reader, nodes)!)
   else
-    Statement.new("", expression(reader)!)
+    Statement.new("", expression(reader, nodes)!)
   end
 end
 
-def expression(reader: Reader) -> Number | Name | Binary | SyntaxError
-  left = term(reader)!
+def expression(reader: Reader, nodes: Array(Number | Name | Binary)) -> Int32 | SyntaxError
+  left = term(reader, nodes)!
 
   while reader.peek.kind == "op" && (reader.peek.text == "+" || reader.peek.text == "-")
     op = reader.advance.text[0].chr
-    left = Binary.new(op, left, term(reader)!)
+    nodes << Binary.new(op, left, term(reader, nodes)!)
+    left = nodes.size - 1
   end
 
   left
 end
 
-def term(reader: Reader) -> Number | Name | Binary | SyntaxError
-  left = factor(reader)!
+def term(reader: Reader, nodes: Array(Number | Name | Binary)) -> Int32 | SyntaxError
+  left = factor(reader, nodes)!
 
   while reader.peek.kind == "op" && (reader.peek.text == "*" || reader.peek.text == "/")
     op = reader.advance.text[0].chr
-    left = Binary.new(op, left, factor(reader)!)
+    nodes << Binary.new(op, left, factor(reader, nodes)!)
+    left = nodes.size - 1
   end
 
   left
 end
 
-def factor(reader: Reader) -> Number | Name | Binary | SyntaxError
+def factor(reader: Reader, nodes: Array(Number | Name | Binary)) -> Int32 | SyntaxError
   token = reader.advance
 
   if token.kind == "number"
-    Number.new(token.text.to_i)
+    nodes << Number.new(token.text.to_i)
+    nodes.size - 1
   elsif token.kind == "name"
-    Name.new(token.text)
+    nodes << Name.new(token.text)
+    nodes.size - 1
   elsif token.text == "("
-    inside = expression(reader)!
+    inside = expression(reader, nodes)!
     closing = reader.advance
     return SyntaxError.new(closing.at, "')'") unless closing.text == ")"
     inside

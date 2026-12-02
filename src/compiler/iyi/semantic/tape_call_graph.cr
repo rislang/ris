@@ -1,3 +1,5 @@
+require "json"
+
 # One specialized graph for tape analyses. Runtime and untravelled artifact
 # bodies remain opaque; all dispatch alternatives and lexical callbacks use
 # the same collection policy. Effects only grow during the fixed point.
@@ -17,19 +19,43 @@ class Iyi::TapeCallGraph
     getter allocation : Bool
     getter suspension : Bool
 
-    def initialize(@parameters, @allocation = false, @suspension = false)
+    alias Paths = Hash(Int32, Array(Array(String)))
+    getter shrinks : Paths
+    getter grows : Paths
+
+    def initialize(@parameters, @allocation = false, @suspension = false,
+                   @shrinks = Paths.new, @grows = Paths.new)
     end
 
     def self.decode(text : String) : Contract
       parts = text.split(';')
-      raise ArgumentError.new("invalid tape call contract") unless parts.size == 4 && parts[0] == "3" && {"0", "1"}.includes?(parts[1]) && {"0", "1"}.includes?(parts[2])
+      raise ArgumentError.new("invalid tape call contract") unless ((parts.size == 4 && parts[0] == "3") ||
+        (parts.size == 6 && parts[0] == "4")) && {"0", "1"}.includes?(parts[1]) && {"0", "1"}.includes?(parts[2])
       flags = parts[3].split(',').map(&.to_i)
       raise ArgumentError.new("invalid tape parameter effects") unless flags.all? { |f| f >= 0 && f <= ALL }
-      new(flags, parts[1] == "1", parts[2] == "1")
+      shrinks = parts.size == 6 ? Paths.from_json(parts[4]) : Paths.new
+      grows = parts.size == 6 ? Paths.from_json(parts[5]) : Paths.new
+      [shrinks, grows].each do |paths|
+        unless paths.all? { |i, p| i >= 0 && i < flags.size && !p.empty? }
+          raise ArgumentError.new("invalid tape field effects")
+        end
+      end
+      new(flags, parts[1] == "1", parts[2] == "1", shrinks, grows)
+    rescue ex : JSON::ParseException | TypeCastError
+      raise ArgumentError.new("invalid tape field effects")
     end
 
     def encode : String
-      "3;#{allocation ? 1 : 0};#{suspension ? 1 : 0};#{parameters.join(',')}"
+      # Whole-parameter effects retain the existing wire representation.
+      # Only a proper field path needs the extended contract.
+      if [shrinks, grows].all? do |effects|
+           effects.values.all? { |paths| paths.all?(&.empty?) }
+         end
+        return "3;#{allocation ? 1 : 0};#{suspension ? 1 : 0};" +
+               parameters.join(',')
+      end
+      "4;#{allocation ? 1 : 0};#{suspension ? 1 : 0};" +
+        "#{parameters.join(',')};#{shrinks.to_json};#{grows.to_json}"
     end
 
     def join(other : Contract) : Contract
@@ -38,7 +64,22 @@ class Iyi::TapeCallGraph
         (parameters[i]? || ALL) | (other.parameters[i]? || ALL)
       end
       Contract.new(flags, allocation || other.allocation,
-        suspension || other.suspension)
+        suspension || other.suspension,
+        join_paths(other, SHRINK, shrinks, other.shrinks),
+        join_paths(other, GROW, grows, other.grows))
+    end
+
+    private def join_paths(other, bit, left, right) : Paths
+      result = Paths.new
+      Math.max(parameters.size, other.parameters.size).times do |i|
+        a = (parameters[i]? || ALL) & bit != 0
+        b = (other.parameters[i]? || ALL) & bit != 0
+        next if (a && !left.has_key?(i)) || (b && !right.has_key?(i))
+        paths = (left[i]? || [] of Array(String)) +
+                (right[i]? || [] of Array(String))
+        result[i] = paths.uniq unless paths.empty?
+      end
+      result
     end
   end
 

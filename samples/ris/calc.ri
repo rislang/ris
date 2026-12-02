@@ -41,7 +41,9 @@ pub def run(source: String) -> Bool
     return false
   end
 
-  program = parse(tokens)
+  statements = [] of Statement
+  nodes = [] of Number | Name | Binary
+  program = parse(tokens, statements, nodes)
   if program.is_a?(SyntaxError)
     stderr.puts "error: #{program.message}"
     return false
@@ -50,7 +52,7 @@ pub def run(source: String) -> Bool
   answered = true
   scope = {} of String => Int32
   program.each do |statement|
-    value = statement.body.evaluate(scope)
+    value = nodes[statement.body].evaluate(scope, nodes)
 
     if value.is_a?(Int32)
       if statement.target.empty?

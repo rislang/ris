@@ -12,10 +12,8 @@
 #
 #     bash test/cli/samples_roundtrip.sh
 #
-# Needs `make` (which builds both the compiler and `iyi`). It runs `iyi` rather
-# than `crystal` because these are iyi programs and that is the binary a person
-# has. Exits non-zero if any sample fails to build either way, or prints
-# something different from its artifacts.
+# Needs `make ris`. Exits non-zero if a sample fails to build or run
+# either way, or prints something different from its artifacts.
 set -u
 
 REPO="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -64,7 +62,11 @@ for sample in $SAMPLES; do
     status=1
     continue
   fi
-  "./from-source-$sample" >"out-source-$sample.txt" 2>&1
+  if ! "./from-source-$sample" >"out-source-$sample.txt" 2>&1; then
+    echo "$sample: source program failed"
+    tail -5 "out-source-$sample.txt"
+    status=1
+  fi
 done
 
 # Every module's source, gone — so a build that reads one has nothing to fall
@@ -79,7 +81,11 @@ for sample in $SAMPLES; do
     status=1
     continue
   fi
-  "./from-artifact-$sample" >"out-artifact-$sample.txt" 2>&1
+  if ! "./from-artifact-$sample" >"out-artifact-$sample.txt" 2>&1; then
+    echo "$sample: artifact program failed"
+    tail -5 "out-artifact-$sample.txt"
+    status=1
+  fi
   if diff -q "out-source-$sample.txt" "out-artifact-$sample.txt" >/dev/null; then
     echo "$sample: identical output"
   else
@@ -451,7 +457,8 @@ module main
 
 import kit/lib::*
 
-puts A.new.describe
+a = A.new
+puts a.describe
 RIS
 travel field_default "7 0"
 # A class variable read through a virtual owner: `look` and `count` are
@@ -691,6 +698,7 @@ pub trait Bag
   end
 end
 
+@[OnTape]
 pub struct Box(T)
   getter value: T
 
@@ -698,6 +706,7 @@ pub struct Box(T)
   end
 end
 
+@[OnTape]
 pub struct Two(T)
   def initialize(@a: T, @b: T)
   end
@@ -813,6 +822,7 @@ module lib/thing
 import std/json::{JSON, serializable}
 import example.com/pkg
 
+@[OnTape]
 pub struct Item
   getter name: String
 
@@ -878,6 +888,7 @@ module lib/thing
 import kit/lib::{Shape}
 import example.com/pkg
 
+@[OnTape]
 pub struct Tri
   getter name: String
 
@@ -911,6 +922,71 @@ if [ "$bounded_ok" = 1 ]; then
   echo "bounded: a trait-typed parameter's instantiation at another module's type stays out of kit/lib's artifact"
 else
   status=1
+fi
+
+# A precise field contract must still refuse a real shrink of a live view.
+CONTRACT="$WORK/contract"
+mkdir -p "$CONTRACT/kit"
+cat > "$CONTRACT/kit/store.ri" <<'RIS'
+module kit/store
+
+pub class Store
+  getter values: Array(String)
+
+  def initialize
+    @values = ["kept"]
+  end
+
+  def clear -> Nil
+    @values.clear
+  end
+end
+RIS
+cat > "$CONTRACT/producer.ri" <<'RIS'
+module producer
+
+import kit/store::{Store}
+
+store = Store.new
+puts store.values[0]
+store.clear
+RIS
+cat > "$CONTRACT/consumer.ri" <<'RIS'
+module consumer
+
+import kit/store::{Store}
+
+store = Store.new
+held = store.values[0]
+store.clear
+puts held
+RIS
+if ! (cd "$CONTRACT" && "$RIS" build --emit-rimod mods \
+    -o producer producer.ri) >"$CONTRACT/emit.log" 2>&1; then
+  echo "contract: writing artifacts failed"
+  tail -12 "$CONTRACT/emit.log"
+  status=1
+else
+  for mode in source artifact; do
+    flags=()
+    if [ "$mode" = artifact ]; then
+      rm -rf "$CONTRACT/kit"
+      flags=(--use-rimod mods)
+    fi
+    (cd "$CONTRACT" && "$RIS" build --no-codegen "${flags[@]}" \
+      consumer.ri) >"$CONTRACT/$mode.log" 2>&1
+    code=$?
+    if [ "$code" -ne 0 ] && grep -qF \
+        'cannot shrink tape storage with a live view' \
+        "$CONTRACT/$mode.log" && grep -qF \
+        'Kit::Store::Store.@values' "$CONTRACT/$mode.log"; then
+      echo "contract: $mode refuses the field shrink with a live view"
+    else
+      echo "contract: $mode did not refuse the field shrink by name"
+      tail -12 "$CONTRACT/$mode.log"
+      status=1
+    fi
+  done
 fi
 
 echo "workdir $WORK"
