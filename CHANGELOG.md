@@ -7,7 +7,14 @@ changed and why. An agent never edits the spec without one. Entries
 before 2026-10-31 name the spec by its old name, TAPE_SPEC.md; entries
 before 2026-11-11 were in SPEC_CHANGELOG.md.
 
-## Unreleased
+## 0.2.0 (2026-12-03)
+
+Breaking syntax: every signature takes the form `name: T` (SPEC 7.7).
+A def is `def f(x: T, y: U = v) -> R`, errors are members of R and
+`fail x` returns one; fields are `getter x: T`; proc literals and blocks
+are `->(x: T)`, `&: T -> R`, `&block: T -> R`. The old forms are
+refused; `ris check --fix` rewrites a project. Samples and syntax
+roundtrips now gate CI.
 
 ### 2026-12-03 · 7.7@903def0b
 

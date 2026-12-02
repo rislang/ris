@@ -95,11 +95,11 @@ Only to change the compiler, not to use ris. In a clone, with a C compiler
 (`build-essential` or Xcode tools), Crystal and LLVM 23:
 `make install_ris release=1 PREFIX=$HOME/.local` (20-40 min). The same
 builds ris for a machine with no prebuilt binary. Installer options:
-`RIS_PREFIX=/opt/ris`, `RIS_VERSION=0.1.0`. Rules:
+`RIS_PREFIX=/opt/ris`, `RIS_VERSION=0.2.0`. Rules:
 [CONTRIBUTING.md](CONTRIBUTING.md), [AGENTS.md](AGENTS.md), [SPEC.md](SPEC.md).
 
 ## Status and thanks
-ris 0.1 is a prototype; internals keep iyi's names so iyi merges. Thanks to
+ris 0.2 is a prototype; internals keep iyi's names so iyi merges. Thanks to
 Serdar Dogruyol ([iyi](https://github.com/iyilang/iyi)), Wouter van Oortmerssen
 ([Goose](https://github.com/aardappel/goose)), **Crystal** (Ary Borenszweig,
 Juan Wajnerman, Brian Cardiff, Manas and community) and **Ruby** (Yukihiro
