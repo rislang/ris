@@ -94,6 +94,11 @@ module Iyi
       @stop_on_do = false
       @assigned_vars = [] of String
       @iyi_nesting = 0
+      # ris: SPEC 7.7. The restrictions written `name : T` in the def being
+      # parsed, and the `-> R` of the def whose body is being parsed (for
+      # `fail`).
+      @ris_old_restrictions = [] of ASTNode
+      @ris_fail_type = nil.as(ASTNode?)
     end
 
     # iyi: how deep the parser reads, so that a deep source is refused with a
@@ -2565,6 +2570,8 @@ module Iyi
           end
         elsif iyi? && @token.value == "defer"
           parse_defer
+        elsif iyi? && (fail_type = @ris_fail_type) && @token.value == "fail" && !var?("fail")
+          parse_ris_fail fail_type
         else
           set_visibility parse_var_or_call
         end
@@ -3656,8 +3663,7 @@ module Iyi
           # the sentence below since the verbs gate was written.
           if @token.type.ident? && @token.value.to_s.in?("fn", "func", "function")
             raise "there is no `#{@token}`: a function is " \
-                  "`pub def name(args) : Type`, and the return type follows " \
-                  "a colon rather than an arrow",
+                  "`pub def name(arg: T) -> R` (SPEC 7.7)",
               @token.line_number, @token.column_number
           end
           raise "can't apply `pub` to #{@token}", @token.line_number, @token.column_number
@@ -6015,6 +6021,10 @@ module Iyi
       index = 0
       splat_index = nil
       double_splat = nil
+      # ris: SPEC 7.7, where an old-form signature's edit would start.
+      @ris_old_restrictions = [] of ASTNode
+      signature_start = @token.location
+      arrow_type = nil
 
       case @token.type
       when .op_lparen?
@@ -6088,7 +6098,11 @@ module Iyi
       when .symbol?
         raise "a space is mandatory between ':' and return type", @token
       when .op_minus_gt?
-        iyi_return_arrow
+        # Read below, with the arrow after a `)`.
+        unexpected_token unless iyi?
+      when .op_bang?
+        ris_bang_error if iyi?
+        unexpected_token
       else
         iyi_check_angle_generic("def") if @token.type.op_lt?
         if is_abstract && @token.type.eof?
@@ -6098,10 +6112,19 @@ module Iyi
         end
       end
 
-      # With parameters the arrow arrives after the `)`, past the case.
-      iyi_return_arrow if iyi? && @token.type.op_minus_gt?
+      # ris: `-> T` (SPEC 7.7). The arrow comes after the `)` or the name;
+      # T is the whole union a caller gets, errors included.
+      if iyi? && @token.type.op_minus_gt?
+        arrow_type = iyi_return_arrow
+        end_location = arrow_type.end_location
+        skip_space
+      end
+      ris_bang_error if iyi? && @token.type.op_bang?
 
       if @token.type.op_colon?
+        if arrow_type
+          raise "write the return type once, after `->`: `def f(x: T) -> R` (SPEC 7.7)", @token
+        end
         iyi_check_python_colon
         unless last_was_space
           warnings.add_warning_at @token.location, "space required before colon in return type restriction (run `ris check format --fix` to fix this)"
@@ -6109,7 +6132,19 @@ module Iyi
         next_token_skip_space
         return_type = parse_bare_proc_type
         end_location = return_type.end_location
+      else
+        return_type = arrow_type
       end
+
+      # The old form is recorded where its edit can be made: a def written
+      # in a `.ri` file with a `name : T` or a `: R`.
+      old_signature = nil
+      if iyi? && !arrow_type && (@ris_old_restrictions.present? || return_type)
+        if (stop = end_location) && signature_start.filename == stop.filename
+          old_signature = RisOldSignature.new(signature_start, stop, @ris_old_restrictions.dup, return_type)
+        end
+      end
+      @ris_old_restrictions.clear
 
       skip_space
       free_var_bounds = nil
@@ -6126,6 +6161,10 @@ module Iyi
         where_bounds = parse_where_bounds
         iyi_check_method_where(where_location, where_bounds, free_vars, is_abstract)
       end
+
+      # `fail` is the keyword in this def's body, and in no other (SPEC 7.7).
+      outer_fail_type = @ris_fail_type
+      @ris_fail_type = arrow_type
 
       if is_abstract
         body = Nop.new
@@ -6156,25 +6195,40 @@ module Iyi
         end
       end
 
+      @ris_fail_type = outer_fail_type
       @def_nest -= 1
       @doc_enabled = @wants_doc
 
       node = Def.new name, params, body, receiver, block_param, return_type, @is_macro_def, @block_arity, is_abstract, splat_index, double_splat: double_splat, free_vars: free_vars
       node.free_var_bounds = free_var_bounds
       node.where_bounds = where_bounds
+      node.ris_arrow_type = arrow_type
+      node.ris_old_signature = old_signature
       node.name_location = name_location
       set_visibility node
       node.end_location = end_location
       node
     end
 
+    # ris: `-> T ! E` is not ris: a def's errors are members of T, the union
+    # its callers get (SPEC 7.7).
+    private def ris_bang_error : NoReturn
+      raise "a def's errors are members of its return type: write " \
+            "`-> T | E`, not `-> T ! E` (SPEC 7.7)", @token
+    end
+
     # iyi: `def f(a : Int32) -> Int32` is another language's return arrow.
     # It parsed as a proc literal opening the body, and the report was
     # "expecting token '.', not 'NEWLINE'" - true of the parse and nothing
     # to do with the mistake. A `.cr` keeps the parse it always had.
-    private def iyi_return_arrow
+    #
+    # ris: the arrow is the signature form (SPEC 7.7): `def f(a: Int32) ->
+    # Int32`. The type after it is read as any type, so `A -> B` there is a
+    # proc type.
+    private def iyi_return_arrow : ASTNode
       unexpected_token unless iyi?
-      raise "unexpected token: \"->\": a return type is `: Type` here, not `-> Type` - `def name(args) : Type`", @token
+      next_token_skip_space
+      parse_bare_proc_type
     end
 
     # iyi: `def hello(x : T) : String where T : Greet`, Rust's bound on a
@@ -6575,9 +6629,12 @@ module Iyi
       found_colon = false
 
       if allow_restrictions && @token.type.op_colon?
-        if !default_value && !found_space
+        # ris: `name: Type` is the signature form (SPEC 7.7); `name : Type`
+        # is the old one, recorded for its warning.
+        if !default_value && !found_space && !iyi?
           raise "space required before colon in type restriction", @token
         end
+        old_colon = iyi? && found_space
 
         next_token_skip_space_or_newline
 
@@ -6589,6 +6646,7 @@ module Iyi
         end
 
         restriction = parse_bare_proc_type
+        @ris_old_restrictions << restriction if old_colon
 
         if splat_restriction
           restriction = splat ? Splat.new(restriction) : DoubleSplat.new(restriction)
@@ -6651,7 +6709,8 @@ module Iyi
       end
 
       if @token.type.op_colon?
-        unless param_name.empty? || found_space
+        # ris: `&block: T -> U` is the signature form (SPEC 7.7).
+        unless iyi? || param_name.empty? || found_space
           warnings.add_warning_at @token.location, "space required before colon in type restriction (run `ris check format --fix` to fix this)"
         end
         next_token_skip_space_or_newline
@@ -6659,6 +6718,7 @@ module Iyi
         location = @token.location
 
         type_spec = parse_bare_proc_type
+        @ris_old_restrictions << type_spec if iyi? && found_space && !param_name.empty?
       end
 
       block_param = Arg.new(param_name, restriction: type_spec, parsed_annotations: annotations).at(name_location)
@@ -8478,6 +8538,18 @@ module Iyi
 
     def parse_return
       parse_control_expression Return
+    end
+
+    # ris: `fail expr` in a `-> T` def is `return expr`, and the semantic
+    # pass checks expr's type against T's Error members (SPEC 7.7).
+    def parse_ris_fail(fail_type : ASTNode)
+      location = @token.location
+      node = parse_control_expression(Return).at(location)
+      unless node.exp
+        raise "`fail` needs a value: `fail SomeError.new(...)`, or a bare `return` for nil (SPEC 7.7)", location
+      end
+      node.ris_fail_type = fail_type.clone
+      node
     end
 
     def parse_next

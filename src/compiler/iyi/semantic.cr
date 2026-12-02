@@ -173,6 +173,9 @@ class Iyi::Program
       Prof.span("abstract def check") { AbstractDefChecker.new(self).run }
     end
 
+    # ris: the old def signature warns, with its rewrite (SPEC 7.7).
+    Prof.span("def signature check") { RisDefSignatureChecker.new(self).run }
+
     unless @program.has_flag?("no_restrictions_augmenter")
       @progress_tracker.stage("Semantic (restrictions augmenter)") do
         Prof.span("restrictions augmenter") do

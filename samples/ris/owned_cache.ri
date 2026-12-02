@@ -4,7 +4,7 @@ module samples/ris/owned_cache
 # One named program owner, borrowed by each request handler.
 CACHE = RisByteCache.new(1024)
 
-def request(cache : RisByteCache, input : String)
+def request(cache: RisByteCache, input: String)
   cache.store(input.strip.upcase)
 end
 

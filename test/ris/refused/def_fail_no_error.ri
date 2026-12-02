@@ -1,0 +1,8 @@
+# spec: 7.7@b7864842
+# `fail` needs an Error member in the def's return union.
+def parse_age(text: String) -> Int32 | Nil
+  fail nil if text.empty?
+  1
+end
+
+puts parse_age("1")

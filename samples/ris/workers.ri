@@ -9,7 +9,7 @@ pub struct Job
   pub struct Work
     getter number : Int32
 
-    def initialize(@number : Int32)
+    def initialize(@number: Int32)
     end
   end
 
@@ -18,14 +18,14 @@ pub struct Job
 
   getter kind : Work | Quit
 
-  def initialize(@kind : Work | Quit)
+  def initialize(@kind: Work | Quit)
   end
 
-  def self.work(number : Int32) : Job
+  def self.work(number: Int32) -> Job
     new(Work.new(number))
   end
 
-  def self.quit : Job
+  def self.quit -> Job
     new(Quit.new)
   end
 end
@@ -33,7 +33,7 @@ end
 pub struct Result
   getter square : Int32
 
-  def initialize(@square : Int32)
+  def initialize(@square: Int32)
   end
 end
 
@@ -85,19 +85,19 @@ end
 # 2. Two fetches at once, and the pair or the first error.
 @[OnTape]
 struct Timeout
-  def initialize(@what : String)
+  def initialize(@what: String)
   end
 end
 
 impl Error for Timeout
   # Error#message answers a String, built without text of its own; the
   # caller adds the rest where it prints.
-  def message : String
+  def message -> String
     @what
   end
 end
 
-def read(name : String) : String | Timeout
+def read(name: String) -> String | Timeout
   return Timeout.new(name) if name == "slow"
   "<#{name}>"
 end
@@ -105,7 +105,7 @@ end
 # `end!` makes the group a value: the tuple of what the two tasks answered,
 # or the first error member. `Panicked` is there because a task that panics
 # answers it (III.1.4), and the signature says so.
-def both(a : String, b : String) : Tuple(String, String) | Timeout | Panicked
+def both(a: String, b: String) -> Tuple(String, String) | Timeout | Panicked
   group do |g|
     x = g.spawn { read(a) }
     y = g.spawn { read(b) }

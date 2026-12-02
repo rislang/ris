@@ -2107,6 +2107,10 @@ module Iyi
 
       node.exp.try &.accept self
 
+      if fail_type = node.ris_fail_type
+        ris_check_fail(node, fail_type)
+      end
+
       if typed_def.name == "initialize" || typed_def.name.starts_with?("initialize:")
         iyi_check_initialize_exit(node)
       end
@@ -2120,6 +2124,30 @@ module Iyi
       node.type = @program.no_return
 
       false
+    end
+
+    # ris: `fail x` returns x, and every member of x's type must be an Error
+    # member of the def's `-> T` (SPEC 7.7): `return` takes any member of
+    # the union, `fail` only an error the signature names.
+    private def ris_check_fail(node : Return, fail_type : ASTNode) : Nil
+      exp = node.exp
+      return unless exp && (value = exp.type?)
+      allowed = lookup_type(fail_type, free_vars: free_vars).remove_alias
+      all = allowed.is_a?(UnionType) ? allowed.union_types : [allowed]
+      listed = all.select(&.error?)
+      if listed.empty?
+        node.raise "`fail` needs an Error member in the def's return type, and " \
+                   "`-> #{fail_type}` has none: add one, `-> #{fail_type} | SomeError`, " \
+                   "or write `return` (SPEC 7.7)"
+      end
+      members = value.is_a?(UnionType) ? value.union_types : [value]
+      members.each do |member|
+        next if member.is_a?(NoReturnType)
+        next if listed.any? { |type| member == type || member.implements?(type) }
+        node.raise "`fail` returns #{member}, which is not an Error member of the def's " \
+                   "`-> #{fail_type}` (#{listed.join(", ")}). Add it, " \
+                   "`-> #{fail_type} | #{member}`, or write `return` for a value (SPEC 7.7)"
+      end
     end
 
     # iyi: `new` answers the object whatever its `initialize` returns, so a

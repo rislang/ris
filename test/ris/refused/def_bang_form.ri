@@ -1,0 +1,18 @@
+# spec: 7.7@b7864842
+# A def's errors are members of its return union, not a `! E` part.
+@[OnTape]
+struct ParseError
+  getter message : String
+
+  def initialize(@message : String)
+  end
+end
+
+impl Error for ParseError
+end
+
+def parse_age(text: String) -> Int32 ! ParseError
+  1
+end
+
+puts parse_age("1")

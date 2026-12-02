@@ -14,12 +14,12 @@ import shop/order::*
 # One call: the order is built in the caller's scope, so it lives until
 # that scope ends. Every def frees its own scratch when it ends; a def
 # that made the lines first and then the order would be refused.
-def make_order(id : Int64) : Order
+def make_order(id: Int64) -> Order
   Order.new(id, "ris", [1200_i64, 350_i64, 99_i64])
 end
 
 # The caller's builder keeps the greeting past the order's tape.
-def greet(order : Order, greeting : String::Builder) : Nil
+def greet(order: Order, greeting: String::Builder) -> Nil
   greeting << "Hello from " << order.customer << ", order " << order.id
 end
 

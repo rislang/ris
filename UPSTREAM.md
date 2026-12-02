@@ -13,6 +13,10 @@ a rename after 0.1.0 would break callers (doc/drafts/pool-t, Q5).
 
 ## To take to iyi
 
+* the def signature, `def f(x: T) -> R | E` (ris SPEC 7.7): no tape
+  in it, but the user put ris first. Parser, `fail` with its Error-member
+  check and the old form's warning with its `--fix` edit
+  (RisDefSignatureChecker). Gate: test/cli/def_signature.sh.
 * std/int keeps its type-generation macro inside RisBits, with absolute
   type names. Pure spec blocks then avoid program runners and their
   filesystem imports. Gate: test/ris/check.sh, spec module int.

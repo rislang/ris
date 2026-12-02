@@ -1,3 +1,4 @@
+# spec: 7.7@b7864842
 require "../../support/syntax"
 
 private def regex(string, options = RegexOptions::None)
@@ -454,7 +455,7 @@ module Iyi
     # `fn` has been met since the verbs gate, `pub fn` answered "can't
     # apply `pub` to fn".
     assert_syntax_error "module kit/all\n\npub fn greet() : String\n  \"hi\"\nend\n",
-      "there is no `fn`: a function is `pub def name(args) : Type`"
+      "there is no `fn`: a function is `pub def name(arg: T) -> R`"
 
     # #5856
     assert_syntax_error "def foo=(a,b); end", "setter method 'foo=' cannot have more than one parameter"
@@ -4711,12 +4712,33 @@ end").as(ClassDef)
       # parser wanted: another language's return arrow, its lowercase
       # type names, and `else if` taking the one `end` written. A `.cr`
       # keeps the parse it always had.
-      it "explains a `->` return type" do
-        expect_raises(SyntaxException, "a return type is `: Type` here, not `-> Type`") do
-          parse("def f(a : Int32) -> Int32\n  a\nend", filename: "x.ri")
+      # ris: the arrow is the signature form (SPEC 7.7).
+      it "reads a `->` return type, errors as union members" do
+        node = parse("def f(a: Int32) -> Int32\n  a\nend", filename: "x.ri").as(Def)
+        node.return_type.to_s.should eq("Int32")
+        node = parse("def f -> Int32\n  1\nend", filename: "x.ri").as(Def)
+        node.return_type.to_s.should eq("Int32")
+        node = parse("def f(a: String) -> Int32 | E1 | E2\n  1\nend", filename: "x.ri").as(Def)
+        node.return_type.to_s.should eq("Int32 | E1 | E2")
+        node.ris_old_signature.should be_nil
+        node = parse("def f(a: String) -> Nil | E\n  fail E.new\nend", filename: "x.ri").as(Def)
+        node.return_type.to_s.should eq("Nil | E")
+        node = parse("def f(a : String) : Int32\n  1\nend", filename: "x.ri").as(Def)
+        node.ris_old_signature.should_not be_nil
+        expect_raises(SyntaxException, "`fail` needs a value") do
+          parse("def f -> Nil | E\n  fail\nend", filename: "x.ri")
         end
-        expect_raises(SyntaxException, "a return type is `: Type` here, not `-> Type`") do
-          parse("def f -> Int32\n  1\nend", filename: "x.ri")
+        expect_raises(SyntaxException, "write `-> T | E`, not `-> T ! E`") do
+          parse("def f(a: String) -> Int32 ! E\n  1\nend", filename: "x.ri")
+        end
+        expect_raises(SyntaxException, "write `-> T | E`, not `-> T ! E`") do
+          parse("def f(a: String) ! E\n  1\nend", filename: "x.ri")
+        end
+        expect_raises(SyntaxException, "write `-> T | E`, not `-> T ! E`") do
+          parse("def f ! E\n  1\nend", filename: "x.ri")
+        end
+        expect_raises(SyntaxException, "write the return type once") do
+          parse("def f -> Int32 : Int32\n  1\nend", filename: "x.ri")
         end
         ex = expect_raises(SyntaxException) { parse("def f(a : Int32) -> Int32\n  a\nend", filename: "x.cr") }
         ex.message.to_s.should_not contain("a return type is")

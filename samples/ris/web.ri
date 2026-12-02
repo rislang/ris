@@ -28,7 +28,7 @@ pub struct User
 end
 
 # Construct configuration on the server task before it copies to workers.
-def users : Array(User)
+def users -> Array(User)
   Array(User){
     User.new(1, "alice", "Learning sequential memory management :-)"),
     User.new(2, "bob", "Bumping pointers, freeing nothing"),
@@ -36,7 +36,7 @@ def users : Array(User)
 end
 
 # The user id in "/users/1/status", or nil when the path is another one.
-def status_id(path : String) : Int32?
+def status_id(path: String) -> Int32?
   parts = path.split('/')
   return nil unless parts.size == 4 && parts[1] == "users"
   return nil unless parts[3] == "status"
@@ -50,7 +50,7 @@ end
 #
 # Written straight into the response body on the request's tape, the
 # text HTML-escaped on the way.
-def status_view(res : Outgoing, name : String, status : String) : Nil
+def status_view(res: Outgoing, name: String, status: String) -> Nil
   res.header("Content-Type", "text/html; charset=utf-8")
   html = res.body
   html << "<h1>"
@@ -60,7 +60,7 @@ def status_view(res : Outgoing, name : String, status : String) : Nil
   html << "</p>\n"
 end
 
-def not_found(res : Outgoing) : Nil
+def not_found(res: Outgoing) -> Nil
   res.status = 404
   res.header("Content-Type", "text/plain")
   res.body << "Not Found\n"
@@ -76,11 +76,11 @@ struct Handler
   def initialize(@users)
   end
 
-  def listening(port : Int32) : Nil
+  def listening(port: Int32) -> Nil
     RisBoard.post(Ready.new)
   end
 
-  def call(req : Incoming, res : Outgoing) : Nil
+  def call(req: Incoming, res: Outgoing) -> Nil
     if req.method == "GET" && (id = status_id(req.path)) &&
        (user = @users.find { |user| user.id == id })
       status_view(res, user.name, user.status)
@@ -91,7 +91,7 @@ struct Handler
 end
 
 # Keep the sample's port-zero CLI: choose one port before the pool opens.
-def choose_port(port : Int32) : Int32
+def choose_port(port: Int32) -> Int32
   return port unless port == 0
   probe = IyiSocket.listen(0)
   selected = probe.local_port

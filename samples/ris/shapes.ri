@@ -15,36 +15,36 @@ module samples/shapes
 
 trait Shape
   # A requirement says so: `abstract`. A plain `def` here opens a body.
-  abstract def area : Float64
-  abstract def name : String
+  abstract def area -> Float64
+  abstract def name -> String
 end
 
 struct Circle
-  def initialize(@radius : Float64)
+  def initialize(@radius: Float64)
   end
 end
 
 impl Shape for Circle
-  def area : Float64
+  def area -> Float64
     3.14159 * @radius * @radius
   end
 
-  def name : String
+  def name -> String
     "circle"
   end
 end
 
 struct Rect
-  def initialize(@width : Float64, @height : Float64)
+  def initialize(@width: Float64, @height: Float64)
   end
 end
 
 impl Shape for Rect
-  def area : Float64
+  def area -> Float64
     @width * @height
   end
 
-  def name : String
+  def name -> String
     "rect"
   end
 end

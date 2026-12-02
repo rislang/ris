@@ -117,6 +117,8 @@ class Iyi::Command
   private def check_part(part : String, fix : Bool, jobs : String?,
                          affected : Array(String),
                          paths : Array(String)) : NoReturn
+    # ris: the old def signature warns here, not in `run` (SPEC 7.7).
+    RisDefSignatureChecker.warn_old_form = true if part == "types"
     # A named path is fixed as given: fix.cr walks a directory itself.
     fixes_paths = part == "types" && fix && !paths.empty?
     if !fixes_paths && (why = check_skip(part, paths, affected))
@@ -186,6 +188,7 @@ class Iyi::Command
   private def check_types_json(paths : Array(String),
                                affected : Array(String),
                                missing : Array(String)) : NoReturn
+    RisDefSignatureChecker.warn_old_form = true
     started = Time.instant
     status = "ok"
     errors = [] of CodeError

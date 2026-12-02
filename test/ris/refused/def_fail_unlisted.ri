@@ -1,0 +1,30 @@
+# spec: 7.7@b7864842
+# `fail` returns only an Error member of the def's `-> T`.
+@[OnTape]
+struct ParseError
+  getter message : String
+
+  def initialize(@message : String)
+  end
+end
+
+impl Error for ParseError
+end
+
+@[OnTape]
+struct RangeError
+  getter message : String
+
+  def initialize(@message : String)
+  end
+end
+
+impl Error for RangeError
+end
+
+def parse_age(text: String) -> Int32 | ParseError
+  fail RangeError.new("no") if text.empty?
+  1
+end
+
+puts parse_age("1").or_panic

@@ -18,28 +18,28 @@ import std/enumerable::{Enumerable}
 
 @[OnTape]
 pub struct Nums
-  def initialize(@a : Array(Int32))
+  def initialize(@a: Array(Int32))
   end
 end
 
 impl Enumerable for Nums
   type Elem = Int32
 
-  def each(& : Int32 -> Nil) : Nil
+  def each(& : Int32 -> Nil) -> Nil
     @a.each { |x| yield x }
   end
 end
 
 @[OnTape]
 pub struct Words
-  def initialize(@a : Array(String))
+  def initialize(@a: Array(String))
   end
 end
 
 impl Enumerable for Words
   type Elem = String
 
-  def each(& : String -> Nil) : Nil
+  def each(& : String -> Nil) -> Nil
     @a.each { |x| yield x }
   end
 end
@@ -108,7 +108,7 @@ Nums.new([1, 2]).cycle(2) { |x| cycled << x }
 puts "cycle           #{cycled.join(",")}"
 
 # A trait with an associated type used as a type: one function, any implementer.
-def describe(e : Enumerable) : String
+def describe(e: Enumerable) -> String
   "#{e.size} items"
 end
 

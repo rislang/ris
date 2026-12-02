@@ -1,0 +1,7 @@
+# spec: 7.7@b7864842
+# A `pub def` in the new form still writes every type (iyi R-2).
+module app/thing
+
+pub def twice(x: Int32)
+  x + x
+end

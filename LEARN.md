@@ -29,6 +29,10 @@ Text parameters take `String` and borrow it; nothing copies it to accept it.
 * `import std/int` gives integers `<=>`, bit counts and the rest of the
   integer tower's arithmetic and conversions. Add it before using those
   methods; the prelude carries only the small core (`ris doc std/int`).
+* A signature is `def f(x: T, y: U = v) -> R`: R is the union callers
+  get, errors included (`-> Int32 | ParseError`, `-> Nil | ParseError`),
+  and `fail x` returns error x (SPEC 7.7). `ris check --fix` rewrites
+  the old `x : T` / `: R`.
 * `pub` exports. Every `pub def` writes all parameter and return types.
 * No reopening: classes are closed; `impl` goes in the trait's or type's module.
 * No pointers: `s[i]`, `s.byte_at(i)`, `s[a, n]`; a C module is `@[Ffi]`, a
@@ -39,19 +43,19 @@ Text parameters take `String` and borrow it; nothing copies it to accept it.
 @[OnTape]
 pub struct ParseError
   getter message : String
-  def initialize(@message : String)
+  def initialize(@message: String)
   end
 end
 impl Error for ParseError
 end
 
-pub def parse_age(text : String) : Int32 | ParseError
+pub def parse_age(text: String) -> Int32 | ParseError
   age = text.to_i?
-  return ParseError.new("not a number: #{text}") unless age
+  fail ParseError.new("not a number: #{text}") unless age
   age
 end
 
-def greet(text : String) : String | ParseError
+def greet(text: String) -> String | ParseError
   "age #{parse_age(text)!}" # `!` returns an error
 end
 

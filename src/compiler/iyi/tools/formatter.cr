@@ -1573,7 +1573,13 @@ module Iyi
 
       to_skip = format_def_args node
 
-      if return_type = node.return_type
+      # ris: `-> T` (SPEC 7.7) is written as it was parsed.
+      if arrow = node.ris_arrow_type
+        skip_space
+        write_token " ", :OP_MINUS_GT, " "
+        skip_space_or_newline
+        accept arrow
+      elsif return_type = node.return_type
         skip_space
         write_token " ", :OP_COLON, " "
         skip_space_or_newline
@@ -2507,8 +2513,12 @@ module Iyi
       end
 
       if restriction
+        # ris: `name: T` is the signature form (SPEC 7.7) and stays; `name :
+        # T` is the old one, which `ris check --fix` rewrites, not format.
+        # A nameless block arg keeps `& : T`: its space was skipped above.
+        spaced = node.name.empty? || @token.type.space? || @token.type.newline?
         skip_space_or_newline
-        write_token " ", :OP_COLON, " "
+        write_token(spaced ? " " : "", :OP_COLON, " ")
         skip_space_or_newline
         accept restriction
       end
@@ -4212,7 +4222,13 @@ module Iyi
     end
 
     def format_control_expression(node, keyword : Keyword)
-      write_keyword keyword
+      # ris: `fail x` is a Return whose word is not a keyword (SPEC 7.7).
+      if node.is_a?(Return) && node.ris_fail_type && @token.type.ident? && @token.value == "fail"
+        write "fail"
+        next_token
+      else
+        write_keyword keyword
+      end
 
       has_parentheses = false
       if @token.type.op_lparen?

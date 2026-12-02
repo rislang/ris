@@ -30,7 +30,7 @@ import app/formal::{address}
 pub struct User
   getter name : String
 
-  def initialize(@name : String)
+  def initialize(@name: String)
   end
 end
 
@@ -42,7 +42,7 @@ end
 # the trait's module. Nowhere else — a third module that imports both is
 # refused, which is what makes two modules unable to define the same impl.
 impl Greet for User
-  def greet : String
+  def greet -> String
     # `polite` comes from `app/greeter`, `address` from `app/formal`, and
     # `shout` is this module's own function, declared below. All three are
     # written the same way, because to this file they are all just names.
@@ -53,7 +53,7 @@ end
 # A module's own functions are in scope for the types declared in it, without
 # `self.` and without qualification: an iyi module is a compilation unit, and
 # these are its functions. Not exported, so nothing outside can call it.
-def shout(text : String) : String
+def shout(text: String) -> String
   text.upcase
 end
 

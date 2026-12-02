@@ -1,6 +1,6 @@
 # Crystal-style text output takes the caller's builder.
 struct Greeting
-  def to_s(io : String::Builder)
+  def to_s(io: String::Builder)
     io << "hello, " << "ris"
   end
 end

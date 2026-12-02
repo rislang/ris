@@ -7,6 +7,28 @@ changed and why. An agent never edits the spec without one. Entries
 before 2026-10-31 name the spec by its old name, TAPE_SPEC.md; entries
 before 2026-11-11 were in SPEC_CHANGELOG.md.
 
+## Unreleased
+
+### 2026-12-02 · 7.7@b7864842
+
+* New: koja's def signature spelling (SPEC 7.7): `def f(x: T, y: U = v)
+  -> R`. R is the plain union callers get, errors as members that
+  implement `Error` (`-> Int32 | ParseError`); callers keep `x!`, `.or`,
+  `.or_panic` and `case ... in` (iyi III.1). `fail x` returns x, which
+  must be one of R's Error members. The old form `def f(x : T) : R`
+  still parses; `ris check` warns and `ris check --fix` rewrites it to
+  `x: T` / `-> R`. std/ and src/ris/ keep the old form until their own
+  port (TODO.md).
+  Why: the user's decisions (2026-12-02). The spelling is koja's and
+  what agents write elsewhere. koja's `! E` part was dropped: it adds
+  nothing the compiler does not know, the union is what callers see,
+  and the library rewrite becomes mechanical. Draft and EGM review:
+  doc/drafts/def-signatures/. The review named the end of the old form
+  (the std port), set `-> A -> B` as a proc return, and listed the form
+  in UPSTREAM.md for iyi. Decided: no `Result` or `try`; `fail` is a
+  keyword only inside a `-> R` def; the old form warns only in `ris
+  check`, so `ris run` of an old file stays quiet.
+
 ## 0.1.1 (2026-11-18)
 
 The Linux tarballs build on Debian 12, so the prebuilt binary runs on

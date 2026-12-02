@@ -74,9 +74,9 @@ It returns tape data on the caller's tape; the owning scope frees it all:
 * In `std/` a def handing a pointer to the OS is a small `@[TapeUnsafe]`
   with a reason. `src/ris/` is exempt.
 
-Example: `HeadParser.parse_head(bytes : String, from : Int32, complete :
-Bool, fields : Array(Field)) : ParsedHead | HeadError | Nil`: its answer and
-the caller's *fields* view *bytes*. A web server keeps a request's bytes,
+Example: `HeadParser.parse_head(bytes: String, from: Int32, complete: Bool,
+fields: Array(Field)) -> ParsedHead | Nil | HeadError` (SPEC 7.7): its
+answer and the caller's *fields* view *bytes*. A web server keeps a request's bytes,
 temporaries and response on one tape.
 
 ## Fast on the tape

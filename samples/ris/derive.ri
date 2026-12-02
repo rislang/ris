@@ -23,7 +23,7 @@ pub struct Point
   @x : Int32
   @y : Int32
 
-  def initialize(@x : Int32, @y : Int32)
+  def initialize(@x: Int32, @y: Int32)
   end
 
   derive described
@@ -37,7 +37,7 @@ pub struct Span
   @to : Int32
   @label : String
 
-  def initialize(@from : Int32, @to : Int32, @label : String)
+  def initialize(@from: Int32, @to: Int32, @label: String)
   end
 
   derive described
@@ -63,7 +63,7 @@ pub struct Tag
   getter label : Name
   @count : Int32
 
-  def initialize(@label : Name, @count : Int32)
+  def initialize(@label: Name, @count: Int32)
   end
 
   derive described, shown

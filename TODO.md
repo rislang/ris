@@ -485,6 +485,9 @@ change. Gates stay structural.
   as views; Copyable like RisTree. Replace the linear-scan TapeMap copies
   in std/yaml, toml, xml and mail. Gate: O(1) lookup on a large map,
   insertion order.
+* Def signatures (SPEC 7.7): port std/ and src/ris/ to `x: T) -> R`
+  with `ris check --fix` (the library is skipped by the warning today),
+  then refuse the old form. Gate: no old-form def outside lib/.
 
 ## 10. std
 

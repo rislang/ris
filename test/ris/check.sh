@@ -79,11 +79,16 @@ expect() {
 
 expect byte_char_equal 'A String index is a UInt8 byte'
 expect kept_struct_returned 'that holds more than texts'
+# Def signatures (SPEC 7.7): what `-> T` and `fail` refuse.
+expect def_fail_unlisted 'RangeError, which is not an Error member of the def'"'"'s `-> Int32 | ParseError` (ParseError)'
+expect def_fail_no_error '`fail` needs an Error member in the def'"'"'s return type'
+expect def_bang_form 'write `-> T | E`, not `-> T ! E`'
+expect def_pub_untyped '`twice` is exported and does not say what it returns'
 
 # Yielded holders retain the provenance of their borrowed owner fields.
 for name in yield_owner_field yield_clone_attrs svcb_store \
   rsa_pem_lifetime current_copy_result time_location_kept decoded_maps \
-  reader_read_str; do
+  reader_read_str def_signature; do
   out=$("$RIS" run "test/ris/$name.ri" 2>&1); code=$?
   if [ "$code" -eq 0 ] && [ -z "$out" ]; then
     echo "runs     $name"

@@ -1681,6 +1681,14 @@ module Iyi
     # the program-wide questions a derive may not ask are refused there too.
     property? iyi_from_derive = false
 
+    # ris: the type written after `->` (SPEC 7.7), for the formatter, which
+    # writes the signature as it was given.
+    property ris_arrow_type : ASTNode?
+
+    # ris: an old-form signature `def f(x : T) : R` (SPEC 7.7): the source
+    # span the warning's edit replaces, read by `Iyi::DefSignatureRewrite`.
+    property ris_old_signature : RisOldSignature?
+
     property? macro_def : Bool
     property? calls_super = false
     property? calls_initialize = false
@@ -1729,6 +1737,8 @@ module Iyi
       a_def.visibility = visibility
       a_def.free_var_bounds = @free_var_bounds.clone
       a_def.where_bounds = @where_bounds.clone
+      a_def.ris_arrow_type = @ris_arrow_type.clone
+      a_def.ris_old_signature = ris_old_signature
       a_def
     end
 
@@ -3177,10 +3187,29 @@ module Iyi
     # than as a stray `return` (iyi SPEC III.5).
     property? from_propagate = false
 
+    # ris: `fail expr` (SPEC 7.7) is this `return`, and its value's type must
+    # be an Error member of the def's `-> T`, held here.
+    property ris_fail_type : ASTNode?
+
     def clone_without_location
       clone = Return.new(@exp.clone)
       clone.from_propagate = from_propagate?
+      clone.ris_fail_type = @ris_fail_type.clone
       clone
+    end
+  end
+
+  # ris: where an old-form signature sits in its file (SPEC 7.7): from the
+  # character after the def's name (`start`) to the last character of the
+  # return type or `)` (`stop`), with the parameters' restrictions and the
+  # return type, whose own locations place the edits inside the span.
+  class RisOldSignature
+    getter start : Location
+    getter stop : Location
+    getter restrictions : Array(ASTNode)
+    getter return_type : ASTNode?
+
+    def initialize(@start, @stop, @restrictions, @return_type)
     end
   end
 

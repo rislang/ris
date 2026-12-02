@@ -15,7 +15,7 @@ module Chat
     getter id : Int32
     getter name : String
 
-    def initialize(*, @id : Int32, @name : String)
+    def initialize(*, @id: Int32, @name: String)
     end
   end
 
@@ -24,7 +24,7 @@ module Chat
     getter user : User
     getter body : String
 
-    def initialize(*, @user : User, @body : String)
+    def initialize(*, @user: User, @body: String)
     end
   end
 
@@ -33,7 +33,7 @@ module Chat
     getter users = Array(User).new
     getter messages = Array(Message).new
 
-    def user(id : Int32) : User?
+    def user(id: Int32) -> User?
       users.find { |user| user.id == id }
     end
   end
@@ -45,13 +45,13 @@ module Chat
     getter user_id : Int32
     getter body : String
 
-    def initialize(*, @user_id : Int32, @body : String)
+    def initialize(*, @user_id: Int32, @body: String)
     end
   end
 
   # The action: one request, start to end on one tape. Its bytes, the
   # params and the rendered room are freed together when it ends.
-  def self.create_message(room : Room, request : String) : Nil
+  def self.create_message(room: Room, request: String) -> Nil
     tape do
       params = message_params(request)
       if params.nil?
@@ -66,7 +66,7 @@ module Chat
   end
 
   # "7 Ship it": a user id, one space, the text. Nil when it is not.
-  def self.message_params(request : String) : MessageParams?
+  def self.message_params(request: String) -> MessageParams?
     space = request.index(' ') || return nil
     user_id = request[0, space].to_i? || return nil
     body = request[space + 1..]
@@ -75,13 +75,13 @@ module Chat
 
   # As `@room.messages.create!`: copy to the program owner, since a posted
   # message outlives its request.
-  def self.create(room : Room, user : User, params : MessageParams) : Nil
+  def self.create(room: Room, user: User, params: MessageParams) -> Nil
     room.messages << Message.new(user: user, body: params.body).copy_to(Program.tape)
   end
 
   # The view: the newest message first, then the users by name, all
   # written into one response on the tape.
-  def self.render_room(room : Room) : Nil
+  def self.render_room(room: Room) -> Nil
     count = room.messages.size
     newest = Array(Int32).new(count) { |i| count - 1 - i }
     response = String::Builder.new

@@ -19,7 +19,7 @@ import std/json::{JSON}
 
 N = 200000
 
-def xs_next(x : UInt64) : UInt64
+def xs_next(x: UInt64) -> UInt64
   v = x
   v = v ^ (v << 13)
   v = v ^ (v >> 7)
@@ -29,7 +29,7 @@ end
 
 # A thousand requests on the caller's tape, kept for the whole run.
 # These are the bytes a server would have read, cycled through below.
-def requests : Array(String)
+def requests -> Array(String)
   x = 88172645463325252_u64
   Array(String).new(1000) do |r|
     x = xs_next(x)
@@ -49,13 +49,13 @@ def requests : Array(String)
   end
 end
 
-def fnv(h : UInt64, text : String) : UInt64
+def fnv(h: UInt64, text: String) -> UInt64
   text.each_byte { |c| h = (h ^ c.to_u64) &* 1099511628211_u64 }
   h
 end
 
 # The request in *bytes*, answered on the caller's tape; the answer's hash.
-def answer(bytes : String) : UInt64
+def answer(bytes: String) -> UInt64
   head = Server.parse_head(bytes, 0, true, Array(Field).new(16))
   return 0_u64 unless head.is_a?(ParsedHead)
   size = head.content_length

@@ -355,6 +355,13 @@ section; a removed one leaves its number unused.
 * 7.6 Any other store of a tape value into something that outlives it is
   a compile error naming the forms that work: `copy_to(owner)` or a
   long-lived container (1.x, 3.x).
+* 7.7 A def signature is `def f(x: T, y: U = v) -> R`. R is the whole
+  union a caller gets; its errors are members that implement `Error`
+  (`-> Int32 | ParseError`, `-> Nil | ParseError`), used by iyi III.1 as
+  before. `fail x` in a def whose R has an `Error` member returns x,
+  whose type must be one of those members. The old form `x : T` / `: R`
+  parses, warns in `ris check`, and `ris check --fix` rewrites it to
+  `x: T` / `-> R`. 7.3's syntax rule holds except for signatures.
 
 ## 8. Library
 

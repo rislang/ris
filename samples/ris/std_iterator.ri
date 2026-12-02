@@ -27,7 +27,7 @@ end
 impl Iterator for NaturalNumbers
   type Elem = Int32
 
-  def next : Int32 | Stop
+  def next -> Int32 | Stop
     @pulls = @pulls + 1
     val = @current
     @current = @current + 1

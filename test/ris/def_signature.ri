@@ -1,0 +1,68 @@
+# spec: 7.7@b7864842
+# koja's def signature: `x: T`, defaults, `-> R` (errors as union members) and `fail`. Runs
+# silent; a wrong answer exits 1.
+@[OnTape]
+struct ParseError
+  getter message : String
+
+  def initialize(@message : String)
+  end
+end
+
+impl Error for ParseError
+end
+
+@[OnTape]
+struct RangeError
+  getter message : String
+
+  def initialize(@message : String)
+  end
+end
+
+impl Error for RangeError
+end
+
+def greet(name: String, punctuation: String = "!") -> String
+  "hi #{name}#{punctuation}"
+end
+
+def parse_age(text: String, limit: Int32 = 150) -> Int32 | ParseError | RangeError
+  age = text.to_i?
+  fail ParseError.new("not a number: #{text}") unless age
+  fail RangeError.new("too old: #{age}") if age > limit
+  age
+end
+
+def check_name(name: String) -> Nil | ParseError
+  fail ParseError.new("empty name") if name.empty?
+end
+
+def twice(text: String) -> Int32 | ParseError | RangeError
+  parse_age(text)! * 2
+end
+
+def first_bad(items: Array(String)) -> Int32 | ParseError | RangeError
+  items.each do |item|
+    fail ParseError.new(item) if item == "bad"
+  end
+  0
+end
+
+exit 1 unless greet("ann") == "hi ann!"
+exit 1 unless greet("ann", "?") == "hi ann?"
+exit 1 unless parse_age("41").or_panic == 41
+exit 1 unless twice("21").or_panic == 42
+case r = parse_age("x")
+in Int32      then exit 1
+in ParseError then exit 1 unless it.message == "not a number: x"
+in RangeError then exit 1
+end
+case r = parse_age("200", 100)
+in Int32      then exit 1
+in ParseError then exit 1
+in RangeError then exit 1 unless it.message == "too old: 200"
+end
+exit 1 unless check_name("ann").nil?
+exit 1 unless check_name("").is_a?(ParseError)
+exit 1 unless first_bad(["a", "bad"]).is_a?(ParseError)

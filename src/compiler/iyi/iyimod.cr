@@ -2247,7 +2247,7 @@ module Iyi::IyiMod
         it from a `.rimod` infers nothing. Nothing here can be recovered from \
         the body, because the body is what stays behind.
 
-        Annotate the parameter, or leave the def unexported.
+        Annotate the parameter, `#{untyped.first}: Type` (SPEC 7.7), or leave the def unexported.
         MSG
     end
 
@@ -2263,7 +2263,8 @@ module Iyi::IyiMod
       without one it infers `Nil`, and the symbol it then asks the linker for is \
       not the symbol this module emitted.
 
-      Annotate the return type, or leave the def unexported.
+      Annotate the return type, `-> Type`, errors as its union members \
+      (SPEC 7.7), or leave the def unexported.
       MSG
   end
 
