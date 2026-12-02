@@ -1,9 +1,9 @@
 @[OnTape]
 struct BoardCopyFailure
-  getter text : String
-  getter after : Array(String)
+  getter text: String
+  getter after: Array(String)
 
-  def initialize(@text : String, @after : Array(String))
+  def initialize(@text: String, @after: Array(String))
   end
 end
 

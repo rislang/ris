@@ -44,28 +44,28 @@ pub struct GC
   struct Stats
     # Bytes the arenas and large mappings hold from the machine. A
     # reservation, counted in whole mappings; not bytes in use.
-    getter mapped_bytes : UInt64
+    getter mapped_bytes: UInt64
     # Bytes allocated since the last collection: the word the allocation
     # trigger reads, folded in per cache slice and reset by every
     # collection.
-    getter bytes_since_collection : UInt64
+    getter bytes_since_collection: UInt64
     # Bytes the last sweep handed back, and bytes it found still live.
-    getter bytes_freed_by_last_sweep : UInt64
-    getter bytes_kept_by_last_sweep : UInt64
+    getter bytes_freed_by_last_sweep: UInt64
+    getter bytes_kept_by_last_sweep: UInt64
     # How many collections have run.
-    getter collections : UInt64
+    getter collections: UInt64
 
-    def initialize(@mapped_bytes : UInt64, @bytes_since_collection : UInt64, @bytes_freed_by_last_sweep : UInt64, @bytes_kept_by_last_sweep : UInt64, @collections : UInt64)
+    def initialize(@mapped_bytes: UInt64, @bytes_since_collection: UInt64, @bytes_freed_by_last_sweep: UInt64, @bytes_kept_by_last_sweep: UInt64, @collections: UInt64)
     end
 
-    def to_s : String
+    def to_s -> String
       "mapped=#{@mapped_bytes} since_collection=#{@bytes_since_collection} freed=#{@bytes_freed_by_last_sweep} kept=#{@bytes_kept_by_last_sweep} collections=#{@collections}"
     end
   end
 
   # `size` zeroed bytes the collector scans for pointers. A negative size
   # is refused by name.
-  def self.malloc(size : Int) : Void*
+  def self.malloc(size: Int) -> Void*
     raise "negative size: #{size}" if size < 0
     __iyi_malloc64(size.to_u64)
   end
@@ -76,38 +76,38 @@ pub struct GC
   # `GC_malloc_atomic` hands them out - so the caller writes every byte
   # it reads. This said "zeroed" while 2000 chunks taken after a
   # collection freed 2000 filled ones came back dirty, every one.
-  def self.malloc_atomic(size : Int) : Void*
+  def self.malloc_atomic(size: Int) -> Void*
     raise "negative size: #{size}" if size < 0
     __iyi_malloc_atomic64(size.to_u64)
   end
 
   # The chunk at `pointer`, resized to `size` bytes; the answer may be a
   # new address, with the old bytes copied.
-  def self.realloc(pointer : Void*, size : Int) : Void*
+  def self.realloc(pointer: Void*, size: Int) -> Void*
     raise "negative size: #{size}" if size < 0
     __iyi_realloc64(pointer, size.to_u64)
   end
 
   # Hands a chunk back before the sweep would. A null pointer is nothing
   # to free.
-  def self.free(pointer : Void*) : Nil
+  def self.free(pointer: Void*) -> Nil
     return if pointer.address == 0_u64
     IyiHeap.free(pointer)
   end
 
   # Runs one collection now.
-  def self.collect : Nil
+  def self.collect -> Nil
     IyiMark.collect
   end
 
   # The allocation trigger runs collections again. `collect` still works
   # while disabled.
-  def self.enable : Nil
+  def self.enable -> Nil
     IyiMark.auto = true
   end
 
   # The allocation trigger stops running collections until `enable`.
-  def self.disable : Nil
+  def self.disable -> Nil
     IyiMark.auto = false
   end
 
@@ -120,7 +120,7 @@ pub struct GC
   # unmaps those nodes under that lock. Walked without it, beside three
   # threads whose large chunks come and go, two seconds of `is_heap_ptr`
   # died of a memory fault in 10 runs of 10 (the retired GC exercise).
-  def self.is_heap_ptr(pointer : Void*) : Bool
+  def self.is_heap_ptr(pointer: Void*) -> Bool
     return false if pointer.address == 0_u64
     IyiHeap.lock
     base = IyiRoots.base_of(pointer.address)
@@ -137,7 +137,7 @@ pub struct GC
   # it, and the walk's next read was of memory gone: beside three threads
   # allocating, two seconds of `stats` died of a memory fault in 10 runs
   # of 10 (the retired GC exercise).
-  def self.stats : Stats
+  def self.stats -> Stats
     mapped = 0_u64
     IyiHeap.lock
     arena = IyiHeap.first_arena

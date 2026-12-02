@@ -1,5 +1,5 @@
 # Every def drops its interpolation when its result keeps no tape data.
-def format_size(n : Int32) : Int32
+def format_size(n: Int32) -> Int32
   text = "number #{n}"
   raise "interpolation is not String" unless text.is_a?(String)
   text.bytesize

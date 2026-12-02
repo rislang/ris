@@ -1,4 +1,4 @@
-def descend(n : Int32) : Array(Int32)
+def descend(n: Int32) -> Array(Int32)
   return Array(Int32).new if n == 0
   a = descend(n - 1)
   a

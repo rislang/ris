@@ -4,28 +4,28 @@ ROOT = "program"
 
 @[OnTape]
 struct Entry
-  getter bytes : SlicePool::Run(UInt8)
+  getter bytes: SlicePool::Run(UInt8)
 
-  def initialize(@bytes : SlicePool::Run(UInt8))
+  def initialize(@bytes: SlicePool::Run(UInt8))
   end
 end
 
 class Store
-  getter table : Hash(Int32, Entry)
+  getter table: Hash(Int32, Entry)
 
   def initialize
     @pool = SlicePool(UInt8).new
     @table = {} of Int32 => Entry
   end
 
-  def keep : Nil
+  def keep -> Nil
     bytes = @pool.alloc_slice(1)
     @table[0] = Entry.new(bytes)
     nil
   end
 end
 
-def run(outer : Store) : Nil
+def run(outer: Store) -> Nil
   store = Store.new
   defer store.keep
   defer outer.keep

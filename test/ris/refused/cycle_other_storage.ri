@@ -6,13 +6,13 @@ class P
     @other = Array(String).new(8)
   end
 
-  def fill(dest : Array(String), d : Int32) : Int32
+  def fill(dest: Array(String), d: Int32) -> Int32
     dest << "x"
     return 0 if d > 3
     fill(@other, d + 1)
   end
 
-  def go : Int32
+  def go -> Int32
     fill(@nodes, 0)
   end
 end

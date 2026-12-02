@@ -26,38 +26,38 @@ pub struct Base64
     "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
   ).copy_to(Program.tape)
 
-  def self.encode(data : String) : String
+  def self.encode(data: String) -> String
     encode_with(data, plus_slash, PAIRS_STD, true)
   end
 
-  def self.encode(data : String,
-                  writer : String::Builder) : Nil
+  def self.encode(data: String,
+                  writer: String::Builder) -> Nil
     writer << encode(data)
   end
 
-  def self.urlsafe_encode(data : String) : String
+  def self.urlsafe_encode(data: String) -> String
     encode_with(data, minus_underscore, PAIRS_URL, true)
   end
 
-  def self.urlsafe_encode(data : String,
-                          writer : String::Builder) : Nil
+  def self.urlsafe_encode(data: String,
+                          writer: String::Builder) -> Nil
     writer << urlsafe_encode(data)
   end
 
   # Room for every byte the text can hold, sized up front.
-  def self.decode(text : String) : String
+  def self.decode(text: String) -> String
     String.build(text.bytesize // 4 * 3 + 3) do |w|
       decode_into(w, text)
     end
   end
 
-  def self.decode(text : String,
-                  writer : String::Builder) : Nil
+  def self.decode(text: String,
+                  writer: String::Builder) -> Nil
     writer << decode(text)
   end
 
   # Decodes *src* into *w*.
-  private def self.decode_into(w : String::Builder, src : String) : Nil
+  private def self.decode_into(w: String::Builder, src: String) -> Nil
     values = DECODE_VALUES
     n = src.bytesize
     acc = 0
@@ -120,9 +120,9 @@ pub struct Base64
   # eight bytes can be read; then three bytes at a time. Words are
   # little-endian on every target iyi builds for, which is what the byte
   # order below and the pair table's order are written for.
-  private def self.encode_with(data : String, alphabet : String,
-                               pairs : Array(Int32),
-                               pad : Bool) : String
+  private def self.encode_with(data: String, alphabet: String,
+                               pairs: Array(Int32),
+                               pad: Bool) -> String
     n = data.bytesize
     whole = n - n % 3
     table = String.view(alphabet)
@@ -165,24 +165,24 @@ pub struct Base64
     end
   end
 
-  private def self.plus_slash : String
+  private def self.plus_slash -> String
     "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
   end
 
-  private def self.minus_underscore : String
+  private def self.minus_underscore -> String
     "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"
   end
 
-  protected def self.pairs_of(alphabet : String) : Array(Int32)
+  protected def self.pairs_of(alphabet: String) -> Array(Int32)
     chars = alphabet
     Array(Int32).new(4096) { |k| chars[k.unsafe_shr(6)].to_i32 | chars[k & 63].to_i32.unsafe_shl(8) }
   end
 
-  protected def self.decode_values : Array(Int32)
+  protected def self.decode_values -> Array(Int32)
     Array(Int32).new(256) { |b| value_of(b.to_u8) }
   end
 
-  private def self.value_of(b : UInt8) : Int32
+  private def self.value_of(b: UInt8) -> Int32
     if b >= 65_u8 && b <= 90_u8
       (b - 65_u8).to_i32
     elsif b >= 97_u8 && b <= 122_u8
@@ -223,17 +223,17 @@ spec 1.5  # A def builds its tape result in its caller's destination (Goose §7,
   Base64.decode(kept) == "\u0000hello café\u00ff"
 end
 
-private def base64_assert_true(cond : Bool, msg : String) : Bool
+private def base64_assert_true(cond: Bool, msg: String) -> Bool
   raise "ASSERTION FAILED: #{msg}" unless cond
   true
 end
 
-private def base64_assert_str(expected : String, actual : String, msg : String) : Bool
+private def base64_assert_str(expected: String, actual: String, msg: String) -> Bool
   raise "ASSERTION FAILED: #{msg}\n  expected #{expected.inspect}\n  got      #{actual.inspect}" unless expected == actual
   true
 end
 
-private def base64_encode_checks : Bool
+private def base64_encode_checks -> Bool
   base64_assert_str "aGk=", Base64.encode("hi"), "hi"
   base64_assert_str "Zg==", Base64.encode("f"), "f"
   base64_assert_str "Zm8=", Base64.encode("fo"), "fo"
@@ -271,7 +271,7 @@ private def base64_encode_checks : Bool
   true
 end
 
-private def base64_refusal_checks : Bool
+private def base64_refusal_checks -> Bool
   caught = 0
   ["QU*JD", "QQ==QQ==", "QU=JD", "QQ===", "QUJD=", "Q",
    "QUJDR", "Q="].each do |text|

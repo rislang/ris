@@ -7,7 +7,7 @@ lib LibProbe
 end
 
 @[TapeUnsafe("hands a path to the OS")]
-def joined(part : String) : String
+def joined(part: String) -> String
   done = ""
   while done.bytesize < 3
     done = done + "/" + part

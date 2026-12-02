@@ -1,18 +1,18 @@
 # spec: 1.5@9935f4c7
 # spec: 6.6@ca5f6a2f
 @[PointerUnsafe("test that returned input slices retain their byte address")]
-def pending_address(text : String) : UInt64
+def pending_address(text: String) -> UInt64
   IyiHeap.read64(pointerof(text).address)
 end
 
 # A result moves down; the helper's 64 KiB scratch is freed.
-def pending_number(n : Int32) : String
+def pending_number(n: Int32) -> String
   big = String::Builder.new(65_536)
   big.push(65_u8)
   String.build(16) { |w| w.append_int(n) }
 end
 
-def pending_borrow(text : String, early : Bool) : String
+def pending_borrow(text: String, early: Bool) -> String
   big = String::Builder.new(65_536)
   big.push(66_u8)
   return text[1, 3] if early

@@ -22,37 +22,37 @@ record BenchText, text : String
 record BenchNumber, n : Int64
 record BenchMark, index : Int32, at : Int64
 
-def board_ready(type : T.class) : Bool forall T
+def board_ready(type: T.class) -> Bool forall T
   answer = RisBoard.poll(T)
   !answer.is_a?(Cancelled) && answer[1]
 end
 
-def note(text : String) : Nil
+def note(text: String) -> Nil
   RisBoard.post(BenchText.new(String.build { |w| w.append(text) }))
 end
 
-def hear : String
+def hear -> String
   event = RisBoard.take(BenchText)
   raise "missing task observation" unless event.is_a?(BenchText)
   event.text
 end
 
-def number(n : Int64) : Nil
+def number(n: Int64) -> Nil
   RisBoard.post(BenchNumber.new(n))
 end
 
-def read_number : Int64
+def read_number -> Int64
   event = RisBoard.take(BenchNumber)
   raise "missing task number" unless event.is_a?(BenchNumber)
   event.n
 end
 
-def fail(message : String) : Nil
+def bail(message: String) -> Nil
   puts "FAIL: #{message}"
   __iyi_exit(1)
 end
 
-def elapsed_ms(since : Int64) : Int64
+def elapsed_ms(since: Int64) -> Int64
   (__iyi_monotonic_ns - since) // 1000000_i64
 end
 
@@ -65,9 +65,9 @@ end
     fun pipe(fds : Int32*) : Int32
   end
 
-  def make_pipe : StaticArray(Int32, 2)
+  def make_pipe -> StaticArray(Int32, 2)
     fds = StaticArray(Int32, 2).new(0)
-    fail("pipe failed") if LibC.pipe(pointerof(fds).as(Pointer(Int32))) < 0
+    bail("pipe failed") if LibC.pipe(pointerof(fds).as(Pointer(Int32))) < 0
     fds
   end
 {% elsif flag?(:win32) %}
@@ -78,12 +78,12 @@ end
                     disposition : Int32, flags : Int32, template : Void*) : Void*
   end
 
-  def make_pipe : StaticArray(Int64, 2)
+  def make_pipe -> StaticArray(Int64, 2)
     pipe_name = "\\\\.\\pipe\\iyi_conc_pipe_#{__iyi_monotonic_ns}".to_unsafe
     h_read = LibC.CreateNamedPipeA(pipe_name, 0x40000001_i32, 0_i32, 1_i32, 4096_i32, 4096_i32, 0_i32, Pointer(Void).new(0_u64))
-    fail("CreateNamedPipeA failed") if h_read.address &+ 1_u64 == 0_u64
+    bail("CreateNamedPipeA failed") if h_read.address &+ 1_u64 == 0_u64
     h_write = LibC.CreateFileA(pipe_name, 1073741824_i32, 0_i32, Pointer(Void).new(0_u64), 3_i32, 128_i32, Pointer(Void).new(0_u64))
-    fail("CreateFileA for pipe failed") if h_write.address &+ 1_u64 == 0_u64
+    bail("CreateFileA for pipe failed") if h_write.address &+ 1_u64 == 0_u64
     fds = StaticArray(Int64, 2).new(0_i64)
     fds[0] = h_read.address.to_i64
     fds[1] = h_write.address.to_i64
@@ -96,17 +96,17 @@ end
     EX_SYS_PIPE2 = 59_i64
   {% end %}
 
-  def make_pipe : StaticArray(Int32, 2)
+  def make_pipe -> StaticArray(Int32, 2)
     fds = StaticArray(Int32, 2).new(0)
     result = __iyi_conc_syscall3(EX_SYS_PIPE2, pointerof(fds).address.to_i64, 0_i64, 0_i64)
-    fail("pipe2 failed (#{result})") if result < 0
+    bail("pipe2 failed (#{result})") if result < 0
     fds
   end
 {% end %}
 
 # A fixture write through bounded local storage.
 @[PointerUnsafe("writes the fixture local block to its pipe")]
-def write_fixture(fd, text : String) : Int64
+def write_fixture(fd, text: String) -> Int64
   local = uninitialized StaticArray(UInt8, 64)
   raise "fixture write too large" if text.bytesize > 64
   bytes = pointerof(local).as(Pointer(UInt8))
@@ -120,7 +120,7 @@ pub struct TaskFailed
 end
 
 impl Error for TaskFailed
-  def message : String
+  def message -> String
     "the failing task's error"
   end
 end
@@ -165,10 +165,10 @@ end
 steps = IyiScheduler.sleep_steps - steps_before
 i = 1
 while i < woke.size
-  fail("sleep: a sleeper woke before one whose deadline came first") if woke[i] < woke[i - 1]
+  bail("sleep: a sleeper woke before one whose deadline came first") if woke[i] < woke[i - 1]
   i = i + 1
 end
-fail("sleep: 32000 sleepers took #{steps // 32000} queue steps each") if steps > 32000_u64 * 64_u64
+bail("sleep: 32000 sleepers took #{steps // 32000} queue steps each") if steps > 32000_u64 * 64_u64
 puts "32000 sleepers woke in deadline order, #{steps // 32000} queue steps each"
 
 # ── 1. Interleaving is real, and deterministic ──────────────────────────
@@ -202,7 +202,7 @@ group do |g|
 end
 
 6.times { order << hear }
-fail("interleaving: expected bababa, got #{order}") unless order == "bababa"
+bail("interleaving: expected bababa, got #{order}") unless order == "bababa"
 puts "interleaved: #{order}"
 
 # ── 2. Waits overlap ─────────────────────────────────────────────────────
@@ -233,7 +233,7 @@ end
   marks[mark.index] = mark.at
 end
 unless marks[0] < marks[3] && marks[2] < marks[1]
-  fail("overlap: two 150 ms sleeps ran one after the other, which is sequential")
+  bail("overlap: two 150 ms sleeps ran one after the other, which is sequential")
 end
 first = marks[0] < marks[2] ? marks[0] : marks[2]
 last = marks[1] > marks[3] ? marks[1] : marks[3]
@@ -255,12 +255,12 @@ group do |g|
 end
 cancelled_after = elapsed_ms(started)
 victim_saw = hear
-fail("cancellation never reached the sleeping task") unless victim_saw == "cancelled"
-fail("cancellation took #{cancelled_after} ms against a 10 s sleep") if cancelled_after >= 5000
+bail("cancellation never reached the sleeping task") unless victim_saw == "cancelled"
+bail("cancellation took #{cancelled_after} ms against a 10 s sleep") if cancelled_after >= 5000
 puts "a failing task cancelled a sibling blocked in sleep, in #{cancelled_after} ms"
 
 # ── 4. `!` drains a cancelled task through its later waits ──────────────
-def two_naps : Nil | Cancelled
+def two_naps -> Nil | Cancelled
   sleep(10000)!
   sleep(10000)!
   nil
@@ -280,8 +280,8 @@ group do |g|
   end
 end
 drained = hear
-fail("`!` did not propagate Cancelled out of the task body") unless drained == "propagated"
-fail("draining a cancelled task took #{elapsed_ms(started)} ms") if elapsed_ms(started) >= 5000
+bail("`!` did not propagate Cancelled out of the task body") unless drained == "propagated"
+bail("draining a cancelled task took #{elapsed_ms(started)} ms") if elapsed_ms(started) >= 5000
 puts "a cancelled task drained through `!`"
 
 # ── 5. The poller: a read parks the fiber, the thread keeps working ─────
@@ -316,7 +316,7 @@ group do |g|
 end
 
 3.times { io_order << hear }
-fail("poller: expected parked,wrote,read:7 — got #{io_order}") unless io_order == "parked,wrote,read:7"
+bail("poller: expected parked,wrote,read:7 — got #{io_order}") unless io_order == "parked,wrote,read:7"
 puts "a read parked in the poller and a sleeping writer woke it"
 
 # ── 5b. A read cancelled after its bytes came keeps them ────────────────
@@ -358,9 +358,9 @@ if wait_readable(kept_read.to_i32, 300) == true
 end
 kept_later = "#{kept[0]},#{kept[1]},#{kept[2]}"
 unless (kept_answer == "3 bytes" && kept_at_answer == "97,98,99" && kept_left == 0_i64) || (kept_answer == "cancelled" && kept_left == 3_i64)
-  fail("a read cancelled after its bytes came answered #{kept_answer} with its buffer #{kept_at_answer}, and the pipe held #{kept_left} bytes after: they were lost")
+  bail("a read cancelled after its bytes came answered #{kept_answer} with its buffer #{kept_at_answer}, and the pipe held #{kept_left} bytes after: they were lost")
 end
-fail("a cancelled read's buffer was written after its answer: #{kept_at_answer}, then #{kept_later}") unless kept_later == kept_at_answer
+bail("a cancelled read's buffer was written after its answer: #{kept_at_answer}, then #{kept_later}") unless kept_later == kept_at_answer
 puts "a read cancelled after its bytes came kept them"
 
 # ── 5c. A wait answered before it parks says what it found ──────────────
@@ -372,7 +372,7 @@ stale_fds = make_pipe
 stale_quiet = wait_readable(stale_fds[0].to_i32, 50)
 write_fixture(stale_fds[1], "abc")
 stale_holding = wait_readable(stale_fds[0].to_i32, 300)
-fail("a wait on an empty pipe answered #{stale_quiet}, and then on one holding three bytes #{stale_holding}") unless stale_quiet == false && stale_holding == true
+bail("a wait on an empty pipe answered #{stale_quiet}, and then on one holding three bytes #{stale_holding}") unless stale_quiet == false && stale_holding == true
 puts "a wait after a timed-out one found the bytes waiting"
 
 # ── 5d. A handle read on one thread reads on another ────────────────────
@@ -387,14 +387,14 @@ puts "a wait after a timed-out one found the bytes waiting"
   class Handoff
     @@outcome = Pointer(Atomic(UInt64)).malloc(1_u64)
 
-    def self.outcome : Pointer(Atomic(UInt64))
+    def self.outcome -> Pointer(Atomic(UInt64))
       @@outcome
     end
   end
 
   # The worker's half, a def so nothing of the program's is captured:
   # fifty one-byte reads the pipe already holds, then the late five.
-  def handoff_reads(fd : Int64) : Nil
+  def handoff_reads(fd: Int64) -> Nil
     buffer_store = StaticArray(UInt8, 8).new(0_u8)
     buffer = pointerof(buffer_store).as(Pointer(UInt8))
     ones = 0
@@ -410,7 +410,7 @@ puts "a wait after a timed-out one found the bytes waiting"
   handed_store = StaticArray(UInt8, 64).new(0_u8)
   handed = pointerof(handed_store).as(Pointer(UInt8))
   write_fixture(handoff[1], "a")
-  fail("the main thread's read of the pipe to hand over failed") unless iyi_read(handoff[0], handed.as(Void*), 1_u64) == 1_i64
+  bail("the main thread's read of the pipe to hand over failed") unless iyi_read(handoff[0], handed.as(Void*), 1_u64) == 1_i64
   write_fixture(handoff[1], "0123456789" * 5)
   handed_fd = handoff[0]
   receiver = IyiThread.start { handoff_reads(handed_fd) }
@@ -422,8 +422,8 @@ puts "a wait after a timed-out one found the bytes waiting"
     waited = waited + 1
   end
   handoff_outcome = Handoff.outcome.value.get
-  fail("a pipe read on the main thread and then on a worker hung there for 5 s") if handoff_outcome == 0_u64
-  fail("a pipe handed to a worker thread answered its reads wrongly") unless handoff_outcome == 1_u64
+  bail("a pipe read on the main thread and then on a worker hung there for 5 s") if handoff_outcome == 0_u64
+  bail("a pipe handed to a worker thread answered its reads wrongly") unless handoff_outcome == 1_u64
   receiver.join
   puts "a pipe read on the main thread was read on a worker, its late bytes too"
 {% end %}
@@ -438,7 +438,7 @@ group do |g|
   value = t.value
   doubled = value.is_a?(Int32) ? value * 2 : -1
 end
-fail("task.value answered #{doubled // 2}") unless doubled == 42
+bail("task.value answered #{doubled // 2}") unless doubled == 42
 puts "task.value joined and answered"
 
 # ── 7b. Any number of fibers read one task's value ─────────────────────
@@ -467,7 +467,7 @@ group do |g|
   note("owner:#{v.is_a?(Int32) ? v : -1}")
 end
 3.times { readers << hear }
-fail("readers: expected owner:42,a:42,b:42 — got #{readers}") unless readers == "owner:42,a:42,b:42"
+bail("readers: expected owner:42,a:42,b:42 — got #{readers}") unless readers == "owner:42,a:42,b:42"
 broken_readers = ""
 group do |g|
   failing_task = g.spawn do
@@ -484,7 +484,7 @@ group do |g|
   end
 end
 2.times { broken_readers << hear }
-fail("readers of a panicked task saw #{broken_readers}") unless broken_readers == "PP"
+bail("readers of a panicked task saw #{broken_readers}") unless broken_readers == "PP"
 puts "three fibers read one task's value, and two read a panicked one's"
 
 # ── 7c. A cancel reaches a task reading a task outside its groups ────────
@@ -494,7 +494,7 @@ puts "three fibers read one task's value, and two read a panicked one's"
 # reader of an outer group's task held its failed group until that task
 # ended, 6 s here against a 5 s bound, and with an outer task waiting on
 # the inner group's end the program died "deadlock".
-def read_outer(outer_task : IyiTask(Int32)) : Int32
+def read_outer(outer_task: IyiTask(Int32)) -> Int32
   defer note("reader's defer ran")
   got = outer_task.value
   note("reader read #{got.is_a?(Int32) ? got : -1}")
@@ -521,13 +521,13 @@ group do |g|
   inner_ms = elapsed_ms(started)
   RisBoard.post(CRelease.new(1))
 end
-fail("a cancelled reader of an outer task held its group #{inner_ms} ms") if inner_ms >= 5000
+bail("a cancelled reader of an outer task held its group #{inner_ms} ms") if inner_ms >= 5000
 heard_reader = hear
-fail("a cancelled reader of an outer task: #{heard_reader}; its handle said #{reader_said}") unless heard_reader == "reader's defer ran" && reader_said == "a task stopped by its cancellation has no value"
+bail("a cancelled reader of an outer task: #{heard_reader}; its handle said #{reader_said}") unless heard_reader == "reader's defer ran" && reader_said == "a task stopped by its cancellation has no value"
 puts "a cancel stopped a task reading an outer group's task, under 5 s, and its defer ran"
 
 # ── 8. The join is deferred: an early return cannot leak a task ─────────
-def leaves_early : Nil
+def leaves_early -> Nil
   group do |g|
     g.spawn do
       sleep(30)
@@ -540,7 +540,7 @@ end
 
 leaves_early
 flag = read_number
-fail("a `return` out of the group block left its task running") unless flag == 1
+bail("a `return` out of the group block left its task running") unless flag == 1
 puts "an early return still joined the group"
 
 # ── 8b. A group left early, or cancelled from outside, cancels its tasks ─
@@ -553,16 +553,16 @@ puts "an early return still joined the group"
 # failed - its owner waited in the inner join, or on a typed group's
 # values, and no cancel reached either park. Every sleep here is 10 s,
 # against a 5 s bound; a task started by a cancelled one is cancelled too.
-def napped(ms : Int32) : String
+def napped(ms: Int32) -> String
   sleep(ms).is_a?(Cancelled) ? "cancelled" : "slept"
 end
 
-def refusal(fails : Bool) : Int32 | TaskFailed
+def refusal(fails: Bool) -> Int32 | TaskFailed
   return TaskFailed.new if fails
   0
 end
 
-def leave_by_return : Int32
+def leave_by_return -> Int32
   group do |g|
     g.spawn do
       note("return " + napped(10000))
@@ -573,7 +573,7 @@ def leave_by_return : Int32
   0
 end
 
-def leave_by_bang : Int32 | TaskFailed
+def leave_by_bang -> Int32 | TaskFailed
   group do |g|
     g.spawn do
       note("! " + napped(10000))
@@ -584,7 +584,7 @@ def leave_by_bang : Int32 | TaskFailed
   0
 end
 
-def typed_inner : Tuple(String, Int32) | Cancelled | Panicked
+def typed_inner -> Tuple(String, Int32) | Cancelled | Panicked
   group do |h|
     a = h.spawn do
       saw = napped(10000)
@@ -597,8 +597,8 @@ end
 
 early = [] of String
 started = __iyi_monotonic_ns
-fail("a `return 5` out of a group block answered something else") unless leave_by_return == 5
-fail("a `!` out of a group block did not leave as the error") unless leave_by_bang.is_a?(TaskFailed)
+bail("a `return 5` out of a group block answered something else") unless leave_by_return == 5
+bail("a `!` out of a group block did not leave as the error") unless leave_by_bang.is_a?(TaskFailed)
 group do |g|
   g.spawn do
     note("break " + napped(10000))
@@ -606,9 +606,9 @@ group do |g|
   end
   break
 end
-fail("leaving a group block early took #{elapsed_ms(started)} ms beside 10 s sleeps") if elapsed_ms(started) >= 5000
+bail("leaving a group block early took #{elapsed_ms(started)} ms beside 10 s sleeps") if elapsed_ms(started) >= 5000
 3.times { early << hear.copy_to(Program.tape) }
-fail("leaving a group block early did not cancel its task: #{early}") unless early == ["return cancelled", "! cancelled", "break cancelled"]
+bail("leaving a group block early did not cancel its task: #{early}") unless early == ["return cancelled", "! cancelled", "break cancelled"]
 puts "a block left by `return`, `!` or `break` cancelled its sleeping task, under 5 s"
 
 outer = [] of String
@@ -643,11 +643,11 @@ group do |g|
     TaskFailed.new
   end
 end
-fail("a failing group took #{elapsed_ms(started)} ms to stop its grandchildren") if elapsed_ms(started) >= 5000
+bail("a failing group took #{elapsed_ms(started)} ms to stop its grandchildren") if elapsed_ms(started) >= 5000
 5.times { outer << hear.copy_to(Program.tape) }
 heard = outer.sorted.join(", ")
 unless heard == "joined cancelled, owner cancelled, started late cancelled, typed answered cancelled, typed cancelled"
-  fail("a cancel did not reach a task's own group: #{heard}")
+  bail("a cancel did not reach a task's own group: #{heard}")
 end
 puts "a failing group cancelled its tasks' own groups, joined, read or started late, under 5 s"
 
@@ -664,7 +664,7 @@ group do |g|
   end
 end
 late_saw = hear
-fail("a task spawned on a failed group #{late_saw}, and the group took #{elapsed_ms(started)} ms") unless late_saw == "cancelled" && elapsed_ms(started) < 5000
+bail("a task spawned on a failed group #{late_saw}, and the group took #{elapsed_ms(started)} ms") unless late_saw == "cancelled" && elapsed_ms(started) < 5000
 puts "a task spawned on a group after its failure started cancelled, under 5 s"
 
 # A cleanup that opens a group runs it whole on a panic's path too. The
@@ -672,7 +672,7 @@ puts "a task spawned on a group after its failure started cancelled, under 5 s"
 # a `defer`'s own group - its block finished, nothing failed in it - had
 # its 30 ms sleep answer `Cancelled`, where the same cleanup run on a
 # normal return slept it.
-def cleanup_naps : Nil
+def cleanup_naps -> Nil
   group do |h|
     h.spawn do
       note(napped(30))
@@ -691,7 +691,7 @@ group do |g|
   t.value
 end
 cleanup_log << hear
-fail("a group a panicking task's cleanup opened: #{cleanup_log}") unless cleanup_log == ["slept"]
+bail("a group a panicking task's cleanup opened: #{cleanup_log}") unless cleanup_log == ["slept"]
 puts "a group a cleanup opens on a panic's path ran its task uncancelled"
 
 # ── 17. The typed group — III.4.9 ────────────────────────────────────────
@@ -699,7 +699,7 @@ puts "a group a cleanup opens on a panic's path ran its task uncancelled"
 # Two direct spawns make the group a value: the tuple of what they
 # answered, or the first error member, with `!` propagating it out of the
 # enclosing def through III.1.2's ordinary machinery.
-def fetch_pair(fail_second : Bool) : Tuple(Int32, Int32) | TaskFailed | Cancelled | Panicked
+def fetch_pair(fail_second: Bool) -> Tuple(Int32, Int32) | TaskFailed | Cancelled | Panicked
   group do |g|
     x = g.spawn do
       slept = sleep(10)
@@ -714,23 +714,23 @@ end
 
 pair = fetch_pair(false)
 case pair
-in Tuple(Int32, Int32) then fail("typed group: got #{it[0]}, #{it[1]}") unless it[0] == 21 && it[1] == 2
-in TaskFailed          then fail("typed group: failed on the success path")
-in Cancelled           then fail("typed group: cancelled on the success path")
-in Panicked            then fail("typed group: panicked on the success path")
+in Tuple(Int32, Int32) then bail("typed group: got #{it[0]}, #{it[1]}") unless it[0] == 21 && it[1] == 2
+in TaskFailed          then bail("typed group: failed on the success path")
+in Cancelled           then bail("typed group: cancelled on the success path")
+in Panicked            then bail("typed group: panicked on the success path")
 end
 puts "a typed group answered its tuple"
 
 started = __iyi_monotonic_ns
 broken = fetch_pair(true)
-fail("typed group: the failure did not leave as the error") unless broken.is_a?(TaskFailed)
+bail("typed group: the failure did not leave as the error") unless broken.is_a?(TaskFailed)
 puts "a typed group's first failure left as the error"
 
 # One variable for both spawns is still two slots, each read through a
 # handle of its own (`%h1`, `%h2`). Each slot read the author's variable
 # after the join, so both read the last task: {2, 2}, and a failing first
 # task's error was lost.
-def fetch_reused(fail_first : Bool) : Tuple(Int32, Int32) | TaskFailed | Cancelled | Panicked
+def fetch_reused(fail_first: Bool) -> Tuple(Int32, Int32) | TaskFailed | Cancelled | Panicked
   group do |g|
     t = g.spawn do
       slept = sleep(10)
@@ -745,19 +745,19 @@ end
 
 reused = fetch_reused(false)
 case reused
-in Tuple(Int32, Int32) then fail("typed group, one name reused: got #{it[0]}, #{it[1]}") unless it[0] == 21 && it[1] == 2
-in TaskFailed          then fail("typed group, one name reused: failed on the success path")
-in Cancelled           then fail("typed group, one name reused: cancelled on the success path")
-in Panicked            then fail("typed group, one name reused: panicked on the success path")
+in Tuple(Int32, Int32) then bail("typed group, one name reused: got #{it[0]}, #{it[1]}") unless it[0] == 21 && it[1] == 2
+in TaskFailed          then bail("typed group, one name reused: failed on the success path")
+in Cancelled           then bail("typed group, one name reused: cancelled on the success path")
+in Panicked            then bail("typed group, one name reused: panicked on the success path")
 end
-fail("typed group, one name reused: the first task's failure was lost") unless fetch_reused(true).is_a?(TaskFailed)
+bail("typed group, one name reused: the first task's failure was lost") unless fetch_reused(true).is_a?(TaskFailed)
 puts "a typed group reusing one name for two spawns kept both slots and the first failure"
 
 # The error that stopped the group leaves it, not a sibling's
 # `Cancelled`: the first task, asleep when the second failed, is cancelled
 # by that failure and answers `Cancelled`, and the slots asked in text
 # order answered that in the failure's place.
-def fetch_stopped(fail_second : Bool) : Tuple(Int32, Int32) | TaskFailed | Cancelled | Panicked
+def fetch_stopped(fail_second: Bool) -> Tuple(Int32, Int32) | TaskFailed | Cancelled | Panicked
   group do |g|
     x = g.spawn do
       slept = sleep(5000)
@@ -771,13 +771,13 @@ def fetch_stopped(fail_second : Bool) : Tuple(Int32, Int32) | TaskFailed | Cance
 end
 
 stopped = fetch_stopped(true)
-fail("typed group: a sibling's Cancelled left in place of the failure that cancelled it") unless stopped.is_a?(TaskFailed)
+bail("typed group: a sibling's Cancelled left in place of the failure that cancelled it") unless stopped.is_a?(TaskFailed)
 puts "a typed group answered the failure that stopped it, not the Cancelled it caused"
 
 # `_ =` is the explicit discard (III.4.9): no slot in the tuple. It took
 # one, and `{30, 40}` came back for `{40}`. Its failure still stopped the
 # group, and still leaves it.
-def fetch_discarding(fail_discarded : Bool) : Tuple(Int32) | TaskFailed | Cancelled | Panicked
+def fetch_discarding(fail_discarded: Bool) -> Tuple(Int32) | TaskFailed | Cancelled | Panicked
   group do |g|
     _ = g.spawn { fail_discarded ? TaskFailed.new : 1 }
     y = g.spawn { 2 }
@@ -785,27 +785,27 @@ def fetch_discarding(fail_discarded : Bool) : Tuple(Int32) | TaskFailed | Cancel
 end
 
 one_slot = fetch_discarding(false)
-fail("typed group, one spawn discarded: not the one-slot tuple {2}") unless one_slot.is_a?(Tuple(Int32)) && one_slot[0] == 2
-fail("typed group: a discarded task's failure did not leave") unless fetch_discarding(true).is_a?(TaskFailed)
+bail("typed group, one spawn discarded: not the one-slot tuple {2}") unless one_slot.is_a?(Tuple(Int32)) && one_slot[0] == 2
+bail("typed group: a discarded task's failure did not leave") unless fetch_discarding(true).is_a?(TaskFailed)
 puts "a typed group gave a discarded spawn no slot, and its failure still left"
 
 # A task that panics is the typed group's `Panicked` (III.1.4): reading a
 # value catches its task's panic, and the values are read before the join.
 # The join came first and re-raised the panic nobody had read yet, so the
 # program died where the group was to answer.
-def explode(n : Int32) : Int32
+def explode(n: Int32) -> Int32
   raise "a typed group's task panicked, as it was meant to" if n > 0
   n
 end
 
-def fetch_panicking : Tuple(Int32, Int32) | Cancelled | Panicked
+def fetch_panicking -> Tuple(Int32, Int32) | Cancelled | Panicked
   group do |g|
     x = g.spawn { explode(1) }
     y = g.spawn { 2 }
   end!
 end
 
-fail("typed group: a panicking task did not answer Panicked") unless fetch_panicking.is_a?(Panicked)
+bail("typed group: a panicking task did not answer Panicked") unless fetch_panicking.is_a?(Panicked)
 puts "a typed group answered a panicking task's Panicked"
 
 # A block whose last expression is its own answers that: the expansion
@@ -815,7 +815,7 @@ summary = group do |g|
   b = g.spawn { 1 }
   "#{a.value.to_s} and #{b.value.to_s}"
 end
-fail("a group answered #{summary} for its block's last expression") unless summary.is_a?(String) && summary == "20 and 1"
+bail("a group answered #{summary} for its block's last expression") unless summary.is_a?(String) && summary == "20 and 1"
 puts "a group whose block ends in its own expression answers it"
 
 # Macro code in the block keeps the general form: what a `{% for %}`
@@ -827,7 +827,7 @@ macro_shape = group do |g|
     g.spawn { {{n}} }
   {% end %}
 end
-fail("a group with macro-written spawns was typed") unless macro_shape.is_a?(IyiTask(Int32))
+bail("a group with macro-written spawns was typed") unless macro_shape.is_a?(IyiTask(Int32))
 puts "a group with macro-written spawns kept the general form"
 
 # ── 18. A dynamic group keeps the general form ───────────────────────────
@@ -835,7 +835,7 @@ puts "a group with macro-written spawns kept the general form"
 # A spawn in a loop has no arity, so the group stays `Nil` and handles
 # answer through `task.value` — the expansion refusing quietly is the
 # method call standing as written.
-def spawn_send(g : IyiGroup, n : Int32) : Nil
+def spawn_send(g: IyiGroup, n: Int32) -> Nil
   g.spawn do
     RisBoard.post(CDrain.new(n))
     0
@@ -849,7 +849,7 @@ shape = group do |g|
     index = index + 1
   end
 end
-fail("a loop-spawning group grew a type") unless shape.is_a?(Nil)
+bail("a loop-spawning group grew a type") unless shape.is_a?(Nil)
 round = 0
 while round < 3
   RisBoard.take(CDrain)
@@ -866,7 +866,7 @@ puts "a dynamic group kept the general form"
 # memory so the optimiser cannot compute them again afterwards and has to
 # keep them somewhere; in a --release build it kept them in xmm6-xmm15,
 # and 2,000 of the 4,000 checks read the other fiber's.
-def hold_doubles(v : Array(Float64), rounds : Int32, first : Bool) : Int32
+def hold_doubles(v: Array(Float64), rounds: Int32, first: Bool) -> Int32
   bad = 0
   round = 0
   while round < rounds
@@ -908,7 +908,7 @@ group do |g|
   end
 end
 changed = read_number + read_number
-fail("switch: #{changed} checks found a double changed across a fiber switch") if changed != 0
+bail("switch: #{changed} checks found a double changed across a fiber switch") if changed != 0
 puts "ten doubles each, held by two fibers across 2,000 switches, unchanged"
 
 # ── 20. A task gets its stack when it first runs ──────────────────────────
@@ -930,8 +930,8 @@ end
 2000.times { burst_tops << read_number.to_u64 }
 burst_distinct = [] of UInt64
 burst_tops.each { |top| burst_distinct << top unless burst_distinct.includes?(top) }
-fail("burst: #{burst_tops.size} of 2000 tasks ran") if burst_tops.size != 2000
-fail("burst: 2000 spawned tasks ran on #{burst_distinct.size} stacks") if burst_distinct.size > 8
+bail("burst: #{burst_tops.size} of 2000 tasks ran") if burst_tops.size != 2000
+bail("burst: 2000 spawned tasks ran on #{burst_distinct.size} stacks") if burst_distinct.size > 8
 puts "2000 spawned tasks ran on #{burst_distinct.size} stacks"
 
 # ── 21. A busy run queue still lets the clock and the poller in ──────────
@@ -962,7 +962,7 @@ group do |g|
   end
 end
 spin_seen = read_number
-fail("starvation: a 10 ms sleeper beside a sleep(0) loop woke after #{spin_seen} ms, over the 200 ms bound") if spin_seen >= 200
+bail("starvation: a 10 ms sleeper beside a sleep(0) loop woke after #{spin_seen} ms, over the 200 ms bound") if spin_seen >= 200
 
 busy_started = __iyi_monotonic_ns
 busy_woke = -1_i64
@@ -995,7 +995,7 @@ group do |g|
   end
 end
 busy_woke = read_number
-fail("starvation: a 50 ms sleeper beside a channel ping-pong woke after #{busy_woke} ms, over the 200 ms bound") if busy_woke >= 200
+bail("starvation: a 50 ms sleeper beside a channel ping-pong woke after #{busy_woke} ms, over the 200 ms bound") if busy_woke >= 200
 
 busy_fds = make_pipe
 busy_read = busy_fds[0]
@@ -1026,7 +1026,7 @@ group do |g|
   end
 end
 byte_after = read_number
-fail("starvation: a byte written to a pipe beside a sleep(0) loop was read after #{byte_after} ms, over the 200 ms bound") if byte_after >= 200
+bail("starvation: a byte written to a pipe beside a sleep(0) loop was read after #{byte_after} ms, over the 200 ms bound") if byte_after >= 200
 puts "a sleep(0) loop and a channel ping-pong let a sleeper and a pipe's reader in, under the 200 ms bound"
 
 # ── 22. A block's own captured variable keeps its own cell ──────────────
@@ -1063,13 +1063,13 @@ group do |g|
   end
 end
 passed = read_number
-fail("a block's own task handle read #{held} and the later value passed #{passed}, not 41 and 7") unless held == 41 && passed == 7
+bail("a block's own task handle read #{held} and the later value passed #{passed}, not 41 and 7") unless held == 41 && passed == 7
 [2].each do |n|
   named = n
-  fail("a proc read a block's own variable as #{-> { named + 1 }.call}, not 3") unless -> { named + 1 }.call == 3
+  bail("a proc read a block's own variable as #{-> { named + 1 }.call}, not 3") unless -> { named + 1 }.call == 3
 end
 named = StaticArray(UInt8, 4).new
-fail("a proc read the later variable's size as #{-> { named.size }.call}, not 4") unless -> { named.size }.call == 4
+bail("a proc read the later variable's size as #{-> { named.size }.call}, not 4") unless -> { named.size }.call == 4
 puts "a block's own captured variable and a later one of the same name keep a cell each"
 
 puts "concurrency exercise: every property held"

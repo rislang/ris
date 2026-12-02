@@ -7,10 +7,10 @@ import std/toml::{TOML, TOMLError, TapeAny, toml_serializable}
 
 @[OnTape]
 pub struct Server
-  getter host : String
-  getter port : Int32
-  getter tags : Array(String)
-  getter ratio : Float64?
+  getter host: String
+  getter port: Int32
+  getter tags: Array(String)
+  getter ratio: Float64?
   derive toml_serializable
 end
 

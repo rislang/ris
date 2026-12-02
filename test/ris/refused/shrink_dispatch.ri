@@ -1,11 +1,11 @@
 struct Reader
-  def apply(b : String::Builder)
+  def apply(b: String::Builder)
     b.length
   end
 end
 
 struct Resetter
-  def apply(b : String::Builder)
+  def apply(b: String::Builder)
     b.clear
   end
 end

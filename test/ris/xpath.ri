@@ -7,7 +7,7 @@ import std/xml::{parse, RisXPath, TapeNode}
 # what it refuses. Selections agree with xml.etree (Python 3) where it
 # reads the path; a chained [@k][2] counts per parent, as XPath 1.0 has it.
 
-def show(nodes : Array(TapeNode)) : String
+def show(nodes: Array(TapeNode)) -> String
   nodes.map { |n| n.node_type.element? ? "#{n.name}#{n["n"]? ? "=" + n["n"] : ""}" : n.content }.join(" ")
 end
 

@@ -12,11 +12,11 @@ failures = [] of String
 
 # The copy a caller keeps, made at the boundary it leaves the tape by.
 
-def check(failures : Array(String), ok : Bool, what : String) : Nil
+def check(failures: Array(String), ok: Bool, what: String) -> Nil
   failures << what.copy_to(Program.tape) unless ok
 end
 
-def heap_doc(b : Builder) : Nil
+def heap_doc(b: Builder) -> Nil
   b.object do
     b.field "id", 7_i64
     b.field "name", "a \"b\"\né \u{1F600} \u0001"
@@ -34,7 +34,7 @@ def heap_doc(b : Builder) : Nil
   end
 end
 
-def tape_doc(b : Writer) : Nil
+def tape_doc(b: Writer) -> Nil
   b.object do
     b.field "id", 7_i64
     b.field "name", "a \"b\"\né \u{1F600} \u0001"

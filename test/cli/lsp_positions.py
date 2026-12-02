@@ -238,7 +238,7 @@ def prove_it_can_fail(stride: int) -> None:
     work = REPO / ".lsp_positions_broken"
     (work / "std").mkdir(parents=True, exist_ok=True)
     broken = (REPO / "src/std/bool.ri").read_text().replace(
-        "module std/bool", "module std/bool\n\npub def __broken : Int32\n  \"not an Int32\"\nend", 1)
+        "module std/bool", "module std/bool\n\npub def __broken -> Int32\n  \"not an Int32\"\nend", 1)
     target = work / "std/bool.ri"
     target.write_text(broken)
     saved = os.environ.get("RIS_PATH")

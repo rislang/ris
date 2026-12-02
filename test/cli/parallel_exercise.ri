@@ -26,23 +26,23 @@
 # above can fail; timings do not fail that gate.
 
 {% if ((flag?(:linux) && (flag?(:x86_64) || flag?(:aarch64))) || (flag?(:darwin) && flag?(:aarch64)) || (flag?(:win32) && flag?(:x86_64))) %}
-  def fail(message : String) : NoReturn
+  def bail(message: String) -> NoReturn
     print "FAIL: #{message}\n"
     __iyi_exit(1)
   end
 
-  def elapsed_ms(since : Int64) : Int64
+  def elapsed_ms(since: Int64) -> Int64
     (__iyi_monotonic_ns - since) // 1000000_i64
   end
 
   # The thread a task is on: its scheduler state, one per thread.
-  def thread_here : UInt64
+  def thread_here -> UInt64
     IyiScheduler.state.object_id
   end
 
   # Integer work with nothing to allocate and nothing the optimiser can
   # fold away: a xorshift walk whose end the caller prints.
-  def spin(rounds : Int64, seed : UInt64) : UInt64
+  def spin(rounds: Int64, seed: UInt64) -> UInt64
     x = seed | 1_u64
     i = 0_i64
     while i < rounds
@@ -57,24 +57,24 @@
   # Counts the tasks share, each an atomic: `Share` by its fields, so a
   # parallel block may capture one (iyi SPEC III.4.4).
   struct Tally
-    @count : Atomic(Int64)
-    @sum : Atomic(Int64)
+    @count: Atomic(Int64)
+    @sum: Atomic(Int64)
 
     def initialize
       @count = Atomic(Int64).new(0_i64)
       @sum = Atomic(Int64).new(0_i64)
     end
 
-    def add(value : Int64) : Nil
+    def add(value: Int64) -> Nil
       @count.add(1_i64)
       @sum.add(value)
     end
 
-    def count : Int64
+    def count -> Int64
       @count.get
     end
 
-    def sum : Int64
+    def sum -> Int64
       @sum.get
     end
   end
@@ -84,13 +84,13 @@
   # at the same instant on two cores lose each other's adds, which no
   # schedule of one thread can do - nothing parks between the two.
   struct Racer
-    @hits : Atomic(Int64)
+    @hits: Atomic(Int64)
 
     def initialize
       @hits = Atomic(Int64).new(0_i64)
     end
 
-    def bump : Nil
+    def bump -> Nil
       {% if flag?(:parallel_plain_add) %}
         @hits.set(@hits.get + 1_i64)
       {% else %}
@@ -98,7 +98,7 @@
       {% end %}
     end
 
-    def hits : Int64
+    def hits -> Int64
       @hits.get
     end
   end
@@ -109,18 +109,18 @@
   end
 
   impl Error for Boom
-    def message : String
+    def message -> String
       "boom"
     end
   end
 
   # The step *name* run under a watchdog on the main thread: a task that
   # sleeps *ms* and fails the run by name unless the step ends first.
-  def watched(name : String, ms : Int32, &block : -> Nil) : Nil
+  def watched(name: String, ms: Int32, &block: -> Nil) -> Nil
     group do |w|
       w.spawn do
         waited = sleep(ms)
-        fail("#{name}: still waiting after #{ms} ms") unless waited.is_a?(Cancelled)
+        bail("#{name}: still waiting after #{ms} ms") unless waited.is_a?(Cancelled)
         0
       end
       block.call
@@ -129,7 +129,7 @@
   end
 
   # ── speed ────────────────────────────────────────────────────────────
-  def speed(workers : Int32, tasks : Int32, rounds : Int64) : Nil
+  def speed(workers: Int32, tasks: Int32, rounds: Int64) -> Nil
     IyiWorkers.count = workers
     started = __iyi_monotonic_ns
     total = 0_u64
@@ -140,7 +140,7 @@
       end
       handles.each do |handle|
         value = handle.value
-        fail("a timed task answered #{value}") unless value.is_a?(UInt64)
+        bail("a timed task answered #{value}") unless value.is_a?(UInt64)
         total = total ^ value
       end
     end
@@ -170,7 +170,7 @@
   record WorkItem, n : Int64, quit : Bool
   record Never, n : Int32
 
-  def placement(watch : Int32) : Nil
+  def placement(watch: Int32) -> Nil
     watched("placement", watch) do
       main_thread = thread_here
       arrived = Tally.new
@@ -183,7 +183,7 @@
             arrived.add(1_i64)
             held = __iyi_monotonic_ns
             while arrived.count < 2_i64
-              fail("placement: a parallel task spun 10000 ms on its worker and no second task started on another") if elapsed_ms(held) >= 10000_i64
+              bail("placement: a parallel task spun 10000 ms on its worker and no second task started on another") if elapsed_ms(held) >= 10000_i64
               IyiThread.spin_pause
             end
             spin(2_000_000_i64, (i + 1).to_u64)
@@ -197,20 +197,20 @@
         16.times { RisBoard.post(Ping.new(1)) }
         handles.each do |handle|
           ids = handle.value
-          fail("placement: a parallel task answered #{ids}") unless ids.is_a?(Tuple(UInt64, UInt64, UInt64))
-          fail("placement: a parallel task ran on the thread that spawned it") if ids[0] == main_thread
-          fail("placement: a started task changed threads across a park: #{ids[0]}, #{ids[1]}, #{ids[2]}") unless ids[0] == ids[1] && ids[1] == ids[2]
+          bail("placement: a parallel task answered #{ids}") unless ids.is_a?(Tuple(UInt64, UInt64, UInt64))
+          bail("placement: a parallel task ran on the thread that spawned it") if ids[0] == main_thread
+          bail("placement: a started task changed threads across a park: #{ids[0]}, #{ids[1]}, #{ids[2]}") unless ids[0] == ids[1] && ids[1] == ids[2]
           seen << ids[0] unless seen.includes?(ids[0])
         end
       end
-      fail("placement: 16 parallel tasks all ran on one worker of #{IyiWorkers.count}") if seen.size < 2
+      bail("placement: 16 parallel tasks all ran on one worker of #{IyiWorkers.count}") if seen.size < 2
       puts "placement: 16 parallel tasks on #{seen.size} of #{IyiWorkers.count} workers, none on the spawning thread, none moved across a sleep and a board take"
     end
   end
 
   # Exactly once: a thousand tasks, each counted once, each answering its
   # own index through `value`.
-  def exactly_once(watch : Int32) : Nil
+  def exactly_once(watch: Int32) -> Nil
     watched("exactly once", watch) do
       tally = Tally.new
       answered = 0_i64
@@ -225,13 +225,13 @@
         end
         handles.each do |handle|
           value = handle.value
-          fail("exactly once: a task answered #{value}") unless value.is_a?(Int64)
+          bail("exactly once: a task answered #{value}") unless value.is_a?(Int64)
           answered = answered + value
         end
       end
-      fail("exactly once: #{tally.count} runs of 1000 tasks") unless tally.count == 1000_i64
-      fail("exactly once: the tasks summed #{tally.sum}, not 499500") unless tally.sum == 499500_i64
-      fail("exactly once: the handles answered #{answered}, not 499500") unless answered == 499500_i64
+      bail("exactly once: #{tally.count} runs of 1000 tasks") unless tally.count == 1000_i64
+      bail("exactly once: the tasks summed #{tally.sum}, not 499500") unless tally.sum == 499500_i64
+      bail("exactly once: the handles answered #{answered}, not 499500") unless answered == 499500_i64
       puts "exactly once: 1000 parallel tasks ran 1000 times and answered 499500"
     end
   end
@@ -239,7 +239,7 @@
   # The race: every task adds to one count at once. Atomic adds lose
   # nothing; the plain copy (`-Dparallel_plain_add`) loses adds only if
   # two tasks really ran at the same instant.
-  def race(watch : Int32) : Nil
+  def race(watch: Int32) -> Nil
     watched("race", watch) do
       racer = Racer.new
       tasks = 8
@@ -257,7 +257,7 @@
         end
       end
       want = tasks.to_i64 * rounds.to_i64
-      fail("race: increments lost: #{want - racer.hits} of #{want}, so tasks ran at the same instant and the add was not atomic") unless racer.hits == want
+      bail("race: increments lost: #{want - racer.hits} of #{want}, so tasks ran at the same instant and the add was not atomic") unless racer.hits == want
       puts "race: #{tasks} tasks added #{want} times to one atomic and lost none"
     end
   end
@@ -266,7 +266,7 @@
   # order: producers on the pool, the consumer on the main thread; then a
   # pipeline through a parallel stage, in order; then several parallel
   # consumers of one message type, each value taken once.
-  def channels(watch : Int32) : Nil
+  def channels(watch: Int32) -> Nil
     watched("channels", watch) do
       producers = 6
       per = 20000
@@ -289,14 +289,14 @@
         end
         (producers * per).times do
           got = RisBoard.take(FanItem)
-          fail("channels: a fan-in take answered #{got}") unless got.is_a?(FanItem)
+          bail("channels: a fan-in take answered #{got}") unless got.is_a?(FanItem)
           who = got.producer
-          fail("channels: producer #{who} sent #{got.index} where #{expected[who]} was next") unless got.index == expected[who]
+          bail("channels: producer #{who} sent #{got.index} where #{expected[who]} was next") unless got.index == expected[who]
           expected[who] = expected[who] + 1
         end
       end
       expected.each_with_index do |count, who|
-        fail("channels: producer #{who} delivered #{count} of #{per}") unless count == per
+        bail("channels: producer #{who} delivered #{count} of #{per}") unless count == per
       end
 
       group do |g|
@@ -313,7 +313,7 @@
         while n < 5000_i64
           RisBoard.post(StageJob.new(n, false))
           answer = RisBoard.take(StageAnswer)
-          fail("channels: the stage answered #{answer} for #{n}") unless answer.is_a?(StageAnswer) && answer.n == n * n
+          bail("channels: the stage answered #{answer} for #{n}") unless answer.is_a?(StageAnswer) && answer.n == n * n
           n = n + 1_i64
         end
         RisBoard.post(StageJob.new(0_i64, true))
@@ -339,15 +339,15 @@
         end
         4.times { RisBoard.post(WorkItem.new(0_i64, true)) }
       end
-      fail("channels: 4 consumers took #{tally.count} of 40000 values") unless tally.count == 40000_i64
-      fail("channels: 4 consumers summed #{tally.sum}") unless tally.sum == 799980000_i64
+      bail("channels: 4 consumers took #{tally.count} of 40000 values") unless tally.count == 40000_i64
+      bail("channels: 4 consumers summed #{tally.sum}") unless tally.sum == 799980000_i64
       puts "channels: #{producers * per} values from #{producers} parallel senders in each one's order, 5000 through a parallel stage in order, 40000 taken once each by 4 parallel receivers"
     end
   end
 
   # A cancel reaches a task on another thread: asleep, parked on a
   # board take, and still waiting in the pool to start.
-  def cancel(watch : Int32) : Nil
+  def cancel(watch: Int32) -> Nil
     watched("cancel", watch) do
       started = __iyi_monotonic_ns
       slept = 0
@@ -369,10 +369,10 @@
         pinned = got.is_a?(Int32) ? got : -1
       end
       took = elapsed_ms(started)
-      fail("cancel: a task asleep on another thread was not cancelled") unless slept == 1
-      fail("cancel: a task parked on a board take on another thread was not cancelled") unless parked == 1
-      fail("cancel: a task on the spawning thread was not cancelled by a parallel failure") unless pinned == 1
-      fail("cancel: a failure took #{took} ms to cancel its siblings across threads") if took >= 3000
+      bail("cancel: a task asleep on another thread was not cancelled") unless slept == 1
+      bail("cancel: a task parked on a board take on another thread was not cancelled") unless parked == 1
+      bail("cancel: a task on the spawning thread was not cancelled by a parallel failure") unless pinned == 1
+      bail("cancel: a failure took #{took} ms to cancel its siblings across threads") if took >= 3000
 
       # More tasks than workers, each sleeping a second, and the first
       # task fails once every sibling has been spawned - so the cancel
@@ -402,14 +402,14 @@
         RisBoard.post(Ping.new(1))
       end
       queued = elapsed_ms(started)
-      fail("cancel: #{waited.count} tasks waiting in the pool ran uncancelled, #{queued} ms") if waited.count > 0 || queued >= 3000
+      bail("cancel: #{waited.count} tasks waiting in the pool ran uncancelled, #{queued} ms") if waited.count > 0 || queued >= 3000
       puts "cancel: a failure on the pool cancelled a sleeper and a board waiter on other threads and a task on this one in #{took} ms, and #{IyiWorkers.count * 8} tasks waiting in the pool in #{queued} ms"
     end
   end
 
   # A panic stops at the task's boundary, on whatever thread it ran: the
   # handle answers `Panicked`, its siblings finish.
-  def panics(watch : Int32) : Nil
+  def panics(watch: Int32) -> Nil
     watched("panics", watch) do
       fine = 0
       group do |g|
@@ -420,11 +420,11 @@
         good = g.spawn_parallel { 2 }
         answer = bad.value
         text = answer.is_a?(Panicked) ? answer.text : "not a panic: #{answer}"
-        fail("panics: a panicking parallel task answered #{text}") unless text == "parallel boom"
+        bail("panics: a panicking parallel task answered #{text}") unless text == "parallel boom"
         other = good.value
         fine = other.is_a?(Int32) ? other : -1
       end
-      fail("panics: its sibling answered #{fine}") unless fine == 2
+      bail("panics: its sibling answered #{fine}") unless fine == 2
       puts "panics: a parallel task's panic arrived as Panicked(\"parallel boom\") and its sibling finished"
     end
   end
@@ -437,7 +437,7 @@
   # got there by a steal: nothing here depends on how fast a build drains
   # its own queue. Waited for 10 s at most, and named if it never comes.
   # Every child runs once.
-  def steal(watch : Int32) : Nil
+  def steal(watch: Int32) -> Nil
     watched("steal", watch) do
       before = IyiWorkers.steals
       tally = Tally.new
@@ -466,27 +466,27 @@
         waited_ms = answer.is_a?(Int64) ? answer : -1_i64
       end
       stolen = IyiWorkers.steals - before
-      fail("steal: #{tally.count} of 64 children ran") unless tally.count == 64_i64
+      bail("steal: #{tally.count} of 64 children ran") unless tally.count == 64_i64
       if IyiWorkers.count > 1
-        fail("steal: no child ran on a worker other than its spawner's within 10000 ms, while the spawner kept its own worker busy") if elsewhere.count == 0_i64
-        fail("steal: no worker took a task another worker's task had spawned") if stolen == 0_u64
+        bail("steal: no child ran on a worker other than its spawner's within 10000 ms, while the spawner kept its own worker busy") if elsewhere.count == 0_i64
+        bail("steal: no worker took a task another worker's task had spawned") if stolen == 0_u64
       end
       puts "steal: 64 tasks one parallel task spawned ran once each, #{elsewhere.count} on other workers, #{stolen} stolen, the first within #{waited_ms} ms"
     end
   end
 
   # The typed group (III.4.9) answers parallel tasks' tuple.
-  def typed : Tuple(Int32, String) | Panicked
+  def typed -> Tuple(Int32, String) | Panicked
     group do |g|
       a = g.spawn_parallel { 6 * 7 }
       b = g.spawn_parallel { "parallel" }
     end!
   end
 
-  def typed_step(watch : Int32) : Nil
+  def typed_step(watch: Int32) -> Nil
     watched("typed", watch) do
       answer = typed
-      fail("typed: the group answered #{answer}") unless answer.is_a?(Tuple(Int32, String)) && answer[0] == 42 && answer[1] == "parallel"
+      bail("typed: the group answered #{answer}") unless answer.is_a?(Tuple(Int32, String)) && answer[0] == 42 && answer[1] == "parallel"
       puts "typed: group ... end! answered #{answer} from two parallel tasks"
     end
   end
@@ -503,7 +503,7 @@
       if argument.starts_with?("--watch=")
         watch = argument[8, argument.size - 8].to_i
       else
-        fail("no step named #{argument}") unless STEPS.includes?(argument)
+        bail("no step named #{argument}") unless STEPS.includes?(argument)
         chosen << argument
       end
     end

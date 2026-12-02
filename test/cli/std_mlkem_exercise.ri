@@ -27,11 +27,11 @@ import std/digest::{SHA3_256, SHAKE256}
 import std/json::{JSON, Any}
 import std/file::{File}
 
-def check(cond : Bool, label : String) : Nil
+def check(cond: Bool, label: String) -> Nil
   raise "ASSERTION FAILED: #{label}" unless cond
 end
 
-def b(hex : String) : Array(UInt8)
+def b(hex: String) -> Array(UInt8)
   p = hex
   Array(UInt8).new(hex.bytesize // 2) do |i|
     hi = p.byte_at(i * 2).to_i32 | 32
@@ -42,7 +42,7 @@ def b(hex : String) : Array(UInt8)
   end
 end
 
-def hex(bytes : Array(UInt8)) : String
+def hex(bytes: Array(UInt8)) -> String
   digits = "0123456789abcdef"
   String.from_bytes(bytes.size * 2) do |buf|
     i = 0
@@ -55,7 +55,7 @@ def hex(bytes : Array(UInt8)) : String
 end
 
 # A deterministic stream of test bytes: SHAKE256 of a label.
-def drawn(label : String, count : Int32) : Array(UInt8)
+def drawn(label: String, count: Int32) -> Array(UInt8)
   SHAKE256.new.update(label).read(count)
 end
 
@@ -79,7 +79,7 @@ KAT_DECAPS_K       = "2cfb695710a6c4377f46c20c13480aef7ac56030d47a0ab5af07ddd606
 KAT_EK_TOO_LARGE   = "026dbca9319a20dcbd8aa0ae721344710493091c20de43273a821043b0ca062a37af3a4dbe33b503d01375ba11f06a4f10c7a961746f68456b013449f3e416d0e63a40740a1123c5c1051ffdc8ac8bf9c5ea1246ca16a9f7fc1c8e750cd0c40f18584a473a0719591f1040c2d7db72add962ac278a96b4836c1b6f2c33b6acc30e4865487b1cb2ea609cef60cd7715715ecc1d0a541a7286962c26adbad87f216c5c6073c579153371a767172784f5eabae70773102b0728d422b1a8b51e09ac56f8a11f4b40f70b9d7e7380130c977563c6f50ba07641c3633363d102a11d3956cb363ecdfac9e82467715319de73bd82931803b09b9e52315f3b9e90d634e7b43a097b020f20613fe42ad941a88e7461d831cce093cdb88331e8283cc0e18be0c40f89523ebf09ad35c5c4c44708d4e028e6269bbd7721c8f5c2dfc5570f6cb9721b6d9bc303d7c525646539a809200bf3cc30f902eac04471fb79744cb82beacc31d97eec934caa13bd607717c811241e4379762464713630d4fcadc9e890a6a96450a786b5849108602951960ac9da84f10a97b04b66e7304cf234804edaab8c9355bf05af2c6346a694c87a90013779904e183d8cf7bda6950b58fa4a78195bcc7659bb040e6a642741b90e4e27292340a7224b2cd6d53f21311a497516030606eb206ee9625fb0db621ba10efc604f2f696d11e667efb24319193e16c45e317ba0e7120a0012cdd33a62356135f3e18af837ca868294e7a92f2670492c0996538360b375294e47313af78418aa262c96cc2986332f7107afd50c53443c97161858363bb821625ba209dd40aac3bc48f4c8069a2535040436f799421da205f5b729f31a7e1469883d07bac1b62a6cbc7811646b51134cf27b307fa3a61cf9cc0b6393c0859f91abc734ec9aa573375674134de65bfedb39f5e546cbf0cd98fc5c16b36408ec058a5142035abae46594bb2a5fb1bacfb648515b6672ad04a88239bcfe4c4dcab768ab9294cda37716e62fc08c4e0c1aba58565919e19b17b795f3a37a3475a499131fee57b7aaf8b7fae64207d4b2e32632e4632920278edb864d61d4b1e8c62a2bd42dc980475e1ccf9061c64b573bad7ba2f799c5a37054ef3586be94056a49712ce94743c3236937053974c9b8e274f6d7a0b0d427f565a37c9aacb0242e7c2c86d01630c8627373ea951325476c1a617a845749582e93c724b4c032b8106fe4f101d99baa5e4b9f3dfa8205279c2927834b6412b73c84e9f3a5e398aa5f0456de89a10f381d840c19ef92b4ffd96da90566c51ab5e8eb7adc5444a76b59a61cbfde1b889e744d1e389b90eb5bf1888e7c42accf28c5c34a63e0e36e64e99636b07ae6255f1bf980a887cd65f2467eab30071533f4d0b1f454811c3303176a9e8d4140f57b538d89b794d7c069050637f9a7ed6badb2a910064b21cdda813fd4cf2cdccdf58cbad33c3777a930eb9aa4a2bb1cd22c7b3ba17b6905a8fe96875de00c34757202581823250133915acc659559215e5490263975225f29ac8aca24cc6888a4d77927687a69344a57ac819e7780a7aba782ba0af0886826d20040b537719c87d99aa4b4601acfa7cfa61bba07ecc9c3a75ce3b01e0a163f1b8ed4d9ad2ae714111a25290cdd167d42f6f56b767583f78cac"
 
 # The best of five runs of 200, in microseconds.
-def best_of(& : -> _) : Int64
+def best_of(& : -> _) -> Int64
   fastest = 0_i64
   5.times do |k|
     t0 = __iyi_monotonic_ns
@@ -159,7 +159,7 @@ end
 
 # Every ML-KEM-768 case of an ACVP file, in the shape
 # test/cli/std_mlkem_exercise.sh writes them.
-def acvp(vectors : Any) : Nil
+def acvp(vectors: Any) -> Nil
   # ML-KEM.KeyGen_internal from ACVP's d and z: both keys, byte for byte.
   puts "\n== acvp keyGen (ml-kem-768)"
   count = 0

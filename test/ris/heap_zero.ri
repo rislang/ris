@@ -2,10 +2,10 @@ module test/ris/heap_zero
 
 @[OnTape]
 struct Item
-  getter name : String
-  getter value : Int32
+  getter name: String
+  getter value: Int32
 
-  def initialize(@name : String, @value : Int32)
+  def initialize(@name: String, @value: Int32)
   end
 end
 

@@ -2624,7 +2624,7 @@ import std/socket::{IyiSocket}
 import std/tls::{TlsServerConfig}
 import std/file::{File}
 
-def told(req : Incoming, res : Outgoing) : Nil
+def told(req: Incoming, res: Outgoing) -> Nil
   return talked(req, res) if req.path == "/ws"
   res.body << req.method << " " << req.path << " " << (req.query || "-") <<
     " " << req.version << " host=" << req.header("Host") << " proxy-auth=" <<
@@ -2635,7 +2635,7 @@ end
 # A WebSocket that says what its handshake carried, echoes one message,
 # and waits for the client's close. What it says rides on the 101: the
 # connection runs after the request's tape.
-def talked(req : Incoming, res : Outgoing) : Nil
+def talked(req: Incoming, res: Outgoing) -> Nil
   res.header("X-Said") do |w|
     w << req.version << " host=" << req.header("Host") << " proxy-auth=" <<
       (req.header("Proxy-Authorization") || "-")
@@ -2643,7 +2643,7 @@ def talked(req : Incoming, res : Outgoing) : Nil
   WebSocket.upgrade(req, res)
 end
 
-def talk(socket : IyiSocket | TlsStream, leftover : String, res : Outgoing) : Nil
+def talk(socket: IyiSocket | TlsStream, leftover: String, res: Outgoing) -> Nil
   WebSocket.serve(socket, leftover, res) do |ws|
     ws.send(res.header("X-Said") || "")
     got = ws.receive
@@ -2658,29 +2658,29 @@ end
 class PlainOrigin
   def initialize(config)
   end
-  def listening(port : Int32) : Nil
+  def listening(port: Int32) -> Nil
     raise "ready queue full" unless RisBoard.post(OriginReady.new)
   end
-  def call(req : Incoming, res : Outgoing) : Nil
+  def call(req: Incoming, res: Outgoing) -> Nil
     told(req, res)
   end
-  def take_over(socket : IyiSocket | TlsStream, leftover : String, res : Outgoing) : Nil
+  def take_over(socket: IyiSocket | TlsStream, leftover: String, res: Outgoing) -> Nil
     talk(socket, leftover, res)
   end
 end
 
 class SecureOrigin < PlainOrigin
-  @tls : TlsServerConfig
-  def initialize(config : {String, String})
+  @tls: TlsServerConfig
+  def initialize(config: {String, String})
     @tls = TlsServerConfig.from_pem(config[0].to_s, config[1].to_s).or_panic
     @tls.alpn = ["h2", "http/1.1"]
   end
-  def tls_config : TlsServerConfig
+  def tls_config -> TlsServerConfig
     @tls
   end
 end
 
-def pool_port : Int32
+def pool_port -> Int32
   probe = IyiSocket.listen("127.0.0.1", 0)
   port = probe.local_port
   probe.close
@@ -2718,19 +2718,19 @@ import std/tls::{TlsConfig}
 import std/x509::{Certificate}
 import std/file::{File}
 
-def said(got : Response | HTTPError | SocketError | Cancelled) : String
+def said(got: Response | HTTPError | SocketError | Cancelled) -> String
   return "#{got.status} #{got.body}" if got.is_a?(Response)
   return got.message if got.is_a?(HTTPError) || got.is_a?(SocketError)
   "cancelled"
 end
 
-def heard(got : Message | Nil | Cancelled | SocketError | WebSocketError) : String
+def heard(got: Message | Nil | Cancelled | SocketError | WebSocketError) -> String
   got.is_a?(Message) ? got.data : got.inspect
 end
 
 # A WebSocket's first message, and the echo of one sent: or why there is
 # no WebSocket.
-def talked(got : WebSocket | Cancelled | SocketError | HTTPError | WebSocketError) : String
+def talked(got: WebSocket | Cancelled | SocketError | HTTPError | WebSocketError) -> String
   return "cancelled" if got.is_a?(Cancelled)
   return got.message unless got.is_a?(WebSocket)
   first = heard(got.receive)
@@ -2749,7 +2749,7 @@ config = TlsConfig.new
 config.roots = Certificate.from_pem(File.read(args[3])).or_panic
 config.alpn = args[4].split(',')
 # One request through *gate* by a client trusting *config*'s roots.
-def through(gate : String, config : TlsConfig, url : String, headers : Hash(String, String) = {} of String => String) : String
+def through(gate: String, config: TlsConfig, url: String, headers: Hash(String, String) = {} of String => String) -> String
   once = HTTPClient.new(proxy: gate, timeout_ms: 20000, tls: config)
   got = said(once.get(url, headers))
   once.close
@@ -3126,8 +3126,8 @@ mutate "a server that copies the head so far at every read" '      @searched = @
       end
       return HTTPError.new("#{what} headers past #{limit} bytes", 431) if available > limit'
 mutate "a server that waits on a client partway through a request" 'conn = Conn.new(client, listener, idle, stream)' 'conn = Conn.new(client, listener, nil, stream)'
-mutate "a server that moves the rest of the read to a buffer of its own per request" '  def consume(count : Int32) : Nil
-    @start = @start + count' '  def consume(count : Int32) : Nil
+mutate "a server that moves the rest of the read to a buffer of its own per request" '  def consume(count: Int32) -> Nil
+    @start = @start + count' '  def consume(count: Int32) -> Nil
     rest = Pointer(UInt8).malloc(@capacity.to_u64)
     rest.copy_from(@data + @start.to_i64, @stop - @start)
     @data = rest

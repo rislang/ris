@@ -13,20 +13,20 @@
 module samples/config
 
 struct ParseError
-  property line : Int32
-  property message : String
+  property line: Int32
+  property message: String
 
-  def initialize(@line : Int32, @message : String)
+  def initialize(@line: Int32, @message: String)
   end
 end
 
 impl Error for ParseError
-  def message : String
+  def message -> String
     "line #{@line}: #{@message}"
   end
 end
 
-def parse(text : String) : Hash(String, String) | ParseError
+def parse(text: String) -> Hash(String, String) | ParseError
   config = {} of String => String
   text.lines.each_with_index do |raw, index|
     line = raw.strip

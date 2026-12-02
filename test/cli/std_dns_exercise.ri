@@ -27,27 +27,27 @@ import std/udp::{UdpSocket}
 import std/slice::{Bytes}
 import std/dir::{Dir}
 
-def check(cond : Bool, msg : String) : Nil
+def check(cond: Bool, msg: String) -> Nil
   raise "ASSERTION FAILED: #{msg}" unless cond
 end
 
-def same(expected : String, actual : String, msg : String) : Nil
+def same(expected: String, actual: String, msg: String) -> Nil
   raise "ASSERTION FAILED: #{msg}\n  expected #{expected}\n  got      #{actual}" unless expected == actual
 end
 
 # *values* written onto *io*, byte by byte.
-def put_bytes(values, io : String::Builder) : Nil
+def put_bytes(values, io: String::Builder) -> Nil
   values.each { |byte| io.write_byte(byte) }
 end
 
-def bytes_of(values : Array(UInt8)) : String
+def bytes_of(values: Array(UInt8)) -> String
   text = ""
   put_bytes(values, text)
   text
 end
 
 # A name as the wire writes it: length-prefixed labels and a zero.
-def wire_name(name : String) : Array(UInt8)
+def wire_name(name: String) -> Array(UInt8)
   buf = [] of UInt8
   name.split('.').each do |label|
     next if label.empty?
@@ -62,14 +62,14 @@ def wire_name(name : String) : Array(UInt8)
   buf
 end
 
-def push16(buf : Array(UInt8), value : Int32) : Nil
+def push16(buf: Array(UInt8), value: Int32) -> Nil
   buf << ((value >> 8) & 255).to_u8
   buf << (value & 255).to_u8
 end
 
 # An answer to *query*: its header with QR, RD and RA set, *rcode*, TC
 # when *truncated*, *count* answers to come, and the question as asked.
-def answer_head(query : String | Bytes, rcode : Int32, count : Int32, truncated : Bool = false) : Array(UInt8)
+def answer_head(query: String | Bytes, rcode: Int32, count: Int32, truncated: Bool = false) -> Array(UInt8)
   buf = [] of UInt8
   index = 0
   while index < query.size
@@ -85,7 +85,7 @@ def answer_head(query : String | Bytes, rcode : Int32, count : Int32, truncated 
 end
 
 # One resource record, class IN, TTL 60.
-def add_record(buf : Array(UInt8), owner : Array(UInt8), type : Int32, data : Array(UInt8)) : Nil
+def add_record(buf: Array(UInt8), owner: Array(UInt8), type: Int32, data: Array(UInt8)) -> Nil
   owner.each { |byte| buf << byte }
   push16(buf, type)
   push16(buf, 1)
@@ -98,11 +98,11 @@ end
 # A pointer to the question's name, which sits at offset 12.
 QUESTION = [0xC0_u8, 12_u8]
 
-def a_data(a : Int32, b : Int32, c : Int32, d : Int32) : Array(UInt8)
+def a_data(a: Int32, b: Int32, c: Int32, d: Int32) -> Array(UInt8)
   [a.to_u8, b.to_u8, c.to_u8, d.to_u8]
 end
 
-def aaaa_data(last : Int32) : Array(UInt8)
+def aaaa_data(last: Int32) -> Array(UInt8)
   data = [0x20_u8, 0x01_u8, 0x0d_u8, 0xb8_u8] of UInt8
   index = 4
   while index < 15
@@ -117,7 +117,7 @@ end
 # payload size 1232, *extended* as the extended RCODE, and a Padding
 # option (RFC 7830) of *padding* zero bytes - an answer's OPT record as a
 # server that pads (RFC 8467 4.1) writes it.
-def add_opt(buf : Array(UInt8), owner : Array(UInt8), extended : Int32, padding : Int32) : Nil
+def add_opt(buf: Array(UInt8), owner: Array(UInt8), extended: Int32, padding: Int32) -> Nil
   owner.each { |byte| buf << byte }
   push16(buf, 41)
   push16(buf, 1232)
@@ -135,7 +135,7 @@ def add_opt(buf : Array(UInt8), owner : Array(UInt8), extended : Int32, padding 
 end
 
 # The zone's SOA record's data: two names and five numbers.
-def soa_data : Array(UInt8)
+def soa_data -> Array(UInt8)
   data = wire_name("ns.test")
   wire_name("hostmaster.test").each { |byte| data << byte }
   [1, 3600, 600, 86400, 300].each do |value|
@@ -148,7 +148,7 @@ end
 # An AAAA answer to *query* with an SOA in its authority section and an
 # OPT record in its additional section: header RCODE *rcode*, the OPT
 # record's *extended*, and *opts* OPT records owned by *owner*.
-def edns_answer(query : String | Bytes, rcode : Int32, extended : Int32, opts : Int32, owner : Array(UInt8)) : String
+def edns_answer(query: String | Bytes, rcode: Int32, extended: Int32, opts: Int32, owner: Array(UInt8)) -> String
   buf = answer_head(query, rcode, 1)
   buf[9] = 1_u8
   buf[11] = opts.to_u8
@@ -162,7 +162,7 @@ def edns_answer(query : String | Bytes, rcode : Int32, extended : Int32, opts : 
   bytes_of(buf)
 end
 
-def show(got : Array(IPAddress) | DnsError | Cancelled) : String
+def show(got: Array(IPAddress) | DnsError | Cancelled) -> String
   case got
   in Array(IPAddress)
     got.map(&.to_s).join(" ")
@@ -173,14 +173,14 @@ def show(got : Array(IPAddress) | DnsError | Cancelled) : String
   end
 end
 
-def error_of(got : Array(IPAddress) | DnsError | Cancelled, label : String) : DnsError
+def error_of(got: Array(IPAddress) | DnsError | Cancelled, label: String) -> DnsError
   raise "ASSERTION FAILED: #{label}: expected a failure, got #{show(got)}" unless got.is_a?(DnsError)
   got
 end
 
 # Bytes from hex digits, anything else between them passed over: RFC 9460
 # appendix D's vectors as the RFC prints them.
-def hex_bytes(text : String) : Array(UInt8)
+def hex_bytes(text: String) -> Array(UInt8)
   digits = [] of Int32
   raw = text
   index = 0
@@ -203,14 +203,14 @@ def hex_bytes(text : String) : Array(UInt8)
 end
 
 # *data*'s bytes in lowercase hex.
-def hex_of(data : String) : String
+def hex_of(data: String) -> String
   text = ""
   data.each_byte { |byte| text << (byte < 16 ? "0" : "") << byte.to_s(16) }
   text
 end
 
 # *text*'s hex digits as the bytes of a String.
-def hex_text(text : String) : String
+def hex_text(text: String) -> String
   bytes = ""
   put_bytes(hex_bytes(text), bytes)
   bytes
@@ -218,23 +218,23 @@ end
 
 # The SVCB record in *text*'s hex, read as one owned by example.com, which
 # must read.
-def svcb_ok(text : String, label : String) : SvcbRecord
+def svcb_ok(text: String, label: String) -> SvcbRecord
   svcb_ok(SvcbRecord.parse(hex_text(text), "example.com"), label)
 end
 
-def svcb_ok(got : SvcbRecord | DnsError, label : String) : SvcbRecord
+def svcb_ok(got: SvcbRecord | DnsError, label: String) -> SvcbRecord
   raise "ASSERTION FAILED: #{label}: #{got.message}" if got.is_a?(DnsError)
   got
 end
 
 # Why the record in *text*'s hex is malformed, or "taken as" and what was
 # read when it is not.
-def svcb_refused(text : String) : String
+def svcb_refused(text: String) -> String
   got = SvcbRecord.parse(hex_text(text), "example.com")
   got.is_a?(DnsError) && got.malformed? ? got.detail : "taken as #{got}"
 end
 
-def answer_of(got : SvcbAnswer | DnsError | Cancelled) : String
+def answer_of(got: SvcbAnswer | DnsError | Cancelled) -> String
   case got
   in SvcbAnswer
     "#{got.name} after #{got.aliases} aliases: #{got.records.map(&.to_s).join(" | ")}"
@@ -248,13 +248,13 @@ end
 # The HTTPS records of an UPDATE (RFC 2136 2.5.1): its zone, its
 # prerequisites passed over, and from its update section each record of
 # type HTTPS's owner and data; nil when it does not read.
-def update_records(packet : String) : Array(Tuple(String, String))?
+def update_records(packet: String) -> Array(Tuple(String, String))?
   update_records(packet, String::Builder.new(512),
     Array(Tuple(String, String)).new)
 end
 
-def update_records(packet : String, names : String::Builder,
-                   found : Array(Tuple(String, String))) : Array(Tuple(String, String))?
+def update_records(packet: String, names: String::Builder,
+                   found: Array(Tuple(String, String))) -> Array(Tuple(String, String))?
   raw = packet
   zones = (raw.byte_at(4).to_i32 << 8) | raw.byte_at(5).to_i32
   prerequisites = (raw.byte_at(6).to_i32 << 8) | raw.byte_at(7).to_i32
@@ -296,7 +296,7 @@ end
 # record taken - its owner, its data in hex, and what `SvcbRecord` makes
 # of it, its presentation or "refused: " and why - rewritten whole after
 # each UPDATE. A question for stop.test ends it.
-def serve_zone(dir : String) : Nil
+def serve_zone(dir: String) -> Nil
   server = UdpSocket.bind("127.0.0.1", 0)
   File.write("#{dir}/port", server.local_port.to_s)
   held = [] of Tuple(String, String)
@@ -402,7 +402,7 @@ check DnsTapeMessage.read_name(bytes_of(dotted), 12, names).nil?, "a label holdi
 puts "compression: ok"
 
 # Exercise the caller-owned candidate names and their shared text storage.
-def candidate_names(name : String, search : Array(String), ndots : Int32) : String
+def candidate_names(name: String, search: Array(String), ndots: Int32) -> String
   found = [] of String
   text = String::Builder.new(1024)
   DnsName.candidates(name, search, ndots, found, text)
@@ -550,7 +550,7 @@ puts "svcb_malformed: ok"
 # --- A name server in this process ---
 
 # Probe both transports; the serving tasks bind the selected number.
-def dns_port : Int32
+def dns_port -> Int32
   200.times do
     listener = IyiSocket.listen("127.0.0.1", 0)
     port = listener.local_port
@@ -568,7 +568,7 @@ port = dns_port
 
 # An SVCB record's data: *priority*, *target* ("." for the root), and the
 # params as hex.
-def svcb_data(priority : Int32, target : String, params : String = "") : Array(UInt8)
+def svcb_data(priority: Int32, target: String, params: String = "") -> Array(UInt8)
   data = [] of UInt8
   push16(data, priority)
   (target == "." ? [0_u8] : wire_name(target)).each { |byte| data << byte }
@@ -581,7 +581,7 @@ end
 # one that never ends, an alias to "." and to a name with no HTTPS
 # records, ServiceMode beside AliasMode, a port-prefixed name, a CNAME, and
 # a set with a malformed record in it.
-def https_answer(query : String | Bytes, name : String) : Array(UInt8)
+def https_answer(query: String | Bytes, name: String) -> Array(UInt8)
   ported = "0003 0002"
   if name.starts_with?("chain") && name.ends_with?(".test")
     link = name[5, name.bytesize - 10].to_i
@@ -626,7 +626,7 @@ def https_answer(query : String | Bytes, name : String) : Array(UInt8)
 end
 
 # The answer to one query, by name: what each section below asks about.
-def respond(server : UdpSocket, forger : UdpSocket, query : String, host : String, peer_port : Int32, slow_seen : Int32) : Int32
+def respond(server: UdpSocket, forger: UdpSocket, query: String, host: String, peer_port: Int32, slow_seen: Int32) -> Int32
   parsed = DnsTapeMessage.parse(query)
   return slow_seen unless parsed.is_a?(DnsTapeMessage)
   name = parsed.question_name.downcase
@@ -735,7 +735,7 @@ def respond(server : UdpSocket, forger : UdpSocket, query : String, host : Strin
 end
 
 # The TCP side: big.test's whole answer, framed.
-def respond_tcp(conn : IyiSocket) : Nil
+def respond_tcp(conn: IyiSocket) -> Nil
   head = Bytes.new(2)
   got = 0
   while got < 2
@@ -767,7 +767,7 @@ end
 
 # The descriptors this process holds: /proc/self/fd's entries, on Linux;
 # -1 elsewhere, where they are not counted.
-def open_descriptors : Int32
+def open_descriptors -> Int32
   {% if flag?(:linux) %}
     Dir.children("/proc/self/fd").size
   {% else %}
@@ -775,7 +775,7 @@ def open_descriptors : Int32
   {% end %}
 end
 
-def connected_to(got : IyiSocket | Cancelled | SocketError) : String
+def connected_to(got: IyiSocket | Cancelled | SocketError) -> String
   case got
   in IyiSocket
     got.remote_address || "?"
@@ -795,7 +795,7 @@ end
 # `hole` is ::1 where this machine has IPv6, 127.0.0.2 on a Linux machine
 # without (all of 127/8 is the loopback there), and nothing elsewhere,
 # where the sections that need it say they were skipped.
-def happy_eyeballs : Nil
+def happy_eyeballs -> Nil
   probe = UdpSocket.bind?("::1", 0)
   has_six = probe.is_a?(UdpSocket)
   probe.close if probe.is_a?(UdpSocket)
@@ -872,16 +872,16 @@ end
 
 @[OnTape]
 struct RisDnsRaceConfig
-  getter hole : String
+  getter hole: String
 
-  def initialize(@hole : String)
+  def initialize(@hole: String)
   end
 end
 
 struct RisDnsRaceWon
-  getter connected : Bool
+  getter connected: Bool
 
-  def initialize(@connected : Bool)
+  def initialize(@connected: Bool)
   end
 end
 
@@ -890,14 +890,14 @@ end
 
 @[OnTape]
 struct RisDnsRaceCancelled
-  getter answer : String
-  getter spent : Int64
+  getter answer: String
+  getter spent: Int64
 
-  def initialize(@answer : String, @spent : Int64)
+  def initialize(@answer: String, @spent: Int64)
   end
 end
 
-def he_races(he : Resolver, has_six : Bool, hole : String, live : IyiSocket, he_port : Int32) : Nil
+def he_races(he: Resolver, has_six: Bool, hole: String, live: IyiSocket, he_port: Int32) -> Nil
   at_hole = IyiSocket.endpoint(hole, he_port)
 
   # The first address drops SYNs: the second starts after the attempt
@@ -1015,9 +1015,9 @@ end
 
 @[OnTape]
 struct RisDnsQuestion
-  getter name : String
+  getter name: String
 
-  def initialize(@name : String)
+  def initialize(@name: String)
   end
 end
 
@@ -1025,7 +1025,7 @@ class RisDnsLog
   @entries = Array(String).new
   @text = String::Builder.new
 
-  private def drain : Nil
+  private def drain -> Nil
     loop do
       message = RisBoard.poll(RisDnsQuestion)
       break if message.is_a?(Cancelled)
@@ -1037,28 +1037,28 @@ class RisDnsLog
     end
   end
 
-  def clear : Nil
+  def clear -> Nil
     drain
     @entries.clear
     @text.clear
   end
 
-  def join(separator : String) : String
+  def join(separator: String) -> String
     drain
     @entries.join(separator)
   end
 
-  def count(& : String -> Bool) : Int32
+  def count(& : String -> Bool) -> Int32
     drain
     @entries.count { |entry| yield entry }
   end
 
-  def empty? : Bool
+  def empty? -> Bool
     drain
     @entries.empty?
   end
 
-  def includes?(name : String) : Bool
+  def includes?(name: String) -> Bool
     drain
     @entries.includes?(name)
   end

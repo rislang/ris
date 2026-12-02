@@ -4,14 +4,14 @@
 # argument does not take what the constructor does not write into it.
 @[OnTape]
 struct Account
-  getter id : String
+  getter id: String
 
-  def initialize(names : Array(String), sb : String::Builder)
+  def initialize(names: Array(String), sb: String::Builder)
     @id = names.size.to_s
   end
 end
 
-def all(names : Array(String)) : Int32
+def all(names: Array(String)) -> Int32
   sb = String::Builder.new(8)
   list = [] of Account
   names.each do |name|

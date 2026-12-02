@@ -13,7 +13,7 @@ import std/tuple
   end
 
   # A reset makes the interim write fail before a body read can run.
-  def reset(socket : IyiSocket) : Nil
+  def reset(socket: IyiSocket) -> Nil
     linger = {1, 0}
     result = ContinueSocket.setsockopt(socket.fd, 1, 13,
       pointerof(linger).as(Void*), 8_u32)
@@ -22,7 +22,7 @@ import std/tuple
   end
 {% end %}
 
-def read_to_close(socket : IyiSocket) : String
+def read_to_close(socket: IyiSocket) -> String
   text = ""
   while true
     piece = socket.read(4096).or_panic
@@ -41,32 +41,32 @@ struct Proceed
 end
 
 struct Checked
-  getter passed : Bool
+  getter passed: Bool
 
   def initialize(@passed)
   end
 end
 
 struct Handler
-  @chunked : Bool
-  @reset_peer : Bool
-  @cancel : Bool
+  @chunked: Bool
+  @reset_peer: Bool
+  @cancel: Bool
 
-  def initialize(config : Tuple(Bool, Bool, Bool))
+  def initialize(config: Tuple(Bool, Bool, Bool))
     @chunked, @reset_peer, @cancel = config
   end
 
-  def listening(port : Int32) : Nil
+  def listening(port: Int32) -> Nil
     RisBoard.post(Listening.new)
   end
 
-  def call(req : Incoming, res : Outgoing) : Nil
+  def call(req: Incoming, res: Outgoing) -> Nil
     check(req)
     res.body << "ok"
   end
 
   # The body read as the case asks, what was seen posted.
-  private def check(req : Incoming) : Nil
+  private def check(req: Incoming) -> Nil
     reader = req.body_io
     if @reset_peer
       RisBoard.post(Pending.new)
@@ -97,8 +97,8 @@ struct Handler
   end
 end
 
-def exchange(chunked : Bool, reset_peer : Bool = false,
-             cancel : Bool = false) : Nil
+def exchange(chunked: Bool, reset_peer: Bool = false,
+             cancel: Bool = false) -> Nil
   probe = IyiSocket.listen(0)
   port = probe.local_port
   probe.close
@@ -146,7 +146,7 @@ end
 
 # The test wrapper exports Conn in a private module copy, so buffering is
 # established before construction rather than assumed from TCP packet size.
-def buffered_body(chunked : Bool) : Nil
+def buffered_body(chunked: Bool) -> Nil
   listener = IyiSocket.listen(0)
   client = IyiSocket.connect("127.0.0.1", listener.local_port).or_panic
   server = listener.accept.or_panic

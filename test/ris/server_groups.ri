@@ -22,7 +22,7 @@ BODY = %({"id":42,"name":"Mari","email":"mari@example.com"})
 # The answers read into one writer on the tape, emptied before each read,
 # so the client puts nothing on the heap and what is counted is the
 # server's.
-def drain(socket : IyiSocket, want : Int64) : Int64
+def drain(socket: IyiSocket, want: Int64) -> Int64
   got = 0_i64
   tape do
     buffer = String::Builder.new(65536)
@@ -37,7 +37,7 @@ def drain(socket : IyiSocket, want : Int64) : Int64
 end
 
 # Select the port before tasks start; only its scalar crosses the board.
-def choose_port : Int32
+def choose_port -> Int32
   probe = IyiSocket.listen(0)
   port = probe.local_port
   probe.close
@@ -45,7 +45,7 @@ def choose_port : Int32
 end
 
 struct Settings
-  getter port : Int32
+  getter port: Int32
 
   def initialize(@port)
   end
@@ -55,14 +55,14 @@ struct Ready
 end
 
 struct Handler
-  def initialize(config : Int32)
+  def initialize(config: Int32)
   end
 
-  def listening(port : Int32) : Nil
+  def listening(port: Int32) -> Nil
     RisBoard.post(Ready.new)
   end
 
-  def call(req : Incoming, res : Outgoing) : Nil
+  def call(req: Incoming, res: Outgoing) -> Nil
     res.header("Content-Type", "application/json")
     res.body.append(BODY)
   end

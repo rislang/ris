@@ -38,7 +38,7 @@ ROWS.clear
 TABLE.clear
 
 class Registry
-  getter texts : Array(String)
+  getter texts: Array(String)
 
   def initialize
     @texts = Array(String).new

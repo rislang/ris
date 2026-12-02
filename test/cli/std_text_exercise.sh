@@ -129,7 +129,7 @@ prove_fails "a range keeps its end" range_end "string: range" \
   's/^    last = last - 1 if range.exclusive?$/    last = last + 0 if range.exclusive?/'
 
 prove_fails "ascii letter predicate broken" no_letter "char: ascii_letter lowercase" \
-  's/def ascii_letter? : Bool/def ascii_letter? : Bool; return false/'
+  's/def ascii_letter? -> Bool/def ascii_letter? -> Bool; return false/'
 
 # 2. String capitalize broken
 prove_fails "string capitalize broken" no_capitalize "string: capitalize standard" \
@@ -199,7 +199,7 @@ prove_fails "string substitution broken" no_sub "string: sub str" \
 
 # 7. UTF-8 reverse broken
 prove_fails "utf8 reverse broken" no_reverse "utf8: reverse content" \
-  's/def reverse : String/def reverse : String; return "broken"/'
+  's/def reverse -> String/def reverse -> String; return "broken"/'
 
 # 12. The block forms narrowing a character to one byte again
 prove_fails "sub char block narrowed" no_sub_block "utf8: sub char block" \

@@ -32,11 +32,11 @@ import std/digest::{SHA256, SHAKE256}
 import std/json::{JSON, Any}
 import std/file::{File}
 
-def check(cond : Bool, label : String) : Nil
+def check(cond: Bool, label: String) -> Nil
   raise "ASSERTION FAILED: #{label}" unless cond
 end
 
-def b(hex : String) : Array(UInt8)
+def b(hex: String) -> Array(UInt8)
   p = hex
   Array(UInt8).new(hex.bytesize // 2) do |i|
     hi = p.byte_at(i * 2).to_i32 | 32
@@ -47,7 +47,7 @@ def b(hex : String) : Array(UInt8)
   end
 end
 
-def hex(bytes : Array(UInt8)) : String
+def hex(bytes: Array(UInt8)) -> String
   digits = "0123456789abcdef"
   String.from_bytes(bytes.size * 2) do |buf|
     i = 0
@@ -59,17 +59,17 @@ def hex(bytes : Array(UInt8)) : String
   end
 end
 
-def bytes_of(s : String) : Array(UInt8)
+def bytes_of(s: String) -> Array(UInt8)
   p = s
   Array(UInt8).new(s.bytesize) { |i| p.byte_at(i) }
 end
 
-def hex(s : String) : String
+def hex(s: String) -> String
   hex(bytes_of(s))
 end
 
 # A deterministic stream of test bytes: SHAKE256 of a label.
-def drawn(label : String, count : Int32) : Array(UInt8)
+def drawn(label: String, count: Int32) -> Array(UInt8)
   SHAKE256.new.update(label).read(count)
 end
 
@@ -81,14 +81,14 @@ KEMS  = [HpkeKem::X25519Sha256, HpkeKem::P256Sha256, HpkeKem::P384Sha384]
 KDFS  = [HpkeKdf::HkdfSha256, HpkeKdf::HkdfSha384, HpkeKdf::HkdfSha512]
 AEADS = [HpkeAead::Aes128Gcm, HpkeAead::Aes256Gcm, HpkeAead::ChaCha20Poly1305, HpkeAead::ExportOnly]
 
-def id4(n : Int32) : String
+def id4(n: Int32) -> String
   "0x" + n.to_s(16).rjust(4, '0')
 end
 
 # SerializePrivateKey of a vector's sk: the RFC's vectors print an X25519
 # key as DeriveKeyPair made it, and section 7.1.2 clamps it when it is
 # serialised.
-def serialised(kem : HpkeKem, sk : String) : String
+def serialised(kem: HpkeKem, sk: String) -> String
   return sk unless kem == HpkeKem::X25519Sha256
   k = b(sk)
   k[0] = k[0] & 248_u8
@@ -98,26 +98,26 @@ end
 
 # The nonce of section 5.2's ComputeNonce, worked here from the vector's
 # base nonce, for a sequence number no vector reaches.
-def nonce_at(base : Array(UInt8), seq : UInt128) : Array(UInt8)
+def nonce_at(base: Array(UInt8), seq: UInt128) -> Array(UInt8)
   Array(UInt8).new(12) { |i| base[i] ^ seq.unsafe_shr((11 - i) * 8).unsafe_to_u8 }
 end
 
-def aead_seal(aead : HpkeAead, key : Array(UInt8), nonce : Array(UInt8), pt : Array(UInt8), aad : String) : String
+def aead_seal(aead: HpkeAead, key: Array(UInt8), nonce: Array(UInt8), pt: Array(UInt8), aad: String) -> String
   case aead
   when HpkeAead::ChaCha20Poly1305 then ChaCha20Poly1305.new(key).seal(nonce, pt, aad)
   else                                 AesGcm.new(key).seal(nonce, pt, aad)
   end
 end
 
-def opened?(got : String | HpkeError, want : Array(UInt8)) : Bool
+def opened?(got: String | HpkeError, want: Array(UInt8)) -> Bool
   got.is_a?(String) && bytes_of(got) == want
 end
 
-def refused?(got, phrase : String) : Bool
+def refused?(got, phrase: String) -> Bool
   got.is_a?(HpkeError) && got.message.includes?(phrase)
 end
 
-def optional(c : Any, field : String) : Array(UInt8) | Nil
+def optional(c: Any, field: String) -> Array(UInt8) | Nil
   value = c.as_h[field]?
   value.nil? ? nil : b(value.as_s)
 end
@@ -131,7 +131,7 @@ end
 # to each listed one; the vector's key and base nonce at sequence 2^96 - 2
 # and the refusal at 2^96 - 1; the single-shot functions of section 6; and
 # every export, at both ends. Answers the encryptions and exports checked.
-def run_vector(c : Any, label : String) : {Int32, Int32}
+def run_vector(c: Any, label: String) -> {Int32, Int32}
   found = HpkeSuite.from_ids(c["kem_id"].as_i, c["kdf_id"].as_i, c["aead_id"].as_i)
   check found.is_a?(HpkeSuite), "#{label}: the suite"
   suite = found.as(HpkeSuite)
@@ -260,7 +260,7 @@ def run_vector(c : Any, label : String) : {Int32, Int32}
   {count, exports.size}
 end
 
-def run_vectors(vectors : Any, prefix : String) : Nil
+def run_vectors(vectors: Any, prefix: String) -> Nil
   total = 0
   sealed = 0
   exported = 0
@@ -277,31 +277,31 @@ def run_vectors(vectors : Any, prefix : String) : Nil
 end
 
 # A context's messages: AAD.PT pairs, comma-joined, hex; "-" for none.
-def message_pairs(field : String) : Array(String)
+def message_pairs(field: String) -> Array(String)
   field == "-" ? [] of String : field.split(',')
 end
 
 # The AAD (0) or plaintext (1) of one AAD.PT pair, decoded.
-def message_part(pair : String, part : Int32) : Array(UInt8)
+def message_part(pair: String, part: Int32) -> Array(UInt8)
   parts = pair.split('.')
   parts.size > part ? b(parts[part]) : [] of UInt8
 end
 
-def kem_of(id : String) : HpkeKem
+def kem_of(id: String) -> HpkeKem
   kem = HpkeKem.from_value?(id.to_i)
   raise "no KEM #{id}" if kem.nil?
   kem
 end
 
-def field(s : String) : Array(UInt8) | Nil
+def field(s: String) -> Array(UInt8) | Nil
   s == "-" ? nil : b(s)
 end
 
-def bytes_or_empty(s : String) : Array(UInt8)
+def bytes_or_empty(s: String) -> Array(UInt8)
   s == "-" ? [] of UInt8 : b(s)
 end
 
-def oracle_seal(w : Array(String)) : String
+def oracle_seal(w: Array(String)) -> String
   suite = HpkeSuite.from_ids(w[1].to_i, w[2].to_i, w[3].to_i)
   return "refused: #{suite.message}" if suite.is_a?(HpkeError)
   kem = suite.kem
@@ -326,7 +326,7 @@ def oracle_seal(w : Array(String)) : String
   "#{hex(sender.enc)} #{hex(exported)} #{sealed.empty? ? "-" : sealed.join(",")}"
 end
 
-def oracle_open(w : Array(String)) : String
+def oracle_open(w: Array(String)) -> String
   suite = HpkeSuite.from_ids(w[1].to_i, w[2].to_i, w[3].to_i)
   return "refused: #{suite.message}" if suite.is_a?(HpkeError)
   kem = suite.kem
@@ -377,7 +377,7 @@ if args.size > 0 && args[0] == "oracle"
 end
 
 # The fastest of five runs of 200, in nanoseconds a call.
-def best_of(& : -> _) : Int64
+def best_of(& : -> _) -> Int64
   fastest = 0_i64
   5.times do |k|
     t0 = __iyi_monotonic_ns
@@ -388,7 +388,7 @@ def best_of(& : -> _) : Int64
   fastest // 200
 end
 
-def micro(ns : Int64) : String
+def micro(ns: Int64) -> String
   "#{ns // 1000}.#{(ns % 1000) // 100}"
 end
 

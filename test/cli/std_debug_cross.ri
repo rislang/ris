@@ -11,16 +11,16 @@ module std_debug_cross
 
 import std/debug
 
-def gamma(n : Int32) : Int32
+def gamma(n: Int32) -> Int32
   raise "boom"
   n
 end
 
-def beta(n : Int32) : Int32
+def beta(n: Int32) -> Int32
   gamma(n)
 end
 
-def alpha(n : Int32) : Int32
+def alpha(n: Int32) -> Int32
   beta(n)
 end
 

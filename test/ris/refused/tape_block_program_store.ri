@@ -1,22 +1,22 @@
 # spec: 7.6@ae052fb8
 class Holder
-  getter bytes : String::Builder
-  property view : String
+  getter bytes: String::Builder
+  property view: String
 
-  def initialize(@view : String)
+  def initialize(@view: String)
     @bytes = String::Builder.new(16)
     @bytes << "abc"
   end
 
-  def head : String
+  def head -> String
     @bytes.finish
   end
 
-  def wipe : Nil
+  def wipe -> Nil
     @bytes.clear
   end
 
-  def wipe_using(borrowed : String) : Int32
+  def wipe_using(borrowed: String) -> Int32
     @bytes.clear
     borrowed.bytesize
   end
@@ -25,11 +25,11 @@ end
 class Keep
   @@text = ""
 
-  def self.put(v : String) : Nil
+  def self.put(v: String) -> Nil
     @@text = v
   end
 
-  def self.text : String
+  def self.text -> String
     @@text
   end
 end

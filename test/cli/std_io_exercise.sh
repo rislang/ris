@@ -372,13 +372,13 @@ patched_fails "a pipe's writer that buffers" patched_pipe_buffered "a write to a
 echo
 echo "== negative proof: a Delimited that answers eof from its inner stream is caught"
 patched_fails "eof? without looking ahead" patched_delim_eof "a Delimited with only its delimiter left is at eof" \
-  '  def eof? : Bool
+  '  def eof? -> Bool
     while @out_pos >= @out_len
       return true if @finished
       pull
     end
     false
-  end=>  def eof? : Bool
+  end=>  def eof? -> Bool
     return false if @out_pos < @out_len
     return true if @finished
     return false if @matched > 0
@@ -388,7 +388,7 @@ patched_fails "eof? without looking ahead" patched_delim_eof "a Delimited with o
 echo
 echo "== negative proof: a Memory position that is the descriptor's is caught"
 patched_fails "pos= through an IyiIO not overridden" patched_pos "cannot seek to 4 (Set)" \
-  '  def pos=(position : Int64) : Int64=>  def unused_pos=(position : Int64) : Int64'
+  '  def pos=(position: Int64) -> Int64=>  def unused_pos=(position: Int64) -> Int64'
 
 echo
 echo "== negative proof: a count allocated whole is caught"

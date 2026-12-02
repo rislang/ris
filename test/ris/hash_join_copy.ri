@@ -2,8 +2,8 @@
 # read from leaves no view of that Hash live. The joined text is written
 # into the caller's builder, so it outlives the round that joined it.
 struct Joiner
-  def self.join(h : Hash(String, String), n : String, v : String,
-                texts : String::Builder) : Nil
+  def self.join(h: Hash(String, String), n: String, v: String,
+                texts: String::Builder) -> Nil
     if had = h[n]?
       from = texts.bytesize
       texts << had << ", " << v
@@ -15,7 +15,7 @@ struct Joiner
   end
 end
 
-def exercise(fields : Array(String))
+def exercise(fields: Array(String))
   headers = {} of String => String
   texts = String::Builder.new(64)
   fields.each { |f| Joiner.join(headers, f, f, texts) }

@@ -3,27 +3,27 @@
 # does not hide this read after the refill.
 
 class ViewInner
-  @text : String::Builder
+  @text: String::Builder
 
   def initialize
     @text = String::Builder.new(16)
   end
 
-  def refill(text : String) : Nil
+  def refill(text: String) -> Nil
     @text.clear
     @text << text
   end
 
-  def view : String
+  def view -> String
     @text.finish
   end
 end
 
 class ViewKeeper
-  def initialize(@seen : String)
+  def initialize(@seen: String)
   end
 
-  def seen : String
+  def seen -> String
     @seen
   end
 end

@@ -90,18 +90,18 @@ import std/int
 # early.
 @[OnTape]
 pub struct Bzip2Error
-  getter message : String
+  getter message: String
 
-  def initialize(@message : String)
+  def initialize(@message: String)
   end
 
-  def to_s : String
+  def to_s -> String
     @message
   end
 end
 
 impl Error for Bzip2Error
-  def message : String
+  def message -> String
     @message
   end
 end
@@ -110,7 +110,7 @@ end
 # first, which is not the reflected CRC-32 of zlib and `std/digest`.
 @[OnTape]
 struct Bzip2Crc
-  getter table : Array(UInt32)
+  getter table: Array(UInt32)
 
   def initialize
     @table = Array(UInt32).new(256, 0_u32)
@@ -127,7 +127,7 @@ struct Bzip2Crc
     end
   end
 
-  def self.hex(w : UInt32) : String
+  def self.hex(w: UInt32) -> String
     digits = "0123456789abcdef"
     String.build(8) do |buf|
       i = 0
@@ -148,14 +148,14 @@ class Bzip2Table
   MAX_LEN  =  20
   MAX_SYMS = 258
 
-  getter count : Array::View(Int32)
-  getter first : Array::View(Int32)
-  getter offs : Array::View(Int32)
-  getter perm : Array::View(Int32)
+  getter count: Array::View(Int32)
+  getter first: Array::View(Int32)
+  getter offs: Array::View(Int32)
+  getter perm: Array::View(Int32)
   # (symbol << 5) | length for a code of `FAST` bits or fewer, by the
   # code's bits followed by any bits at all; 0 where the code is longer.
-  getter fast : Array::View(Int32)
-  getter max_len : Int32
+  getter fast: Array::View(Int32)
+  getter max_len: Int32
 
   def initialize
     @count = Array(Int32).new(MAX_LEN + 1, 0).view
@@ -170,7 +170,7 @@ class Bzip2Table
   # would make the code ambiguous; libbzip2 builds such a table without
   # looking, and decodes noise its CRC then refuses. An incomplete code
   # is let through: a pattern no code has is refused when it is read.
-  def build(lengths : Array::View(Int32), base : Int32, alpha : Int32) : Bool
+  def build(lengths: Array::View(Int32), base: Int32, alpha: Int32) -> Bool
     len = 0
     while len <= MAX_LEN
       @count[len] = 0
@@ -269,53 +269,53 @@ class Bzip2Decode
   MAX_SELECTORS = 18002
 
   # The stream more pieces come from; nil when *data* was all of it.
-  @io : IyiIO?
+  @io: IyiIO?
   # The piece in hand.
-  @input : String
+  @input: String
   # Once pieces come from @io, the input is @chunk's bytes, refilled in
   # place and read through input_text, so no field views what is cleared;
   # @carry holds the bytes not yet read across a refill.
-  @streamed : Bool = false
-  @chunk : String::Builder = String::Builder.new(1)
-  @carry : Array(UInt8) = Array(UInt8).new
+  @streamed: Bool = false
+  @chunk: String::Builder = String::Builder.new(1)
+  @carry: Array(UInt8) = Array(UInt8).new
   # The error's sentence, the decoder's own: it fails once.
-  @message : String::Builder = String::Builder.new(128)
-  @in_pos : Int32
-  @in_end : Int32
-  @bits : UInt64
-  @count : Int32
-  @exhausted : Bool
-  @state : Int32
-  @failed : Bool
-  @error : Bzip2Error
-  @crc_table : Array(UInt32)
+  @message: String::Builder = String::Builder.new(128)
+  @in_pos: Int32
+  @in_end: Int32
+  @bits: UInt64
+  @count: Int32
+  @exhausted: Bool
+  @state: Int32
+  @failed: Bool
+  @error: Bzip2Error
+  @crc_table: Array(UInt32)
   # The block size the stream declared, in bytes, and the links the
   # inverse BWT walks, sized for the largest block seen.
-  @limit : Int32
-  @tt : Array(UInt32)
-  @tt_size : Int32
-  @tables : Array(Bzip2Table)
-  @lengths : Array(Int32)
-  @selectors : Array(UInt8)
-  @seq_to_unseq : Array(UInt8)
-  @mtf : Array(UInt8)
-  @cftab : Array(Int32)
+  @limit: Int32
+  @tt: Array(UInt32)
+  @tt_size: Int32
+  @tables: Array(Bzip2Table)
+  @lengths: Array(Int32)
+  @selectors: Array(UInt8)
+  @seq_to_unseq: Array(UInt8)
+  @mtf: Array(UInt8)
+  @cftab: Array(Int32)
   # The block being given out: links left, where the walk is, the run
   # state of the first run-length code, and the CRC so far.
-  @nblock : Int32
-  @used : Int32
-  @t_pos : UInt32
-  @last : UInt8
-  @same : Int32
-  @repeat : Int32
-  @crc : UInt32
-  @block_crc : UInt32
-  @combined : UInt32
-  @blocks : Int32
+  @nblock: Int32
+  @used: Int32
+  @t_pos: UInt32
+  @last: UInt8
+  @same: Int32
+  @repeat: Int32
+  @crc: UInt32
+  @block_crc: UInt32
+  @combined: UInt32
+  @blocks: Int32
 
   # *source* nil is the whole-string form: *data* is all the input there
   # is.
-  def initialize(@io : IyiIO?, data : String)
+  def initialize(@io: IyiIO?, data: String)
     @input = data
     @in_pos = 0
     @in_end = data.bytesize
@@ -361,25 +361,25 @@ class Bzip2Decode
     @blocks = 0
   end
 
-  def failed? : Bool
+  def failed? -> Bool
     @failed
   end
 
-  def error : Bzip2Error
+  def error -> Bzip2Error
     @error
   end
 
-  def done? : Bool
+  def done? -> Bool
     @state == DONE
   end
 
-  def output? : Bool
+  def output? -> Bool
     @state == OUTPUT
   end
 
   # Steps until there is a block to give out, the input has ended, or the
   # stream has failed.
-  def advance : Nil
+  def advance -> Nil
     while !@failed && @state != OUTPUT && @state != DONE
       case @state
       when HEAD  then stream_head
@@ -393,7 +393,7 @@ class Bzip2Decode
   # byte checks its CRC, folds it into the stream's, and moves on to the
   # next block header, so an answer below *room* means the block ended
   # (or failed).
-  def emit(dst : String::Builder, room : Int32) : Int32
+  def emit(dst: String::Builder, room: Int32) -> Int32
     return 0 if @failed || @state != OUTPUT
     table = @crc_table
     tt = @tt
@@ -444,16 +444,16 @@ class Bzip2Decode
     n
   end
 
-  private def end_block : Nil
+  private def end_block -> Nil
     got = ~@crc
     unless got == @block_crc
-      return fail("bzip2: block #{@blocks}'s CRC does not match (computed #{Bzip2Crc.hex(got)}, stream says #{Bzip2Crc.hex(@block_crc)})")
+      return bail("bzip2: block #{@blocks}'s CRC does not match (computed #{Bzip2Crc.hex(got)}, stream says #{Bzip2Crc.hex(@block_crc)})")
     end
     @combined = ((@combined << 1) | (@combined >> 31)) ^ got
     @state = BLOCK
   end
 
-  def leftover : String
+  def leftover -> String
     return "" unless @state == DONE
     held = @count // 8
     rest = @in_end - @in_pos
@@ -471,7 +471,7 @@ class Bzip2Decode
     end
   end
 
-  private def fail(message : String) : Nil
+  private def bail(message: String) -> Nil
     return if @failed
     @failed = true
     @message.append(message)
@@ -481,7 +481,7 @@ class Bzip2Decode
 
   # The next piece from the source, kept after what is left of this one,
   # or false when there is none.
-  private def more : Bool
+  private def more -> Bool
     return false if @exhausted
     io = @io
     unless io
@@ -507,12 +507,12 @@ class Bzip2Decode
   end
 
   # The piece in hand: the caller's *data*, or the chunk read from @io.
-  private def input_text : String
+  private def input_text -> String
     @streamed ? @chunk.finish : @input
   end
 
   # As many bytes of the piece in hand as the accumulator holds.
-  private def load : Nil
+  private def load -> Nil
     while @count <= 56 && @in_pos < @in_end
       @bits = @bits.unsafe_shl(8) | input_text.byte_at(@in_pos).to_u64
       @in_pos = @in_pos + 1
@@ -522,7 +522,7 @@ class Bzip2Decode
 
   # Whether *n* bits (32 at most) are in the accumulator, after loading
   # and asking the source as needed.
-  private def ensure(n : Int32) : Bool
+  private def ensure(n: Int32) -> Bool
     return true if @count >= n
     load
     while @count < n
@@ -532,14 +532,14 @@ class Bzip2Decode
     true
   end
 
-  private def peek(n : Int32) : UInt32
+  private def peek(n: Int32) -> UInt32
     (@bits.unsafe_shr(@count - n) & (1_u64.unsafe_shl(n) - 1_u64)).to_u32
   end
 
   # *n* bits of the block, or -1 (and the error) where the stream ends.
-  private def take(n : Int32) : Int64
+  private def take(n: Int32) -> Int64
     unless ensure(n)
-      fail("bzip2: the stream ends inside a block")
+      bail("bzip2: the stream ends inside a block")
       return -1_i64
     end
     v = peek(n)
@@ -547,16 +547,16 @@ class Bzip2Decode
     v.to_i64
   end
 
-  private def stream_head : Nil
+  private def stream_head -> Nil
     unless ensure(32)
-      return fail(@count == 0 && @in_end == 0 ? "bzip2: the stream is empty" : "bzip2: the stream ends inside its header")
+      return bail(@count == 0 && @in_end == 0 ? "bzip2: the stream is empty" : "bzip2: the stream ends inside its header")
     end
     magic = peek(24)
-    return fail("bzip2: not a bzip2 stream") unless magic == 0x425a68_u32
+    return bail("bzip2: not a bzip2 stream") unless magic == 0x425a68_u32
     @count = @count - 24
     digit = peek(8).to_i32
     @count = @count - 8
-    return fail("bzip2: the block size is byte #{digit}, not a digit 1 to 9") unless digit >= 0x31 && digit <= 0x39
+    return bail("bzip2: the block size is byte #{digit}, not a digit 1 to 9") unless digit >= 0x31 && digit <= 0x39
     @limit = (digit - 0x30) * 100000
     if @tt_size < @limit
       while @tt.size < @limit
@@ -568,7 +568,7 @@ class Bzip2Decode
     @state = BLOCK
   end
 
-  private def block_head : Nil
+  private def block_head -> Nil
     hi = take(24)
     lo = take(24)
     return if @failed
@@ -577,21 +577,21 @@ class Bzip2Decode
       decode_block
     elsif hi == 0x177245_i64 && lo == 0x385090_i64
       unless ensure(32)
-        return fail("bzip2: the stream ends inside its combined CRC")
+        return bail("bzip2: the stream ends inside its combined CRC")
       end
       want = peek(32)
       @count = @count - 32
       unless want == @combined
-        return fail("bzip2: the stream's combined CRC does not match (computed #{Bzip2Crc.hex(@combined)}, stream says #{Bzip2Crc.hex(want)})")
+        return bail("bzip2: the stream's combined CRC does not match (computed #{Bzip2Crc.hex(@combined)}, stream says #{Bzip2Crc.hex(want)})")
       end
       @state = NEXT
     else
-      fail("bzip2: block #{@blocks + 1} starts with neither a block's magic nor the end of the stream")
+      bail("bzip2: block #{@blocks + 1} starts with neither a block's magic nor the end of the stream")
     end
   end
 
   # The end of a stream is padded to a byte; another stream may follow.
-  private def next_stream : Nil
+  private def next_stream -> Nil
     @count = @count - @count % 8
     if ensure(32) && peek(24) == 0x425a68_u32 && (peek(32) & 0xff_u32) >= 0x31_u32 && (peek(32) & 0xff_u32) <= 0x39_u32
       @state = HEAD
@@ -602,13 +602,13 @@ class Bzip2Decode
 
   # One block, from its CRC to its end-of-block symbol, into the links of
   # the inverse BWT (`decompress.c`'s `BZ2_decompress` and its fast path).
-  private def decode_block : Nil
+  private def decode_block -> Nil
     want_crc = take(32)
     randomised = take(1)
     orig_ptr = take(24)
     return if @failed
     @block_crc = want_crc.to_u32
-    return fail("bzip2: block #{@blocks} is randomised, which bzip2 has not written since 0.9.5 and is not supported") if randomised == 1_i64
+    return bail("bzip2: block #{@blocks} is randomised, which bzip2 has not written since 0.9.5 and is not supported") if randomised == 1_i64
 
     # The bytes the block uses: sixteen bits for which ranges of sixteen,
     # then sixteen bits for each range marked.
@@ -631,14 +631,14 @@ class Bzip2Decode
       end
       i = i + 1
     end
-    return fail("bzip2: block #{@blocks} uses no bytes") if in_use == 0
+    return bail("bzip2: block #{@blocks} uses no bytes") if in_use == 0
     alpha = in_use + 2
 
     groups = take(3).to_i32
     nsel = take(15).to_i32
     return if @failed
-    return fail("bzip2: block #{@blocks} has #{groups} Huffman tables, not 2 to 6") if groups < 2 || groups > 6
-    return fail("bzip2: block #{@blocks} has no selectors") if nsel < 1
+    return bail("bzip2: block #{@blocks} has #{groups} Huffman tables, not 2 to 6") if groups < 2 || groups > 6
+    return bail("bzip2: block #{@blocks} has no selectors") if nsel < 1
     # Each selector is its table's place in a move-to-front list, in
     # unary.
     pos = StaticArray(UInt8, 6).new(0_u8)
@@ -655,7 +655,7 @@ class Bzip2Decode
         return if @failed
         break if bit == 0_i64
         j = j + 1
-        return fail("bzip2: a selector of block #{@blocks} is past its #{groups} Huffman tables") if j >= groups
+        return bail("bzip2: a selector of block #{@blocks} is past its #{groups} Huffman tables") if j >= groups
       end
       if i < MAX_SELECTORS
         v = pos[j]
@@ -680,7 +680,7 @@ class Bzip2Decode
       i = 0
       while i < alpha
         while true
-          return fail("bzip2: a code length of block #{@blocks} is not 1 to 20") if curr < 1 || curr > 20
+          return bail("bzip2: a code length of block #{@blocks} is not 1 to 20") if curr < 1 || curr > 20
           bit = take(1)
           return if @failed
           break if bit == 0_i64
@@ -691,7 +691,7 @@ class Bzip2Decode
         @lengths[base + i] = curr
         i = i + 1
       end
-      return fail("bzip2: a Huffman table of block #{@blocks} is over-subscribed") unless @tables[t].build(@lengths, base, alpha)
+      return bail("bzip2: a Huffman table of block #{@blocks} is over-subscribed") unless @tables[t].build(@lengths, base, alpha)
       t = t + 1
     end
 
@@ -721,7 +721,7 @@ class Bzip2Decode
     while true
       if left == 0
         group = group + 1
-        return fail("bzip2: block #{@blocks} has more symbols than its #{nsel} selectors cover") if group >= nsel
+        return bail("bzip2: block #{@blocks} has more symbols than its #{nsel} selectors cover") if group >= nsel
         table = @tables[@selectors[group].to_i32]
         left = 50
       end
@@ -731,12 +731,12 @@ class Bzip2Decode
       if sym == RUNA || sym == RUNB
         run = run + (sym + 1) * weight
         weight = weight << 1
-        return fail("bzip2: a run in block #{@blocks} is longer than any block") if weight >= 2 * 1024 * 1024
+        return bail("bzip2: a run in block #{@blocks} is longer than any block") if weight >= 2 * 1024 * 1024
         next
       end
       if run > 0
         uc = @seq_to_unseq[@mtf[0].to_i32]
-        return fail("bzip2: block #{@blocks} holds more than its #{limit} bytes") if nblock + run > limit
+        return bail("bzip2: block #{@blocks} holds more than its #{limit} bytes") if nblock + run > limit
         unzftab[uc.to_i32] = unzftab[uc.to_i32] + run
         v = uc.to_u32
         while run > 0
@@ -747,7 +747,7 @@ class Bzip2Decode
         weight = 1
       end
       break if sym == eob
-      return fail("bzip2: block #{@blocks} holds more than its #{limit} bytes") if nblock >= limit
+      return bail("bzip2: block #{@blocks} holds more than its #{limit} bytes") if nblock >= limit
       # Move place sym - 1 to the front.
       j = sym - 1
       v = @mtf[j]
@@ -763,7 +763,7 @@ class Bzip2Decode
     end
 
     origin = orig_ptr.to_i32
-    return fail("bzip2: block #{@blocks}'s origin pointer #{origin} is outside its #{nblock} bytes") if origin >= nblock
+    return bail("bzip2: block #{@blocks}'s origin pointer #{origin} is outside its #{nblock} bytes") if origin >= nblock
 
     # The inverse BWT: the row each byte of the last column came from,
     # kept above the byte as the link to follow.
@@ -794,11 +794,11 @@ class Bzip2Decode
   end
 
   # The next symbol in *t*'s code, or -1 (and the error).
-  private def symbol(t : Bzip2Table) : Int32
+  private def symbol(t: Bzip2Table) -> Int32
     if @count < Bzip2Table::MAX_LEN
       load
       if @count < Bzip2Table::MAX_LEN && !ensure(Bzip2Table::MAX_LEN)
-        fail("bzip2: the stream ends inside a block")
+        bail("bzip2: the stream ends inside a block")
         return -1
       end
     end
@@ -817,7 +817,7 @@ class Bzip2Decode
       end
       len = len + 1
     end
-    fail("bzip2: block #{@blocks} has a bit pattern that is no code in its table")
+    bail("bzip2: block #{@blocks} has a bit pattern that is no code in its table")
     -1
   end
 end
@@ -836,14 +836,14 @@ pub class Bzip2Reader
   # The most one `read` answers.
   CHUNK = 65536
 
-  @core : Bzip2Decode
+  @core: Bzip2Decode
 
   # *io* gives the compressed stream after *head*, 64 KiB a read, until
   # it answers "". It is read only when the decoder has no bytes in hand
   # for what it must read next, so it is never asked for anything past a
   # stream's end - except that the input ends only where no stream
   # follows, which takes a look at the next four bytes.
-  def initialize(io : IyiIO?, head : String = "")
+  def initialize(io: IyiIO?, head: String = "")
     made_core = Bzip2Decode.new(io, head)
     @core = made_core
   end
@@ -858,26 +858,26 @@ pub class Bzip2Reader
   # block's bytes are given out before its CRC is known, as the CRC is
   # over them; the read that gives its last byte checks it, and answers
   # the error instead of those bytes. A *max* below 1 is a panic.
-  def read(max : Int32 = 65536) : String | Bzip2Error
+  def read(max: Int32 = 65536) -> String | Bzip2Error
     answer(read_text(max))
   end
 
   # The bytes read into a flat String, which moves down (SPEC 1.5); the
   # answer only wraps it. "" where the stream failed.
-  private def read_text(max : Int32) : String
+  private def read_text(max: Int32) -> String
     raise "Bzip2Reader: read wants at least one byte, not #{max}" if max < 1
     sink = ""
     pump(sink, max > CHUNK ? CHUNK : max)
     sink
   end
 
-  private def answer(text : String) : String | Bzip2Error
+  private def answer(text: String) -> String | Bzip2Error
     return @core.error if @core.failed?
     text
   end
 
   # Up to *want* bytes into *sink*; none past a failure.
-  private def pump(sink : String::Builder, want : Int32) : Nil
+  private def pump(sink: String::Builder, want: Int32) -> Nil
     core = @core
     n = 0
     while n < want
@@ -893,13 +893,13 @@ pub class Bzip2Reader
 
   # Bytes the source gave beyond the last stream, for a caller that frames
   # other data after it; "" before the input has ended.
-  def leftover : String
+  def leftover -> String
     @core.leftover
   end
 
   # Whether every stream has ended, its CRCs checked, and every byte been
   # read: the next `read` answers "".
-  def finished? : Bool
+  def finished? -> Bool
     @core.done? && !@core.failed?
   end
 end
@@ -907,7 +907,7 @@ end
 pub struct Bzip2
   # *data* as one bzip2 stream with blocks of *level* * 100,000 bytes,
   # 1 to 9 (bzip2's -1 to -9); any other level is a panic.
-  def self.compress(data : String, level : Int32 = 9) : String
+  def self.compress(data: String, level: Int32 = 9) -> String
     raise "Bzip2.compress: level must be 1 to 9, not #{level}" if level < 1 || level > 9
     enc = Bzip2Encode.new(level, data.bytesize)
     sink = Bzip2BitSink.new(data.bytesize // 3 + 64)
@@ -930,13 +930,13 @@ pub struct Bzip2
   # Every byte *data*'s streams hold, or the error the first wrong thing in
   # them is. Bytes after the last stream that do not start another are
   # ignored, as bzip2(1) ignores them.
-  def self.decompress(data : String) : String | Bzip2Error
+  def self.decompress(data: String) -> String | Bzip2Error
     answer(tagged(data))
   end
 
   # The bytes after a 0 byte, or the error's sentence after a 1: one
   # flat String, which moves down to the caller (SPEC 1.5).
-  def self.tagged(data : String) : String
+  def self.tagged(data: String) -> String
     core = Bzip2Decode.new(nil, data)
     sink = ""
     sink << 0_u8.unsafe_chr
@@ -945,7 +945,7 @@ pub struct Bzip2
   end
 
   # Every byte *core* decodes into *sink*; false where it fails.
-  def self.drain(core : Bzip2Decode, sink : String::Builder) : Bool
+  def self.drain(core: Bzip2Decode, sink: String::Builder) -> Bool
     while true
       core.advance unless core.output?
       return false if core.failed?
@@ -957,7 +957,7 @@ pub struct Bzip2
   end
 
   # What `tagged` read, as the answer: a view of it.
-  def self.answer(tagged : String) : String | Bzip2Error
+  def self.answer(tagged: String) -> String | Bzip2Error
     text = tagged[1, tagged.bytesize - 1]
     return Bzip2Error.new(text) if tagged.byte_at(0) == 1_u8
     text
@@ -966,13 +966,13 @@ end
 
 # Bits onto the stream, most significant first.
 class Bzip2BitSink
-  @data : Array(UInt8)
-  @size : Int32
-  @cap : Int32
-  @buf : UInt64
-  @cnt : Int32
+  @data: Array(UInt8)
+  @size: Int32
+  @cap: Int32
+  @buf: UInt64
+  @cnt: Int32
 
-  def initialize(cap : Int32)
+  def initialize(cap: Int32)
     @cap = cap < 64 ? 64 : cap
     @data = Array(UInt8).new(@cap)
     @size = 0
@@ -981,7 +981,7 @@ class Bzip2BitSink
   end
 
   # The low *n* bits of *value*, *n* at most 24.
-  def put(value : Int32, n : Int32) : Nil
+  def put(value: Int32, n: Int32) -> Nil
     @buf = @buf.unsafe_shl(n) | value.to_u64
     @cnt = @cnt + n
     while @cnt >= 8
@@ -992,7 +992,7 @@ class Bzip2BitSink
   end
 
   # The last bits padded with zeros to a byte, and the stream.
-  def finish : String
+  def finish -> String
     put(0, 8 - @cnt) if @cnt > 0
     n = @size
     src = @data
@@ -1011,21 +1011,21 @@ class Bzip2Encode
   ITERS     =   4
   MAX_ALPHA = 258
 
-  getter crc : UInt32
-  @level : Int32
+  getter crc: UInt32
+  @level: Int32
   # The most a block takes before a run is added: libbzip2's nblockMAX,
   # which leaves room for the five bytes a run can add past it.
-  @max : Int32
-  @block : Array(UInt8)
-  @nblock : Int32
-  @crc_table : Array(UInt32)
-  @sa : Array(Int32)
-  @rank : Array(Int32)
-  @tmp : Array(Int32)
-  @cnt : Array(Int32)
-  @mtfv : Array(Int32)
+  @max: Int32
+  @block: Array(UInt8)
+  @nblock: Int32
+  @crc_table: Array(UInt32)
+  @sa: Array(Int32)
+  @rank: Array(Int32)
+  @tmp: Array(Int32)
+  @cnt: Array(Int32)
+  @mtfv: Array(Int32)
 
-  def initialize(@level : Int32, size : Int32)
+  def initialize(@level: Int32, size: Int32)
     @max = @level * 100000 - 19
     # A small input needs no full block's buffers.
     room = size + size // 4 + 64
@@ -1045,7 +1045,7 @@ class Bzip2Encode
   # until it is full: a run of four to 255 equal bytes is four of them and
   # a count of the rest. The block's CRC is over the bytes taken; the
   # answer is where the next block starts.
-  def fill(data : String, pos : Int32) : Int32
+  def fill(data: String, pos: Int32) -> Int32
     p = data
     n = data.bytesize
     table = @crc_table
@@ -1091,7 +1091,7 @@ class Bzip2Encode
   # (which the last order already is) and a stable one by the first.
   # Equal rotations - a block that repeats itself - stay tied, which the
   # BWT does not mind: equal rows end in equal bytes.
-  private def sort : Nil
+  private def sort -> Nil
     n = @nblock
     sa = @sa
     rank = @rank
@@ -1182,7 +1182,7 @@ class Bzip2Encode
     @tmp = tmp
   end
 
-  def write_block(sink : Bzip2BitSink) : Nil
+  def write_block(sink: Bzip2BitSink) -> Nil
     n = @nblock
     sort
     sa = @sa
@@ -1481,7 +1481,7 @@ class Bzip2Encode
 
   # A run of *z* zeros as bijective base 2, least significant digit
   # first: RUNA a 1, RUNB a 2.
-  private def put_run(z : Int32, wr : Int32, freq : Array(Int32)) : Int32
+  private def put_run(z: Int32, wr: Int32, freq: Array(Int32)) -> Int32
     mtfv = @mtfv
     z = z - 1
     while true
@@ -1501,7 +1501,7 @@ class Bzip2Encode
   # weights the shallower tree merges first and the code stays flat; and
   # while a length is too long every frequency is halved and the tree
   # built again. Two at a time by a scan - at most 258 leaves.
-  def self.code_lengths(freq : Array(Int32), fbase : Int32, alpha : Int32, lengths : Array(Int32), lbase : Int32) : Nil
+  def self.code_lengths(freq: Array(Int32), fbase: Int32, alpha: Int32, lengths: Array(Int32), lbase: Int32) -> Nil
     weight = Array(Int64).new(2 * MAX_ALPHA, 0_i64)
     parent = Array(Int32).new(2 * MAX_ALPHA, 0)
     alive = Array(Bool).new(2 * MAX_ALPHA, false)

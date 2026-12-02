@@ -1,24 +1,24 @@
 module array_view_argument
 
-def total(values : Array::View(Int32)) : Int32
+def total(values: Array::View(Int32)) -> Int32
   result = 0
   values.each { |value| result += value }
   result
 end
 
-def byte_count(values : Array::View(UInt8)) : Int32
+def byte_count(values: Array::View(UInt8)) -> Int32
   values.size
 end
 
-def generic_first(values : Array::View(T)) : T forall T
+def generic_first(values: Array::View(T)) -> T forall T
   values[0]
 end
 
-def preferred(values : Array(Int32)) : Int32
+def preferred(values: Array(Int32)) -> Int32
   1
 end
 
-def preferred(values : Array::View(Int32)) : Int32
+def preferred(values: Array::View(Int32)) -> Int32
   2
 end
 
@@ -30,7 +30,7 @@ raise "generic view" unless generic_first(values) == 1
 raise "exact overload" unless preferred(values) == 1
 raise "bytes" unless byte_count([1_u8, 2_u8]) == 2
 
-def mixed_size(values : String | Array::View(UInt8)) : Int32
+def mixed_size(values: String | Array::View(UInt8)) -> Int32
   values.is_a?(String) ? values.bytesize : values.size
 end
 
@@ -42,14 +42,14 @@ raise "gathered byte view" unless bytes.values_at([2, 0]).bytes == "ca"
 values.drop_prefix(1)
 raise "consume prefix" unless values == [2, 3]
 
-def generic_size(kind : T.class,
-                 values : String | Array::View(UInt8)) : Int32 forall T
+def generic_size(kind: T.class,
+                 values: String | Array::View(UInt8)) -> Int32 forall T
   mixed_size(values)
 end
 
 raise "generic union view" unless generic_size(Int32, mixed) == 2
 
-def optional_size(values : Array::View(UInt8)?) : Int32
+def optional_size(values: Array::View(UInt8)?) -> Int32
   values ? values.size : 0
 end
 

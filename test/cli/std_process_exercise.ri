@@ -24,22 +24,22 @@ pub struct TaskFailed
 end
 
 impl Error for TaskFailed
-  def message : String
+  def message -> String
     "a sibling failed on purpose"
   end
 end
 
-def fail(message : String) : NoReturn
+def bail(message: String) -> NoReturn
   puts "FAIL: #{message}"
   stdout.flush
   __iyi_exit(1)
 end
 
-def elapsed_ms(started : Int64) : Int64
+def elapsed_ms(started: Int64) -> Int64
   (__iyi_monotonic_ns - started) // 1000000_i64
 end
 
-def base_name(path : String) : String
+def base_name(path: String) -> String
   index = path.bytesize - 1
   while index >= 0
     break if path[index] == 47_u8 || path[index] == 92_u8
@@ -48,7 +48,7 @@ def base_name(path : String) : String
   path[index + 1, path.bytesize - index - 1]
 end
 
-def directory_of(path : String) : String
+def directory_of(path: String) -> String
   name = base_name(path)
   path[0, path.bytesize - name.bytesize - 1]
 end
@@ -57,7 +57,7 @@ end
 # that means to outlive its parent does, says whether Windows let it - a
 # process in a job that does not allow it is refused "Access is denied" -
 # and waits for that one to end.
-def breakaway_start : String
+def breakaway_start -> String
   {% if flag?(:win32) %}
     line = "\"#{Process.executable || ""}\" exit 0"
     wide_line = __iyi_win_env_wide(line.to_unsafe, line.bytesize)
@@ -125,17 +125,17 @@ if mode = args[0]?
     # `argv replaced`: the write lands first, and nothing after the call.
     stdout.write("before the exec\n")
     refused = Process.exec(Process.executable || "", ["argv", "replaced"], chdir: args[1])
-    fail("exec answered: #{refused.message}")
+    bail("exec answered: #{refused.message}")
   when "execexit"
     Process.exec(Process.executable || "", ["exit", "5"])
-    fail("exec into exit 5 answered")
+    bail("exec into exit 5 answered")
   when "execenv"
     Process.exec(Process.executable || "", ["env", "IYI_EXEC_VALUE"], env: {"IYI_EXEC_VALUE" => "carried"})
-    fail("exec with env: answered")
+    bail("exec with env: answered")
   when "execpid"
     stdout.write("#{Process.pid}\n")
     Process.exec(Process.executable || "", ["pid"])
-    fail("exec into pid answered")
+    bail("exec into pid answered")
   when "execmissing"
     refused = Process.exec("no-such-program-iyi-exec")
     stdout.write("#{refused.message}\n")
@@ -153,7 +153,7 @@ if mode = args[0]?
     held = File.open(args[1], "w")
     Process.exec(Process.executable || "", ["fds"])
     held.close
-    fail("exec into fds answered")
+    bail("exec into fds answered")
   when "argv"
     index = 1
     while index < args.size
@@ -217,60 +217,60 @@ if mode = args[0]?
   when "breakaway"
     stdout.write("#{breakaway_start}\n")
   else
-    fail("no child mode #{mode}")
+    bail("no child mode #{mode}")
   end
   stdout.flush
   __iyi_exit(0)
 end
 
 # ── The parent ───────────────────────────────────────────────────────────
-me = Process.executable || fail("Process.executable answered nil")
-fail("Process.executable answered #{me}, which is not there") unless File.exists?(me)
+me = Process.executable || bail("Process.executable answered nil")
+bail("Process.executable answered #{me}, which is not there") unless File.exists?(me)
 
-def ran(answer : ProcessResult | ProcessError | Cancelled, what : String) : ProcessResult
+def ran(answer: ProcessResult | ProcessError | Cancelled, what: String) -> ProcessResult
   case answer
   when ProcessResult
     answer
   when ProcessError
-    fail("#{what}: #{answer.message}")
+    bail("#{what}: #{answer.message}")
   else
-    fail("#{what}: answered Cancelled")
+    bail("#{what}: answered Cancelled")
   end
 end
 
-def started_child(answer : ChildProcess | ProcessError, what : String) : ChildProcess
+def started_child(answer: ChildProcess | ProcessError, what: String) -> ChildProcess
   case answer
   when ChildProcess
     answer
   else
-    fail("#{what}: #{answer.message}")
+    bail("#{what}: #{answer.message}")
   end
 end
 
-def waited(answer : ProcessStatus | Cancelled, what : String) : ProcessStatus
+def waited(answer: ProcessStatus | Cancelled, what: String) -> ProcessStatus
   case answer
   when ProcessStatus
     answer
   else
-    fail("#{what}: wait answered Cancelled")
+    bail("#{what}: wait answered Cancelled")
   end
 end
 
-def text_of(answer : String | Cancelled, what : String) : String
+def text_of(answer: String | Cancelled, what: String) -> String
   case answer
   when String
     answer
   else
-    fail("#{what}: the read answered Cancelled")
+    bail("#{what}: the read answered Cancelled")
   end
 end
 
 # Asks `ended?` for up to five seconds: a child just ended is collected by
 # the next ask, without a wait.
-def noticed_end(child : ChildProcess, what : String) : Nil
+def noticed_end(child: ChildProcess, what: String) -> Nil
   started = __iyi_monotonic_ns
   until child.ended?
-    fail("ended? never said #{what} had ended") if elapsed_ms(started) > 5000_i64
+    bail("ended? never said #{what} had ended") if elapsed_ms(started) > 5000_i64
     sleep(5)
   end
 end
@@ -280,7 +280,7 @@ group do |g|
     # Long enough for the proof whose child sleeps twenty seconds out.
     slept = sleep(45000)
     # The checks' end cancels it, so only a timeout reaches the failure.
-    fail("a check did not finish within 45 seconds") unless slept.is_a?(Cancelled)
+    bail("a check did not finish within 45 seconds") unless slept.is_a?(Cancelled)
     0
   end
 
@@ -292,7 +292,7 @@ group do |g|
   heard = ran(Process.run(me, argv), "argv")
   expected = String.build { |text| sent.each { |arg| text << "[" << arg << "]\n" } }
   unless heard.stdout == expected
-    fail("the child heard\n#{heard.stdout}instead of\n#{expected}")
+    bail("the child heard\n#{heard.stdout}instead of\n#{expected}")
   end
   puts "  #{sent.size} arguments came back as they went, spaces, quotes and backslashes included"
 
@@ -304,67 +304,67 @@ group do |g|
     end
   end
   echoed = ran(Process.run(me, ["cat"], input: input), "cat")
-  fail("cat answered #{echoed.stdout.bytesize} bytes of #{input.bytesize}") unless echoed.stdout == input
-  fail("cat's stderr was #{echoed.stderr.inspect}") unless echoed.stderr == "read #{input.bytesize} bytes\n"
+  bail("cat answered #{echoed.stdout.bytesize} bytes of #{input.bytesize}") unless echoed.stdout == input
+  bail("cat's stderr was #{echoed.stderr.inspect}") unless echoed.stderr == "read #{input.bytesize} bytes\n"
   puts "  #{input.bytesize} bytes through the child and back, and its stderr apart"
 
   puts "== a child's input is empty unless it is given one"
   empty = ran(Process.run(me, ["stdin"]), "stdin")
-  fail("the child's stdin: #{empty.stdout.inspect}") unless empty.stdout == "stdin had 0 bytes\n"
+  bail("the child's stdin: #{empty.stdout.inspect}") unless empty.stdout == "stdin had 0 bytes\n"
   puts "  #{empty.stdout.chomp('\n')}"
 
   puts "== a megabyte on each stream, drained together"
   flood = ran(Process.run(me, ["flood", "1048576"]), "flood")
   unless flood.stdout.bytesize == 1048576 && flood.stderr.bytesize == 1048576
-    fail("flood answered #{flood.stdout.bytesize} and #{flood.stderr.bytesize} bytes")
+    bail("flood answered #{flood.stdout.bytesize} and #{flood.stderr.bytesize} bytes")
   end
   puts "  1048576 bytes of stdout and 1048576 of stderr"
 
   puts "== an exit code, and a panic"
   three = ran(Process.run(me, ["exit", "3"]), "exit 3")
-  fail("exit 3 answered #{three.exit_code}, success #{three.success?}") unless three.exit_code == 3 && !three.success?
-  fail("exit 3 said #{three.stdout.inspect}") unless three.stdout == "exiting\n"
+  bail("exit 3 answered #{three.exit_code}, success #{three.success?}") unless three.exit_code == 3 && !three.success?
+  bail("exit 3 said #{three.stdout.inspect}") unless three.stdout == "exiting\n"
   panicked = ran(Process.run(me, ["panic"]), "panic")
-  fail("a panicking child answered #{panicked.exit_code}") unless panicked.exit_code == 1
-  fail("the panic's sentence: #{panicked.stderr.inspect}") unless panicked.stderr.includes?("the child panicked on purpose")
+  bail("a panicking child answered #{panicked.exit_code}") unless panicked.exit_code == 1
+  bail("the panic's sentence: #{panicked.stderr.inspect}") unless panicked.stderr.includes?("the child panicked on purpose")
   puts "  exit 3 is 3, and a panic is 1 with its sentence on stderr"
 
   puts "== what cannot be started is an error"
   missing = Process.run("no-such-program-iyi-process", ["x"])
   case missing
   when ProcessError
-    fail("not_found? is false for #{missing.code}") unless missing.not_found?
+    bail("not_found? is false for #{missing.code}") unless missing.not_found?
     puts "  #{missing.message}"
   else
-    fail("a missing program was not refused")
+    bail("a missing program was not refused")
   end
   nowhere = Process.run(me, ["has", "x"], chdir: "no-such-directory-iyi-process")
   case nowhere
   when ProcessError
-    fail("the directory is not named: #{nowhere.message}") unless nowhere.directory == "no-such-directory-iyi-process"
-    fail("a missing directory's message: #{nowhere.message}") unless nowhere.message.ends_with?(" in no-such-directory-iyi-process: no such directory")
+    bail("the directory is not named: #{nowhere.message}") unless nowhere.directory == "no-such-directory-iyi-process"
+    bail("a missing directory's message: #{nowhere.message}") unless nowhere.message.ends_with?(" in no-such-directory-iyi-process: no such directory")
     puts "  a missing directory: #{nowhere.reason}"
   else
-    fail("a missing directory was not refused")
+    bail("a missing directory was not refused")
   end
 
   puts "== chdir is where the child runs"
   here = ran(Process.run(me, ["has", base_name(me)], chdir: directory_of(me)), "has")
-  fail("in its own directory the child found #{here.stdout.inspect}") unless here.stdout == "found\n"
+  bail("in its own directory the child found #{here.stdout.inspect}") unless here.stdout == "found\n"
   puts "  the child found its own file in the directory it was given"
 
   puts "== the environment is this program's"
   ENV["IYI_PROCESS_PROBE"] = "değer-日本"
   told = ran(Process.run(me, ["env", "IYI_PROCESS_PROBE"]), "env")
-  fail("the child read #{told.stdout.inspect}") unless told.stdout == "değer-日本\n"
+  bail("the child read #{told.stdout.inspect}") unless told.stdout == "değer-日本\n"
   puts "  a variable set here arrives there: #{told.stdout.chomp('\n')}"
 
   puts "== the child's environment can be given"
   given = ran(Process.run(me, ["env", "IYI_PROCESS_GIVEN", "IYI_PROCESS_PROBE"],
     env: {"IYI_PROCESS_GIVEN" => "given-değer", "IYI_PROCESS_PROBE" => nil}), "env:")
-  fail("with env: the child read #{given.stdout.inspect}") unless given.stdout == "given-değer\n<unset>\n"
-  fail("env: changed this program's own IYI_PROCESS_GIVEN") unless Program.env("IYI_PROCESS_GIVEN").nil?
-  fail("env: removed this program's own IYI_PROCESS_PROBE") unless Program.env("IYI_PROCESS_PROBE") == "değer-日本"
+  bail("with env: the child read #{given.stdout.inspect}") unless given.stdout == "given-değer\n<unset>\n"
+  bail("env: changed this program's own IYI_PROCESS_GIVEN") unless Program.env("IYI_PROCESS_GIVEN").nil?
+  bail("env: removed this program's own IYI_PROCESS_PROBE") unless Program.env("IYI_PROCESS_PROBE") == "değer-日本"
   puts "  one variable given and one removed, for the child alone"
   {% if !flag?(:win32) %}
     # A name the environment holds twice - `execve` hands a program
@@ -389,7 +389,7 @@ group do |g|
     doubled[entries + 2] = Pointer(UInt8).new(0_u64)
     __iyi_set_environ(doubled)
     gone = ran(Process.run(me, ["env", "IYI_PROCESS_TWICE"], env: {"IYI_PROCESS_TWICE" => nil}), "env: twice")
-    fail("a name held twice and removed: the child read #{gone.stdout.inspect}") unless gone.stdout == "<unset>\n"
+    bail("a name held twice and removed: the child read #{gone.stdout.inspect}") unless gone.stdout == "<unset>\n"
     ENV.delete("IYI_PROCESS_TWICE")
     puts "  a name held twice is removed whole for the child"
   {% end %}
@@ -398,36 +398,36 @@ group do |g|
   # the parent's directory. Unless `env:` says what `PWD` is.
   ENV["PWD"] = Program.cwd || "/somewhere"
   moved = ran(Process.run(me, ["env", "PWD"], chdir: directory_of(me)), "env")
-  fail("a child started elsewhere read PWD #{moved.stdout.inspect}") unless moved.stdout == "<unset>\n"
+  bail("a child started elsewhere read PWD #{moved.stdout.inspect}") unless moved.stdout == "<unset>\n"
   told_pwd = ran(Process.run(me, ["env", "PWD"], chdir: directory_of(me), env: {"PWD" => "/given"}), "env")
-  fail("a PWD given to it read #{told_pwd.stdout.inspect}") unless told_pwd.stdout == "/given\n"
+  bail("a PWD given to it read #{told_pwd.stdout.inspect}") unless told_pwd.stdout == "/given\n"
   stayed = ran(Process.run(me, ["env", "PWD"]), "env")
-  fail("a child started here read PWD #{stayed.stdout.inspect}") unless stayed.stdout == "#{Program.env("PWD")}\n"
+  bail("a child started here read PWD #{stayed.stdout.inspect}") unless stayed.stdout == "#{Program.env("PWD")}\n"
   puts "  and does not read a PWD naming this program's directory"
   {% if flag?(:win32) %}
     # One variable, as Windows has it: a name given in another case
     # replaces it rather than standing beside it.
     cased = ran(Process.run(me, ["env", "IYI_PROCESS_PROBE"], env: {"iyi_process_probe" => "lower"}), "env: cased")
-    fail("a name in another case: the child read #{cased.stdout.inspect}") unless cased.stdout == "lower\n"
+    bail("a name in another case: the child read #{cased.stdout.inspect}") unless cased.stdout == "lower\n"
     puts "  a name in another case is the same variable"
     # Sorted by name, as Windows keeps its own block. The whole
     # `NAME=VALUE` text was sorted, and the `=` with it: the child read
     # IYI_ORDER(X) IYI_ORDER1 IYI_ORDER iyi_order_.
     ordered = ran(Process.run(me, ["envorder", "IYI_ORDER"],
       env: {"IYI_ORDER1" => "b", "iyi_order_" => "d", "IYI_ORDER" => "a", "IYI_ORDER(X)" => "c"}), "env: order")
-    fail("the child's block held #{ordered.stdout.inspect}") unless ordered.stdout == "IYI_ORDER IYI_ORDER(X) IYI_ORDER1 iyi_order_\n"
+    bail("the child's block held #{ordered.stdout.inspect}") unless ordered.stdout == "IYI_ORDER IYI_ORDER(X) IYI_ORDER1 iyi_order_\n"
     puts "  the block is sorted by name: #{ordered.stdout.chomp('\n')}"
   {% end %}
 
   puts "== a child that stops reading"
   deaf = ran(Process.run(me, ["deaf"], input: "x" * 4194304), "deaf")
-  fail("the deaf child said #{deaf.stdout.inspect}") unless deaf.stdout == "not reading\n" && deaf.success?
+  bail("the deaf child said #{deaf.stdout.inspect}") unless deaf.stdout == "not reading\n" && deaf.success?
   puts "  four megabytes offered, none read, and this program carries on"
 
   puts "== the child's streams can be this program's own"
   stdout.flush
   shared = ran(Process.run(me, ["argv", "written straight to the terminal"], capture: false), "capture: false")
-  fail("capture: false still captured #{shared.stdout.inspect}") unless shared.stdout.empty? && shared.success?
+  bail("capture: false still captured #{shared.stdout.inspect}") unless shared.stdout.empty? && shared.success?
   puts "  and nothing captured"
 
   puts "== the wait parks"
@@ -444,7 +444,7 @@ group do |g|
       stdout.flush
       slept = ran(Process.run(me, ["sleep", "800"], capture: false), "sleep")
       seen = ticks.get
-      fail("the sleeping child answered #{slept.exit_code}") unless slept.success?
+      bail("the sleeping child answered #{slept.exit_code}") unless slept.success?
       seen
     end
     h.spawn do
@@ -457,7 +457,7 @@ group do |g|
     seen = sleeper.value
     seen.is_a?(Int32) ? seen : -1
   end
-  fail("a sibling ticked #{ticks_at_end} times of 10 while the child ran") unless ticks_at_end >= 1
+  bail("a sibling ticked #{ticks_at_end} times of 10 while the child ran") unless ticks_at_end >= 1
   puts "  a sibling ticked while the child slept"
 
   puts "== a cancelled run ends its child"
@@ -475,8 +475,8 @@ group do |g|
     outcome = runner.value.is_a?(Cancelled) ? "cancelled" : "not cancelled"
   end
   waited = elapsed_ms(started)
-  fail("the run answered #{outcome}") unless outcome == "cancelled"
-  fail("the cancelled run took #{waited} ms: its child was not ended") unless waited < 10000
+  bail("the run answered #{outcome}") unless outcome == "cancelled"
+  bail("the cancelled run took #{waited} ms: its child was not ended") unless waited < 10000
   puts "  answered Cancelled, with its child ended"
   {% if flag?(:win32) %}
     # And what the child started: only the child was ended, and its own
@@ -491,7 +491,7 @@ group do |g|
       end
     end
     sleep(2500)
-    fail("a cancelled run's grandchild went on: #{File.read(marker)}") if File.exists?(marker)
+    bail("a cancelled run's grandchild went on: #{File.read(marker)}") if File.exists?(marker)
     puts "  and what the child had started"
     # A program the child starts may leave the child's job, as it may
     # under a shell: the job allowed no breakaway, and the child's start
@@ -499,7 +499,7 @@ group do |g|
     # 5). Measured, that start leaves this job alone, so it is allowed
     # under `iyi run` too, whose own job forbids this program the same.
     away = ran(Process.run(me, ["breakaway"]), "breakaway")
-    fail("the child's breakaway start was #{away.stdout.chomp('\n')}") unless away.stdout == "started\n"
+    bail("the child's breakaway start was #{away.stdout.chomp('\n')}") unless away.stdout == "started\n"
     puts "  and a program it starts may break away from the job"
   {% end %}
 
@@ -515,7 +515,7 @@ group do |g|
       batch_reason = refused.reason
       puts "  #{refused.reason}"
     else
-      fail("a batch file was not refused")
+      bail("a batch file was not refused")
     end
     # And by its bare name on PATH, as npm's and code's `.cmd` shims are
     # found: it was "no such program", about a program that is there.
@@ -527,10 +527,10 @@ group do |g|
     File.delete(batch)
     case shimmed
     when ProcessError
-      fail("a .cmd found by its name was #{shimmed.reason}") unless shimmed.reason == batch_reason
+      bail("a .cmd found by its name was #{shimmed.reason}") unless shimmed.reason == batch_reason
       puts "  and found by its bare name on PATH, the same"
     else
-      fail("a .cmd found by its name was run")
+      bail("a .cmd found by its name was run")
     end
 
     puts "== a variable's name is one name in any case, in any script"
@@ -540,8 +540,8 @@ group do |g|
     folded = ran(Process.run(me, ["env", "IYI_ÇAY"], env: {"IYI_çay" => "new"}), "env")
     removed = ran(Process.run(me, ["env", "IYI_ÇAY"], env: {"IYI_çay" => nil}), "env")
     ENV.delete("IYI_ÇAY")
-    fail("a name in another case, replaced: #{folded.stdout.inspect}") unless folded.stdout == "new\n"
-    fail("a name in another case, removed: #{removed.stdout.inspect}") unless removed.stdout == "<unset>\n"
+    bail("a name in another case, replaced: #{folded.stdout.inspect}") unless folded.stdout == "new\n"
+    bail("a name in another case, removed: #{removed.stdout.inspect}") unless removed.stdout == "<unset>\n"
     puts "  IYI_çay replaced and removed IYI_ÇAY"
 
     puts "== text a Windows command line cannot carry is refused"
@@ -559,8 +559,8 @@ group do |g|
       end
       0
     end
-    fail("an argument that is not UTF-8: #{said[0]}") unless said[0].includes?("not valid UTF-8")
-    fail("an environment value that is not UTF-8: #{said[1]}") unless said[1].includes?("not valid UTF-8")
+    bail("an argument that is not UTF-8: #{said[0]}") unless said[0].includes?("not valid UTF-8")
+    bail("an environment value that is not UTF-8: #{said[1]}") unless said[1].includes?("not valid UTF-8")
     puts "  #{said[0]}"
 
     puts "== a quoted PATH entry with a non-ASCII name is searched"
@@ -575,12 +575,12 @@ group do |g|
     ENV["PATH"] = kept_path
     case found
     when ProcessResult
-      fail("the program found on a quoted entry said #{found.stdout.inspect}") unless found.stdout == "değer-日本\n"
+      bail("the program found on a quoted entry said #{found.stdout.inspect}") unless found.stdout == "değer-日本\n"
       puts "  found and ran from #{quoted}"
     when ProcessError
-      fail("a quoted PATH entry was not searched: #{found.message}")
+      bail("a quoted PATH entry was not searched: #{found.message}")
     else
-      fail("the quoted PATH run answered Cancelled")
+      bail("the quoted PATH run answered Cancelled")
     end
 
     puts "== a working directory Windows will not take is named for what it is"
@@ -594,20 +594,20 @@ group do |g|
     deep = Process.run(me, ["has", "x"], chdir: long)
     case deep
     when ProcessResult
-      fail("in a long working directory the child said #{deep.stdout.inspect}") unless deep.stdout == "missing\n"
+      bail("in a long working directory the child said #{deep.stdout.inspect}") unless deep.stdout == "missing\n"
       puts "  this machine runs a program in a 270-character directory"
     when ProcessError
-      fail("a long working directory was told as #{deep.reason.inspect}") if deep.not_found?
-      fail("a long working directory's refusal: #{deep.reason}") unless deep.reason.includes?("refused it as a working directory")
+      bail("a long working directory was told as #{deep.reason.inspect}") if deep.not_found?
+      bail("a long working directory's refusal: #{deep.reason}") unless deep.reason.includes?("refused it as a working directory")
       puts "  refused, and said so: #{deep.reason}"
     else
-      fail("a long working directory answered Cancelled")
+      bail("a long working directory answered Cancelled")
     end
     Dir.delete(long)
   {% else %}
     puts "== a child ended by a signal"
     killed = ran(Process.run("/bin/sh", ["-c", "kill -9 $$"]), "sh")
-    fail("signal #{killed.signal}, exit #{killed.exit_code}") unless killed.signal == 9 && killed.exit_code == 137 && !killed.success?
+    bail("signal #{killed.signal}, exit #{killed.exit_code}") unless killed.signal == 9 && killed.exit_code == 137 && !killed.success?
     puts "  signal 9, exit code 137"
     {% if flag?(:linux) %}
       puts "== the child holds its three streams and nothing else of this program's"
@@ -617,13 +617,13 @@ group do |g|
       holds = ran(Process.run(me, ["fds"]), "fds")
       descriptor_file.close
       File.delete(held_path)
-      fail("the child held #{holds.stdout.chomp('\n')} of this program's descriptors") unless holds.stdout == "0\n"
+      bail("the child held #{holds.stdout.chomp('\n')} of this program's descriptors") unless holds.stdout == "0\n"
       puts "  none of this program's descriptors, an open file and the poller's included"
 
       puts "== a program out of descriptors is told so"
       starved = ran(Process.run("/bin/sh", ["-c", "ulimit -n 4 && exec \"$0\" emfile", me]), "emfile")
       unless starved.stdout == "24\n"
-        fail("a run out of descriptors was not refused with EMFILE (24): #{starved.stdout.inspect}, #{starved.stderr.inspect}")
+        bail("a run out of descriptors was not refused with EMFILE (24): #{starved.stdout.inspect}, #{starved.stderr.inspect}")
       end
       puts "  refused with EMFILE, not permission denied"
 
@@ -653,37 +653,37 @@ group do |g|
         h.cancel_children
         heard_term = waiter.value == 1
       end
-      fail("this program's Signal.wait heard a TERM sent to a child, after #{spawned} children") if heard_term
+      bail("this program's Signal.wait heard a TERM sent to a child, after #{spawned} children") if heard_term
       puts "  #{spawned} children started under a stream of TERMs, and none reached this program"
     {% end %}
   {% end %}
 
   puts "== a spawned child, talked to line by line while it runs"
   talker = started_child(Process.spawn(me, ["lines"], input: Redirect::Pipe, output: Redirect::Pipe), "lines")
-  fail("a spawned child's pid is #{talker.pid}") unless talker.pid > 0_i64 && talker.pid != Process.pid
+  bail("a spawned child's pid is #{talker.pid}") unless talker.pid > 0_i64 && talker.pid != Process.pid
   ["first", "second, with spaces", "ünïcode-日本"].each do |text|
     written = talker.stdin.write("#{text}\n")
-    fail("writing #{text} to a running child was refused") unless written.nil?
+    bail("writing #{text} to a running child was refused") unless written.nil?
     heard_line = talker.stdout.read_line
-    fail("the child answered #{heard_line.inspect} to #{text}") unless heard_line == "got: #{text}"
+    bail("the child answered #{heard_line.inspect} to #{text}") unless heard_line == "got: #{text}"
   end
   # Asked once it has answered, while it waits for more.
-  fail("a child that waits for its input has ended") if talker.ended?
-  fail("a child that waits for its input has a status") unless talker.status.nil?
+  bail("a child that waits for its input has ended") if talker.ended?
+  bail("a child that waits for its input has a status") unless talker.status.nil?
   talker.stdin.close
   rest = text_of(talker.stdout.read_all, "lines")
-  fail("after its input closed the child said #{rest.inspect}") unless rest == "input ended\n"
+  bail("after its input closed the child said #{rest.inspect}") unless rest == "input ended\n"
   talked = waited(talker.wait, "lines")
-  fail("the talker ended #{talked.exit_code}") unless talked.success?
-  fail("an ended child says it runs") unless talker.ended? && talker.status
-  fail("its stdout read past its end") unless talker.stdout.read_line.nil?
+  bail("the talker ended #{talked.exit_code}") unless talked.success?
+  bail("an ended child says it runs") unless talker.ended? && talker.status
+  bail("its stdout read past its end") unless talker.stdout.read_line.nil?
   puts "  three lines answered one at a time while the child ran, then its input closed and it ended 0"
 
   puts "== a spawned child's pid is its own"
   teller = started_child(Process.spawn(me, ["pid"], output: Redirect::Pipe), "pid")
   told = text_of(teller.stdout.read_all, "pid")
   waited(teller.wait, "pid")
-  fail("the child said its pid is #{told.inspect}, and the handle says #{teller.pid}") unless told == "#{teller.pid}\n"
+  bail("the child said its pid is #{told.inspect}, and the handle says #{teller.pid}") unless told == "#{teller.pid}\n"
   puts "  the child's Process.pid is the handle's pid"
 
   puts "== a spawned child's input is closed by a wait"
@@ -691,10 +691,10 @@ group do |g|
   # would wait for a child that waits for this program.
   catter = started_child(Process.spawn(me, ["cat"], input: Redirect::Pipe, output: Redirect::Null, error: Redirect::Null), "cat")
   catter.stdin.write("for the cat\n")
-  fail("a cat whose input the wait closed did not end 0") unless waited(catter.wait, "cat").success?
+  bail("a cat whose input the wait closed did not end 0") unless waited(catter.wait, "cat").success?
   closed_after = catter.stdin.write("more")
-  fail("a write after the wait was not refused") unless closed_after.is_a?(ChildInputClosed)
-  fail("the refusal said #{closed_after.message}") unless closed_after.message == "process #{catter.pid} closed its input"
+  bail("a write after the wait was not refused") unless closed_after.is_a?(ChildInputClosed)
+  bail("the refusal said #{closed_after.message}") unless closed_after.message == "process #{catter.pid} closed its input"
   puts "  the wait closed the child's input and the child ended; a write after it was refused, ChildInputClosed"
 
   puts "== both streams of a spawned child, read at once"
@@ -706,59 +706,59 @@ group do |g|
     out_bytes = both[0].bytesize
     err_bytes = both[1].bytesize
   end
-  fail("the flood ended badly") unless waited(flooder.wait, "flood").success?
-  fail("read #{out_bytes} of stdout and #{err_bytes} of stderr") unless out_bytes == 1048576 && err_bytes == 1048576
+  bail("the flood ended badly") unless waited(flooder.wait, "flood").success?
+  bail("read #{out_bytes} of stdout and #{err_bytes} of stderr") unless out_bytes == 1048576 && err_bytes == 1048576
   puts "  #{out_bytes} bytes of stdout and #{err_bytes} of stderr, read at once while the child wrote both"
 
   puts "== the null device, both ways"
   nulled = started_child(Process.spawn(me, ["stdin"], input: Redirect::Null, output: Redirect::Pipe), "stdin")
   nothing_read = text_of(nulled.stdout.read_all, "stdin")
   waited(nulled.wait, "stdin")
-  fail("a child given the null device as input read #{nothing_read.inspect}") unless nothing_read == "stdin had 0 bytes\n"
+  bail("a child given the null device as input read #{nothing_read.inspect}") unless nothing_read == "stdin had 0 bytes\n"
   quiet = started_child(Process.spawn(me, ["flood", "262144"], output: Redirect::Null, error: Redirect::Null), "flood")
-  fail("a child writing to the null device did not end 0") unless waited(quiet.wait, "flood").success?
+  bail("a child writing to the null device did not end 0") unless waited(quiet.wait, "flood").success?
   puts "  read nothing from it, and wrote 256 KiB of each stream into it"
 
   puts "== an inherited stream is this program's own"
   relayed = ran(Process.run(me, ["spawninherit"]), "spawninherit")
-  fail("the shared stream read #{relayed.stdout.inspect}") unless relayed.stdout == "before\n[inherited]\nafter\n"
+  bail("the shared stream read #{relayed.stdout.inspect}") unless relayed.stdout == "before\n[inherited]\nafter\n"
   puts "  a grandchild wrote into its parent's own stdout, in order"
 
   puts "== a write to a child that closed its input"
   deaf = started_child(Process.spawn(me, ["deaf"], input: Redirect::Pipe, output: Redirect::Pipe), "deaf")
-  fail("the deaf child did not say it was not reading") unless deaf.stdout.read_line == "not reading"
+  bail("the deaf child did not say it was not reading") unless deaf.stdout.read_line == "not reading"
   noticed_end(deaf, "the deaf child")
   refused_write = deaf.stdin.write("x" * 1048576)
-  fail("a write to a child that had ended was not refused") unless refused_write.is_a?(ChildInputClosed)
+  bail("a write to a child that had ended was not refused") unless refused_write.is_a?(ChildInputClosed)
   waited(deaf.wait, "deaf")
   puts "  refused, ChildInputClosed: the child had ended, and this program carried on"
 
   puts "== a spawned child ended from here"
   sleeper = started_child(Process.spawn(me, ["sleep", "30000"], output: Redirect::Null), "sleep")
-  fail("a sleeping child has ended") if sleeper.ended?
+  bail("a sleeping child has ended") if sleeper.ended?
   sleeper.kill
   noticed_end(sleeper, "the killed child")
   killed_end = waited(sleeper.wait, "sleep")
   sleeper.kill
   {% if flag?(:win32) %}
-    fail("killed: exit #{killed_end.exit_code}") unless killed_end.exit_code == 1 && killed_end.signal == 0
+    bail("killed: exit #{killed_end.exit_code}") unless killed_end.exit_code == 1 && killed_end.signal == 0
     puts "  killed: exit code 1, ended? said so without a wait, and a second kill did nothing"
   {% else %}
-    fail("killed: signal #{killed_end.signal}, exit #{killed_end.exit_code}") unless killed_end.signal == 9 && killed_end.exit_code == 137
+    bail("killed: signal #{killed_end.signal}, exit #{killed_end.exit_code}") unless killed_end.signal == 9 && killed_end.exit_code == 137
     puts "  killed: signal 9, exit code 137, ended? said so without a wait, and a second kill did nothing"
 
     asleep = started_child(Process.spawn(me, ["sleep", "30000"], output: Redirect::Null), "sleep")
     asleep.terminate
     terminated = waited(asleep.wait, "sleep")
-    fail("terminated: signal #{terminated.signal}, exit #{terminated.exit_code}") unless terminated.signal == 15 && terminated.exit_code == 143
+    bail("terminated: signal #{terminated.signal}, exit #{terminated.exit_code}") unless terminated.signal == 15 && terminated.exit_code == 143
     puts "  terminated: signal 15, exit code 143"
 
     trapper = started_child(Process.spawn(me, ["trap"], output: Redirect::Pipe), "trap")
-    fail("the trapping child did not say it was ready") unless trapper.stdout.read_line == "ready"
+    bail("the trapping child did not say it was ready") unless trapper.stdout.read_line == "ready"
     trapper.signal(15)
-    fail("the trapping child did not hear its TERM") unless trapper.stdout.read_line == "asked to stop"
+    bail("the trapping child did not hear its TERM") unless trapper.stdout.read_line == "asked to stop"
     trapped = waited(trapper.wait, "trap")
-    fail("the trapping child ended #{trapped.exit_code}, signal #{trapped.signal}") unless trapped.exit_code == 3 && trapped.signal == 0
+    bail("the trapping child ended #{trapped.exit_code}, signal #{trapped.signal}") unless trapped.exit_code == 3 && trapped.signal == 0
     puts "  a TERM a child waits for is its to answer: it said so and ended 3"
   {% end %}
 
@@ -776,40 +776,40 @@ group do |g|
     reader.cancel
     reader.value
   end
-  fail("the cancelled read's task answered #{stuck_read}") unless stuck_read.is_a?(Tuple)
-  fail("the cancelled read did not answer Cancelled") unless stuck_read[0]
-  fail("the cancelled read's child was left running") unless stuck_read[1]
+  bail("the cancelled read's task answered #{stuck_read}") unless stuck_read.is_a?(Tuple)
+  bail("the cancelled read did not answer Cancelled") unless stuck_read[0]
+  bail("the cancelled read's child was left running") unless stuck_read[1]
   # Ended by the cancellation, not by its own end thirty seconds on: a kill
   # is signal 9, and on Windows the exit code 1 the job is ended with.
   {% if flag?(:win32) %}
-    fail("the cancelled read's child ended with exit code #{stuck_read[3]}, not the kill's 1") unless stuck_read[3] == 1
+    bail("the cancelled read's child ended with exit code #{stuck_read[3]}, not the kill's 1") unless stuck_read[3] == 1
   {% else %}
-    fail("the cancelled read's child ended with signal #{stuck_read[2]}") unless stuck_read[2] == 9
+    bail("the cancelled read's child ended with signal #{stuck_read[2]}") unless stuck_read[2] == 9
   {% end %}
   puts "  the read answered Cancelled, with the child it read from ended and collected"
 
   puts "== a program replaced by another"
   replaced = ran(Process.run(me, ["exec", directory_of(me)]), "exec")
-  fail("the exec printed #{replaced.stdout.inspect}") unless replaced.stdout == "before the exec\n[replaced]\n" && replaced.success?
+  bail("the exec printed #{replaced.stdout.inspect}") unless replaced.stdout == "before the exec\n[replaced]\n" && replaced.success?
   passed_on = ran(Process.run(me, ["execexit"]), "execexit")
-  fail("a program exec'd into exit 5 ended #{passed_on.exit_code}") unless passed_on.exit_code == 5 && passed_on.stdout == "exiting\n"
+  bail("a program exec'd into exit 5 ended #{passed_on.exit_code}") unless passed_on.exit_code == 5 && passed_on.stdout == "exiting\n"
   carried = ran(Process.run(me, ["execenv"]), "execenv")
-  fail("exec's env: arrived as #{carried.stdout.inspect}") unless carried.stdout == "carried\n"
+  bail("exec's env: arrived as #{carried.stdout.inspect}") unless carried.stdout == "carried\n"
   stayed = ran(Process.run(me, ["execmissing"]), "execmissing")
   unless stayed.stdout == "cannot run no-such-program-iyi-exec: no such program\nstill here\n"
-    fail("an exec that could not start a program answered #{stayed.stdout.inspect}")
+    bail("an exec that could not start a program answered #{stayed.stdout.inspect}")
   end
   {% unless flag?(:win32) %}
     kept = ran(Process.run(me, ["execpid"]), "execpid")
     pids = kept.stdout.split('\n')
-    fail("the pid before and after the exec: #{kept.stdout.inspect}") unless pids.size >= 2 && pids[0] == pids[1] && !pids[0].empty?
+    bail("the pid before and after the exec: #{kept.stdout.inspect}") unless pids.size >= 2 && pids[0] == pids[1] && !pids[0].empty?
     puts "  the program it became kept its pid"
   {% end %}
   {% if flag?(:linux) %}
     exec_held_path = "#{directory_of(me)}/iyi-process-exec-held.txt"
     exec_held = ran(Process.run(me, ["execfds", exec_held_path]), "execfds")
     File.delete(exec_held_path) if File.exists?(exec_held_path)
-    fail("after an exec the program held #{exec_held.stdout.chomp('\n')} of the old one's descriptors") unless exec_held.stdout == "0\n"
+    bail("after an exec the program held #{exec_held.stdout.chomp('\n')} of the old one's descriptors") unless exec_held.stdout == "0\n"
     puts "  and held none of the old program's descriptors, an open file and the poller's included"
   {% end %}
   {% unless flag?(:win32) %}
@@ -819,7 +819,7 @@ group do |g|
     unrunnable = ran(Process.run(me, ["execnoexec", garbage]), "execnoexec")
     File.delete(garbage)
     unless unrunnable.stdout == "not a format this system can run\nin the same directory\n"
-      fail("an exec the system could not run answered #{unrunnable.stdout.inspect}")
+      bail("an exec the system could not run answered #{unrunnable.stdout.inspect}")
     end
     puts "  an exec the system could not run, asked for in another directory, left this program where it was"
   {% end %}

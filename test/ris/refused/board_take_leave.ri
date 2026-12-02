@@ -5,13 +5,13 @@ module test/ris/refused/board_take_leave
 
 @[OnTape]
 struct Msg
-  getter hosts : Array(String)
+  getter hosts: Array(String)
 
-  def initialize(@hosts : Array(String))
+  def initialize(@hosts: Array(String))
   end
 end
 
-def settings : Msg
+def settings -> Msg
   got = RisBoard.take(Msg)
   raise "cancelled" unless got.is_a?(Msg)
   got

@@ -982,7 +982,7 @@ pub struct Math
   ]
 
   # 64 x 64 -> 128 bit product as {hi, lo}.
-  private def self.trig_mul64(x : UInt64, y : UInt64) : {UInt64, UInt64}
+  private def self.trig_mul64(x: UInt64, y: UInt64) -> {UInt64, UInt64}
     xl = x & 0xffffffff_u64
     xh = x.unsafe_shr(32_u64)
     yl = y & 0xffffffff_u64
@@ -996,34 +996,34 @@ pub struct Math
   end
 
   # a + b and a - b modulo 2^128.
-  private def self.trig_add128(ah : UInt64, al : UInt64, bh : UInt64, bl : UInt64) : {UInt64, UInt64}
+  private def self.trig_add128(ah: UInt64, al: UInt64, bh: UInt64, bl: UInt64) -> {UInt64, UInt64}
     lo = al &+ bl
     {ah &+ bh &+ (lo < al ? 1_u64 : 0_u64), lo}
   end
 
-  private def self.trig_sub128(ah : UInt64, al : UInt64, bh : UInt64, bl : UInt64) : {UInt64, UInt64}
+  private def self.trig_sub128(ah: UInt64, al: UInt64, bh: UInt64, bl: UInt64) -> {UInt64, UInt64}
     {ah &- bh &- (al < bl ? 1_u64 : 0_u64), al &- bl}
   end
 
-  private def self.trig_lt128(ah : UInt64, al : UInt64, bh : UInt64, bl : UInt64) : Bool
+  private def self.trig_lt128(ah: UInt64, al: UInt64, bh: UInt64, bl: UInt64) -> Bool
     ah < bh || (ah == bh && al < bl)
   end
 
   # Shifts of a u128 by 0 <= n < 128.
-  private def self.trig_shl128(h : UInt64, l : UInt64, n : UInt64) : {UInt64, UInt64}
+  private def self.trig_shl128(h: UInt64, l: UInt64, n: UInt64) -> {UInt64, UInt64}
     return {h, l} if n == 0_u64
     return {l.unsafe_shl(n &- 64_u64), 0_u64} if n >= 64_u64
     {h.unsafe_shl(n) | l.unsafe_shr(64_u64 &- n), l.unsafe_shl(n)}
   end
 
-  private def self.trig_shr128(h : UInt64, l : UInt64, n : UInt64) : {UInt64, UInt64}
+  private def self.trig_shr128(h: UInt64, l: UInt64, n: UInt64) -> {UInt64, UInt64}
     return {h, l} if n == 0_u64
     return {0_u64, h.unsafe_shr(n &- 64_u64)} if n >= 64_u64
     {h.unsafe_shr(n), l.unsafe_shr(n) | h.unsafe_shl(64_u64 &- n)}
   end
 
   # __builtin_clzll for x != 0 (64 for 0).
-  private def self.trig_clz(x : UInt64) : UInt64
+  private def self.trig_clz(x: UInt64) -> UInt64
     return 64_u64 if x == 0_u64
     n = 0_u64
     if x.unsafe_shr(32_u64) == 0_u64
@@ -1049,25 +1049,25 @@ pub struct Math
     x.unsafe_shr(63_u64) == 0_u64 ? n &+ 1_u64 : n
   end
 
-  private def self.trig_at(t : Pointer(UInt64), i : Int32) : Float64
+  private def self.trig_at(t: Pointer(UInt64), i: Int32) -> Float64
     IyiFloatText.from_bits(t[i])
   end
 
   # fasttwosum / fast_two_sum: {s, e} with s + e = x + y exactly, |x| >= |y|.
-  private def self.trig_fasttwosum(x : Float64, y : Float64) : {Float64, Float64}
+  private def self.trig_fasttwosum(x: Float64, y: Float64) -> {Float64, Float64}
     s = x + y
     z = s - x
     {s, y - z}
   end
 
   # sin.c muldd: (xh + xl) * (ch + cl) as a double-double.
-  private def self.sin_muldd(xh : Float64, xl : Float64, ch : Float64, cl : Float64) : {Float64, Float64}
+  private def self.sin_muldd(xh: Float64, xl: Float64, ch: Float64, cl: Float64) -> {Float64, Float64}
     ahhh = xh * ch
     {ahhh, (xh * cl + xl * ch) + fma(xh, ch, ahhh * -1.0)}
   end
 
   # sin.c mhUU: the high 128 bits of a * b, the low * low product dropped.
-  private def self.sin_mhuu(ah : UInt64, al : UInt64, bh : UInt64, bl : UInt64) : {UInt64, UInt64}
+  private def self.sin_mhuu(ah: UInt64, al: UInt64, bh: UInt64, bl: UInt64) -> {UInt64, UInt64}
     hh, hl = trig_mul64(ah, bh)
     t = trig_mul64(ah, bl)[0]
     u = trig_mul64(al, bh)[0]
@@ -1076,7 +1076,7 @@ pub struct Math
   end
 
   # sin.c u128_tod: (-1)^sbit * r / 2^128 rounded, r non-zero and not tiny.
-  private def self.sin_u128_tod(h : UInt64, l : UInt64, sbit : UInt64) : Float64
+  private def self.sin_u128_tod(h: UInt64, l: UInt64, sbit: UInt64) -> Float64
     sh = h != 0_u64 ? trig_clz(h) : 64_u64 &+ trig_clz(l)
     top = trig_shr128(h, l, 75_u64 &- sh)[1]
     rbit = trig_shr128(h, l, 74_u64 &- sh)[1] & 1_u64
@@ -1087,7 +1087,7 @@ pub struct Math
   end
 
   # sin.c evalPS: Sr/2^128 ~ sin2pi(r), fixed point.
-  private def self.sin_eval_ps(uh : UInt64, ul : UInt64, u2h : UInt64, u2l : UInt64, u4h : UInt64, u4l : UInt64) : {UInt64, UInt64}
+  private def self.sin_eval_ps(uh: UInt64, ul: UInt64, u2h: UInt64, u2l: UInt64, u4h: UInt64, u4l: UInt64) -> {UInt64, UInt64}
     ps = SIN_PS.to_unsafe
     ph, pl = trig_mul64(ps[7], u2h)
     sh, sl = trig_sub128(ps[4], ps[5], ph, pl)
@@ -1099,7 +1099,7 @@ pub struct Math
   end
 
   # sin.c evalPC: Cr/2^128 ~ cos2pi(r), fixed point.
-  private def self.sin_eval_pc(u2h : UInt64, u2l : UInt64, u4h : UInt64, u4l : UInt64) : {UInt64, UInt64}
+  private def self.sin_eval_pc(u2h: UInt64, u2l: UInt64, u4h: UInt64, u4l: UInt64) -> {UInt64, UInt64}
     pc = SIN_PC.to_unsafe
     ph, pl = trig_mul64(u2h, pc[9])
     sh, sl = trig_sub128(pc[6], pc[7], ph, pl)
@@ -1113,7 +1113,7 @@ pub struct Math
 
   # sin.c reduce_large, |x| >= 2^31: {j, r} with
   # x/(2pi) mod 1 ~ j/2^15 + r, 0 <= r < 2^-15.
-  private def self.sin_reduce_large(x : Float64) : {UInt64, Float64}
+  private def self.sin_reduce_large(x: Float64) -> {UInt64, Float64}
     tu = IyiFloatText.bits_of(x)
     e = (tu.unsafe_shr(52_u64) & 0x7ff_u64).unsafe_to_i32
     m = 0x0010000000000000_u64 | (tu & 0xfffffffffffff_u64)
@@ -1136,7 +1136,7 @@ pub struct Math
 
   # sin.c reduce_large_acc: {k, rh, rl, neg} with
   # x/(2pi) mod 1 ~ k/2^13 + (-1)^neg r/2^128, |r/2^128| <= 2^-14.
-  private def self.sin_reduce_large_acc(x : Float64) : {UInt64, UInt64, UInt64, Bool}
+  private def self.sin_reduce_large_acc(x: Float64) -> {UInt64, UInt64, UInt64, Bool}
     tu = IyiFloatText.bits_of(x)
     e = (tu.unsafe_shr(52_u64) & 0x7ff_u64).unsafe_to_i32
     m = 0x0010000000000000_u64 | (tu & 0xfffffffffffff_u64)
@@ -1167,7 +1167,7 @@ pub struct Math
 
   # sin.c sin_large_accurate: |x| >= 2^31, or the moderate path's
   # rounding test failing for 2^-16 <= |x| < 2^31.
-  private def self.sin_large_accurate(x : Float64) : Float64
+  private def self.sin_large_accurate(x: Float64) -> Float64
     k, rh, rl, neg = sin_reduce_large_acc(x)
     rh, rl = trig_shl128(rh, rl, 3_u64)
     rh, rl = sin_mhuu(0xc90fdaa22168c234_u64, 0xc4c6628b80dc1cd1_u64, rh, rl)
@@ -1208,7 +1208,7 @@ pub struct Math
   end
 
   # sin.c sin_small_accurate: |x| < 2^-16.
-  private def self.sin_small_accurate(x : Float64) : Float64
+  private def self.sin_small_accurate(x: Float64) -> Float64
     x2h = x * x
     x2l = fma(x, x, x2h * -1.0)
     h = 0.00833333333327091 * x2h
@@ -1222,7 +1222,7 @@ pub struct Math
   end
 
   # sin.c: S(j) ~ sin(j pi/2^14) as {Sh, Sl} and C(j) ~ cos as Ch, from U1 and U2.
-  private def self.sin_table_sc(i1 : Int32, i2 : Int32) : {Float64, Float64, Float64}
+  private def self.sin_table_sc(i1: Int32, i2: Int32) -> {Float64, Float64, Float64}
     u1 = SIN_U1.to_unsafe
     u2 = SIN_U2.to_unsafe
     a = 4 * i1
@@ -1235,7 +1235,7 @@ pub struct Math
   end
 
   # sin.c cr_sin_moderate: 0x1.7137449123ef6p-26 < |x| < 2^31.
-  private def self.sin_moderate(x : Float64, sbit : UInt64) : Float64
+  private def self.sin_moderate(x: Float64, sbit: UInt64) -> Float64
     ax = x.abs
     k = ax * 5215.189175235227
     k = (k + 4503599627370496.0) - 4503599627370496.0
@@ -1259,7 +1259,7 @@ pub struct Math
   end
 
   # sin.c cr_sin_large: |x| >= 2^31.
-  private def self.sin_large(x : Float64) : Float64
+  private def self.sin_large(x: Float64) -> Float64
     j, r = sin_reduce_large(x.abs)
     sbit = x > 0.0 ? 0_u64 : 1_u64
     r2 = r * r
@@ -1277,12 +1277,12 @@ pub struct Math
   end
 
   # cos.c dint64_t values are {hi, lo, ex, sgn}: (-1)^sgn (hi/2^64 + lo/2^128) 2^ex.
-  private def self.cos_dint_row(t : Pointer(UInt64), i : Int32) : {UInt64, UInt64, Int64, UInt64}
+  private def self.cos_dint_row(t: Pointer(UInt64), i: Int32) -> {UInt64, UInt64, Int64, UInt64}
     {t[4 * i], t[4 * i + 1], t[4 * i + 2].unsafe_to_i64, t[4 * i + 3]}
   end
 
   # cos.c add_dint.
-  private def self.cos_add_dint(ah : UInt64, al : UInt64, aex : Int64, asg : UInt64, bh : UInt64, bl : UInt64, bex : Int64, bsg : UInt64) : {UInt64, UInt64, Int64, UInt64}
+  private def self.cos_add_dint(ah: UInt64, al: UInt64, aex: Int64, asg: UInt64, bh: UInt64, bl: UInt64, bex: Int64, bsg: UInt64) -> {UInt64, UInt64, Int64, UInt64}
     return {bh, bl, bex, bsg} if ah | al == 0_u64
     # cmp_dint_abs
     if ah == 0_u64
@@ -1346,7 +1346,7 @@ pub struct Math
   end
 
   # cos.c mul_dint.
-  private def self.cos_mul_dint(ah : UInt64, al : UInt64, aex : Int64, asg : UInt64, bh : UInt64, bl : UInt64, bex : Int64, bsg : UInt64) : {UInt64, UInt64, Int64, UInt64}
+  private def self.cos_mul_dint(ah: UInt64, al: UInt64, aex: Int64, asg: UInt64, bh: UInt64, bl: UInt64, bex: Int64, bsg: UInt64) -> {UInt64, UInt64, Int64, UInt64}
     m1 = trig_mul64(ah, bl)[0]
     m2 = trig_mul64(al, bh)[0]
     rh, rl = trig_mul64(ah, bh)
@@ -1358,7 +1358,7 @@ pub struct Math
   end
 
   # cos.c mul_dint_21: b's low word taken as zero.
-  private def self.cos_mul_dint_21(ah : UInt64, al : UInt64, aex : Int64, asg : UInt64, bh : UInt64, bex : Int64, bsg : UInt64) : {UInt64, UInt64, Int64, UInt64}
+  private def self.cos_mul_dint_21(ah: UInt64, al: UInt64, aex: Int64, asg: UInt64, bh: UInt64, bex: Int64, bsg: UInt64) -> {UInt64, UInt64, Int64, UInt64}
     rh, rl = trig_mul64(ah, bh)
     rh, rl = trig_add128(rh, rl, 0_u64, trig_mul64(al, bh)[0])
     ex = rh.unsafe_shr(63_u64)
@@ -1367,7 +1367,7 @@ pub struct Math
   end
 
   # cos.c dint_tod, with subnormalize_dint's round-to-nearest branch.
-  private def self.cos_dint_tod(hi : UInt64, lo : UInt64, ex : Int64, sgn : UInt64) : Float64
+  private def self.cos_dint_tod(hi: UInt64, lo: UInt64, ex: Int64, sgn: UInt64) -> Float64
     if ex <= -1023_i64
       sh = (0_i64 &- (1011_i64 &+ ex)).unsafe_to_u64
       h = sh < 64_u64 ? hi.unsafe_shr(sh) : 0_u64
@@ -1414,7 +1414,7 @@ pub struct Math
   end
 
   # cos.c normalize: hi's top bit set unless the value is zero.
-  private def self.cos_normalize(hi : UInt64, lo : UInt64, ex : Int64) : {UInt64, UInt64, Int64}
+  private def self.cos_normalize(hi: UInt64, lo: UInt64, ex: Int64) -> {UInt64, UInt64, Int64}
     if hi != 0_u64
       cnt = trig_clz(hi)
       if cnt != 0_u64
@@ -1432,7 +1432,7 @@ pub struct Math
   end
 
   # cos.c reduce: X/(2pi) mod 1 for a normalized positive X, normalized.
-  private def self.cos_reduce(hi : UInt64, ex : Int64) : {UInt64, UInt64, Int64}
+  private def self.cos_reduce(hi: UInt64, ex: Int64) -> {UInt64, UInt64, Int64}
     tt = COS_T.to_unsafe
     e = ex
     if e <= 1_i64
@@ -1487,7 +1487,7 @@ pub struct Math
   end
 
   # cos.c set_dd: h + l <- c1/2^64 + c0/2^128.
-  private def self.cos_set_dd(c1 : UInt64, c0 : UInt64) : {Float64, Float64}
+  private def self.cos_set_dd(c1: UInt64, c0: UInt64) -> {Float64, Float64}
     if c1 != 0_u64
       e = trig_clz(c1)
       if e != 0_u64
@@ -1517,7 +1517,7 @@ pub struct Math
   end
 
   # cos.c reduce_fast: {i, h, l, err1} with i/2^11 + h + l ~ frac(x/(2pi)).
-  private def self.cos_reduce_fast(x : Float64) : {Int32, Float64, Float64, Float64}
+  private def self.cos_reduce_fast(x: Float64) -> {Int32, Float64, Float64, Float64}
     if x <= 6.283185307179585
       h = 0.15915494309189535 * x
       l = fma(0.15915494309189535, x, h * -1.0)
@@ -1564,14 +1564,14 @@ pub struct Math
   end
 
   # cos.c s_mul: a * (bh + bl).
-  private def self.cos_s_mul(a : Float64, bh : Float64, bl : Float64) : {Float64, Float64}
+  private def self.cos_s_mul(a: Float64, bh: Float64, bl: Float64) -> {Float64, Float64}
     hi = a * bh
     lo = fma(a, bh, hi * -1.0)
     {hi, fma(a, bl, lo)}
   end
 
   # cos.c d_mul: (ah + al) * (bh + bl) - al * bl.
-  private def self.cos_d_mul(ah : Float64, al : Float64, bh : Float64, bl : Float64) : {Float64, Float64}
+  private def self.cos_d_mul(ah: Float64, al: Float64, bh: Float64, bl: Float64) -> {Float64, Float64}
     hi = ah * bh
     s = fma(ah, bh, hi * -1.0)
     t = fma(al, bh, s)
@@ -1579,7 +1579,7 @@ pub struct Math
   end
 
   # cos.c evalPSfast before its final d_mul by xh + xl, and evalPCfast.
-  private def self.cos_eval_fast(uh : Float64, ul : Float64, p : Pointer(UInt64)) : {Float64, Float64}
+  private def self.cos_eval_fast(uh: Float64, ul: Float64, p: Pointer(UInt64)) -> {Float64, Float64}
     h = trig_at(p, 4)
     h = fma(h, uh, trig_at(p, 3))
     h = fma(h, uh, trig_at(p, 2))
@@ -1589,7 +1589,7 @@ pub struct Math
   end
 
   # cos.c cos_fast: {h, l, err} with |h + l - cos(x)| < err, x > 0x1.6a09e667f3bccp-27.
-  private def self.cos_fast(x : Float64) : {Float64, Float64, Float64}
+  private def self.cos_fast(x: Float64) -> {Float64, Float64, Float64}
     i, h, l, err1 = cos_reduce_fast(x)
     neg = i.unsafe_shr(10)
     i = i & 0x3ff
@@ -1629,7 +1629,7 @@ pub struct Math
 
   # cos.c evalPS / evalPC: Horner over COS_PS or COS_PC, the odd one
   # multiplied by X at the end.
-  private def self.cos_eval_acc(p : Pointer(UInt64), xh : UInt64, xl : UInt64, xex : Int64, xsg : UInt64, x2h : UInt64, x2l : UInt64, x2ex : Int64, x2sg : UInt64, odd : Bool) : {UInt64, UInt64, Int64, UInt64}
+  private def self.cos_eval_acc(p: Pointer(UInt64), xh: UInt64, xl: UInt64, xex: Int64, xsg: UInt64, x2h: UInt64, x2l: UInt64, x2ex: Int64, x2sg: UInt64, odd: Bool) -> {UInt64, UInt64, Int64, UInt64}
     ch, _, cex, csg = cos_dint_row(p, 5)
     yh, yl, yex, ysg = cos_mul_dint_21(x2h, x2l, x2ex, x2sg, ch, cex, csg)
     k = 4
@@ -1644,7 +1644,7 @@ pub struct Math
   end
 
   # cos.c cos_accurate: x > 0x1.6a09e667f3bccp-27.
-  private def self.cos_accurate(x : Float64) : Float64
+  private def self.cos_accurate(x: Float64) -> Float64
     tu = IyiFloatText.bits_of(x)
     fe = (tu.unsafe_shr(52_u64) & 0x7ff_u64).unsafe_to_i64
     m = (tu & 0xfffffffffffff_u64) &+ (fe != 0_i64 ? 0x0010000000000000_u64 : 0_u64)
@@ -1706,7 +1706,7 @@ pub struct Math
     cos_dint_tod(uh, ul, uex, usg)
   end
 
-  def self.sin(value : Float64) : Float64
+  def self.sin(value: Float64) -> Float64
     tu = IyiFloatText.bits_of(value)
     au = tu.unsafe_shl(1_u64)
     if au <= 0x7cae26e892247dec_u64
@@ -1719,15 +1719,15 @@ pub struct Math
     sin_large(value)
   end
 
-  def self.sin(value : Float32) : Float32
+  def self.sin(value: Float32) -> Float32
     sin(value.to_f64).to_f32
   end
 
-  def self.sin(value : T) : Float64 forall T
+  def self.sin(value: T) -> Float64 forall T
     sin(value.to_f64)
   end
 
-  def self.cos(value : Float64) : Float64
+  def self.cos(value: Float64) -> Float64
     tu = IyiFloatText.bits_of(value)
     if tu.unsafe_shr(52_u64) & 0x7ff_u64 == 0x7ff_u64
       # C's run-time 0.0 / 0.0: the default NaN, as inf - inf gives it.
@@ -1744,11 +1744,11 @@ pub struct Math
     cos_accurate(ax)
   end
 
-  def self.cos(value : Float32) : Float32
+  def self.cos(value: Float32) -> Float32
     cos(value.to_f64).to_f32
   end
 
-  def self.cos(value : T) : Float64 forall T
+  def self.cos(value: T) -> Float64 forall T
     cos(value.to_f64)
   end
 
@@ -2626,7 +2626,7 @@ pub struct Math
     0xbe3202f686000000_u64, 0x3fe68ed1e0990551_u64, 0x3fe6b25cf728c350_u64,
   ]
 
-  private def self.tan_clz(x : UInt64) : UInt64
+  private def self.tan_clz(x: UInt64) -> UInt64
     return 64_u64 if x == 0_u64
     n = 0_u64
     v = x
@@ -2655,29 +2655,29 @@ pub struct Math
   end
 
   # (hi, lo) << n and >> n for 0 <= n < 128.
-  private def self.tan_shl(hi : UInt64, lo : UInt64, n : UInt64) : {UInt64, UInt64}
+  private def self.tan_shl(hi: UInt64, lo: UInt64, n: UInt64) -> {UInt64, UInt64}
     return {hi, lo} if n == 0_u64
     return {lo.unsafe_shl(n &- 64_u64), 0_u64} if n >= 64_u64
     {hi.unsafe_shl(n) | lo.unsafe_shr(64_u64 &- n), lo.unsafe_shl(n)}
   end
 
-  private def self.tan_shr(hi : UInt64, lo : UInt64, n : UInt64) : {UInt64, UInt64}
+  private def self.tan_shr(hi: UInt64, lo: UInt64, n: UInt64) -> {UInt64, UInt64}
     return {hi, lo} if n == 0_u64
     return {0_u64, hi.unsafe_shr(n &- 64_u64)} if n >= 64_u64
     {hi.unsafe_shr(n), lo.unsafe_shr(n) | hi.unsafe_shl(64_u64 &- n)}
   end
 
-  private def self.tan_sub128(ah : UInt64, al : UInt64, bh : UInt64, bl : UInt64) : {UInt64, UInt64}
+  private def self.tan_sub128(ah: UInt64, al: UInt64, bh: UInt64, bl: UInt64) -> {UInt64, UInt64}
     {ah &- bh &- (al < bl ? 1_u64 : 0_u64), al &- bl}
   end
 
-  private def self.tan_dint(table : Pointer(UInt64), i : Int64) : {UInt64, UInt64, Int64, UInt64}
+  private def self.tan_dint(table: Pointer(UInt64), i: Int64) -> {UInt64, UInt64, Int64, UInt64}
     k = i.unsafe_to_i32 * 4
     {table[k], table[k + 1], table[k + 2].unsafe_to_i64, table[k + 3]}
   end
 
   # cmp_dint_abs
-  private def self.tan_cmp_abs(a : {UInt64, UInt64, Int64, UInt64}, b : {UInt64, UInt64, Int64, UInt64}) : Int32
+  private def self.tan_cmp_abs(a: {UInt64, UInt64, Int64, UInt64}, b: {UInt64, UInt64, Int64, UInt64}) -> Int32
     if a[0] == 0_u64
       return b[0] == 0_u64 ? 0 : -1
     end
@@ -2690,7 +2690,7 @@ pub struct Math
   end
 
   # add_dint
-  private def self.tan_add(a0 : {UInt64, UInt64, Int64, UInt64}, b0 : {UInt64, UInt64, Int64, UInt64}) : {UInt64, UInt64, Int64, UInt64}
+  private def self.tan_add(a0: {UInt64, UInt64, Int64, UInt64}, b0: {UInt64, UInt64, Int64, UInt64}) -> {UInt64, UInt64, Int64, UInt64}
     return b0 if (a0[0] | a0[1]) == 0_u64
     a = a0
     b = b0
@@ -2747,7 +2747,7 @@ pub struct Math
   end
 
   # mul_dint
-  private def self.tan_mul(a : {UInt64, UInt64, Int64, UInt64}, b : {UInt64, UInt64, Int64, UInt64}) : {UInt64, UInt64, Int64, UInt64}
+  private def self.tan_mul(a: {UInt64, UInt64, Int64, UInt64}, b: {UInt64, UInt64, Int64, UInt64}) -> {UInt64, UInt64, Int64, UInt64}
     m1h, m1l = trig_mul64(a[0], b[1])
     m2h, m2l = trig_mul64(a[1], b[0])
     rh, rl = trig_mul64(a[0], b[0])
@@ -2763,7 +2763,7 @@ pub struct Math
   end
 
   # mul_dint_21
-  private def self.tan_mul21(a : {UInt64, UInt64, Int64, UInt64}, b : {UInt64, UInt64, Int64, UInt64}) : {UInt64, UInt64, Int64, UInt64}
+  private def self.tan_mul21(a: {UInt64, UInt64, Int64, UInt64}, b: {UInt64, UInt64, Int64, UInt64}) -> {UInt64, UInt64, Int64, UInt64}
     rh, rl = trig_mul64(a[0], b[0])
     lh, ll = trig_mul64(a[1], b[0])
     rl = rl &+ lh
@@ -2777,7 +2777,7 @@ pub struct Math
 
   # One Newton step of inv_dint on t: e = 2^127 - h*t; e = t * (e >> sh);
   # t += e >> (64 + back).
-  private def self.tan_newton(h : UInt64, t : UInt64, sh : UInt64, back : UInt64) : UInt64
+  private def self.tan_newton(h: UInt64, t: UInt64, sh: UInt64, back: UInt64) -> UInt64
     ph, pl = trig_mul64(h, t)
     eh, el = tan_sub128(0x8000000000000000_u64, 0_u64, ph, pl)
     eh, el = tan_shr(eh, el, sh)
@@ -2787,7 +2787,7 @@ pub struct Math
   end
 
   # inv_dint
-  private def self.tan_inv(a : {UInt64, UInt64, Int64, UInt64}) : {UInt64, UInt64, Int64, UInt64}
+  private def self.tan_inv(a: {UInt64, UInt64, Int64, UInt64}) -> {UInt64, UInt64, Int64, UInt64}
     h = a[0]
     t = TAN_TINV.to_unsafe[(h.unsafe_shr(55_u64) & 0xff_u64).unsafe_to_i32]
     t = tan_newton(h, t, 55_u64, 8_u64)
@@ -2802,7 +2802,7 @@ pub struct Math
   end
 
   # dint_fromd
-  private def self.tan_fromd(b : Float64) : {UInt64, UInt64, Int64, UInt64}
+  private def self.tan_fromd(b: Float64) -> {UInt64, UInt64, Int64, UInt64}
     bits = IyiFloatText.bits_of(b)
     e = bits.unsafe_shr(52_u64) & 0x7ff_u64
     m = (bits & 0x000fffffffffffff_u64) &+ (e != 0_u64 ? 0x0010000000000000_u64 : 0_u64)
@@ -2813,7 +2813,7 @@ pub struct Math
   end
 
   # dint_tod, round to nearest, for results in the normal range.
-  private def self.tan_tod(a : {UInt64, UInt64, Int64, UInt64}) : Float64
+  private def self.tan_tod(a: {UInt64, UInt64, Int64, UInt64}) -> Float64
     hi = a[0]
     r = IyiFloatText.from_bits(hi.unsafe_shr(11_u64) | 0x3ff0000000000000_u64 | a[3].unsafe_shl(63_u64))
     rd = 0.0
@@ -2825,7 +2825,7 @@ pub struct Math
   end
 
   # evalPS
-  private def self.tan_eval_ps(x : {UInt64, UInt64, Int64, UInt64}, x2 : {UInt64, UInt64, Int64, UInt64}) : {UInt64, UInt64, Int64, UInt64}
+  private def self.tan_eval_ps(x: {UInt64, UInt64, Int64, UInt64}, x2: {UInt64, UInt64, Int64, UInt64}) -> {UInt64, UInt64, Int64, UInt64}
     ps = TAN_PS.to_unsafe
     y = tan_mul21(x2, tan_dint(ps, 5_i64))
     y = tan_add(y, tan_dint(ps, 4_i64))
@@ -2841,7 +2841,7 @@ pub struct Math
   end
 
   # evalPC
-  private def self.tan_eval_pc(x2 : {UInt64, UInt64, Int64, UInt64}) : {UInt64, UInt64, Int64, UInt64}
+  private def self.tan_eval_pc(x2: {UInt64, UInt64, Int64, UInt64}) -> {UInt64, UInt64, Int64, UInt64}
     pc = TAN_PC.to_unsafe
     y = tan_mul21(x2, tan_dint(pc, 5_i64))
     y = tan_add(y, tan_dint(pc, 4_i64))
@@ -2856,7 +2856,7 @@ pub struct Math
   end
 
   # normalize
-  private def self.tan_normalize(hi : UInt64, lo : UInt64, ex : Int64) : {UInt64, UInt64, Int64}
+  private def self.tan_normalize(hi: UInt64, lo: UInt64, ex: Int64) -> {UInt64, UInt64, Int64}
     if hi != 0_u64
       cnt = tan_clz(hi)
       return {hi.unsafe_shl(cnt) | lo.unsafe_shr(64_u64 &- cnt), lo.unsafe_shl(cnt), ex &- cnt.unsafe_to_i64} if cnt != 0_u64
@@ -2868,7 +2868,7 @@ pub struct Math
   end
 
   # reduce: X/(2pi) mod 1
-  private def self.tan_reduce(x : {UInt64, UInt64, Int64, UInt64}) : {UInt64, UInt64, Int64, UInt64}
+  private def self.tan_reduce(x: {UInt64, UInt64, Int64, UInt64}) -> {UInt64, UInt64, Int64, UInt64}
     tt = TAN_T.to_unsafe
     xh = x[0]
     e = x[2]
@@ -2928,7 +2928,7 @@ pub struct Math
   end
 
   # reduce2: X = i/2^11 + X'
-  private def self.tan_reduce2(x : {UInt64, UInt64, Int64, UInt64}) : {Int64, {UInt64, UInt64, Int64, UInt64}}
+  private def self.tan_reduce2(x: {UInt64, UInt64, Int64, UInt64}) -> {Int64, {UInt64, UInt64, Int64, UInt64}}
     return {0_i64, x} if x[2] <= -11_i64
     sh = (53_i64 &- x[2]).unsafe_to_u64
     i = x[0].unsafe_shr(sh).unsafe_to_i64
@@ -2937,7 +2937,7 @@ pub struct Math
   end
 
   # set_dd: h + l = c1/2^64 + c0/2^128, truncated
-  private def self.tan_set_dd(c1_in : UInt64, c0_in : UInt64) : {Float64, Float64}
+  private def self.tan_set_dd(c1_in: UInt64, c0_in: UInt64) -> {Float64, Float64}
     c1 = c1_in
     c0 = c0_in
     if c1 != 0_u64
@@ -2969,7 +2969,7 @@ pub struct Math
   end
 
   # reduce_fast: i/2^11 + h + l approximates frac(x/(2pi)), x > 2^-27
-  private def self.tan_reduce_fast(x : Float64) : {Int64, Float64, Float64}
+  private def self.tan_reduce_fast(x: Float64) -> {Int64, Float64, Float64}
     h = 0.0
     l = 0.0
     if x <= 6.283185307179585
@@ -3022,14 +3022,14 @@ pub struct Math
   end
 
   # s_mul: a * (bh + bl)
-  private def self.tan_s_mul(a : Float64, bh : Float64, bl : Float64) : {Float64, Float64}
+  private def self.tan_s_mul(a: Float64, bh: Float64, bl: Float64) -> {Float64, Float64}
     hi = a * bh
     lo = fma(a, bh, hi * -1.0)
     {hi, fma(a, bl, lo)}
   end
 
   # evalPSfast: sin2pi(xh + xl), uh + ul ~ (xh + xl)^2
-  private def self.tan_eval_ps_fast(xh : Float64, xl : Float64, uh : Float64, ul : Float64) : {Float64, Float64}
+  private def self.tan_eval_ps_fast(xh: Float64, xl: Float64, uh: Float64, ul: Float64) -> {Float64, Float64}
     h = -76.77083125858339
     h = fma(h, uh, 81.60524929831949)
     h = fma(h, uh, -41.34170224039976)
@@ -3044,7 +3044,7 @@ pub struct Math
   end
 
   # evalPCfast: cos2pi(xh + xl), uh + ul ~ (xh + xl)^2
-  private def self.tan_eval_pc_fast(uh : Float64, ul : Float64) : {Float64, Float64}
+  private def self.tan_eval_pc_fast(uh: Float64, ul: Float64) -> {Float64, Float64}
     h = -85.41188646817469
     h = fma(h, uh, 64.93939400729349)
     h = fma(h, uh, -19.739208802178716)
@@ -3055,7 +3055,7 @@ pub struct Math
   end
 
   # fast_div: (bh + bl) / (ah + al)
-  private def self.tan_fast_div(bh : Float64, bl : Float64, ah : Float64, al : Float64) : {Float64, Float64}
+  private def self.tan_fast_div(bh: Float64, bl: Float64, ah: Float64, al: Float64) -> {Float64, Float64}
     y = 1.0 / ah
     h = bh * y
     eh = fma(ah, h * -1.0, bh)
@@ -3064,7 +3064,7 @@ pub struct Math
   end
 
   # tan_fast: {h, l, err} with |h + l - tan(x)| < err, |x| > 2^-27
-  private def self.tan_fast(x : Float64) : {Float64, Float64, Float64}
+  private def self.tan_fast(x: Float64) -> {Float64, Float64, Float64}
     neg = x < 0.0 ? 1_i64 : 0_i64
     is_tan = 1_i64
     absx = neg != 0_i64 ? x * -1.0 : x
@@ -3115,7 +3115,7 @@ pub struct Math
   end
 
   # tan_accurate: |x| > 2^-27, finite
-  private def self.tan_accurate(x : Float64) : Float64
+  private def self.tan_accurate(x: Float64) -> Float64
     absx = x > 0.0 ? x : x * -1.0
     xd = tan_reduce(tan_fromd(absx))
     is_tan = true
@@ -3159,7 +3159,7 @@ pub struct Math
     tan_tod(u)
   end
 
-  def self.tan(value : Float64) : Float64
+  def self.tan(value: Float64) -> Float64
     x = value
     bits = IyiFloatText.bits_of(x)
     if (bits.unsafe_shr(52_u64) & 0x7ff_u64) == 0x7ff_u64
@@ -3177,23 +3177,23 @@ pub struct Math
     tan_accurate(x)
   end
 
-  def self.tan(value : Float32) : Float32
+  def self.tan(value: Float32) -> Float32
     tan(value.to_f64).to_f32
   end
 
-  def self.tan(value : T) : Float64 forall T
+  def self.tan(value: T) -> Float64 forall T
     tan(value.to_f64)
   end
 
-  def self.sqrt(value : Float64) : Float64
+  def self.sqrt(value: Float64) -> Float64
     LibLLVMMath.sqrt_f64(value)
   end
 
-  def self.sqrt(value : Float32) : Float32
+  def self.sqrt(value: Float32) -> Float32
     LibLLVMMath.sqrt_f32(value)
   end
 
-  def self.sqrt(value : T) : Float64 forall T
+  def self.sqrt(value: T) -> Float64 forall T
     sqrt(value.to_f64)
   end
 
@@ -3218,7 +3218,7 @@ pub struct Math
   ]
 
   # as_hypot_denorm: x = a * 2^-1074 >= y = b * 2^-1074 > 0, both subnormal.
-  private def self.hypot_denorm(a : UInt64, b : UInt64) : Float64
+  private def self.hypot_denorm(a: UInt64, b: UInt64) -> Float64
     af = a.unsafe_to_i64.to_f64
     bf = b.unsafe_to_i64.to_f64
     a = a.unsafe_shl(1_u64)
@@ -3241,7 +3241,7 @@ pub struct Math
   end
 
   # as_hypot_hard: x^2 + y^2 exactly in 64 bits, refined integer square root.
-  private def self.hypot_hard(x : Float64, y : Float64) : Float64
+  private def self.hypot_hard(x: Float64, y: Float64) -> Float64
     xu = IyiFloatText.bits_of(x)
     yu = IyiFloatText.bits_of(y)
     bm = (xu & 0x000fffffffffffff_u64) | 0x0010000000000000_u64
@@ -3302,7 +3302,7 @@ pub struct Math
     IyiFloatText.from_bits(e.unsafe_to_u64.unsafe_shl(52_u64) &+ rm)
   end
 
-  def self.cbrt(value : Float64) : Float64
+  def self.cbrt(value: Float64) -> Float64
     x = value
     hx = IyiFloatText.bits_of(x)
     mant = hx & 0x000fffffffffffff_u64
@@ -3380,11 +3380,11 @@ pub struct Math
     IyiFloatText.from_bits(cvt3)
   end
 
-  def self.cbrt(value : Float32) : Float32
+  def self.cbrt(value: Float32) -> Float32
     cbrt(value.to_f64).to_f32
   end
 
-  def self.cbrt(value : T) : Float64 forall T
+  def self.cbrt(value: T) -> Float64 forall T
     cbrt(value.to_f64)
   end
 
@@ -3500,7 +3500,7 @@ pub struct Math
     0x3c77893b4d91cd9d_u64, 0x3fefe7c1819e90d8_u64, 0x3c5305c14160cc89_u64, 0x3feff3c22b8f71f1_u64,
   ]
 
-  def self.exp(value : Float64) : Float64
+  def self.exp(value: Float64) -> Float64
     bits = IyiFloatText.bits_of(value)
     abstop = (bits.unsafe_shr(52_u64) & 0x7ff_u64).to_i64
     # Outside 2^-54 <= |x| < 512: tiny, the ends of the range, or large.
@@ -3536,7 +3536,7 @@ pub struct Math
   # out again - by 2^1009 when k > 0, by 2^-1022 when k < 0, where a result
   # in the subnormals is rounded once to its precision before the scaling
   # rather than twice.
-  private def self.exp_special(tmp : Float64, sbits : UInt64, ki : UInt64) : Float64
+  private def self.exp_special(tmp: Float64, sbits: UInt64, ki: UInt64) -> Float64
     if ki & 0x80000000_u64 == 0_u64
       scale = IyiFloatText.from_bits(sbits &- 0x3f10000000000000_u64)
       return 5.486124068793689e+303 * (scale + scale * tmp)
@@ -3553,11 +3553,11 @@ pub struct Math
     2.2250738585072014e-308 * y
   end
 
-  def self.exp(value : Float32) : Float32
+  def self.exp(value: Float32) -> Float32
     exp(value.to_f64).to_f32
   end
 
-  def self.exp(value : T) : Float64 forall T
+  def self.exp(value: T) -> Float64 forall T
     exp(value.to_f64)
   end
 
@@ -3573,7 +3573,7 @@ pub struct Math
   private EXP2_C4    = 0.0096181319757210545
   private EXP2_C5    = 0.0013332074570119598
 
-  def self.exp2(value : Float64) : Float64
+  def self.exp2(value: Float64) -> Float64
     bits = IyiFloatText.bits_of(value)
     abstop = (bits.unsafe_shr(52_u64) & 0x7ff_u64).to_i64
     if abstop < 0x3c9_i64 || abstop >= 0x408_i64
@@ -3609,21 +3609,21 @@ pub struct Math
     scale + scale * tmp
   end
 
-  def self.exp2(value : Float32) : Float32
+  def self.exp2(value: Float32) -> Float32
     exp2(value.to_f64).to_f32
   end
 
-  def self.exp2(value : T) : Float64 forall T
+  def self.exp2(value: T) -> Float64 forall T
     exp2(value.to_f64)
   end
 
   # fdlibm's words: the high 32 bits of a double, and the double with them
   # replaced, the low half kept.
-  private def self.high_word(x : Float64) : Int64
+  private def self.high_word(x: Float64) -> Int64
     IyiFloatText.bits_of(x).unsafe_shr(32_u64).unsafe_to_i64
   end
 
-  private def self.with_high_word(x : Float64, high : Int64) : Float64
+  private def self.with_high_word(x: Float64, high: Int64) -> Float64
     IyiFloatText.from_bits((high.unsafe_to_u64 & 0xffffffff_u64).unsafe_shl(32_u64) | (IyiFloatText.bits_of(x) & 0xffffffff_u64))
   end
 
@@ -3643,7 +3643,7 @@ pub struct Math
   private EXPM1_Q4          =  4.00821782732936239552e-06
   private EXPM1_Q5          = -2.01099218183624371326e-07
 
-  def self.expm1(value : Float64) : Float64
+  def self.expm1(value: Float64) -> Float64
     x = value
     hx = high_word(x) & 0xffffffff_i64
     negative = hx & 0x80000000_i64 != 0_i64
@@ -3720,11 +3720,11 @@ pub struct Math
     with_high_word(y, high_word(y) + (k.to_i64 << 20))
   end
 
-  def self.expm1(value : Float32) : Float32
+  def self.expm1(value: Float32) -> Float32
     expm1(value.to_f64).to_f32
   end
 
-  def self.expm1(value : T) : Float64 forall T
+  def self.expm1(value: T) -> Float64 forall T
     expm1(value.to_f64)
   end
 
@@ -3890,7 +3890,7 @@ pub struct Math
     0x3fe756cadbd6130c_u64, 0x3fd432eee32fe000_u64, 0x3ff5efffe7b87a89_u64, 0xbc947eb780ed6904_u64,
   ]
 
-  def self.log(value : Float64) : Float64
+  def self.log(value: Float64) -> Float64
     ix = IyiFloatText.bits_of(value)
     # 1 - 2^-4 <= x < 1 + 0x1.09p-4: the polynomial in x - 1.
     if ix &- 0x3fee000000000000_u64 < 0x3ff1090000000000_u64 &- 0x3fee000000000000_u64
@@ -3934,19 +3934,19 @@ pub struct Math
     lo + r2 * LOG_A0 + r * r2 * (LOG_A1 + r * LOG_A2 + r2 * (LOG_A3 + r * LOG_A4)) + hi
   end
 
-  def self.log(value : Float32) : Float32
+  def self.log(value: Float32) -> Float32
     log(value.to_f64).to_f32
   end
 
-  def self.log(value : T) : Float64 forall T
+  def self.log(value: T) -> Float64 forall T
     log(value.to_f64)
   end
 
-  def self.log(value : Float64, base : Float64) : Float64
+  def self.log(value: Float64, base: Float64) -> Float64
     log(value) / log(base)
   end
 
-  def self.log(value : T, base : U) : Float64 forall T, U
+  def self.log(value: T, base: U) -> Float64 forall T, U
     log(value.to_f64, base.to_f64)
   end
 
@@ -4042,7 +4042,7 @@ pub struct Math
     0x3fe767dcf99eff8c_u64, 0x3fdce0a43dbf4000_u64, 0x3ff5dfffebfc3481_u64, 0xbc9180902e30e93e_u64,
   ]
 
-  def self.log2(value : Float64) : Float64
+  def self.log2(value: Float64) -> Float64
     ix = IyiFloatText.bits_of(value)
     # 1 - 0x1.5b51p-5 <= x < 1 + 0x1.6ab2p-5: the polynomial in x - 1.
     if ix &- 0x3feea4af00000000_u64 < 0x3ff0b55900000000_u64 &- 0x3feea4af00000000_u64
@@ -4090,11 +4090,11 @@ pub struct Math
     lo + r2 * p + hi
   end
 
-  def self.log2(value : Float32) : Float32
+  def self.log2(value: Float32) -> Float32
     log2(value.to_f64).to_f32
   end
 
-  def self.log2(value : T) : Float64 forall T
+  def self.log2(value: T) -> Float64 forall T
     log2(value.to_f64)
   end
 
@@ -4117,7 +4117,7 @@ pub struct Math
   private LOG10_2HI    = 3.01029995663611771306e-01
   private LOG10_2LO    = 3.69423907715893078616e-13
 
-  def self.log10(value : Float64) : Float64
+  def self.log10(value: Float64) -> Float64
     x = value
     hx = IyiFloatText.bits_of(x).unsafe_to_i64
     k = 0_i64
@@ -4139,11 +4139,11 @@ pub struct Math
     z + y * LOG10_2HI
   end
 
-  def self.log10(value : Float32) : Float32
+  def self.log10(value: Float32) -> Float32
     log10(value.to_f64).to_f32
   end
 
-  def self.log10(value : T) : Float64 forall T
+  def self.log10(value: T) -> Float64 forall T
     log10(value.to_f64)
   end
 
@@ -4163,7 +4163,7 @@ pub struct Math
   private LOG1P_LP6    =   1.531383769920937332e-01
   private LOG1P_LP7    =   1.479819860511658591e-01
 
-  def self.log1p(value : Float64) : Float64
+  def self.log1p(value: Float64) -> Float64
     x = value
     # The high word as a signed 32-bit number, as fdlibm reads it.
     hx = high_word(x)
@@ -4244,11 +4244,11 @@ pub struct Math
     kd * LOG1P_LN2_HI - ((hfsq - (s * (hfsq + rr) + (kd * LOG1P_LN2_LO + c))) - f)
   end
 
-  def self.log1p(value : Float32) : Float32
+  def self.log1p(value: Float32) -> Float32
     log1p(value.to_f64).to_f32
   end
 
-  def self.log1p(value : T) : Float64 forall T
+  def self.log1p(value: T) -> Float64 forall T
     log1p(value.to_f64)
   end
 
@@ -4403,7 +4403,7 @@ pub struct Math
     0x3fe6c00000000000_u64, 0x3fd5d5bddf596000_u64, 0xbd0a0b2a08a465dc_u64,
   ]
 
-  def self.pow(base : Float64, exp : Float64) : Float64
+  def self.pow(base: Float64, exp: Float64) -> Float64
     ix = IyiFloatText.bits_of(base)
     iy = IyiFloatText.bits_of(exp)
     topx = ix.unsafe_shr(52_u64).to_i64
@@ -4459,13 +4459,13 @@ pub struct Math
   end
 
   # 0, an infinity or NaN, from the bits: 2i - 1 wraps for either zero.
-  private def self.pow_zero_inf_nan?(i : UInt64) : Bool
+  private def self.pow_zero_inf_nan?(i: UInt64) -> Bool
     (i &* 2_u64) &- 1_u64 >= 0xffe0000000000000_u64 &- 1_u64
   end
 
   # 0 when the finite, nonzero y is not an integer, 1 when it is odd, 2
   # when it is even.
-  private def self.pow_check_int(iy : UInt64) : Int32
+  private def self.pow_check_int(iy: UInt64) -> Int32
     e = (iy.unsafe_shr(52_u64) & 0x7ff_u64).to_i64
     return 0 if e < 0x3ff_i64
     return 2 if e > 0x3ff_i64 + 52_i64
@@ -4478,7 +4478,7 @@ pub struct Math
   # log(x) for the bits `ix` of a positive normal x (or a subnormal one
   # normalised with its exponent below zero), as a double and a tail with
   # about 15 more bits.
-  private def self.pow_log(ix : UInt64) : {Float64, Float64}
+  private def self.pow_log(ix: UInt64) -> {Float64, Float64}
     tmp = ix &- 0x3fe6955500000000_u64
     i = (tmp.unsafe_shr(45_u64) & 127_u64).to_i32
     k = tmp.unsafe_to_i64 >> 52
@@ -4515,7 +4515,7 @@ pub struct Math
 
   # sign * exp(x + tail), `exp` with the tail folded in and the sign
   # carried in the scale's bits.
-  private def self.pow_exp(x : Float64, tail_in : Float64, sign_bias : UInt64) : Float64
+  private def self.pow_exp(x: Float64, tail_in: Float64, sign_bias: UInt64) -> Float64
     abstop = (IyiFloatText.bits_of(x).unsafe_shr(52_u64) & 0x7ff_u64).to_i64
     if abstop < 0x3c9_i64 || abstop >= 0x408_i64
       if abstop < 0x3c9_i64
@@ -4551,7 +4551,7 @@ pub struct Math
 
   # `exp_special` for pow: the scale may be negative, and a zero keeps its
   # sign.
-  private def self.pow_special(tmp : Float64, sbits : UInt64, ki : UInt64) : Float64
+  private def self.pow_special(tmp: Float64, sbits: UInt64, ki: UInt64) -> Float64
     if ki & 0x80000000_u64 == 0_u64
       scale = IyiFloatText.from_bits(sbits &- 0x3f10000000000000_u64)
       return (scale + scale * tmp) * 5.486124068793689e+303
@@ -4570,11 +4570,11 @@ pub struct Math
     2.2250738585072014e-308 * y
   end
 
-  def self.pow(base : Float32, exp : Float32) : Float32
+  def self.pow(base: Float32, exp: Float32) -> Float32
     pow(base.to_f64, exp.to_f64).to_f32
   end
 
-  def self.pow(base : T, exp : U) : Float64 forall T, U
+  def self.pow(base: T, exp: U) -> Float64 forall T, U
     pow(base.to_f64, exp.to_f64)
   end
 
@@ -4582,15 +4582,15 @@ pub struct Math
   # taken as two Float64s, as the other library's untyped overload takes
   # it: `copysign(3, -1)` was an ambiguous call between the two float
   # overloads, as `max(2, 5)` was.
-  def self.copysign(mag : Float64, sgn : Float64) : Float64
+  def self.copysign(mag: Float64, sgn: Float64) -> Float64
     LibLLVMMath.copysign_f64(mag, sgn)
   end
 
-  def self.copysign(mag : Float32, sgn : Float32) : Float32
+  def self.copysign(mag: Float32, sgn: Float32) -> Float32
     LibLLVMMath.copysign_f32(mag, sgn)
   end
 
-  def self.copysign(mag : T, sgn : U) : Float64 forall T, U
+  def self.copysign(mag: T, sgn: U) -> Float64 forall T, U
     copysign(mag.to_f64, sgn.to_f64)
   end
 
@@ -4605,7 +4605,7 @@ pub struct Math
   # conversion back. This was Dekker's product and two more additions,
   # which round each, and answered the neighbour of the fused result for
   # arguments that cancel.
-  def self.fma(a : Float64, b : Float64, c : Float64) : Float64
+  def self.fma(a: Float64, b: Float64, c: Float64) -> Float64
     {% if flag?(:aarch64) %}
       LibLLVMMath.fma_f64(a, b, c)
     {% else %}
@@ -4622,7 +4622,7 @@ pub struct Math
   # a single's halfway point or among the subnormals; then the sum's
   # rounding error, which is exact, sends it to the odd neighbour, which
   # the conversion to a single cannot then misround.
-  def self.fma(a : Float32, b : Float32, c : Float32) : Float32
+  def self.fma(a: Float32, b: Float32, c: Float32) -> Float32
     {% if flag?(:aarch64) %}
       LibLLVMMath.fma_f32(a, b, c)
     {% else %}
@@ -4633,7 +4633,7 @@ pub struct Math
     {% end %}
   end
 
-  def self.fma(a : T, b : U, c : V) : Float64 forall T, U, V
+  def self.fma(a: T, b: U, c: V) -> Float64 forall T, U, V
     fma(a.to_f64, b.to_f64, c.to_f64)
   end
 
@@ -4645,7 +4645,7 @@ pub struct Math
   # one so the product has room, the exponent that goes with it, and the
   # sign. A subnormal is scaled into the normal range first; a zero comes
   # out one past FMA_SPECIAL, an infinity or NaN at it.
-  private def self.fma_parts(x : Float64) : {UInt64, Int32, Bool}
+  private def self.fma_parts(x: Float64) -> {UInt64, Int32, Bool}
     ix = IyiFloatText.bits_of(x)
     e = ix.unsafe_shr(52_u64).unsafe_to_i32
     sign = e & 0x800 != 0
@@ -4661,7 +4661,7 @@ pub struct Math
 
   # The 128-bit product of two significands of 54 bits, as its high and
   # low words, from 32-bit halves: the middle sum cannot carry out.
-  private def self.fma_wide(x : UInt64, y : UInt64) : {UInt64, UInt64}
+  private def self.fma_wide(x: UInt64, y: UInt64) -> {UInt64, UInt64}
     xlo = x & 0xffffffff_u64
     xhi = x.unsafe_shr(32_u64)
     ylo = y & 0xffffffff_u64
@@ -4674,7 +4674,7 @@ pub struct Math
   end
 
   # Whether any of the bits a shift would drop is set: the sticky bit.
-  private def self.fma_sticky(bits : UInt64) : UInt64
+  private def self.fma_sticky(bits: UInt64) -> UInt64
     bits != 0_u64 ? 1_u64 : 0_u64
   end
 
@@ -4688,7 +4688,7 @@ pub struct Math
   # zero; everything else is musl's, below. Three to four times as fast as musl's
   # on the processor without FMA, where CORE-MATH's functions make a
   # dozen calls apiece.
-  private def self.soft_fma(x : Float64, y : Float64, z : Float64) : Float64
+  private def self.soft_fma(x: Float64, y: Float64, z: Float64) -> Float64
     ex = (IyiFloatText.bits_of(x).unsafe_shr(52_u64) & 0x7ff_u64).unsafe_to_i32
     ey = (IyiFloatText.bits_of(y).unsafe_shr(52_u64) & 0x7ff_u64).unsafe_to_i32
     ez = (IyiFloatText.bits_of(z).unsafe_shr(52_u64) & 0x7ff_u64).unsafe_to_i32
@@ -4722,7 +4722,7 @@ pub struct Math
     musl_fma(x, y, z)
   end
 
-  private def self.musl_fma(x : Float64, y : Float64, z : Float64) : Float64
+  private def self.musl_fma(x: Float64, y: Float64, z: Float64) -> Float64
     mx, ex, sx = fma_parts(x)
     my, ey, sy = fma_parts(y)
     mz, ez, sz = fma_parts(z)
@@ -4816,7 +4816,7 @@ pub struct Math
     ldexp(r, e)
   end
 
-  private def self.soft_fmaf(x : Float32, y : Float32, z : Float32) : Float32
+  private def self.soft_fmaf(x: Float32, y: Float32, z: Float32) -> Float32
     xy = x.to_f64 * y.to_f64
     wide = z.to_f64
     r = xy + wide
@@ -4853,7 +4853,7 @@ pub struct Math
   # `n : Int32` a Float64, as it was; a pair neither of which casts to the
   # other's type, an Int64 and a UInt64 or a number and a String, is
   # refused at the call.
-  def self.min(a : T, b : T) : T forall T
+  def self.min(a: T, b: T) -> T forall T
     {% if T == ::Float64 || T == ::Float32 %}
       ieee_min(a, b)
     {% else %}
@@ -4861,7 +4861,7 @@ pub struct Math
     {% end %}
   end
 
-  def self.max(a : T, b : T) : T forall T
+  def self.max(a: T, b: T) -> T forall T
     {% if T == ::Float64 || T == ::Float32 %}
       ieee_max(a, b)
     {% else %}
@@ -4870,7 +4870,7 @@ pub struct Math
   end
 
   # The smaller, with the number when one side is NaN, and -0.0 over 0.0.
-  private def self.ieee_min(a : Float64, b : Float64) : Float64
+  private def self.ieee_min(a: Float64, b: Float64) -> Float64
     return b if a != a
     return a if b != b
     return a if a < b
@@ -4878,7 +4878,7 @@ pub struct Math
     copysign(1.0, a) < 0.0 ? a : b
   end
 
-  private def self.ieee_min(a : Float32, b : Float32) : Float32
+  private def self.ieee_min(a: Float32, b: Float32) -> Float32
     return b if a != a
     return a if b != b
     return a if a < b
@@ -4887,7 +4887,7 @@ pub struct Math
   end
 
   # The larger, with the number when one side is NaN, and 0.0 over -0.0.
-  private def self.ieee_max(a : Float64, b : Float64) : Float64
+  private def self.ieee_max(a: Float64, b: Float64) -> Float64
     return b if a != a
     return a if b != b
     return a if a > b
@@ -4895,7 +4895,7 @@ pub struct Math
     copysign(1.0, a) < 0.0 ? b : a
   end
 
-  private def self.ieee_max(a : Float32, b : Float32) : Float32
+  private def self.ieee_max(a: Float32, b: Float32) -> Float32
     return b if a != a
     return a if b != b
     return a if a > b
@@ -5124,28 +5124,28 @@ pub struct Math
   ]
 
   # Nearest integer, ties to even, of 0 <= x < 2^52.
-  private def self.invtrig_roundeven(x : Float64) : Float64
+  private def self.invtrig_roundeven(x: Float64) -> Float64
     (x + 4503599627370496.0) - 4503599627370496.0
   end
 
-  private def self.invtrig_fasttwosum(x : Float64, y : Float64) : {Float64, Float64}
+  private def self.invtrig_fasttwosum(x: Float64, y: Float64) -> {Float64, Float64}
     s = x + y
     z = s - x
     {s, y - z}
   end
 
-  private def self.invtrig_fastsum(xh : Float64, xl : Float64, yh : Float64, yl : Float64) : {Float64, Float64}
+  private def self.invtrig_fastsum(xh: Float64, xl: Float64, yh: Float64, yl: Float64) -> {Float64, Float64}
     sh, sl = invtrig_fasttwosum(xh, yh)
     {sh, (xl + yl) + sl}
   end
 
-  private def self.invtrig_muldd(xh : Float64, xl : Float64, ch : Float64, cl : Float64) : {Float64, Float64}
+  private def self.invtrig_muldd(xh: Float64, xl: Float64, ch: Float64, cl: Float64) -> {Float64, Float64}
     ahhh = ch * xh
     {ahhh, (cl * xh + ch * xl) + fma(ch, xh, ahhh * -1.0)}
   end
 
   # polydd over INVTRIG_C (n = 5); l is the low tail fed in.
-  private def self.invtrig_polydd(xh : Float64, xl : Float64, l : Float64) : {Float64, Float64}
+  private def self.invtrig_polydd(xh: Float64, xl: Float64, l: Float64) -> {Float64, Float64}
     c = INVTRIG_C.to_unsafe
     ch, l = invtrig_fasttwosum(IyiFloatText.from_bits(c[8]), l)
     cl = IyiFloatText.from_bits(c[9]) + l
@@ -5160,7 +5160,7 @@ pub struct Math
 
   # asin(z + zl) + (f0h + f0l) on the shared table: row round(128 z^2), t the
   # offset from it; {lb, ub} bracket the result.
-  private def self.invtrig_fast(z : Float64, zl : Float64, t : Float64, jd : Float64, f0h : Float64, f0l : Float64, eps : Float64) : {Float64, Float64}
+  private def self.invtrig_fast(z: Float64, zl: Float64, t: Float64, jd: Float64, f0h: Float64, f0l: Float64, eps: Float64) -> {Float64, Float64}
     c = INVTRIG_CC.to_unsafe
     j = jd.unsafe_to_i32 * 8
     t2 = t * t
@@ -5175,7 +5175,7 @@ pub struct Math
   # The refinements' common start: sqrt(1 - x^2) as ch + cl, then the
   # rotation by the table angle jf*pi/64 to v + dv, and the asin series of
   # it (times s) as {fh, fl}.
-  private def self.invtrig_rotate(x : Float64, jf : Int32, s : Float64) : {Float64, Float64}
+  private def self.invtrig_rotate(x: Float64, jf: Int32, s: Float64) -> {Float64, Float64}
     s2 = x * x
     dx2 = fma(x, x, s2 * -1.0)
     c2h, c2l = invtrig_fasttwosum(1.0, s2 * -1.0)
@@ -5209,7 +5209,7 @@ pub struct Math
     invtrig_muldd(v, dv, fh, fl)
   end
 
-  private def self.atan_muldd_acc(xh : Float64, xl : Float64, ch : Float64, cl : Float64) : {Float64, Float64}
+  private def self.atan_muldd_acc(xh: Float64, xl: Float64, ch: Float64, cl: Float64) -> {Float64, Float64}
     ahlh = ch * xl
     alhh = cl * xh
     ahhh = ch * xh
@@ -5218,14 +5218,14 @@ pub struct Math
     invtrig_fasttwosum(ahhh, ahhl)
   end
 
-  private def self.atan_adddd(xh : Float64, xl : Float64, ch : Float64, cl : Float64) : {Float64, Float64}
+  private def self.atan_adddd(xh: Float64, xl: Float64, ch: Float64, cl: Float64) -> {Float64, Float64}
     s = xh + ch
     d = s - xh
     {s, ((ch - d) + (xh + (d - s))) + (xl + cl)}
   end
 
   # as_atan_refine2's polydd over its 3-row ch.
-  private def self.atan_polydd(xh : Float64, xl : Float64, l : Float64) : {Float64, Float64}
+  private def self.atan_polydd(xh: Float64, xl: Float64, l: Float64) -> {Float64, Float64}
     ch = -0.14285714285714285 + l
     cl = (-0.14285714285714285 - ch) + l + -7.930161522310759e-18
     ch, cl = atan_muldd_acc(xh, xl, ch, cl)
@@ -5242,7 +5242,7 @@ pub struct Math
   end
 
   # as_atan_refine2: 0x1p-27 <= |x|, a the fast path's approximation.
-  private def self.atan_refine(x : Float64, a : Float64) : Float64
+  private def self.atan_refine(x: Float64, a: Float64) -> Float64
     tab = ATAN_A.to_unsafe
     phi = a.abs * 81.48733086305042 + 256.5
     i = (IyiFloatText.bits_of(phi).unsafe_shr(44_u64) & 0xff_u64).unsafe_to_i32
@@ -5308,7 +5308,7 @@ pub struct Math
     v1 + v0
   end
 
-  private def self.asin_database(x : Float64, f : Float64) : Float64
+  private def self.asin_database(x: Float64, f: Float64) -> Float64
     db = ASIN_DB.to_unsafe
     ax = x.abs
     a = 0
@@ -5328,7 +5328,7 @@ pub struct Math
   end
 
   # as_asin_refine, phi the fast path's approximation.
-  private def self.asin_refine(x : Float64, phi : Float64) : Float64
+  private def self.asin_refine(x: Float64, phi: Float64) -> Float64
     jf = invtrig_roundeven(phi.abs * 20.371832715762604).unsafe_to_i32
     sgn = copysign(1.0, x)
     jt = jf.to_f64 * sgn
@@ -5352,7 +5352,7 @@ pub struct Math
   end
 
   # as_acos_refine, phi the fast path's approximation.
-  private def self.acos_refine(x : Float64, phi : Float64) : Float64
+  private def self.acos_refine(x: Float64, phi: Float64) -> Float64
     jf = invtrig_roundeven((phi - 1.5707963267948966).abs * 20.371832715762604).unsafe_to_i32
     sgn = copysign(1.0, x)
     jt = 32.0 - jf.to_f64 * sgn
@@ -5391,7 +5391,7 @@ pub struct Math
     ph + pl
   end
 
-  def self.atan(value : Float64) : Float64
+  def self.atan(value: Float64) -> Float64
     x = value
     bits = IyiFloatText.bits_of(x)
     at = bits & 0x7fffffffffffffff_u64
@@ -5446,11 +5446,11 @@ pub struct Math
     atan_refine(x, ub)
   end
 
-  def self.atan(value : Float32) : Float32
+  def self.atan(value: Float32) -> Float32
     atan(value.to_f64).to_f32
   end
 
-  def self.atan(value : T) : Float64 forall T
+  def self.atan(value: T) -> Float64 forall T
     atan(value.to_f64)
   end
 
@@ -5598,12 +5598,12 @@ pub struct Math
     0xc90fdaa22168c234_u64, 0xc4c6628b80dc1cd1_u64, 0x29024e088a67cc74_u64, 0x0000000000000002_u64, 0x0000000000000000_u64,
   ]
 
-  private def self.atan2_row(t : Pointer(UInt64), i : Int32) : {UInt64, UInt64, UInt64, Int64, UInt64}
+  private def self.atan2_row(t: Pointer(UInt64), i: Int32) -> {UInt64, UInt64, UInt64, Int64, UInt64}
     {t[5 * i], t[5 * i + 1], t[5 * i + 2], t[5 * i + 3].unsafe_to_i64, t[5 * i + 4]}
   end
 
   # lshift / rshift: the 192-bit significand h:m:l shifted by k bits.
-  private def self.atan2_shl192(h : UInt64, m : UInt64, l : UInt64, k : UInt64) : {UInt64, UInt64, UInt64}
+  private def self.atan2_shl192(h: UInt64, m: UInt64, l: UInt64, k: UInt64) -> {UInt64, UInt64, UInt64}
     return {h, m, l} if k == 0_u64
     return {0_u64, 0_u64, 0_u64} if k >= 192_u64
     return {l.unsafe_shl(k &- 128_u64), 0_u64, 0_u64} if k >= 128_u64
@@ -5615,7 +5615,7 @@ pub struct Math
     {h.unsafe_shl(k) | m.unsafe_shr(64_u64 &- k), m.unsafe_shl(k) | l.unsafe_shr(64_u64 &- k), l.unsafe_shl(k)}
   end
 
-  private def self.atan2_shr192(h : UInt64, m : UInt64, l : UInt64, k : UInt64) : {UInt64, UInt64, UInt64}
+  private def self.atan2_shr192(h: UInt64, m: UInt64, l: UInt64, k: UInt64) -> {UInt64, UInt64, UInt64}
     return {h, m, l} if k == 0_u64
     return {0_u64, 0_u64, 0_u64} if k >= 192_u64
     return {0_u64, 0_u64, h.unsafe_shr(k &- 128_u64)} if k >= 128_u64
@@ -5628,7 +5628,7 @@ pub struct Math
   end
 
   # a - b modulo 2^192.
-  private def self.atan2_sub192(ah : UInt64, am : UInt64, al : UInt64, bh : UInt64, bm : UInt64, bl : UInt64) : {UInt64, UInt64, UInt64}
+  private def self.atan2_sub192(ah: UInt64, am: UInt64, al: UInt64, bh: UInt64, bm: UInt64, bl: UInt64) -> {UInt64, UInt64, UInt64}
     l = al &- bl
     h, m = trig_sub128(ah, am, bh, bm)
     h, m = trig_sub128(h, m, 0_u64, l > al ? 1_u64 : 0_u64)
@@ -5636,14 +5636,14 @@ pub struct Math
   end
 
   # The leading zero count of a nonzero h:m:l.
-  private def self.atan2_clz192(h : UInt64, m : UInt64, l : UInt64) : UInt64
+  private def self.atan2_clz192(h: UInt64, m: UInt64, l: UInt64) -> UInt64
     return trig_clz(h) if h != 0_u64
     return 64_u64 &+ trig_clz(m) if m != 0_u64
     128_u64 &+ trig_clz(l)
   end
 
   # cmp_tint_abs: -1, 0 or 1 as |a| <, = or > |b|.
-  private def self.atan2_cmp_abs(ah : UInt64, am : UInt64, al : UInt64, aex : Int64, bh : UInt64, bm : UInt64, bl : UInt64, bex : Int64) : Int32
+  private def self.atan2_cmp_abs(ah: UInt64, am: UInt64, al: UInt64, aex: Int64, bh: UInt64, bm: UInt64, bl: UInt64, bex: Int64) -> Int32
     return bh == 0_u64 ? 0 : -1 if ah == 0_u64
     return 1 if bh == 0_u64
     return aex > bex ? 1 : -1 if aex != bex
@@ -5653,7 +5653,7 @@ pub struct Math
   end
 
   # mul_tint: the product, with error < 10 ulps.
-  private def self.atan2_mul(ah : UInt64, am : UInt64, al : UInt64, aex : Int64, asg : UInt64, bh : UInt64, bm : UInt64, bl : UInt64, bex : Int64, bsg : UInt64) : {UInt64, UInt64, UInt64, Int64, UInt64}
+  private def self.atan2_mul(ah: UInt64, am: UInt64, al: UInt64, aex: Int64, asg: UInt64, bh: UInt64, bm: UInt64, bl: UInt64, bex: Int64, bsg: UInt64) -> {UInt64, UInt64, UInt64, Int64, UInt64}
     rex = aex &+ bex
     rh, rm = trig_mul64(ah, bh)
     h, rl = trig_mul64(ah, bm)
@@ -5681,7 +5681,7 @@ pub struct Math
   end
 
   # add_tint: the sum, with error < 2 ulps.
-  private def self.atan2_add(ah : UInt64, am : UInt64, al : UInt64, aex : Int64, asg : UInt64, bh : UInt64, bm : UInt64, bl : UInt64, bex : Int64, bsg : UInt64) : {UInt64, UInt64, UInt64, Int64, UInt64}
+  private def self.atan2_add(ah: UInt64, am: UInt64, al: UInt64, aex: Int64, asg: UInt64, bh: UInt64, bm: UInt64, bl: UInt64, bex: Int64, bsg: UInt64) -> {UInt64, UInt64, UInt64, Int64, UInt64}
     c = atan2_cmp_abs(ah, am, al, aex, bh, bm, bl, bex)
     if c == 0
       return {0_u64, 0_u64, 0_u64, -1076_i64, 0_u64} if asg ^ bsg != 0_u64
@@ -5724,7 +5724,7 @@ pub struct Math
   end
 
   # tint_fromd: x exactly, for x not zero, infinite or NaN.
-  private def self.atan2_fromd(x : Float64) : {UInt64, UInt64, UInt64, Int64, UInt64}
+  private def self.atan2_fromd(x: Float64) -> {UInt64, UInt64, UInt64, Int64, UInt64}
     u = IyiFloatText.bits_of(x)
     ax = u & 0x7fffffffffffffff_u64
     e = ax.unsafe_shr(52_u64)
@@ -5735,7 +5735,7 @@ pub struct Math
 
   # tint_tod: a rounded to nearest; err bounds the error on l in ulps
   # (0 for a value known to be a double, which is then truncated).
-  private def self.atan2_tod(ah : UInt64, am : UInt64, al : UInt64, aex : Int64, asg : UInt64, err : UInt64, y : Float64, x : Float64) : Float64
+  private def self.atan2_tod(ah: UInt64, am: UInt64, al: UInt64, aex: Int64, asg: UInt64, err: UInt64, y: Float64, x: Float64) -> Float64
     if aex >= 1025_i64
       return asg != 0_u64 ? -8.98846567431158e+307 - 8.98846567431158e+307 : 8.98846567431158e+307 + 8.98846567431158e+307
     end
@@ -5779,7 +5779,7 @@ pub struct Math
   end
 
   # inv_tint: 1/a with absolute error < 2^-103.9 for 1 <= r <= 2.
-  private def self.atan2_inv(ah : UInt64, am : UInt64, al : UInt64, aex : Int64, asg : UInt64) : {UInt64, UInt64, UInt64, Int64, UInt64}
+  private def self.atan2_inv(ah: UInt64, am: UInt64, al: UInt64, aex: Int64, asg: UInt64) -> {UInt64, UInt64, UInt64, Int64, UInt64}
     a = atan2_tod(ah, am, al, aex, asg, 0_u64, 0.0, 0.0)
     subnormal = a.abs < 2.2250738585072014e-308
     a = a * 9007199254740992.0 if subnormal
@@ -5792,7 +5792,7 @@ pub struct Math
   end
 
   # div_tint: b/a with relative error < 2^-185.53.
-  private def self.atan2_div(bh : UInt64, bm : UInt64, bl : UInt64, bex : Int64, bsg : UInt64, ah : UInt64, am : UInt64, al : UInt64, aex : Int64, asg : UInt64) : {UInt64, UInt64, UInt64, Int64, UInt64}
+  private def self.atan2_div(bh: UInt64, bm: UInt64, bl: UInt64, bex: Int64, bsg: UInt64, ah: UInt64, am: UInt64, al: UInt64, aex: Int64, asg: UInt64) -> {UInt64, UInt64, UInt64, Int64, UInt64}
     yh, ym, yl, yex, ysg = atan2_inv(ah, am, al, aex, asg)
     rh, rm, rl, rex, rsg = atan2_mul(yh, ym, yl, yex, ysg, bh, bm, bl, bex, bsg)
     zh, zm, zl, zex, zsg = atan2_mul(ah, am, al, aex, asg, rh, rm, rl, rex, rsg)
@@ -5802,7 +5802,7 @@ pub struct Math
   end
 
   # div_tint_d: b/a for doubles.
-  private def self.atan2_div_d(b : Float64, a : Float64) : {UInt64, UInt64, UInt64, Int64, UInt64}
+  private def self.atan2_div_d(b: Float64, a: Float64) -> {UInt64, UInt64, UInt64, Int64, UInt64}
     ah, am, al, aex, asg = atan2_fromd(a)
     bh, bm, bl, bex, bsg = atan2_fromd(b)
     atan2_div(bh, bm, bl, bex, bsg, ah, am, al, aex, asg)
@@ -5810,7 +5810,7 @@ pub struct Math
 
   # atan2_accurate: the [29,29] rational approximation of atan on [0, 1] in
   # 192-bit arithmetic, for finite nonzero y and x.
-  private def self.atan2_accurate(y : Float64, x : Float64) : Float64
+  private def self.atan2_accurate(y: Float64, x: Float64) -> Float64
     t = y / x
     if t == 0.0
       return t if x > 0.0
@@ -5870,7 +5870,7 @@ pub struct Math
   end
 
   # as_atan2_special: y or x zero, infinite or NaN.
-  private def self.atan2_special(y : Float64, x : Float64) : Float64
+  private def self.atan2_special(y: Float64, x: Float64) -> Float64
     iy = IyiFloatText.bits_of(y)
     ix = IyiFloatText.bits_of(x)
     aiy = iy.unsafe_shl(1_u64)
@@ -5906,7 +5906,7 @@ pub struct Math
   # The angle of (x, y), with the zeros' and infinities' signs read the
   # way C's atan2 reads them: atan2(0.0, -0.0) is pi, atan2(-0.0, -1.0) is
   # -pi, atan2(inf, inf) is pi/4.
-  def self.atan2(y : Float64, x : Float64) : Float64
+  def self.atan2(y: Float64, x: Float64) -> Float64
     iy = IyiFloatText.bits_of(y)
     ix = IyiFloatText.bits_of(x)
     aiy = iy & 0x7fffffffffffffff_u64
@@ -5983,15 +5983,15 @@ pub struct Math
     atan2_accurate(y, x)
   end
 
-  def self.atan2(y : Float32, x : Float32) : Float32
+  def self.atan2(y: Float32, x: Float32) -> Float32
     atan2(y.to_f64, x.to_f64).to_f32
   end
 
-  def self.atan2(y : T, x : U) : Float64 forall T, U
+  def self.atan2(y: T, x: U) -> Float64 forall T, U
     atan2(y.to_f64, x.to_f64)
   end
 
-  def self.asin(value : Float64) : Float64
+  def self.asin(value: Float64) -> Float64
     x = value
     bits = IyiFloatText.bits_of(x)
     ax = bits.unsafe_shl(1_u64)
@@ -6031,15 +6031,15 @@ pub struct Math
     lb
   end
 
-  def self.asin(value : Float32) : Float32
+  def self.asin(value: Float32) -> Float32
     asin(value.to_f64).to_f32
   end
 
-  def self.asin(value : T) : Float64 forall T
+  def self.asin(value: T) -> Float64 forall T
     asin(value.to_f64)
   end
 
-  def self.acos(value : Float64) : Float64
+  def self.acos(value: Float64) -> Float64
     x = value
     bits = IyiFloatText.bits_of(x)
     ax = bits.unsafe_shl(1_u64)
@@ -6089,11 +6089,11 @@ pub struct Math
     lb
   end
 
-  def self.acos(value : Float32) : Float32
+  def self.acos(value: Float32) -> Float32
     acos(value.to_f64).to_f32
   end
 
-  def self.acos(value : T) : Float64 forall T
+  def self.acos(value: T) -> Float64 forall T
     acos(value.to_f64)
   end
 
@@ -6104,7 +6104,7 @@ pub struct Math
   # the high word: a series near zero and `half_exp` past 709 answered
   # differently in the last bit for 952 arguments of sinh in 100,000, 217
   # of cosh and 4,863 of tanh.
-  def self.sinh(value : Float64) : Float64
+  def self.sinh(value: Float64) -> Float64
     ix = high_word(value) & 0x7fffffff_i64
     return value + value if ix >= 0x7ff00000_i64
     h = IyiFloatText.bits_of(value).unsafe_shr(63_u64) != 0_u64 ? -0.5 : 0.5
@@ -6126,15 +6126,15 @@ pub struct Math
     value * 1.0e307
   end
 
-  def self.sinh(value : Float32) : Float32
+  def self.sinh(value: Float32) -> Float32
     sinh(value.to_f64).to_f32
   end
 
-  def self.sinh(value : T) : Float64 forall T
+  def self.sinh(value: T) -> Float64 forall T
     sinh(value.to_f64)
   end
 
-  def self.cosh(value : Float64) : Float64
+  def self.cosh(value: Float64) -> Float64
     ix = high_word(value) & 0x7fffffff_i64
     v = value.abs
     if ix < 0x40360000_i64
@@ -6158,15 +6158,15 @@ pub struct Math
     1.0e300 * 1.0e300
   end
 
-  def self.cosh(value : Float32) : Float32
+  def self.cosh(value: Float32) -> Float32
     cosh(value.to_f64).to_f32
   end
 
-  def self.cosh(value : T) : Float64 forall T
+  def self.cosh(value: T) -> Float64 forall T
     cosh(value.to_f64)
   end
 
-  def self.tanh(value : Float64) : Float64
+  def self.tanh(value: Float64) -> Float64
     bits = IyiFloatText.bits_of(value)
     negative = bits.unsafe_shr(63_u64) != 0_u64
     ix = high_word(value) & 0x7fffffff_i64
@@ -6190,11 +6190,11 @@ pub struct Math
     negative ? z * -1.0 : z
   end
 
-  def self.tanh(value : Float32) : Float32
+  def self.tanh(value: Float32) -> Float32
     tanh(value.to_f64).to_f32
   end
 
-  def self.tanh(value : T) : Float64 forall T
+  def self.tanh(value: T) -> Float64 forall T
     tanh(value.to_f64)
   end
 
@@ -6609,37 +6609,37 @@ pub struct Math
   private ASINH_MASK52  = 0x000fffffffffffff_u64
   private ASINH_ONE_EXP = 0x3ff0000000000000_u64
 
-  private def self.asinh_at(t : Pointer(UInt64), i : Int32) : Float64
+  private def self.asinh_at(t: Pointer(UInt64), i: Int32) -> Float64
     IyiFloatText.from_bits(t[i])
   end
 
-  private def self.asinh_fabs(x : Float64) : Float64
+  private def self.asinh_fabs(x: Float64) -> Float64
     IyiFloatText.from_bits(IyiFloatText.bits_of(x) & 0x7fffffffffffffff_u64)
   end
 
   # ddcoremath.h fasttwosum
-  private def self.asinh_fast_two_sum(x : Float64, y : Float64) : {Float64, Float64}
+  private def self.asinh_fast_two_sum(x: Float64, y: Float64) -> {Float64, Float64}
     s = x + y
     z = s - x
     {s, y - z}
   end
 
   # ddcoremath.h fasttwosub
-  private def self.asinh_fast_two_sub(x : Float64, y : Float64) : {Float64, Float64}
+  private def self.asinh_fast_two_sub(x: Float64, y: Float64) -> {Float64, Float64}
     s = x - y
     z = x - s
     {s, z - y}
   end
 
   # ddcoremath.h adddd
-  private def self.asinh_add_dd(xh : Float64, xl : Float64, ch : Float64, cl : Float64) : {Float64, Float64}
+  private def self.asinh_add_dd(xh: Float64, xl: Float64, ch: Float64, cl: Float64) -> {Float64, Float64}
     s = xh + ch
     d = s - xh
     {s, ((ch - d) + (xh + (d - s))) + (xl + cl)}
   end
 
   # ddcoremath.h muldd_acc
-  private def self.asinh_muldd_acc(xh : Float64, xl : Float64, ch : Float64, cl : Float64) : {Float64, Float64}
+  private def self.asinh_muldd_acc(xh: Float64, xl: Float64, ch: Float64, cl: Float64) -> {Float64, Float64}
     ahlh = ch * xl
     alhh = cl * xh
     ahhh = ch * xh
@@ -6650,7 +6650,7 @@ pub struct Math
   end
 
   # ddcoremath.h muldd_acc2
-  private def self.asinh_muldd_acc2(xh : Float64, xl : Float64, ch : Float64, cl : Float64) : {Float64, Float64}
+  private def self.asinh_muldd_acc2(xh: Float64, xl: Float64, ch: Float64, cl: Float64) -> {Float64, Float64}
     ahlh = ch * xl
     alhh = cl * xh
     ahhh = ch * xh
@@ -6660,7 +6660,7 @@ pub struct Math
   end
 
   # ddcoremath.h mulddd
-  private def self.asinh_mulddd(xh : Float64, xl : Float64, ch : Float64) : {Float64, Float64}
+  private def self.asinh_mulddd(xh: Float64, xl: Float64, ch: Float64) -> {Float64, Float64}
     ahlh = ch * xl
     ahhh = ch * xh
     ahhl = Math.fma(ch, xh, ahhh * -1.0)
@@ -6670,13 +6670,13 @@ pub struct Math
   end
 
   # ddcoremath.h mulddd3
-  private def self.asinh_mulddd3(xh : Float64, xl : Float64, ch : Float64) : {Float64, Float64}
+  private def self.asinh_mulddd3(xh: Float64, xl: Float64, ch: Float64) -> {Float64, Float64}
     hh = xh * ch
     {hh, Math.fma(ch, xh, hh * -1.0) + xl * ch}
   end
 
   # ddcoremath.h polydd: c holds n {hi, lo} rows, l the low tail in.
-  private def self.asinh_polydd(xh : Float64, xl : Float64, n : Int32, c : Pointer(UInt64), l : Float64) : {Float64, Float64}
+  private def self.asinh_polydd(xh: Float64, xl: Float64, n: Int32, c: Pointer(UInt64), l: Float64) -> {Float64, Float64}
     i = n - 1
     ch, cl = asinh_fast_two_sum(asinh_at(c, 2 * i), l)
     cl = cl + asinh_at(c, 2 * i + 1)
@@ -6693,7 +6693,7 @@ pub struct Math
   end
 
   # ddcoremath.h polydd3
-  private def self.asinh_polydd3(xh : Float64, xl : Float64, n : Int32, c : Pointer(UInt64), l : Float64) : {Float64, Float64}
+  private def self.asinh_polydd3(xh: Float64, xl: Float64, n: Int32, c: Pointer(UInt64), l: Float64) -> {Float64, Float64}
     i = n - 1
     ch, cl = asinh_fast_two_sum(asinh_at(c, 2 * i), l)
     cl = cl + asinh_at(c, 2 * i + 1)
@@ -6709,7 +6709,7 @@ pub struct Math
 
   # The final bit fix of the refinements: a low part exactly a power of two
   # moves one ulp toward the tail w.
-  private def self.asinh_nudge(v1 : Float64, v2 : Float64) : Float64
+  private def self.asinh_nudge(v1: Float64, v2: Float64) -> Float64
     t = IyiFloatText.bits_of(v1)
     return v1 if t & ASINH_MASK52 != 0_u64
     w = IyiFloatText.bits_of(v2)
@@ -6723,7 +6723,7 @@ pub struct Math
 
   # Index j into r1/r2, l1/l2 from the mantissa bits t (s_asinh.c, e_acosh.c,
   # e_atanh.c): b interleaves the c0, c1 fields of B.
-  private def self.asinh_index(t : UInt64, b : Pointer(Int64)) : UInt64
+  private def self.asinh_index(t: UInt64, b: Pointer(Int64)) -> UInt64
     i = t.unsafe_shr(47_u64).unsafe_to_i32
     d = (t & 0x00007fffffffffff_u64).unsafe_to_i64
     c0 = b[2 * i].unsafe_to_u64.unsafe_shl(33_u64)
@@ -6733,7 +6733,7 @@ pub struct Math
 
   # Binary search of an exception table of {x, h, l} rows; sgn multiplies
   # both parts (1.0 for acosh).
-  private def self.asinh_db_search(db : Pointer(UInt64), rows : Int32, ax : Float64, sgn : Float64, f : Float64) : Float64
+  private def self.asinh_db_search(db: Pointer(UInt64), rows: Int32, ax: Float64, sgn: Float64, f: Float64) -> Float64
     a = 0
     b = rows - 1
     m = (a + b) // 2
@@ -6753,13 +6753,13 @@ pub struct Math
 
   # log(2^e (1 + x)) for the refinements: the t1..t4 / LL tables, sum
   # L[0..2] of the four table entries plus e log 2.
-  private def self.asinh_ll_sum(i1 : Int32, i2 : Int32, i3 : Int32, i4 : Int32, k : Int32) : Float64
+  private def self.asinh_ll_sum(i1: Int32, i2: Int32, i3: Int32, i4: Int32, k: Int32) -> Float64
     ll = ASINH_LL.to_unsafe
     (asinh_at(ll, i1 * 3 + k) + asinh_at(ll, (17 + i2) * 3 + k)) + (asinh_at(ll, (34 + i3) * 3 + k) + asinh_at(ll, (51 + i4) * 3 + k))
   end
 
   # s_asinh.c as_asinh_zero
-  private def self.asinh_zero(x : Float64, x2h : Float64, x2l : Float64) : Float64
+  private def self.asinh_zero(x: Float64, x2h: Float64, x2l: Float64) -> Float64
     cl = ASINH_ZERO_CL.to_unsafe
     y2 = x2h * (asinh_at(cl, 0) + x2h * (asinh_at(cl, 1) + x2h * (asinh_at(cl, 2) + x2h * (asinh_at(cl, 3) + x2h * asinh_at(cl, 4)))))
     y1, y2 = asinh_polydd(x2h, x2l, 12, ASINH_ZERO_CH.to_unsafe, y2)
@@ -6771,7 +6771,7 @@ pub struct Math
   end
 
   # s_asinh.c as_asinh_refine
-  private def self.asinh_refine(x : Float64, zh : Float64, zl : Float64, a : Float64) : Float64
+  private def self.asinh_refine(x: Float64, zh: Float64, zl: Float64, a: Float64) -> Float64
     t = IyiFloatText.bits_of(zh)
     e = t.unsafe_shr(52_u64).unsafe_to_i32 - 0x3ff + (zl == 0.0 ? 1 : 0)
     t = (t & ASINH_MASK52) | ASINH_ONE_EXP
@@ -6827,7 +6827,7 @@ pub struct Math
   end
 
   # e_acosh.c as_acosh_one
-  private def self.acosh_one(x : Float64, sh : Float64, sl : Float64) : Float64
+  private def self.acosh_one(x: Float64, sh: Float64, sl: Float64) -> Float64
     cl = ACOSH_ONE_CL.to_unsafe
     y2 = x * (asinh_at(cl, 0) + x * (asinh_at(cl, 1) + x * (asinh_at(cl, 2) + x * (asinh_at(cl, 3) + x * (asinh_at(cl, 4) + x * asinh_at(cl, 5))))))
     y1, y2 = asinh_polydd3(x, 0.0, 10, ACOSH_ONE_CH.to_unsafe, y2)
@@ -6839,7 +6839,7 @@ pub struct Math
   end
 
   # e_acosh.c as_acosh_refine
-  private def self.acosh_refine(x : Float64, a : Float64) : Float64
+  private def self.acosh_refine(x: Float64, a: Float64) -> Float64
     ix = IyiFloatText.bits_of(x)
     zh = x
     zl = 0.0
@@ -6909,7 +6909,7 @@ pub struct Math
   end
 
   # e_atanh.c as_atanh_zero
-  private def self.atanh_zero(x : Float64) : Float64
+  private def self.atanh_zero(x: Float64) -> Float64
     x2 = x * x
     x2l = Math.fma(x, x, x2 * -1.0)
     cl = ATANH_CL.to_unsafe
@@ -6923,7 +6923,7 @@ pub struct Math
   end
 
   # e_atanh.c as_atanh_refine
-  private def self.atanh_refine(x : Float64, zh : Float64, zl : Float64, a : Float64) : Float64
+  private def self.atanh_refine(x: Float64, zh: Float64, zl: Float64, a: Float64) -> Float64
     t = IyiFloatText.bits_of(zh)
     e = t.unsafe_shr(52_u64).unsafe_to_i32 - 0x3ff
     t = (t & ASINH_MASK52) | ASINH_ONE_EXP
@@ -6974,7 +6974,7 @@ pub struct Math
 
   # Correctly rounded (CORE-MATH, s_asinh.c): odd, asinh(+-0) = +-0,
   # +-inf and NaN come back as x + x.
-  def self.asinh(value : Float64) : Float64
+  def self.asinh(value: Float64) -> Float64
     x = value
     u = IyiFloatText.bits_of(x) & 0x7fffffffffffffff_u64
     ax = IyiFloatText.from_bits(u)
@@ -7070,17 +7070,17 @@ pub struct Math
     asinh_refine(x, ah, al, ASINH_INV_LOG2 * asinh_fabs(lb))
   end
 
-  def self.asinh(value : Float32) : Float32
+  def self.asinh(value: Float32) -> Float32
     asinh(value.to_f64).to_f32
   end
 
-  def self.asinh(value : T) : Float64 forall T
+  def self.asinh(value: T) -> Float64 forall T
     asinh(value.to_f64)
   end
 
   # Correctly rounded (CORE-MATH, e_acosh.c): NaN below 1 (and for NaN),
   # acosh(1) = 0, acosh(inf) = inf.
-  def self.acosh(value : Float64) : Float64
+  def self.acosh(value: Float64) -> Float64
     x = value
     ix = IyiFloatText.bits_of(x)
     if ix >= 0x7ff0000000000000_u64
@@ -7162,17 +7162,17 @@ pub struct Math
     acosh_refine(x, ASINH_INV_LOG2 * lb)
   end
 
-  def self.acosh(value : Float32) : Float32
+  def self.acosh(value: Float32) -> Float32
     acosh(value.to_f64).to_f32
   end
 
-  def self.acosh(value : T) : Float64 forall T
+  def self.acosh(value: T) -> Float64 forall T
     acosh(value.to_f64)
   end
 
   # Correctly rounded (CORE-MATH, e_atanh.c): odd, atanh(+-1) = +-inf, NaN
   # beyond 1 in magnitude (and for NaN).
-  def self.atanh(value : Float64) : Float64
+  def self.atanh(value: Float64) -> Float64
     x = value
     aix = IyiFloatText.bits_of(x) & 0x7fffffffffffffff_u64
     ax = IyiFloatText.from_bits(aix)
@@ -7241,15 +7241,15 @@ pub struct Math
     atanh_refine(x, th, tl, ATANH_INV_LOG2 * asinh_fabs(lh + ll))
   end
 
-  def self.atanh(value : Float32) : Float32
+  def self.atanh(value: Float32) -> Float32
     atanh(value.to_f64).to_f32
   end
 
-  def self.atanh(value : T) : Float64 forall T
+  def self.atanh(value: T) -> Float64 forall T
     atanh(value.to_f64)
   end
 
-  def self.hypot(x : Float64, y : Float64) : Float64
+  def self.hypot(x: Float64, y: Float64) -> Float64
     xu = IyiFloatText.bits_of(x)
     yu = IyiFloatText.bits_of(y)
     emsk = 0x7ff0000000000000_u64
@@ -7317,11 +7317,11 @@ pub struct Math
     IyiFloatText.from_bits(thd)
   end
 
-  def self.hypot(x : Float32, y : Float32) : Float32
+  def self.hypot(x: Float32, y: Float32) -> Float32
     hypot(x.to_f64, y.to_f64).to_f32
   end
 
-  def self.hypot(x : T, y : U) : Float64 forall T, U
+  def self.hypot(x: T, y: U) -> Float64 forall T, U
     hypot(x.to_f64, y.to_f64)
   end
 
@@ -7332,7 +7332,7 @@ pub struct Math
   # value * 2^exponent, with one rounding: the exponent field is rewritten
   # outright, and a result that lands among the subnormals is scaled down
   # from a normal one in a single step.
-  def self.ldexp(value : Float64, exponent : Int32) : Float64
+  def self.ldexp(value: Float64, exponent: Int32) -> Float64
     return value if value == 0.0 || exponent == 0 || value != value || value == 2.0 * value
     m, e = frexp(value)
     step = exponent > 2200 ? 2200 : (exponent < -2200 ? -2200 : exponent)
@@ -7350,7 +7350,7 @@ pub struct Math
   # value as m * 2^e with m in [0.5, 1) (or 0, NaN or an infinity as it
   # came, with 0), read from the bits: a subnormal is first scaled up by
   # 2^54 so that it has an exponent field of its own.
-  def self.frexp(value : Float64) : {Float64, Int32}
+  def self.frexp(value: Float64) -> {Float64, Int32}
     return {value, 0} if value == 0.0 || value != value || value == 2.0 * value
     bits = IyiFloatText.bits_of(value)
     adjust = 0
@@ -8387,14 +8387,14 @@ pub struct Math
   ]
 
   # hi + lo = a + b, |a| >= |b| (s_erf_common.h fast_two_sum).
-  private def self.erf_fast_two_sum(a : Float64, b : Float64) : {Float64, Float64}
+  private def self.erf_fast_two_sum(a: Float64, b: Float64) -> {Float64, Float64}
     hi = a + b
     e = hi - a
     {hi, b - e}
   end
 
   # hi + lo = a + b (s_erf_common.h two_sum).
-  private def self.erf_two_sum(a : Float64, b : Float64) : {Float64, Float64}
+  private def self.erf_two_sum(a: Float64, b: Float64) -> {Float64, Float64}
     hi = a + b
     aa = hi - b
     bb = hi - aa
@@ -8404,14 +8404,14 @@ pub struct Math
   end
 
   # hi + lo = a * b exactly (s_erf_common.h a_mul).
-  private def self.erf_a_mul(a : Float64, b : Float64) : {Float64, Float64}
+  private def self.erf_a_mul(a: Float64, b: Float64) -> {Float64, Float64}
     hi = a * b
     {hi, fma(a, b, hi * -1.0)}
   end
 
   # erf(z) ~ h + l for 2^-61 <= z <= 0x1.7afb48dc96626p+2, with the
   # relative error bound as third value (s_erf_common.c __cr_erf_fast).
-  private def self.erf_fast(z : Float64) : {Float64, Float64, Float64}
+  private def self.erf_fast(z: Float64) -> {Float64, Float64, Float64}
     if z < 0.0625
       c0 = ERF_C0.to_unsafe
       z2h, z2l = erf_a_mul(z, z)
@@ -8461,7 +8461,7 @@ pub struct Math
 
   # erf(z) ~ h + l for 2^-61 <= z < 1/8, consulting the table of hard
   # cases when asked (s_erf_common.c __cr_erf_accurate_tiny).
-  private def self.erf_accurate_tiny(z : Float64, exceptions : Bool) : {Float64, Float64}
+  private def self.erf_accurate_tiny(z: Float64, exceptions: Bool) -> {Float64, Float64}
     if exceptions
       ex = ERF_EXCEPTIONS_TINY.to_unsafe
       i = 0
@@ -8514,7 +8514,7 @@ pub struct Math
   # erf(z) ~ h + l for 2^-61 <= z <= 0x1.7afb48dc96626p+2; erf consults
   # the tables of hard cases, erfc does not (s_erf.c and s_erfc.c
   # cr_erf_accurate).
-  private def self.erf_accurate(z : Float64, exceptions : Bool) : {Float64, Float64}
+  private def self.erf_accurate(z: Float64, exceptions: Bool) -> {Float64, Float64}
     if exceptions
       ex = ERF_EXCEPTIONS.to_unsafe
       n = ERF_EXCEPTIONS.size // 3
@@ -8558,20 +8558,20 @@ pub struct Math
   end
 
   # a * (bh + bl) (s_erfc.c s_mul).
-  private def self.erf_s_mul(a : Float64, bh : Float64, bl : Float64) : {Float64, Float64}
+  private def self.erf_s_mul(a: Float64, bh: Float64, bl: Float64) -> {Float64, Float64}
     hi, lo = erf_a_mul(a, bh)
     {hi, fma(a, bl, lo)}
   end
 
   # (ah + al) * (bh + bl) - al * bl (s_erfc.c d_mul).
-  private def self.erf_d_mul(ah : Float64, al : Float64, bh : Float64, bl : Float64) : {Float64, Float64}
+  private def self.erf_d_mul(ah: Float64, al: Float64, bh: Float64, bl: Float64) -> {Float64, Float64}
     hi, lo = erf_a_mul(ah, bh)
     lo = fma(ah, bl, lo)
     {hi, fma(al, bh, lo)}
   end
 
   # exp(zh + zl) for |zh + zl| < 2^-12.88 (s_erfc.c q_1).
-  private def self.erf_q_1(zh : Float64, zl : Float64) : {Float64, Float64}
+  private def self.erf_q_1(zh: Float64, zl: Float64) -> {Float64, Float64}
     q1 = ERF_Q1.to_unsafe
     z = zh + zl
     q = fma(IyiFloatText.from_bits(q1[4]), zh, IyiFloatText.from_bits(q1[3]))
@@ -8583,12 +8583,12 @@ pub struct Math
   end
 
   # The half-integer tie-to-even rounding of x, |x| < 2^51.
-  private def self.erf_roundeven(x : Float64) : Float64
+  private def self.erf_roundeven(x: Float64) -> Float64
     (x + 6755399441055744.0) - 6755399441055744.0
   end
 
   # exp(xh + xl) for erfc's fast path (s_erfc.c exp_1).
-  private def self.erf_exp_1(xh : Float64, xl : Float64) : {Float64, Float64}
+  private def self.erf_exp_1(xh: Float64, xl: Float64) -> {Float64, Float64}
     k = erf_roundeven(xh * 5909.278887481194)
     kh, kl = erf_s_mul(k, 0.0001692253858788929, 5.661735385366942e-21)
     yh, yl = erf_fast_two_sum(xh - kh, xl)
@@ -8609,7 +8609,7 @@ pub struct Math
 
   # 2^e * (h + l) ~ exp(xh + xl) for -742 <= xh + xl <= -2.92, to 104
   # bits (s_erfc.c exp_accurate).
-  private def self.erf_exp_accurate(xh : Float64, xl : Float64) : {Float64, Float64, Int32}
+  private def self.erf_exp_accurate(xh: Float64, xl: Float64) -> {Float64, Float64, Int32}
     e2 = ERF_ERFC_E2.to_unsafe
     k = erf_roundeven(xh * 1.4426950408889634)
     nk = k * -1.0
@@ -8651,7 +8651,7 @@ pub struct Math
   # erfc(x) ~ h + l for 0x1.713786d9c7c09p+1 < x < 0x1.b39dc41e48bfdp+4 by
   # the asymptotic expansion, with the error bound as third value
   # (s_erfc.c erfc_asympt_fast).
-  private def self.erf_erfc_asympt_fast(x : Float64) : {Float64, Float64, Float64}
+  private def self.erf_erfc_asympt_fast(x: Float64) -> {Float64, Float64, Float64}
     return {0.0, 0.0, 1.0} if x >= 25.85589130550742
     uh, ul = erf_a_mul(x, x)
     eh, el = erf_exp_1(uh * -1.0, ul * -1.0)
@@ -8693,7 +8693,7 @@ pub struct Math
 
   # erfc(x) ~ h + l for -0x1.7744f8f74e94bp+2 < x < 0x1.b39dc41e48bfdp+4,
   # with the absolute error bound as third value (s_erfc.c cr_erfc_fast).
-  private def self.erf_erfc_fast(x : Float64) : {Float64, Float64, Float64}
+  private def self.erf_erfc_fast(x: Float64) -> {Float64, Float64, Float64}
     if x < 0.0
       h, l, err = erf_fast(x * -1.0)
       err = err * h
@@ -8712,7 +8712,7 @@ pub struct Math
 
   # erfc(x) for 0x1.b59ffb450828cp+0 < x < 0x1.b39dc41e48bfdp+4, correctly
   # rounded, subnormal results included (s_erfc.c erfc_asympt_accurate).
-  private def self.erf_erfc_asympt_accurate(x : Float64) : Float64
+  private def self.erf_erfc_asympt_accurate(x: Float64) -> Float64
     ex = ERF_ERFC_EXCEPTIONS.to_unsafe
     k = 0
     while k < ERF_ERFC_EXCEPTIONS.size // 3
@@ -8773,7 +8773,7 @@ pub struct Math
 
   # erfc(x), correctly rounded, when the fast path cannot decide
   # (s_erfc.c cr_erfc_accurate).
-  private def self.erf_erfc_accurate(x : Float64) : Float64
+  private def self.erf_erfc_accurate(x: Float64) -> Float64
     if x < 0.0
       ex = ERF_ERFC_EXCEPTIONS_ACC.to_unsafe
       k = 0
@@ -8804,7 +8804,7 @@ pub struct Math
 
   # The error function, correctly rounded: glibc 2.43's CORE-MATH erf
   # (s_erf.c). NaN answers NaN, ±inf answer ±1, and ±0 keep their sign.
-  def self.erf(value : Float64) : Float64
+  def self.erf(value: Float64) -> Float64
     z = value.abs
     ux = IyiFloatText.bits_of(z)
     if ux > 0x4017afb48dc96626_u64
@@ -8836,7 +8836,7 @@ pub struct Math
   # 1 - erf(value), correctly rounded: glibc 2.43's CORE-MATH erfc
   # (s_erfc.c). NaN answers NaN, -inf 2 and +inf 0; the answer underflows
   # to 0 from 0x1.b39dc41e48bfdp+4 (about 27.23) up.
-  def self.erfc(value : Float64) : Float64
+  def self.erfc(value: Float64) -> Float64
     t = IyiFloatText.bits_of(value)
     at = t & 0x7fffffffffffffff_u64
     if t >= 0x8000000000000000_u64
@@ -8867,52 +8867,52 @@ pub struct Math
 
   # The single's: the double's answer rounded, which is the correctly
   # rounded single but where rounding twice meets a halfway point.
-  def self.erf(value : Float32) : Float32
+  def self.erf(value: Float32) -> Float32
     erf(value.to_f64).to_f32
   end
 
-  def self.erf(value : T) : Float64 forall T
+  def self.erf(value: T) -> Float64 forall T
     erf(value.to_f64)
   end
 
   # The single's: the double's answer rounded, which is the correctly
   # rounded single but where rounding twice meets a halfway point.
-  def self.erfc(value : Float32) : Float32
+  def self.erfc(value: Float32) -> Float32
     erfc(value.to_f64).to_f32
   end
 
-  def self.erfc(value : T) : Float64 forall T
+  def self.erfc(value: T) -> Float64 forall T
     erfc(value.to_f64)
   end
 
-  def self.gamma(value : Float64) : Float64
+  def self.gamma(value: Float64) -> Float64
     tgamma(value)
   end
 
   # The single's: the double's answer rounded, which is the correctly
   # rounded single but where rounding twice meets a halfway point.
-  def self.gamma(value : Float32) : Float32
+  def self.gamma(value: Float32) -> Float32
     gamma(value.to_f64).to_f32
   end
 
-  def self.gamma(value : T) : Float64 forall T
+  def self.gamma(value: T) -> Float64 forall T
     gamma(value.to_f64)
   end
 
   # log|gamma(value)|, correctly rounded (CORE-MATH, as glibc 2.43): the
   # poles at the non-positive whole numbers and both infinities answer
   # +infinity, NaN answers NaN.
-  def self.lgamma(value : Float64) : Float64
+  def self.lgamma(value: Float64) -> Float64
     lgamma_core(value)
   end
 
   # The single's: the double's answer rounded, which is the correctly
   # rounded single but where rounding twice meets a halfway point.
-  def self.lgamma(value : Float32) : Float32
+  def self.lgamma(value: Float32) -> Float32
     lgamma(value.to_f64).to_f32
   end
 
-  def self.lgamma(value : T) : Float64 forall T
+  def self.lgamma(value: T) -> Float64 forall T
     lgamma(value.to_f64)
   end
 
@@ -8920,17 +8920,17 @@ pub struct Math
   # +-infinity, the negative whole numbers and -infinity NaN; past
   # 171.62 the answer overflows to infinity, and below -184 it is a zero
   # carrying gamma's sign.
-  def self.tgamma(value : Float64) : Float64
+  def self.tgamma(value: Float64) -> Float64
     tgamma_core(value)
   end
 
   # The single's: the double's answer rounded, which is the correctly
   # rounded single but where rounding twice meets a halfway point.
-  def self.tgamma(value : Float32) : Float32
+  def self.tgamma(value: Float32) -> Float32
     tgamma(value.to_f64).to_f32
   end
 
-  def self.tgamma(value : T) : Float64 forall T
+  def self.tgamma(value: T) -> Float64 forall T
     tgamma(value.to_f64)
   end
 
@@ -10023,36 +10023,36 @@ pub struct Math
 
   # Double-double building blocks of glibc's dbl-64/ddcoremath.h (CORE-MATH).
   # Each returns the pair its C namesake returns through a pointer.
-  private def self.gamma_at(c : Pointer(UInt64), k : Int32) : Float64
+  private def self.gamma_at(c: Pointer(UInt64), k: Int32) -> Float64
     IyiFloatText.from_bits(c[k])
   end
 
-  private def self.gamma_fasttwosum(x : Float64, y : Float64) : {Float64, Float64}
+  private def self.gamma_fasttwosum(x: Float64, y: Float64) -> {Float64, Float64}
     s = x + y
     z = s - x
     {s, y - z}
   end
 
-  private def self.gamma_twosum(x : Float64, y : Float64) : {Float64, Float64}
+  private def self.gamma_twosum(x: Float64, y: Float64) -> {Float64, Float64}
     x.abs > y.abs ? gamma_fasttwosum(x, y) : gamma_fasttwosum(y, x)
   end
 
-  private def self.gamma_fastsum(xh : Float64, xl : Float64, yh : Float64, yl : Float64) : {Float64, Float64}
+  private def self.gamma_fastsum(xh: Float64, xl: Float64, yh: Float64, yl: Float64) -> {Float64, Float64}
     sh, sl = gamma_fasttwosum(xh, yh)
     {sh, (xl + yl) + sl}
   end
 
-  private def self.gamma_sumdd(xh : Float64, xl : Float64, yh : Float64, yl : Float64) : {Float64, Float64}
+  private def self.gamma_sumdd(xh: Float64, xl: Float64, yh: Float64, yl: Float64) -> {Float64, Float64}
     sh, sl = xh.abs > yh.abs ? gamma_fasttwosum(xh, yh) : gamma_fasttwosum(yh, xh)
     {sh, (xl + yl) + sl}
   end
 
-  private def self.gamma_muldd2(xh : Float64, xl : Float64, ch : Float64, cl : Float64) : {Float64, Float64}
+  private def self.gamma_muldd2(xh: Float64, xl: Float64, ch: Float64, cl: Float64) -> {Float64, Float64}
     ahhh = ch * xh
     {ahhh, (ch * xl + cl * xh) + fma(ch, xh, ahhh * -1.0)}
   end
 
-  private def self.gamma_muldd3(xh : Float64, xl : Float64, yh : Float64, yl : Float64) : {Float64, Float64}
+  private def self.gamma_muldd3(xh: Float64, xl: Float64, yh: Float64, yl: Float64) -> {Float64, Float64}
     ch = xh * yh
     cl1 = fma(xh, yh, ch * -1.0)
     tl0 = xl * yl
@@ -10061,13 +10061,13 @@ pub struct Math
     gamma_fasttwosum(ch, cl1 + cl2)
   end
 
-  private def self.gamma_mulddd2(x : Float64, ch : Float64, cl : Float64) : {Float64, Float64}
+  private def self.gamma_mulddd2(x: Float64, ch: Float64, cl: Float64) -> {Float64, Float64}
     ahhh = ch * x
     {ahhh, cl * x + fma(ch, x, ahhh * -1.0)}
   end
 
   # The polynomials read rows {hi, lo} of a table from row `row` on.
-  private def self.gamma_polyddd(x : Float64, n : Int32, c : Pointer(UInt64), row : Int32, l : Float64) : {Float64, Float64}
+  private def self.gamma_polyddd(x: Float64, n: Int32, c: Pointer(UInt64), row: Int32, l: Float64) -> {Float64, Float64}
     i = n - 1
     ch, cl = gamma_fasttwosum(gamma_at(c, 2 * (row + i)), l)
     cl = cl + gamma_at(c, 2 * (row + i) + 1)
@@ -10079,7 +10079,7 @@ pub struct Math
     {ch, cl}
   end
 
-  private def self.gamma_polydddfst(x : Float64, n : Int32, c : Pointer(UInt64), row : Int32, l : Float64) : {Float64, Float64}
+  private def self.gamma_polydddfst(x: Float64, n: Int32, c: Pointer(UInt64), row: Int32, l: Float64) -> {Float64, Float64}
     i = n - 1
     ch, cl = gamma_fasttwosum(gamma_at(c, 2 * (row + i)), l)
     cl = cl + gamma_at(c, 2 * (row + i) + 1)
@@ -10091,7 +10091,7 @@ pub struct Math
     {ch, cl}
   end
 
-  private def self.gamma_polydd2(xh : Float64, xl : Float64, n : Int32, c : Pointer(UInt64), row : Int32, l : Float64) : {Float64, Float64}
+  private def self.gamma_polydd2(xh: Float64, xl: Float64, n: Int32, c: Pointer(UInt64), row: Int32, l: Float64) -> {Float64, Float64}
     i = n - 1
     ch, cl = gamma_fasttwosum(gamma_at(c, 2 * (row + i)), l)
     cl = cl + gamma_at(c, 2 * (row + i) + 1)
@@ -10103,7 +10103,7 @@ pub struct Math
     {ch, cl}
   end
 
-  private def self.gamma_polyd(x : Float64, n : Int32, c : Pointer(UInt64), row : Int32) : Float64
+  private def self.gamma_polyd(x: Float64, n: Int32, c: Pointer(UInt64), row: Int32) -> Float64
     i = n - 1
     ch = gamma_at(c, 2 * (row + i))
     while i > 0
@@ -10114,12 +10114,12 @@ pub struct Math
   end
 
   # roundeven_finite: a tie to the even integer, the sign kept.
-  private def self.gamma_roundeven(x : Float64) : Float64
+  private def self.gamma_roundeven(x: Float64) -> Float64
     x.round
   end
 
   # Binary search of the exceptions {x, hi, lo}: hi + lo where x is one.
-  private def self.gamma_database(db : Pointer(UInt64), count : Int32, x : Float64, f : Float64) : Float64
+  private def self.gamma_database(db: Pointer(UInt64), count: Int32, x: Float64, f: Float64) -> Float64
     a = 0
     b = count - 1
     m = (a + b) // 2
@@ -10139,7 +10139,7 @@ pub struct Math
 
   # as_logd: log(x) as a double-double for x > 0, subnormals included (the
   # e_lgamma_r.c copy; e_gamma_r.c's differs only by lacking that case).
-  private def self.gamma_logd(x : Float64) : {Float64, Float64}
+  private def self.gamma_logd(x: Float64) -> {Float64, Float64}
     t = IyiFloatText.bits_of(x)
     ex = t.unsafe_shr(52_u64).unsafe_to_i32
     if ex == 0
@@ -10179,7 +10179,7 @@ pub struct Math
   # as_sinpid (e_gamma_r.c) and as_sinpipid (e_lgamma_r.c): sin(pi x) and
   # sin(pi x)/pi for x in [0, 1] from a table of 65 {lo, hi}; the latter
   # has its own expansion around 0 and 1 (`near`).
-  private def self.gamma_sinpi(x : Float64, st : Pointer(UInt64), near : Bool) : {Float64, Float64}
+  private def self.gamma_sinpi(x: Float64, st: Pointer(UInt64), near: Bool) -> {Float64, Float64}
     ax = (x - 0.5).abs
     sx = ax * 128.0
     ix = gamma_roundeven(sx)
@@ -10221,12 +10221,12 @@ pub struct Math
   end
 
   # e_gamma_r.c: split so that ulp(xh) = 2^-25.
-  private def self.tgamma_splt(x : Float64) : {Float64, Float64}
+  private def self.tgamma_splt(x: Float64) -> {Float64, Float64}
     xh = (x + 201326592.0) - 201326592.0
     {xh, x - xh}
   end
 
-  private def self.tgamma_sprod(x : Float64, x0 : Float64, x1 : Float64, x2 : Float64) : {Float64, Float64, Float64}
+  private def self.tgamma_sprod(x: Float64, x0: Float64, x1: Float64, x2: Float64) -> {Float64, Float64, Float64}
     z0 = x * x0
     z0l = fma(x, x0, z0 * -1.0)
     z1 = x * x1
@@ -10237,7 +10237,7 @@ pub struct Math
     {z0, l1, e + z0l + z2}
   end
 
-  private def self.tgamma_poly3(d : Float64, imax : Int32, ch : Pointer(UInt64), choff : Int32, jmax : Int32, cl : Pointer(UInt64), clrow : Int32) : {Float64, Float64}
+  private def self.tgamma_poly3(d: Float64, imax: Int32, ch: Pointer(UInt64), choff: Int32, jmax: Int32, cl: Pointer(UInt64), clrow: Int32) -> {Float64, Float64}
     t0 = 1.0
     t1 = 0.0
     t2 = 0.0
@@ -10260,7 +10260,7 @@ pub struct Math
     {s0, s1}
   end
 
-  private def self.tgamma_accurate(x : Float64) : Float64
+  private def self.tgamma_accurate(x: Float64) -> Float64
     if x.abs < 0.25
       c = TGAMMA_ACC_C.to_unsafe
       x2 = x * x
@@ -10378,7 +10378,7 @@ pub struct Math
   end
 
   # as_expd: exp(x + l) as (hi, lo) * 2^e.
-  private def self.tgamma_expd(x : Float64, l : Float64) : {Float64, Float64, Int32}
+  private def self.tgamma_expd(x: Float64, l: Float64) -> {Float64, Float64, Int32}
     xh, xl = gamma_muldd2(x, l, 1477.3197218702985, 2.0843800310713378e-14)
     ix = gamma_roundeven(xh)
     xh, xl = gamma_fasttwosum(xh - ix, xl)
@@ -10400,7 +10400,7 @@ pub struct Math
   end
 
   # as_lgamma_asym: Stirling's lgamma(xh + xl) for xh > 3.
-  private def self.tgamma_lgamma_asym(xh : Float64, xl : Float64) : {Float64, Float64}
+  private def self.tgamma_lgamma_asym(xh: Float64, xl: Float64) -> {Float64, Float64}
     zh = 1.0 / xh
     dz = xl * zh
     zl = (fma(zh, xh * -1.0, 1.0) - dz) * zh
@@ -10442,7 +10442,7 @@ pub struct Math
 
   # __ieee754_gamma_r as w_tgamma_compat.c answers it: signgam is always 0
   # and the domain errors are its k_standard NAN.
-  private def self.tgamma_core(x : Float64) : Float64
+  private def self.tgamma_core(x: Float64) -> Float64
     t = IyiFloatText.bits_of(x)
     ax = t.unsafe_shl(1_u64)
     if ax >= 0xffe0000000000000_u64
@@ -10607,7 +10607,7 @@ pub struct Math
   end
 
   # as_logd_accurate: log(x) as a triple-double.
-  private def self.lgamma_logd_accurate(x : Float64) : {Float64, Float64, Float64}
+  private def self.lgamma_logd_accurate(x: Float64) -> {Float64, Float64, Float64}
     t = IyiFloatText.bits_of(x)
     ex = t.unsafe_shr(52_u64).unsafe_to_i32
     if ex == 0
@@ -10652,7 +10652,7 @@ pub struct Math
   end
 
   # as_sinpipid_accurate: sin(pi x)/pi, x in [0, 1].
-  private def self.lgamma_sinpipid_accurate(x : Float64) : {Float64, Float64}
+  private def self.lgamma_sinpipid_accurate(x: Float64) -> {Float64, Float64}
     x = (x - 0.5).abs * 128.0
     ix = gamma_roundeven(x)
     d = ix - x
@@ -10676,7 +10676,7 @@ pub struct Math
   end
 
   # as_lgamma_asym_accurate: Stirling's lgamma(xh + xl) as a triple-double.
-  private def self.lgamma_asym_accurate(xh : Float64, xl : Float64) : {Float64, Float64, Float64}
+  private def self.lgamma_asym_accurate(xh: Float64, xl: Float64) -> {Float64, Float64, Float64}
     l0, l1, l2 = lgamma_logd_accurate(xh)
     l0x = 0.0
     l1x = 0.0
@@ -10740,7 +10740,7 @@ pub struct Math
 
   # lgamma(1 + t) or lgamma(2 + t) and friends around a whole argument:
   # the t * c0(t) product plus the logarithms of the steps.
-  private def self.lgamma_add_log(fh : Float64, fl : Float64, fll : Float64, x : Float64) : {Float64, Float64, Float64}
+  private def self.lgamma_add_log(fh: Float64, fl: Float64, fll: Float64, x: Float64) -> {Float64, Float64, Float64}
     lh, ll, lll = lgamma_logd_accurate(x)
     fl, fll = gamma_sumdd(fl, fll, ll, lll)
     fh, lh = gamma_twosum(fh, lh)
@@ -10748,7 +10748,7 @@ pub struct Math
     {fh, fl, fll}
   end
 
-  private def self.lgamma_accurate(x : Float64) : Float64
+  private def self.lgamma_accurate(x: Float64) -> Float64
     c0t = LGAMMA_ACC_C0.to_unsafe
     bt = LGAMMA_ACC_B.to_unsafe
     sx = x
@@ -10911,7 +10911,7 @@ pub struct Math
   end
 
   # __ieee754_lgamma_r (its sign dropped).
-  private def self.lgamma_core(x : Float64) : Float64
+  private def self.lgamma_core(x: Float64) -> Float64
     ubrd = LGAMMA_UBRD.to_unsafe
     offs = LGAMMA_OFFS.to_unsafe
     t = IyiFloatText.bits_of(x)
@@ -11044,7 +11044,7 @@ pub struct Math
   end
 
   # The piece of [0.5, 8.29541] that holds the top bits `au`.
-  private def self.lgamma_piece(au : UInt64) : Int32
+  private def self.lgamma_piece(au: UInt64) -> Int32
     ubrd = LGAMMA_UBRD.to_unsafe
     ou = (au &- ubrd[0]) & 0xffffffff_u64
     j = ((0x157ced865_u64 &- ((ou &* 0x150d_u64) & 0xffffffff_u64)) &* ou &+ 0x128000000000_u64).unsafe_shr(45_u64).unsafe_to_i32
@@ -11052,7 +11052,7 @@ pub struct Math
     j
   end
 
-  private def self.lgamma_piece_poly(z : Float64, j : Int32) : {Float64, Float64}
+  private def self.lgamma_piece_poly(z: Float64, j: Int32) -> {Float64, Float64}
     q = LGAMMA_CL.to_unsafe
     b = 8 * j
     z2 = z * z
@@ -11388,20 +11388,20 @@ pub struct Math
 
   # The high word of |x| (the sign cleared) and the low word, as fdlibm's
   # `ix` and `lx`.
-  private def self.bessel_ix(x : Float64) : Int64
+  private def self.bessel_ix(x: Float64) -> Int64
     high_word(x) & 0x7fffffff_i64
   end
 
-  private def self.bessel_lx(x : Float64) : Int64
+  private def self.bessel_lx(x: Float64) -> Int64
     (IyiFloatText.bits_of(x) & 0xffffffff_u64).unsafe_to_i64
   end
 
-  private def self.bessel_negative(x : Float64) : Bool
+  private def self.bessel_negative(x: Float64) -> Bool
     IyiFloatText.bits_of(x).unsafe_shr(63_u64) != 0_u64
   end
 
   # pzero/pone's rational function: 1 + r(z)/s(z), z = 1/x^2.
-  private def self.bessel_p_rational(x : Float64, p : Pointer(Float64), q : Pointer(Float64)) : Float64
+  private def self.bessel_p_rational(x: Float64, p: Pointer(Float64), q: Pointer(Float64)) -> Float64
     z = 1.0 / (x * x)
     r1 = p[0] + z * p[1]
     z2 = z * z
@@ -11417,7 +11417,7 @@ pub struct Math
   end
 
   # qzero/qone's rational function r(z)/s(z), z = 1/x^2.
-  private def self.bessel_q_rational(x : Float64, p : Pointer(Float64), q : Pointer(Float64)) : Float64
+  private def self.bessel_q_rational(x: Float64, p: Pointer(Float64), q: Pointer(Float64)) -> Float64
     z = 1.0 / (x * x)
     r1 = p[0] + z * p[1]
     z2 = z * z
@@ -11434,7 +11434,7 @@ pub struct Math
   end
 
   # P(0, x) for x >= 2.
-  private def self.bessel_pzero(x : Float64) : Float64
+  private def self.bessel_pzero(x: Float64) -> Float64
     ix = bessel_ix(x)
     return 1.0 if ix >= 0x41b00000_i64
     return bessel_p_rational(x, BESSEL_P0_R8.to_unsafe, BESSEL_P0_S8.to_unsafe) if ix >= 0x40200000_i64
@@ -11444,7 +11444,7 @@ pub struct Math
   end
 
   # Q(0, x) for x >= 2.
-  private def self.bessel_qzero(x : Float64) : Float64
+  private def self.bessel_qzero(x: Float64) -> Float64
     ix = bessel_ix(x)
     return -0.125 / x if ix >= 0x41b00000_i64
     if ix >= 0x40200000_i64
@@ -11460,7 +11460,7 @@ pub struct Math
   end
 
   # P(1, x) for x >= 2.
-  private def self.bessel_pone(x : Float64) : Float64
+  private def self.bessel_pone(x: Float64) -> Float64
     ix = bessel_ix(x)
     return 1.0 if ix >= 0x41b00000_i64
     return bessel_p_rational(x, BESSEL_P1_R8.to_unsafe, BESSEL_P1_S8.to_unsafe) if ix >= 0x40200000_i64
@@ -11470,7 +11470,7 @@ pub struct Math
   end
 
   # Q(1, x) for x >= 2.
-  private def self.bessel_qone(x : Float64) : Float64
+  private def self.bessel_qone(x: Float64) -> Float64
     ix = bessel_ix(x)
     return 0.375 / x if ix >= 0x41b00000_i64
     if ix >= 0x40200000_i64
@@ -11487,7 +11487,7 @@ pub struct Math
 
   # Order 0 for x >= 2: {sin x - cos x, sin x + cos x}, the one that cancels
   # recomputed as -cos(2x) over the other (x + x finite).
-  private def self.bessel_phase0(x : Float64, ix : Int64) : {Float64, Float64}
+  private def self.bessel_phase0(x: Float64, ix: Int64) -> {Float64, Float64}
     s = sin(x)
     c = cos(x)
     ss = s - c
@@ -11504,7 +11504,7 @@ pub struct Math
   end
 
   # Order 1 for x >= 2: {-sin x - cos x, sin x - cos x}, likewise.
-  private def self.bessel_phase1(x : Float64, ix : Int64) : {Float64, Float64}
+  private def self.bessel_phase1(x: Float64, ix: Int64) -> {Float64, Float64}
     s = sin(x)
     c = cos(x)
     ss = s * -1.0 - c
@@ -11522,7 +11522,7 @@ pub struct Math
 
   # jn and yn for x > 2^302: invsqrtpi * (the sin/cos combination n & 3
   # picks) / sqrt(x), `jn` choosing J's column and otherwise Y's.
-  private def self.bessel_huge(n : Int32, x : Float64, jn : Bool) : Float64
+  private def self.bessel_huge(n: Int32, x: Float64, jn: Bool) -> Float64
     s = sin(x)
     c = cos(x)
     case n & 3
@@ -11540,7 +11540,7 @@ pub struct Math
 
   # __ieee754_jn for x < n, x not tiny: backward recurrence from the
   # continued fraction for J(n, x)/J(n - 1, x), normalised by j0 or j1.
-  private def self.bessel_jn_backward(n : Int32, x : Float64) : Float64
+  private def self.bessel_jn_backward(n: Int32, x: Float64) -> Float64
     w = (n &+ n).to_f64 / x
     h = 2.0 / x
     q0 = w
@@ -11593,7 +11593,7 @@ pub struct Math
 
   # The Bessel function of the first kind of order 0, J0(*value*), as glibc
   # computes it.
-  def self.besselj0(value : Float64) : Float64
+  def self.besselj0(value: Float64) -> Float64
     ix = bessel_ix(value)
     return 1.0 / (value * value) if ix >= 0x7ff00000_i64
     x = value.abs
@@ -11625,18 +11625,18 @@ pub struct Math
   end
 
   # :ditto:
-  def self.besselj0(value : Float32) : Float32
+  def self.besselj0(value: Float32) -> Float32
     besselj0(value.to_f64).to_f32
   end
 
   # :ditto:
-  def self.besselj0(value : T) : Float64 forall T
+  def self.besselj0(value: T) -> Float64 forall T
     besselj0(value.to_f64)
   end
 
   # The Bessel function of the first kind of order 1, J1(*value*), as glibc
   # computes it.
-  def self.besselj1(value : Float64) : Float64
+  def self.besselj1(value: Float64) -> Float64
     ix = bessel_ix(value)
     return 1.0 / value if ix >= 0x7ff00000_i64
     y = value.abs
@@ -11670,18 +11670,18 @@ pub struct Math
   end
 
   # :ditto:
-  def self.besselj1(value : Float32) : Float32
+  def self.besselj1(value: Float32) -> Float32
     besselj1(value.to_f64).to_f32
   end
 
   # :ditto:
-  def self.besselj1(value : T) : Float64 forall T
+  def self.besselj1(value: T) -> Float64 forall T
     besselj1(value.to_f64)
   end
 
   # The Bessel function of the second kind of order 0, Y0(*value*), as glibc
   # computes it: NaN for negative *value*, -infinity at zero.
-  def self.bessely0(value : Float64) : Float64
+  def self.bessely0(value: Float64) -> Float64
     return IyiFloatText.from_bits(0x7ff8000000000000_u64) if value < 0.0
     ix = bessel_ix(value)
     return 1.0 / (value + value * value) if ix >= 0x7ff00000_i64
@@ -11712,18 +11712,18 @@ pub struct Math
   end
 
   # :ditto:
-  def self.bessely0(value : Float32) : Float32
+  def self.bessely0(value: Float32) -> Float32
     bessely0(value.to_f64).to_f32
   end
 
   # :ditto:
-  def self.bessely0(value : T) : Float64 forall T
+  def self.bessely0(value: T) -> Float64 forall T
     bessely0(value.to_f64)
   end
 
   # The Bessel function of the second kind of order 1, Y1(*value*), as glibc
   # computes it: NaN for negative *value*, -infinity at zero.
-  def self.bessely1(value : Float64) : Float64
+  def self.bessely1(value: Float64) -> Float64
     return IyiFloatText.from_bits(0x7ff8000000000000_u64) if value < 0.0
     ix = bessel_ix(value)
     return 1.0 / (value + value * value) if ix >= 0x7ff00000_i64
@@ -11753,18 +11753,18 @@ pub struct Math
   end
 
   # :ditto:
-  def self.bessely1(value : Float32) : Float32
+  def self.bessely1(value: Float32) -> Float32
     bessely1(value.to_f64).to_f32
   end
 
   # :ditto:
-  def self.bessely1(value : T) : Float64 forall T
+  def self.bessely1(value: T) -> Float64 forall T
     bessely1(value.to_f64)
   end
 
   # The Bessel function of the first kind of the given *order*,
   # Jn(*value*), as glibc computes it.
-  def self.besselj(order : Int32, value : Float64) : Float64
+  def self.besselj(order: Int32, value: Float64) -> Float64
     return value + value if value != value
     n = order
     x = value
@@ -11816,19 +11816,19 @@ pub struct Math
   end
 
   # :ditto:
-  def self.besselj(order : Int32, value : Float32) : Float32
+  def self.besselj(order: Int32, value: Float32) -> Float32
     besselj(order, value.to_f64).to_f32
   end
 
   # :ditto:
-  def self.besselj(order : Int32, value : T) : Float64 forall T
+  def self.besselj(order: Int32, value: T) -> Float64 forall T
     besselj(order, value.to_f64)
   end
 
   # The Bessel function of the second kind of the given *order*,
   # Yn(*value*), as glibc computes it: NaN for negative *value*, -infinity
   # at zero (+infinity for odd negative *order*).
-  def self.bessely(order : Int32, value : Float64) : Float64
+  def self.bessely(order: Int32, value: Float64) -> Float64
     return value + value if value != value
     return IyiFloatText.from_bits(0x7ff8000000000000_u64) if value < 0.0
     n = order
@@ -11864,12 +11864,12 @@ pub struct Math
   end
 
   # :ditto:
-  def self.bessely(order : Int32, value : Float32) : Float32
+  def self.bessely(order: Int32, value: Float32) -> Float32
     bessely(order, value.to_f64).to_f32
   end
 
   # :ditto:
-  def self.bessely(order : Int32, value : T) : Float64 forall T
+  def self.bessely(order: Int32, value: T) -> Float64 forall T
     bessely(order, value.to_f64)
   end
 
@@ -11882,7 +11882,7 @@ pub struct Math
   # widths (no `%` between them) failed to compile inside this method. A
   # pair of widths is refused at the call now, and a literal takes the
   # other argument's type.
-  def self.gcd(a : T, b : T) : T forall T
+  def self.gcd(a: T, b: T) -> T forall T
     {% raise "Math.gcd takes two integers of one type, not #{T}" unless T < ::Int %}
     zero = a - a
     signed = zero &- 1 < zero
@@ -11896,7 +11896,7 @@ pub struct Math
     signed ? zero - x : x
   end
 
-  def self.lcm(a : T, b : T) : T forall T
+  def self.lcm(a: T, b: T) -> T forall T
     {% raise "Math.lcm takes two integers of one type, not #{T}" unless T < ::Int %}
     return (a - a) if a == 0 || b == 0
     (a.abs // gcd(a, b)) * b.abs
@@ -11905,7 +11905,7 @@ pub struct Math
   # The largest r with r * r <= value, in the value's own type, by the
   # other library's bit-at-a-time method. A negative value panics, where
   # that library raises.
-  def self.isqrt(value : ::Int) : ::Int
+  def self.isqrt(value: ::Int) -> ::Int
     raise "Input must be non-negative integer" if value < 0
     return value if value < 2
     res = value - value
@@ -11925,7 +11925,7 @@ pub struct Math
 
   # The least power of two not below v, 1 for v <= 1, in v's type; one
   # the type cannot hold panics "arithmetic overflow".
-  def self.pw2ceil(v : ::Int) : ::Int
+  def self.pw2ceil(v: ::Int) -> ::Int
     one = v - v + 1
     return one if v <= 1
     power = one << ((v - v).leading_zeros_count - (v - 1).leading_zeros_count)
@@ -11936,60 +11936,60 @@ pub struct Math
   # The exponent of value as an integer, as C's ilogb and glibc answer it:
   # a subnormal's true exponent, -2147483648 for zero and NaN, 2147483647
   # for an infinity.
-  def self.ilogb(value : Float64) : Int32
+  def self.ilogb(value: Float64) -> Int32
     return -2147483648 if value == 0.0 || value != value
     return 2147483647 if value == 2.0 * value
     frexp(value)[1] - 1
   end
 
-  def self.ilogb(value : Float32) : Int32
+  def self.ilogb(value: Float32) -> Int32
     ilogb(value.to_f64)
   end
 
-  def self.ilogb(value : T) : Int32 forall T
+  def self.ilogb(value: T) -> Int32 forall T
     ilogb(value.to_f64)
   end
 
   # The exponent of value as a double: -inf for zero, +inf for an
   # infinity, NaN for NaN, as C's logb.
-  def self.logb(value : Float64) : Float64
+  def self.logb(value: Float64) -> Float64
     return -1.0 / 0.0 if value == 0.0
     return value * value if value != value || value == 2.0 * value
     ilogb(value).to_f64
   end
 
-  def self.logb(value : Float32) : Float32
+  def self.logb(value: Float32) -> Float32
     logb(value.to_f64).to_f32
   end
 
-  def self.logb(value : T) : Float64 forall T
+  def self.logb(value: T) -> Float64 forall T
     logb(value.to_f64)
   end
 
   # value * 2^exp, rounded once: `ldexp` under C's other name.
-  def self.scalbn(value : Float64, exp : Int32) : Float64
+  def self.scalbn(value: Float64, exp: Int32) -> Float64
     ldexp(value, exp)
   end
 
-  def self.scalbn(value : Float32, exp : Int32) : Float32
+  def self.scalbn(value: Float32, exp: Int32) -> Float32
     ldexp(value.to_f64, exp).to_f32
   end
 
-  def self.scalbn(value : T, exp : U) : Float64 forall T, U
+  def self.scalbn(value: T, exp: U) -> Float64 forall T, U
     ldexp(value.to_f64, exp.to_i32)
   end
 
   # scalbn with an Int64 exponent: past the range an Int32 holds every
   # answer is zero or an infinity already, so the exponent is clamped.
-  def self.scalbln(value : Float64, exp : Int64) : Float64
+  def self.scalbln(value: Float64, exp: Int64) -> Float64
     ldexp(value, exp > 100000_i64 ? 100000 : (exp < -100000_i64 ? -100000 : exp.to_i32))
   end
 
-  def self.scalbln(value : Float32, exp : Int64) : Float32
+  def self.scalbln(value: Float32, exp: Int64) -> Float32
     scalbln(value.to_f64, exp).to_f32
   end
 
-  def self.scalbln(value : T, exp : U) : Float64 forall T, U
+  def self.scalbln(value: T, exp: U) -> Float64 forall T, U
     scalbln(value.to_f64, exp.to_i64)
   end
 end

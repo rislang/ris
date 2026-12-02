@@ -66,10 +66,10 @@ FIXTURE = """class Shape
   getter height : Int32
   getter name : String
 
-  def initialize(@width : Int32, @height : Int32, @name : String)
+  def initialize(@width: Int32, @height: Int32, @name: String)
   end
 
-  def area : Int32
+  def area -> Int32
     @width * @height
   end
 end

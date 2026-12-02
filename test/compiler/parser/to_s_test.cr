@@ -23,6 +23,25 @@ private def expect_to_s(original, expected = original, emit_doc = false, file = 
   end
 end
 
+# ris: a def prints its signature in the language it was read in (SPEC
+# 7.7), so the text reads back: `x : T` and `: R` from a `.cr` file,
+# `x: T` and `-> R` from a `.ri` file.
+describe "ASTNode#to_s of a def's signature" do
+  it "keeps the old form for a Crystal def" do
+    node = Parser.new("def f(x : Int32, y : String = \"\") : Int32\n  x\nend").parse
+    node.to_s.should eq("def f(x : Int32, y : String = \"\") : Int32\n  x\nend")
+    node.clone.to_s.should eq(node.to_s)
+  end
+
+  it "writes SPEC 7.7's form for a ris def" do
+    parser = Parser.new("def f(x: Int32, y: String = \"\") -> Int32\n  x\nend")
+    parser.filename = "x.ri"
+    node = parser.parse
+    node.to_s.should eq("def f(x: Int32, y: String = \"\") -> Int32\n  x\nend")
+    node.clone.to_s.should eq(node.to_s)
+  end
+end
+
 describe "ASTNode#to_s" do
   expect_to_s "([] of T).foo"
   expect_to_s "({} of K => V).foo"

@@ -1,13 +1,13 @@
 class Holder(T)
-  getter value : T
+  getter value: T
 
-  def initialize(@value : T)
+  def initialize(@value: T)
   end
 end
 
 class Buffers
-  getter first : Array(Int32) = [1, 2]
-  getter second : Array(Int32) = [3, 4]
+  getter first: Array(Int32) = [1, 2]
+  getter second: Array(Int32) = [3, 4]
 end
 
 buffers = Buffers.new

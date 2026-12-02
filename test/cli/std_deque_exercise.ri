@@ -16,11 +16,11 @@ module bench/std_deque_exercise
 import std/deque::{Deque}
 import std/enumerable::{Enumerable}
 
-def assert_true(label : String, condition : Bool) : Nil
+def assert_true(label: String, condition: Bool) -> Nil
   raise "assertion failed for #{label}: expected true, got false" unless condition
 end
 
-def assert_equal(label : String, actual : String, expected : String) : Nil
+def assert_equal(label: String, actual: String, expected: String) -> Nil
   raise "assertion failed for #{label}: expected #{expected}, got #{actual}" if actual != expected
 end
 

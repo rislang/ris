@@ -10,22 +10,22 @@ import std/time::{Time}
 
 @[OnTape]
 class FakeIssuer
-  @view : AutocertView
+  @view: AutocertView
 
-  def initialize(config : AutocertConfig)
+  def initialize(config: AutocertConfig)
     view = AutocertView.new(config)
     @view = view
   end
 
-  def config : AutocertConfig
+  def config -> AutocertConfig
     @view.config
   end
 
-  def cache : AutocertDirCache
+  def cache -> AutocertDirCache
     @view.cache
   end
 
-  def issue(name : String) : AutocertError?
+  def issue(name: String) -> AutocertError?
     prior = cache.get("attempt")
     count = prior.is_a?(String) ? prior.to_i + 1 : 1
     cache.put("attempt", count.to_s)
@@ -49,9 +49,9 @@ end
 
 @[OnTape]
 struct TestSettings
-  getter config : AutocertConfig
+  getter config: AutocertConfig
 
-  def initialize(root : String, mode : String)
+  def initialize(root: String, mode: String)
     hosts = Array(String).new(1)
     hosts << "localhost"
     config = AutocertConfig.new(mode, root, hosts)
@@ -62,28 +62,28 @@ struct TestSettings
   end
 end
 
-def settings(root : String, mode : String) : AutocertConfig
+def settings(root: String, mode: String) -> AutocertConfig
   TestSettings.new(root, mode).config
 end
 
 @[OnTape]
 struct ManagerConfig
-  getter config : AutocertConfig
+  getter config: AutocertConfig
 
-  def initialize(@config : AutocertConfig)
+  def initialize(@config: AutocertConfig)
   end
 end
 
 @[OnTape]
 struct ReaderConfig
-  getter config : AutocertConfig
-  getter left_ms : Int32
+  getter config: AutocertConfig
+  getter left_ms: Int32
 
-  def initialize(@config : AutocertConfig, @left_ms : Int32 = 3000)
+  def initialize(@config: AutocertConfig, @left_ms: Int32 = 3000)
   end
 end
 
-def start_manager(group : IyiGroup, config : AutocertConfig) : IyiTask(Bool)
+def start_manager(group: IyiGroup, config: AutocertConfig) -> IyiTask(Bool)
   RisBoard.post(ManagerConfig.new(config))
   group.spawn do
     startup = RisBoard.take(ManagerConfig)
@@ -93,7 +93,7 @@ end
 
 @[OnTape]
 struct RisReaderSettings
-  getter value : ReaderConfig
+  getter value: ReaderConfig
 
   def initialize
     got = RisBoard.take(ReaderConfig)
@@ -102,11 +102,11 @@ struct RisReaderSettings
   end
 end
 
-def reader_settings : ReaderConfig
+def reader_settings -> ReaderConfig
   RisReaderSettings.new.value
 end
 
-def count(config : AutocertConfig) : Int32
+def count(config: AutocertConfig) -> Int32
   text = AutocertDirCache.new(config.cache_dir).get("attempt")
   text.is_a?(String) ? text.to_i : 0
 end
@@ -120,7 +120,7 @@ end
 struct ServeAfterStop
 end
 
-def persistent_server : Bool
+def persistent_server -> Bool
   view = AutocertView.new(reader_settings.config)
   first = view.identity_for("localhost", nil)
   return false unless first.is_a?(TlsIdentity)

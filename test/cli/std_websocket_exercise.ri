@@ -17,7 +17,7 @@ module bench/std_websocket_exercise
 # one another's lifecycle messages. Stop gives the response time to flush.
 # These exercises still use std's legacy String APIs and assertions.
 # Board messages themselves own copied tape text; this is the heap adapter.
-def ris_heap_text(value : String) : String
+def ris_heap_text(value: String) -> String
   value.to_s
 end
 
@@ -32,40 +32,40 @@ module RisExerciseServer
 
   @[OnTape]
   struct RisConfig(C, H)
-    getter value : C
+    getter value: C
 
     def initialize(@value)
     end
   end
 
-  def self.port : Int32
+  def self.port -> Int32
     probe = IyiSocket.listen("127.0.0.1", 0)
     port = probe.local_port
     probe.close
     port
   end
 
-  def self.ready(handler : H.class) : Nil forall H
+  def self.ready(handler: H.class) -> Nil forall H
     raise "ready queue full" unless RisBoard.post(RisReady(H).new)
   end
 
-  def self.wait(handler : H.class) : Nil forall H
+  def self.wait(handler: H.class) -> Nil forall H
     ready = RisBoard.take(RisReady(H), 10000_i64)
     raise "cancelled before listening" if ready.is_a?(Cancelled)
     raise "server did not listen within 10 s" unless ready[1]
   end
 
-  def self.stop(handler : H.class) : Nil forall H
+  def self.stop(handler: H.class) -> Nil forall H
     raise "stop queue full" unless RisBoard.post(RisStop(H).new)
   end
 
-  def self.answer(port : Int32, config : C, handler : H.class,
-                  stream_bodies : Bool = false, compress : Bool = false,
-                  timeout_ms : Int32 = 60000,
-                  request_timeout_ms : Int32 = Server::REQUEST_TIMEOUT,
-                  max_connections : Int32 = 64,
-                  print_port : Bool = false,
-                  port_file : String? = nil) : Nil forall C, H
+  def self.answer(port: Int32, config: C, handler: H.class,
+                  stream_bodies: Bool = false, compress: Bool = false,
+                  timeout_ms: Int32 = 60000,
+                  request_timeout_ms: Int32 = Server::REQUEST_TIMEOUT,
+                  max_connections: Int32 = 64,
+                  print_port: Bool = false,
+                  port_file: String? = nil) -> Nil forall C, H
     raise "config queue full" unless RisBoard.post(RisConfig(C, H).new(config))
     group do |pool|
       pool.spawn do
@@ -95,7 +95,7 @@ module RisExerciseServer
   end
 end
 
-def ris_ws_text(type : T.class) : String forall T
+def ris_ws_text(type: T.class) -> String forall T
   got = RisBoard.take(T)
   raise "observation cancelled" if got.is_a?(Cancelled)
   ris_heap_text(got.text)
@@ -103,7 +103,7 @@ end
 
 @[OnTape]
 struct RisWsHeader
-  getter text : String
+  getter text: String
 
   def initialize(@text)
   end
@@ -111,7 +111,7 @@ end
 
 @[OnTape]
 struct RisWsAgreed
-  getter text : String
+  getter text: String
 
   def initialize(@text)
   end
@@ -119,7 +119,7 @@ end
 
 @[OnTape]
 struct RisWsOrigin
-  getter text : String
+  getter text: String
 
   def initialize(@text)
   end
@@ -127,17 +127,17 @@ end
 
 @[OnTape]
 struct RisWsProxy
-  getter text : String
+  getter text: String
 
   def initialize(@text)
   end
 end
 
 class RisWs1Handler
-  @tls : TlsServerConfig?
-  @identity : TlsIdentity
+  @tls: TlsServerConfig?
+  @identity: TlsIdentity
 
-  def initialize(config : {String, String})
+  def initialize(config: {String, String})
     identity = TlsIdentity.new
     @identity = identity
     tls = TlsServerConfig.new(identity)
@@ -150,19 +150,19 @@ class RisWs1Handler
     end
   end
 
-  def listening(port : Int32) : Nil
+  def listening(port: Int32) -> Nil
     RisExerciseServer.ready(RisWs1Handler)
   end
 
-  def tls_config : TlsServerConfig?
+  def tls_config -> TlsServerConfig?
     @tls
   end
 
-  def call(req : Incoming, res : Outgoing) : Nil
+  def call(req: Incoming, res: Outgoing) -> Nil
     WebSocket.upgrade(req, res, ["chat", "superchat"])
   end
 
-  def take_over(socket : IyiSocket | TlsStream, leftover : String, res : Outgoing) : Nil
+  def take_over(socket: IyiSocket | TlsStream, leftover: String, res: Outgoing) -> Nil
     WebSocket.serve(socket, leftover, res) { |ws| echo(ws, RisWs1Handler) }
   end
 end
@@ -171,16 +171,16 @@ class RisWs2Handler
   # Which upgrade `call` answered, for `take_over` to run (a worker
   # serves one connection at a time): 1 /small, 2 /bye, 3 /greet, else
   # the chat echo.
-  @route : Int32 = 0
+  @route: Int32 = 0
 
   def initialize(config)
   end
 
-  def listening(port : Int32) : Nil
+  def listening(port: Int32) -> Nil
     RisExerciseServer.ready(RisWs2Handler)
   end
 
-  def call(req : Incoming, res : Outgoing) : Nil
+  def call(req: Incoming, res: Outgoing) -> Nil
     @route = 0
     if req.path == "/plain"
       res.body << "plain"
@@ -198,7 +198,7 @@ class RisWs2Handler
     end
   end
 
-  def take_over(socket : IyiSocket | TlsStream, leftover : String, res : Outgoing) : Nil
+  def take_over(socket: IyiSocket | TlsStream, leftover: String, res: Outgoing) -> Nil
     case @route
     when 1
       WebSocket.serve(socket, leftover, res, max_message: 1000) { |ws| echo(ws, RisWs2Handler) }
@@ -222,16 +222,16 @@ class RisWs3Handler
   def initialize(config)
   end
 
-  def listening(port : Int32) : Nil
+  def listening(port: Int32) -> Nil
     RisExerciseServer.ready(RisWs3Handler)
   end
 
-  def call(req : Incoming, res : Outgoing) : Nil
+  def call(req: Incoming, res: Outgoing) -> Nil
     raise "origin queue full" unless RisBoard.post(RisWsOrigin.new("#{req.path} proxy-auth=#{req.header("Proxy-Authorization") || "-"}".as_tape))
     WebSocket.upgrade(req, res)
   end
 
-  def take_over(socket : IyiSocket | TlsStream, leftover : String, res : Outgoing) : Nil
+  def take_over(socket: IyiSocket | TlsStream, leftover: String, res: Outgoing) -> Nil
     WebSocket.serve(socket, leftover, res) { |ws| echo(ws, RisWs3Handler) }
   end
 end
@@ -248,24 +248,24 @@ import std/file::{File}
 
 # A PEM text's certificates, kept in *store*; a text that does not read
 # panics with the reason.
-def pem_certs(store : RisCertificateStore, text : String) : Array(Certificate)
+def pem_certs(store: RisCertificateStore, text: String) -> Array(Certificate)
   if problem = store.read_pem(text)
     raise problem.message
   end
   store.kept_certificates
 end
 
-def assert_true(cond : Bool, msg : String) : Nil
+def assert_true(cond: Bool, msg: String) -> Nil
   raise "ASSERTION FAILED: #{msg}" unless cond
 end
 
-def assert_str(expected : String, actual : String, msg : String) : Nil
+def assert_str(expected: String, actual: String, msg: String) -> Nil
   raise "ASSERTION FAILED: #{msg}\n  expected #{expected.inspect}\n  got      #{actual.inspect}" unless expected == actual
 end
 
 # What `work` answers, or "refused: <why>" when it panics: run as a task,
 # whose value catches the panic.
-def answer(&work : -> String) : String
+def answer(&work: -> String) -> String
   said = ""
   group do |g|
     task = g.spawn { work.call }
@@ -281,7 +281,7 @@ def answer(&work : -> String) : String
 end
 
 # A server's end of a fresh pair, for a refused call in `answer`'s task.
-def with_server_end(& : WebSocket -> String) : String
+def with_server_end(& : WebSocket -> String) -> String
   pair_listener_1 = IyiSocket.listen("127.0.0.1", 0)
   unused_peer = IyiSocket.connect("127.0.0.1", pair_listener_1.local_port).or_panic
   b = pair_listener_1.accept.or_panic
@@ -290,14 +290,14 @@ def with_server_end(& : WebSocket -> String) : String
   (yield socket).copy_to(Program.tape)
 end
 
-def bytes(list : Array(Int32)) : String
+def bytes(list: Array(Int32)) -> String
   String.from_bytes(list.size) do |p|
     list.each_with_index { |b, i| p[i] = b.to_u8 }
   end
 end
 
 # The bytes of *text* in hex, a space between them.
-def hex(text : String) : String
+def hex(text: String) -> String
   digits = "0123456789abcdef"
   io = ""
   i = 0
@@ -311,7 +311,7 @@ def hex(text : String) : String
 end
 
 # *n* bytes that are not all the same: byte i is i * 7 + 3, mod 256.
-def pattern(n : Int32) : String
+def pattern(n: Int32) -> String
   String.from_bytes(n) do |p|
     i = 0
     while i < n
@@ -323,7 +323,7 @@ end
 
 # *n* bytes with no pattern a compressor finds: a linear congruential
 # generator's high bytes from *seed*.
-def noise(n : Int32, seed : Int32) : String
+def noise(n: Int32, seed: Int32) -> String
   x = seed.to_u32 &* 2654435761_u32 &+ 1_u32
   String.from_bytes(n) do |p|
     i = 0
@@ -336,19 +336,19 @@ def noise(n : Int32, seed : Int32) : String
 end
 
 # *data* with RFC 7692 §7.2.2's 00 00 ff ff after it.
-def tailed(data : String) : String
+def tailed(data: String) -> String
   data + bytes([0, 0, 255, 255])
 end
 
 # *data* as a compressed message's payload, by std/compress directly:
 # DEFLATE ending in a sync flush, its last four bytes left off.
-def deflated(data : String, level : Int32 = 6) : String
+def deflated(data: String, level: Int32 = 6) -> String
   z = Deflater.new(Envelope::Raw, level).compress(data)
   String.from_bytes(z.bytesize - 4) { |dst| (z.bytesize - 4).times { |k_| dst[k_] = z.byte_at(k_) } }
 end
 
 # The terms a connection agreed, as one word each.
-def terms(d : PerMessageDeflate) : String
+def terms(d: PerMessageDeflate) -> String
   "#{d.server_no_context_takeover ? "server-reset " : ""}#{d.client_no_context_takeover ? "client-reset " : ""}s#{d.server_max_window_bits} c#{d.client_max_window_bits}"
 end
 
@@ -358,7 +358,7 @@ MASK = [0x37, 0xfa, 0x21, 0x3d]
 # *fin*, the reserved bits *rsv* (already shifted into the first byte),
 # the payload masked with *mask* when there is one, and the length the
 # head declares, which is the payload's unless *declared* says otherwise.
-def frame(op : Int32, payload : String, fin : Bool = true, mask : Array(Int32)? = MASK, rsv : Int32 = 0, declared : Int64 = -1_i64) : String
+def frame(op: Int32, payload: String, fin: Bool = true, mask: Array(Int32)? = MASK, rsv: Int32 = 0, declared: Int64 = -1_i64) -> String
   n = declared >= 0_i64 ? declared : payload.bytesize.to_i64
   head = [] of Int32
   head << ((fin ? 128 : 0) | rsv | op)
@@ -395,33 +395,33 @@ end
 # A frame as the raw peer read it, viewing its bytes on the tape.
 @[OnTape]
 struct RawFrame
-  getter b0 : Int32
-  getter b1 : Int32
-  getter key : String
-  getter payload : String
+  getter b0: Int32
+  getter b1: Int32
+  getter key: String
+  getter payload: String
 
-  def initialize(@b0 : Int32, @b1 : Int32, @key : String, @payload : String)
+  def initialize(@b0: Int32, @b1: Int32, @key: String, @payload: String)
   end
 
-  def op : Int32
+  def op -> Int32
     @b0 & 15
   end
 
-  def fin? : Bool
+  def fin? -> Bool
     (@b0 & 128) != 0
   end
 
-  def masked? : Bool
+  def masked? -> Bool
     (@b1 & 128) != 0
   end
 
   # The code a close frame carries; 0 for none.
-  def code : Int32
+  def code -> Int32
     return 0 if @payload.bytesize < 2
     (@payload.byte_at(0).to_i32 << 8) | @payload.byte_at(1).to_i32
   end
 
-  def reason : String
+  def reason -> String
     @payload.bytesize > 2 ? @payload[2, @payload.bytesize - 2] : ""
   end
 end
@@ -429,7 +429,7 @@ end
 # The other end of a connection, byte by byte: what the module's frames
 # are read with, and what hand-made frames are written with.
 class Raw
-  getter sock : IyiSocket
+  getter sock: IyiSocket
   # What came, kept whole: a read views it from @at on, and it only grows,
   # so a frame read earlier still views its bytes.
   @buf = String::Builder.new(1 << 20)
@@ -440,17 +440,17 @@ class Raw
 
   # A peer that should have written and did not fails the check after
   # five seconds rather than hang the exercise.
-  def initialize(@sock : IyiSocket)
+  def initialize(@sock: IyiSocket)
     @sock.read_timeout_ms = 5000
   end
 
-  def write(text : String) : Nil
+  def write(text: String) -> Nil
     @sock.write(text).or_panic
     nil
   end
 
   # *n* bytes, or nil when they did not come, and `@failure` says why.
-  def read_exact?(n : Int32) : String?
+  def read_exact?(n: Int32) -> String?
     while @buf.bytesize - @at < n
       have = @buf.bytesize - @at
       chunk = @sock.read(65536)
@@ -469,28 +469,28 @@ class Raw
     @buf.finish[at, n]
   end
 
-  def read_exact(n : Int32) : String
+  def read_exact(n: Int32) -> String
     got = read_exact?(n)
     raise "ASSERTION FAILED: #{@failure.finish}" unless got
     got
   end
 
   # Whether the other end closed, with nothing left unread.
-  def ended? : Bool
+  def ended? -> Bool
     return false if @buf.bytesize > @at
     @sock.read_timeout_ms = 10000
     got = @sock.read(1)
     got.is_a?(String) && got.bytesize == 0
   end
 
-  def next_frame : RawFrame
+  def next_frame -> RawFrame
     f = next_frame?
     raise "ASSERTION FAILED: #{@failure.finish}" unless f
     f
   end
 
   # The next frame, or nil when it did not come whole.
-  def next_frame? : RawFrame?
+  def next_frame? -> RawFrame?
     head = read_exact?(2)
     return nil unless head
     b0 = head.byte_at(0).to_i32
@@ -529,13 +529,13 @@ class Raw
 end
 
 # The message `receive` answered; anything else fails the check.
-def message(got : Message | Nil | Cancelled | SocketError | WebSocketError) : Message
+def message(got: Message | Nil | Cancelled | SocketError | WebSocketError) -> Message
   return got if got.is_a?(Message)
   raise "ASSERTION FAILED: a message was expected, not #{said(got)}"
 end
 
 # What a message, an end or an error is, as one line.
-def said(got : Message | Nil | Cancelled | SocketError | WebSocketError) : String
+def said(got: Message | Nil | Cancelled | SocketError | WebSocketError) -> String
   case got
   in Message
     "#{got.text? ? "text" : "binary"} #{got.data.bytesize > 64 ? got.data.bytesize.to_s + " bytes" : got.data.inspect}"
@@ -553,7 +553,7 @@ end
 # What a server's end makes of *wire*, written by a raw client: what
 # `receive` answered, then what the client read back - the close frame's
 # code, and whether the connection then ended.
-def server_fault(wire : String, max : Int32 = WebSocket::MAX_MESSAGE, deflate : PerMessageDeflate? = nil) : String
+def server_fault(wire: String, max: Int32 = WebSocket::MAX_MESSAGE, deflate: PerMessageDeflate? = nil) -> String
   pair_listener_2 = IyiSocket.listen("127.0.0.1", 0)
   a = IyiSocket.connect("127.0.0.1", pair_listener_2.local_port).or_panic
   b = pair_listener_2.accept.or_panic
@@ -579,7 +579,7 @@ def server_fault(wire : String, max : Int32 = WebSocket::MAX_MESSAGE, deflate : 
 end
 
 # What a client's end makes of *wire*, written by a raw server.
-def client_fault(wire : String, deflate : PerMessageDeflate? = nil) : String
+def client_fault(wire: String, deflate: PerMessageDeflate? = nil) -> String
   pair_listener_3 = IyiSocket.listen("127.0.0.1", 0)
   a = IyiSocket.connect("127.0.0.1", pair_listener_3.local_port).or_panic
   b = pair_listener_3.accept.or_panic
@@ -615,7 +615,7 @@ end
 # client's key; "wrong", the one for §1.3's key; or "none". An open
 # connection is "open <protocol> [deflate(<terms>)] <the first
 # message>". The request's head goes to *heads*.
-def fake_server(lines : String, after : String = "", accept : String = "right", status : String = "HTTP/1.1 101 Switching Protocols", deflate : Bool = true, heads : Array(String) = [] of String) : String
+def fake_server(lines: String, after: String = "", accept: String = "right", status: String = "HTTP/1.1 101 Switching Protocols", deflate: Bool = true, heads: Array(String) = [] of String) -> String
   l = IyiSocket.listen("127.0.0.1", 0)
   port = l.local_port
   result = "nothing"
@@ -686,7 +686,7 @@ end
 
 # The status, the body and the headers named of `upgrade`'s answer.
 # `Connection` is the server's own line, written with the 101.
-def upgraded(req : Incoming, protocols : Array(String) = [] of String) : String
+def upgraded(req: Incoming, protocols: Array(String) = [] of String) -> String
   r = Outgoing.new
   WebSocket.upgrade(req, r, protocols)
   text = "#{r.status} #{r.body.to_s.inspect}"
@@ -700,7 +700,7 @@ end
 
 # The permessage-deflate `upgrade` accepts of *offer*: the 101's
 # extension, "declined", or a refusal's status and body.
-def extension_answer(offer : String, deflate : Bool = true) : String
+def extension_answer(offer: String, deflate: Bool = true) -> String
   r = Outgoing.new
   WebSocket.upgrade(handshake({"Sec-WebSocket-Extensions" => offer}), r, deflate: deflate)
   return "#{r.status} #{r.body.to_s.inspect}" unless r.status == 101
@@ -710,12 +710,12 @@ end
 # Two ends of one connection with *deflate* agreed, over a raw pair: the
 # raw peer and the module's end, a server or a client.
 class RisDeflatePair
-  getter raw : Raw
-  getter ws : WebSocket
-  getter a : IyiSocket
-  getter b : IyiSocket
+  getter raw: Raw
+  getter ws: WebSocket
+  getter a: IyiSocket
+  getter b: IyiSocket
 
-  def initialize(deflate : PerMessageDeflate, client : Bool = false)
+  def initialize(deflate: PerMessageDeflate, client: Bool = false)
     pair_listener_4 = IyiSocket.listen("127.0.0.1", 0)
     a = IyiSocket.connect("127.0.0.1", pair_listener_4.local_port).or_panic
     b = pair_listener_4.accept.or_panic
@@ -734,7 +734,7 @@ end
 
 # --- the echo server the script's peers talk to ---------------------------
 
-def echo(ws : WebSocket, handler : H.class) : Nil forall H
+def echo(ws: WebSocket, handler: H.class) -> Nil forall H
   while true
     got = ws.receive
     case got
@@ -763,7 +763,7 @@ end
 # with it opens a tunnel to an IPv4 origin and copies both ways. One
 # task owns the listener and every connection (SPEC 5.1), so the
 # tunnels are served one after another.
-def tunnel_proxy(listener : IyiSocket) : Nil
+def tunnel_proxy(listener: IyiSocket) -> Nil
   while true
     got = listener.accept
     break unless got.is_a?(IyiSocket)
@@ -773,7 +773,7 @@ def tunnel_proxy(listener : IyiSocket) : Nil
   nil
 end
 
-def tunnel(client : IyiSocket) : Nil
+def tunnel(client: IyiSocket) -> Nil
   head = ""
   while !head.includes?("\r\n\r\n")
     piece = client.read(4096)
@@ -802,7 +802,7 @@ end
 # Each end's bytes to the other until either ends; then both are closed.
 # One task copies both ways, turn by turn, a short read timeout passing
 # the turn: the two ends are its own (SPEC 5.1).
-def relay(one : IyiSocket, other : IyiSocket) : Nil
+def relay(one: IyiSocket, other: IyiSocket) -> Nil
   one.read_timeout_ms = 5
   other.read_timeout_ms = 5
   while shuttle(one, other) && shuttle(other, one)
@@ -812,7 +812,7 @@ def relay(one : IyiSocket, other : IyiSocket) : Nil
 end
 
 # One read from *from* written to *to*: false once either has ended.
-def shuttle(from : IyiSocket, to : IyiSocket) : Bool
+def shuttle(from: IyiSocket, to: IyiSocket) -> Bool
   piece = from.read(65536)
   return true if piece.is_a?(SocketError) && piece.timed_out?
   return false unless piece.is_a?(String) && piece.bytesize > 0
@@ -821,7 +821,7 @@ end
 
 # The server for the script's peers: under TLS when a chain and key are
 # given (`wss://`).
-def serve(chain : String, key : String) : Nil
+def serve(chain: String, key: String) -> Nil
   listener = RisExerciseServer.port
   RisExerciseServer.answer(listener, {chain, key}, RisWs1Handler, print_port: true)
   puts "stopped"
@@ -831,7 +831,7 @@ end
 
 # The client for the script's Python server: `wss://localhost` with the
 # roots given, `ws://127.0.0.1` without.
-def connect(port : String, roots : String?) : Nil
+def connect(port: String, roots: String?) -> Nil
   url = "ws://127.0.0.1:#{port}/chat?x=1"
   config = TlsConfig.new
   pem_store_1 = RisCertificateStore.new
@@ -893,7 +893,7 @@ puts "  §1.3's accept value, 101 with it, 400 for seven faults and five bad key
 
 # Each section's sockets are its own: a task's handed-off end is
 # never reused by a later section (SPEC 5.1).
-def section_server_reads : Nil
+def section_server_reads -> Nil
   puts "\n== frames a server reads"
   # §5.7's examples, byte for byte.
   assert_str "81 85 37 fa 21 3d 7f 9f 4d 51 58", hex(frame(1, "Hello")), "the test's frame writer agrees with §5.7"
@@ -1003,7 +1003,7 @@ end
 
 section_server_reads
 
-def section_server_writes : Nil
+def section_server_writes -> Nil
   puts "\n== frames a server writes"
   pair_listener_8 = IyiSocket.listen("127.0.0.1", 0)
   a = IyiSocket.connect("127.0.0.1", pair_listener_8.local_port).or_panic
@@ -1049,7 +1049,7 @@ end
 
 section_server_writes
 
-def section_client_writes : Nil
+def section_client_writes -> Nil
   puts "\n== frames a client writes"
   pair_listener_9 = IyiSocket.listen("127.0.0.1", 0)
   a = IyiSocket.connect("127.0.0.1", pair_listener_9.local_port).or_panic
@@ -1099,7 +1099,7 @@ end
 
 section_client_writes
 
-def section_server_refuses : Nil
+def section_server_refuses -> Nil
   puts "\n== what a server refuses"
   assert_str "1002 WebSocket: a client's frame is not masked | close 1002", server_fault(frame(1, "bare", mask: nil)), "an unmasked client frame"
   assert_str "1002 WebSocket: reserved bits set in a frame, and no extension was agreed that uses them | close 1002", server_fault(frame(1, "x", rsv: 0x40)), "RSV1"
@@ -1150,7 +1150,7 @@ end
 
 section_server_refuses
 
-def section_client_refuses : Nil
+def section_client_refuses -> Nil
   puts "\n== what a client refuses"
   assert_str "1002 WebSocket: a server's frame is masked | close 1002", client_fault(frame(1, "masked")), "a masked server frame"
   assert_str "1007 WebSocket: a text message that is not UTF-8 | close 1007", client_fault(frame(1, bytes([0xc3, 0x28]), mask: nil)), "a server's text that is not UTF-8"
@@ -1161,7 +1161,7 @@ end
 
 section_client_refuses
 
-def section_handshakes : Nil
+def section_handshakes -> Nil
   puts "\n== what a client's handshake refuses"
   ok = "Upgrade: websocket\r\nConnection: Upgrade\r\n"
   assert_str "open - text \"with the 101\"", fake_server(ok, frame(1, "with the 101", mask: nil)), "a frame that came with the 101"
@@ -1381,7 +1381,7 @@ end
 
 section_handshakes
 
-def section_close_handshake : Nil
+def section_close_handshake -> Nil
   puts "\n== close handshake"
   # The peer closes: its code is echoed, and the server ends the connection.
   [1000, 1001, 1003, 1007, 1011, 1012, 1014, 3000, 4999].each do |code|
@@ -1484,7 +1484,7 @@ end
 
 section_close_handshake
 
-def section_program_refused : Nil
+def section_program_refused -> Nil
   puts "\n== what a program is refused"
   # Each refused call is a task's own: it builds its WebSocket there
   # (SPEC 5.1), and the panic ends the task.

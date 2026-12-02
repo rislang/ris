@@ -1,7 +1,7 @@
 struct InferRow
-  getter id : Int32
+  getter id: Int32
 
-  def initialize(@id : Int32)
+  def initialize(@id: Int32)
   end
 end
 
@@ -15,7 +15,7 @@ def default_at(counts, word)
   counts[word]
 end
 
-def typed_default(counts : Hash(String, Int32), word : String) : Int32
+def typed_default(counts: Hash(String, Int32), word: String) -> Int32
   counts[word]
 end
 

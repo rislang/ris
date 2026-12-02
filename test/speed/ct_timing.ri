@@ -49,12 +49,12 @@ import std/math::{Math}
 
 # xorshift64*: the classes and the random inputs, reproducible.
 class Draw
-  @state : UInt64
+  @state: UInt64
 
-  def initialize(@state : UInt64)
+  def initialize(@state: UInt64)
   end
 
-  def next : UInt64
+  def next -> UInt64
     x = @state
     x = x ^ x.unsafe_shr(12)
     x = x ^ x.unsafe_shl(25)
@@ -63,30 +63,30 @@ class Draw
     x &* 0x2545F4914F6CDD1D_u64
   end
 
-  def bytes(count : Int32) : Array(UInt8)
+  def bytes(count: Int32) -> Array(UInt8)
     Array(UInt8).new(count) { |_| (self.next.unsafe_shr(56) & 0xFF_u64).to_u8 }
   end
 end
 
 class BigBacking
-  @limbs : Array(UInt64)
+  @limbs: Array(UInt64)
 
-  def initialize(capacity : Int32)
+  def initialize(capacity: Int32)
     @limbs = Array(UInt64).new(capacity)
   end
 
-  def keep(value : BigInt) : BigInt
+  def keep(value: BigInt) -> BigInt
     BigInt.new(value.sign, keep_limbs(value.limbs))
   end
 
-  private def keep_limbs(value : Array::View(UInt64)) : Array::View(UInt64)
+  private def keep_limbs(value: Array::View(UInt64)) -> Array::View(UInt64)
     at = @limbs.size
     @limbs.concat(value)
     @limbs[at, value.size]
   end
 end
 
-def euclid(a : BigInt, m : BigInt, result : BigBacking) : BigInt?
+def euclid(a: BigInt, m: BigInt, result: BigBacking) -> BigInt?
   work = BigBacking.new(4096)
   t0 = BigInt.new(0)
   t1 = BigInt.new(1)
@@ -105,7 +105,7 @@ def euclid(a : BigInt, m : BigInt, result : BigBacking) : BigInt?
 end
 
 # Welch's t between the times of class 0 and class 1 at or under *limit*.
-def welch(times : Array(Int64), classes : Array(Int32), limit : Int64) : Float64
+def welch(times: Array(Int64), classes: Array(Int32), limit: Int64) -> Float64
   n = [0.0, 0.0]
   mean = [0.0, 0.0]
   m2 = [0.0, 0.0]
@@ -131,7 +131,7 @@ end
 
 # One run of *target*: *samples* measurements, the largest |t| over the
 # percentile crops, and a value made of every answer so none is unused.
-def measure(target : String, samples : Int32, pem : String?) : {Float64, Int32}
+def measure(target: String, samples: Int32, pem: String?) -> {Float64, Int32}
   if target == "rsa"
     text = File.read(pem || raise("rsa needs a PEM"))
     key = RsaPrivateKey.from_pem(text).or_panic
@@ -141,8 +141,8 @@ def measure(target : String, samples : Int32, pem : String?) : {Float64, Int32}
   end
 end
 
-def measure_key(target : String, samples : Int32,
-                rsa_key : RsaPrivateKey?) : {Float64, Int32}
+def measure_key(target: String, samples: Int32,
+                rsa_key: RsaPrivateKey?) -> {Float64, Int32}
   draw = Draw.new(0x9E3779B97F4A7C15_u64)
 
   modulus = (BigInt.one << 2047) + BigInt.from_bytes(draw.bytes(255))
@@ -275,7 +275,7 @@ end
 TARGETS = ["inverse", "euclid", "rsa", "p256", "p256-length", "p256-two", "p384", "ed25519",
            "mlkem-ct", "mlkem-key", "aes-gcm", "chacha", "x25519"]
 
-def near(got : Float64, want : Float64) : Bool
+def near(got: Float64, want: Float64) -> Bool
   (got - want).abs <= 1.0e-9 * (want.abs + 1.0)
 end
 

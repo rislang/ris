@@ -5,11 +5,11 @@
 
 module bench/std_random_exercise
 
-def assert_true(cond : Bool, msg : String) : Nil
+def assert_true(cond: Bool, msg: String) -> Nil
   raise "ASSERTION FAILED: #{msg}" unless cond
 end
 
-def assert_str(expected : String, actual : String, msg : String) : Nil
+def assert_str(expected: String, actual: String, msg: String) -> Nil
   raise "ASSERTION FAILED: #{msg}\n  expected #{expected.inspect}\n  got      #{actual.inspect}" unless expected == actual
 end
 
@@ -63,17 +63,17 @@ puts "  shuffle and sample, seeded as the other library seeds them"
 
 # In place, inside a struct's field: the table a noise generator keeps.
 struct Table
-  @cells : StaticArray(Int32, 10)
+  @cells: StaticArray(Int32, 10)
 
   def initialize
     @cells = StaticArray(Int32, 10).new { |i| i + 1 }
   end
 
-  def shuffle(seed : UInt64) : Nil
+  def shuffle(seed: UInt64) -> Nil
     @cells.shuffle_in_place(Random.new(seed))
   end
 
-  def cells : Array(Int32)
+  def cells -> Array(Int32)
     @cells.to_a
   end
 end
@@ -139,7 +139,7 @@ puts "\n== bounds"
 # it; the whole of Int32 and Int64 draws without overflowing.
 # Counted from the low end and stopped at the high one, since a step past
 # the top of Int64 would overflow.
-def covers(seen : Hash(Int64, Bool), low : Int64, high : Int64) : Bool
+def covers(seen: Hash(Int64, Bool), low: Int64, high: Int64) -> Bool
   v = low
   while true
     return false unless seen.has_key?(v)

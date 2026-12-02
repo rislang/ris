@@ -1,64 +1,64 @@
 class ArgumentText
-  getter text : String
+  getter text: String
 
-  def initialize(@text : String)
+  def initialize(@text: String)
   end
 end
 
 class OptionalArgumentText
   getter calls = 0
 
-  def initialize(@text : String?)
+  def initialize(@text: String?)
   end
 
-  def take : String?
+  def take -> String?
     @calls += 1
     @text
   end
 end
 
-def width(text : String) : Int32
+def width(text: String) -> Int32
   text.size
 end
 
-def choose(text : String) : Int32
+def choose(text: String) -> Int32
   0
 end
 
-def choose(text : String) : String
+def choose(text: String) -> String
   text
 end
 
-def choose(text : String, n : Int64) : Int32
+def choose(text: String, n: Int64) -> Int32
   0
 end
 
-def choose(text : String, n : Int64) : String
+def choose(text: String, n: Int64) -> String
   text
 end
 
-def optional_width(text : String?) : Int32
+def optional_width(text: String?) -> Int32
   text ? text.size : 0
 end
 
-def optional_choose(text : String?) : String?
+def optional_choose(text: String?) -> String?
   "wrong overload"
 end
 
-def optional_choose(text : String?) : String?
+def optional_choose(text: String?) -> String?
   text
 end
 
-def optional_choose(text : String?, n : Int64) : String?
+def optional_choose(text: String?, n: Int64) -> String?
   "wrong overload"
 end
 
-def optional_choose(text : String?, n : Int64) : String?
+def optional_choose(text: String?, n: Int64) -> String?
   text
 end
 
 # A call result keeps its nilable type, even when the value is known here.
-def optional_text(text : String, present : Bool) : String?
+def optional_text(text: String, present: Bool) -> String?
   present ? text : nil
 end
 

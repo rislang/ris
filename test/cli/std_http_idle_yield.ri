@@ -44,35 +44,35 @@ module RisYieldServer
   struct RisStopped(H)
   end
 
-  def self.port : Int32
+  def self.port -> Int32
     probe = IyiSocket.listen("127.0.0.1", 0)
     port = probe.local_port
     probe.close
     port
   end
 
-  def self.ready(handler : H.class) : Nil forall H
+  def self.ready(handler: H.class) -> Nil forall H
     raise "ready queue full" unless RisBoard.post(RisReady(H).new)
   end
 
-  def self.wait(handler : H.class) : Nil forall H
+  def self.wait(handler: H.class) -> Nil forall H
     ready = RisBoard.take(RisReady(H), 10000_i64)
     raise "cancelled before listening" if ready.is_a?(Cancelled)
     raise "server did not listen within 10 s" unless ready[1]
   end
 
-  def self.stop(handler : H.class) : Nil forall H
+  def self.stop(handler: H.class) -> Nil forall H
     raise "stop queue full" unless RisBoard.post(RisStop(H).new)
   end
 
   # Whether the server stopped within 10 s of `stop`.
-  def self.stopped?(handler : H.class) : Bool forall H
+  def self.stopped?(handler: H.class) -> Bool forall H
     result = RisBoard.take(RisStopped(H), 10000_i64)
     !result.is_a?(Cancelled) && result[1]
   end
 
   # One serving task until `stop`.
-  def self.answer(port : Int32, handler : H.class) : Nil forall H
+  def self.answer(port: Int32, handler: H.class) -> Nil forall H
     group do |pool|
       pool.spawn do
         Server.answer("127.0.0.1", port, 0, handler, timeout_ms: 30000,
@@ -97,7 +97,7 @@ end
 
 # The answer: the request's version, "HTTP/1.1" or "HTTP/2". /wait waits
 # for `RisGo` first; /upgrade hands the connection over until it ends.
-def answer(req : Incoming, res : Outgoing) : Nil
+def answer(req: Incoming, res: Outgoing) -> Nil
   if req.path == "/upgrade"
     res.header("Upgrade", "hold")
     res.upgrade
@@ -108,7 +108,7 @@ def answer(req : Incoming, res : Outgoing) : Nil
 end
 
 # The upgraded connection, read until its client ends it.
-def hold(socket : IyiSocket | TlsStream) : Nil
+def hold(socket: IyiSocket | TlsStream) -> Nil
   while true
     got = socket.read(4096)
     break unless got.is_a?(String) && !got.empty?
@@ -119,15 +119,15 @@ class RisClearHandler
   def initialize(config)
   end
 
-  def listening(port : Int32) : Nil
+  def listening(port: Int32) -> Nil
     RisYieldServer.ready(RisClearHandler)
   end
 
-  def call(req : Incoming, res : Outgoing) : Nil
+  def call(req: Incoming, res: Outgoing) -> Nil
     answer(req, res)
   end
 
-  def take_over(socket : IyiSocket | TlsStream, leftover : String, res : Outgoing) : Nil
+  def take_over(socket: IyiSocket | TlsStream, leftover: String, res: Outgoing) -> Nil
     hold(socket)
   end
 end
@@ -136,18 +136,18 @@ class RisStopHandler
   def initialize(config)
   end
 
-  def listening(port : Int32) : Nil
+  def listening(port: Int32) -> Nil
     RisYieldServer.ready(RisStopHandler)
   end
 
-  def call(req : Incoming, res : Outgoing) : Nil
+  def call(req: Incoming, res: Outgoing) -> Nil
     answer(req, res)
   end
 end
 
 class RisTlsHandler
-  @tls : TlsServerConfig
-  @identity : TlsIdentity
+  @tls: TlsServerConfig
+  @identity: TlsIdentity
 
   def initialize(config)
     identity = TlsIdentity.new(LEAF_PEM + ROOT_PEM, KEY_PEM)
@@ -158,15 +158,15 @@ class RisTlsHandler
     @tls.alpn << "http/1.1"
   end
 
-  def listening(port : Int32) : Nil
+  def listening(port: Int32) -> Nil
     RisYieldServer.ready(RisTlsHandler)
   end
 
-  def tls_config : TlsServerConfig
+  def tls_config -> TlsServerConfig
     @tls
   end
 
-  def call(req : Incoming, res : Outgoing) : Nil
+  def call(req: Incoming, res: Outgoing) -> Nil
     answer(req, res)
   end
 end
@@ -197,14 +197,14 @@ KEY_PEM = "-----BEGIN PRIVATE KEY-----\n" \
 
 GET = "GET / HTTP/1.1\r\nHost: localhost\r\n\r\n"
 
-def check(label : String, got : String, wanted : String, failures : Array(String)) : Nil
+def check(label: String, got: String, wanted: String, failures: Array(String)) -> Nil
   puts "#{label}: #{got}"
   return if got == wanted
   puts "FAIL #{label}: #{got}, not #{wanted}"
   failures << label
 end
 
-def dial(port : Int32) : IyiSocket
+def dial(port: Int32) -> IyiSocket
   socket = IyiSocket.connect("127.0.0.1", port, 2000)
   raise "cannot connect to #{port}" unless socket.is_a?(IyiSocket)
   socket
@@ -212,7 +212,7 @@ end
 
 # An HTTP/1.1 answer read whole - its body is "HTTP/1.1" - within *ms*:
 # its status line, or what came instead.
-def answered(socket : IyiSocket, ms : Int32) : String
+def answered(socket: IyiSocket, ms: Int32) -> String
   socket.read_timeout_ms = ms
   heard = ""
   until heard.ends_with?("\r\n\r\nHTTP/1.1")
@@ -228,7 +228,7 @@ end
 
 # What the next read finds within *ms*: "the end" (0), "timed out",
 # bytes, or an error (a reset among them).
-def next_read(socket : IyiSocket, ms : Int32) : String
+def next_read(socket: IyiSocket, ms: Int32) -> String
   socket.read_timeout_ms = ms
   got = socket.read(4096)
   return "timed out" if got.is_a?(SocketError) && got.timed_out?
@@ -237,7 +237,7 @@ def next_read(socket : IyiSocket, ms : Int32) : String
   got.empty? ? "the end" : "#{got.bytesize} bytes"
 end
 
-def tls_asked(tls : TlsClient) : String
+def tls_asked(tls: TlsClient) -> String
   tls.write(GET)
   heard = ""
   until heard.ends_with?("\r\n\r\nHTTP/1.1")
@@ -251,7 +251,7 @@ end
 
 # -- HTTP/2 by hand: frames of the bytes given.
 
-def frame(type : Int32, flags : Int32, stream : Int32, payload : String) : String
+def frame(type: Int32, flags: Int32, stream: Int32, payload: String) -> String
   size = payload.bytesize
   head = String.build(9) do |w|
     w.push(((size >> 16) & 0xFF).to_u8)
@@ -270,7 +270,7 @@ end
 
 # A field as a literal without indexing, its name the static table's
 # *index*, so every byte is below 128.
-def field(index : Int32, value : String) : String
+def field(index: Int32, value: String) -> String
   String.build(2 + value.bytesize) do |w|
     w.push(index.to_u8)
     w.push(value.bytesize.to_u8)
@@ -280,11 +280,11 @@ def field(index : Int32, value : String) : String
 end
 
 # The preface, an empty SETTINGS, and a GET of *path* on *stream*.
-def h2_open(path : String, stream : Int32) : String
+def h2_open(path: String, stream: Int32) -> String
   "PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n" + frame(4, 0, 0, "") + h2_get(path, stream)
 end
 
-def h2_get(path : String, stream : Int32) : String
+def h2_get(path: String, stream: Int32) -> String
   block = field(2, "GET") + field(6, "http") + field(4, path) + field(1, "localhost")
   frame(1, 5, stream, block)
 end
@@ -293,7 +293,7 @@ end
 # END_STREAM): "answered", or what came instead; a GOAWAY ends the wait
 # as "GOAWAY <last stream id>". *held* keeps what was read, *at* (one
 # number) how far frames were taken.
-def h2_answered(socket : IyiSocket, held : String::Builder, at : Array(Int32), stream : Int32, ms : Int32) : String
+def h2_answered(socket: IyiSocket, held: String::Builder, at: Array(Int32), stream: Int32, ms: Int32) -> String
   socket.read_timeout_ms = ms
   while true
     bytes = held.to_s

@@ -1,22 +1,22 @@
 # spec: 7.3@1ce159dc
 @[OnTape]
 class GrowingTextEvent
-  getter data : String
+  getter data: String
 
-  def initialize(@data : String)
+  def initialize(@data: String)
   end
 end
 
 @[OnTape]
 class GrowingField
-  property text : String = "odd"
+  property text: String = "odd"
 
-  def append(value : String)
+  def append(value: String)
     @text << value
     nil
   end
 
-  def rebind(value : String)
+  def rebind(value: String)
     @text = value
   end
 
@@ -32,34 +32,34 @@ end
 class InferredGrowingField
   getter text
 
-  def initialize(value : String)
+  def initialize(value: String)
     @text = value
   end
 
-  def append(value : String)
+  def append(value: String)
     @text << value
     nil
   end
 end
 
 class OwnedGrowingField
-  getter text : String = "owner"
+  getter text: String = "owner"
 
-  def append(value : String)
+  def append(value: String)
     @text << value
     nil
   end
 end
 
-def copies : UInt64
+def copies -> UInt64
   RisRegion.text_copied_bytes
 end
 
-def reservations : UInt64
+def reservations -> UInt64
   RisRegion.text_reservations
 end
 
-def check_count(before : UInt64, bytes : UInt64)
+def check_count(before: UInt64, bytes: UInt64)
   raise "text copied after first append" unless copies == before + bytes
 end
 
@@ -161,9 +161,9 @@ end
 
 # Other << methods retain their ordinary meaning.
 struct TextGrowBits
-  @bits : Int32 = 1
+  @bits: Int32 = 1
 
-  def shift : Int32
+  def shift -> Int32
     @bits << 1
   end
 end

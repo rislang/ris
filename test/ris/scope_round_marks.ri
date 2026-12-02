@@ -2,7 +2,7 @@
 # loop or block nested in a def that puts nothing on the tape has none.
 
 @[NoInline]
-def byte_scan(text : String) : Int32
+def byte_scan(text: String) -> Int32
   at = 0
   count = 0
   while at < text.bytesize
@@ -13,7 +13,7 @@ def byte_scan(text : String) : Int32
 end
 
 @[NoInline]
-def block_scan(values : Array(Int32)) : Int32
+def block_scan(values: Array(Int32)) -> Int32
   total = 0
   values.each do |value|
     total += value
@@ -23,7 +23,7 @@ def block_scan(values : Array(Int32)) : Int32
 end
 
 @[NoInline]
-def builder_loop(text : String) : Int32
+def builder_loop(text: String) -> Int32
   count = 0
   at = 0
   while at < text.bytesize
@@ -36,7 +36,7 @@ def builder_loop(text : String) : Int32
 end
 
 @[NoInline]
-def yield_loop(text : String, &) : Int32
+def yield_loop(text: String, &) -> Int32
   at = 0
   count = 0
   while at < text.bytesize
@@ -47,7 +47,7 @@ def yield_loop(text : String, &) : Int32
 end
 
 @[NoInline]
-def proc_loop(text : String, handler : Proc(Int32, Int32)) : Int32
+def proc_loop(text: String, handler: Proc(Int32, Int32)) -> Int32
   at = 0
   count = 0
   while at < text.bytesize
@@ -60,7 +60,7 @@ end
 # A round that makes text on one path only: its mark is kept, but its
 # `next`, which nothing before it makes text for, does not reset.
 @[NoInline]
-def escape_loop(text : String, writer : String::Builder) : Nil
+def escape_loop(text: String, writer: String::Builder) -> Nil
   at = 0
   while at < text.bytesize
     replacement = ""
@@ -76,7 +76,7 @@ end
 
 # A round whose `next` comes after text is made: that exit resets.
 @[NoInline]
-def next_loop(text : String) : Int32
+def next_loop(text: String) -> Int32
   count = 0
   at = 0
   while at < text.bytesize
@@ -91,20 +91,20 @@ end
 # A wide element read for one field: `[]` is inlined, and only the field
 # is loaded.
 struct Wide
-  getter kind : Int32
-  getter a : Int32
-  getter b : Int32
-  getter c : Int32
-  getter d : Int32
-  getter e : Int32
-  getter f : Int32
-  getter g : Int32
-  getter h : Int32
-  getter i : Int32
-  getter j : Int32
-  getter k : Int32
-  getter l : Int32
-  getter m : Int32
+  getter kind: Int32
+  getter a: Int32
+  getter b: Int32
+  getter c: Int32
+  getter d: Int32
+  getter e: Int32
+  getter f: Int32
+  getter g: Int32
+  getter h: Int32
+  getter i: Int32
+  getter j: Int32
+  getter k: Int32
+  getter l: Int32
+  getter m: Int32
 
   def initialize(@kind, @a, @f)
     @b = @c = @d = @e = @g = @h = @i = @j = @k = @l = @m = 0
@@ -112,18 +112,18 @@ struct Wide
 end
 
 @[NoInline]
-def wide_kind(wides : Array(Wide), at : Int32) : Int32
+def wide_kind(wides: Array(Wide), at: Int32) -> Int32
   wides[at].kind
 end
 
 # A second and third reader: with one caller LLVM inlines `[]` anyway.
 @[NoInline]
-def wide_a(wides : Array(Wide), at : Int32) : Int32
+def wide_a(wides: Array(Wide), at: Int32) -> Int32
   wides[at].a
 end
 
 @[NoInline]
-def wide_f(wides : Array(Wide), at : Int32) : Int32
+def wide_f(wides: Array(Wide), at: Int32) -> Int32
   wides[at].f
 end
 

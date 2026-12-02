@@ -94,18 +94,18 @@ import std/digest::{SHA512}
 # What is wrong with a peer's key: `message` is the sentence.
 @[OnTape]
 pub struct CurveError
-  getter message : String
+  getter message: String
 
-  def initialize(@message : String)
+  def initialize(@message: String)
   end
 
-  def to_s : String
+  def to_s -> String
     @message
   end
 end
 
 impl Error for CurveError
-  def message : String
+  def message -> String
     @message
   end
 end
@@ -119,7 +119,7 @@ pub struct X25519
   # multiples, so the clamped scalar times B on the Edwards curve, by the
   # fixed-base table, gives the same u as the ladder from 9 does: 8
   # microseconds where the ladder took 20.
-  def self.public_key(private_key : String | Array::View(UInt8)) : String
+  def self.public_key(private_key: String | Array::View(UInt8)) -> String
     k, n = CurveBytes.of(private_key)
     raise "X25519: a private key is 32 bytes, not #{n}" unless n == 32
     c = Array(UInt8).new(32, 0_u8)
@@ -135,19 +135,19 @@ pub struct X25519
   # small order, RFC 7748 §6.1), are a `CurveError`. Whether the secret was
   # zero is the one thing that leaves the ladder by a branch, and it says
   # nothing of the private key: which keys give zero depends on the peer's.
-  def self.shared(private_key : String | Array::View(UInt8), peer_public : String | Array::View(UInt8)) : String | CurveError
+  def self.shared(private_key: String | Array::View(UInt8), peer_public: String | Array::View(UInt8)) -> String | CurveError
     answer(shared_text(private_key, peer_public))
   end
 
   # What `shared_text` read, as the answer: a view of it. A choice of
   # calls, built in the caller's destination (SPEC 1.5).
-  def self.answer(tagged : String) : String | CurveError
+  def self.answer(tagged: String) -> String | CurveError
     tagged.byte_at(0) == 1_u8 ? CurveError.new(tagged[1, tagged.bytesize - 1]) : tagged[1, tagged.bytesize - 1]
   end
 
   # The secret after a 0 byte, or the refusal's sentence after a 1: one
   # flat String, which moves down to the caller (SPEC 1.5).
-  def self.shared_text(private_key : String | Array::View(UInt8), peer_public : String | Array::View(UInt8)) : String
+  def self.shared_text(private_key: String | Array::View(UInt8), peer_public: String | Array::View(UInt8)) -> String
     k, n = CurveBytes.of(private_key)
     raise "X25519: a private key is 32 bytes, not #{n}" unless n == 32
     u, m = CurveBytes.of(peer_public)
@@ -177,7 +177,7 @@ end
 # deterministic: one seed and one message give one signature.
 pub struct Ed25519
   # The 32-byte public key of *seed*, RFC 8032 §5.1.5.
-  def self.public_key(seed : String | Array::View(UInt8)) : String
+  def self.public_key(seed: String | Array::View(UInt8)) -> String
     h = expand(seed)
     a = CurvePoint.base_mult(h)
     CurveBytes.text(32) { |buf| a.encode(buf) }
@@ -188,7 +188,7 @@ pub struct Ed25519
   # S = (r + SHA-512(R || A || M) * s) mod L. The public key A is worked
   # out again from the seed, which costs a second multiplication of the
   # base point; the two are each a fixed-window constant-time one.
-  def self.sign(seed : String | Array::View(UInt8), message : String | Array::View(UInt8)) : String
+  def self.sign(seed: String | Array::View(UInt8), message: String | Array::View(UInt8)) -> String
     h = expand(seed)
     hp = h
     mp, mn = CurveBytes.of(message)
@@ -211,7 +211,7 @@ pub struct Ed25519
   # not a panic, for a key or signature of the wrong size, a key that is
   # not a canonical encoding of a point on the curve, and an S of L or
   # more.
-  def self.verify(public_key : String | Array::View(UInt8), message : String | Array::View(UInt8), signature : String | Array::View(UInt8)) : Bool
+  def self.verify(public_key: String | Array::View(UInt8), message: String | Array::View(UInt8), signature: String | Array::View(UInt8)) -> Bool
     ap, an = CurveBytes.of(public_key)
     mp, mn = CurveBytes.of(message)
     sp, sn = CurveBytes.of(signature)
@@ -233,7 +233,7 @@ pub struct Ed25519
   end
 
   # SHA-512 of the seed, its first half clamped into the secret scalar.
-  private def self.expand(seed : String | Array::View(UInt8)) : Array(UInt8)
+  private def self.expand(seed: String | Array::View(UInt8)) -> Array(UInt8)
     sp, n = CurveBytes.of(seed)
     raise "Ed25519: a seed is 32 bytes, not #{n}" unless n == 32
     h = SHA512.new.update(sp, 32).final
@@ -249,14 +249,14 @@ end
 # it is read rather than failing every signature later.
 @[OnTape]
 pub struct Ed25519PublicKey
-  private def self.check_bytes(bytes : String | Array::View(UInt8)) : String?
+  private def self.check_bytes(bytes: String | Array::View(UInt8)) -> String?
     p, n = CurveBytes.of(bytes)
     return "Ed25519: a public key is 32 bytes, not #{n}" unless n == 32
     return "Ed25519: the public key is not a point on the curve, or not its canonical encoding" unless CurvePoint.decode(p)
     nil
   end
 
-  def initialize(bytes : String | Array::View(UInt8))
+  def initialize(bytes: String | Array::View(UInt8))
     p, n = CurveBytes.of(bytes)
     raise("Ed25519: a public key is 32 bytes, not #{n}") unless n == 32
     raise("Ed25519: the public key is not a point on the curve, or not its canonical encoding") unless CurvePoint.decode(p)
@@ -269,14 +269,14 @@ pub struct Ed25519PublicKey
     initialize(copy)
   end
 
-  getter bytes : Array(UInt8)
+  getter bytes: Array(UInt8)
 
-  def initialize(@bytes : Array(UInt8))
+  def initialize(@bytes: Array(UInt8))
   end
 
   # The key *bytes* encode, or a `CurveError`: not 32 bytes, or not a
   # canonical encoding of a point on the curve (RFC 8032 §5.1.3).
-  def self.from_bytes(bytes : String | Array::View(UInt8)) : Ed25519PublicKey | CurveError
+  def self.from_bytes(bytes: String | Array::View(UInt8)) -> Ed25519PublicKey | CurveError
     if why = check_bytes(bytes)
       CurveError.new(why)
     else
@@ -286,14 +286,14 @@ pub struct Ed25519PublicKey
 
   # Whether *signature* is this key's signature of *message*, as
   # `Ed25519.verify` answers it.
-  def verify(message : String | Array::View(UInt8), signature : String | Array::View(UInt8)) : Bool
+  def verify(message: String | Array::View(UInt8), signature: String | Array::View(UInt8)) -> Bool
     Ed25519.verify(@bytes, message, signature)
   end
 end
 
 # The Montgomery ladder of RFC 7748 §5, in the RFC's own names.
 struct CurveLadder
-  def self.x25519(scalar : String | Array::View(UInt8), x1 : CurveField) : CurveField
+  def self.x25519(scalar: String | Array::View(UInt8), x1: CurveField) -> CurveField
     k = Array(UInt8).new(32, 0_u8)
     i = 0
     while i < 32
@@ -349,41 +349,41 @@ struct CurveField
   MASK =    0x7ffffffffffff_u64
   ALL  = 0xffffffffffffffff_u64
 
-  getter l0 : UInt64
-  getter l1 : UInt64
-  getter l2 : UInt64
-  getter l3 : UInt64
-  getter l4 : UInt64
+  getter l0: UInt64
+  getter l1: UInt64
+  getter l2: UInt64
+  getter l3: UInt64
+  getter l4: UInt64
 
-  def initialize(@l0 : UInt64, @l1 : UInt64, @l2 : UInt64, @l3 : UInt64, @l4 : UInt64)
+  def initialize(@l0: UInt64, @l1: UInt64, @l2: UInt64, @l3: UInt64, @l4: UInt64)
   end
 
-  def self.zero : CurveField
+  def self.zero -> CurveField
     new(0_u64, 0_u64, 0_u64, 0_u64, 0_u64)
   end
 
-  def self.one : CurveField
+  def self.one -> CurveField
     new(1_u64, 0_u64, 0_u64, 0_u64, 0_u64)
   end
 
   # d = -121665/121666, the Edwards curve's constant, and 2d.
-  def self.d : CurveField
+  def self.d -> CurveField
     new(0x34dca135978a3_u64, 0x1a8283b156ebd_u64, 0x5e7a26001c029_u64, 0x739c663a03cbb_u64, 0x52036cee2b6ff_u64)
   end
 
-  def self.d2 : CurveField
+  def self.d2 -> CurveField
     new(0x69b9426b2f159_u64, 0x35050762add7a_u64, 0x3cf44c0038052_u64, 0x6738cc7407977_u64, 0x2406d9dc56dff_u64)
   end
 
   # 2^((p - 1) / 4), a square root of -1.
-  def self.sqrt_m1 : CurveField
+  def self.sqrt_m1 -> CurveField
     new(0x61b274a0ea0b0_u64, 0xd5a5fc8f189d_u64, 0x7ef5e9cbd0c60_u64, 0x78595a6804c9e_u64, 0x2b8324804fc1d_u64)
   end
 
   # 32 bytes little-endian, bit 255 dropped (RFC 7748 §5 masks it, and RFC
   # 8032 §5.1.3 reads it apart as x's sign). A value from p up to 2^255 - 1
   # is kept as it is and reduces in the arithmetic.
-  def self.from_bytes(b : String | Array::View(UInt8)) : CurveField
+  def self.from_bytes(b: String | Array::View(UInt8)) -> CurveField
     w0 = CurveBytes.load64(b)
     w1 = CurveBytes.load64(CurveBytes.tail(b, 8))
     w2 = CurveBytes.load64(CurveBytes.tail(b, 16))
@@ -396,7 +396,7 @@ struct CurveField
   end
 
   # The canonical 32 bytes, little-endian, of the value reduced below p.
-  def to_bytes(dst : Array::View(UInt8)) : Nil
+  def to_bytes(dst: Array::View(UInt8)) -> Nil
     r = reduced
     CurveBytes.store64(dst, r.l0 | r.l1.unsafe_shl(51))
     CurveBytes.store64(CurveBytes.tail(dst, 8), r.l1.unsafe_shr(13) | r.l2.unsafe_shl(38))
@@ -408,7 +408,7 @@ struct CurveField
   # carry it is under 2^255 + 2^18, and it is p or more exactly when adding
   # 19 carries out of bit 255, so that carry, times 19, is added back and
   # bit 255 dropped. No branch: the carry is a number.
-  def reduced : CurveField
+  def reduced -> CurveField
     v = CurveField.carried(@l0, @l1, @l2, @l3, @l4)
     c = (v.l0 &+ 19_u64).unsafe_shr(51)
     c = (v.l1 &+ c).unsafe_shr(51)
@@ -425,7 +425,7 @@ struct CurveField
 
   # Each limb's bits past 51 moved to the next, the top one's times 19 to
   # the bottom (2^255 = 19 mod p).
-  def self.carried(l0 : UInt64, l1 : UInt64, l2 : UInt64, l3 : UInt64, l4 : UInt64) : CurveField
+  def self.carried(l0: UInt64, l1: UInt64, l2: UInt64, l3: UInt64, l4: UInt64) -> CurveField
     new((l0 & MASK) &+ l4.unsafe_shr(51) &* 19_u64,
       (l1 & MASK) &+ l0.unsafe_shr(51),
       (l2 & MASK) &+ l1.unsafe_shr(51),
@@ -433,12 +433,12 @@ struct CurveField
       (l4 & MASK) &+ l3.unsafe_shr(51))
   end
 
-  def +(o : CurveField) : CurveField
+  def +(o: CurveField) -> CurveField
     CurveField.carried(@l0 &+ o.l0, @l1 &+ o.l1, @l2 &+ o.l2, @l3 &+ o.l3, @l4 &+ o.l4)
   end
 
   # 2p added first, limb by limb, so no limb goes below zero.
-  def -(o : CurveField) : CurveField
+  def -(o: CurveField) -> CurveField
     CurveField.carried((@l0 &+ 0xfffffffffffda_u64) &- o.l0,
       (@l1 &+ 0xffffffffffffe_u64) &- o.l1,
       (@l2 &+ 0xffffffffffffe_u64) &- o.l2,
@@ -446,12 +446,12 @@ struct CurveField
       (@l4 &+ 0xffffffffffffe_u64) &- o.l4)
   end
 
-  def negate : CurveField
+  def negate -> CurveField
     CurveField.zero - self
   end
 
   # The schoolbook product, a limb past the top folded back times 19.
-  def *(o : CurveField) : CurveField
+  def *(o: CurveField) -> CurveField
     a0 = @l0
     a1 = @l1
     a2 = @l2
@@ -475,7 +475,7 @@ struct CurveField
   end
 
   # The product with itself, the symmetric terms taken once and doubled.
-  def square : CurveField
+  def square -> CurveField
     l0 = @l0
     l1 = @l1
     l2 = @l2
@@ -497,11 +497,11 @@ struct CurveField
   end
 
   # The product with a small constant (the ladder's a24, below 2^17).
-  def mul_small(s : UInt64) : CurveField
+  def mul_small(s: UInt64) -> CurveField
     CurveField.wide(m(@l0, s), m(@l1, s), m(@l2, s), m(@l3, s), m(@l4, s))
   end
 
-  def square_times(n : Int32) : CurveField
+  def square_times(n: Int32) -> CurveField
     r = self
     i = 0
     while i < n
@@ -514,7 +514,7 @@ struct CurveField
   # Five 128-bit columns back to limbs: each column's bits past 51 go to
   # the next (the top one's times 19 to the bottom), then one carry more.
   # The widest column is under 2^111, so every carry fits 60 bits.
-  def self.wide(r0 : UInt128, r1 : UInt128, r2 : UInt128, r3 : UInt128, r4 : UInt128) : CurveField
+  def self.wide(r0: UInt128, r1: UInt128, r2: UInt128, r3: UInt128, r4: UInt128) -> CurveField
     c0 = r0.unsafe_shr(51).unsafe_to_u64
     c1 = r1.unsafe_shr(51).unsafe_to_u64
     c2 = r2.unsafe_shr(51).unsafe_to_u64
@@ -529,7 +529,7 @@ struct CurveField
 
   # z^(2^250 - 1), and z^11 on the way, the shared start of the two
   # exponentiations below (the chain is curve25519-donna's).
-  def pow_2_250_1 : {CurveField, CurveField}
+  def pow_2_250_1 -> {CurveField, CurveField}
     z2 = square
     z9 = z2.square.square * self
     z11 = z9 * z2
@@ -544,36 +544,36 @@ struct CurveField
   end
 
   # z^(p - 2) = z^(2^255 - 21), which is 1/z, and 0 for 0.
-  def invert : CurveField
+  def invert -> CurveField
     t, z11 = pow_2_250_1
     t.square_times(5) * z11
   end
 
   # z^((p - 5) / 8) = z^(2^252 - 3), the square root's exponent (RFC 8032
   # §5.1.3).
-  def pow22523 : CurveField
+  def pow22523 -> CurveField
     t, z11 = pow_2_250_1
     t.square_times(2) * self
   end
 
   # The low bit of the reduced value: x's sign in an Ed25519 encoding.
-  def parity : UInt8
+  def parity -> UInt8
     (reduced.l0 & 1_u64).unsafe_to_u8
   end
 
   # Whether the two are the same element. Branches on the answer, and is
   # used only on public values (decoding a public key).
-  def equals?(o : CurveField) : Bool
+  def equals?(o: CurveField) -> Bool
     (self - o).zero?
   end
 
-  def zero? : Bool
+  def zero? -> Bool
     r = reduced
     (r.l0 | r.l1 | r.l2 | r.l3 | r.l4) == 0_u64
   end
 
   # *a* where *mask* is all ones, *b* where it is zero.
-  def self.select(mask : UInt64, a : CurveField, b : CurveField) : CurveField
+  def self.select(mask: UInt64, a: CurveField, b: CurveField) -> CurveField
     keep = mask ^ ALL
     new((a.l0 & mask) | (b.l0 & keep),
       (a.l1 & mask) | (b.l1 & keep),
@@ -583,7 +583,7 @@ struct CurveField
   end
 
   # The two traded where *mask* is all ones, kept where it is zero.
-  def self.cswap(mask : UInt64, a : CurveField, b : CurveField) : {CurveField, CurveField}
+  def self.cswap(mask: UInt64, a: CurveField, b: CurveField) -> {CurveField, CurveField}
     t0 = mask & (a.l0 ^ b.l0)
     t1 = mask & (a.l1 ^ b.l1)
     t2 = mask & (a.l2 ^ b.l2)
@@ -593,7 +593,7 @@ struct CurveField
      new(b.l0 ^ t0, b.l1 ^ t1, b.l2 ^ t2, b.l3 ^ t3, b.l4 ^ t4)}
   end
 
-  private def m(a : UInt64, b : UInt64) : UInt128
+  private def m(a: UInt64, b: UInt64) -> UInt128
     a.to_u128 &* b.to_u128
   end
 end
@@ -601,20 +601,20 @@ end
 # A point of edwards25519, -x^2 + y^2 = 1 + d x^2 y^2, in extended
 # coordinates: x = X/Z, y = Y/Z, x y = T/Z (RFC 8032 §5.1.4).
 struct CurvePoint
-  getter x : CurveField
-  getter y : CurveField
-  getter z : CurveField
-  getter t : CurveField
+  getter x: CurveField
+  getter y: CurveField
+  getter z: CurveField
+  getter t: CurveField
 
-  def initialize(@x : CurveField, @y : CurveField, @z : CurveField, @t : CurveField)
+  def initialize(@x: CurveField, @y: CurveField, @z: CurveField, @t: CurveField)
   end
 
-  def self.identity : CurvePoint
+  def self.identity -> CurvePoint
     new(CurveField.zero, CurveField.one, CurveField.one, CurveField.zero)
   end
 
   # B, RFC 8032 §5.1: y = 4/5 and x even.
-  def self.base : CurvePoint
+  def self.base -> CurvePoint
     new(CurveField.new(0x62d608f25d51a_u64, 0x412a4b4f6592a_u64, 0x75b7171a4b31d_u64, 0x1ff60527118fe_u64, 0x216936d3cd6e5_u64),
       CurveField.new(0x6666666666658_u64, 0x4cccccccccccc_u64, 0x1999999999999_u64, 0x3333333333333_u64, 0x6666666666666_u64),
       CurveField.one,
@@ -622,7 +622,7 @@ struct CurvePoint
   end
 
   # Doubling, RFC 8032 §5.1.4.
-  def double : CurvePoint
+  def double -> CurvePoint
     a = @x.square
     b = @y.square
     zz = @z.square
@@ -637,7 +637,7 @@ struct CurvePoint
   # The complete addition of RFC 8032 §5.1.4, with the second point's sums
   # and products made ahead (`CurveCached`): right for every pair, a point
   # and itself and the identity included.
-  def add(q : CurveCached) : CurvePoint
+  def add(q: CurveCached) -> CurvePoint
     a = (@y - @x) * q.ymx
     b = (@y + @x) * q.ypx
     c = @t * q.t2d
@@ -650,7 +650,7 @@ struct CurvePoint
   end
 
   # The addition of -q: x and T negated, which trades Y + X and Y - X.
-  def sub(q : CurveCached) : CurvePoint
+  def sub(q: CurveCached) -> CurvePoint
     a = (@y - @x) * q.ypx
     b = (@y + @x) * q.ymx
     c = @t * q.t2d
@@ -662,12 +662,12 @@ struct CurvePoint
     CurvePoint.new(e * f, g * h, f * g, e * h)
   end
 
-  def cached : CurveCached
+  def cached -> CurveCached
     CurveCached.new(@y + @x, @y - @x, @z + @z, @t * CurveField.d2)
   end
 
   # RFC 8032 §5.1.2: y's 255 bits, and x's low bit in bit 255.
-  def encode(dst : Array::View(UInt8)) : Nil
+  def encode(dst: Array::View(UInt8)) -> Nil
     inverse = @z.invert
     (@y * inverse).to_bytes(dst)
     dst[31] = dst[31] | (@x * inverse).parity.unsafe_shl(7)
@@ -676,7 +676,7 @@ struct CurvePoint
   # RFC 8032 §5.1.3, strict: nil for a y of p or more, for a y with no x on
   # the curve, and for x = 0 with the sign bit set, so only the one
   # canonical encoding of each point decodes. On public bytes only.
-  def self.decode(src : String | Array::View(UInt8)) : CurvePoint | Nil
+  def self.decode(src: String | Array::View(UInt8)) -> CurvePoint | Nil
     y = CurveField.from_bytes(src)
     ap = Array(UInt8).new(32, 0_u8)
     y.to_bytes(ap)
@@ -714,7 +714,7 @@ struct CurvePoint
   # eight entries touched, and its sign applied by a mask; a zero digit
   # adds the identity like any other. This is ref10's
   # `ge_scalarmult_base` (Bernstein, Duif, Lange, Schwabe and Yang).
-  def self.base_mult(k : String | Array::View(UInt8)) : CurvePoint
+  def self.base_mult(k: String | Array::View(UInt8)) -> CurvePoint
     table = CurveBaseTable.get
     digits = uninitialized UInt64[64]
     e = pointerof(digits).as(Pointer(UInt64))
@@ -753,7 +753,7 @@ struct CurvePoint
 
   # The addition of an affine point made ready (`CurvePrecomp`): `add`
   # with Z2 = 1, so 2Z is an addition and not a product.
-  def madd(q : CurvePrecomp) : CurvePoint
+  def madd(q: CurvePrecomp) -> CurvePoint
     a = (@y - @x) * q.ymx
     b = (@y + @x) * q.ypx
     c = @t * q.xy2d
@@ -767,13 +767,13 @@ struct CurvePoint
 
   # The Montgomery u of this point, (1 + y) / (1 - y) = (Z + Y) / (Z - Y),
   # RFC 7748 §4.1's map between edwards25519 and Curve25519.
-  def montgomery_u : CurveField
+  def montgomery_u -> CurveField
     (@z + @y) * (@z - @y).invert
   end
 
   # [s]B - [k]A for public *s*, *k* and *a*, both in one pass of doublings
   # (Straus), zero windows skipped: what verification computes.
-  def self.double_mult_vartime(s : String | Array::View(UInt8), k : String | Array::View(UInt8), a : CurvePoint) : CurvePoint
+  def self.double_mult_vartime(s: String | Array::View(UInt8), k: String | Array::View(UInt8), a: CurvePoint) -> CurvePoint
     tb = uninitialized CurveCached[16]
     ta = uninitialized CurveCached[16]
     bp = pointerof(tb).as(Pointer(CurveCached))
@@ -794,7 +794,7 @@ struct CurvePoint
   end
 
   # [0]P to [15]P.
-  private def self.fill(p : CurvePoint, table : Pointer(CurveCached)) : Nil
+  private def self.fill(p: CurvePoint, table: Pointer(CurveCached)) -> Nil
     table[0] = CurveCached.identity
     c = p.cached
     table[1] = c
@@ -808,22 +808,22 @@ struct CurvePoint
   end
 
   # The *i*th 4-bit window of a 32-byte little-endian scalar.
-  private def self.nibble(k : String | Array::View(UInt8), i : Int32) : UInt64
+  private def self.nibble(k: String | Array::View(UInt8), i: Int32) -> UInt64
     k[i >> 1].to_u64.unsafe_shr((i & 1) * 4) & 15_u64
   end
 end
 
 # A point made ready to be added: Y + X, Y - X, 2Z and 2dT.
 struct CurveCached
-  getter ypx : CurveField
-  getter ymx : CurveField
-  getter z2 : CurveField
-  getter t2d : CurveField
+  getter ypx: CurveField
+  getter ymx: CurveField
+  getter z2: CurveField
+  getter t2d: CurveField
 
-  def initialize(@ypx : CurveField, @ymx : CurveField, @z2 : CurveField, @t2d : CurveField)
+  def initialize(@ypx: CurveField, @ymx: CurveField, @z2: CurveField, @t2d: CurveField)
   end
 
-  def self.identity : CurveCached
+  def self.identity -> CurveCached
     new(CurveField.one, CurveField.one, CurveField.one + CurveField.one, CurveField.zero)
   end
 end
@@ -832,11 +832,11 @@ end
 # and 2dxy. The identity is (1, 1, 0), and the negative trades the first
 # two and negates the third.
 struct CurvePrecomp
-  getter ypx : CurveField
-  getter ymx : CurveField
-  getter xy2d : CurveField
+  getter ypx: CurveField
+  getter ymx: CurveField
+  getter xy2d: CurveField
 
-  def initialize(@ypx : CurveField, @ymx : CurveField, @xy2d : CurveField)
+  def initialize(@ypx: CurveField, @ymx: CurveField, @xy2d: CurveField)
   end
 end
 
@@ -852,11 +852,11 @@ end
 struct CurveBaseTable
   TABLE = build.copy_to(Program.tape)
 
-  def self.get : Array::View(CurvePrecomp)
+  def self.get -> Array::View(CurvePrecomp)
     TABLE[0, TABLE.size]
   end
 
-  def self.build : Array(CurvePrecomp)
+  def self.build -> Array(CurvePrecomp)
     points = Array(CurvePoint).new(256, CurvePoint.base)
     p = CurvePoint.base
     row = 0
@@ -905,7 +905,7 @@ struct CurveBaseTable
   # complement): every entry of the row read, and all but |digit|'s
   # masked away; the identity for zero; then negated by a mask when the
   # digit is.
-  def self.pick(table : Array::View(CurvePrecomp), row : Int32, digit : UInt64) : CurvePrecomp
+  def self.pick(table: Array::View(CurvePrecomp), row: Int32, digit: UInt64) -> CurvePrecomp
     negative = digit.unsafe_shr(63)
     index = (digit ^ (0_u64 &- negative)) &+ negative
     ypx = CurveField.one
@@ -943,7 +943,7 @@ struct CurveScalar
   L3 = 0x1000000000000000_u64
 
   # 64 little-endian bytes (a SHA-512 output) mod L, into 32 at *dst*.
-  def self.reduce_bytes(src : String | Array::View(UInt8), dst : Array::View(UInt8)) : Nil
+  def self.reduce_bytes(src: String | Array::View(UInt8), dst: Array::View(UInt8)) -> Nil
     words = uninitialized UInt64[8]
     w = pointerof(words).as(Pointer(UInt64))
     i = 0
@@ -957,7 +957,7 @@ struct CurveScalar
   # (k * s + r) mod L, RFC 8032 §5.1.6's S: the 512-bit k * s worked out in
   # full, r added, and the sum reduced. *s* is the clamped secret scalar,
   # below 2^255 and not reduced first, as the RFC has it.
-  def self.mul_add(k : String | Array::View(UInt8), s : String | Array::View(UInt8), r : String | Array::View(UInt8), dst : Array::View(UInt8)) : Nil
+  def self.mul_add(k: String | Array::View(UInt8), s: String | Array::View(UInt8), r: String | Array::View(UInt8), dst: Array::View(UInt8)) -> Nil
     words = uninitialized UInt64[8]
     w = pointerof(words).as(Pointer(UInt64))
     i = 0
@@ -994,7 +994,7 @@ struct CurveScalar
 
   # Whether 32 little-endian bytes are below L: RFC 8032 §5.1.7's check on
   # S. Public, so it may say so as soon as it knows.
-  def self.canonical?(s : String | Array::View(UInt8)) : Bool
+  def self.canonical?(s: String | Array::View(UInt8)) -> Bool
     s0 = CurveBytes.load64(s)
     s1 = CurveBytes.load64(CurveBytes.tail(s, 8))
     s2 = CurveBytes.load64(CurveBytes.tail(s, 16))
@@ -1009,7 +1009,7 @@ struct CurveScalar
   # the quotient or one more, so r - q L is in (-L, L), and L is added
   # back by a mask when it went below zero. The same steps whatever the
   # bytes, eight to a word where a bit at a time took 64.
-  private def self.reduce_words(w : Pointer(UInt64), count : Int32, dst : Array::View(UInt8)) : Nil
+  private def self.reduce_words(w: Pointer(UInt64), count: Int32, dst: Array::View(UInt8)) -> Nil
     r0 = 0_u64
     r1 = 0_u64
     r2 = 0_u64
@@ -1059,7 +1059,7 @@ struct CurveScalar
 
   # r - L in four limbs, and 1 if it borrowed (r < L), else 0: the borrow
   # is the top bit of a 128-bit difference, not a comparison.
-  private def self.minus_l(r0 : UInt64, r1 : UInt64, r2 : UInt64, r3 : UInt64) : {UInt64, UInt64, UInt64, UInt64, UInt64}
+  private def self.minus_l(r0: UInt64, r1: UInt64, r2: UInt64, r3: UInt64) -> {UInt64, UInt64, UInt64, UInt64, UInt64}
     d0 = r0.to_u128 &- L0.to_u128
     b = d0.unsafe_shr(127).unsafe_to_u64
     d1 = r1.to_u128 &- L1.to_u128 &- b.to_u128
@@ -1073,27 +1073,27 @@ struct CurveScalar
 end
 
 struct CurveBytes
-  def self.of(data : String | Array::View(UInt8))
+  def self.of(data: String | Array::View(UInt8))
     {data, data.is_a?(String) ? data.bytesize : data.size}
   end
 
-  def self.tail(data : String | Array::View(UInt8), offset : Int32)
+  def self.tail(data: String | Array::View(UInt8), offset: Int32)
     size = data.is_a?(String) ? data.bytesize : data.size
     data[offset, size - offset]
   end
 
-  def self.text(size : Int32, & : Array::View(UInt8) -> _) : String
+  def self.text(size: Int32, & : Array::View(UInt8) -> _) -> String
     bytes = Array(UInt8).new(size, 0_u8)
     yield bytes[0, size]
     String.build(size) { |writer| bytes.each { |b| writer.push(b) } }
   end
 
-  def self.load64(p : String | Array::View(UInt8)) : UInt64
+  def self.load64(p: String | Array::View(UInt8)) -> UInt64
     p[0].to_u64 | p[1].to_u64.unsafe_shl(8) | p[2].to_u64.unsafe_shl(16) | p[3].to_u64.unsafe_shl(24) |
       p[4].to_u64.unsafe_shl(32) | p[5].to_u64.unsafe_shl(40) | p[6].to_u64.unsafe_shl(48) | p[7].to_u64.unsafe_shl(56)
   end
 
-  def self.store64(dst : Array::View(UInt8), v : UInt64) : Nil
+  def self.store64(dst: Array::View(UInt8), v: UInt64) -> Nil
     i = 0
     while i < 8
       dst[i] = v.unsafe_shr(i * 8).unsafe_to_u8

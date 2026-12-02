@@ -4,7 +4,7 @@ import std/box::{Box}
 
 module PointerEqual
   @[PointerUnsafe("compare two pointers to one box")]
-  def self.run : Nil
+  def self.run -> Nil
     box = Box(Array(Int32)).new([1, 2])
     first = box.to_unsafe
     second = box.to_unsafe

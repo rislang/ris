@@ -78,9 +78,9 @@ describe "Semantic: iyi import" do
   it "loads a module once however many paths reach it" do
     with_iyi_modules({
       "main.ri"      => "module main\n\nimport app/left::*\nimport app/right\n\npair\n",
-      "app/left.ri"  => "module app/left\n\nimport app/base::*\n\npub def pair : Int32\n  value\nend\n",
+      "app/left.ri"  => "module app/left\n\nimport app/base::*\n\npub def pair -> Int32\n  value\nend\n",
       "app/right.ri" => "module app/right\n\nimport app/base\n",
-      "app/base.ri"  => "module app/base\n\npub def value : Int32\n  41\nend\n",
+      "app/base.ri"  => "module app/base\n\npub def value -> Int32\n  41\nend\n",
     }) do
       program = semantic_iyi("main.ri")
 
@@ -102,7 +102,7 @@ describe "Semantic: iyi import" do
     it "loads a module and brings in the names its import lists" do
       with_iyi_modules({
         "main.ri"    => "module app/main\n\nimport app/dep::{value}\n\nvalue\n",
-        "app/dep.ri" => "module app/dep\n\npub def value : Int32\n  2\nend\n\npub def other : Int32\n  3\nend\n",
+        "app/dep.ri" => "module app/dep\n\npub def value -> Int32\n  2\nend\n\npub def other -> Int32\n  3\nend\n",
       }) do
         program = semantic_iyi("main.ri")
         program.iyi_module_paths.values.should eq ["app/dep"]
@@ -114,7 +114,7 @@ describe "Semantic: iyi import" do
     it "keeps a name the list left out qualified" do
       with_iyi_modules({
         "main.ri"    => "module app/main\n\nimport app/dep::{value}\n\nother\n",
-        "app/dep.ri" => "module app/dep\n\npub def value : Int32\n  2\nend\n\npub def other : Int32\n  3\nend\n",
+        "app/dep.ri" => "module app/dep\n\npub def value -> Int32\n  2\nend\n\npub def other -> Int32\n  3\nend\n",
       }) do
         expect_raises(Iyi::TypeException, /undefined local variable or method 'other'/) do
           semantic_iyi("main.ri")
@@ -125,7 +125,7 @@ describe "Semantic: iyi import" do
     it "brings in every exported name with `::*`" do
       with_iyi_modules({
         "main.ri"    => "module app/main\n\nimport app/dep::*\n\nvalue\nother\n",
-        "app/dep.ri" => "module app/dep\n\npub def value : Int32\n  2\nend\n\npub def other : Int32\n  3\nend\n",
+        "app/dep.ri" => "module app/dep\n\npub def value -> Int32\n  2\nend\n\npub def other -> Int32\n  3\nend\n",
       }) do
         semantic_iyi("main.ri").iyi_module_paths.values.should eq ["app/dep"]
       end
@@ -136,7 +136,7 @@ describe "Semantic: iyi import" do
     it "loads a module named on two lines once, with the names of both" do
       with_iyi_modules({
         "main.ri"    => "module app/main\n\nimport app/dep\nimport app/dep::{value}\nimport app/dep::{value, other}\n\nvalue\nother\n",
-        "app/dep.ri" => "module app/dep\n\npub def value : Int32\n  2\nend\n\npub def other : Int32\n  3\nend\n",
+        "app/dep.ri" => "module app/dep\n\npub def value -> Int32\n  2\nend\n\npub def other -> Int32\n  3\nend\n",
       }) do
         program = semantic_iyi("main.ri")
         program.iyi_module_paths.values.should eq ["app/dep"]
@@ -150,8 +150,8 @@ describe "Semantic: iyi import" do
     it "reaches a root module whose own submodule loaded first" do
       with_iyi_modules({
         "main.ri"     => "import rel::*\n\na\nRel.a\n",
-        "rel.ri"      => "module rel\n\nimport rel/util::{twice}\n\npub def a : Int32\n  twice(1)\nend\n",
-        "rel/util.ri" => "module rel/util\n\npub def twice(n : Int32) : Int32\n  n\nend\n",
+        "rel.ri"      => "module rel\n\nimport rel/util::{twice}\n\npub def a -> Int32\n  twice(1)\nend\n",
+        "rel/util.ri" => "module rel/util\n\npub def twice(n: Int32) -> Int32\n  n\nend\n",
       }) do
         semantic_iyi("main.ri").iyi_module_paths.values.sort.should eq ["rel", "rel/util"]
       end
@@ -160,9 +160,9 @@ describe "Semantic: iyi import" do
     it "still walls the root module off from a file that imported only its submodule" do
       with_iyi_modules({
         "main.ri"     => "import rel\nimport other\n",
-        "other.ri"    => "module other\n\nimport rel/util\n\npub def go : Int32\n  Rel.a\nend\n",
-        "rel.ri"      => "module rel\n\nimport rel/util::{twice}\n\npub def a : Int32\n  twice(1)\nend\n",
-        "rel/util.ri" => "module rel/util\n\npub def twice(n : Int32) : Int32\n  n\nend\n",
+        "other.ri"    => "module other\n\nimport rel/util\n\npub def go -> Int32\n  Rel.a\nend\n",
+        "rel.ri"      => "module rel\n\nimport rel/util::{twice}\n\npub def a -> Int32\n  twice(1)\nend\n",
+        "rel/util.ri" => "module rel/util\n\npub def twice(n: Int32) -> Int32\n  n\nend\n",
       }) do
         expect_raises(Iyi::TypeException, /`Rel` is not imported here/) do
           semantic_iyi("main.ri")
@@ -175,8 +175,8 @@ describe "Semantic: iyi import" do
     it "refuses a qualified name the file wrote no import for" do
       with_iyi_modules({
         "main.ri"    => "module app/main\n\nimport app/mid::{go}\n\ngo\nApp::Dep.value\n",
-        "app/mid.ri" => "module app/mid\n\nimport app/dep\n\npub def go : Int32\n  App::Dep.value\nend\n",
-        "app/dep.ri" => "module app/dep\n\npub def value : Int32\n  2\nend\n",
+        "app/mid.ri" => "module app/mid\n\nimport app/dep\n\npub def go -> Int32\n  App::Dep.value\nend\n",
+        "app/dep.ri" => "module app/dep\n\npub def value -> Int32\n  2\nend\n",
       }) do
         expect_raises(Iyi::TypeException, /`App::Dep` is not imported here/) do
           semantic_iyi("main.ri")
@@ -189,7 +189,7 @@ describe "Semantic: iyi import" do
     it "names the nearest module beside a mistyped import" do
       with_iyi_modules({
         "main.ri"    => "module app/main\n\nimport app/dpe\n",
-        "app/dep.ri" => "module app/dep\n\npub def value : Int32\n  2\nend\n",
+        "app/dep.ri" => "module app/dep\n\npub def value -> Int32\n  2\nend\n",
       }) do
         expect_raises(Iyi::TypeException, /can't find module 'app\/dpe'.*Did you mean `app\/dep`\?/m) do
           semantic_iyi("main.ri")
@@ -200,7 +200,7 @@ describe "Semantic: iyi import" do
     it "says which module exports a name that is imported but not used" do
       with_iyi_modules({
         "main.ri"    => "module app/main\n\nimport app/dep\n\nvalue\n",
-        "app/dep.ri" => "module app/dep\n\npub def value : Int32\n  2\nend\n",
+        "app/dep.ri" => "module app/dep\n\npub def value -> Int32\n  2\nend\n",
       }) do
         expect_raises(Iyi::TypeException, /`value` is exported by `app\/dep`/) do
           semantic_iyi("main.ri")
@@ -236,7 +236,7 @@ describe "Semantic: iyi import" do
     it "says an imported name was called with arguments its defs do not take" do
       with_iyi_modules({
         "main.ri"    => "module app/main\n\nimport app/dep::{value}\n\nvalue(\"x\")\n",
-        "app/dep.ri" => "module app/dep\n\npub def value(n : Int32) : Int32\n  n\nend\n",
+        "app/dep.ri" => "module app/dep\n\npub def value(n: Int32) -> Int32\n  n\nend\n",
       }) do
         error = expect_raises(Iyi::TypeException, /expected argument #1 to 'App::Dep\.value' to be Int32, not String/) do
           semantic_iyi("main.ri")
@@ -248,7 +248,7 @@ describe "Semantic: iyi import" do
     it "says when the name is there and was not marked `pub`" do
       with_iyi_modules({
         "main.ri"    => "module app/main\n\nimport app/dep::*\n\nsecret\n",
-        "app/dep.ri" => "module app/dep\n\ndef secret : Int32\n  2\nend\n",
+        "app/dep.ri" => "module app/dep\n\ndef secret -> Int32\n  2\nend\n",
       }) do
         expect_raises(Iyi::TypeException, /does not mark it `pub`/) do
           semantic_iyi("main.ri")
@@ -285,7 +285,7 @@ describe "Semantic: iyi import" do
   it "refuses a protected method from another module under the same root" do
     with_iyi_modules({
       "main.ri"    => "module app/main\n\nimport app/dep::*\n\nDog.new.prot\n",
-      "app/dep.ri" => "module app/dep\n\npub struct Dog\n  def initialize\n  end\n\n  protected def prot : Int32\n    1\n  end\nend\n",
+      "app/dep.ri" => "module app/dep\n\npub struct Dog\n  def initialize\n  end\n\n  protected def prot -> Int32\n    1\n  end\nend\n",
     }) do
       expect_raises(Iyi::TypeException, /protected method 'prot' called for App::Dep::Dog/) do
         semantic_iyi("main.ri")
@@ -296,7 +296,7 @@ describe "Semantic: iyi import" do
   it "lets a module call its own type's protected method" do
     with_iyi_modules({
       "main.ri"    => "module app/main\n\nimport app/dep::*\n\nasked\n",
-      "app/dep.ri" => "module app/dep\n\npub struct Dog\n  def initialize\n  end\n\n  protected def prot : Int32\n    1\n  end\nend\n\npub def asked : Int32\n  Dog.new.prot\nend\n",
+      "app/dep.ri" => "module app/dep\n\npub struct Dog\n  def initialize\n  end\n\n  protected def prot -> Int32\n    1\n  end\nend\n\npub def asked -> Int32\n  Dog.new.prot\nend\n",
     }) do
       semantic_iyi("main.ri")
     end
@@ -312,7 +312,7 @@ describe "Semantic: iyi import" do
       "main.ri" => <<-IYI,
         module app/main
 
-        def own : Int32
+        def own -> Int32
           1
         end
 
@@ -321,7 +321,7 @@ describe "Semantic: iyi import" do
       "app/dep.ri" => <<-IYI,
         module app/dep
 
-        pub def value : Int32
+        pub def value -> Int32
           2
         end
         IYI
@@ -347,12 +347,12 @@ describe "Semantic: iyi import" do
           module lib/holder
 
           pub struct Holder(T)
-            @value : T
+            @value: T
 
-            def initialize(@value : T)
+            def initialize(@value: T)
             end
 
-            pub def each(& : T -> Nil) : Nil
+            pub def each(& : T -> Nil) -> Nil
               yield @value
             end
           end
@@ -361,12 +361,12 @@ describe "Semantic: iyi import" do
           module lib/badge
 
           pub struct Badge
-            @id : Int32
+            @id: Int32
 
-            def initialize(@id : Int32)
+            def initialize(@id: Int32)
             end
 
-            pub def id : Int32
+            pub def id -> Int32
               @id
             end
           end
@@ -401,7 +401,7 @@ describe "Semantic: iyi import" do
 
           import lib/badge
 
-          pub def peek : Lib::Badge::Badge?
+          pub def peek -> Lib::Badge::Badge?
             nil
           end
           IYI
@@ -429,9 +429,9 @@ describe "Semantic: iyi import" do
 
         pub trait Reader
           type Elem
-          abstract def value : Elem
+          abstract def value -> Elem
 
-          def read : Elem
+          def read -> Elem
             value
           end
         end
@@ -441,17 +441,17 @@ describe "Semantic: iyi import" do
         import lib/reader::{Reader}
 
         pub class Box(T)
-          def initialize(@value : T)
+          def initialize(@value: T)
           end
 
-          def self.answer : Int32
+          def self.answer -> Int32
             7
           end
         end
 
         impl Reader for Box(T) forall T
           type Elem = T
-          def value : T
+          def value -> T
             @value
           end
         end
@@ -459,7 +459,7 @@ describe "Semantic: iyi import" do
       "lib/caller.ri" => <<-IYI,
         module lib/caller
 
-        pub def answer(type : T.class) : Int32 forall T
+        pub def answer(type: T.class) -> Int32 forall T
           type.answer
         end
         IYI
@@ -510,7 +510,7 @@ describe "Semantic: iyi import" do
         "lib/plain.ri" => <<-IYI,
           module lib/plain
           pub class Plain
-            def self.answer : Int32
+            def self.answer -> Int32
               7
             end
           end
@@ -539,7 +539,7 @@ describe "Semantic: iyi import" do
           require "../prelude/box.ri"
 
           struct ::Box(T)
-            def added : Int32
+            def added -> Int32
               7
             end
           end
@@ -548,7 +548,7 @@ describe "Semantic: iyi import" do
           module app/caller
           require "../prelude/box.ri"
 
-          pub def read : Int32
+          pub def read -> Int32
             Box(Int32).new.added
           end
           IYI
@@ -586,13 +586,13 @@ describe "Semantic: iyi import" do
           require "../prelude/num.ri"
 
           abstract struct ::Num
-            def base : Int32
+            def base -> Int32
               1
             end
           end
 
           struct ::Small
-            def shifted : Int32
+            def shifted -> Int32
               8
             end
           end
@@ -601,7 +601,7 @@ describe "Semantic: iyi import" do
           module app/caller
           require "../prelude/num.ri"
 
-          pub def read : Int32
+          pub def read -> Int32
             Small.new.shifted
           end
           IYI
@@ -630,14 +630,14 @@ describe "Semantic: iyi import" do
         "lib/tuple.ri" => <<-IYI,
           module lib/tuple
 
-          pub def arity : Int32
+          pub def arity -> Int32
             2
           end
           IYI
         "lib/pair.ri" => <<-IYI,
           module lib/pair
 
-          pub def pair : Tuple(Int32, Int32)
+          pub def pair -> Tuple(Int32, Int32)
             {1, 2}
           end
           IYI
@@ -667,7 +667,7 @@ describe "Semantic: iyi import" do
         "lib/peek.ri" => <<-IYI,
           module lib/peek
 
-          pub def peek : Badge::Badge?
+          pub def peek -> Badge::Badge?
             nil
           end
           IYI
@@ -697,7 +697,7 @@ describe "Semantic: iyi import" do
 
           import app/dep
 
-          def check : Int32
+          def check -> Int32
             App::Dep.value
           end
 
@@ -720,7 +720,7 @@ describe "Semantic: iyi import" do
         "app/dep.ri" => <<-IYI,
           module app/dep
 
-          pub def from_source : Int32
+          pub def from_source -> Int32
             1
           end
           IYI
@@ -729,7 +729,7 @@ describe "Semantic: iyi import" do
 
           import app/dep
 
-          def check : Int32
+          def check -> Int32
             App::Dep.from_artifact
           end
 
@@ -749,7 +749,7 @@ describe "Semantic: iyi import" do
         "app/dep.ri" => <<-IYI,
           module app/dep
 
-          pub def from_source : Int32
+          pub def from_source -> Int32
             1
           end
           IYI
@@ -758,7 +758,7 @@ describe "Semantic: iyi import" do
 
           import app/dep
 
-          def check : Int32
+          def check -> Int32
             App::Dep.from_source
           end
 
@@ -784,7 +784,7 @@ describe "Semantic: iyi import" do
 
           import app/dep
 
-          def check : Int32
+          def check -> Int32
             App::Dep.value
           end
 
@@ -891,7 +891,7 @@ describe "Semantic: iyi import" do
           module app/inner
 
           pub class Helper
-            def self.answer : Int32
+            def self.answer -> Int32
               1
             end
           end
@@ -1063,7 +1063,7 @@ describe "Semantic: iyi import" do
       with_iyi_modules({
         "prelude/shout.ri" => <<-IYI,
           class ::Shouter
-            def shout : Int32
+            def shout -> Int32
               1
             end
           end
@@ -1074,7 +1074,7 @@ describe "Semantic: iyi import" do
           require "./prelude/shout.ri"
 
           class ::Shouter
-            def shout : Int32
+            def shout -> Int32
               2
             end
           end
@@ -1091,7 +1091,7 @@ describe "Semantic: iyi import" do
       with_iyi_modules({
         "prelude/shout.ri" => <<-IYI,
           class ::Shouter
-            def shout : Int32
+            def shout -> Int32
               1
             end
           end
@@ -1102,7 +1102,7 @@ describe "Semantic: iyi import" do
           require "./prelude/shout.ri"
 
           class ::Shouter
-            def whisper : Int32
+            def whisper -> Int32
               shout
             end
           end
@@ -1118,14 +1118,14 @@ describe "Semantic: iyi import" do
       with_iyi_modules({
         "prelude/shout.ri" => <<-IYI,
           class ::Shouter
-            def shout : Int32
+            def shout -> Int32
               1
             end
           end
           IYI
         "prelude/louder.ri" => <<-IYI,
           class ::Shouter
-            def shout : Int32
+            def shout -> Int32
               2
             end
           end
@@ -1153,7 +1153,7 @@ describe "Semantic: iyi import" do
           require "../prelude/shout.ri"
 
           class ::Shouter
-            def tag : Int32
+            def tag -> Int32
               1
             end
           end
@@ -1164,7 +1164,7 @@ describe "Semantic: iyi import" do
           import app/x
 
           class ::Shouter
-            def tag : Int32
+            def tag -> Int32
               2
             end
           end
@@ -1264,7 +1264,7 @@ describe "Semantic: iyi import" do
         "calc/lexer.ri" => <<-IYI,
           module calc/lexer
 
-          pub def scan : Int32
+          pub def scan -> Int32
             1
           end
           IYI
@@ -1309,7 +1309,7 @@ describe "Semantic: iyi import" do
         "app/greeter.ri" => <<-IYI,
           module app/greeter
 
-          pub def polite : Int32
+          pub def polite -> Int32
             1
           end
           IYI
@@ -1318,12 +1318,12 @@ describe "Semantic: iyi import" do
 
           import app/greeter::*
 
-          def polite : Bool
+          def polite -> Bool
             true
           end
 
           struct User
-            def greet : Bool
+            def greet -> Bool
               polite
             end
           end
@@ -1340,7 +1340,7 @@ describe "Semantic: iyi import" do
         "app/greeter.ri" => <<-IYI,
           module app/greeter
 
-          pub def polite : Int32
+          pub def polite -> Int32
             1
           end
           IYI
@@ -1350,7 +1350,7 @@ describe "Semantic: iyi import" do
           import app/greeter::*
 
           struct User
-            def greet : Bool
+            def greet -> Bool
               polite
             end
           end
@@ -1369,7 +1369,7 @@ describe "Semantic: iyi import" do
         "app/dep.ri" => <<-IYI,
           module app/dep
 
-          pub def from_source : Int32
+          pub def from_source -> Int32
             1
           end
           IYI
@@ -1378,7 +1378,7 @@ describe "Semantic: iyi import" do
 
           import app/dep
 
-          def check : Int32
+          def check -> Int32
             App::Dep.from_source
           end
 
@@ -1456,7 +1456,7 @@ private def write_iyi_package_layout(layout, written : String) : Nil
   Dir.mkdir_p(File.join(dir, File.dirname(layout[:path])))
   Dir.mkdir_p("app")
   File.write(File.join(dir, "ris.mod"), "module #{layout[:package]}\n")
-  File.write(File.join(dir, "#{layout[:path]}.ri"), "module #{layout[:path]}\n\npub def shout(s : String) : String\n  s\nend\n")
+  File.write(File.join(dir, "#{layout[:path]}.ri"), "module #{layout[:path]}\n\npub def shout(s: String) -> String\n  s\nend\n")
   File.write(File.join(dir, "dsl.ri"), "module dsl\n\npub import #{layout[:path]}\n\npub macro loud(x)\n  #{written}.shout({{ x }})\nend\n")
   File.write(File.join(dir, "inside.ri"), "module inside\n\nimport dsl::*\n\nloud(\"inside\")\n")
   File.write("app/ris.mod", "module app\n\nrequire #{layout[:package]} v0.1.0 as web\n\nreplace #{layout[:package]} => ../#{dir}\n")
@@ -1541,8 +1541,8 @@ describe "Semantic: a package's modules, one name in every build" do
   it "leaves a type parameter named like a package module alone" do
     with_tempdir("iyi_package_type_parameter") do
       File.write("ris.mod", "module example.test/x/kit\n")
-      File.write("t.ri", "module t\n\npub def one : Int32\n  1\nend\n")
-      File.write("inside.ri", "module inside\n\nimport t\n\nclass Box(T)\n  def get(x : T) : T\n    x\n  end\nend\n")
+      File.write("t.ri", "module t\n\npub def one -> Int32\n  1\nend\n")
+      File.write("inside.ri", "module inside\n\nimport t\n\nclass Box(T)\n  def get(x: T) -> T\n    x\n  end\nend\n")
       _, compiler = compile_iyi_package_file("inside.ri")
       compiler.warnings.infos.join.should_not contain("`T` is")
     end

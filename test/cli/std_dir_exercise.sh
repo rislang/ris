@@ -260,7 +260,7 @@ case "$(uname -s)" in
       stream.as(Void*)
     end
 
-    def self.readdir(dirp : Void*) : Void*
+    def self.readdir(dirp: Void*) -> Void*
       words = dirp.as(Int64*)
       records = dirp.as(UInt8*) + HEAD' '      stream = Pointer(UInt8).malloc((HEAD + 8_i64).to_u64)
       words = stream.as(Int64*)
@@ -271,7 +271,7 @@ case "$(uname -s)" in
       stream.as(Void*)
     end
 
-    def self.readdir(dirp : Void*) : Void*
+    def self.readdir(dirp: Void*) -> Void*
       words = dirp.as(Int64*)
       records = Pointer(UInt8).new(words[3].to_u64)' 'across\|written over' ;;
 esac

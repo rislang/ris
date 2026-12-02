@@ -37,8 +37,8 @@ import std/time::{Time, Span}
 
 # Part A API/capture migration only. The driver and its mutation rules
 # are updated in Part B; observations still use the existing board probe.
-def autocert_view(directory : String, cache : AutocertDirCache,
-                  hosts : Array(String)) : AutocertView
+def autocert_view(directory: String, cache: AutocertDirCache,
+                  hosts: Array(String)) -> AutocertView
   names = Array(String).new(hosts.size)
   hosts.each { |name| names << name.as_tape }
   AutocertView.new(AutocertConfig.new(directory.as_tape,
@@ -47,37 +47,37 @@ end
 
 @[OnTape]
 struct AutocertBenchStartup
-  getter config : AutocertConfig
+  getter config: AutocertConfig
 
-  def initialize(@config : AutocertConfig)
+  def initialize(@config: AutocertConfig)
   end
 end
 
 @[OnTape]
 struct AutocertBenchServer
-  getter config : AutocertConfig
-  getter port : Int32
+  getter config: AutocertConfig
+  getter port: Int32
 
-  def initialize(@config : AutocertConfig, @port : Int32)
+  def initialize(@config: AutocertConfig, @port: Int32)
   end
 end
 
 @[OnTape]
 struct AutocertBenchClient
-  getter name : String
-  getter port : Int32
+  getter name: String
+  getter port: Int32
 
-  def initialize(@name : String, @port : Int32)
+  def initialize(@name: String, @port: Int32)
   end
 end
 
 @[OnTape]
 class AutocertBenchHandler
-  @view : AutocertView
-  getter tls_config : TlsServerConfig?
-  @ready : String
+  @view: AutocertView
+  getter tls_config: TlsServerConfig?
+  @ready: String
 
-  def initialize(settings : Tuple(AutocertConfig, Bool, String))
+  def initialize(settings: Tuple(AutocertConfig, Bool, String))
     config, tls, @ready = settings
     @view = AutocertView.new(config)
     server = TlsServerConfig.new(@view.placeholder)
@@ -88,11 +88,11 @@ class AutocertBenchHandler
     end
   end
 
-  def listening(port : Int32) : Nil
+  def listening(port: Int32) -> Nil
     File.write(@ready, "ready\n") unless @ready.empty?
   end
 
-  def call(req : Incoming, res : Outgoing) : Nil
+  def call(req: Incoming, res: Outgoing) -> Nil
     return if @view.answer(req, res)
     res.body << "orders " << @view.orders << " renewals " << @view.renewals << "\n"
   end
@@ -143,16 +143,16 @@ OTHER_ROOT_PEM = "-----BEGIN CERTIFICATE-----\n" \
 DEADLINE_MS       = 1000
 DEADLINE_SLACK_MS = 2000
 
-def check(cond : Bool, label : String) : Nil
+def check(cond: Bool, label: String) -> Nil
   raise "ASSERTION FAILED: #{label}" unless cond
 end
 
 # The probe owns its listener. Observations are copied board messages;
 # only the policy-checking task owns and updates the count.
 struct AutocertProbePort
-  getter port : Int32
+  getter port: Int32
 
-  def initialize(@port : Int32)
+  def initialize(@port: Int32)
   end
 end
 
@@ -160,9 +160,9 @@ struct AutocertProbeConnection
 end
 
 class Counter
-  @connections : Int32 = 0
+  @connections: Int32 = 0
 
-  def connections : Int32
+  def connections -> Int32
     while true
       observed = RisBoard.poll(AutocertProbeConnection)
       break if observed.is_a?(Cancelled) || !observed[1]
@@ -172,7 +172,7 @@ class Counter
   end
 end
 
-def local_checks(dir : String) : Nil
+def local_checks(dir: String) -> Nil
   puts "== the directory cache"
   cache = AutocertDirCache.new(dir)
   check cache.get("absent.example").nil?, "a key not in the cache is nil"
@@ -249,7 +249,7 @@ def local_checks(dir : String) : Nil
   puts "  the challenge certificate under acme-tls/1 alone, refused beside other protocols, http-01's answer, both taken down"
 end
 
-def policy_checks(dir : String, directory : String, counter : Counter) : Nil
+def policy_checks(dir: String, directory: String, counter: Counter) -> Nil
   puts "\n== the host policy, before the CA"
   cache = AutocertDirCache.new(dir)
   manager = autocert_view(directory, cache, ["a.autocert.example", "Bücher.Autocert.Example."])
@@ -305,7 +305,7 @@ end
 
 # One TLS handshake with *manager*'s config for *name*, the server given
 # `DEADLINE_MS`: how long the server took to end it, in ms.
-def handshake_ms(manager : AutocertView, name : String) : Int64
+def handshake_ms(manager: AutocertView, name: String) -> Int64
   listener = IyiSocket.listen("127.0.0.1", 0)
   defer listener.close
   config = TlsServerConfig.new(manager.placeholder)
@@ -344,7 +344,7 @@ end
 # for AcmeClient's 30-second timeout. A handshake given `DEADLINE_MS`
 # must end by then, with `run` and without; the CA's connections are
 # counted as orders reaching it.
-def deadline_checks(dir : String) : Nil
+def deadline_checks(dir: String) -> Nil
   puts "\n== a handshake's wait cut to its deadline"
   group do |g|
     g.spawn do
@@ -382,7 +382,7 @@ def deadline_checks(dir : String) : Nil
   end
 end
 
-def challenge_serve(dir : String) : Nil
+def challenge_serve(dir: String) -> Nil
   name = "alpn.autocert.example"
   authorization = "tok-alpn.thumbprint"
   manager = autocert_view("https://127.0.0.1:1/directory", AutocertDirCache.new("#{dir}/cache"), [name])
@@ -402,7 +402,7 @@ end
 # listener's connections sit in TIME_WAIT - the bind is tried again,
 # every half second for a minute.
 
-def serve(args : Array(String)) : Nil
+def serve(args: Array(String)) -> Nil
   directory, minica, roots, cache_dir, tls_port, http_port, hosts, challenges, ready = args[1], args[2], args[3], args[4], args[5].to_i, args[6].to_i, args[7], args[8], args[9]
   view = autocert_view(directory, AutocertDirCache.new(cache_dir), hosts.split(","))
   config = view.config

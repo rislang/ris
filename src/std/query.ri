@@ -10,22 +10,22 @@ module std/query
 # The pairs are made at their final size, counted first.
 @[OnTape]
 pub struct Query
-  getter pairs : Array(QueryPair)
+  getter pairs: Array(QueryPair)
   # The decoded names and values, which the pairs view.
-  @text : String::Builder
+  @text: String::Builder
 
-  def self.parse(query : String) : Query
+  def self.parse(query: String) -> Query
     new(query)
   end
 
   # *query*'s pairs, then *more*'s (a form body's, read the same way).
-  def self.parse(query : String, more : String) : Query
+  def self.parse(query: String, more: String) -> Query
     new(query, more)
   end
 
   # The pairs are made by the constructor, the query's own storage: what
   # it decodes goes into its builder, which grows in place.
-  def initialize(query : String, more : String = "")
+  def initialize(query: String, more: String = "")
     from = query.bytesize > 0 && query[0] == 63_u8 ? 1 : 0
     count = 0
     Query.each_part(query, from) { |_, _| count += 1 }
@@ -41,8 +41,8 @@ pub struct Query
 
   # *source*'s pairs from *from* written into *pairs* from *at*, decoded
   # into *text*: the index after the last.
-  protected def self.fill(source : String, from : Int32, pairs : Array(QueryPair),
-                          at : Int32, text : String::Builder) : Int32
+  protected def self.fill(source: String, from: Int32, pairs: Array(QueryPair),
+                          at: Int32, text: String::Builder) -> Int32
     none = source[0, 0]
     Query.each_part(source, from) do |start, stop|
       eq = start
@@ -59,15 +59,15 @@ pub struct Query
 
   # The bytes from *start* to *stop* decoded into the query's text (plain
   # ones copied as they are): a view of it.
-  protected def self.decoded(query : String, start : Int32, stop : Int32,
-                             text : String::Builder) : String
+  protected def self.decoded(query: String, start: Int32, stop: Int32,
+                             text: String::Builder) -> String
     at = text.bytesize
     Query.decode_onto(query, start, stop, text)
     text.finish[at, text.bytesize - at]
   end
 
   # The start and end of each part between `&` and `;` that is not empty.
-  protected def self.each_part(query : String, from : Int32, & : Int32, Int32 -> Nil) : Nil
+  protected def self.each_part(query: String, from: Int32, & : Int32, Int32 -> Nil) -> Nil
     start = from
     i = from
     size = query.bytesize
@@ -81,7 +81,7 @@ pub struct Query
   end
 
   # The decoded size, or -1 when the bytes have no `+` and no `%`.
-  protected def self.decoded_size(query : String, start : Int32, stop : Int32) : Int32
+  protected def self.decoded_size(query: String, start: Int32, stop: Int32) -> Int32
     plain = true
     size = 0
     i = start
@@ -101,12 +101,12 @@ pub struct Query
     plain ? -1 : size
   end
 
-  private def self.escape?(query : String, i : Int32, stop : Int32) : Bool
+  private def self.escape?(query: String, i: Int32, stop: Int32) -> Bool
     i + 2 < stop && hex(query[i + 1]) >= 0 && hex(query[i + 2]) >= 0
   end
 
-  private def self.decode_into(query : String, start : Int32, stop : Int32,
-                               bytes : Pointer(UInt8)) : Nil
+  private def self.decode_into(query: String, start: Int32, stop: Int32,
+                               bytes: Pointer(UInt8)) -> Nil
     at = 0
     i = start
     while i < stop
@@ -126,7 +126,7 @@ pub struct Query
   end
 
   # The bytes decoded onto *into*.
-  protected def self.decode_onto(query : String, start : Int32, stop : Int32, into : String::Builder) : Nil
+  protected def self.decode_onto(query: String, start: Int32, stop: Int32, into: String::Builder) -> Nil
     i = start
     while i < stop
       b = query[i]
@@ -144,19 +144,19 @@ pub struct Query
   end
 
   # A hex digit's value, -1 for another byte.
-  private def self.hex(b : UInt8) : Int32
+  private def self.hex(b: UInt8) -> Int32
     return (b - 48_u8).to_i32 if b >= 48_u8 && b <= 57_u8
     return (b - 87_u8).to_i32 if b >= 97_u8 && b <= 102_u8
     return (b - 55_u8).to_i32 if b >= 65_u8 && b <= 70_u8
     -1
   end
 
-  def size : Int32
+  def size -> Int32
     @pairs.size
   end
 
   # The first value of *key*, nil when there is none.
-  def []?(key : String) : String?
+  def []?(key: String) -> String?
     i = 0
     while i < @pairs.size
       pair = @pairs[i]
@@ -167,7 +167,7 @@ pub struct Query
   end
 
   # Serialize directly into the caller's output, preserving pair order.
-  def to_s(writer : String::Builder) : Nil
+  def to_s(writer: String::Builder) -> Nil
     i = 0
     each do |key, value|
       writer << "&" if i > 0
@@ -179,7 +179,7 @@ pub struct Query
   end
 
   # application/x-www-form-urlencoded, written into the caller's output.
-  def self.encode_component(text : String, writer : String::Builder) : Nil
+  def self.encode_component(text: String, writer: String::Builder) -> Nil
     digits = "0123456789ABCDEF"
     text.each_byte do |byte|
       if (byte >= 65 && byte <= 90) || (byte >= 97 && byte <= 122) ||
@@ -197,7 +197,7 @@ pub struct Query
   end
 
   # Each name and value, in order.
-  def each(& : String, String -> Nil) : Nil
+  def each(& : String, String -> Nil) -> Nil
     i = 0
     while i < @pairs.size
       pair = @pairs[i]
@@ -210,14 +210,14 @@ end
 # One name and value of a `Query`.
 @[OnTape]
 pub struct QueryPair
-  getter key : String
-  getter value : String
+  getter key: String
+  getter value: String
 
-  def initialize(@key : String, @value : String)
+  def initialize(@key: String, @value: String)
   end
 end
 
-def pairs(text : String) : String
+def pairs(text: String) -> String
   rendered = ""
   Query.parse(text).each do |key, value|
     rendered << '[' << key << '=' << value << ']'

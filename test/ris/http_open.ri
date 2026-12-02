@@ -12,19 +12,19 @@ struct Listening
 end
 
 struct Answer
-  def initialize(config : Int32)
+  def initialize(config: Int32)
   end
 
-  def listening(port : Int32) : Nil
+  def listening(port: Int32) -> Nil
     RisBoard.post(Listening.new)
   end
 
-  def call(req : Incoming, res : Outgoing) : Nil
+  def call(req: Incoming, res: Outgoing) -> Nil
     res.body << "answer " << req.path
   end
 end
 
-def status_of(state : RisHttpClientExchange, port : Int32, path : String) : Int32
+def status_of(state: RisHttpClientExchange, port: Int32, path: String) -> Int32
   got = HTTP.open_into(state, "GET", "http://127.0.0.1:#{port}#{path}") do |response|
     response.status
   end

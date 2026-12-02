@@ -71,12 +71,12 @@ module app/twice
 import app/base::{each_base}
 
 # $1
-pub def with_each(&block : Int32 -> Nil) : Nil
+pub def with_each(&block: Int32 -> Nil) -> Nil
   block.call(1)
   block.call($2)
 end
 
-pub def plain : Int32
+pub def plain -> Int32
   total = 0
   each_base { |n| total = total + n }
   $3 + total
@@ -91,7 +91,7 @@ write_base() {
   cat > app/base.ri <<EOF
 module app/base
 
-pub def each_base(&block : Int32 -> Nil) : Nil
+pub def each_base(&block: Int32 -> Nil) -> Nil
   block.call($1)
 end
 EOF
@@ -200,12 +200,12 @@ cat > app/twice.ri <<'EOF'
 module app/twice
 
 # first note
-pub def with_each(&block : Int32 -> Nil) : Nil
+pub def with_each(&block: Int32 -> Nil) -> Nil
   block.call(1)
   block.call(2)
 end
 
-pub def plain(offset : Int32) : Int32
+pub def plain(offset: Int32) -> Int32
   40 + offset
 end
 EOF

@@ -1,7 +1,7 @@
 # spec: 6.4@5ba1ad49
 @[Tape::Flat]
 struct Word
-  getter name : String::Span
+  getter name: String::Span
 
   def initialize(@name)
   end

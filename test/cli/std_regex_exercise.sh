@@ -305,7 +305,7 @@ module app/names
 
 import std/regex::{Regex}
 
-pub def greek(text : String) : String?
+pub def greek(text: String) -> String?
   /\p{Greek}+|Σ+/i.find(text)
 end
 RIS
@@ -356,11 +356,11 @@ module app/words
 
 import std/regex::{Regex}
 
-pub def digits(text : String) : Array(String)
+pub def digits(text: String) -> Array(String)
   /[0-9]+/.scan(text)
 end
 
-pub def word(text : String) : String?
+pub def word(text: String) -> String?
   /w[a-z]*/.find(text)
 end
 RIS

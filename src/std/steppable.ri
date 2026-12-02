@@ -9,14 +9,14 @@ import std/iterator::{Iterator, Stop}
 # Implements a step method for iterating from a value.
 # T needs `+`, `-`, `<=>`, and comparison with the integer 0 (`>` / `<`).
 pub class NumericStepIterator(T)
-  @current : T
-  @limit : T?
-  @step : T
-  @exclusive : ::Bool
-  @at_start : ::Bool
-  @reached_end : ::Bool
+  @current: T
+  @limit: T?
+  @step: T
+  @exclusive: ::Bool
+  @at_start: ::Bool
+  @reached_end: ::Bool
 
-  def initialize(@current : T, @limit : T?, @step : T, @exclusive : ::Bool)
+  def initialize(@current: T, @limit: T?, @step: T, @exclusive: ::Bool)
     @at_start = true
     @reached_end = false
     # Refused, as the other library refuses it, unless the walk is already at
@@ -35,11 +35,11 @@ pub class NumericStepIterator(T)
   # every number, so a NaN limit read as "still below it" on every step:
   # `0.0.step(to: NaN, by: 1.0)` had not ended after 3,000,000 values,
   # where the other library's `<=>` answers nil and the walk is empty.
-  private def unordered?(value : T) : ::Bool
+  private def unordered?(value: T) -> ::Bool
     value.is_a?(::Float) && value != value
   end
 
-  def next : T | Stop
+  def next -> T | Stop
     return Stop.new if @reached_end
     limit = @limit
 
@@ -125,7 +125,7 @@ pub class NumericStepIterator(T)
     @current
   end
 
-  def sum(initial : U) : U forall U
+  def sum(initial: U) -> U forall U
     acc = initial
     until (item = self.next).is_a?(Stop)
       acc = acc + item
@@ -144,14 +144,14 @@ end
 # the library, which a panic the library raises does not name - and the
 # same program built from source named none.
 struct StepRefusal
-  def self.zero_step : NoReturn
+  def self.zero_step -> NoReturn
     raise "zero step size"
   end
 end
 
 pub trait Steppable
   # Iterates from self to limit incrementing by step_val on each iteration.
-  def step(*, to limit : self? = nil, by step_val : self, exclusive : ::Bool = false, & : self -> ::Nil) : ::Nil
+  def step(*, to limit: self? = nil, by step_val: self, exclusive: ::Bool = false, & : self -> ::Nil) -> ::Nil
     iter = self.step(to: limit, by: step_val, exclusive: exclusive)
     until (item = iter.next).is_a?(Stop)
       yield item
@@ -159,7 +159,7 @@ pub trait Steppable
   end
 
   # Returns an Iterator that iterates from self to limit by step_val.
-  def step(*, to limit : self? = nil, by step_val : self, exclusive : ::Bool = false) : NumericStepIterator(self)
+  def step(*, to limit: self? = nil, by step_val: self, exclusive: ::Bool = false) -> NumericStepIterator(self)
     NumericStepIterator(self).new(self, limit, step_val, exclusive)
   end
 end

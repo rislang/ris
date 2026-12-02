@@ -109,7 +109,7 @@ puts "eof: ok"
 # 1,024 reads and as many copies. Linux counts a process's reads in
 # /proc/self/io; the whole file may take at most 200 of them.
 {% if flag?(:linux) %}
-  def read_syscalls : Int32
+  def read_syscalls -> Int32
     File.read("/proc/self/io").split('\n').each do |line|
       return line[7, line.bytesize - 7].to_i if line.starts_with?("syscr: ")
     end

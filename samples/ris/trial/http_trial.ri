@@ -6,7 +6,7 @@ import std/socket::{IyiSocket}
 import std/http::{Server, Incoming, Outgoing}
 
 struct Settings
-  getter port : Int32
+  getter port: Int32
 
   def initialize(@port)
   end
@@ -16,14 +16,14 @@ struct Ready
 end
 
 struct Handler
-  def initialize(config : Int32)
+  def initialize(config: Int32)
   end
 
-  def listening(port : Int32) : Nil
+  def listening(port: Int32) -> Nil
     RisBoard.post(Ready.new)
   end
 
-  def call(req : Incoming, res : Outgoing) : Nil
+  def call(req: Incoming, res: Outgoing) -> Nil
     res.header("Content-Type", "text/plain")
     case req.path
     when "/hello"
@@ -39,7 +39,7 @@ end
 
 # HTTP.get's body comes back empty (blocked/http_get_empty_body.ri), so the
 # client is a socket: it prints the answer's status line and its body.
-def show(port : Int32, path : String) : Nil
+def show(port: Int32, path: String) -> Nil
   client = IyiSocket.connect("127.0.0.1", port).or_panic
   client.write("GET #{path} HTTP/1.1\r\nHost: x\r\n" \
                "Connection: close\r\n\r\n").or_panic

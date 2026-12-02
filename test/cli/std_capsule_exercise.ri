@@ -9,27 +9,27 @@ module bench/std_capsule_exercise
 import std/slice::{Bytes}
 import std/capsule::{VarInt, HttpDatagram, CapsuleType, Capsule, CapsuleReader, ExtendedConnect, CapsuleProtocol}
 
-def assert_true(cond : Bool, msg : String) : Nil
+def assert_true(cond: Bool, msg: String) -> Nil
   raise "ASSERTION FAILED: #{msg}" unless cond
 end
 
-def assert_false(cond : Bool, msg : String) : Nil
+def assert_false(cond: Bool, msg: String) -> Nil
   raise "ASSERTION FAILED: #{msg}" if cond
 end
 
-def assert_u64(expected : UInt64, actual : UInt64, msg : String) : Nil
+def assert_u64(expected: UInt64, actual: UInt64, msg: String) -> Nil
   raise "ASSERTION FAILED: #{msg}\n  expected #{expected}\n  got      #{actual}" unless expected == actual
 end
 
-def assert_i32(expected : Int32, actual : Int32, msg : String) : Nil
+def assert_i32(expected: Int32, actual: Int32, msg: String) -> Nil
   raise "ASSERTION FAILED: #{msg}\n  expected #{expected}\n  got      #{actual}" unless expected == actual
 end
 
-def assert_str(expected : String, actual : String, msg : String) : Nil
+def assert_str(expected: String, actual: String, msg: String) -> Nil
   raise "ASSERTION FAILED: #{msg}\n  expected #{expected.inspect}\n  got      #{actual.inspect}" unless expected == actual
 end
 
-def assert_bytes(expected : Bytes, actual : Bytes, msg : String) : Nil
+def assert_bytes(expected: Bytes, actual: Bytes, msg: String) -> Nil
   raise "ASSERTION FAILED: #{msg}\n  expected size #{expected.size}\n  got      size #{actual.size}" unless expected.size == actual.size
   i = 0
   while i < expected.size

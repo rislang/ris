@@ -25,10 +25,10 @@ cat >"$WORK/store.ri" <<'EOF'
 module store
 
 pub class Store
-  def initialize(@name : String)
+  def initialize(@name: String)
   end
 
-  def name : String
+  def name -> String
     @name
   end
 end
@@ -39,7 +39,7 @@ module blog
 import store::{Store}
 
 class Factory
-  def self.name : String
+  def self.name -> String
     Store.new("posts").name
   end
 end

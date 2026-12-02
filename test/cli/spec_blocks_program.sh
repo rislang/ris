@@ -45,7 +45,7 @@ EOF
 cat > notes.ri <<'EOF'
 module notes
 
-pub def keep(dir : String, text : String) : Nil
+pub def keep(dir: String, text: String) -> Nil
   File.write(dir + "/note.txt", text)
 end
 
@@ -143,7 +143,7 @@ module d
 
 CONFIG = "x" + "y"
 
-private def show : String
+private def show -> String
   CONFIG
 end
 
@@ -161,7 +161,7 @@ has d.out "1 blocks: 1 ok"
 cat > e1.ri <<'EOF'
 module e1
 
-pub def one : Int32
+pub def one -> Int32
   1
 end
 
@@ -189,7 +189,7 @@ EOF
 has e2.out "\`e2\` runs the program in a spec block; rename the local"
 
 mkdir -p web
-printf 'module web/spec\n\npub def get : Int32\n  1\nend\n' > web/spec.ri
+printf 'module web/spec\n\npub def get -> Int32\n  1\nend\n' > web/spec.ri
 cat > e3.ri <<'EOF'
 module e3
 

@@ -3,10 +3,10 @@
 # offset and size and re-reads it; an old view stays unchanged.
 @[OnTape]
 struct Holder
-  property offset : Int32
-  property size : Int32
+  property offset: Int32
+  property size: Int32
 
-  def initialize(@offset : Int32, @size : Int32)
+  def initialize(@offset: Int32, @size: Int32)
   end
 end
 

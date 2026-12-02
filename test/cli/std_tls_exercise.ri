@@ -51,18 +51,18 @@ import std/random::{Random}
 
 # A PEM text's certificates, kept in *store*; a text that does not read
 # panics with the reason.
-def pem_certs(store : RisCertificateStore, text : String) : Array(Certificate)
+def pem_certs(store: RisCertificateStore, text: String) -> Array(Certificate)
   if problem = store.read_pem(text)
     raise problem.message
   end
   store.kept_certificates
 end
 
-def check(cond : Bool, label : String) : Nil
+def check(cond: Bool, label: String) -> Nil
   raise "ASSERTION FAILED: #{label}" unless cond
 end
 
-def b(hex : String) : Array(UInt8)
+def b(hex: String) -> Array(UInt8)
   Array(UInt8).new(hex.bytesize // 2) do |i|
     hi = hex[i * 2].to_i32
     lo = hex[i * 2 + 1].to_i32
@@ -73,11 +73,11 @@ def b(hex : String) : Array(UInt8)
 end
 
 # A copy of *view*: where a std API keeps or takes an Array.
-def own(view : Array::View(UInt8)) : Array(UInt8)
+def own(view: Array::View(UInt8)) -> Array(UInt8)
   Array(UInt8).new(view.size) { |i| view[i] }
 end
 
-def text(bytes : Array::View(UInt8)) : String
+def text(bytes: Array::View(UInt8)) -> String
   text = String::Builder.new
   bytes.each { |byte| text.push(byte) }
   text.finish
@@ -85,7 +85,7 @@ end
 
 # Everything the server sends after *conn* has written "hello", or the
 # error that ended it.
-def drain(conn : TlsClient) : String
+def drain(conn: TlsClient) -> String
   got = ""
   while true
     chunk = conn.read
@@ -189,7 +189,7 @@ TICKET_SCENARIOS = [
 ]
 
 # A socket to the scripted server in DIR.
-def scripted(dir : String) : IyiSocket
+def scripted(dir: String) -> IyiSocket
   IyiSocket.connect("127.0.0.1", File.read(dir + "/port").to_i).as(IyiSocket)
 end
 
@@ -313,25 +313,25 @@ ECH_PUBLIC_KEY_PEM = "-----BEGIN PRIVATE KEY-----\n" \
 # below are sealed under.
 CRAFTED_SUITE = HpkeSuite.new(HpkeKem::X25519Sha256, HpkeKdf::HkdfSha256, HpkeAead::Aes128Gcm)
 
-def bytes_of(s : String) : Array(UInt8)
+def bytes_of(s: String) -> Array(UInt8)
   Array(UInt8).new(s.bytesize) { |i| s[i] }
 end
 
-def u16b(n : Int32) : Array(UInt8)
+def u16b(n: Int32) -> Array(UInt8)
   [((n >> 8) & 0xFF).to_u8, (n & 0xFF).to_u8]
 end
 
-def ext(type : Int32, data : Array::View(UInt8)) : Array(UInt8)
+def ext(type: Int32, data: Array::View(UInt8)) -> Array(UInt8)
   u16b(type) + u16b(data.size) + data
 end
 
 # A handshake message: its type, a 24-bit length, the body.
-def message(type : Int32, body : Array::View(UInt8)) : Array(UInt8)
+def message(type: Int32, body: Array::View(UInt8)) -> Array(UInt8)
   [type.to_u8, ((body.size >> 16) & 0xFF).to_u8, ((body.size >> 8) & 0xFF).to_u8, (body.size & 0xFF).to_u8] + body
 end
 
 # The extensions of *m*, a ClientHello or a ServerHello, in their order.
-def extensions_of(m : Array::View(UInt8)) : Array({Int32, Array(UInt8)})
+def extensions_of(m: Array::View(UInt8)) -> Array({Int32, Array(UInt8)})
   at = 38
   at = at + 1 + m[at].to_i32
   if m[0] == 1_u8
@@ -350,13 +350,13 @@ def extensions_of(m : Array::View(UInt8)) : Array({Int32, Array(UInt8)})
   found
 end
 
-def extension_of(m : Array::View(UInt8), type : Int32) : Array(UInt8)?
+def extension_of(m: Array::View(UInt8), type: Int32) -> Array(UInt8)?
   extensions_of(m).each { |e| return e[1] if e[0] == type }
   nil
 end
 
 # Whether *haystack* holds *needle*'s bytes anywhere.
-def holds?(haystack : Array(UInt8), needle : Array(UInt8)) : Bool
+def holds?(haystack: Array(UInt8), needle: Array(UInt8)) -> Bool
   i = 0
   while i + needle.size <= haystack.size
     return true if haystack[i, needle.size] == needle
@@ -369,17 +369,17 @@ end
 # when there is one: what the server mode's `identity_source` answers.
 # What DIR/sourced asks for: the identity read from DIR each time.
 struct FileSource
-  def initialize(@dir : String)
+  def initialize(@dir: String)
   end
 end
 
 impl TlsIdentitySource for FileSource
-  def identity_for(server_name : String?, alpn : Array(String)?, left_ms : Int32?) : TlsIdentity | TlsError | Nil
+  def identity_for(server_name: String?, alpn: Array(String)?, left_ms: Int32?) -> TlsIdentity | TlsError | Nil
     sourced_identity(@dir)
   end
 end
 
-def sourced_identity(dir : String) : TlsIdentity
+def sourced_identity(dir: String) -> TlsIdentity
   own = TlsIdentity.new(File.read(dir + "/chain.pem"), File.read(dir + "/key.pem"))
   raise own.error.to_s if own.error
   if File.file?(dir + "/staple.der")
@@ -391,7 +391,7 @@ end
 
 # The server ECH is held to here: inner.test's identity, public.test's
 # beside it unless *public* is false, ALPN h2 and http/1.1, and *keys*.
-def ech_server(keys : Array(TlsEchKey), public : Bool = true) : TlsServerConfig
+def ech_server(keys: Array(TlsEchKey), public: Bool = true) -> TlsServerConfig
   config_identity = TlsIdentity.new(ECH_INNER_CERT_PEM + ECH_ROOT_PEM, ECH_INNER_KEY_PEM)
   raise config_identity.error.to_s if config_identity.error
   config = TlsServerConfig.new(config_identity)
@@ -406,7 +406,7 @@ def ech_server(keys : Array(TlsEchKey), public : Bool = true) : TlsServerConfig
 end
 
 # A client of the test root, offering h2 by ALPN, under *configs*.
-def ech_client(configs : Array(UInt8)?) : TlsConfig
+def ech_client(configs: Array(UInt8)?) -> TlsConfig
   config = TlsConfig.new
   pem_store_1 = RisCertificateStore.new
   config.roots = pem_certs(pem_store_1, ECH_ROOT_PEM)
@@ -422,8 +422,8 @@ end
 # alpn=" and what came early and then, or "refused: " and why. On a new
 # listener, or on *on* when it is given - a session's tickets are offered
 # only to the port they came from.
-def ech_pair(server : TlsServerConfig, client : TlsConfig, host : String = "inner.test", session : TlsSession? = nil,
-             early : String? = nil, on : IyiSocket? = nil) : {String, String, Array(UInt8)?}
+def ech_pair(server: TlsServerConfig, client: TlsConfig, host: String = "inner.test", session: TlsSession? = nil,
+             early: String? = nil, on: IyiSocket? = nil) -> {String, String, Array(UInt8)?}
   listener = on || IyiSocket.listen("127.0.0.1", 0)
   port = listener.local_port
   group do |g|
@@ -464,7 +464,7 @@ def ech_pair(server : TlsServerConfig, client : TlsConfig, host : String = "inne
   end
 end
 
-def take(socket : IyiSocket, count : Int32) : Array(UInt8)
+def take(socket: IyiSocket, count: Int32) -> Array(UInt8)
   got = [] of UInt8
   while got.size < count
     chunk = socket.read(count - got.size)
@@ -475,7 +475,7 @@ def take(socket : IyiSocket, count : Int32) : Array(UInt8)
 end
 
 # The next record *socket* reads: its type and content; -1 when none came.
-def record_of(socket : IyiSocket) : {Int32, Array(UInt8)}
+def record_of(socket: IyiSocket) -> {Int32, Array(UInt8)}
   head = take(socket, 5)
   return {-1, [] of UInt8} if head.size < 5
   {head[0].to_i32, take(socket, (head[3].to_i32 << 8) | head[4].to_i32)}
@@ -484,7 +484,7 @@ end
 # The first ClientHello this program's client sends under *client* for
 # *host*, read off the wire by a listener that answers nothing: a new one,
 # or *on*.
-def captured(client : TlsConfig, host : String, session : TlsSession? = nil, early : String? = nil, on : IyiSocket? = nil) : Array(UInt8)
+def captured(client: TlsConfig, host: String, session: TlsSession? = nil, early: String? = nil, on: IyiSocket? = nil) -> Array(UInt8)
   listener = on || IyiSocket.listen("127.0.0.1", 0)
   port = listener.local_port
   group do |g|
@@ -505,7 +505,7 @@ end
 
 # An encrypted_client_hello's payload size (RFC 9849 section 5): after its
 # type, suite, config_id and an X25519 enc.
-def payload_size(ech : Array::View(UInt8)) : Int32
+def payload_size(ech: Array::View(UInt8)) -> Int32
   (ech[40].to_i32 << 8) | ech[41].to_i32
 end
 
@@ -515,11 +515,11 @@ end
 
 # A ClientHello's body: legacy version 1.2, *random*, *session*,
 # TLS_AES_128_GCM_SHA256 alone, null compression, *extensions*.
-def hello_body(random : Array::View(UInt8), session : Array::View(UInt8), extensions : Array::View(UInt8)) : Array(UInt8)
+def hello_body(random: Array::View(UInt8), session: Array::View(UInt8), extensions: Array::View(UInt8)) -> Array(UInt8)
   [3_u8, 3_u8] + random + [session.size.to_u8] + session + u16b(2) + [0x13_u8, 0x01_u8, 1_u8, 0_u8] + u16b(extensions.size) + extensions
 end
 
-def server_name_ext(name : String) : Array(UInt8)
+def server_name_ext(name: String) -> Array(UInt8)
   host = bytes_of(name)
   entry = [0_u8] + u16b(host.size) + host
   ext(0, u16b(entry.size) + entry)
@@ -528,7 +528,7 @@ end
 # The extensions a crafted inner and outer share, in this order:
 # supported_groups (*groups*), signature_algorithms (Ed25519 alone, the
 # test PKI's), supported_versions (TLS 1.3) and key_share (*shares*).
-def shared_extensions(groups : Array(Int32), shares : Array({Int32, Array(UInt8)})) : Array(UInt8)
+def shared_extensions(groups: Array(Int32), shares: Array({Int32, Array(UInt8)})) -> Array(UInt8)
   listed = [] of UInt8
   groups.each { |g| listed.concat(u16b(g)) }
   entries = [] of UInt8
@@ -537,7 +537,7 @@ def shared_extensions(groups : Array(Int32), shares : Array({Int32, Array(UInt8)
 end
 
 # ech_outer_extensions naming *types* (section 5.1).
-def outer_refs(types : Array(Int32)) : Array(UInt8)
+def outer_refs(types: Array(Int32)) -> Array(UInt8)
   named = [] of UInt8
   types.each { |t| named.concat(u16b(t)) }
   ext(0xfd00, [named.size.to_u8] + named)
@@ -546,7 +546,7 @@ end
 # An EncodedClientHelloInner (section 5.1): *random*, *session* (none, as
 # it should be), *extensions*, then zeros to a multiple of 32 bytes - or
 # *padding* in their place.
-def encoded_inner(random : Array::View(UInt8), extensions : Array::View(UInt8), padding : Array::View(UInt8)? = nil, session : Array(UInt8) = [] of UInt8) : Array(UInt8)
+def encoded_inner(random: Array::View(UInt8), extensions: Array::View(UInt8), padding: Array::View(UInt8)? = nil, session: Array(UInt8) = [] of UInt8) -> Array(UInt8)
   body = hello_body(random, session, extensions)
   body + (padding || Array(UInt8).new(31 - ((body.size - 1) % 32), 0_u8))
 end
@@ -554,7 +554,7 @@ end
 # A sealing context for *key*'s config: section 6.1's SetupBaseS, its info
 # "tls ech", a zero byte and the ECHConfig.
 # *sender* set up so; the caller declares it (`HpkeSender.new`).
-def crafted_sender(sender : HpkeSender, key : TlsEchKey) : Nil
+def crafted_sender(sender: HpkeSender, key: TlsEchKey) -> Nil
   problem = sender.setup(CRAFTED_SUITE, key.private_key.public_key, bytes_of("tls ech") + [0_u8] + key.config.raw, Random::Secure.random_bytes(32))
   raise problem.message if problem
 end
@@ -563,7 +563,7 @@ end
 # encrypted_client_hello of type outer - HKDF-SHA256 and AES-128-GCM,
 # *config_id*, *enc* - whose payload is *encoded* sealed by *sender*, this
 # message with the payload's bytes zero its associated data (section 5.2).
-def sealed_outer(sender : HpkeSender, config_id : Int32, enc : Array::View(UInt8), random : Array::View(UInt8), before : Array::View(UInt8), encoded : Array::View(UInt8)) : Array(UInt8)
+def sealed_outer(sender: HpkeSender, config_id: Int32, enc: Array::View(UInt8), random: Array::View(UInt8), before: Array::View(UInt8), encoded: Array::View(UInt8)) -> Array(UInt8)
   size = encoded.size + 16
   head = [0_u8] + u16b(1) + u16b(1) + [config_id.to_u8] + u16b(enc.size) + enc
   blank = message(1, hello_body(random, [] of UInt8, before + ext(0xfe0d, head + u16b(size) + Array(UInt8).new(size, 0_u8))))
@@ -575,7 +575,7 @@ end
 # written in a record of its own, by turns, each after the record that
 # answers the one before; those answers, and what the server said: "held",
 # or why it refused.
-def crafted(server : TlsServerConfig, hellos : Array(Array(UInt8))) : {Array({Int32, Array(UInt8)}), String}
+def crafted(server: TlsServerConfig, hellos: Array(Array(UInt8))) -> {Array({Int32, Array(UInt8)}), String}
   listener = IyiSocket.listen("127.0.0.1", 0)
   port = listener.local_port
   group do |g|
@@ -600,7 +600,7 @@ end
 
 # What a record answering a crafted ClientHello was: "alert <code>",
 # "HelloRetryRequest", "ServerHello", or "nothing".
-def answered(record : {Int32, Array(UInt8)}) : String
+def answered(record: {Int32, Array(UInt8)}) -> String
   type, body = record
   return "alert #{body[1]}" if type == 21 && body.size == 2
   return "nothing" if type < 0 || body.size < 38
@@ -611,21 +611,21 @@ end
 # Section 7.2's accept_confirmation, or with *hrr* section 7.2.1's, as the
 # RFC writes it: HKDF-Expand-Label(HKDF-Extract(0, the inner random), its
 # label, the SHA-256 of *transcript*, 8).
-def ech_confirmation(inner_random : Array::View(UInt8), transcript : Array::View(UInt8), hrr : Bool) : Array(UInt8)
+def ech_confirmation(inner_random: Array::View(UInt8), transcript: Array::View(UInt8), hrr: Bool) -> Array(UInt8)
   s = TlsKeySchedule.new(false)
   s.expand_label(s.extract(s.zeros, inner_random), hrr ? "hrr ech accept confirmation" : "ech accept confirmation", s.hash(transcript), 8)
 end
 
 # A ServerHello *m* with its random's last eight bytes zero.
-def random_zeroed(m : Array::View(UInt8)) : Array(UInt8)
+def random_zeroed(m: Array::View(UInt8)) -> Array(UInt8)
   m[0, 30] + Array(UInt8).new(8, 0_u8) + m[38, m.size - 38]
 end
 
 # One crafted ClientHelloOuter to *server* under *key*: *before*, and
 # sealed inside it an encoding of *extensions*, with *padding* and
 # *session* when given; what answered it, and what the server said.
-def crafted_one(server : TlsServerConfig, key : TlsEchKey, before : Array(UInt8), extensions : Array(UInt8), padding : Array(UInt8)? = nil,
-                session : Array(UInt8) = [] of UInt8) : {String, String}
+def crafted_one(server: TlsServerConfig, key: TlsEchKey, before: Array(UInt8), extensions: Array(UInt8), padding: Array(UInt8)? = nil,
+                session: Array(UInt8) = [] of UInt8) -> {String, String}
   sender = HpkeSender.new
   crafted_sender(sender, key)
   encoded = encoded_inner(Random::Secure.random_bytes(32), extensions, padding, session)
@@ -642,8 +642,8 @@ end
 # What answered each, whether the HelloRetryRequest confirmed the inner
 # (section 7.2.1) and the ServerHello did (section 7.2), and what the
 # server said.
-def retried(server : TlsServerConfig, key : TlsEchKey, variant : String, first_shared : Array(UInt8),
-            second_shared : Array(UInt8)) : {String, String, Bool, Bool, String}
+def retried(server: TlsServerConfig, key: TlsEchKey, variant: String, first_shared: Array(UInt8),
+            second_shared: Array(UInt8)) -> {String, String, Bool, Bool, String}
   sender = HpkeSender.new
   crafted_sender(sender, key)
   random = Random::Secure.random_bytes(32)
@@ -680,7 +680,7 @@ HRR_RANDOM = "cf21ad74e59a6111be1d8c021e65b891c2a211167abb8c5e079e09e2c8a8339c"
 # A ServerHello answering ClientHello *hello* - a HelloRetryRequest when
 # *random* is HRR_RANDOM's - its session id echoed, TLS_AES_128_GCM_SHA256
 # and *extensions*.
-def server_hello_to(hello : Array::View(UInt8), random : Array::View(UInt8), extensions : Array::View(UInt8)) : Array(UInt8)
+def server_hello_to(hello: Array::View(UInt8), random: Array::View(UInt8), extensions: Array::View(UInt8)) -> Array(UInt8)
   session = hello[39, hello[38].to_i32]
   message(2, [3_u8, 3_u8] + random + [session.size.to_u8] + session + [0x13_u8, 0x01_u8, 0_u8] + u16b(extensions.size) + extensions)
 end
@@ -689,7 +689,7 @@ end
 # opened and rebuilt here from section 5.1's text: its encoding's
 # ech_outer_extensions replaced by the outer's extensions it names, and the
 # outer's session id put back.
-def opened_inner(outer : Array::View(UInt8), key : TlsEchKey) : Array(UInt8)
+def opened_inner(outer: Array::View(UInt8), key: TlsEchKey) -> Array(UInt8)
   ech = extension_of(outer, 0xfe0d) || [] of UInt8
   enc = ech[8, (ech[6].to_i32 << 8) | ech[7].to_i32]
   at = 8 + enc.size
@@ -737,7 +737,7 @@ end
 # "hrr-unconfirmed", a HelloRetryRequest confirming the inner, opened here
 # under *key*, then a ServerHello that does not. The client's refusal. On
 # a new listener, or on *on*.
-def faked(client : TlsConfig, session : TlsSession?, kind : String, key : TlsEchKey, on : IyiSocket? = nil) : String
+def faked(client: TlsConfig, session: TlsSession?, kind: String, key: TlsEchKey, on: IyiSocket? = nil) -> String
   listener = on || IyiSocket.listen("127.0.0.1", 0)
   port = listener.local_port
   said = ""
@@ -1072,7 +1072,7 @@ end
 # DIR/root.pem the test root, and DIR/port the port, written last. A line
 # each: "held ech= name= outer= group= alpn= read=", the bytes read echoed
 # as "echo:...", or "refused: " and why.
-def ech_serve(dir : String, count : Int32, group : String?) : Nil
+def ech_serve(dir: String, count: Int32, group: String?) -> Nil
   key = TlsEchKey.generate("public.test", 1).or_panic
   File.write(dir + "/ech_configs", text(TlsEchKey.config_list([key])))
   File.write(dir + "/stale_configs", text(TlsEchKey.config_list([TlsEchKey.generate("public.test", 1).or_panic])))
@@ -1110,7 +1110,7 @@ end
 # One connection of this program's client under *configs* to 127.0.0.1:
 # *port* for inner.test, its server's chain to *roots*: "ech= group= alpn=
 # got=", or "refused: " and why with the retry_configs it carried.
-def ech_get(port : Int32, roots : Array(Certificate), configs : Array(UInt8)) : {String, Array(UInt8)?}
+def ech_get(port: Int32, roots: Array(Certificate), configs: Array(UInt8)) -> {String, Array(UInt8)?}
   config = TlsConfig.new
   config.roots = roots
   config.alpn = ["h2"]
@@ -1150,7 +1150,7 @@ end
 # A key's ECH config list, from the server task to the client.
 @[OnTape]
 struct RisEchConfigs
-  getter bytes : Array(UInt8)
+  getter bytes: Array(UInt8)
 
   def initialize(@bytes)
   end
@@ -1165,7 +1165,7 @@ end
 #
 # The server task owns its key and config; the client hears the key's
 # config list as a board message (SPEC 5.1, 5.2).
-def ech_speed(count : Int32) : String
+def ech_speed(count: Int32) -> String
   samples = [[] of Int64, [] of Int64, [] of Int64]
   listener = IyiSocket.listen("127.0.0.1", 0)
   port = listener.local_port
@@ -1213,7 +1213,7 @@ if args.size > 0 && args[0] == "ech-speed"
 end
 
 # What one connection to the server mode says it agreed, for a reply.
-def hex_of(bytes : Array::View(UInt8)) : String
+def hex_of(bytes: Array::View(UInt8)) -> String
   bytes.map { |x| (x < 16_u8 ? "0" : "") + x.to_s(16) }.join("")
 end
 
@@ -1222,7 +1222,7 @@ end
 # 16 bytes exported for "EXPERIMENTAL iyi" (RFC 8446 section 7.5; RFC 5705
 # in TLS 1.2), the version, the key exchange group, whether it resumed a
 # session, and what came early.
-def agreed(conn : TlsServer, early : String = "") : String
+def agreed(conn: TlsServer, early: String = "") -> String
   peer = conn.peer_certificates.empty? ? "-" : conn.peer_certificates[0].subject_name
   exported = hex_of(conn.export_keying_material("EXPERIMENTAL iyi", [] of UInt8, 16))
   stapled = (status = conn.ocsp_status) ? " stapled=#{status.word}" : ""
@@ -1232,7 +1232,7 @@ end
 # Early data, read apart from the rest as far as a whole request, which is
 # answered at once - before the client's Finished (0.5-RTT) - and the
 # handshake finished before the close; any other bytes echoed.
-def serve_one(conn : TlsServer) : String
+def serve_one(conn: TlsServer) -> String
   early = ""
   if conn.early_data?
     until early.includes?("\r\n\r\n")
@@ -1507,8 +1507,8 @@ check TlsTicket.open(keys, sealed, 4_i64, period).nil?, "rotated twice by hand, 
 
 # A ticket held, for localhost on *port*, under *under*, received at
 # *received_ms* for two hours, its full handshake at *authenticated_ms*.
-def held_for(port : Int32, under : TlsMadeUnder, certificates : Array(Certificate) = [] of Certificate,
-             authenticated_ms : Int64 = 0_i64, received_ms : Int64 = 0_i64) : TlsHeldTicket
+def held_for(port: Int32, under: TlsMadeUnder, certificates: Array(Certificate) = [] of Certificate,
+             authenticated_ms: Int64 = 0_i64, received_ms: Int64 = 0_i64) -> TlsHeldTicket
   TlsHeldTicket.new([1_u8], [] of UInt8, 0x1301, received_ms, 7200000_i64, 0_i64, "localhost", port, under, nil, certificates, authenticated_ms)
 end
 
@@ -1613,8 +1613,8 @@ puts "== a session's tickets, between this run's own client and server"
 # its ports, then serves one connection per order (SPEC 5.1, 5.2).
 @[OnTape]
 struct RisBindingPorts
-  getter first : Int32
-  getter second : Int32
+  getter first: Int32
+  getter second: Int32
 
   def initialize(@first, @second)
   end
@@ -1624,9 +1624,9 @@ end
 # early-data server at *max_early* or the plain one.
 @[OnTape]
 struct RisBindingOrder
-  getter listener : Int32
-  getter eager : Bool
-  getter max_early : Int32
+  getter listener: Int32
+  getter eager: Bool
+  getter max_early: Int32
 
   def initialize(@listener, @eager = false, @max_early = 0)
   end
@@ -1635,13 +1635,13 @@ end
 # What the server's end of a round came to.
 @[OnTape]
 struct RisBindingHeard
-  getter text : String
+  getter text: String
 
   def initialize(@text)
   end
 end
 
-def binding_server : Int32
+def binding_server -> Int32
   served_identity = TlsIdentity.new([b(BINDING_LEAF), b(BINDING_ROOT)], b(BINDING_SEED))
   raise served_identity.error.to_s if served_identity.error
   served = TlsServerConfig.new(served_identity)
@@ -1663,7 +1663,7 @@ end
 
 # One connection on *listener*, met under *served*: the server reads any
 # early data, then "hi", and answers.
-def binding_serve(listener : IyiSocket, served : TlsServerConfig) : String
+def binding_serve(listener: IyiSocket, served: TlsServerConfig) -> String
   accepted = listener.accept
   if accepted.is_a?(IyiSocket)
     conn = TlsServer.new(accepted, served)
@@ -1704,8 +1704,8 @@ end
 # *host* under *config* through *session*, *early* sent with it: "client
 # <what it came to>; server <what it came to>". The client writes "hi"
 # and reads to the end - the server's tickets with it.
-def binding_round(port : Int32, listener : Int32, host : String, config : TlsConfig, session : TlsSession,
-                  early : String? = nil, eager : Bool = false, max_early : Int32 = 0) : String
+def binding_round(port: Int32, listener: Int32, host: String, config: TlsConfig, session: TlsSession,
+                  early: String? = nil, eager: Bool = false, max_early: Int32 = 0) -> String
   raise "binding order queue full" unless RisBoard.post(RisBindingOrder.new(listener, eager, max_early))
   said = begin
     socket = IyiSocket.connect("127.0.0.1", port)
@@ -1733,20 +1733,20 @@ def binding_round(port : Int32, listener : Int32, host : String, config : TlsCon
 end
 
 # The client's configuration: the binding root, at a time its leaf is good.
-def binding_config : TlsConfig
+def binding_config -> TlsConfig
   config = TlsConfig.new
   config.roots = [Certificate.parse(b(BINDING_ROOT)).or_panic]
   config.now = Time.utc(2026, 6, 1)
   config
 end
 
-def now_ms : Int64
+def now_ms -> Int64
   Time.monotonic_nanoseconds.to_i64 // 1000000_i64
 end
 
 # The newest ticket *session* holds for fuzz.test on *port* under
 # *config*, taken out.
-def newest_held(session : TlsSession, port : Int32, config : TlsConfig) : TlsHeldTicket
+def newest_held(session: TlsSession, port: Int32, config: TlsConfig) -> TlsHeldTicket
   held = session.take("fuzz.test", port, config, now_ms)
   raise "ASSERTION FAILED: no ticket held for port #{port}" unless held
   held

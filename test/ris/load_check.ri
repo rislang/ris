@@ -4,9 +4,9 @@
 # Each mode runs separately: a bad image ends the process.
 @[Tape::Flat]
 struct Cell
-  getter value : Int32
-  getter name : String::Span
-  getter next : Array::Link(Cell, UInt8)
+  getter value: Int32
+  getter name: String::Span
+  getter next: Array::Link(Cell, UInt8)
 
   def initialize(@value, @name, @next)
   end

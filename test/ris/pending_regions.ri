@@ -1,10 +1,10 @@
-def pending_after_growth : String
+def pending_after_growth -> String
   temporary = String::Builder.new(70 * 1024 * 1024)
   temporary.push(65_u8)
   String.build(8) { |w| w.append("grown") }
 end
 
-def pending_from_side : String
+def pending_from_side -> String
   writer = String::Builder.new(1)
   writer.push(65_u8)
   blocker = String::Builder.new(8)
@@ -12,7 +12,7 @@ def pending_from_side : String
   writer.finish[1, 3]
 end
 
-def pending_region : UInt64
+def pending_region -> UInt64
   RisRegion.tape
 end
 

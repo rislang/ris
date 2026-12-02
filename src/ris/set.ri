@@ -12,60 +12,60 @@
 
 @[OnTape]
 struct Set(T)
-  @entries : Hash(T, Bool)
+  @entries: Hash(T, Bool)
 
   def initialize
     @entries = {} of T => Bool
   end
 
-  def size : Int32
+  def size -> Int32
     @entries.size
   end
 
-  def empty? : Bool
+  def empty? -> Bool
     @entries.empty?
   end
 
   # True when the element was not there before.
-  def add(value : T) : Bool
+  def add(value: T) -> Bool
     return false if @entries.has_key?(value)
     @entries[value] = true
     true
   end
 
-  def includes?(value : T) : Bool
+  def includes?(value: T) -> Bool
     @entries.has_key?(value)
   end
 
   # True when the element was there.
-  def delete(value : T) : Bool
+  def delete(value: T) -> Bool
     !@entries.delete(value).nil?
   end
 
   # Every element, in the order it went in.
-  def each(& : T -> Nil) : Nil
+  def each(& : T -> Nil) -> Nil
     @entries.each { |value, _| yield value }
   end
 
-  def to_a : Array(T)
+  def to_a -> Array(T)
     @entries.keys
   end
 
   # Not in `other`, in this order; `other` may be of another element type.
-  def -(other : Set(U)) : Set(T) forall U
+  def -(other: Set(U)) -> Set(T) forall U
     result = Set(T).new
     each { |value| result.add(value) unless value.is_a?(U) && other.includes?(value) }
     result
   end
 
   # `Set{"a", "b"}`, in insertion order, elements inspected.
-  def to_s : String
+  def to_s -> String
     parts = [] of String
     each { |value| parts << value.inspect }
     "Set{" + parts.join(", ") + "}"
   end
 
-  def inspect : String
+  def inspect -> String
     to_s
   end
 end

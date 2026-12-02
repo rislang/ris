@@ -1,9 +1,9 @@
 # spec: 5.6@10d17e95
 @[OnTape]
 struct BoardRecursive
-  @children : Array(BoardRecursive)
+  @children: Array(BoardRecursive)
 
-  def initialize(@children : Array(BoardRecursive))
+  def initialize(@children: Array(BoardRecursive))
   end
 end
 

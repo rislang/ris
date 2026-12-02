@@ -3,10 +3,10 @@
 module test/ris/refused/yield_made_argument
 
 class Head
-  def initialize(@names : Array(String))
+  def initialize(@names: Array(String))
   end
 
-  def each_field(& : String, String -> Nil) : Nil
+  def each_field(& : String, String -> Nil) -> Nil
     i = 0
     while i < @names.size
       yield @names[i], joined(i)
@@ -14,7 +14,7 @@ class Head
     end
   end
 
-  private def joined(i : Int32) : String
+  private def joined(i: Int32) -> String
     return @names[i] if i == 0
     writer = ""
     writer << @names[i] << ", " << @names[0]

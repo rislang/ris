@@ -3,9 +3,9 @@
 import std/socket::{IyiSocket}
 
 class Holder
-  getter socket : IyiSocket
+  getter socket: IyiSocket
 
-  def initialize(@socket : IyiSocket)
+  def initialize(@socket: IyiSocket)
   end
 end
 

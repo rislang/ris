@@ -1,10 +1,10 @@
 # Program roots survive request scopes, including independent deep copies.
 @[OnTape]
 struct Saved
-  getter text : String
-  getter values : Array(String)
-  getter pair : Tuple(String, Array(String))
-  getter named : NamedTuple(text: String)
+  getter text: String
+  getter values: Array(String)
+  getter pair: Tuple(String, Array(String))
+  getter named: NamedTuple(text: String)
 
   def initialize(@text, @values)
     @pair = {@text, @values}
@@ -18,12 +18,12 @@ WORDS = Array(String){"one", "two"}
 @@shared = Array(String){"top level"}
 
 class State
-  @@log : Array(Int32) = Array(Int32).new(1)
-  @@text : String = String.new("initial")
-  @@saved : Saved? = nil
-  @@tree : RisTree(String)? = nil
+  @@log: Array(Int32) = Array(Int32).new(1)
+  @@text: String = String.new("initial")
+  @@saved: Saved? = nil
+  @@tree: RisTree(String)? = nil
 
-  def self.request(n : Int32)
+  def self.request(n: Int32)
     tape do
       scratch = String.new("request #{n}")
       @@text = scratch.copy_to(Program.tape)

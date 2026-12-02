@@ -27,15 +27,15 @@ module bench/std_json_exercise
 
 import std/json::{JSON, Any, Parser, PullParser, Builder, ToJSON, serializable}
 
-def assert_true(cond : Bool, msg : String) : Nil
+def assert_true(cond: Bool, msg: String) -> Nil
   raise "ASSERTION FAILED: #{msg}" unless cond
 end
 
-def assert_text(expected : String, actual : String, msg : String) : Nil
+def assert_text(expected: String, actual: String, msg: String) -> Nil
   raise "ASSERTION FAILED: #{msg}\n  expected #{expected.inspect}\n  got      #{actual.inspect}" unless expected == actual
 end
 
-def refused_with(input : String, sentence : String) : Nil
+def refused_with(input: String, sentence: String) -> Nil
   parser = Parser.new(input)
   parser.parse
   failure = parser.error
@@ -439,15 +439,15 @@ puts "  arrays and objects hash apart: 22,400 hashes of a 150 by 150 grid at lea
 # ---------------------------------------------------------------------------
 
 struct Point
-  @x : Int32
-  @y : Float64
+  @x: Int32
+  @y: Float64
 
-  def initialize(@x : Int32, @y : Float64)
+  def initialize(@x: Int32, @y: Float64)
   end
 end
 
 impl ToJSON for Point
-  def to_json(json : Builder) : Nil
+  def to_json(json: Builder) -> Nil
     json.object do
       json.field("x", @x)
       json.field("y", @y)
@@ -557,7 +557,7 @@ assert_true(strings["k"].as_a[1].as_s == "w", "arrays inside an object through p
 # type, where `write_or_null` now takes the nil out first.
 @[OnTape]
 struct Tagged
-  getter tags : Array(String?)
+  getter tags: Array(String?)
 
   derive serializable
 end
@@ -585,12 +585,12 @@ puts "\n== derive serializable"
 # `JSON::Serializable` makes of them.
 @[OnTape]
 struct Place
-  getter x : Float64
-  getter y : Float64
-  getter name : String
-  getter note : String?
+  getter x: Float64
+  getter y: Float64
+  getter name: String
+  getter note: String?
 
-  def initialize(@x : Float64, @y : Float64, @name : String, @note : String?)
+  def initialize(@x: Float64, @y: Float64, @name: String, @note: String?)
   end
 
   derive serializable
@@ -598,9 +598,9 @@ end
 
 @[OnTape]
 struct Places
-  getter places : Array(Place)
-  getter counts : Hash(String, Int32)
-  getter best : Place?
+  getter places: Array(Place)
+  getter counts: Hash(String, Int32)
+  getter best: Place?
 
   derive serializable
 end
@@ -612,11 +612,11 @@ end
 # overwritten with nil, and a `null` port refused as not an Int32.
 @[OnTape]
 struct Listener
-  @port : Int32 = 8080
-  @host : String? = "localhost"
+  @port: Int32 = 8080
+  @host: String? = "localhost"
   getter port
   getter host
-  getter name : String
+  getter name: String
 
   derive serializable
 end
@@ -635,11 +635,11 @@ assert_true JSON.from_json("[{\"x\": 0, \"y\": 0, \"name\": \"z\"}]", Array(Plac
 
 # A task reads through a def: a derive's from_json is a macro whose
 # document would sit in the spawning scope.
-def read_listener(text : String) : String
+def read_listener(text: String) -> String
   Listener.from_json(text).to_json
 end
 
-def read_place(text : String) : Nil
+def read_place(text: String) -> Nil
   Place.from_json(text)
   nil
 end
@@ -693,11 +693,11 @@ end
 
 # Money kept as cents, written as a decimal string.
 struct Cents
-  def self.to_json(value : Int64, json : Builder) : Nil
+  def self.to_json(value: Int64, json: Builder) -> Nil
     json.string("#{value // 100}.#{(value % 100).to_s.rjust(2, '0')}")
   end
 
-  def self.from_json(value : Any) : Int64
+  def self.from_json(value: Any) -> Int64
     parts = value.as_s.split('.')
     parts[0].to_i.to_i64 * 100 + parts[1].to_i.to_i64
   end
@@ -706,19 +706,19 @@ end
 @[OnTape]
 struct Account
   @[JSON::Field(key: "userName")]
-  getter user_name : String
+  getter user_name: String
   @[JSON::Field(ignore: true)]
-  getter secret : String = "kept"
+  getter secret: String = "kept"
   @[JSON::Field(emit_null: false)]
-  getter nick : String?
+  getter nick: String?
   @[JSON::Field(ignore_serialize: true)]
-  getter password : String = ""
+  getter password: String = ""
   @[JSON::Field(ignore_deserialize: true)]
-  getter version : Int32 = 3
+  getter version: Int32 = 3
   @[JSON::Field(converter: Cents)]
-  getter balance : Int64
-  getter shade : Shade
-  getter access : Access
+  getter balance: Int64
+  getter shade: Shade
+  getter access: Access
 
   derive serializable
 end
@@ -758,9 +758,9 @@ puts "  JSON::Field: a key, ignored either way, a nil left out, a converter; enu
 # whole, and `to_json` was asked of an `Int32`.
 @[OnTape]
 struct Grant
-  getter sub : String | Int64
-  getter scope : Array(String) | String | Nil
-  getter level : Shade | Int32
+  getter sub: String | Int64
+  getter scope: Array(String) | String | Nil
+  getter level: Shade | Int32
 
   derive serializable
 end
@@ -957,11 +957,11 @@ puts "  #{corpus.size} documents re-emitted compact and pretty"
 # class is private to this module, so a fully qualified path cannot name it.
 class JsonPrivateOuter
   class Value
-    getter n : Int32
+    getter n: Int32
     derive serializable
   end
 
-  def self.read : Int32
+  def self.read -> Int32
     value = Value.from_json(%({"n": 7}))
     value.n
   end

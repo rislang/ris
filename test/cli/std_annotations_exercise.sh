@@ -194,7 +194,7 @@ printf '%s\n' \
   'import std/annotations::{Deprecated}' \
   'class G' \
   '  @[Deprecated("use hi")]' \
-  '  def old_hi : String' \
+  '  def old_hi -> String' \
   '    "old"' \
   '  end' \
   'end' \

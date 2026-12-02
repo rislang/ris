@@ -3,13 +3,13 @@ macro board_spawn(g, &block)
 end
 
 struct BoardLimitRace
-  getter number : Int32
+  getter number: Int32
 
-  def initialize(@number : Int32)
+  def initialize(@number: Int32)
   end
 end
 
-def board_racing_posts : Int64
+def board_racing_posts -> Int64
   count = 0_i64
   index = 0
   while index < 1000

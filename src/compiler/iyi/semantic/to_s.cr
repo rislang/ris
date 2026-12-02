@@ -25,11 +25,13 @@ module Iyi
       else
         @str << '?'
       end
+      # ris: a ris def's parameters print in SPEC 7.7's form, `x: T`.
+      colon = @ris_def_args && !node.name.empty? ? ": " : " : "
       if type = node.type?
-        @str << " : "
+        @str << colon
         TypeNode.new(type).accept(self)
       elsif restriction = node.restriction
-        @str << " : "
+        @str << colon
         restriction.accept self
       end
       if default_value = node.default_value

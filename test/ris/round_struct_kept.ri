@@ -4,9 +4,9 @@ import std/json::{Any}
 
 @[OnTape]
 struct Val
-  getter text : String
+  getter text: String
 
-  def initialize(i : Int32)
+  def initialize(i: Int32)
     @text = "v#{i}"
   end
 end

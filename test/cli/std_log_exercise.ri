@@ -5,11 +5,11 @@
 
 module bench/std_log_exercise
 
-def assert_true(cond : Bool, msg : String) : Nil
+def assert_true(cond: Bool, msg: String) -> Nil
   raise "ASSERTION FAILED: #{msg}" unless cond
 end
 
-def assert_str(expected : String, actual : String, msg : String) : Nil
+def assert_str(expected: String, actual: String, msg: String) -> Nil
   raise "ASSERTION FAILED: #{msg}\n  expected #{expected.inspect}\n  got      #{actual.inspect}" unless expected == actual
 end
 
@@ -22,13 +22,13 @@ import std/dir::{Dir}
 
 # The message alone, so a file of them reads back exactly.
 class MessageOnly < Formatter
-  def format(entry : TapeEntry, writer : String::Builder) : Nil
+  def format(entry: TapeEntry, writer: String::Builder) -> Nil
     writer << entry.message
   end
 end
 
 # An entry's data as `key=value` pairs in order.
-def pairs(entry : RisLogEntry) : String
+def pairs(entry: RisLogEntry) -> String
   text = String::Builder.new(64)
   entry.data.each do |field|
     text << "," if text.bytesize > 0
@@ -38,7 +38,7 @@ def pairs(entry : RisLogEntry) : String
 end
 
 # The last entry *backend* holds with *message*.
-def entry_for(backend : RisMemoryBackend, message : String) : RisLogEntry
+def entry_for(backend: RisMemoryBackend, message: String) -> RisLogEntry
   found = backend.entries.select { |e| e.message == message }
   raise "ASSERTION FAILED: no entry says #{message}" if found.empty?
   found.last

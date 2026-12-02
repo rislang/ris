@@ -1,38 +1,38 @@
 import std/env::{ENV}
 
 class KeptText
-  getter name : String
+  getter name: String
 
-  def initialize(@name : String)
+  def initialize(@name: String)
   end
 
-  def store(name : String) : Nil
+  def store(name: String) -> Nil
     @name = name
   end
 end
 
-def push_text(text : String, list : Array(String)) : Nil
+def push_text(text: String, list: Array(String)) -> Nil
   list << text
 end
 
-def returned(text : String) : String
+def returned(text: String) -> String
   text
 end
 
-def forward(text : String, kept : KeptText) : Nil
+def forward(text: String, kept: KeptText) -> Nil
   kept.store(text)
 end
 
-def literal_list(text : String) : Array(String)
+def literal_list(text: String) -> Array(String)
   [text]
 end
 
-def captured(text : String) : Proc(String)
+def captured(text: String) -> Proc(String)
   -> { text }
 end
 
 # The library may retain a String: do not guess at its contract.
-def environment(text : String) : String?
+def environment(text: String) -> String?
   ENV[text]?
 end
 

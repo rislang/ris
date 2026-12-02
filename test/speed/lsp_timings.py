@@ -117,7 +117,7 @@ def symbol_seconds(count):
     root = tempfile.mkdtemp(prefix=f"iyi-lsp-symbols{count}")
     for i in range(count):
         with open(os.path.join(root, f"m{i:04d}.ri"), "w", newline="") as f:
-            f.write(f"module m{i:04d}\n\npub def f{i}(x : Int32) : Int32\n  x\nend\n")
+            f.write(f"module m{i:04d}\n\npub def f{i}(x: Int32) -> Int32\n  x\nend\n")
     s = Client()
     s.send("initialize", {"rootUri": file_uri(root), "capabilities": {}})
     s.send("initialized", {}, wait=False)

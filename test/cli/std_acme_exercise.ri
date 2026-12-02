@@ -34,7 +34,7 @@ module bench/std_acme_exercise
 # one another's lifecycle messages. Stop gives the response time to flush.
 # These exercises still use std's legacy String APIs and assertions.
 # Board messages themselves own copied tape text; this is the heap adapter.
-def ris_heap_text(value : String) : String
+def ris_heap_text(value: String) -> String
   value.to_s
 end
 
@@ -49,40 +49,40 @@ module RisExerciseServer
 
   @[OnTape]
   struct RisConfig(C, H)
-    getter value : C
+    getter value: C
 
     def initialize(@value)
     end
   end
 
-  def self.port : Int32
+  def self.port -> Int32
     probe = IyiSocket.listen("127.0.0.1", 0)
     port = probe.local_port
     probe.close
     port
   end
 
-  def self.ready(handler : H.class) : Nil forall H
+  def self.ready(handler: H.class) -> Nil forall H
     raise "ready queue full" unless RisBoard.post(RisReady(H).new)
   end
 
-  def self.wait(handler : H.class) : Nil forall H
+  def self.wait(handler: H.class) -> Nil forall H
     ready = RisBoard.take(RisReady(H), 10000_i64)
     raise "cancelled before listening" if ready.is_a?(Cancelled)
     raise "server did not listen within 10 s" unless ready[1]
   end
 
-  def self.stop(handler : H.class) : Nil forall H
+  def self.stop(handler: H.class) -> Nil forall H
     raise "stop queue full" unless RisBoard.post(RisStop(H).new)
   end
 
-  def self.answer(port : Int32, config : C, handler : H.class,
-                  stream_bodies : Bool = false, compress : Bool = false,
-                  timeout_ms : Int32 = 60000,
-                  request_timeout_ms : Int32 = Server::REQUEST_TIMEOUT,
-                  max_connections : Int32 = 64,
-                  print_port : Bool = false,
-                  port_file : String? = nil) : Nil forall C, H
+  def self.answer(port: Int32, config: C, handler: H.class,
+                  stream_bodies: Bool = false, compress: Bool = false,
+                  timeout_ms: Int32 = 60000,
+                  request_timeout_ms: Int32 = Server::REQUEST_TIMEOUT,
+                  max_connections: Int32 = 64,
+                  print_port: Bool = false,
+                  port_file: String? = nil) -> Nil forall C, H
     raise "config queue full" unless RisBoard.post(RisConfig(C, H).new(config))
     group do |pool|
       pool.spawn do
@@ -114,47 +114,47 @@ end
 
 @[OnTape]
 struct RisAcmeSnapshot
-  getter requests : Int32
-  getter reused : Int32
-  getter unknown : Int32
-  getter misplaced : Int32
-  getter der_signatures : Int32
-  getter bad_signatures : Int32
-  getter wrong_urls : Int32
-  getter not_empty : Int32
-  getter bad_nonce_sent : Int32
-  getter retried_with_sent : Bool
-  getter terms : Bool
-  getter gap_ms : Int64
-  getter csr_verified : Bool
-  getter csr_names : Array(String)
-  getter rolled : Bool
-  getter after_roll : Bool
+  getter requests: Int32
+  getter reused: Int32
+  getter unknown: Int32
+  getter misplaced: Int32
+  getter der_signatures: Int32
+  getter bad_signatures: Int32
+  getter wrong_urls: Int32
+  getter not_empty: Int32
+  getter bad_nonce_sent: Int32
+  getter retried_with_sent: Bool
+  getter terms: Bool
+  getter gap_ms: Int64
+  getter csr_verified: Bool
+  getter csr_names: Array(String)
+  getter rolled: Bool
+  getter after_roll: Bool
 
   def initialize(@requests, @reused, @unknown, @misplaced, @der_signatures, @bad_signatures, @wrong_urls, @not_empty, @bad_nonce_sent, @retried_with_sent, @terms, @gap_ms, @csr_verified, @csr_names, @rolled, @after_roll)
   end
 end
 
 class RisAcmeView
-  getter base : String
-  getter plain : String
-  @requests : Int32 = 0
-  @reused : Int32 = 0
-  @unknown : Int32 = 0
-  @misplaced : Int32 = 0
-  @der_signatures : Int32 = 0
-  @bad_signatures : Int32 = 0
-  @wrong_urls : Int32 = 0
-  @not_empty : Int32 = 0
-  @bad_nonce_sent : Int32 = 0
-  @retried_with_sent : Bool = false
-  @terms : Bool = false
-  @gap_ms : Int64 = -1_i64
-  @csr_verified : Bool = false
-  @csr_names : Array(String) = [] of String
-  @csr_text : String::Builder
-  @rolled : Bool = false
-  @after_roll : Bool = false
+  getter base: String
+  getter plain: String
+  @requests: Int32 = 0
+  @reused: Int32 = 0
+  @unknown: Int32 = 0
+  @misplaced: Int32 = 0
+  @der_signatures: Int32 = 0
+  @bad_signatures: Int32 = 0
+  @wrong_urls: Int32 = 0
+  @not_empty: Int32 = 0
+  @bad_nonce_sent: Int32 = 0
+  @retried_with_sent: Bool = false
+  @terms: Bool = false
+  @gap_ms: Int64 = -1_i64
+  @csr_verified: Bool = false
+  @csr_names: Array(String) = [] of String
+  @csr_text: String::Builder
+  @rolled: Bool = false
+  @after_roll: Bool = false
 
   def initialize(@base)
     texts = String::Builder.new(256)
@@ -162,7 +162,7 @@ class RisAcmeView
     @plain = @base.sub("https://", "http://")
   end
 
-  def refresh : Nil
+  def refresh -> Nil
     loop do
       result = RisBoard.poll(RisAcmeSnapshot)
       break if result.is_a?(Cancelled)
@@ -193,82 +193,82 @@ class RisAcmeView
     end
   end
 
-  def requests : Int32
+  def requests -> Int32
     refresh
     @requests
   end
 
-  def reused : Int32
+  def reused -> Int32
     refresh
     @reused
   end
 
-  def unknown : Int32
+  def unknown -> Int32
     refresh
     @unknown
   end
 
-  def misplaced : Int32
+  def misplaced -> Int32
     refresh
     @misplaced
   end
 
-  def der_signatures : Int32
+  def der_signatures -> Int32
     refresh
     @der_signatures
   end
 
-  def bad_signatures : Int32
+  def bad_signatures -> Int32
     refresh
     @bad_signatures
   end
 
-  def wrong_urls : Int32
+  def wrong_urls -> Int32
     refresh
     @wrong_urls
   end
 
-  def not_empty : Int32
+  def not_empty -> Int32
     refresh
     @not_empty
   end
 
-  def bad_nonce_sent : Int32
+  def bad_nonce_sent -> Int32
     refresh
     @bad_nonce_sent
   end
 
-  def retried_with_sent : Bool
+  def retried_with_sent -> Bool
     refresh
     @retried_with_sent
   end
 
-  def terms : Bool
+  def terms -> Bool
     refresh
     @terms
   end
 
-  def gap_ms : Int64
+  def gap_ms -> Int64
     refresh
     @gap_ms
   end
 
-  def csr_verified : Bool
+  def csr_verified -> Bool
     refresh
     @csr_verified
   end
 
-  def csr_names : Array(String)
+  def csr_names -> Array(String)
     refresh
     @csr_names
   end
 
-  def rolled : Bool
+  def rolled -> Bool
     refresh
     @rolled
   end
 
-  def after_roll : Bool
+  def after_roll -> Bool
     refresh
     @after_roll
   end
@@ -276,8 +276,8 @@ end
 
 @[OnTape]
 struct RisAcmeChallenge
-  getter token : String
-  getter authorization : String
+  getter token: String
+  getter authorization: String
 
   def initialize(@token, @authorization)
   end
@@ -285,8 +285,8 @@ end
 
 @[OnTape]
 struct RisAcmeAlpn
-  getter domain : String
-  getter authorization : String
+  getter domain: String
+  getter authorization: String
 
   def initialize(@domain, @authorization)
   end
@@ -296,7 +296,7 @@ struct RisAcmeHandshake
 end
 
 class RisAcmeResponder
-  def add(token : String, authorization : String) : Nil
+  def add(token: String, authorization: String) -> Nil
     unless RisBoard.post(RisAcmeChallenge.new(token.as_tape, authorization.as_tape))
       raise "challenge queue full"
     end
@@ -304,11 +304,11 @@ class RisAcmeResponder
 end
 
 class RisAcmeScriptHandler
-  @script : Script
-  @tls : TlsServerConfig
-  @identity : TlsIdentity
+  @script: Script
+  @tls: TlsServerConfig
+  @identity: TlsIdentity
 
-  def initialize(config : {String, String})
+  def initialize(config: {String, String})
     script = Script.new(ris_heap_text(config[0]), ris_heap_text(config[1]))
     @script = script
     identity = TlsIdentity.new(LEAF_PEM, KEY_PEM)
@@ -318,38 +318,38 @@ class RisAcmeScriptHandler
     @tls = server_config
   end
 
-  def listening(port : Int32) : Nil
+  def listening(port: Int32) -> Nil
     RisExerciseServer.ready(RisAcmeScriptHandler)
   end
 
-  def tls_config : TlsServerConfig
+  def tls_config -> TlsServerConfig
     @tls
   end
 
-  def call(req : Incoming, res : Outgoing) : Nil
+  def call(req: Incoming, res: Outgoing) -> Nil
     @script.answer(req, res)
     @script.publish
   end
 end
 
 # A request for http-01's *token* by *method*.
-def challenge(method : String, token : String) : Incoming
+def challenge(method: String, token: String) -> Incoming
   Incoming.new(method, "/.well-known/acme-challenge/#{token}", nil, Array(Field).new, "")
 end
 
 class RisAcmeChallengeHandler
-  @responder : AcmeHttp01
+  @responder: AcmeHttp01
 
   def initialize(config)
     responder = AcmeHttp01.new
     @responder = responder
   end
 
-  def listening(port : Int32) : Nil
+  def listening(port: Int32) -> Nil
     RisExerciseServer.ready(RisAcmeChallengeHandler)
   end
 
-  def call(req : Incoming, res : Outgoing) : Nil
+  def call(req: Incoming, res: Outgoing) -> Nil
     loop do
       got = RisBoard.poll(RisAcmeChallenge)
       break if got.is_a?(Cancelled)
@@ -385,34 +385,34 @@ import std/time::{Time, Span}
 
 # A PEM text's certificates, kept in *store*; a text that does not read
 # panics with the reason.
-def pem_certs(store : RisCertificateStore, text : String) : Array(Certificate)
+def pem_certs(store: RisCertificateStore, text: String) -> Array(Certificate)
   if problem = store.read_pem(text)
     raise problem.message
   end
   store.kept_certificates
 end
 
-def check(cond : Bool, label : String) : Nil
+def check(cond: Bool, label: String) -> Nil
   raise "ASSERTION FAILED: #{label}" unless cond
 end
 
-def bytes(text : String) : Array(UInt8)
+def bytes(text: String) -> Array(UInt8)
   Array(UInt8).new(text.bytesize) { |i| text.byte_at(i) }
 end
 
-def text(data : Array(UInt8)) : String
+def text(data: Array(UInt8)) -> String
   String.from_bytes(data.size) { |buf| (data.size).times { |k_| buf[k_] = data[k_] } }
 end
 
-def unb64(encoded : String) : Array(UInt8)
+def unb64(encoded: String) -> Array(UInt8)
   bytes(Base64.decode(encoded))
 end
 
-def hex(data : Array(UInt8)) : String
+def hex(data: Array(UInt8)) -> String
   data.map { |x| (x < 16_u8 ? "0" : "") + x.to_s(16) }.join("")
 end
 
-def b(hex : String) : Array(UInt8)
+def b(hex: String) -> Array(UInt8)
   p = hex
   Array(UInt8).new(hex.bytesize // 2) do |i|
     hi = p.byte_at(i * 2).to_i32
@@ -423,13 +423,13 @@ def b(hex : String) : Array(UInt8)
   end
 end
 
-def ms : Int64
+def ms -> Int64
   Time.monotonic.total_milliseconds.to_i64
 end
 
 # A DER INTEGER of a big-endian number, for the Ecdsa-Sig-Value a raw
 # signature is checked as.
-def der_integer(magnitude : Array::View(UInt8)) : Array(UInt8)
+def der_integer(magnitude: Array::View(UInt8)) -> Array(UInt8)
   at = 0
   while at < magnitude.size - 1 && magnitude[at] == 0_u8
     at = at + 1
@@ -441,7 +441,7 @@ def der_integer(magnitude : Array::View(UInt8)) : Array(UInt8)
 end
 
 # R || S as the DER std/ecdsa checks.
-def der_of(raw : Array(UInt8)) : Array(UInt8)
+def der_of(raw: Array(UInt8)) -> Array(UInt8)
   half = raw.size // 2
   body = der_integer(raw[0, half]) + der_integer(raw[half, half])
   body.size < 128 ? [0x30_u8, body.size.to_u8] + body : [0x30_u8, 0x81_u8, body.size.to_u8] + body
@@ -449,11 +449,11 @@ end
 
 # The three parts of a flattened JWS. Each part is one call, so the JSON
 # it views is parsed on the caller's tape, not in a def's scratch.
-def jws_parts(jws : String) : {String, String, String}
+def jws_parts(jws: String) -> {String, String, String}
   {jws_part(jws, "protected"), jws_part(jws, "payload"), jws_part(jws, "signature")}
 end
 
-def jws_part(jws : String, name : String) : String
+def jws_part(jws: String, name: String) -> String
   JSON.parse(jws).as_h[name].as_s
 end
 
@@ -482,17 +482,17 @@ ED_SEED      = "9d61b19deffd5a60ba844af492ec2cc44449c5697b326919703bac031cae7f60
 ED_X         = "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo"
 ED_SIGNATURE = "hgyY0il_MGCjP0JzlnLWG1PPOt7-09PGcvMg3AIbQR6dWbhijcNR4ki4iylGjg5BhVsPt9g7sVvpAr_MuM0KAg"
 
-def a2_key : SigningKey
+def a2_key -> SigningKey
   # One call: the key and the numbers it views are built on the caller's
   # tape, not in this def's scratch.
   SigningKey.new(RsaPrivateKey.new(unb64(A2_N), unb64("AQAB"), unb64(A2_D), unb64(A2_P), unb64(A2_Q), unb64(A2_DP), unb64(A2_DQ), unb64(A2_QI)).or_panic)
 end
 
-def a3_key : SigningKey
+def a3_key -> SigningKey
   SigningKey.new(P256PrivateKey.from_bytes(unb64(A3_D)).or_panic)
 end
 
-def ed_key : SigningKey
+def ed_key -> SigningKey
   SigningKey.new(nil, nil, nil, b(ED_SEED))
 end
 
@@ -500,8 +500,8 @@ end
 # its own key's: read from its DER field by field (RFC 2986), the names
 # from the extensionRequest attribute's subjectAltName. The names go into
 # *names*, viewing *texts*; the subject's CN is written to *cn*.
-def request_fields(der : Array(UInt8), names : Array(String),
-                   texts : String::Builder, cn : String::Builder) : Bool
+def request_fields(der: Array(UInt8), names: Array(String),
+                   texts: String::Builder, cn: String::Builder) -> Bool
   outer = Der.parse(der).or_panic.sequence.or_panic
   info = outer[0]
   fields = info.sequence.or_panic
@@ -544,7 +544,7 @@ end
 # The tls-alpn-01 certificate's acmeIdentifier extension: whether it is
 # critical (nil when there is none), and the bytes its OCTET STRING
 # holds, appended to *inner*.
-def acme_identifier(der : Array(UInt8), inner : Array(UInt8)) : Bool?
+def acme_identifier(der: Array(UInt8), inner: Array(UInt8)) -> Bool?
   tbs = Der.parse(der).or_panic.sequence.or_panic[0].sequence.or_panic
   tbs.each do |field|
     next unless field.context?(3)
@@ -559,7 +559,7 @@ def acme_identifier(der : Array(UInt8), inner : Array(UInt8)) : Bool?
   nil
 end
 
-def pure_checks : Nil
+def pure_checks -> Nil
   puts "== base64url without padding"
   [{"", ""}, {"f", "Zg"}, {"fo", "Zm8"}, {"foo", "Zm9v"}, {"foob", "Zm9vYg"}, {"fooba", "Zm9vYmE"}, {"foobar", "Zm9vYmFy"}].each do |pair|
     check AcmeJws.b64u(pair[0]) == pair[1], "base64url of #{pair[0].inspect} is #{pair[1]}, as RFC 4648 section 10 has it unpadded"
@@ -709,77 +709,77 @@ KEY_PEM = "-----BEGIN PRIVATE KEY-----\n" \
 # account's URL (from kid; "" for a jwk) and the key that signed.
 @[OnTape]
 struct Signed
-  getter header : Std::Json::RisJsonFields
-  getter payload : String
-  getter account : String
-  getter key : EcdsaPublicKey
+  getter header: Std::Json::RisJsonFields
+  getter payload: String
+  getter account: String
+  getter key: EcdsaPublicKey
 
-  def initialize(@header : Std::Json::RisJsonFields, @payload : String, @account : String, @key : EcdsaPublicKey)
+  def initialize(@header: Std::Json::RisJsonFields, @payload: String, @account: String, @key: EcdsaPublicKey)
   end
 end
 
 class Script
-  getter base : String
+  getter base: String
   # The same origin as http://: what the server names where it breaks
   # RFC 8555 section 6.1.
-  getter plain : String
+  getter plain: String
   # Requests the server answered at all.
-  getter requests : Int32 = 0
-  getter reused : Int32 = 0
-  getter unknown : Int32 = 0
-  getter misplaced : Int32 = 0
-  getter der_signatures : Int32 = 0
-  getter bad_signatures : Int32 = 0
-  getter wrong_urls : Int32 = 0
-  getter not_empty : Int32 = 0
-  getter bad_nonce_sent : Int32 = 0
-  getter retried_with_sent : Bool = false
-  getter terms : Bool = false
-  getter gap_ms : Int64 = -1_i64
-  getter csr_verified : Bool = false
-  getter csr_names : Array(String) = [] of String
+  getter requests: Int32 = 0
+  getter reused: Int32 = 0
+  getter unknown: Int32 = 0
+  getter misplaced: Int32 = 0
+  getter der_signatures: Int32 = 0
+  getter bad_signatures: Int32 = 0
+  getter wrong_urls: Int32 = 0
+  getter not_empty: Int32 = 0
+  getter bad_nonce_sent: Int32 = 0
+  getter retried_with_sent: Bool = false
+  getter terms: Bool = false
+  getter gap_ms: Int64 = -1_i64
+  getter csr_verified: Bool = false
+  getter csr_names: Array(String) = [] of String
   @csr_texts = String::Builder.new
-  getter rolled : Bool = false
-  getter after_roll : Bool = false
+  getter rolled: Bool = false
+  getter after_roll: Bool = false
   # Whether nonce-N was used, at N - 1, for each nonce issued.
   @nonces_used = Array(Bool).new(256)
-  @counter : Int32 = 0
+  @counter: Int32 = 0
   # Each account's P-256 point, 65 bytes an account, by its number less
   # one; and whether its URL is on the plain base.
   @account_points = Array(UInt8).new(65 * 16)
   @account_plain = Array(Bool).new(16)
   # The counter of the nonce the badNonce answer carried; 0 for none.
-  @bad_nonce_n : Int32 = 0
-  @challenges : Hash(Int32, String) = {} of Int32 => String
-  @polled_at : Int64 = 0_i64
-  @order1 : String = "pending"
-  @cert_pem : String
+  @bad_nonce_n: Int32 = 0
+  @challenges: Hash(Int32, String) = {} of Int32 => String
+  @polled_at: Int64 = 0_i64
+  @order1: String = "pending"
+  @cert_pem: String
 
   NAMES = ["", "a.example", "b.example", "c.example", "d.example"]
 
-  def initialize(@base : String, @cert_pem : String)
+  def initialize(@base: String, @cert_pem: String)
     @plain = @base.sub("https://", "http://")
   end
 
-  def publish : Nil
+  def publish -> Nil
     snapshot = RisAcmeSnapshot.new(@requests, @reused, @unknown, @misplaced, @der_signatures, @bad_signatures, @wrong_urls, @not_empty, @bad_nonce_sent, @retried_with_sent, @terms, @gap_ms, @csr_verified, Array(String).new(@csr_names.size) { |i| @csr_names[i].as_tape }, @rolled, @after_roll)
     raise "script observation queue full" unless RisBoard.post(snapshot)
   end
 
-  def fresh : String
+  def fresh -> String
     @counter = @counter + 1
     @nonces_used << false
     "nonce-#{@counter}"
   end
 
-  def problem(res : Outgoing, status : Int32, kind : String, detail : String, extra : String = "") : Nil
+  def problem(res: Outgoing, status: Int32, kind: String, detail: String, extra: String = "") -> Nil
     res.status = status
     res.header("Content-Type", "application/problem+json")
     res.header("Replay-Nonce", fresh)
     res.body << "{\"type\":\"urn:ietf:params:acme:error:" << kind << "\",\"detail\":\"" << detail << "\"" << extra << "}"
   end
 
-  def json(res : Outgoing, status : Int32, body : String, location : String? = nil, retry_after : String? = nil) : Nil
+  def json(res: Outgoing, status: Int32, body: String, location: String? = nil, retry_after: String? = nil) -> Nil
     res.status = status
     res.header("Content-Type", "application/json")
     res.header("Replay-Nonce", fresh)
@@ -788,36 +788,36 @@ class Script
     res.body << body
   end
 
-  def point_of(jwk : Any) : Array(UInt8)
+  def point_of(jwk: Any) -> Array(UInt8)
     fields = jwk.as_h
     [4_u8] + unb64(fields["x"].as_s) + unb64(fields["y"].as_s)
   end
 
   # The index in @nonces_used of *nonce*, one this server issued; or -1.
-  def nonce_index(nonce : String) : Int32
+  def nonce_index(nonce: String) -> Int32
     return -1 unless nonce.starts_with?("nonce-") && nonce.bytesize < 16
     n = nonce[6, nonce.bytesize - 6].to_i?
     n && n >= 1 && n <= @nonces_used.size ? n - 1 : -1
   end
 
-  def account_url(index : Int32) : String
+  def account_url(index: Int32) -> String
     "#{@account_plain[index] ? @plain : @base}/acct/#{index + 1}"
   end
 
   # The number less one of the account at *url*, or -1.
-  def account_index(url : String) : Int32
+  def account_index(url: String) -> Int32
     @account_plain.size.times { |i| return i if account_url(i) == url }
     -1
   end
 
-  def account_point(index : Int32) : Array(UInt8)
+  def account_point(index: Int32) -> Array(UInt8)
     Array(UInt8).new(65) { |i| @account_points[index * 65 + i] }
   end
 
   # The JWS in *req* checked - its nonce, url, jwk or kid, and ES256
   # signature - yielded, or the problem it is answered with written to
   # *res*.
-  def verify(req : Incoming, need_jwk : Bool, res : Outgoing, & : Signed -> Nil) : Nil
+  def verify(req: Incoming, need_jwk: Bool, res: Outgoing, & : Signed -> Nil) -> Nil
     fields = JSON.parse(req.body).as_h
     head = fields["protected"].as_s
     body = fields["payload"].as_s
@@ -860,20 +860,20 @@ class Script
     yield Signed.new(header, Base64.decode(body), account, key)
   end
 
-  def order_json(n : Int32, status : String) : String
+  def order_json(n: Int32, status: String) -> String
     certificate = status == "valid" ? ",\"certificate\":\"#{@base}/cert/#{n}\"" : ""
     "{\"status\":\"#{status}\",\"identifiers\":[{\"type\":\"dns\",\"value\":\"#{NAMES[n]}\"}],\"authorizations\":[\"#{@base}/authz/#{n}\"],\"finalize\":\"#{@base}/finalize/#{n}\"#{certificate}}"
   end
 
-  def challenge_json(n : Int32, status : String, error : String = "") : String
+  def challenge_json(n: Int32, status: String, error: String = "") -> String
     "{\"type\":\"http-01\",\"url\":\"#{@base}/chall/#{n}\",\"token\":\"token-#{n}\",\"status\":\"#{status}\"#{error}}"
   end
 
-  def authz_json(n : Int32, status : String, challenge : String) : String
+  def authz_json(n: Int32, status: String, challenge: String) -> String
     "{\"status\":\"#{status}\",\"identifier\":{\"type\":\"dns\",\"value\":\"#{NAMES[n]}\"},\"challenges\":[#{challenge}]}"
   end
 
-  def answer(req : Incoming, res : Outgoing) : Nil
+  def answer(req: Incoming, res: Outgoing) -> Nil
     @requests = @requests + 1
     path = req.path
     if path == "/dir"
@@ -894,7 +894,7 @@ class Script
     verify(req, path == "/new-acct", res) { |signed| answer_signed(path, signed, res) }
   end
 
-  def answer_signed(path : String, signed : Signed, res : Outgoing) : Nil
+  def answer_signed(path: String, signed: Signed, res: Outgoing) -> Nil
     parts = path.split('/')
     n = parts.size > 2 ? parts[2].to_i : 0
     case parts[1]
@@ -968,7 +968,7 @@ class Script
     end
   end
 
-  def post_as_get_refused(res : Outgoing) : Nil
+  def post_as_get_refused(res: Outgoing) -> Nil
     @not_empty = @not_empty + 1
     problem(res, 400, "malformed", "POST-as-GET carries an empty payload")
   end
@@ -976,7 +976,7 @@ class Script
   # Authorization *n*: 1 pending until its challenge is answered, then
   # pending once more with Retry-After: 2, then valid; 2 invalid once
   # answered; 3 pending for ever; 4 pending with Retry-After: 3600.
-  def authorization(n : Int32, res : Outgoing) : Nil
+  def authorization(n: Int32, res: Outgoing) -> Nil
     state = @challenges[n]? || "pending"
     case n
     when 1
@@ -1005,7 +1005,7 @@ class Script
 
   # keyChange (RFC 8555 section 7.3.5): the inner JWS carries the new key
   # as jwk, no nonce, the same url, and names the account and its old key.
-  def roll(outer : Signed, res : Outgoing) : Nil
+  def roll(outer: Signed, res: Outgoing) -> Nil
     inner = JSON.parse(outer.payload).as_h
     head = inner["protected"].as_s
     body = inner["payload"].as_s
@@ -1032,25 +1032,25 @@ class Script
 end
 
 # A string field of a JSON object, "" when it is missing or not a string.
-pub def field_s(object : Std::Json::RisJsonFields, key : String) : String
+pub def field_s(object: Std::Json::RisJsonFields, key: String) -> String
   value = object[key]?
   return "" unless value
   value.as_s? || ""
 end
 
 # A boolean field, false when it is missing or not a boolean.
-pub def field_b(object : Std::Json::RisJsonFields, key : String) : Bool
+pub def field_b(object: Std::Json::RisJsonFields, key: String) -> Bool
   value = object[key]?
   return false unless value
   value.as_bool? || false
 end
 
 # Whether two public keys are one key.
-def same_key?(a : RsaPublicKey | EcdsaPublicKey | Ed25519PublicKey, b : RsaPublicKey | EcdsaPublicKey | Ed25519PublicKey) : Bool
+def same_key?(a: RsaPublicKey | EcdsaPublicKey | Ed25519PublicKey, b: RsaPublicKey | EcdsaPublicKey | Ed25519PublicKey) -> Bool
   AcmeJws.jwk(a) == AcmeJws.jwk(b)
 end
 
-def counters(script : RisAcmeView, step : String) : Nil
+def counters(script: RisAcmeView, step: String) -> Nil
   check script.reused == 0, "each nonce used once (at #{step})"
   check script.unknown == 0, "every nonce sent is one the server issued (at #{step})"
   check script.misplaced == 0, "jwk for newAccount alone and kid after it (at #{step})"
@@ -1062,13 +1062,13 @@ end
 
 # A client whose `https://` requests trust *pem*'s roots alone, held in
 # the caller's *store*.
-def trusting(trust : TlsConfig, store : RisCertificateStore, pem : String) : Nil
+def trusting(trust: TlsConfig, store: RisCertificateStore, pem: String) -> Nil
   trust.roots = pem_certs(store, pem)
   trust.alpn.clear
   trust.alpn << "http/1.1"
 end
 
-def scripted(script : RisAcmeView, certificate_pem : String) : Nil
+def scripted(script: RisAcmeView, certificate_pem: String) -> Nil
   store = RisCertificateStore.new
   trust = TlsConfig.new
   trusting(trust, store, ROOT_PEM)
@@ -1192,14 +1192,14 @@ end
 
 @[OnTape]
 struct RisAcmeScriptRun
-  getter base : String
-  getter pem : String
+  getter base: String
+  getter pem: String
 
   def initialize(@base, @pem)
   end
 end
 
-def scripted_checks : Nil
+def scripted_checks -> Nil
   puts "\n== a whole order against a server that holds the client to RFC 8555"
   certificate = X509.self_signed(SigningKey.p256, ["a.example"], Time.utc - Span.days(1), Time.utc + Span.days(1)).or_panic
   body = Base64.encode(text(certificate))
@@ -1243,7 +1243,7 @@ end
 
 # --- the modes the gate drives ---
 
-def write_artifacts(dir : String) : Nil
+def write_artifacts(dir: String) -> Nil
   names = ["www.ri-acme.example", "iyi-acme.example"]
   { {"p256", SigningKey.p256}, {"p384", SigningKey.p384}, {"rsa", a2_key}, {"ed25519", ed_key} }.each do |pair|
     File.write("#{dir}/csr-#{pair[0]}.der", text(X509.request(pair[1], names).or_panic))
@@ -1263,7 +1263,7 @@ def write_artifacts(dir : String) : Nil
   puts "written"
 end
 
-def alpn_serve(dir : String) : Nil
+def alpn_serve(dir: String) -> Nil
   authorization = "token-alpn.#{AcmeJws.thumbprint(a3_key.public_key)}"
   prepared = RisAcmeTlsIdentity.new("alpn.ri-acme.example", authorization)
   raise prepared.error.to_s if prepared.error
@@ -1289,7 +1289,7 @@ end
 
 # The tls-alpn-01 config the TLS listener shows, set once the challenge
 # is known.
-def pem_of(der : Array(UInt8)) : String
+def pem_of(der: Array(UInt8)) -> String
   body = Base64.encode(text(der))
   lines = [] of String
   at = 0
@@ -1303,8 +1303,8 @@ end
 # One order for *domain* by *kind*, answered here, finalized with
 # *domain_key*: the chain, checked by std/x509 against *roots* for the
 # domain, written to *folder*.
-def obtain(acme : AcmeClient, domain : String, kind : String, domain_key : SigningKey, responder : RisAcmeResponder,
-           challtestsrv : String, roots : Array(Certificate), folder : String) : Nil
+def obtain(acme: AcmeClient, domain: String, kind: String, domain_key: SigningKey, responder: RisAcmeResponder,
+           challtestsrv: String, roots: Array(Certificate), folder: String) -> Nil
   order = acme.new_order([domain])
   check order.is_a?(AcmeOrder), "#{kind}: newOrder for #{domain}: #{order}"
   order = order.as(AcmeOrder)
@@ -1344,7 +1344,7 @@ def obtain(acme : AcmeClient, domain : String, kind : String, domain_key : Signi
   puts "  #{kind}: #{domain} issued to a #{domain_key.kind} key, a chain of #{chain.size}, verified to Pebble's root"
 end
 
-def pebble(args : Array(String)) : Nil
+def pebble(args: Array(String)) -> Nil
   directory, minica, management, challtestsrv, http_port, tls_port, folder, reject = args[1], args[2], args[3], args[4], args[5].to_i, args[6].to_i, args[7], args[8].to_i
   pem_store_3 = RisCertificateStore.new
   management_trust = TlsConfig.new
@@ -1427,8 +1427,8 @@ def pebble(args : Array(String)) : Nil
   puts "PEBBLE HELD"
 end
 
-def run_pebble(directory : String, minica : String, challtestsrv : String, folder : String, roots : Array(Certificate), responder : RisAcmeResponder,
-               rsa_pems : Array(String)) : Int32
+def run_pebble(directory: String, minica: String, challtestsrv: String, folder: String, roots: Array(Certificate), responder: RisAcmeResponder,
+               rsa_pems: Array(String)) -> Int32
   retries = 0
   store = RisCertificateStore.new
   trust = TlsConfig.new

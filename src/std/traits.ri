@@ -23,40 +23,40 @@ import std/float
 import std/tuple
 
 pub trait Comparable
-  abstract def <=>(other : self) : Int32
+  abstract def <=>(other: self) -> Int32
 
-  def <(other : self) : Bool
+  def <(other: self) -> Bool
     (self <=> other) < 0
   end
 
-  def <=(other : self) : Bool
+  def <=(other: self) -> Bool
     (self <=> other) <= 0
   end
 
-  def >(other : self) : Bool
+  def >(other: self) -> Bool
     (self <=> other) > 0
   end
 
-  def >=(other : self) : Bool
+  def >=(other: self) -> Bool
     (self <=> other) >= 0
   end
 
-  def ==(other : self) : Bool
+  def ==(other: self) -> Bool
     (self <=> other) == 0
   end
 
-  def clamp(min : self, max : self) : self
+  def clamp(min: self, max: self) -> self
     return max if self > max
     return min if self < min
     self
   end
 
-  def clamp(range : Range) : self
+  def clamp(range: Range) -> self
     raise "Can't clamp an exclusive range" if range.exclusive?
     clamp(range.begin, range.end)
   end
 
-  def between?(min : self, max : self) : Bool
+  def between?(min: self, max: self) -> Bool
     min <= self && self <= max
   end
 end
@@ -65,15 +65,15 @@ pub trait Num : Comparable
   # Class-level requirements. `Enumerable#sum` and `#product` need an additive
   # and a multiplicative identity, and an identity belongs to the type, not to
   # any value of it — there is no element to ask when the collection is empty.
-  abstract def self.zero : self
-  abstract def self.one : self
+  abstract def self.zero -> self
+  abstract def self.one -> self
 
-  abstract def add(other : self) : self
-  abstract def mul(other : self) : self
+  abstract def add(other: self) -> self
+  abstract def mul(other: self) -> self
 end
 
 pub trait Hashable
-  abstract def hash_key : Int32
+  abstract def hash_key -> Int32
 end
 
 # Compared, not subtracted: a difference is only a comparison while it
@@ -90,7 +90,7 @@ end
      ] %}
   {% for t in prelude_ints %}
     impl Comparable for {{ t[0].id }}
-      def <=>(other : self) : Int32
+      def <=>(other: self) -> Int32
         self < other ? -1 : (self == other ? 0 : 1)
       end
     end
@@ -100,21 +100,21 @@ end
     # one for an empty array and a `.ri` file may not redefine a method
     # the prelude has (R-3). The requirement is satisfied by that one.
     impl Num for {{ t[0].id }}
-      def self.one : self
+      def self.one -> self
         {{ t[2].id }}
       end
 
-      def add(other : self) : self
+      def add(other: self) -> self
         self + other
       end
 
-      def mul(other : self) : self
+      def mul(other: self) -> self
         self * other
       end
     end
 
     impl Hashable for {{ t[0].id }}
-      def hash_key : Int32
+      def hash_key -> Int32
         hash
       end
     end
@@ -122,28 +122,28 @@ end
 {% end %}
 
 impl Comparable for Float64
-  def <=>(other : self) : Int32
+  def <=>(other: self) -> Int32
     self < other ? -1 : (self == other ? 0 : 1)
   end
 end
 
 # `self.zero` is the prelude's too, as above.
 impl Num for Float64
-  def self.one : self
+  def self.one -> self
     1.0
   end
 
-  def add(other : self) : self
+  def add(other: self) -> self
     self + other
   end
 
-  def mul(other : self) : self
+  def mul(other: self) -> self
     self * other
   end
 end
 
 impl Hashable for Float64
-  def hash_key : Int32
+  def hash_key -> Int32
     hash
   end
 end
@@ -151,31 +151,31 @@ end
 impl Comparable for String
   # `<=>` is not a method the prelude's `String` has, so this was a call
   # nobody could make; `<` and `==` are what it does have.
-  def <=>(other : self) : Int32
+  def <=>(other: self) -> Int32
     self < other ? -1 : (self == other ? 0 : 1)
   end
 end
 
 impl Hashable for String
-  def hash_key : Int32
+  def hash_key -> Int32
     hash # FNV, not the length
   end
 end
 
 impl Comparable for Char
-  def <=>(other : self) : Int32
+  def <=>(other: self) -> Int32
     self < other ? -1 : (self == other ? 0 : 1)
   end
 end
 
 impl Hashable for Char
-  def hash_key : Int32
+  def hash_key -> Int32
     hash
   end
 end
 
 impl Hashable for Bool
-  def hash_key : Int32
+  def hash_key -> Int32
     self ? 1231 : 1237
   end
 end
@@ -194,31 +194,31 @@ end
      ] %}
   {% for t in rest %}
     impl Comparable for {{ t[0].id }}
-      def <=>(other : self) : Int32
+      def <=>(other: self) -> Int32
         self < other ? -1 : (self == other ? 0 : 1)
       end
     end
 
     impl Num for {{ t[0].id }}
-      def self.zero : self
+      def self.zero -> self
         {{ t[1].id }}
       end
 
-      def self.one : self
+      def self.one -> self
         {{ t[2].id }}
       end
 
-      def add(other : self) : self
+      def add(other: self) -> self
         self + other
       end
 
-      def mul(other : self) : self
+      def mul(other: self) -> self
         self * other
       end
     end
 
     impl Hashable for {{ t[0].id }}
-      def hash_key : Int32
+      def hash_key -> Int32
         hash
       end
     end
@@ -226,31 +226,31 @@ end
 {% end %}
 
 impl Comparable for Float32
-  def <=>(other : self) : Int32
+  def <=>(other: self) -> Int32
     self < other ? -1 : (self == other ? 0 : 1)
   end
 end
 
 impl Num for Float32
-  def self.zero : self
+  def self.zero -> self
     0.0_f32
   end
 
-  def self.one : self
+  def self.one -> self
     1.0_f32
   end
 
-  def add(other : self) : self
+  def add(other: self) -> self
     self + other
   end
 
-  def mul(other : self) : self
+  def mul(other: self) -> self
     self * other
   end
 end
 
 impl Hashable for Float32
-  def hash_key : Int32
+  def hash_key -> Int32
     hash
   end
 end
@@ -266,31 +266,31 @@ end
 # tuple's `==` and `hash` are `std/tuple`'s, which is the third import above:
 # without it a named tuple hashed as its type's id, every value alike.
 impl Hashable for ::Tuple(*T) forall T
-  def hash_key : Int32
+  def hash_key -> Int32
     hash
   end
 end
 
 impl Hashable for ::NamedTuple(T) forall T
-  def hash_key : Int32
+  def hash_key -> Int32
     hash
   end
 end
 
 impl Hashable for Array(T) forall T
-  def hash_key : Int32
+  def hash_key -> Int32
     hash
   end
 end
 
 impl Hashable for Nil
-  def hash_key : Int32
+  def hash_key -> Int32
     hash
   end
 end
 
 impl Hashable for Symbol
-  def hash_key : Int32
+  def hash_key -> Int32
     hash
   end
 end

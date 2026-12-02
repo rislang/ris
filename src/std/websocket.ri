@@ -168,19 +168,19 @@ import std/compress::{Deflater, Inflater, Envelope, CompressError}
 # a close). `message` says it is WebSocket's.
 @[OnTape]
 pub struct WebSocketError
-  getter reason : String
-  getter code : Int32
+  getter reason: String
+  getter code: Int32
 
-  def initialize(@reason : String, @code : Int32 = 1002)
+  def initialize(@reason: String, @code: Int32 = 1002)
   end
 
-  def to_s : String
+  def to_s -> String
     "WebSocket: " + @reason
   end
 end
 
 impl Error for WebSocketError
-  def message : String
+  def message -> String
     "WebSocket: " + @reason
   end
 end
@@ -189,16 +189,16 @@ end
 # checked) or binary.
 @[OnTape]
 pub struct Message
-  getter data : String
+  getter data: String
 
-  def initialize(@data : String, @binary : Bool)
+  def initialize(@data: String, @binary: Bool)
   end
 
-  def text? : Bool
+  def text? -> Bool
     !@binary
   end
 
-  def binary? : Bool
+  def binary? -> Bool
     @binary
   end
 end
@@ -213,13 +213,13 @@ end
 # default. A window outside 8 to 15, or a level outside 0 to 9, is a
 # panic.
 pub struct PerMessageDeflate
-  getter server_no_context_takeover : Bool
-  getter client_no_context_takeover : Bool
-  getter server_max_window_bits : Int32
-  getter client_max_window_bits : Int32
-  getter level : Int32
+  getter server_no_context_takeover: Bool
+  getter client_no_context_takeover: Bool
+  getter server_max_window_bits: Int32
+  getter client_max_window_bits: Int32
+  getter level: Int32
 
-  def initialize(@server_no_context_takeover : Bool = false, @client_no_context_takeover : Bool = false, @server_max_window_bits : Int32 = 15, @client_max_window_bits : Int32 = 15, @level : Int32 = 1)
+  def initialize(@server_no_context_takeover: Bool = false, @client_no_context_takeover: Bool = false, @server_max_window_bits: Int32 = 15, @client_max_window_bits: Int32 = 15, @level: Int32 = 1)
     [@server_max_window_bits, @client_max_window_bits].each do |bits|
       raise "WebSocket: a max_window_bits is 8 to 15, not #{bits}" if bits < 8 || bits > 15
     end
@@ -231,31 +231,31 @@ end
 # and its parameters in order, nil for one without a value.
 @[OnTape]
 struct Extension
-  getter name : String
-  getter params : Array::View({String, String?})
+  getter name: String
+  getter params: Array::View({String, String?})
 
-  def initialize(@name : String, @params : Array::View({String, String?}))
+  def initialize(@name: String, @params: Array::View({String, String?}))
   end
 end
 
 class RisWebSocketExtensions
-  getter list : Array(Extension)
-  @params : Array({String, String?})
-  @texts : String::Builder
-  @error : String::Builder
+  getter list: Array(Extension)
+  @params: Array({String, String?})
+  @texts: String::Builder
+  @error: String::Builder
 
-  def initialize(size : Int32)
+  def initialize(size: Int32)
     @list = Array(Extension).new(size // 2)
     @params = Array({String, String?}).new(size // 2)
     @texts = String::Builder.new(size)
     @error = String::Builder.new(128)
   end
 
-  def parse(value : String) : Nil
+  def parse(value: String) -> Nil
     n = value.bytesize
     k = 0
     while k < n
-      return fail("a byte that is not text") if value.byte_at(k) >= 127_u8 || (value.byte_at(k) < 32_u8 && value.byte_at(k) != 9_u8)
+      return bail("a byte that is not text") if value.byte_at(k) >= 127_u8 || (value.byte_at(k) < 32_u8 && value.byte_at(k) != 9_u8)
       k = k + 1
     end
 
@@ -270,17 +270,17 @@ class RisWebSocketExtensions
       end
       stop = WebSocket.word(value, n, i)
       name = value[i, stop - i]
-      return fail("an extension's name #{name.inspect} is not a token") unless HTTP.token?(name)
+      return bail("an extension's name #{name.inspect} is not a token") unless HTTP.token?(name)
       i = stop
       params_start = @params.size
       while true
         i = WebSocket.blanks(value, n, i)
         break if i >= n || value.byte_at(i) == 44_u8
-        return fail("#{value[i, 1].inspect} after #{name}, where a ; or a , goes") unless value.byte_at(i) == 59_u8
+        return bail("#{value[i, 1].inspect} after #{name}, where a ; or a , goes") unless value.byte_at(i) == 59_u8
         i = WebSocket.blanks(value, n, i + 1)
         stop = WebSocket.word(value, n, i)
         param = value[i, stop - i]
-        return fail("a parameter of #{name}, #{param.inspect}, is not a token") unless HTTP.token?(param)
+        return bail("a parameter of #{name}, #{param.inspect}, is not a token") unless HTTP.token?(param)
         i = WebSocket.blanks(value, n, stop)
         given = nil.as(String?)
         if i < n && value.byte_at(i) == 61_u8
@@ -300,14 +300,14 @@ class RisWebSocketExtensions
               @texts << value[i, 1]
               i = i + 1
             end
-            return fail("the quoted value of #{param} is not closed") unless closed
+            return bail("the quoted value of #{param} is not closed") unless closed
           else
             stop = WebSocket.word(value, n, i)
             @texts << value[i, stop - i]
             i = stop
           end
           text = @texts.finish[start, @texts.bytesize - start]
-          return fail("the value of #{param}, #{text.inspect}, is not a token") unless HTTP.token?(text)
+          return bail("the value of #{param}, #{text.inspect}, is not a token") unless HTTP.token?(text)
           given = text
         end
         @params << {param, given}
@@ -318,11 +318,11 @@ class RisWebSocketExtensions
     end
   end
 
-  def error : String
+  def error -> String
     @error.finish
   end
 
-  private def fail(message : String) : Nil
+  private def bail(message: String) -> Nil
     @error << message
   end
 end
@@ -331,12 +331,12 @@ end
 # for one not named, and -1 for `client_max_window_bits` named without a
 # value, as an offer may.
 struct DeflateTerms
-  getter server_no_context_takeover : Bool
-  getter client_no_context_takeover : Bool
-  getter server_max_window_bits : Int32
-  getter client_max_window_bits : Int32
+  getter server_no_context_takeover: Bool
+  getter client_no_context_takeover: Bool
+  getter server_max_window_bits: Int32
+  getter client_max_window_bits: Int32
 
-  def initialize(@server_no_context_takeover : Bool, @client_no_context_takeover : Bool, @server_max_window_bits : Int32, @client_max_window_bits : Int32)
+  def initialize(@server_no_context_takeover: Bool, @client_no_context_takeover: Bool, @server_max_window_bits: Int32, @client_max_window_bits: Int32)
   end
 end
 
@@ -371,46 +371,46 @@ pub class WebSocket
   # ends in a flush, and the compressor's window grows to hold a piece.
   DEFLATE_SLICE = 262144
 
-  @protocol : String?
-  @protocol_text : String::Builder
-  @connected_protocol : Bool = false
-  @upgrade_slot : Upgraded? = nil
+  @protocol: String?
+  @protocol_text: String::Builder
+  @connected_protocol: Bool = false
+  @upgrade_slot: Upgraded? = nil
 
-  def protocol : String?
+  def protocol -> String?
     @connected_protocol ? @protocol_text.finish : @protocol
   end
 
   # The permessage-deflate agreed; nil for none.
-  getter deflate : PerMessageDeflate?
-  @socket : IyiSocket | TlsStream
-  @client : Bool
-  @max_message : Int32
+  getter deflate: PerMessageDeflate?
+  @socket: IyiSocket | TlsStream
+  @client: Bool
+  @max_message: Int32
   # The read buffer, its room taken up front on the tape: the bytes from
   # @in_start to @in_stop are read and not yet taken.
-  @in : Array(UInt8)
-  @in_room : Int32
-  @in_start : Int32
-  @in_stop : Int32
+  @in: Array(UInt8)
+  @in_room: Int32
+  @in_start: Int32
+  @in_stop: Int32
   # The fragments of a message so far: its bytes, how many, and its
   # opcode (OP_TEXT or OP_BINARY; 0 between messages). The Array is on
   # the tape and refilled with `clear` for each message.
-  @parts : Array(UInt8)
-  @parts_op : Int32
+  @parts: Array(UInt8)
+  @parts_op: Int32
   # The UTF-8 check's state between a text message's fragments.
-  @utf8 : Int32
-  @sent_close : Bool
-  @close_code : Int32?
-  @close_reason : String::Builder
-  @writing : Bool
+  @utf8: Int32
+  @sent_close: Bool
+  @close_code: Int32?
+  @close_reason: String::Builder
+  @writing: Bool
   # Codecs belong to the connection. Reset their windows in place when
   # no_context_takeover was agreed.
-  @deflater : Deflater
-  @inflater : Inflater
+  @deflater: Deflater
+  @inflater: Inflater
   # Whether the message being reassembled came compressed (RSV1 on its
   # first frame): its fragments are then compressed bytes.
-  @parts_compressed : Bool
+  @parts_compressed: Bool
 
-  def initialize(@socket : IyiSocket | TlsStream = IyiSocket.new(-1), leftover : String = "", @client : Bool = true, @protocol : String? = nil, @max_message : Int32 = MAX_MESSAGE, @deflate : PerMessageDeflate? = nil)
+  def initialize(@socket: IyiSocket | TlsStream = IyiSocket.new(-1), leftover: String = "", @client: Bool = true, @protocol: String? = nil, @max_message: Int32 = MAX_MESSAGE, @deflate: PerMessageDeflate? = nil)
     raise "WebSocket: max_message is a count of bytes, not #{@max_message}" if @max_message < 0
     @in_room = leftover.bytesize > ROOM ? leftover.bytesize : ROOM
     @in = Array(UInt8).new(@in_room, 0_u8)
@@ -444,9 +444,9 @@ pub class WebSocket
   # subprotocols the server speaks, in its order of preference. With
   # *deflate* the first permessage-deflate offer this end can keep is
   # accepted.
-  def self.upgrade(req : Incoming, res : Outgoing,
-                   protocols : Array(String) = [] of String,
-                   deflate : Bool = true) : Nil
+  def self.upgrade(req: Incoming, res: Outgoing,
+                   protocols: Array(String) = [] of String,
+                   deflate: Bool = true) -> Nil
     protocols.each do |name|
       raise "WebSocket: protocol #{name.inspect} is not a token" unless HTTP.token?(name)
     end
@@ -493,7 +493,7 @@ pub class WebSocket
     res.upgrade
   end
 
-  def self.deflate_answer(terms : DeflateTerms, writer : String::Builder) : Nil
+  def self.deflate_answer(terms: DeflateTerms, writer: String::Builder) -> Nil
     writer << "permessage-deflate"
     writer << "; server_no_context_takeover" if terms.server_no_context_takeover
     writer << "; client_no_context_takeover" if terms.client_no_context_takeover
@@ -502,7 +502,7 @@ pub class WebSocket
 
   # The old form kept its block in the answer, where no check follows
   # what it keeps of the connection.
-  def self.upgrade(req : Incoming, res : Outgoing, protocols : Array(String) = [] of String, max_message : Int32 = MAX_MESSAGE, deflate : Bool = true, deflate_level : Int32 = 1, &handler : WebSocket -> Nil) : Nil
+  def self.upgrade(req: Incoming, res: Outgoing, protocols: Array(String) = [] of String, max_message: Int32 = MAX_MESSAGE, deflate: Bool = true, deflate_level: Int32 = 1, &handler: WebSocket -> Nil) -> Nil
     {% raise "WebSocket.upgrade takes no block: call WebSocket.upgrade(req, res)\n" +
              "in the handler's call, and in its take_over(socket, leftover, res)\n" +
              "run WebSocket.serve(socket, leftover, res) { |ws| ... }." %}
@@ -512,7 +512,7 @@ pub class WebSocket
   # block, closed when it returns. The protocol and the permessage-deflate
   # terms are read back from *res*, the handler's answer; messages past *max_message*
   # bytes are refused, and compressed at *deflate_level*.
-  def self.serve(socket : IyiSocket | TlsStream, leftover : String, res : Outgoing, max_message : Int32 = MAX_MESSAGE, deflate_level : Int32 = 1, & : WebSocket -> Nil) : Nil
+  def self.serve(socket: IyiSocket | TlsStream, leftover: String, res: Outgoing, max_message: Int32 = MAX_MESSAGE, deflate_level: Int32 = 1, & : WebSocket -> Nil) -> Nil
     raise "WebSocket: a deflate level is 0 to 9, not #{deflate_level}" if deflate_level < 0 || deflate_level > 9
     agreed = nil.as(PerMessageDeflate?)
     if said = res.header("Sec-WebSocket-Extensions")
@@ -538,7 +538,7 @@ pub class WebSocket
   # parameters after `;`, a parameter's value a token or a quoted string
   # that is one once unescaped. Why it is not one, otherwise.
   # Past the spaces and tabs from *i*.
-  def self.blanks(p : String, n : Int32, i : Int32) : Int32
+  def self.blanks(p: String, n: Int32, i: Int32) -> Int32
     while i < n && (p.byte_at(i) == 32_u8 || p.byte_at(i) == 9_u8)
       i = i + 1
     end
@@ -546,7 +546,7 @@ pub class WebSocket
   end
 
   # The end of the word from *i*: up to a blank or one of `,;="`.
-  def self.word(p : String, n : Int32, i : Int32) : Int32
+  def self.word(p: String, n: Int32, i: Int32) -> Int32
     while i < n
       c = p.byte_at(i)
       break if c == 32_u8 || c == 9_u8 || c == 44_u8 || c == 59_u8 || c == 61_u8 || c == 34_u8
@@ -560,7 +560,7 @@ pub class WebSocket
   # once, the two `no_context_takeover`s without a value, the two
   # `max_window_bits` with 8 to 15 in decimal - and `client_max_window_bits`
   # without one in an offer, as a client says it can be held to one.
-  def self.deflate_terms(params : Array::View({String, String?}), answer : Bool) : DeflateTerms | String
+  def self.deflate_terms(params: Array::View({String, String?}), answer: Bool) -> DeflateTerms | String
     server_reset = false
     client_reset = false
     server_bits = 0
@@ -602,7 +602,7 @@ pub class WebSocket
 
   # 8 to 15 for those numbers written in decimal, without a leading zero;
   # 0 for anything else.
-  protected def self.window_bits(value : String) : Int32
+  protected def self.window_bits(value: String) -> Int32
     bits = 8
     while bits <= 15
       return bits if value == bits.to_s
@@ -613,7 +613,7 @@ pub class WebSocket
 
   # Why *req* is not a handshake this server answers 101, as the answer;
   # nil when it is one.
-  def self.refusal(req : Incoming) : HTTPError?
+  def self.refusal(req: Incoming) -> HTTPError?
     return HTTPError.new("a WebSocket handshake is a GET, not #{req.method}\n", 400) unless req.method == "GET"
     return HTTPError.new("a WebSocket handshake is HTTP/1.1, not #{req.version}\n", 400) unless req.version == "HTTP/1.1"
     upgrade = req.header("Upgrade")
@@ -633,7 +633,7 @@ pub class WebSocket
 
   # Whether *key* is what §4.1 has a client send: 16 bytes in base64,
   # which is 22 characters of the alphabet and `==`.
-  def self.key?(key : String) : Bool
+  def self.key?(key: String) -> Bool
     return false unless key.bytesize == 24
     p = key
     return false unless p[22] == 61_u8 && p[23] == 61_u8
@@ -650,7 +650,7 @@ pub class WebSocket
 
   # The `Sec-WebSocket-Accept` that answers *key* (§4.2.2): the base64 of
   # the SHA-1 of the key and the GUID.
-  def self.accept(key : String) : String
+  def self.accept(key: String) -> String
     hash = String.build(20) do |writer|
       SHA1.new.update(key).update(GUID).final(writer)
     end
@@ -667,7 +667,7 @@ pub class WebSocket
   # *deflate* permessage-deflate is offered, and messages are compressed
   # at *deflate_level*. *client* is `HTTP.upgrade`'s: its `tls:` config
   # for `wss://`.
-  def connect(url : String, headers : Hash(String, String) = {} of String => String, protocols : Array(String) = [] of String, max_message : Int32 = MAX_MESSAGE, proxy : String? = nil, deflate : Bool = true, deflate_level : Int32 = 1, client : HTTPClient? = nil) : WebSocket | Cancelled | SocketError | HTTPError | WebSocketError
+  def connect(url: String, headers: Hash(String, String) = {} of String => String, protocols: Array(String) = [] of String, max_message: Int32 = MAX_MESSAGE, proxy: String? = nil, deflate: Bool = true, deflate_level: Int32 = 1, client: HTTPClient? = nil) -> WebSocket | Cancelled | SocketError | HTTPError | WebSocketError
     raise "WebSocket: a deflate level is 0 to 9, not #{deflate_level}" if deflate_level < 0 || deflate_level > 9
     headers.each do |name, _|
       ["Upgrade", "Connection", "Sec-WebSocket-Key", "Sec-WebSocket-Version", "Sec-WebSocket-Protocol", "Sec-WebSocket-Extensions"].each do |own|
@@ -728,7 +728,7 @@ pub class WebSocket
 
   # The protocol a server's 101 agreed to (nil for none), or why the
   # answer is not one to the handshake *key* offering *protocols* (§4.1).
-  protected def self.agreed(up : Upgraded, key : String, protocols : Array(String)) : String | Nil | WebSocketError
+  protected def self.agreed(up: Upgraded, key: String, protocols: Array(String)) -> String | Nil | WebSocketError
     answer = up.response
     upgrade = answer.header("Upgrade")
     return WebSocketError.new("the server's 101 does not upgrade to websocket") unless upgrade && HTTP.has_token?(upgrade, "websocket")
@@ -750,7 +750,7 @@ pub class WebSocket
   # offer of `permessage-deflate; client_max_window_bits` - or, without
   # *offered*, to no offer (RFC 7692 §5, §7). This end compresses at
   # *level*.
-  protected def self.answered(value : String?, offered : Bool, level : Int32) : PerMessageDeflate | Nil | WebSocketError
+  protected def self.answered(value: String?, offered: Bool, level: Int32) -> PerMessageDeflate | Nil | WebSocketError
     return nil unless value
     return WebSocketError.new("the server agreed to extensions #{value.inspect}, and none were offered") unless offered
     parsed = RisWebSocketExtensions.new(value.bytesize)
@@ -771,42 +771,42 @@ pub class WebSocket
 
   # Whether the connection is closed: after the close handshake, after a
   # failure, and after `close`.
-  def closed? : Bool
+  def closed? -> Bool
     @socket.closed?
   end
 
   # The code the connection closed with: the peer's close's (1005 when it
   # had none), the one this end failed it with, or 1006 when it ended
   # without a close. Nil while it is open.
-  def close_code : Int32?
+  def close_code -> Int32?
     @close_code
   end
 
   # The reason the peer's close carried; "" for none.
-  def close_reason : String
+  def close_reason -> String
     @close_reason.finish
   end
 
   # *text* as one text message. It must be UTF-8.
-  def send(text : String) : Nil | Cancelled | SocketError | WebSocketError
+  def send(text: String) -> Nil | Cancelled | SocketError | WebSocketError
     raise "WebSocket: send's text is not UTF-8; send_binary sends bytes" unless WebSocket.utf8_scan(text, 0, text.bytesize, 0) == 0
     write_frame(OP_TEXT, text)
   end
 
   # *data* as one binary message.
-  def send_binary(data : String) : Nil | Cancelled | SocketError | WebSocketError
+  def send_binary(data: String) -> Nil | Cancelled | SocketError | WebSocketError
     write_frame(OP_BINARY, data)
   end
 
   # A ping, which the peer answers with a pong `receive` reads past.
-  def ping(data : String = "") : Nil | Cancelled | SocketError | WebSocketError
+  def ping(data: String = "") -> Nil | Cancelled | SocketError | WebSocketError
     raise "WebSocket: a ping carries at most 125 bytes, not #{data.bytesize}" if data.bytesize > 125
     write_frame(OP_PING, data)
   end
 
   # The next whole message, or nil when the connection is closed: the
   # close handshake is done, or the connection was already closed.
-  def receive : Message | Nil | Cancelled | SocketError | WebSocketError
+  def receive -> Message | Nil | Cancelled | SocketError | WebSocketError
     return nil if @socket.closed?
     while true
       got = read_frame
@@ -832,7 +832,7 @@ pub class WebSocket
   # then the peer's, read past whatever messages it sent first, for up
   # to ten seconds. Nil once it is done, or when the connection was
   # already closed.
-  def close(code : Int32 = 1000, reason : String = "") : Nil | Cancelled | SocketError | WebSocketError
+  def close(code: Int32 = 1000, reason: String = "") -> Nil | Cancelled | SocketError | WebSocketError
     raise "WebSocket: close code #{code} is not one an endpoint sends: 1000-1003, 1007-1014 or 3000-4999" unless WebSocket.close_code?(code)
     raise "WebSocket: a close reason is at most 123 bytes, not #{reason.bytesize}" if reason.bytesize > 123
     raise "WebSocket: the close reason is not UTF-8" unless WebSocket.utf8_scan(reason, 0, reason.bytesize, 0) == 0
@@ -870,11 +870,11 @@ pub class WebSocket
   # 1007 to 1014 (1012 to 1014 as IANA's registry added them), and the
   # ranges for libraries and applications. 1004 is reserved, and 1005,
   # 1006 and 1015 are the codes an endpoint reports, never sends.
-  def self.close_code?(code : Int32) : Bool
+  def self.close_code?(code: Int32) -> Bool
     (code >= 1000 && code <= 1003) || (code >= 1007 && code <= 1014) || (code >= 3000 && code <= 4999)
   end
 
-  protected def self.close_payload(code : Int32, reason : String) : String
+  protected def self.close_payload(code: Int32, reason: String) -> String
     String.build(2 + reason.bytesize) do |w|
       w.push((code >> 8).to_u8)
       w.push((code & 255).to_u8)
@@ -885,17 +885,17 @@ pub class WebSocket
   # One complete FIN frame. A key masks client frames; nil is a server
   # frame. Compression, when negotiated, precedes this encoding step.
 
-  def self.frame(data : String, opcode : Int32 = OP_TEXT,
-                 key : UInt32? = nil,
-                 compressed : Bool = false) : String
+  def self.frame(data: String, opcode: Int32 = OP_TEXT,
+                 key: UInt32? = nil,
+                 compressed: Bool = false) -> String
     String.build do |w|
       frame(data, w, opcode, key, compressed)
     end
   end
 
-  def self.frame(data : String, w : String::Builder,
-                 opcode : Int32 = OP_TEXT, key : UInt32? = nil,
-                 compressed : Bool = false) : Nil
+  def self.frame(data: String, w: String::Builder,
+                 opcode: Int32 = OP_TEXT, key: UInt32? = nil,
+                 compressed: Bool = false) -> Nil
     n = data.bytesize
     masked = key.nil? ? 0 : 128
     w.push((128 | (compressed ? 64 : 0) | opcode).to_u8)
@@ -929,7 +929,7 @@ pub class WebSocket
   # One frame of *data*, written whole: masked from a client, bare from a
   # server (§5.1, §5.3), a text or binary compressed when permessage-
   # deflate was agreed. Another task's frame being written is waited for.
-  private def write_frame(opcode : Int32, data : String) : Nil | Cancelled | SocketError | WebSocketError
+  private def write_frame(opcode: Int32, data: String) -> Nil | Cancelled | SocketError | WebSocketError
     return WebSocketError.new("the connection is closed", @close_code || 1006) if @socket.closed?
     return WebSocketError.new("the connection is closing; a close has been sent", 1000) if @sent_close && opcode != OP_CLOSE
     while @writing
@@ -973,7 +973,7 @@ pub class WebSocket
   # compressor is made again for each message when this end's
   # `no_context_takeover` was agreed, and holds its matches to this end's
   # `max_window_bits`.
-  private def compress(data : String) : String
+  private def compress(data: String) -> String
     terms = @deflate
     # The empty message: the empty stored block's three bits, padded
     # (§7.2.3.6).
@@ -998,7 +998,7 @@ pub class WebSocket
 
   # *count* bytes of *bytes* from *at* XORed with *key*'s four bytes in
   # turn, from its lowest (§5.3).
-  protected def self.mask(bytes : Array(UInt8), at : Int32, count : Int32, key : UInt32) : Nil
+  protected def self.mask(bytes: Array(UInt8), at: Int32, count: Int32, key: UInt32) -> Nil
     return if key == 0_u32
     i = 0
     while i < count
@@ -1008,7 +1008,7 @@ pub class WebSocket
   end
 
   # *count* bytes of *bytes* from *at* as a String on the caller's tape.
-  protected def self.text(bytes : Array(UInt8), at : Int32, count : Int32) : String
+  protected def self.text(bytes: Array(UInt8), at: Int32, count: Int32) -> String
     String.build(count) { |w| count.times { |i| w.push(bytes[at + i]) } }
   end
 
@@ -1018,7 +1018,7 @@ pub class WebSocket
   # the next must fall in (§3 of RFC 3629: no overlong forms, no
   # surrogates, nothing past U+10FFFF) packed into one number otherwise;
   # -1 once a byte is wrong. A text message is whole when it ends at 0.
-  protected def self.utf8_scan(src, at : Int32, count : Int32, state : Int32) : Int32
+  protected def self.utf8_scan(src, at: Int32, count: Int32, state: Int32) -> Int32
     return -1 if state < 0
     need = state & 255
     low = (state >> 8) & 255
@@ -1076,7 +1076,7 @@ pub class WebSocket
   # The next frame, handled: a whole message; true for a frame that is
   # part of one, a ping answered or a pong; false for the close that ends
   # the connection. A fault fails the connection and is answered.
-  private def read_frame : Message | Bool | Cancelled | SocketError | WebSocketError
+  private def read_frame -> Message | Bool | Cancelled | SocketError | WebSocketError
     want(2)!
     b0 = @in[@in_start].to_i32
     b1 = @in[@in_start + 1].to_i32
@@ -1086,20 +1086,20 @@ pub class WebSocket
     short = b1 & 127
     # RSV1 is permessage-deflate's, once that is agreed (RFC 7692 §6).
     rsv1 = (b0 & 64) != 0
-    return fail(1002, "reserved bits set in a frame, and no extension was agreed that uses them") if (b0 & 112) != 0 && ((b0 & 48) != 0 || @deflate.nil?)
+    return bail(1002, "reserved bits set in a frame, and no extension was agreed that uses them") if (b0 & 112) != 0 && ((b0 & 48) != 0 || @deflate.nil?)
     unless opcode <= OP_BINARY || (opcode >= OP_CLOSE && opcode <= OP_PONG)
-      return fail(1002, "opcode #{opcode} is reserved")
+      return bail(1002, "opcode #{opcode} is reserved")
     end
     if @client
-      return fail(1002, "a server's frame is masked") if masked
+      return bail(1002, "a server's frame is masked") if masked
     else
-      return fail(1002, "a client's frame is not masked") unless masked
+      return bail(1002, "a client's frame is not masked") unless masked
     end
     control = opcode >= OP_CLOSE
     if control
-      return fail(1002, "a control frame is fragmented") unless fin
-      return fail(1002, "a control frame claims more than 125 bytes") if short > 125
-      return fail(1002, "RSV1 set on a control frame; permessage-deflate compresses messages alone") if rsv1
+      return bail(1002, "a control frame is fragmented") unless fin
+      return bail(1002, "a control frame claims more than 125 bytes") if short > 125
+      return bail(1002, "RSV1 set on a control frame; permessage-deflate compresses messages alone") if rsv1
     end
     extra = short == 126 ? 2 : (short == 127 ? 8 : 0)
     head = 2 + extra + (masked ? 4 : 0)
@@ -1109,7 +1109,7 @@ pub class WebSocket
     if short == 126
       length = (@in[at + 2].to_u64 << 8) | @in[at + 3].to_u64
     elsif short == 127
-      return fail(1002, "a 64-bit length with its high bit set") if (@in[at + 2] & 128_u8) != 0_u8
+      return bail(1002, "a 64-bit length with its high bit set") if (@in[at + 2] & 128_u8) != 0_u8
       length = 0_u64
       j = 2
       while j < 10
@@ -1127,10 +1127,10 @@ pub class WebSocket
     @in_start = at + head
     return control_frame(opcode, length.to_i32, key) if control
     if opcode == OP_CONTINUATION
-      return fail(1002, "a continuation frame with no message to continue") if @parts_op == 0
-      return fail(1002, "RSV1 set on a continuation frame; it marks a compressed message on its first frame alone") if rsv1
+      return bail(1002, "a continuation frame with no message to continue") if @parts_op == 0
+      return bail(1002, "RSV1 set on a continuation frame; it marks a compressed message on its first frame alone") if rsv1
     else
-      return fail(1002, "a new message before the last one's final frame") if @parts_op != 0
+      return bail(1002, "a new message before the last one's final frame") if @parts_op != 0
     end
     kind = opcode == OP_CONTINUATION ? @parts_op : opcode
     compressed = opcode == OP_CONTINUATION ? @parts_compressed : rsv1
@@ -1138,7 +1138,7 @@ pub class WebSocket
     # Refused on the length the frame declares, before a byte of it is
     # read or anything is made to hold it. A compressed message's bytes
     # are held to the limit as they come, and again as they inflate.
-    return fail(1009, "a message past the #{@max_message} bytes this end takes") if total > @max_message.to_u64
+    return bail(1009, "a message past the #{@max_message} bytes this end takes") if total > @max_message.to_u64
     n = length.to_i32
     if opcode != OP_CONTINUATION && fin
       # A message in one frame: its bytes through the fragments' room,
@@ -1152,7 +1152,7 @@ pub class WebSocket
         data = got
       end
       if kind == OP_TEXT && WebSocket.utf8_scan(data, 0, data.bytesize, 0) != 0
-        return fail(1007, "a text message that is not UTF-8")
+        return bail(1007, "a text message that is not UTF-8")
       end
       return Message.new(data, kind == OP_BINARY)
     end
@@ -1161,12 +1161,12 @@ pub class WebSocket
     # A compressed message's text is checked once it is inflated.
     if kind == OP_TEXT && !compressed
       @utf8 = WebSocket.utf8_scan(@parts, from, n, @utf8)
-      return fail(1007, "a text message that is not UTF-8") if @utf8 < 0
+      return bail(1007, "a text message that is not UTF-8") if @utf8 < 0
     end
     @parts_op = kind
     @parts_compressed = compressed
     return true unless fin
-    return fail(1007, "a text message that ends inside a character") if kind == OP_TEXT && @utf8 != 0
+    return bail(1007, "a text message that ends inside a character") if kind == OP_TEXT && @utf8 != 0
     data = WebSocket.text(@parts, 0, @parts.size)
     @parts.clear
     @parts_op = 0
@@ -1176,7 +1176,7 @@ pub class WebSocket
       got = inflated(data)
       return got if got.is_a?(WebSocketError)
       data = got
-      return fail(1007, "a text message that is not UTF-8") if kind == OP_TEXT && WebSocket.utf8_scan(data, 0, data.bytesize, 0) != 0
+      return bail(1007, "a text message that is not UTF-8") if kind == OP_TEXT && WebSocket.utf8_scan(data, 0, data.bytesize, 0) != 0
     end
     Message.new(data, kind == OP_BINARY)
   end
@@ -1186,7 +1186,7 @@ pub class WebSocket
   # messages before it left unless the peer's `no_context_takeover` was
   # agreed. Past `max_message` as it inflates is 1009, and bytes that do
   # not inflate 1007.
-  private def inflated(wire : String) : String | WebSocketError
+  private def inflated(wire: String) -> String | WebSocketError
     terms = @deflate
     # No bytes at all, which no DEFLATE writer ends a message with, is
     # taken as no message bytes rather than read as a block.
@@ -1206,14 +1206,14 @@ pub class WebSocket
     in String
       got
     in Nil
-      fail(1009, "a compressed message that inflates past the #{@max_message} bytes this end takes")
+      bail(1009, "a compressed message that inflates past the #{@max_message} bytes this end takes")
     in CompressError
-      fail(1007, "a compressed message that does not inflate: #{got.message}")
+      bail(1007, "a compressed message that does not inflate: #{got.message}")
     end
   end
 
   # A ping, pong or close of *count* bytes, which are 125 at most.
-  private def control_frame(opcode : Int32, count : Int32, key : UInt32) : Bool | Cancelled | SocketError | WebSocketError
+  private def control_frame(opcode: Int32, count: Int32, key: UInt32) -> Bool | Cancelled | SocketError | WebSocketError
     want(count)!
     at = @in_start
     WebSocket.mask(@in, at, count, key)
@@ -1226,12 +1226,12 @@ pub class WebSocket
     return true if opcode == OP_PONG
     code = 1005
     reason = ""
-    return fail(1002, "a close frame of one byte; a code is two") if count == 1
+    return bail(1002, "a close frame of one byte; a code is two") if count == 1
     if count >= 2
       code = (payload.byte_at(0).to_i32 << 8) | payload.byte_at(1).to_i32
-      return fail(1002, "close code #{code} is not one a peer sends") unless WebSocket.close_code?(code)
+      return bail(1002, "close code #{code} is not one a peer sends") unless WebSocket.close_code?(code)
       reason = payload[2, count - 2]
-      return fail(1007, "a close reason that is not UTF-8") unless WebSocket.utf8_scan(reason, 0, reason.bytesize, 0) == 0
+      return bail(1007, "a close reason that is not UTF-8") unless WebSocket.utf8_scan(reason, 0, reason.bytesize, 0) == 0
     end
     @close_code = code
     @close_reason.clear
@@ -1249,7 +1249,7 @@ pub class WebSocket
   # it at once (§7.1.1); a client waits for the server to, so that the
   # wait in TIME_WAIT is the server's, and closes it itself after
   # CLOSE_WAIT_MS.
-  private def finish : Nil
+  private def finish -> Nil
     linger(@client ? CLOSE_WAIT_MS : 0)
     @socket.close
   end
@@ -1259,7 +1259,7 @@ pub class WebSocket
   # rather than ended, and the reset can overtake the close frame written
   # just before it, which the peer then never reads. With 0 only what has
   # already arrived is read. A megabyte at most.
-  private def linger(ms : Int32) : Nil
+  private def linger(ms: Int32) -> Nil
     return if @socket.closed?
     @socket.read_timeout_ms = ms
     drained = 0
@@ -1276,7 +1276,7 @@ pub class WebSocket
   # reads past what has arrived and closes at once, since a client waits
   # for the server to close and both would wait out CLOSE_WAIT_MS. The
   # error says why.
-  private def fail(code : Int32, reason : String) : WebSocketError
+  private def bail(code: Int32, reason: String) -> WebSocketError
     unless @sent_close || @socket.closed?
       @sent_close = true
       wrote = write_frame(OP_CLOSE, WebSocket.close_payload(code, reason.bytesize <= 123 ? reason : ""))
@@ -1288,13 +1288,13 @@ pub class WebSocket
   end
 
   # The connection given up on below the protocol: closed, 1006.
-  private def abandon : Nil
+  private def abandon -> Nil
     @close_code = 1006 if @close_code.nil?
     @socket.close
   end
 
   # At least *count* bytes in the read buffer, which holds them.
-  private def want(count : Int32) : Nil | Cancelled | SocketError | WebSocketError
+  private def want(count: Int32) -> Nil | Cancelled | SocketError | WebSocketError
     while @in_stop - @in_start < count
       if @in_start > 0
         # Down, front to back: no byte is written before it is read.
@@ -1312,7 +1312,7 @@ pub class WebSocket
 
   # *count* bytes of payload onto the end of the fragments, unmasked
   # with *key*: what the read buffer holds, then a buffer at a time.
-  private def take_into(count : Int32, key : UInt32) : Nil | Cancelled | SocketError | WebSocketError
+  private def take_into(count: Int32, key: UInt32) -> Nil | Cancelled | SocketError | WebSocketError
     from = @parts.size
     done = 0
     while done < count
@@ -1335,7 +1335,7 @@ pub class WebSocket
   end
 
   # The peer gone without a close frame (§7.1.5): 1006.
-  private def ended : WebSocketError
+  private def ended -> WebSocketError
     abandon
     WebSocketError.new("the connection ended without a close frame", 1006)
   end

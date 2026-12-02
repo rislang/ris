@@ -5,15 +5,15 @@
 
 @[OnTape]
 class RisByteCache
-  @bytes : SlicePool(UInt8)
-  @entry : SlicePool::Run(UInt8)?
+  @bytes: SlicePool(UInt8)
+  @entry: SlicePool::Run(UInt8)?
 
-  def initialize(capacity : Int32 = 1024)
+  def initialize(capacity: Int32 = 1024)
     @bytes = SlicePool(UInt8).new(capacity)
     @entry = nil
   end
 
-  def store(text : String) : Nil
+  def store(text: String) -> Nil
     if old = @entry
       @bytes.free_slice(old)
     end
@@ -27,7 +27,7 @@ class RisByteCache
     nil
   end
 
-  def write_to(writer : String::Builder) : Nil
+  def write_to(writer: String::Builder) -> Nil
     if run = @entry
       index = 0
       while index < run.size
@@ -37,7 +37,7 @@ class RisByteCache
     end
   end
 
-  def clear : Nil
+  def clear -> Nil
     if run = @entry
       @bytes.free_slice(run)
       @entry = nil
@@ -45,7 +45,7 @@ class RisByteCache
   end
 
   # Exposes reuse for tests and capacity planning, without a raw pointer.
-  def retained_slots : Int32
+  def retained_slots -> Int32
     @bytes.size
   end
 end

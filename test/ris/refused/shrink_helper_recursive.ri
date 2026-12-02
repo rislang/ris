@@ -1,4 +1,4 @@
-def reset(b : String::Builder, n : Int32)
+def reset(b: String::Builder, n: Int32)
   if n > 0
     reset(b, n - 1)
   else

@@ -31,7 +31,7 @@
   {% for t in [{"Int32", "0"}, {"Int64", "0_i64"}, {"UInt8", "0_u8"},
                {"UInt64", "0_u64"}, {"Float64", "0.0"}] %}
     struct {{ t[0].id }}
-      def self.zero : self
+      def self.zero -> self
         {{ t[1].id }}
       end
     end
@@ -46,7 +46,7 @@ struct Int32
   # because of a floating-point system exception" — an integer division
   # reported by the operating system as a floating-point fault, which is a
   # sentence nobody can act on.
-  def //(other : Int32) : Int32
+  def //(other: Int32) -> Int32
     raise "division by zero" if other == 0
     # And the one division that overflows, for the same reason the zero is
     # here: `MIN // -1` is 2147483648, which the type does not hold, and the
@@ -55,14 +55,14 @@ struct Int32
     unsafe_div(other)
   end
 
-  def %(other : Int32) : Int32
+  def %(other: Int32) -> Int32
     raise "modulo by zero" if other == 0
     # Zero, and it fits: only the division underneath traps.
     return 0 if self == -2147483648 && other == -1
     unsafe_mod(other)
   end
 
-  def - : Int32
+  def - -> Int32
     0 - self
   end
 
@@ -70,21 +70,21 @@ struct Int32
   # operators asks for first. A shift by the width or more answers zero (the
   # sign, for a negative shifted right), which the processor does not
   # promise, and a negative count shifts the other way, as `8 >> -2` is 32.
-  def <<(count : Int32) : Int32
+  def <<(count: Int32) -> Int32
     count < 0 ? self >> (0 - count) : (count >= 32 ? 0 : unsafe_shl(count))
   end
 
-  def >>(count : Int32) : Int32
+  def >>(count: Int32) -> Int32
     count < 0 ? self << (0 - count) : (count >= 32 ? (self < 0 ? -1 : 0) : unsafe_shr(count))
   end
 
-  def abs : Int32
+  def abs -> Int32
     self < 0 ? -self : self
   end
 
   # A whole power, by squaring: `2 ** 10`. A negative exponent is a
   # mistake for an integer, as division by zero is.
-  def **(exponent : Int32) : Int32
+  def **(exponent: Int32) -> Int32
     raise "negative exponent #{exponent}" if exponent < 0
     result = 1
     base = self
@@ -98,7 +98,7 @@ struct Int32
     result
   end
 
-  def times(& : Int32 -> Nil) : Nil
+  def times(& : Int32 -> Nil) -> Nil
     index = 0
     while index < self
       yield index
@@ -107,28 +107,28 @@ struct Int32
   end
 
   # The character with this code point: the other half of `Char#ord`.
-  def chr : Char
+  def chr -> Char
     raise "#{self} is out of char range" if self < 0 || self > 0x10FFFF || (self >= 0xD800 && self <= 0xDFFF)
     unsafe_chr
   end
 
-  def even? : Bool
+  def even? -> Bool
     self % 2 == 0
   end
 
-  def odd? : Bool
+  def odd? -> Bool
     self % 2 != 0
   end
 
-  def to_s : String
+  def to_s -> String
     to_i64.to_s
   end
 
-  def to_s(base : Int32) : String
+  def to_s(base: Int32) -> String
     to_i64.to_s(base)
   end
 
-  def hash : Int32
+  def hash -> Int32
     self
   end
 end
@@ -139,20 +139,20 @@ end
 # loaded a formatter to do it - which `std/time` found the moment the
 # formatter stopped being everybody's.
 struct UInt8
-  def ==(other : Char) : Bool
+  def ==(other: Char) -> Bool
     {% raise "A String index is a UInt8 byte: compare it with '['.ord.to_u8
 or 91_u8. To compare characters, use each_char instead." %}
   end
 
-  def to_s : String
+  def to_s -> String
     to_i32.to_s
   end
 
-  def hash : Int32
+  def hash -> Int32
     to_i32
   end
 
-  def to_s(base : Int32) : String
+  def to_s(base: Int32) -> String
     to_i32.to_s(base)
   end
 end
@@ -161,25 +161,25 @@ struct UInt64
   # The high half multiplied into the low: a key that fits 32 bits hashes
   # to itself, as an `Int32` does, and a plain XOR of the halves would put
   # `(n << 32) | n` at zero for every `n`.
-  def hash : Int32
+  def hash -> Int32
     (self ^ (unsafe_shr(32_u64) &* 2654435761_u64)).unsafe_to_i32
   end
 
-  def //(other : UInt64) : UInt64
+  def //(other: UInt64) -> UInt64
     raise "division by zero" if other == 0_u64
     unsafe_div(other)
   end
 
-  def %(other : UInt64) : UInt64
+  def %(other: UInt64) -> UInt64
     raise "modulo by zero" if other == 0_u64
     unsafe_mod(other)
   end
 
-  def to_s : String
+  def to_s -> String
     to_s(10)
   end
 
-  def to_s(base : Int32) : String
+  def to_s(base: Int32) -> String
     {% if (!flag?(:gc_none) || flag?(:linux) || flag?(:darwin)) && !flag?(:gc_boehm) &&
             ((flag?(:linux) && (flag?(:x86_64) || flag?(:aarch64))) ||
               flag?(:darwin) || flag?(:win32) || flag?(:wasm32)) %}
@@ -221,11 +221,11 @@ struct Int64
   # two minutes. `UInt64`, `UInt8`, `Char` and `Float64` were the same,
   # and `std/int`, which writes `hash` for the rest of the integer tower,
   # leaves the prelude's types to the prelude.
-  def hash : Int32
+  def hash -> Int32
     unsafe_to_u64.hash
   end
 
-  def //(other : Int64) : Int64
+  def //(other: Int64) -> Int64
     raise "division by zero" if other == 0
     # And the one division that overflows: the type's smallest value has no
     # positive twin, so `MIN // -1` is a number the type does not hold. Left
@@ -237,7 +237,7 @@ struct Int64
     unsafe_div(other)
   end
 
-  def %(other : Int64) : Int64
+  def %(other: Int64) -> Int64
     raise "modulo by zero" if other == 0
     # `MIN % -1` is zero and fits; it is only the division underneath it
     # that traps, so the answer is written rather than the fault.
@@ -245,19 +245,19 @@ struct Int64
     unsafe_mod(other)
   end
 
-  def - : Int64
+  def - -> Int64
     0_i64 - self
   end
 
-  def <<(count : Int32) : Int64
+  def <<(count: Int32) -> Int64
     count < 0 ? self >> (0 - count) : (count >= 64 ? 0_i64 : unsafe_shl(count.to_i64))
   end
 
-  def >>(count : Int32) : Int64
+  def >>(count: Int32) -> Int64
     count < 0 ? self << (0 - count) : (count >= 64 ? (self < 0_i64 ? -1_i64 : 0_i64) : unsafe_shr(count.to_i64))
   end
 
-  def abs : Int64
+  def abs -> Int64
     self < 0_i64 ? -self : self
   end
 
@@ -267,7 +267,7 @@ struct Int64
   # definition of both of these with this shape, so what a program got
   # depended on whether the formatter had been loaded; there is one of each
   # now, here, where `Int32#to_s` already delegates.
-  def to_s : String
+  def to_s -> String
     to_s(10)
   end
 
@@ -277,7 +277,7 @@ struct Int64
   # went through an `Array(Int32)` of their own, an allocation and a
   # growth per number printed, and printing two million integers took
   # twice Go's time.
-  def to_s(base : Int32) : String
+  def to_s(base: Int32) -> String
     {% if (!flag?(:gc_none) || flag?(:linux) || flag?(:darwin)) && !flag?(:gc_boehm) &&
             ((flag?(:linux) && (flag?(:x86_64) || flag?(:aarch64))) ||
               flag?(:darwin) || flag?(:win32) || flag?(:wasm32)) %}

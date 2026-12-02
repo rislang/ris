@@ -126,7 +126,7 @@ pub enum Colour
   Green
 end
 
-pub def kind_of(tag : Symbol) : String
+pub def kind_of(tag: Symbol) -> String
   case tag
   when :apple  then "fruit"
   when :carrot then "vegetable"
@@ -134,19 +134,19 @@ pub def kind_of(tag : Symbol) : String
   end
 end
 
-pub def favourite : Symbol
+pub def favourite -> Symbol
   :carrot
 end
 
-pub def colour_name(colour : Colour) : String
+pub def colour_name(colour: Colour) -> String
   colour == Colour::Green ? "green" : "red"
 end
 
-pub def green_by_symbol : String
+pub def green_by_symbol -> String
   colour_name(:green)
 end
 
-pub def tag_text(tag : Symbol) : String
+pub def tag_text(tag: Symbol) -> String
   tag.to_s
 end
 RIS
@@ -214,38 +214,38 @@ cat > "$REACH/shelf/box.ri" <<'RIS'
 module shelf/box
 
 pub struct Counter
-  property n : Int32
+  property n: Int32
 
-  def initialize(@n : Int32)
+  def initialize(@n: Int32)
   end
 
-  def me : self
+  def me -> self
     self
   end
 
-  def bump : Nil
+  def bump -> Nil
     @n += 1
   end
 end
 
 pub class Holder
-  property counter : Counter
+  property counter: Counter
 
-  def initialize(@counter : Counter)
+  def initialize(@counter: Counter)
   end
 end
 
-pub def add1(x : Int32) : Int32
+pub def add1(x: Int32) -> Int32
   x + 1
 end
 
-pub def with_defer(log : Array(String)) : Int32
+pub def with_defer(log: Array(String)) -> Int32
   defer log << "defer"
   log << "body"
   7
 end
 
-pub def twice_in_task(n : Int32) : Int32
+pub def twice_in_task(n: Int32) -> Int32
   out = 0
   group do |g|
     t = g.spawn { n * 2 }
@@ -338,16 +338,16 @@ module kit/lib
 import std/enumerable::{Enumerable}
 
 pub trait Walk
-  abstract def walk(& : Int32 -> Nil) : Nil
+  abstract def walk(& : Int32 -> Nil) -> Nil
 end
 
 pub struct B
-  def initialize(@n : Int32)
+  def initialize(@n: Int32)
   end
 end
 
 impl Walk for B
-  def walk(& : Int32 -> Nil) : Nil
+  def walk(& : Int32 -> Nil) -> Nil
     yield 3
     yield 4
   end
@@ -356,7 +356,7 @@ end
 impl Enumerable for B
   type Elem = Int32
 
-  def each(& : Int32 -> Nil) : Nil
+  def each(& : Int32 -> Nil) -> Nil
     i = 0
     while i < @n
       yield i
@@ -379,14 +379,14 @@ cat > "$TRAVEL/abstract_generic/kit/lib.ri" <<'RIS'
 module kit/lib
 
 pub abstract class GA(T)
-  abstract def get : T
+  abstract def get -> T
 end
 
 pub class GC(T) < GA(T)
-  def initialize(@v : T)
+  def initialize(@v: T)
   end
 
-  def get : T
+  def get -> T
     @v
   end
 end
@@ -403,24 +403,24 @@ cat > "$TRAVEL/empty_body/kit/lib.ri" <<'RIS'
 module kit/lib
 
 pub class G(T)
-  def initialize(@v : T)
+  def initialize(@v: T)
   end
 
-  def noop : Nil
+  def noop -> Nil
   end
 
-  def get : T
+  def get -> T
     @v
   end
 end
 
 pub struct S(T)
-  def one : Int32
+  def one -> Int32
     1
   end
 end
 
-pub def each_none(& : Int32 -> Nil) : Nil
+pub def each_none(& : Int32 -> Nil) -> Nil
 end
 RIS
 cat > "$TRAVEL/empty_body/main.ri" <<'RIS'
@@ -441,7 +441,7 @@ pub class A
   @id = 7
   @items = [] of String
 
-  def describe : String
+  def describe -> String
     "#{@id} #{@items.size}"
   end
 end
@@ -465,11 +465,11 @@ module kit/lib
 pub class Base
   @@table = [3, 4]
 
-  def look : Int32
+  def look -> Int32
     @@table[0]
   end
 
-  def self.count : Int32
+  def self.count -> Int32
     @@table.size
   end
 end
@@ -477,7 +477,7 @@ end
 pub class Sub < Base
 end
 
-pub def answer : String
+pub def answer -> String
   items = [Base.new, Sub.new] of Base
   "#{items.map(&.look)} #{items.map { |item| item.class.count }}"
 end
@@ -499,16 +499,16 @@ pub abstract class P
   macro inherited
     P.add({{@type.name.stringify}})
 
-    def kind : String
+    def kind -> String
       {{@type.name.stringify}}
     end
   end
 
-  def self.add(name : String) : Nil
+  def self.add(name: String) -> Nil
     @@names << name
   end
 
-  def self.names : Array(String)
+  def self.names -> Array(String)
     @@names
   end
 end
@@ -531,7 +531,7 @@ cat > "$TRAVEL/macro_def/kit/lib.ri" <<'RIS'
 module kit/lib
 
 pub class Model
-  def type_name : String
+  def type_name -> String
     {{ @type.name.stringify }}
   end
 end
@@ -561,11 +561,11 @@ end
 @[Priced(3)]
 @[Zone]
 pub class Basket
-  def price : Int32
+  def price -> Int32
     {{ (found = @type.annotation(Priced)) ? found[0] : 0 }}
   end
 
-  def zoned? : Bool
+  def zoned? -> Bool
     {{ @type.annotation(Zone) ? true : false }}
   end
 end
@@ -594,11 +594,11 @@ cat > "$TRAVEL/supertrait/kit/lib.ri" <<'RIS'
 module kit/lib
 
 pub trait Cmp(T)
-  abstract def cmp(other : T) : Int32
+  abstract def cmp(other: T) -> Int32
 end
 
 pub trait Ord(T) : Cmp(T)
-  def gt(other : T) : Bool
+  def gt(other: T) -> Bool
     cmp(other) > 0
   end
 end
@@ -609,14 +609,14 @@ module main
 import kit/lib::{Cmp, Ord}
 
 struct N
-  getter n : Int32
+  getter n: Int32
 
-  def initialize(@n : Int32)
+  def initialize(@n: Int32)
   end
 end
 
 impl Cmp(N) for N
-  def cmp(other : N) : Int32
+  def cmp(other: N) -> Int32
     @n - other.n
   end
 end
@@ -635,7 +635,7 @@ travel supertrait true
 cat > "$TRAVEL/unreached/kit/lib.ri" <<'RIS'
 module kit/lib
 
-pub def fb_public(x : Int32) : Int32
+pub def fb_public(x: Int32) -> Int32
   x * 7
 end
 RIS
@@ -673,49 +673,49 @@ cat > "$TRAVEL/forall/kit/lib.ri" <<'RIS'
 module kit/lib
 
 pub trait Show
-  abstract def show : String
+  abstract def show -> String
 end
 
 impl Show for Int32
-  def show : String
+  def show -> String
     "i#{self}"
   end
 end
 
 pub trait Bag
   type Elem
-  abstract def items : Array(Elem)
+  abstract def items -> Array(Elem)
 
-  def shown : String where Elem : Show
+  def shown -> String where Elem : Show
     items.map { |x| x.show }.join(",")
   end
 end
 
 pub struct Box(T)
-  getter value : T
+  getter value: T
 
-  def initialize(@value : T)
+  def initialize(@value: T)
   end
 end
 
 pub struct Two(T)
-  def initialize(@a : T, @b : T)
+  def initialize(@a: T, @b: T)
   end
 end
 
 impl Bag for Two(T) forall T
   type Elem = T
 
-  def items : Array(T)
+  def items -> Array(T)
     [@a, @b]
   end
 end
 
-pub def wrap(x : T) : Box(T) forall T
+pub def wrap(x: T) -> Box(T) forall T
   Box.new(x)
 end
 
-pub def render(x : T) : String forall T : Show
+pub def render(x: T) -> String forall T : Show
   x.show
 end
 
@@ -723,11 +723,11 @@ pub struct Conv
   def initialize
   end
 
-  def pair(x : T) : Array(T) forall T
+  def pair(x: T) -> Array(T) forall T
     [x, x]
   end
 
-  def self.one(x : T) : Array(T) forall T
+  def self.one(x: T) -> Array(T) forall T
     [x]
   end
 end
@@ -806,7 +806,7 @@ PKG="$WORK/untyped"
 mkdir -p "$PKG/pkg" "$PKG/lib"
 printf 'module art2\n\nrequire example.com/pkg v0.1.0\n\nreplace example.com/pkg => ./pkg\n' > "$PKG/ris.mod"
 printf 'module example.com/pkg\n' > "$PKG/pkg/ris.mod"
-printf 'module pkg\n\npub def label : String\n  "item"\nend\n' > "$PKG/pkg/pkg.ri"
+printf 'module pkg\n\npub def label -> String\n  "item"\nend\n' > "$PKG/pkg/pkg.ri"
 cat > "$PKG/lib/thing.ri" <<'RIS'
 module lib/thing
 
@@ -814,7 +814,7 @@ import std/json::{JSON, serializable}
 import example.com/pkg
 
 pub struct Item
-  getter name : String
+  getter name: String
 
   derive serializable
 
@@ -829,7 +829,7 @@ module lib/render
 import std/json::{JSON}
 import lib/thing::{Item}
 
-pub def render : String
+pub def render -> String
   JSON.to_json([Item.new])
 end
 RIS
@@ -865,10 +865,10 @@ cat > "$BOUND/kit/lib.ri" <<'RIS'
 module kit/lib
 
 pub trait Shape
-  abstract def area : Int32
+  abstract def area -> Int32
 end
 
-pub def area_of(x : Shape) : Int32
+pub def area_of(x: Shape) -> Int32
   x.area + 1
 end
 RIS
@@ -879,7 +879,7 @@ import kit/lib::{Shape}
 import example.com/pkg
 
 pub struct Tri
-  getter name : String
+  getter name: String
 
   def initialize
     @name = Pkg.label
@@ -887,7 +887,7 @@ pub struct Tri
 end
 
 impl Shape for Tri
-  def area : Int32
+  def area -> Int32
     @name.size
   end
 end

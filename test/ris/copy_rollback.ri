@@ -5,13 +5,13 @@
 # own string pool and never calls String#__iyi_copy_into.
 @[OnTape]
 struct FailLeaf
-  getter text : String
+  getter text: String
 
-  def initialize(@text : String)
+  def initialize(@text: String)
   end
 
   @[PointerUnsafe("inject a panic after a real copy job")]
-  def __iyi_copy_into(target : Pointer(self), work : RisCopyWork) : Nil
+  def __iyi_copy_into(target: Pointer(self), work: RisCopyWork) -> Nil
     target.value = self.class.new(String.new(@text))
     if @text == "fail-owner"
       RisRegion.tape_bytes(RisRegion::CAPACITY + 1_u64)
@@ -26,15 +26,15 @@ struct FailLeaf
 end
 
 struct CopyUsageProbe
-  getter region : UInt64
-  getter cursor : UInt64
-  getter side : UInt64
+  getter region: UInt64
+  getter cursor: UInt64
+  getter side: UInt64
 
   def initialize(@region = 0_u64, @cursor = 0_u64, @side = 0_u64)
   end
 
   @[PointerUnsafe("probe destination usage inside the copy transaction")]
-  def __iyi_copy_into(target : Pointer(self), work : RisCopyWork) : Nil
+  def __iyi_copy_into(target: Pointer(self), work: RisCopyWork) -> Nil
     region = RisRegion.tape
     target.value = self.class.new(region,
       IyiHeap.read64(region &+ RisRegion::OFF_CURSOR),
@@ -42,7 +42,7 @@ struct CopyUsageProbe
   end
 end
 
-def owner_usage : CopyUsageProbe
+def owner_usage -> CopyUsageProbe
   CopyUsageProbe.new.copy_to(Program.tape)
 end
 
@@ -72,6 +72,6 @@ end
 raise "subsequent copy failed" unless "after".copy_to(Program.tape) == "after"
 puts "PASS: failed copy restores owner usage"
 
-def check_caller_tape(saved : UInt64) : Nil
+def check_caller_tape(saved: UInt64) -> Nil
   raise "copy lost caller tape" unless RisRegion.tape == saved
 end

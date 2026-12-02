@@ -5,11 +5,11 @@
 
 module bench/std_ini_exercise
 
-def assert_true(cond : Bool, msg : String) : Nil
+def assert_true(cond: Bool, msg: String) -> Nil
   raise "ASSERTION FAILED: #{msg}" unless cond
 end
 
-def assert_str(expected : String, actual : String, msg : String) : Nil
+def assert_str(expected: String, actual: String, msg: String) -> Nil
   raise "ASSERTION FAILED: #{msg}\n  expected #{expected.inspect}\n  got      #{actual.inspect}" unless expected == actual
 end
 
@@ -34,7 +34,7 @@ puts "  a byte order mark"
 
 # A document of one key, written: the shape every refusal below is built
 # from.
-def one(section : String, key : String, value : String) : String
+def one(section: String, key: String, value: String) -> String
   made = RisIni.new
   made[section, key] = value
   INI.build(made)
@@ -43,7 +43,7 @@ end
 # What `parse` would read back as something else is refused, not written:
 # a value holding a line break wrote a section and a key of its own, and a
 # padded value came back unpadded. What can be written round-trips.
-def build_refusal(section : String, key : String, value : String) : String
+def build_refusal(section: String, key: String, value: String) -> String
   group do |g|
     attempt = g.spawn { one(section, key, value) }
     outcome = attempt.value

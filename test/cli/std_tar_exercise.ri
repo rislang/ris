@@ -27,18 +27,18 @@ import std/dir::{Dir}
 import std/file_utils::{FileUtils}
 import std/random::{Random}
 
-def assert_true(cond : Bool, msg : String) : Nil
+def assert_true(cond: Bool, msg: String) -> Nil
   raise "ASSERTION FAILED: #{msg}" unless cond
 end
 
-def assert_str(expected : String, actual : String, msg : String) : Nil
+def assert_str(expected: String, actual: String, msg: String) -> Nil
   raise "ASSERTION FAILED: #{msg}\n  expected #{expected.inspect}\n  got      #{actual.inspect}" unless expected == actual
 end
 
 # A link's target as `File.readlink` answers it: Windows keeps a `/` in
 # the target as `\`, because `File.symlink` writes it so (a `/` there
 # points at nothing), and readlink reads back what was kept.
-def as_stored(target : String) : String
+def as_stored(target: String) -> String
   {% if flag?(:win32) %}
     target.split('/').join("\\")
   {% else %}
@@ -51,12 +51,12 @@ end
 class ZeroSource < IyiIO
   ZEROS = "\u0000" * 65536
 
-  def initialize(@head : String, @left : Int64)
+  def initialize(@head: String, @left: Int64)
     super(-1_i64, 16, false)
     @at = 0
   end
 
-  def read_bytes(count : Int32) : String
+  def read_bytes(count: Int32) -> String
     if @at < @head.bytesize
       n = count < @head.bytesize - @at ? count : @head.bytesize - @at
       got = @head[@at, n]
@@ -69,7 +69,7 @@ class ZeroSource < IyiIO
   end
 
   # The reader asks for bytes appended to its own text.
-  def read_str(count : Int32, into : String::Builder) : Int32
+  def read_str(count: Int32, into: String::Builder) -> Int32
     got = read_bytes(count)
     into << got
     got.bytesize
@@ -78,8 +78,8 @@ end
 
 # A writer that counts what it is given and keeps the first bytes.
 class CountingSink < IyiIO
-  getter total : Int64
-  getter head : String::Builder
+  getter total: Int64
+  getter head: String::Builder
 
   def initialize
     super(-1_i64, 16, false)
@@ -87,7 +87,7 @@ class CountingSink < IyiIO
     @head = String::Builder.new
   end
 
-  def write(bytes : Pointer(UInt8), count : Int32) : Nil
+  def write(bytes: Pointer(UInt8), count: Int32) -> Nil
     i = 0
     while i < count && @head.bytesize < 4096
       @head.write_byte(bytes[i])
@@ -96,29 +96,29 @@ class CountingSink < IyiIO
     @total = @total + count.to_i64
   end
 
-  def flush : Nil
+  def flush -> Nil
   end
 end
 
 # An entry's fields, copied out of its reader: an entry views the
 # reader's buffers, which the next entry reuses.
 pub class Seen
-  getter name : String
-  getter linkname : String
-  getter size : Int64
-  getter mode : Int32
-  getter uid : Int64
-  getter gid : Int64
-  getter uname : String
-  getter gname : String
-  getter mtime : Time
-  getter typeflag : UInt8
-  getter format : TarFormat
-  getter type : TarType
-  getter pax : Hash(String, String)
-  getter type_name : String
+  getter name: String
+  getter linkname: String
+  getter size: Int64
+  getter mode: Int32
+  getter uid: Int64
+  getter gid: Int64
+  getter uname: String
+  getter gname: String
+  getter mtime: Time
+  getter typeflag: UInt8
+  getter format: TarFormat
+  getter type: TarType
+  getter pax: Hash(String, String)
+  getter type_name: String
 
-  def initialize(e : TarEntry) : Nil
+  def initialize(e: TarEntry) -> Nil
     @name = e.name
     @linkname = e.linkname
     @size = e.size
@@ -135,25 +135,25 @@ pub class Seen
     @type_name = e.type_name
   end
 
-  def file? : Bool
+  def file? -> Bool
     @type == TarType::Regular || @type == TarType::Contiguous
   end
 
-  def directory? : Bool
+  def directory? -> Bool
     @type == TarType::Directory
   end
 
-  def symlink? : Bool
+  def symlink? -> Bool
     @type == TarType::Symlink
   end
 
-  def hardlink? : Bool
+  def hardlink? -> Bool
     @type == TarType::Hardlink
   end
 end
 
 # What an archive holds: each entry with its data.
-def listed(data : String, label : String) : Array({Seen, String})
+def listed(data: String, label: String) -> Array({Seen, String})
   out = [] of {Seen, String}
   source = Memory.new(data)
   r = TarReader.new(source)
@@ -169,7 +169,7 @@ def listed(data : String, label : String) : Array({Seen, String})
 end
 
 # The first error reading every entry and all its data answers.
-def first_error(data : String) : TarError?
+def first_error(data: String) -> TarError?
   memory_1 = Memory.new(data)
   r = TarReader.new(memory_1)
   while true
@@ -182,26 +182,26 @@ def first_error(data : String) : TarError?
   nil
 end
 
-def refused(data : String, phrase : String, label : String) : Nil
+def refused(data: String, phrase: String, label: String) -> Nil
   fault = first_error(data)
   raise "ASSERTION FAILED: #{label}: read instead of refusing" unless fault
   assert_true fault.message.includes?(phrase), "#{label}: refused with #{fault.message.inspect}, which does not say #{phrase.inspect}"
   puts "  #{label}: #{fault.message}"
 end
 
-def octal(v : Int64, width : Int32) : String
+def octal(v: Int64, width: Int32) -> String
   v.to_s(8).rjust(width - 1, '0') + "\u0000"
 end
 
-def field(s : String, width : Int32) : String
+def field(s: String, width: Int32) -> String
   s + "\u0000" * (width - s.bytesize)
 end
 
 # A header built here, by the format's table and not by the module, with
 # its checksum: for archives the writer would not write. A directory is
 # 0o755 unless said otherwise, so a scratch directory stays removable.
-def raw(name : String, flag : Char, size : Int64, linkname : String = "", mode : Int64 = -1_i64, mtime : Int64 = 1700000000_i64,
-        magic : String = "ustar\u000000", uname : String = "", prefix : String = "", uid : Int64 = 0_i64) : String
+def raw(name: String, flag: Char, size: Int64, linkname: String = "", mode: Int64 = -1_i64, mtime: Int64 = 1700000000_i64,
+        magic: String = "ustar\u000000", uname: String = "", prefix: String = "", uid: Int64 = 0_i64) -> String
   b = ""
   m = mode >= 0_i64 ? mode : (flag == '5' ? 0o755_i64 : 0o644_i64)
   b << field(name, 100) << octal(m, 8) << octal(uid, 8) << octal(0_i64, 8) << octal(size, 12) << octal(mtime, 12)
@@ -211,7 +211,7 @@ def raw(name : String, flag : Char, size : Int64, linkname : String = "", mode :
 end
 
 # The header at *at* with its checksum made again.
-def resum(s : String, at : Int32) : String
+def resum(s: String, at: Int32) -> String
   sum = 0_i64
   i = 0
   while i < 512
@@ -222,14 +222,14 @@ def resum(s : String, at : Int32) : String
 end
 
 # *s* with the bytes at *at* replaced by *by*.
-def patched(s : String, at : Int32, by : String) : String
+def patched(s: String, at: Int32, by: String) -> String
   String.from_bytes(s.bytesize) do |dst|
     (s.bytesize).times { |k_| dst[k_] = s.byte_at(k_) }
     (by.bytesize).times { |k_| dst[at + k_] = by.byte_at(k_) }
   end
 end
 
-def bytes(values : Array(Int32)) : String
+def bytes(values: Array(Int32)) -> String
   String.from_bytes(values.size) do |dst|
     i = 0
     while i < values.size
@@ -239,12 +239,12 @@ def bytes(values : Array(Int32)) : String
   end
 end
 
-def padded(data : String) : String
+def padded(data: String) -> String
   rest = (512 - data.bytesize % 512) % 512
   data + "\u0000" * rest
 end
 
-def prec(key : String, value : String) : String
+def prec(key: String, value: String) -> String
   body = " #{key}=#{value}\n"
   n = body.bytesize + 1
   while (n.to_s + body).bytesize != n
@@ -254,13 +254,13 @@ def prec(key : String, value : String) : String
 end
 
 # A pax header (`x`, or `g` global) with *records*, and its data.
-def pax(records : String, flag : Char = 'x') : String
+def pax(records: String, flag: Char = 'x') -> String
   raw("././@PaxHeader", flag, records.bytesize.to_i64) + padded(records)
 end
 
 END_BLOCKS = "\u0000" * 1024
 
-def count_of(s : String, what : String) : Int32
+def count_of(s: String, what: String) -> Int32
   n = 0
   at = 0
   while hit = s.byte_index(what, at)
@@ -270,7 +270,7 @@ def count_of(s : String, what : String) : Int32
   n
 end
 
-def bytes_of(n : Int32, seed : Int32) : String
+def bytes_of(n: Int32, seed: Int32) -> String
   rng = Random.new(seed.to_u64)
   String.from_bytes(n) do |dst|
     i = 0
@@ -281,7 +281,7 @@ def bytes_of(n : Int32, seed : Int32) : String
   end
 end
 
-def text_of(n : Int32) : String
+def text_of(n: Int32) -> String
   line = "the quick brown fox jumps over the lazy dog, line "
   out = String::Builder.new(n + 64)
   k = 0
@@ -294,7 +294,7 @@ end
 
 # A time as Python's pax reads it: whole seconds, or with the fraction's
 # digits, trailing zeros dropped.
-def stamp(t : Time) : String
+def stamp(t: Time) -> String
   secs = t.to_unix
   ns = t.nanosecond
   return secs.to_s if ns == 0
@@ -311,7 +311,7 @@ def stamp(t : Time) : String
   whole + "." + frac
 end
 
-def kind_of(e : Seen) : String
+def kind_of(e: Seen) -> String
   return "file" if e.file?
   case e.type
   when TarType::Directory   then "dir"
@@ -324,7 +324,7 @@ def kind_of(e : Seen) : String
   end
 end
 
-def without_slash(name : String) : String
+def without_slash(name: String) -> String
   n = name
   while n.ends_with?("/")
     n = n[0, n.bytesize - 1]
@@ -332,13 +332,13 @@ def without_slash(name : String) : String
   n
 end
 
-def line(name : String, kind : String, size : Int64, mode : Int32, mtime : String, uid : Int64, gid : Int64, uname : String,
-         gname : String, linkname : String, crc : String) : String
+def line(name: String, kind: String, size: Int64, mode: Int32, mtime: String, uid: Int64, gid: Int64, uname: String,
+         gname: String, linkname: String, crc: String) -> String
   "entry\t#{name}\t#{kind}\t#{size}\t#{mode.to_s(8)}\t#{mtime}\t#{uid}\t#{gid}\t#{uname}\t#{gname}\t#{linkname}\t#{crc}\n"
 end
 
 # An archive's entries as the `.expect` lines Python writes for its own.
-def expect_lines(data : String, label : String) : String
+def expect_lines(data: String, label: String) -> String
   out = ""
   listed(data, label).each do |pair|
     e = pair[0]
@@ -352,22 +352,22 @@ end
 
 # One entry to write, and the line it must be read back as.
 class Spec
-  getter kind : String
-  getter name : String
-  getter body : String
-  getter mode : Int32
-  getter mtime : Int64
-  getter uid : Int64
-  getter gid : Int64
-  getter uname : String
-  getter gname : String
-  getter needs_pax : Bool
+  getter kind: String
+  getter name: String
+  getter body: String
+  getter mode: Int32
+  getter mtime: Int64
+  getter uid: Int64
+  getter gid: Int64
+  getter uname: String
+  getter gname: String
+  getter needs_pax: Bool
 
-  def initialize(@kind : String, @name : String, @body : String, @mode : Int32, @mtime : Int64, @uid : Int64, @gid : Int64,
-                 @uname : String, @gname : String, @needs_pax : Bool)
+  def initialize(@kind: String, @name: String, @body: String, @mode: Int32, @mtime: Int64, @uid: Int64, @gid: Int64,
+                 @uname: String, @gname: String, @needs_pax: Bool)
   end
 
-  def write(w : TarWriter) : Nil
+  def write(w: TarWriter) -> Nil
     t = Time.unix(@mtime)
     case @kind
     when "file"     then w.add(@name, @body, mode: @mode, mtime: t, uid: @uid, gid: @gid, uname: @uname, gname: @gname)
@@ -377,7 +377,7 @@ class Spec
     end
   end
 
-  def expect : String
+  def expect -> String
     file = @kind == "file"
     line(@name, @kind, file ? @body.bytesize.to_i64 : 0_i64, @mode, @mtime.to_s, @uid, @gid, @uname, @gname, file ? "" : @body,
       file ? CRC32.checksum(@body).to_s : "-")
@@ -767,7 +767,7 @@ raise "ASSERTION FAILED: extract again: #{done.message}" if done.is_a?(TarError)
 assert_str "outside", File.read(work + "/outside.txt"), "extract again: a link where a file goes is replaced, not written through"
 assert_true !File.symlink?(good + "/empty"), "extract again: the file is a file"
 
-def slip(work : String, archive : String, phrase : String, label : String) : Nil
+def slip(work: String, archive: String, phrase: String, label: String) -> Nil
   dir = work + "/slip"
   FileUtils.rm_rf(dir)
   FileUtils.rm_rf(work + "/evil.txt")
@@ -831,7 +831,7 @@ assert_str "in", File.read(ro + "/locked/in.txt"), "a read-only directory still 
 File.chmod(ro + "/locked", 0o755)
 
 # How many entries the tar file at *path* holds.
-def entries_in_file(path : String) : Int32
+def entries_in_file(path: String) -> Int32
   io = File.open(path)
   count = 0
   reader = TarReader.new(io)
@@ -843,7 +843,7 @@ def entries_in_file(path : String) : Int32
 end
 
 # Extracts the tar in *data* into *dir*, or why it could not.
-def extract_bytes(data : String, dir : String) : TarError?
+def extract_bytes(data: String, dir: String) -> TarError?
   memory = Memory.new(data)
   reader = TarReader.new(memory)
   done = reader.extract(dir)

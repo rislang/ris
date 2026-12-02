@@ -495,8 +495,8 @@ describe "Compiler" do
             struct Pong
             end
             struct Mark
-              getter letter : Char
-              def initialize(@letter : Char)
+              getter letter: Char
+              def initialize(@letter: Char)
               end
             end
             group do |g|
@@ -545,14 +545,14 @@ describe "Compiler" do
             end
 
             impl Error for Boom
-              def message : String
+              def message -> String
                 "boom"
               end
             end
 
             struct Saw
-              getter cancelled : Bool
-              def initialize(@cancelled : Bool)
+              getter cancelled: Bool
+              def initialize(@cancelled: Bool)
               end
             end
 
@@ -573,8 +573,8 @@ describe "Compiler" do
             end
 
             struct Ready
-              getter number : Int32
-              def initialize(@number : Int32)
+              getter number: Int32
+              def initialize(@number: Int32)
               end
             end
             struct Other

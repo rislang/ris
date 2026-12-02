@@ -2,7 +2,7 @@ class ReturnOwner
   getter bytes = String::Builder.new
 end
 
-def escaped : String
+def escaped -> String
   owner = ReturnOwner.new
   owner.bytes << "local"
   owner.bytes.finish

@@ -1,6 +1,6 @@
 module test/ris/refused/nested_run_helper_view
 
-def append(row : Array(Int32))
+def append(row: Array(Int32))
   row << 4
 end
 

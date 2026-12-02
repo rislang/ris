@@ -564,8 +564,8 @@ else
     'ids << group.id if group.members.includes?(name) && !ids.includes?(group.id)' 'ids << group.id if group.members.includes?(name)'
   # The primary group left out of group_ids.
   prove_broken "the primary group left out" "group_ids starts with the primary group" plain \
-    'def group_ids(groups : Array(Group)) : Array(String)
-    ids = [group_id]' 'def group_ids(groups : Array(Group)) : Array(String)
+    'def group_ids(groups: Array(Group)) -> Array(String)
+    ids = [group_id]' 'def group_ids(groups: Array(Group)) -> Array(String)
     ids = [] of String'
   # find_by_id comparing the text it was handed, as Go does.
   prove_broken "an id compared as text" "an id is compared as a number" plain \

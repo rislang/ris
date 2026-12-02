@@ -356,7 +356,7 @@ prove_fails "an IPv6 socket made as IPv4" badfamily "cannot bind socket to \[::1
 # 9. A unix listener whose close leaves its file: the path cannot be bound
 #    again.
 prove_fails "a unix listener's file left behind" unixleft "cannot bind socket to .*the address is in use" \
-  '/^  def close : Nil$/ { inside = 1 }
+  '/^  def close -> Nil$/ { inside = 1 }
    inside && /^      if path\.is_a\?\(String\)$/ {
      sub(/if path/, "if false \\&\\& path"); inside = 0
    }

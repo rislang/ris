@@ -17,6 +17,6 @@ import boot/config
 
 puts "3. boot/registry, below it"
 
-pub def greeting : String
+pub def greeting -> String
   "Hello, #{Boot::Config.name}."
 end

@@ -3,13 +3,13 @@ module test/ris/refused/yield_struct_store
 
 @[OnTape]
 struct Row
-  getter text : String
+  getter text: String
 
-  def initialize(@text : String)
+  def initialize(@text: String)
   end
 end
 
-def each_row(& : Row -> Nil) : Nil
+def each_row(& : Row -> Nil) -> Nil
   3.times { |i| yield Row.new("x#{i}"); nil }
   nil
 end

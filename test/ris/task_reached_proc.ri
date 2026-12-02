@@ -8,16 +8,16 @@ import std/socket::{IyiSocket}
 class Tally
   @@base = 10
 
-  def self.base : Int32
+  def self.base -> Int32
     @@base
   end
 
-  def self.adder : Proc(Int32, Int32)
+  def self.adder -> Proc(Int32, Int32)
     ->(n : Int32) { n + @@base }
   end
 end
 
-def port_of(socket : IyiSocket) : Int32
+def port_of(socket: IyiSocket) -> Int32
   socket.local_port
 end
 

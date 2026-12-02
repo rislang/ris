@@ -7,16 +7,16 @@ import std/yaml::{YAML, yaml_serializable}
 
 @[OnTape]
 struct Tagged
-  getter tags : Array(String)
-  getter weights : Hash(String, Float64)
+  getter tags: Array(String)
+  getter weights: Hash(String, Float64)
 
-  def initialize(@tags : Array(String), @weights : Hash(String, Float64))
+  def initialize(@tags: Array(String), @weights: Hash(String, Float64))
   end
 
   derive toml_serializable, yaml_serializable
 end
 
-def churn : Int32
+def churn -> Int32
   a = Array(Int32).new(256) { |i| i * 7 }
   a.sum
 end

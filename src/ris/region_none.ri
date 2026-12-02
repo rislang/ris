@@ -16,7 +16,7 @@
     result
   end
 
-  def __iyi_release_pages(address : UInt64, length : UInt64) : Nil
+  def __iyi_release_pages(address: UInt64, length: UInt64) -> Nil
     start = (address &+ 16383_u64) & 0xFFFFFFFFFFFFC000_u64
     finish = (address &+ length) & 0xFFFFFFFFFFFFC000_u64
     return if finish <= start
@@ -35,7 +35,7 @@
   {% if flag?(:linux) %}
   # Pages back to the kernel, the mapping kept (MADV_DONTNEED): a spare
   # stays warm only up to KEEP_WARM. The range shrinks to whole pages.
-  def __iyi_release_pages(address : UInt64, length : UInt64) : Nil
+  def __iyi_release_pages(address: UInt64, length: UInt64) -> Nil
     start = (address &+ 4095_u64) & 0xFFFFFFFFFFFFF000_u64
     finish = (address &+ length) & 0xFFFFFFFFFFFFF000_u64
     return if finish <= start
@@ -75,13 +75,13 @@
   {% end %}
   class IyiHeap
     TYPE_SHIFT = 32_u64
-    def self.read64(address : UInt64) : UInt64
+    def self.read64(address: UInt64) -> UInt64
       Pointer(UInt64).new(address).value
     end
-    def self.write64(address : UInt64, value : UInt64) : Nil
+    def self.write64(address: UInt64, value: UInt64) -> Nil
       Pointer(UInt64).new(address).value = value
     end
-    def self.clear_block(start : UInt64, count : UInt64) : Nil
+    def self.clear_block(start: UInt64, count: UInt64) -> Nil
       words = Pointer(UInt64).new(start)
       filled = 0_u64
       while filled &+ 8_u64 <= count
@@ -97,10 +97,10 @@
       end
     end
 
-    def self.lock : Nil
+    def self.lock -> Nil
       IyiRuntimeLock.lock
     end
-    def self.unlock : Nil
+    def self.unlock -> Nil
       IyiRuntimeLock.unlock
     end
   end

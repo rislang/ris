@@ -41,18 +41,18 @@ import std/file::{File}
 
 # A PEM text's certificates, kept in *store*; a text that does not read
 # panics with the reason.
-def pem_certs(store : RisCertificateStore, text : String) : Array(Certificate)
+def pem_certs(store: RisCertificateStore, text: String) -> Array(Certificate)
   if problem = store.read_pem(text)
     raise problem.message
   end
   store.kept_certificates
 end
 
-def check(cond : Bool, label : String) : Nil
+def check(cond: Bool, label: String) -> Nil
   raise "ASSERTION FAILED: #{label}" unless cond
 end
 
-def b(hex : String) : Array(UInt8)
+def b(hex: String) -> Array(UInt8)
   p = hex
   Array(UInt8).new(hex.bytesize // 2) do |i|
     hi = p.byte_at(i * 2).to_i32
@@ -63,38 +63,38 @@ def b(hex : String) : Array(UInt8)
   end
 end
 
-def hex_of(bytes : Array(UInt8) | Array::View(UInt8)) : String
+def hex_of(bytes: Array(UInt8) | Array::View(UInt8)) -> String
   bytes.map { |x| (x < 16_u8 ? "0" : "") + x.to_s(16) }.join("")
 end
 
 # A certificate copied into *store*. The certificates below are top-level
 # locals in one store: constants of certificates are program data made
 # through Zone#initialize, which the checker refuses (SPEC 1.8).
-def cert(store : RisCertificateStore, hex : String) : Certificate
+def cert(store: RisCertificateStore, hex: String) -> Certificate
   Certificate.new(Certificate.parse(b(hex)).or_panic, store)
 end
 
-def bytes_of(path : String) : Array(UInt8)
+def bytes_of(path: String) -> Array(UInt8)
   held = File.read(path)
   Array(UInt8).new(held.bytesize) { |i| held.byte_at(i) }
 end
 
-def text_of(bytes : Array(UInt8) | Array::View(UInt8)) : String
+def text_of(bytes: Array(UInt8) | Array::View(UInt8)) -> String
   String.from_bytes(bytes.size) { |p| (bytes.size).times { |k_| p[k_] = bytes[k_] } }
 end
 
-def pem_cert(store : RisCertificateStore, path : String) : Certificate
+def pem_cert(store: RisCertificateStore, path: String) -> Certificate
   pem_certs(store, File.read(path))[0]
 end
 
-def fixed_now : Time
+def fixed_now -> Time
   Time.utc(2026, 11, 1)
 end
 
 # What a response says of *leaf*, *issuer* its issuer, at *now*: "good,
 # from the issuer", "revoked at <time>, <reason>", "unknown, from a
 # delegated responder", or "refused: <why>".
-def outcome(der : Array(UInt8), leaf : Certificate, issuer : Certificate, now : Time = fixed_now) : String
+def outcome(der: Array(UInt8), leaf: Certificate, issuer: Certificate, now: Time = fixed_now) -> String
   store = RisOcspStore.new
   response = OcspResponse.parse(der, store)
   return "refused: #{response.message}" if response.is_a?(OcspError)
@@ -112,7 +112,7 @@ end
 # OpenSSL's: the response not read (malformed), the signer (signer), no
 # SingleResponse for the leaf (certid), or its time (time); else the
 # status.
-def category(der : Array(UInt8), leaf : Certificate, issuer : Certificate, now : Time) : String
+def category(der: Array(UInt8), leaf: Certificate, issuer: Certificate, now: Time) -> String
   store = RisOcspStore.new
   response = OcspResponse.parse(der, store)
   return "malformed" if response.is_a?(OcspError)
@@ -214,7 +214,7 @@ ed_leaf_cert = cert(cert_store, CERT_ED_LEAF)
 # GOOD_DELEGATED with the last byte of its responder's certificate - in
 # that certificate's signature - flipped: the response's own signature
 # still holds, the responder's does not.
-def forged_responder : String
+def forged_responder -> String
   whole = b(RESP_GOOD_DELEGATED)
   inner = b(CERT_RESPONDER)
   at = 0
@@ -310,7 +310,7 @@ end
 
 # A serial number's magnitude in hex, without leading zeros: as Python's
 # `format(serial, "x")` writes it.
-def serial_hex(bytes : Array(UInt8) | Array::View(UInt8)) : String
+def serial_hex(bytes: Array(UInt8) | Array::View(UInt8)) -> String
   text = hex_of(bytes)
   at = 0
   while at < text.size - 1 && text[at] == 48_u8
@@ -321,7 +321,7 @@ end
 
 # What a response says, one line of fields, written into *line_out*: a line
 # gathered in an Array kept each round's text past its round.
-def dump_line(der : Array(UInt8), line_out : String::Builder) : Nil
+def dump_line(der: Array(UInt8), line_out: String::Builder) -> Nil
   store = RisOcspStore.new
   response = OcspResponse.parse(der, store)
   if response.is_a?(OcspError)

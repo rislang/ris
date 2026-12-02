@@ -138,21 +138,21 @@ import std/static_array::{StaticArray}
 # `GetLastError` code on Windows.
 @[OnTape]
 pub struct TermError
-  getter operation : String
-  getter fd : Int64
-  getter code : Int32
+  getter operation: String
+  getter fd: Int64
+  getter code: Int32
 
-  def initialize(@operation : String, @fd : Int64, @code : Int32, @terminal : Bool)
+  def initialize(@operation: String, @fd: Int64, @code: Int32, @terminal: Bool)
   end
 
   # The stream is not a terminal: ENOTTY (25 on Linux and darwin) from
   # TCGETS or `tcgetattr`; on Windows `GetConsoleMode` refusing it at all,
   # which is the test for a console whatever code it leaves.
-  def not_a_terminal? : Bool
+  def not_a_terminal? -> Bool
     !@terminal
   end
 
-  def reason : String
+  def reason -> String
     return "not a terminal" if not_a_terminal?
     {% if flag?(:win32) %}
       return "the handle is not valid" if @code == 6
@@ -163,7 +163,7 @@ pub struct TermError
     "error #{@code}"
   end
 
-  def stream : String
+  def stream -> String
     return "standard input" if @fd == 0_i64
     return "standard output" if @fd == 1_i64
     return "standard error" if @fd == 2_i64
@@ -172,7 +172,7 @@ pub struct TermError
 end
 
 impl Error for TermError
-  def message : String
+  def message -> String
     "cannot #{operation} on #{stream}: #{reason}"
   end
 end
@@ -254,18 +254,18 @@ pub struct Term
   {% end %}
 
   # Whether *io* is a terminal.
-  def self.tty?(io : IO) : Bool
+  def self.tty?(io: IO) -> Bool
     return false if io.closed?
     tty?(io.handle)
   end
 
   # Whether descriptor *fd* is a terminal — on Windows, a standard
   # stream's number or a handle's value, as `IO#handle` answers it.
-  def self.tty?(fd : Int32) : Bool
+  def self.tty?(fd: Int32) -> Bool
     tty?(fd.to_i64)
   end
 
-  def self.tty?(fd : Int64) : Bool
+  def self.tty?(fd: Int64) -> Bool
     return false if fd < 0_i64
     {% if flag?(:win32) %}
       return __iyi_isatty(fd.to_i32) if fd <= 2_i64
@@ -280,21 +280,21 @@ pub struct Term
   # `{rows, columns}` of the terminal on standard output, standard error
   # or standard input, the first that is one; nil when none is, or when
   # the terminal does not know its size (0 by 0).
-  def self.size : {Int32, Int32}?
+  def self.size -> {Int32, Int32}?
     size(1_i64) || size(2_i64) || size(0_i64)
   end
 
   # `{rows, columns}` of the terminal *io* is, or nil.
-  def self.size(io : IO) : {Int32, Int32}?
+  def self.size(io: IO) -> {Int32, Int32}?
     return nil if io.closed?
     size(io.handle)
   end
 
-  def self.size(fd : Int32) : {Int32, Int32}?
+  def self.size(fd: Int32) -> {Int32, Int32}?
     size(fd.to_i64)
   end
 
-  def self.size(fd : Int64) : {Int32, Int32}?
+  def self.size(fd: Int64) -> {Int32, Int32}?
     return nil if fd < 0_i64
     rows = 0
     columns = 0
@@ -328,7 +328,7 @@ pub struct Term
   # without NL becoming CR NL. The previous mode is restored when the
   # block ends, however it ends. A `TermError`, and the block not run,
   # when *io* is not a terminal or the terminal refuses the change.
-  def self.raw(io : IO = STDIN, &block : -> T) : T | TermError forall T
+  def self.raw(io: IO = STDIN, &block: -> T) -> T | TermError forall T
     with_mode(io, RAW, "enter raw mode") { yield }
   end
 
@@ -336,7 +336,7 @@ pub struct Term
   # lines are still read as lines and Ctrl-C is still a signal. The
   # previous mode is restored when the block ends, however it ends. A
   # `TermError`, and the block not run, when *io* is not a terminal.
-  def self.no_echo(io : IO = STDIN, &block : -> T) : T | TermError forall T
+  def self.no_echo(io: IO = STDIN, &block: -> T) -> T | TermError forall T
     with_mode(io, NO_ECHO, "turn echo off") { yield }
   end
 
@@ -344,7 +344,7 @@ pub struct Term
   # with echo off, then writes the newline the terminal did not echo.
   # Answers the line without its line ending, or nil at the end of the
   # input. Standard input that is not a terminal is read as it is.
-  def self.read_password(prompt : String = "") : String?
+  def self.read_password(prompt: String = "") -> String?
     STDERR.write(prompt) unless prompt.empty?
     return STDIN.read_line(chomp: true) unless tty?(STDIN)
     line = with_mode(STDIN, PASSWORD, "turn echo off") { STDIN.read_line(chomp: true) }
@@ -357,7 +357,7 @@ pub struct Term
   # too. The saved mode is the terminal's own bytes, read back verbatim,
   # so whatever this module does not know about — speeds, other control
   # characters, darwin's upper flag halves — returns as it was.
-  private def self.with_mode(io : IO, change : Int32, operation : String, &block : -> T) : T | TermError forall T
+  private def self.with_mode(io: IO, change: Int32, operation: String, &block: -> T) -> T | TermError forall T
     raise "Term: cannot #{operation} on a closed stream" if io.closed?
     fd = io.handle
     saved_bytes = StaticArray(UInt8, STATE).new
@@ -379,7 +379,7 @@ pub struct Term
   end
 
   {% if flag?(:win32) %}
-    private def self.apply(mode : UInt8*, change : Int32) : Nil
+    private def self.apply(mode: UInt8*, change: Int32) -> Nil
       word = mode.as(Int32*)
       if change == RAW
         word.value = (word.value & ((ENABLE_ECHO_INPUT | ENABLE_PROCESSED_INPUT | ENABLE_LINE_INPUT) ^ -1)) | ENABLE_VIRTUAL_TERMINAL_INPUT
@@ -391,38 +391,38 @@ pub struct Term
     end
 
     # 0, or the reason `GetLastError` gives.
-    private def self.get_mode(fd : Int64, into : UInt8*) : Int32
+    private def self.get_mode(fd: Int64, into: UInt8*) -> Int32
       return 0 if ::LibC.GetConsoleMode(__iyi_std_handle(fd), into.as(Int32*)) != 0
       code = ::LibC.GetLastError
       code == 0 ? 6 : code
     end
 
-    private def self.set_mode(fd : Int64, from : UInt8*) : Int32
+    private def self.set_mode(fd: Int64, from: UInt8*) -> Int32
       return 0 if ::LibC.SetConsoleMode(__iyi_std_handle(fd), from.as(Int32*).value) != 0
       code = ::LibC.GetLastError
       code == 0 ? 6 : code
     end
 
     # A SHORT, sign and all, from two little-endian bytes.
-    private def self.signed16(at : UInt8*) : Int32
+    private def self.signed16(at: UInt8*) -> Int32
       value = at[0].to_i32 | (at[1].to_i32 << 8)
       value >= 0x8000 ? value - 0x10000 : value
     end
   {% else %}
-    private def self.flag(mode : UInt8*, word : Int32) : Int32*
+    private def self.flag(mode: UInt8*, word: Int32) -> Int32*
       (mode + word * FLAG_STRIDE).as(Int32*)
     end
 
-    private def self.clear(mode : UInt8*, word : Int32, bits : Int32) : Nil
+    private def self.clear(mode: UInt8*, word: Int32, bits: Int32) -> Nil
       flag(mode, word).value = flag(mode, word).value & (bits ^ -1)
     end
 
-    private def self.set(mode : UInt8*, word : Int32, bits : Int32) : Nil
+    private def self.set(mode: UInt8*, word: Int32, bits: Int32) -> Nil
       flag(mode, word).value = flag(mode, word).value | bits
     end
 
     # Words: 0 input, 1 output, 2 control, 3 local.
-    private def self.apply(mode : UInt8*, change : Int32) : Nil
+    private def self.apply(mode: UInt8*, change: Int32) -> Nil
       if change == RAW
         clear(mode, 0, IGNBRK | BRKINT | PARMRK | ISTRIP | INLCR | IGNCR | ICRNL | IXON)
         clear(mode, 1, OPOST)
@@ -442,17 +442,17 @@ pub struct Term
 
     {% if flag?(:linux) %}
       # 0, or the errno the kernel answered.
-      private def self.get_mode(fd : Int64, into : UInt8*) : Int32
+      private def self.get_mode(fd: Int64, into: UInt8*) -> Int32
         result = ioctl(fd, TCGETS, into.as(Void*))
         result < 0_i64 ? (0_i64 - result).to_i32 : 0
       end
 
-      private def self.set_mode(fd : Int64, from : UInt8*) : Int32
+      private def self.set_mode(fd: Int64, from: UInt8*) -> Int32
         result = ioctl(fd, TCSETS, from.as(Void*))
         result < 0_i64 ? (0_i64 - result).to_i32 : 0
       end
 
-      private def self.ioctl(fd : Int64, request : Int64, argument : Void*) : Int64
+      private def self.ioctl(fd: Int64, request: Int64, argument: Void*) -> Int64
         result = uninitialized Int64
         {% if flag?(:x86_64) %}
           asm("syscall" : "={rax}"(result)
@@ -469,13 +469,13 @@ pub struct Term
       end
     {% else %}
       # 0, or errno.
-      private def self.get_mode(fd : Int64, into : UInt8*) : Int32
+      private def self.get_mode(fd: Int64, into: UInt8*) -> Int32
         return 9 if fd > 2147483647_i64
         LibC.tcgetattr(fd.to_i32, into.as(Void*)) == 0 ? 0 : LibC.error_location.value
       end
 
       # TCSANOW is 0.
-      private def self.set_mode(fd : Int64, from : UInt8*) : Int32
+      private def self.set_mode(fd: Int64, from: UInt8*) -> Int32
         return 9 if fd > 2147483647_i64
         LibC.tcsetattr(fd.to_i32, 0, from.as(Void*)) == 0 ? 0 : LibC.error_location.value
       end

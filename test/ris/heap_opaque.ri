@@ -2,13 +2,13 @@
 module test/ris/heap_opaque
 
 class First
-  def value : Int32
+  def value -> Int32
     1
   end
 end
 
 class Second
-  def value : Int32
+  def value -> Int32
     2
   end
 end

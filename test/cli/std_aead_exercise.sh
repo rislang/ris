@@ -153,7 +153,7 @@ import std/aead::{AES, AesGcm, ChaCha20, Poly1305, ChaCha20Poly1305, AeadError}
 import std/text
 
 # A field is "x" and then hex, so an empty one is still a field.
-def b(field : String) : String
+def b(field: String) -> String
   size = (field.bytesize - 1) // 2
   out = String::Builder.new
   i = 0
@@ -168,7 +168,7 @@ def b(field : String) : String
   out.finish
 end
 
-def x(bytes : String) : String
+def x(bytes: String) -> String
   digits = "0123456789abcdef"
   out = String::Builder.new
   out.push(120_u8)
@@ -181,11 +181,11 @@ def x(bytes : String) : String
   out.finish
 end
 
-def said(result : String | AeadError) : String
+def said(result: String | AeadError) -> String
   result.is_a?(String) ? x(result) : "REFUSED"
 end
 
-def pieces(field : String) : Array(Int32)
+def pieces(field: String) -> Array(Int32)
   field == "-" ? [] of Int32 : field.split(',').map { |n| n.to_i }
 end
 
@@ -398,7 +398,7 @@ module speed
 import std/aead::{AesGcm, ChaCha20Poly1305}
 import std/time::{Time}
 
-def best(& : -> String) : Int64
+def best(& : -> String) -> Int64
   fastest = 0_i64
   3.times do |k|
     t0 = Time.monotonic_nanoseconds

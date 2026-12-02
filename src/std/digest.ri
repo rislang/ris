@@ -37,13 +37,13 @@ import std/int
 # its compression; this is the cutting and the padding.
 @[OnTape]
 pub abstract class Digest
-  @block : Array::View(UInt8)
-  @block_size : Int32
-  @fill : Int32
-  @length : UInt64
-  @finished : Bool
+  @block: Array::View(UInt8)
+  @block_size: Int32
+  @fill: Int32
+  @length: UInt64
+  @finished: Bool
 
-  def initialize(block_size : Int32)
+  def initialize(block_size: Int32)
     @block_size = block_size
     @block = Array(UInt8).new(block_size, 0_u8).view
     @fill = 0
@@ -54,41 +54,41 @@ pub abstract class Digest
 
   # Bytes in a digest: 16 for MD5, 20 for SHA-1, 28, 32, 48 and 64 for
   # the SHA-2s.
-  abstract def digest_size : Int32
+  abstract def digest_size -> Int32
 
   # The state the algorithm starts from.
-  private abstract def start : Nil
+  private abstract def start -> Nil
 
   # One block of `block_size` bytes into the state.
-  private abstract def compress(block : String | Array::View(UInt8)) : Nil
+  private abstract def compress(block: String | Array::View(UInt8)) -> Nil
 
   # The first `digest_size` bytes of the state, in the algorithm's order.
-  private abstract def write_state(dst : Array::View(UInt8)) : Nil
+  private abstract def write_state(dst: Array::View(UInt8)) -> Nil
 
   # Another digest's state into this one's, which is the same algorithm.
-  private abstract def take_state(other : Digest) : Nil
+  private abstract def take_state(other: Digest) -> Nil
 
   # MD5 writes its length and its words least significant byte first.
-  private def little_endian? : Bool
+  private def little_endian? -> Bool
     false
   end
 
   # Bytes compressed at a time: 64, or 128 for SHA-384 and SHA-512. HMAC
   # pads its key to this.
-  def block_size : Int32
+  def block_size -> Int32
     @block_size
   end
 
-  def self.hexdigest(data : String | Array::View(UInt8)) : String
+  def self.hexdigest(data: String | Array::View(UInt8)) -> String
     new.update(data).hexfinal
   end
 
-  def self.hash_bytes(data : String | Array::View(UInt8)) : Array(UInt8)
+  def self.hash_bytes(data: String | Array::View(UInt8)) -> Array(UInt8)
     new.update(data).final
   end
 
   # The digest of no bytes yet, ready again after a `final`.
-  def reset : Nil
+  def reset -> Nil
     @fill = 0
     @length = 0_u64
     @finished = false
@@ -97,7 +97,7 @@ pub abstract class Digest
 
   # Text on the caller's tape, read where it lies with `[]`, a byte at a
   # time into the block: the tape gives no pointer to compress from.
-  def update(data : String) : self
+  def update(data: String) -> self
     raise "#{self.class}: update after final; reset first" if @finished
     count = data.bytesize
     @length = @length &+ count.to_u64
@@ -114,11 +114,11 @@ pub abstract class Digest
     self
   end
 
-  def update(data : Array::View(UInt8)) : self
+  def update(data: Array::View(UInt8)) -> self
     update(data.bytes)
   end
 
-  def update(data : String | Array::View(UInt8), count : Int32) : self
+  def update(data: String | Array::View(UInt8), count: Int32) -> self
     raise "#{self.class}: update after final; reset first" if @finished
     raise "#{self.class}: a negative count of bytes: #{count}" if count < 0
     @length = @length &+ count.to_u64
@@ -148,7 +148,7 @@ pub abstract class Digest
 
   # The digest, into the first `digest_size` bytes of *dst*: no array is
   # made, which is what a loop that hashes a hash wants.
-  def final(dst : Array::View(UInt8)) : Nil
+  def final(dst: Array::View(UInt8)) -> Nil
     raise "#{self.class}: final called twice; reset first" if @finished
     raise "#{self.class}: #{dst.size} bytes cannot hold a #{digest_size}-byte digest" if dst.size < digest_size
     pad
@@ -156,26 +156,26 @@ pub abstract class Digest
     @finished = true
   end
 
-  def final : Array(UInt8)
+  def final -> Array(UInt8)
     bytes = Array(UInt8).new(digest_size, 0_u8)
     final(bytes)
     bytes
   end
 
   # Append the digest bytes to the caller's output buffer.
-  def final(writer : String::Builder) : Nil
+  def final(writer: String::Builder) -> Nil
     bytes = final
     bytes.each { |byte| writer.push(byte) }
   end
 
-  def hexfinal : String
+  def hexfinal -> String
     DigestUtil.hex(final, digest_size)
   end
 
   # Becomes *other*: the same bytes taken, the same state, the same
   # `final` given or not. Nothing is allocated. *other* must be the same
   # algorithm, and a different one is refused by name.
-  def copy_from(other : Digest) : Nil
+  def copy_from(other: Digest) -> Nil
     unless other.crystal_type_id == crystal_type_id
       raise "#{self.class}: cannot take the state of a #{other.class}"
     end
@@ -186,7 +186,7 @@ pub abstract class Digest
     take_state(other)
   end
 
-  def dup : self
+  def dup -> self
     copy = self.class.new
     copy.copy_from(self)
     copy
@@ -195,7 +195,7 @@ pub abstract class Digest
   # The one bit, the zeros and the length. The length field is the last
   # eight bytes of a 64-byte block and the last sixteen of a 128-byte one,
   # where the top eight hold what a 64-bit count of bits carried out.
-  private def pad : Nil
+  private def pad -> Nil
     field = @block_size == 128 ? 16 : 8
     @block[@fill] = 0x80_u8
     @fill = @fill + 1
@@ -232,8 +232,8 @@ end
 
 @[OnTape]
 pub class MD5 < Digest
-  @h : Array::View(UInt32)
-  @w : Array::View(UInt32)
+  @h: Array::View(UInt32)
+  @w: Array::View(UInt32)
 
   def initialize
     @h = Array(UInt32).new(4, 0_u32).view
@@ -241,26 +241,26 @@ pub class MD5 < Digest
     super(64)
   end
 
-  def digest_size : Int32
+  def digest_size -> Int32
     16
   end
 
-  private def little_endian? : Bool
+  private def little_endian? -> Bool
     true
   end
 
-  private def start : Nil
+  private def start -> Nil
     @h[0] = 0x67452301_u32
     @h[1] = 0xEFCDAB89_u32
     @h[2] = 0x98BADCFE_u32
     @h[3] = 0x10325476_u32
   end
 
-  private def take_state(other : Digest) : Nil
+  private def take_state(other: Digest) -> Nil
     4.times { |i| @h[i] = other.as(MD5).@h[i] }
   end
 
-  private def write_state(dst : Array::View(UInt8)) : Nil
+  private def write_state(dst: Array::View(UInt8)) -> Nil
     i = 0
     while i < 16
       dst[i] = (@h[i >> 2].unsafe_shr((i & 3) * 8) & 255_u32).to_u8
@@ -268,7 +268,7 @@ pub class MD5 < Digest
     end
   end
 
-  private def compress(block : String | Array::View(UInt8)) : Nil
+  private def compress(block: String | Array::View(UInt8)) -> Nil
     w = @w
     i = 0
     while i < 16
@@ -355,27 +355,27 @@ pub class MD5 < Digest
     @h[3] = @h[3] &+ d
   end
 
-  private def ff(a : UInt32, b : UInt32, c : UInt32, d : UInt32, x : UInt32, s : Int32, ac : UInt32) : UInt32
+  private def ff(a: UInt32, b: UInt32, c: UInt32, d: UInt32, x: UInt32, s: Int32, ac: UInt32) -> UInt32
     DigestUtil.rotl(a &+ ((b & c) | ((~b) & d)) &+ x &+ ac, s) &+ b
   end
 
-  private def gg(a : UInt32, b : UInt32, c : UInt32, d : UInt32, x : UInt32, s : Int32, ac : UInt32) : UInt32
+  private def gg(a: UInt32, b: UInt32, c: UInt32, d: UInt32, x: UInt32, s: Int32, ac: UInt32) -> UInt32
     DigestUtil.rotl(a &+ ((b & d) | (c & (~d))) &+ x &+ ac, s) &+ b
   end
 
-  private def hh(a : UInt32, b : UInt32, c : UInt32, d : UInt32, x : UInt32, s : Int32, ac : UInt32) : UInt32
+  private def hh(a: UInt32, b: UInt32, c: UInt32, d: UInt32, x: UInt32, s: Int32, ac: UInt32) -> UInt32
     DigestUtil.rotl(a &+ (b ^ c ^ d) &+ x &+ ac, s) &+ b
   end
 
-  private def ii(a : UInt32, b : UInt32, c : UInt32, d : UInt32, x : UInt32, s : Int32, ac : UInt32) : UInt32
+  private def ii(a: UInt32, b: UInt32, c: UInt32, d: UInt32, x: UInt32, s: Int32, ac: UInt32) -> UInt32
     DigestUtil.rotl(a &+ (c ^ (b | (~d))) &+ x &+ ac, s) &+ b
   end
 end
 
 @[OnTape]
 pub class SHA1 < Digest
-  @h : Array::View(UInt32)
-  @w : Array::View(UInt32)
+  @h: Array::View(UInt32)
+  @w: Array::View(UInt32)
 
   def initialize
     @h = Array(UInt32).new(5, 0_u32).view
@@ -383,11 +383,11 @@ pub class SHA1 < Digest
     super(64)
   end
 
-  def digest_size : Int32
+  def digest_size -> Int32
     20
   end
 
-  private def start : Nil
+  private def start -> Nil
     @h[0] = 0x67452301_u32
     @h[1] = 0xEFCDAB89_u32
     @h[2] = 0x98BADCFE_u32
@@ -395,15 +395,15 @@ pub class SHA1 < Digest
     @h[4] = 0xC3D2E1F0_u32
   end
 
-  private def take_state(other : Digest) : Nil
+  private def take_state(other: Digest) -> Nil
     5.times { |i| @h[i] = other.as(SHA1).@h[i] }
   end
 
-  private def write_state(dst : Array::View(UInt8)) : Nil
+  private def write_state(dst: Array::View(UInt8)) -> Nil
     DigestUtil.store_u32s_be(dst, @h, 20)
   end
 
-  private def compress(block : String | Array::View(UInt8)) : Nil
+  private def compress(block: String | Array::View(UInt8)) -> Nil
     w = @w
     DigestUtil.load_u32s_be(w, block, 16)
     i = 16
@@ -453,8 +453,8 @@ end
 # starting state, its digest the first 28 bytes.
 @[OnTape]
 pub class SHA256 < Digest
-  @h : Array::View(UInt32)
-  @w : Array::View(UInt32)
+  @h: Array::View(UInt32)
+  @w: Array::View(UInt32)
 
   def initialize
     @h = Array(UInt32).new(8, 0_u32).view
@@ -462,11 +462,11 @@ pub class SHA256 < Digest
     super(64)
   end
 
-  def digest_size : Int32
+  def digest_size -> Int32
     32
   end
 
-  private def start : Nil
+  private def start -> Nil
     @h[0] = 0x6a09e667_u32
     @h[1] = 0xbb67ae85_u32
     @h[2] = 0x3c6ef372_u32
@@ -477,15 +477,15 @@ pub class SHA256 < Digest
     @h[7] = 0x5be0cd19_u32
   end
 
-  private def take_state(other : Digest) : Nil
+  private def take_state(other: Digest) -> Nil
     8.times { |i| @h[i] = other.as(SHA256).@h[i] }
   end
 
-  private def write_state(dst : Array::View(UInt8)) : Nil
+  private def write_state(dst: Array::View(UInt8)) -> Nil
     DigestUtil.store_u32s_be(dst, @h, digest_size)
   end
 
-  private def compress(block : String | Array::View(UInt8)) : Nil
+  private def compress(block: String | Array::View(UInt8)) -> Nil
     w = @w
     k = round_constants
     DigestUtil.load_u32s_be(w, block, 16)
@@ -537,7 +537,7 @@ pub class SHA256 < Digest
 
   # The 64 round constants, made once: the first 32 bits of the
   # fractional parts of the cube roots of the first 64 primes.
-  private def self.build_round_constants : Array(UInt32)
+  private def self.build_round_constants -> Array(UInt32)
     words = [
       0x428a2f98_u32, 0x71374491_u32, 0xb5c0fbcf_u32, 0xe9b5dba5_u32,
       0x3956c25b_u32, 0x59f111f1_u32, 0x923f82a4_u32, 0xab1c5ed5_u32,
@@ -562,22 +562,22 @@ pub class SHA256 < Digest
   end
 
   # Made before any thread starts; only read after.
-  @@k : Array(UInt32) = build_round_constants.copy_to(Program.tape)
+  @@k: Array(UInt32) = build_round_constants.copy_to(Program.tape)
 
-  private def round_constants : Array(UInt32)
+  private def round_constants -> Array(UInt32)
     @@k
   end
 end
 
 @[OnTape]
 pub class SHA224 < SHA256
-  def digest_size : Int32
+  def digest_size -> Int32
     28
   end
 
   # The second 32 bits of the fractional parts of the square roots of the
   # ninth to sixteenth primes.
-  private def start : Nil
+  private def start -> Nil
     @h[0] = 0xc1059ed8_u32
     @h[1] = 0x367cd507_u32
     @h[2] = 0x3070dd17_u32
@@ -594,8 +594,8 @@ end
 # the first 48 bytes.
 @[OnTape]
 pub class SHA512 < Digest
-  @h : Array::View(UInt64)
-  @w : Array::View(UInt64)
+  @h: Array::View(UInt64)
+  @w: Array::View(UInt64)
 
   def initialize
     @h = Array(UInt64).new(8, 0_u64).view
@@ -603,11 +603,11 @@ pub class SHA512 < Digest
     super(128)
   end
 
-  def digest_size : Int32
+  def digest_size -> Int32
     64
   end
 
-  private def start : Nil
+  private def start -> Nil
     @h[0] = 0x6a09e667f3bcc908_u64
     @h[1] = 0xbb67ae8584caa73b_u64
     @h[2] = 0x3c6ef372fe94f82b_u64
@@ -618,11 +618,11 @@ pub class SHA512 < Digest
     @h[7] = 0x5be0cd19137e2179_u64
   end
 
-  private def take_state(other : Digest) : Nil
+  private def take_state(other: Digest) -> Nil
     8.times { |i| @h[i] = other.as(SHA512).@h[i] }
   end
 
-  private def write_state(dst : Array::View(UInt8)) : Nil
+  private def write_state(dst: Array::View(UInt8)) -> Nil
     i = 0
     while i < digest_size
       dst[i] = (@h[i >> 3].unsafe_shr(56 - (i & 7) * 8) & 255_u64).to_u8
@@ -630,7 +630,7 @@ pub class SHA512 < Digest
     end
   end
 
-  private def compress(block : String | Array::View(UInt8)) : Nil
+  private def compress(block: String | Array::View(UInt8)) -> Nil
     w = @w
     k = round_constants
     i = 0
@@ -679,7 +679,7 @@ pub class SHA512 < Digest
 
   # The 80 round constants, made once: the first 64 bits of the
   # fractional parts of the cube roots of the first 80 primes.
-  private def self.build_round_constants : Array(UInt64)
+  private def self.build_round_constants -> Array(UInt64)
     words = [
       0x428a2f98d728ae22_u64, 0x7137449123ef65cd_u64, 0xb5c0fbcfec4d3b2f_u64, 0xe9b5dba58189dbbc_u64,
       0x3956c25bf348b538_u64, 0x59f111f1b605d019_u64, 0x923f82a4af194f9b_u64, 0xab1c5ed5da6d8118_u64,
@@ -708,22 +708,22 @@ pub class SHA512 < Digest
   end
 
   # Made before any thread starts; only read after.
-  @@k : Array(UInt64) = build_round_constants.copy_to(Program.tape)
+  @@k: Array(UInt64) = build_round_constants.copy_to(Program.tape)
 
-  private def round_constants : Array(UInt64)
+  private def round_constants -> Array(UInt64)
     @@k
   end
 end
 
 @[OnTape]
 pub class SHA384 < SHA512
-  def digest_size : Int32
+  def digest_size -> Int32
     48
   end
 
   # The first 64 bits of the fractional parts of the square roots of the
   # ninth to sixteenth primes.
-  private def start : Nil
+  private def start -> Nil
     @h[0] = 0xcbbb9d5dc1059ed8_u64
     @h[1] = 0x629a292a367cd507_u64
     @h[2] = 0x9159015a3070dd17_u64
@@ -744,7 +744,7 @@ struct Keccak
   # The 24 iota round constants, then the 24 rho offsets of the lanes the
   # cycle visits, then the 24 lanes themselves, FIPS 202 sections 3.2.2
   # to 3.2.5.
-  private def self.build_tables : Array(UInt64)
+  private def self.build_tables -> Array(UInt64)
     words = [
       0x0000000000000001_u64, 0x0000000000008082_u64, 0x800000000000808a_u64, 0x8000000080008000_u64,
       0x000000000000808b_u64, 0x0000000080000001_u64, 0x8000000080008081_u64, 0x8000000000008009_u64,
@@ -763,19 +763,19 @@ struct Keccak
   end
 
   # Made before any thread starts; only read after.
-  @@tables : Array(UInt64) = build_tables.copy_to(Program.tape)
+  @@tables: Array(UInt64) = build_tables.copy_to(Program.tape)
 
-  private def self.tables : Array(UInt64)
+  private def self.tables -> Array(UInt64)
     @@tables
   end
 
   # Every rotation here is by 1 to 63, so no branch for a zero.
-  private def self.rotl(x : UInt64, n : Int32) : UInt64
+  private def self.rotl(x: UInt64, n: Int32) -> UInt64
     x.unsafe_shl(n) | x.unsafe_shr(64 - n)
   end
 
   # The 24 rounds over the 25 lanes at *a*; *c* is five lanes of scratch.
-  def self.permute(a : Array::View(UInt64), c : Array::View(UInt64)) : Nil
+  def self.permute(a: Array::View(UInt64), c: Array::View(UInt64)) -> Nil
     t = tables
     round = 0
     while round < 24
@@ -827,7 +827,7 @@ struct Keccak
   end
 
   # One block of *rate* bytes xored into the lanes, then the permutation.
-  def self.absorb(a : Array::View(UInt64), c : Array::View(UInt64), block : String | Array::View(UInt8), rate : Int32) : Nil
+  def self.absorb(a: Array::View(UInt64), c: Array::View(UInt64), block: String | Array::View(UInt8), rate: Int32) -> Nil
     i = 0
     while i < rate // 8
       p = block[i * 8, 8]
@@ -847,7 +847,7 @@ struct Keccak
   # for SHAKE's `1111`) with pad10*1's first one bit after them, zeros,
   # and pad10*1's last one bit at the top of the block's last byte. A
   # suffix landing in the last byte shares it with that bit.
-  def self.pad(a : Array::View(UInt64), c : Array::View(UInt64), block : Array::View(UInt8), fill : Int32, rate : Int32, suffix : UInt8) : Nil
+  def self.pad(a: Array::View(UInt64), c: Array::View(UInt64), block: Array::View(UInt8), fill: Int32, rate: Int32, suffix: UInt8) -> Nil
     block[fill] = suffix
     i = fill + 1
     while i < rate
@@ -858,7 +858,7 @@ struct Keccak
     absorb(a, c, block, rate)
   end
 
-  def self.byte(a : Array::View(UInt64), i : Int32) : UInt8
+  def self.byte(a: Array::View(UInt64), i: Int32) -> UInt8
     (a[i >> 3].unsafe_shr((i & 7) * 8) & 255_u64).to_u8
   end
 end
@@ -871,16 +871,16 @@ end
 # block, with no further permutation.
 @[OnTape]
 pub abstract class SHA3 < Digest
-  @a : Array::View(UInt64)
-  @c : Array::View(UInt64)
+  @a: Array::View(UInt64)
+  @c: Array::View(UInt64)
 
-  def initialize(rate : Int32)
+  def initialize(rate: Int32)
     @a = Array(UInt64).new(25, 0_u64).view
     @c = Array(UInt64).new(5, 0_u64).view
     super(rate)
   end
 
-  private def start : Nil
+  private def start -> Nil
     i = 0
     while i < 25
       @a[i] = 0_u64
@@ -890,12 +890,12 @@ pub abstract class SHA3 < Digest
 
   # `copy_from` has refused another algorithm by then; `as?` rather than
   # `as` because a cast from an unrelated digest is a compile error.
-  private def take_state(other : Digest) : Nil
+  private def take_state(other: Digest) -> Nil
     from = other.as?(SHA3)
     25.times { |i| @a[i] = from.@a[i] } if from
   end
 
-  private def write_state(dst : Array::View(UInt8)) : Nil
+  private def write_state(dst: Array::View(UInt8)) -> Nil
     i = 0
     while i < digest_size
       dst[i] = Keccak.byte(@a, i)
@@ -903,11 +903,11 @@ pub abstract class SHA3 < Digest
     end
   end
 
-  private def compress(block : String | Array::View(UInt8)) : Nil
+  private def compress(block: String | Array::View(UInt8)) -> Nil
     Keccak.absorb(@a, @c, block, @block_size)
   end
 
-  private def pad : Nil
+  private def pad -> Nil
     Keccak.pad(@a, @c, @block, @fill, @block_size, 0x06_u8)
     @fill = 0
   end
@@ -919,7 +919,7 @@ pub class SHA3_224 < SHA3
     super(144)
   end
 
-  def digest_size : Int32
+  def digest_size -> Int32
     28
   end
 end
@@ -930,7 +930,7 @@ pub class SHA3_256 < SHA3
     super(200 - 2 * 32)
   end
 
-  def digest_size : Int32
+  def digest_size -> Int32
     32
   end
 end
@@ -941,7 +941,7 @@ pub class SHA3_384 < SHA3
     super(104)
   end
 
-  def digest_size : Int32
+  def digest_size -> Int32
     48
   end
 end
@@ -952,7 +952,7 @@ pub class SHA3_512 < SHA3
     super(72)
   end
 
-  def digest_size : Int32
+  def digest_size -> Int32
     64
   end
 end
@@ -965,14 +965,14 @@ end
 # input, and is refused until `reset`.
 @[OnTape]
 pub abstract class Shake
-  @a : Array::View(UInt64)
-  @c : Array::View(UInt64)
-  @block : Array::View(UInt8)
-  @rate : Int32
-  @fill : Int32
-  @squeezing : Bool
+  @a: Array::View(UInt64)
+  @c: Array::View(UInt64)
+  @block: Array::View(UInt8)
+  @rate: Int32
+  @fill: Int32
+  @squeezing: Bool
 
-  def initialize(rate : Int32)
+  def initialize(rate: Int32)
     @rate = rate
     @a = Array(UInt64).new(25, 0_u64).view
     @c = Array(UInt64).new(5, 0_u64).view
@@ -982,20 +982,20 @@ pub abstract class Shake
   end
 
   # *count* bytes of the output for *data*.
-  def self.hash_bytes(data : String | Array::View(UInt8), count : Int32) : Array(UInt8)
+  def self.hash_bytes(data: String | Array::View(UInt8), count: Int32) -> Array(UInt8)
     new.update(data).read(count)
   end
 
-  def self.hexdigest(data : String | Array::View(UInt8), count : Int32) : String
+  def self.hexdigest(data: String | Array::View(UInt8), count: Int32) -> String
     DigestUtil.hex(hash_bytes(data, count), count)
   end
 
   # Bytes absorbed at a time: 168 for SHAKE128, 136 for SHAKE256.
-  def block_size : Int32
+  def block_size -> Int32
     @rate
   end
 
-  def reset : Nil
+  def reset -> Nil
     i = 0
     while i < 25
       @a[i] = 0_u64
@@ -1005,15 +1005,15 @@ pub abstract class Shake
     @squeezing = false
   end
 
-  def update(data : String) : self
+  def update(data: String) -> self
     update(data, data.bytesize)
   end
 
-  def update(data : Array::View(UInt8)) : self
+  def update(data: Array::View(UInt8)) -> self
     update(data.bytes)
   end
 
-  def update(data : String | Array::View(UInt8), count : Int32) : self
+  def update(data: String | Array::View(UInt8), count: Int32) -> self
     raise "#{self.class}: update after read; reset first" if @squeezing
     raise "#{self.class}: a negative count of bytes: #{count}" if count < 0
     done = 0
@@ -1041,7 +1041,7 @@ pub abstract class Shake
 
   # The next `dst.size` bytes of output into *dst*, with no array made.
   # While squeezing, `@fill` counts the bytes of the state given out.
-  def read(dst : Array::View(UInt8)) : Nil
+  def read(dst: Array::View(UInt8)) -> Nil
     unless @squeezing
       Keccak.pad(@a, @c, @block, @fill, @rate, 0x1f_u8)
       @fill = 0
@@ -1059,7 +1059,7 @@ pub abstract class Shake
     end
   end
 
-  def read(count : Int32) : Array(UInt8)
+  def read(count: Int32) -> Array(UInt8)
     raise "#{self.class}: a negative count of bytes to read: #{count}" if count < 0
     bytes = Array(UInt8).new(count, 0_u8)
     read(bytes)
@@ -1088,20 +1088,20 @@ end
 # and `update(update(0, a), b)` is the CRC-32 of *a* then *b*, the same
 # number `checksum` answers for the two joined.
 pub struct CRC32
-  def self.update_byte(crc : UInt32, byte : UInt8) : UInt32
+  def self.update_byte(crc: UInt32, byte: UInt8) -> UInt32
     raw = crc ^ 0xffffffff_u32
     (tables[((raw ^ byte.to_u32) & 255_u32).to_i32] ^
       raw.unsafe_shr(8)) ^ 0xffffffff_u32
   end
 
-  def self.checksum(data : String) : UInt32
+  def self.checksum(data: String) -> UInt32
     update(0_u32, data, data.bytesize)
   end
 
   # Eight bytes a step through eight tables (slicing-by-8), where it had
   # been one bit a step: twenty megabytes took 105 ms, which was most of
   # what `Gzip.decompress` spent, the inflating itself taking 30.
-  def self.update(crc : UInt32, data : String | Array::View(UInt8), count : Int32) : UInt32
+  def self.update(crc: UInt32, data: String | Array::View(UInt8), count: Int32) -> UInt32
     raise "CRC32: a negative count of bytes: #{count}" if count < 0
     t = tables
     crc = crc ^ 0xffffffff_u32
@@ -1124,7 +1124,7 @@ pub struct CRC32
 
   # The eight tables, made once: the first is the byte-at-a-time table,
   # and each after it is one more byte of zeros through the one before.
-  private def self.build_tables : Array(UInt32)
+  private def self.build_tables -> Array(UInt32)
     t = Array(UInt32).new(2048, 0_u32)
     n = 0
     while n < 256
@@ -1151,13 +1151,13 @@ pub struct CRC32
   end
 
   # Made before any thread starts; only read after.
-  @@tables : Array(UInt32) = build_tables.copy_to(Program.tape)
+  @@tables: Array(UInt32) = build_tables.copy_to(Program.tape)
 
-  private def self.tables : Array(UInt32)
+  private def self.tables -> Array(UInt32)
     @@tables
   end
 
-  def self.hexdigest(data : String) : String
+  def self.hexdigest(data: String) -> String
     DigestUtil.hex_u32(checksum(data))
   end
 end
@@ -1166,17 +1166,17 @@ end
 # finished Adler-32, and 1 is the start (the Adler-32 of nothing), as in
 # zlib's `adler32(adler, buf, len)`.
 pub struct Adler32
-  def self.update_byte(sum : UInt32, byte : UInt8) : UInt32
+  def self.update_byte(sum: UInt32, byte: UInt8) -> UInt32
     a = ((sum & 0xffff_u32) + byte.to_u32) % 65521_u32
     b = (sum.unsafe_shr(16) + a) % 65521_u32
     (b << 16) | a
   end
 
-  def self.checksum(data : String) : UInt32
+  def self.checksum(data: String) -> UInt32
     update(1_u32, data, data.bytesize)
   end
 
-  def self.update(sum : UInt32, data : String | Array::View(UInt8), count : Int32) : UInt32
+  def self.update(sum: UInt32, data: String | Array::View(UInt8), count: Int32) -> UInt32
     raise "Adler32: a negative count of bytes: #{count}" if count < 0
     a = (sum & 0xffff_u32) % 65521_u32
     b = sum.unsafe_shr(16) % 65521_u32
@@ -1198,7 +1198,7 @@ pub struct Adler32
     (b << 16) | a
   end
 
-  def self.hexdigest(data : String) : String
+  def self.hexdigest(data: String) -> String
     DigestUtil.hex_u32(checksum(data))
   end
 end
@@ -1212,7 +1212,7 @@ end
 # digit first, as `xz --robot --list` does; the stream stores it
 # little-endian.
 pub struct CRC64
-  def self.checksum(data : String) : UInt64
+  def self.checksum(data: String) -> UInt64
     update(0_u64, data, data.bytesize)
   end
 
@@ -1220,7 +1220,7 @@ pub struct CRC64
   # loaded as one little-endian word, xored into the checksum, and each
   # of the eight looked up in the table for how many bytes of zeros
   # follow it in the step.
-  def self.update(crc : UInt64, data : String | Array::View(UInt8), count : Int32) : UInt64
+  def self.update(crc: UInt64, data: String | Array::View(UInt8), count: Int32) -> UInt64
     raise "CRC64: a negative count of bytes: #{count}" if count < 0
     t = tables
     crc = crc ^ 0xffffffffffffffff_u64
@@ -1244,7 +1244,7 @@ pub struct CRC64
   end
 
   # The eight tables, made once, as `CRC32` makes its own.
-  private def self.build_tables : Array(UInt64)
+  private def self.build_tables -> Array(UInt64)
     t = Array(UInt64).new(2048, 0_u64)
     n = 0
     while n < 256
@@ -1271,13 +1271,13 @@ pub struct CRC64
   end
 
   # Made before any thread starts; only read after.
-  @@tables : Array(UInt64) = build_tables.copy_to(Program.tape)
+  @@tables: Array(UInt64) = build_tables.copy_to(Program.tape)
 
-  private def self.tables : Array(UInt64)
+  private def self.tables -> Array(UInt64)
     @@tables
   end
 
-  def self.hexdigest(data : String) : String
+  def self.hexdigest(data: String) -> String
     sum = checksum(data)
     DigestUtil.hex_u32(sum.unsafe_shr(32).to_u32) + DigestUtil.hex_u32((sum & 0xffffffff_u64).to_u32)
   end
@@ -1304,17 +1304,17 @@ pub class XXH64
   P4 = 0x85EBCA77C2B2AE63_u64
   P5 = 0x27D4EB2F165667C5_u64
 
-  @seed : UInt64
-  @v1 : UInt64
-  @v2 : UInt64
-  @v3 : UInt64
-  @v4 : UInt64
-  @total : UInt64
+  @seed: UInt64
+  @v1: UInt64
+  @v2: UInt64
+  @v3: UInt64
+  @v4: UInt64
+  @total: UInt64
   # The stripe in progress: up to 31 bytes a 32-byte stripe has not had.
-  @stripe : Array::View(UInt8)
-  @fill : Int32
+  @stripe: Array::View(UInt8)
+  @fill: Int32
 
-  def initialize(seed : UInt64 = 0_u64)
+  def initialize(seed: UInt64 = 0_u64)
     @seed = seed
     @v1 = 0_u64
     @v2 = 0_u64
@@ -1326,19 +1326,19 @@ pub class XXH64
     reset
   end
 
-  def self.checksum(data : String, seed : UInt64 = 0_u64) : UInt64
+  def self.checksum(data: String, seed: UInt64 = 0_u64) -> UInt64
     h = new(seed)
     h.update(data, data.bytesize)
     h.digest
   end
 
-  def self.hexdigest(data : String, seed : UInt64 = 0_u64) : String
+  def self.hexdigest(data: String, seed: UInt64 = 0_u64) -> String
     sum = checksum(data, seed)
     DigestUtil.hex_u32(sum.unsafe_shr(32).to_u32) + DigestUtil.hex_u32((sum & 0xffffffff_u64).to_u32)
   end
 
   # Back to the hash of nothing, under the same seed.
-  def reset : Nil
+  def reset -> Nil
     @v1 = @seed &+ P1 &+ P2
     @v2 = @seed &+ P2
     @v3 = @seed
@@ -1347,7 +1347,7 @@ pub class XXH64
     @fill = 0
   end
 
-  def update_byte(byte : UInt8) : Nil
+  def update_byte(byte: UInt8) -> Nil
     @total = @total &+ 1_u64
     @stripe[@fill] = byte
     @fill = @fill + 1
@@ -1357,11 +1357,11 @@ pub class XXH64
     end
   end
 
-  def update(data : String) : Nil
+  def update(data: String) -> Nil
     update(data, data.bytesize)
   end
 
-  def update(data : String | Array::View(UInt8), count : Int32) : Nil
+  def update(data: String | Array::View(UInt8), count: Int32) -> Nil
     raise "XXH64: a negative count of bytes: #{count}" if count < 0
     @total = @total &+ count.to_u64
     i = 0
@@ -1399,7 +1399,7 @@ pub class XXH64
 
   # The hash of everything given since the start or `reset`; the state is
   # left as it was.
-  def digest : UInt64
+  def digest -> UInt64
     h = 0_u64
     if @total >= 32_u64
       h = XXH64.rotl(@v1, 1) &+ XXH64.rotl(@v2, 7) &+ XXH64.rotl(@v3, 12) &+ XXH64.rotl(@v4, 18)
@@ -1436,35 +1436,35 @@ pub class XXH64
     h ^ h.unsafe_shr(32)
   end
 
-  private def stripe(p : String | Array::View(UInt8)) : Nil
+  private def stripe(p: String | Array::View(UInt8)) -> Nil
     @v1 = XXH64.round(@v1, DigestUtil.load_le(p, 0, 8))
     @v2 = XXH64.round(@v2, DigestUtil.load_le(p, 8, 8))
     @v3 = XXH64.round(@v3, DigestUtil.load_le(p, 16, 8))
     @v4 = XXH64.round(@v4, DigestUtil.load_le(p, 24, 8))
   end
 
-  def self.round(acc : UInt64, input : UInt64) : UInt64
+  def self.round(acc: UInt64, input: UInt64) -> UInt64
     rotl(acc &+ input &* P2, 31) &* P1
   end
 
-  def self.merge(acc : UInt64, v : UInt64) : UInt64
+  def self.merge(acc: UInt64, v: UInt64) -> UInt64
     (acc ^ round(0_u64, v)) &* P1 &+ P4
   end
 
-  def self.rotl(x : UInt64, n : Int32) : UInt64
+  def self.rotl(x: UInt64, n: Int32) -> UInt64
     x.unsafe_shl(n) | x.unsafe_shr(64 - n)
   end
 end
 
 struct DigestUtil
-  def self.load_le(bytes : String | Array::View(UInt8), at : Int32,
-                   count : Int32) : UInt64
+  def self.load_le(bytes: String | Array::View(UInt8), at: Int32,
+                   count: Int32) -> UInt64
     value = 0_u64
     count.times { |i| value |= bytes[at + i].to_u64 << (i * 8) }
     value
   end
 
-  def self.rotl(x : UInt32, n : Int32) : UInt32
+  def self.rotl(x: UInt32, n: Int32) -> UInt32
     n = n & 31
     return x if n == 0
     (x << n) | (x >> (32 - n))
@@ -1472,11 +1472,11 @@ struct DigestUtil
 
   # A rotation by a constant between 1 and the width less one, which every
   # caller passes: no branch for the zero the general rotation allows.
-  def self.ror32(x : UInt32, n : Int32) : UInt32
+  def self.ror32(x: UInt32, n: Int32) -> UInt32
     x.unsafe_shr(n) | x.unsafe_shl(32 - n)
   end
 
-  def self.ror64(x : UInt64, n : Int32) : UInt64
+  def self.ror64(x: UInt64, n: Int32) -> UInt64
     x.unsafe_shr(n) | x.unsafe_shl(64 - n)
   end
 
@@ -1484,7 +1484,7 @@ struct DigestUtil
   # *kw* its constant and schedule word summed: the new e (d + T1) and the
   # new a (T1 + T2), which take d's and h's places.
   @[AlwaysInline]
-  def self.round256(a : UInt32, b : UInt32, c : UInt32, d : UInt32, e : UInt32, f : UInt32, g : UInt32, h : UInt32, kw : UInt32) : {UInt32, UInt32}
+  def self.round256(a: UInt32, b: UInt32, c: UInt32, d: UInt32, e: UInt32, f: UInt32, g: UInt32, h: UInt32, kw: UInt32) -> {UInt32, UInt32}
     s1 = ror32(e, 6) ^ ror32(e, 11) ^ ror32(e, 25)
     ch = (e & f) ^ ((~e) & g)
     temp1 = h &+ s1 &+ ch &+ kw
@@ -1495,7 +1495,7 @@ struct DigestUtil
 
   # One SHA-512 round (§6.4.2 step 3), the same way.
   @[AlwaysInline]
-  def self.round512(a : UInt64, b : UInt64, c : UInt64, d : UInt64, e : UInt64, f : UInt64, g : UInt64, h : UInt64, kw : UInt64) : {UInt64, UInt64}
+  def self.round512(a: UInt64, b: UInt64, c: UInt64, d: UInt64, e: UInt64, f: UInt64, g: UInt64, h: UInt64, kw: UInt64) -> {UInt64, UInt64}
     s1 = ror64(e, 14) ^ ror64(e, 18) ^ ror64(e, 41)
     ch = (e & f) ^ ((~e) & g)
     temp1 = h &+ s1 &+ ch &+ kw
@@ -1504,7 +1504,7 @@ struct DigestUtil
     {d &+ temp1, temp1 &+ s0 &+ maj}
   end
 
-  def self.load_u32s_be(words : Array::View(UInt32), bytes : String | Array::View(UInt8), count : Int32) : Nil
+  def self.load_u32s_be(words: Array::View(UInt32), bytes: String | Array::View(UInt8), count: Int32) -> Nil
     i = 0
     while i < count
       j = i * 4
@@ -1515,7 +1515,7 @@ struct DigestUtil
 
   # The first *count* bytes of *words*, each word most significant byte
   # first.
-  def self.store_u32s_be(dst : Array::View(UInt8), words : Array::View(UInt32), count : Int32) : Nil
+  def self.store_u32s_be(dst: Array::View(UInt8), words: Array::View(UInt32), count: Int32) -> Nil
     i = 0
     while i < count
       dst[i] = (words[i >> 2].unsafe_shr(24 - (i & 3) * 8) & 255_u32).to_u8
@@ -1523,7 +1523,7 @@ struct DigestUtil
     end
   end
 
-  def self.load_u64_be(bytes : String | Array::View(UInt8)) : UInt64
+  def self.load_u64_be(bytes: String | Array::View(UInt8)) -> UInt64
     value = 0_u64
     i = 0
     while i < 8
@@ -1533,7 +1533,7 @@ struct DigestUtil
     value
   end
 
-  def self.store_u64_be(dst : Array::View(UInt8), value : UInt64, offset : Int32 = 0) : Nil
+  def self.store_u64_be(dst: Array::View(UInt8), value: UInt64, offset: Int32 = 0) -> Nil
     i = 0
     while i < 8
       dst[offset + i] = (value.unsafe_shr(56 - i * 8) & 255_u64).to_u8
@@ -1541,7 +1541,7 @@ struct DigestUtil
     end
   end
 
-  def self.hex(bytes : Array::View(UInt8), n : Int32) : String
+  def self.hex(bytes: Array::View(UInt8), n: Int32) -> String
     String.new(n * 2) do |buf|
       i = 0
       while i < n
@@ -1553,7 +1553,7 @@ struct DigestUtil
     end
   end
 
-  def self.hex_u32(w : UInt32) : String
+  def self.hex_u32(w: UInt32) -> String
     String.new(8) do |buf|
       i = 0
       while i < 8
@@ -1564,7 +1564,7 @@ struct DigestUtil
     end
   end
 
-  private def self.nibble(n : Int32) : UInt8
+  private def self.nibble(n: Int32) -> UInt8
     n < 10 ? (48 + n).to_u8 : (87 + n).to_u8
   end
 end

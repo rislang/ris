@@ -14,13 +14,13 @@
 module std/kernel
 
 # Inspects object to standard output followed by newline. Returns object.
-pub def p(object : T) : T forall T
+pub def p(object: T) -> T forall T
   puts object.inspect
   object
 end
 
 # Inspects each object to standard output. Returns objects tuple.
-pub def p(*objects : *T) : Tuple(*T) forall T
+pub def p(*objects: *T) -> Tuple(*T) forall T
   {% for i in 0...T.size %}
     p objects[{{i}}]
   {% end %}
@@ -28,13 +28,13 @@ pub def p(*objects : *T) : Tuple(*T) forall T
 end
 
 # Pretty prints object to standard output. Returns object.
-pub def pp(object : T) : T forall T
+pub def pp(object: T) -> T forall T
   puts object.inspect
   object
 end
 
 # Pretty prints each object to standard output. Returns objects tuple.
-pub def pp(*objects : *T) : Tuple(*T) forall T
+pub def pp(*objects: *T) -> Tuple(*T) forall T
   {% for i in 0...T.size %}
     pp objects[{{i}}]
   {% end %}
@@ -42,7 +42,7 @@ pub def pp(*objects : *T) : Tuple(*T) forall T
 end
 
 # Prints objects followed by a newline.
-pub def puts_all(*objects : *T) : Nil forall T
+pub def puts_all(*objects: *T) -> Nil forall T
   {% for i in 0...T.size %}
     print objects[{{i}}].to_s
     print "\n"
@@ -50,14 +50,14 @@ pub def puts_all(*objects : *T) : Nil forall T
 end
 
 # Prints objects without trailing newline.
-pub def print_all(*objects : *T) : Nil forall T
+pub def print_all(*objects: *T) -> Nil forall T
   {% for i in 0...T.size %}
     print objects[{{i}}].to_s
   {% end %}
 end
 
 # Repeatedly executes the block until break.
-pub def loop(& : -> Nil) : Nil
+pub def loop(& : -> Nil) -> Nil
   while true
     yield
   end
@@ -74,7 +74,7 @@ end
 # `puts "before"`, `abort "bye"` left standard output empty, a `defer`
 # around the call never ran, and a line buffered on standard error before
 # the message was lost.
-pub def abort(message : String? = nil, status : Int32 = 1) : NoReturn
+pub def abort(message: String? = nil, status: Int32 = 1) -> NoReturn
   if message
     STDERR.print(message)
     STDERR.print("\n") unless message.ends_with?("\n")

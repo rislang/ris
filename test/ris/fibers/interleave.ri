@@ -8,7 +8,7 @@
 
 module test/ris/fibers/interleave
 
-def fill(tag : UInt8, rounds : Int32) : Int32
+def fill(tag: UInt8, rounds: Int32) -> Int32
   wrong = 0
   tape do
     items = Array(String).new(rounds) do

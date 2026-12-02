@@ -1,5 +1,5 @@
 @[CheckFree]
-def first(values : Array(Int32)) : Int32
+def first(values: Array(Int32)) -> Int32
   values[0]
 end
 

@@ -4,7 +4,7 @@ module samples/trial/tuple_order
 
 import std/tuple
 
-def check(value : Bool) : Nil
+def check(value: Bool) -> Nil
   raise "tuple order failed" unless value
 end
 

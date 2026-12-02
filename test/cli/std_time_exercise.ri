@@ -35,25 +35,25 @@ import std/format::{printf}
 import std/time::{Time, Span, DayOfWeek, TimeParseError, Location, LocationError}
 import std/tuple
 
-def assert_true(cond : Bool, msg : String) : Nil
+def assert_true(cond: Bool, msg: String) -> Nil
   if !cond
     raise "ASSERTION FAILED: #{msg}"
   end
 end
 
-def assert_equal(expected : Int64, actual : Int64, msg : String) : Nil
+def assert_equal(expected: Int64, actual: Int64, msg: String) -> Nil
   if expected != actual
     raise "ASSERTION FAILED: #{msg} (expected #{expected}, got #{actual})"
   end
 end
 
-def assert_text(expected : String, actual : String, msg : String) : Nil
+def assert_text(expected: String, actual: String, msg: String) -> Nil
   if expected != actual
     raise "ASSERTION FAILED: #{msg} (expected #{expected.inspect}, got #{actual.inspect})"
   end
 end
 
-def parsed(result : Time | TimeParseError, msg : String) : Time
+def parsed(result: Time | TimeParseError, msg: String) -> Time
   case result
   when TimeParseError
     raise "ASSERTION FAILED: #{msg}: refused with #{result.message.inspect}"
@@ -64,7 +64,7 @@ end
 
 # Bad text is answered, not panicked on: each of these is a value the
 # program goes on from, carrying the sentence that names what was wrong.
-def refused(result : Time | TimeParseError, phrase : String, msg : String) : TimeParseError
+def refused(result: Time | TimeParseError, phrase: String, msg: String) -> TimeParseError
   case result
   when TimeParseError
     if !result.message.includes?(phrase)
@@ -709,7 +709,7 @@ puts "  #{week_days} days from 1990 to 2035 are their own ISO week dates, weeks 
 # with no zone database: a header, its version 1 block (one local time
 # type and no transitions, as the slim files write it), then the version
 # 2 header and block with 64-bit times, then the footer's rule.
-def tzif_be(sink : Array(UInt8), n : Int64, width : Int32) : Nil
+def tzif_be(sink: Array(UInt8), n: Int64, width: Int32) -> Nil
   shift = (width - 1) * 8
   while shift >= 0
     sink << ((n >> shift) & 255_i64).to_u8
@@ -717,13 +717,13 @@ def tzif_be(sink : Array(UInt8), n : Int64, width : Int32) : Nil
   end
 end
 
-def tzif_header(sink : Array(UInt8), version : UInt8, count : Int64, type_count : Int64, char_count : Int64) : Nil
+def tzif_header(sink: Array(UInt8), version: UInt8, count: Int64, type_count: Int64, char_count: Int64) -> Nil
   sink << 84_u8 << 90_u8 << 105_u8 << 102_u8 << version
   15.times { sink << 0_u8 }
   [0_i64, 0_i64, 0_i64, count, type_count, char_count].each { |n| tzif_be(sink, n, 4) }
 end
 
-def tzif_block(sink : Array(UInt8), times : Array(Int64), indexes : Array(UInt8), types : Array({Int64, UInt8, UInt8}), chars : String, width : Int32) : Nil
+def tzif_block(sink: Array(UInt8), times: Array(Int64), indexes: Array(UInt8), types: Array({Int64, UInt8, UInt8}), chars: String, width: Int32) -> Nil
   times.each { |t| tzif_be(sink, t, width) }
   indexes.each { |i| sink << i }
   types.each do |type|
@@ -733,11 +733,11 @@ def tzif_block(sink : Array(UInt8), times : Array(Int64), indexes : Array(UInt8)
   tzif_text(sink, chars)
 end
 
-def tzif_text(sink : Array(UInt8), text : String) : Nil
+def tzif_text(sink: Array(UInt8), text: String) -> Nil
   text.bytesize.times { |i| sink << text.byte_at(i) }
 end
 
-def tzif_bytes(version : UInt8, times : Array(Int64), indexes : Array(UInt8), types : Array({Int64, UInt8, UInt8}), chars : String, footer : String) : String
+def tzif_bytes(version: UInt8, times: Array(Int64), indexes: Array(UInt8), types: Array({Int64, UInt8, UInt8}), chars: String, footer: String) -> String
   bytes = [] of UInt8
   if version == 0_u8
     tzif_header(bytes, version, times.size.to_i64, types.size.to_i64, chars.bytesize.to_i64)
@@ -756,7 +756,7 @@ def tzif_bytes(version : UInt8, times : Array(Int64), indexes : Array(UInt8), ty
   String.from_bytes(bytes.size) { |buf| (bytes.size).times { |k_| buf[k_] = bytes[k_] } }
 end
 
-def location(result : Location | LocationError, msg : String) : Location
+def location(result: Location | LocationError, msg: String) -> Location
   case result
   when LocationError
     raise "ASSERTION FAILED: #{msg}: refused with #{result.message.inspect}"
@@ -765,7 +765,7 @@ def location(result : Location | LocationError, msg : String) : Location
   end
 end
 
-def location_refused(result : Location | LocationError, phrase : String, msg : String) : Nil
+def location_refused(result: Location | LocationError, phrase: String, msg: String) -> Nil
   case result
   when LocationError
     raise "ASSERTION FAILED: #{msg}: refused with #{result.message.inspect}, which does not say #{phrase.inspect}" unless result.message.includes?(phrase)
@@ -886,7 +886,7 @@ puts "\n== Windows zone information"
 # for the IANA zone the Windows one maps to. Bias is minutes west of UTC
 # and signed, so every zone east of UTC has a negative one: Turkey's -180
 # was read as 4294967116 and `Location.local` panicked, issue #133.
-def windows_le(bytes : Array(UInt8), value : Int64, width : Int32) : Nil
+def windows_le(bytes: Array(UInt8), value: Int64, width: Int32) -> Nil
   bits = value < 0_i64 ? value + 4294967296_i64 : value
   width.times do |i|
     bytes << ((bits >> (8 * i)) & 255_i64).to_u8
@@ -895,7 +895,7 @@ end
 
 # A SYSTEMTIME of {wYear, wMonth, wDayOfWeek, wDay, wHour}, the rest 0,
 # after a WCHAR[32] name.
-def windows_part(bytes : Array(UInt8), name : String, date : {Int32, Int32, Int32, Int32, Int32}) : Nil
+def windows_part(bytes: Array(UInt8), name: String, date: {Int32, Int32, Int32, Int32, Int32}) -> Nil
   32.times do |i|
     windows_le(bytes, i < name.bytesize ? name.byte_at(i).to_i64 : 0_i64, 2)
   end
@@ -907,7 +907,7 @@ def windows_part(bytes : Array(UInt8), name : String, date : {Int32, Int32, Int3
   windows_le(bytes, 0_i64, 6)
 end
 
-def windows_zone(bias : Int64, standard : String, std_date : {Int32, Int32, Int32, Int32, Int32}, std_bias : Int64, daylight : String, dst_date : {Int32, Int32, Int32, Int32, Int32}, dst_bias : Int64) : String
+def windows_zone(bias: Int64, standard: String, std_date: {Int32, Int32, Int32, Int32, Int32}, std_bias: Int64, daylight: String, dst_date: {Int32, Int32, Int32, Int32, Int32}, dst_bias: Int64) -> String
   bytes = [] of UInt8
   windows_le(bytes, bias, 4)
   windows_part(bytes, standard, std_date)

@@ -1,10 +1,10 @@
 module test/ris/heap_migration
 
-def migrated(value : String) : String
+def migrated(value: String) -> String
   value.to_s
 end
 
-def string_api(value : String) : String
+def string_api(value: String) -> String
   value + value
 end
 

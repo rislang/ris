@@ -16,33 +16,33 @@
 module samples/sessions
 
 struct Session
-  property user : String
-  property since : Int32 # the tick the session opened on
+  property user: String
+  property since: Int32 # the tick the session opened on
 
-  def initialize(@user : String, @since : Int32)
+  def initialize(@user: String, @since: Int32)
   end
 end
 
 class Table
-  @open : Hash(String, Session)
-  @tick : Int32
+  @open: Hash(String, Session)
+  @tick: Int32
 
   def initialize
     @open = {} of String => Session
     @tick = 0
   end
 
-  def sign_in(user : String) : Nil
+  def sign_in(user: String) -> Nil
     @tick = @tick + 1
     @open[user] = Session.new(user, @tick)
   end
 
   # The session that closed, or nil when nobody by that name was in.
-  def sign_out(user : String) : Session?
+  def sign_out(user: String) -> Session?
     @open.delete(user)
   end
 
-  def show : Nil
+  def show -> Nil
     @open.each { |user, session| puts "  #{user} since tick #{session.since}" }
     puts "  (#{@open.size} signed in)"
   end

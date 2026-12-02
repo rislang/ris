@@ -53,23 +53,23 @@ with tempfile.TemporaryDirectory(prefix="ris-call-contracts-") as directory:
     (work / "app").mkdir()
     library = work / "app/effects.ri"
     library.write_text("""module app/effects
-pub def clear(bytes : String::Builder) : Nil
+pub def clear(bytes: String::Builder) -> Nil
   bytes.clear
   nil
 end
-pub def view(bytes : String::Builder, ignored : Int32 = 0) : String
+pub def view(bytes: String::Builder, ignored: Int32 = 0) -> String
   bytes.finish
 end
-pub def pause(bytes : String::Builder) : Nil
+pub def pause(bytes: String::Builder) -> Nil
   sleep 1
   nil
 end
-private def seed : Int32
+private def seed -> Int32
   41
 end
 pub struct Counter
   @@base : Int32 = seed + 1
-  def self.value : Int32
+  def self.value -> Int32
     @@base
   end
 end
@@ -157,7 +157,7 @@ with tempfile.TemporaryDirectory(prefix="ris-call-defaults-") as directory:
     main.write_text('''TEXT = "value #{42}"
 WORDS = Array(String){"one", "two"}
 class Greeter
-  def initialize(@hello : Proc(Bool)?)
+  def initialize(@hello: Proc(Bool)?)
   end
   def greet
     if hello = @hello
@@ -167,9 +167,9 @@ class Greeter
 end
 Greeter.new(-> { true }).greet
 class Counter
-  def initialize(@value : Int32)
+  def initialize(@value: Int32)
   end
-  def visit(callback : Proc(Int32, Nil))
+  def visit(callback: Proc(Int32, Nil))
     callback.call(@value)
   end
 end
@@ -179,7 +179,7 @@ puts TEXT, WORDS[0]
     build(main)
     print("accepts  program construction and non-tape callback inputs")
 
-    main.write_text('''def initial : String
+    main.write_text('''def initial -> String
   sleep 0
   String.new("bad")
 end

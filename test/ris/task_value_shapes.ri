@@ -5,12 +5,12 @@ module test/ris/task_value_shapes
 # and read after the task's tape is gone. Zero heap.
 @[OnTape]
 struct Card
-  getter name : String
-  getter marks : Array(Int32)
-  getter rows : Array(Array(String))
+  getter name: String
+  getter marks: Array(Int32)
+  getter rows: Array(Array(String))
 
-  def initialize(@name : String, @marks : Array(Int32),
-                 @rows : Array(Array(String)))
+  def initialize(@name: String, @marks: Array(Int32),
+                 @rows: Array(Array(String)))
   end
 end
 

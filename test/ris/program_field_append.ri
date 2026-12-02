@@ -3,24 +3,24 @@
 ROOT = "program"
 
 class Store
-  @items : Array(Int32)
+  @items: Array(Int32)
 
   def initialize
     @items = Array(Int32).new(4)
   end
 
-  def add(value : Int32) : Nil
+  def add(value: Int32) -> Nil
     @items << value
     @items[0] = value
     nil
   end
 
-  def size : Int32
+  def size -> Int32
     @items.size
   end
 end
 
-def run : Int32
+def run -> Int32
   store = Store.new
   store.add(1)
   store.add(2)

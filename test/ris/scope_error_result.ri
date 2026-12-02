@@ -4,42 +4,42 @@
 # def's other scratch is freed, the sentence stays.
 @[OnTape]
 struct ScopeError
-  getter message : String
-  getter at : Int32
+  getter message: String
+  getter at: Int32
 
-  def initialize(@message : String, @at : Int32)
+  def initialize(@message: String, @at: Int32)
   end
 end
 
 # Two sentences, one made here and one viewing the caller's text.
 @[OnTape]
 struct ScopePair
-  getter made : String
-  getter seen : String
-  getter also : String
+  getter made: String
+  getter seen: String
+  getter also: String
 
-  def initialize(@made : String, @seen : String, @also : String)
+  def initialize(@made: String, @seen: String, @also: String)
   end
 end
 
-def cur : UInt64
+def cur -> UInt64
   IyiHeap.read64(RisRegion.tape &+ RisRegion::OFF_CURSOR)
 end
 
-def read(n : Int32) : String | ScopeError
+def read(n: Int32) -> String | ScopeError
   scratch = String::Builder.new(65536)
   scratch.push(65_u8)
   return ScopeError.new("bad #{n}", n) if n > 2
   "ok #{n}"
 end
 
-def refuse(n : Int32) : ScopeError
+def refuse(n: Int32) -> ScopeError
   scratch = String::Builder.new(65536)
   scratch.push(65_u8)
   ScopeError.new("refused #{n}", n)
 end
 
-def pair(input : String) : ScopePair | Int32
+def pair(input: String) -> ScopePair | Int32
   scratch = String::Builder.new(65536)
   scratch.push(65_u8)
   return ScopePair.new("made #{input.bytesize}", input[1, 2], "also #{input}") if input.bytesize > 1
@@ -47,7 +47,7 @@ def pair(input : String) : ScopePair | Int32
 end
 
 # A Tuple of texts and a number: its texts move down.
-def tup(input : String) : Tuple(String, Int32, String)
+def tup(input: String) -> Tuple(String, Int32, String)
   scratch = String::Builder.new(65536)
   scratch.push(65_u8)
   {"t #{input}", 3, input[0, 2]}

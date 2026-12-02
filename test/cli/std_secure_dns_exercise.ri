@@ -25,22 +25,22 @@ import std/file::{File}
 
 # A PEM text's certificates, kept in *store*; a text that does not read
 # panics with the reason.
-def pem_certs(store : RisCertificateStore, text : String) : Array(Certificate)
+def pem_certs(store: RisCertificateStore, text: String) -> Array(Certificate)
   if problem = store.read_pem(text)
     raise problem.message
   end
   store.kept_certificates
 end
 
-def check(cond : Bool, msg : String) : Nil
+def check(cond: Bool, msg: String) -> Nil
   raise "ASSERTION FAILED: #{msg}" unless cond
 end
 
-def same(expected : String, actual : String, msg : String) : Nil
+def same(expected: String, actual: String, msg: String) -> Nil
   raise "ASSERTION FAILED: #{msg}\n  expected #{expected}\n  got      #{actual}" unless expected == actual
 end
 
-def show(got : Array(IPAddress) | DnsError | Cancelled) : String
+def show(got: Array(IPAddress) | DnsError | Cancelled) -> String
   case got
   in Array(IPAddress)
     got.map(&.to_s).join(" ")
@@ -51,7 +51,7 @@ def show(got : Array(IPAddress) | DnsError | Cancelled) : String
   end
 end
 
-def show_txt(got : Array(String) | DnsError | Cancelled) : String
+def show_txt(got: Array(String) | DnsError | Cancelled) -> String
   case got
   in Array(String)
     got.join(" | ")
@@ -62,7 +62,7 @@ def show_txt(got : Array(String) | DnsError | Cancelled) : String
   end
 end
 
-def error_of(got : Array(IPAddress) | Array(String) | DnsError | Cancelled, label : String) : DnsError
+def error_of(got: Array(IPAddress) | Array(String) | DnsError | Cancelled, label: String) -> DnsError
   unless got.is_a?(DnsError)
     shown = got.is_a?(Array(String)) ? got.join(" | ") : (got.is_a?(Array(IPAddress)) ? got.map(&.to_s).join(" ") : "cancelled")
     raise "ASSERTION FAILED: #{label}: expected a refusal, got #{shown}"
@@ -71,15 +71,15 @@ def error_of(got : Array(IPAddress) | Array(String) | DnsError | Cancelled, labe
 end
 
 # The addresses of one family: what dig asks for with one type.
-def family(got : Array(IPAddress) | DnsError | Cancelled, type : String) : String
+def family(got: Array(IPAddress) | DnsError | Cancelled, type: String) -> String
   return show(got) unless got.is_a?(Array(IPAddress))
   text = ""
   write_family(got, type, text)
   text
 end
 
-def write_family(got : Array(IPAddress), type : String,
-                 writer : String::Builder) : Nil
+def write_family(got: Array(IPAddress), type: String,
+                 writer: String::Builder) -> Nil
   got.each do |address|
     if (type == "A") == address.is_a?(IPv4Address)
       writer << " " unless writer.bytesize == 0
@@ -95,7 +95,7 @@ SVC_HTTPS = "1 . alpn=\"h2,http/1.1\" ech=AEj+DQBEAQAgACAdd+scUi0IYFsXnUIU7ko2Nd
 
 # What SVCB resolution came to: the name, the aliases followed and the
 # ServiceMode records, or the failure.
-def show_https(got : SvcbAnswer | DnsError | Cancelled) : String
+def show_https(got: SvcbAnswer | DnsError | Cancelled) -> String
   case got
   in SvcbAnswer
     "#{got.name} after #{got.aliases} aliases: #{got.records.map(&.to_s).join(" | ")}"
@@ -109,7 +109,7 @@ end
 # The zone's answers through *resolver*, printed for the gate and held to
 # the zone as the server's script writes it. Its HTTPS records first, to
 # the same text the plaintext path reads them as (`https_plaintext`).
-def answers(via : String, resolver : Resolver) : Nil
+def answers(via: String, resolver: Resolver) -> Nil
   https_store_1 = SvcbStore.new
   same "svc.zone.test after 0 aliases: #{SVC_HTTPS}", show_https(resolver.https_records("svc.zone.test", 443, https_store_1)), "#{via}: a ServiceMode HTTPS record, its alpn and ech"
   puts "answer #{via} HTTPS svc.zone.test #{SVC_HTTPS}"
@@ -135,14 +135,14 @@ def answers(via : String, resolver : Resolver) : Nil
   check missing.not_found?, "#{via}: NXDOMAIN is not_found?: #{missing.message}"
 end
 
-def stats(resolver : Resolver) : Hash(String, Int32)
+def stats(resolver: Resolver) -> Hash(String, Int32)
   stats(resolver, Hash(String, Int32).new, Array(String).new,
     String::Builder.new(1024))
 end
 
-def stats(resolver : Resolver, read : Hash(String, Int32),
-          txt_2_texts : Array(String),
-          txt_2_bytes : String::Builder) : Hash(String, Int32)
+def stats(resolver: Resolver, read: Hash(String, Int32),
+          txt_2_texts: Array(String),
+          txt_2_bytes: String::Builder) -> Hash(String, Int32)
   got = (resolver.txt("stats.zone.test", txt_2_texts, txt_2_bytes) || txt_2_texts)
   raise "ASSERTION FAILED: the server's stats: #{show_txt(got)}" unless got.is_a?(Array(String)) && got.size == 1
   got[0].split(' ').each do |pair|
@@ -159,12 +159,12 @@ end
 # last asked, this one included - how many, how many with an OPT record,
 # how many not padded as RFC 7830 and RFC 8467 4.1 have a client pad - and
 # the sentence it said them in, which names the first fault.
-def padding(resolver : Resolver) : Tuple(Int32, Int32, Int32, String)
+def padding(resolver: Resolver) -> Tuple(Int32, Int32, Int32, String)
   padding(resolver, Array(String).new, String::Builder.new(1024))
 end
 
-def padding(resolver : Resolver, txt_3_texts : Array(String),
-            txt_3_bytes : String::Builder) : Tuple(Int32, Int32, Int32, String)
+def padding(resolver: Resolver, txt_3_texts: Array(String),
+            txt_3_bytes: String::Builder) -> Tuple(Int32, Int32, Int32, String)
   got = (resolver.txt("padding.zone.test", txt_3_texts, txt_3_bytes) || txt_3_texts)
   raise "ASSERTION FAILED: the server's padding counts: #{show_txt(got)}" unless got.is_a?(Array(String)) && got.size == 1
   words = got[0].split(' ')
@@ -174,7 +174,7 @@ end
 # The server's counts for a transport started again, whatever an earlier
 # run left in them. What it answers is not read: a transport that cannot
 # ask is the next check's to report, in that check's words.
-def restart_counts(resolver : Resolver) : Nil
+def restart_counts(resolver: Resolver) -> Nil
   txt_4_texts = [] of String
   txt_4_bytes = String::Builder.new(1024)
   (resolver.txt("padding.zone.test", txt_4_texts, txt_4_bytes) || txt_4_texts)
@@ -184,7 +184,7 @@ end
 # RFC 7830 and RFC 8467 4.1 have a client pad it; nil when it is. The
 # length wanted is found by counting up in blocks, not by the module's
 # arithmetic.
-def padding_fault(query : String, chars : Int32) : String?
+def padding_fault(query: String, chars: Int32) -> String?
   opt = 12 + chars + 2 + 4
   wanted = 128
   while wanted < opt + 15
@@ -218,7 +218,7 @@ def padding_fault(query : String, chars : Int32) : String?
 end
 
 # *bytes* as the String a message is.
-def wire(bytes : Array(UInt8)) : String
+def wire(bytes: Array(UInt8)) -> String
   String.build(bytes.size) { |writer| bytes.each { |byte| writer.push(byte) } }
 end
 

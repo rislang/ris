@@ -8,14 +8,14 @@ import std/socket::{IyiSocket, SocketError}
 # buffer, and the close handshake. The first frames come as the handshake's
 # leftover, the rest through the socket.
 
-def unfinished(frame : String) : String
+def unfinished(frame: String) -> String
   String.build do |w|
     w.push(frame.byte_at(0) & 127_u8)
     w << frame[1, frame.bytesize - 1]
   end
 end
 
-def show(got) : Nil
+def show(got) -> Nil
   case got
   in Message
     if got.binary? && got.data.bytesize < 40

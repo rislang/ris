@@ -28,15 +28,15 @@ BUDGET_NS=2000
 cat > "$work/bare.ri" <<'EOF'
 module bare
 
-def nothing : Nil
+def nothing -> Nil
 end
 
-def step(i : Int32) : Int32
+def step(i: Int32) -> Int32
   nothing
   i
 end
 
-pub def total(n : Int32) : Int32
+pub def total(n: Int32) -> Int32
   acc = 0
   i = 0
   while i < n
@@ -52,15 +52,15 @@ EOF
 cat > "$work/deferred.ri" <<'EOF'
 module deferred
 
-def nothing : Nil
+def nothing -> Nil
 end
 
-def step(i : Int32) : Int32
+def step(i: Int32) -> Int32
   defer nothing
   i
 end
 
-pub def total(n : Int32) : Int32
+pub def total(n: Int32) -> Int32
   acc = 0
   i = 0
   while i < n
@@ -114,7 +114,7 @@ echo "defer cost: inside the budget"
 # both share.
 defers() { # defers <n> <file>: one def, n `defer x += 1` in its scope
   {
-    echo 'def f : Int32'
+    echo 'def f -> Int32'
     echo '  x = 0'
     i=0
     while [ "$i" -lt "$1" ]; do

@@ -6,7 +6,7 @@ import std/tls::{RisTlsSessionSlot, TlsConfig, TlsHeldTicket, TlsMadeUnder, TlsS
 import std/x509::{Certificate, X509Error}
 
 # Linux's resident pages and mappings, as in scope_frees.
-def resident : Int64
+def resident -> Int64
   text = File.read("/proc/self/statm")
   at = 0
   while text[at] != 32_u8
@@ -21,7 +21,7 @@ def resident : Int64
   pages * 4096
 end
 
-def mappings : Int32
+def mappings -> Int32
   count = 0
   File.read("/proc/self/maps").each_byte do |byte|
     count += 1 if byte == 10_u8
@@ -29,7 +29,7 @@ def mappings : Int32
   count
 end
 
-def fill(session : TlsSession, config : TlsConfig, count : Int32) : Nil
+def fill(session: TlsSession, config: TlsConfig, count: Int32) -> Nil
   at = 0
   while at < count
     # The snapshot and every byte buffer die at the end of this round.
@@ -99,7 +99,7 @@ raise "expired tickets retained" unless session.size == 0
 puts "PASS: newest ticket, independent bytes, trust and expiry"
 
 # A deterministic Ed25519 certificate, valid until 2030-01-01.
-def certificate_der : Array(UInt8)
+def certificate_der -> Array(UInt8)
   hex =
     "3081ee3081a1a003020102020101300506032b65703014311230100603550403" +
       "0c09746170652e74657374301e170d3230303130313030303030305a170d3330" +
@@ -119,7 +119,7 @@ def certificate_der : Array(UInt8)
   bytes
 end
 
-def keep_certificate(session : TlsSession, config : TlsConfig) : Nil
+def keep_certificate(session: TlsSession, config: TlsConfig) -> Nil
   certificate = Certificate.parse(certificate_der)
   raise "fixture certificate" if certificate.is_a?(X509Error)
   under = TlsMadeUnder.new(config)
@@ -212,8 +212,8 @@ puts "PASS: certificate DER rebuilt on caller tape and session limits"
 
 # TlsClient's resumption: take_into refills the client's own slot, so
 # resuming many times does not grow program storage.
-def resume(session : TlsSession, config : TlsConfig,
-           slot : RisTlsSessionSlot, count : Int32) : Nil
+def resume(session: TlsSession, config: TlsConfig,
+           slot: RisTlsSessionSlot, count: Int32) -> Nil
   at = 0
   while at < count
     keep_certificate(session, config)

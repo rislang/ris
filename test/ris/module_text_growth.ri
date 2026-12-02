@@ -4,7 +4,7 @@
 # block round and appended to there (SPEC 1.5).
 module test/ris/module_text_growth
 
-def piece(i : Int32) : String
+def piece(i: Int32) -> String
   i.to_s
 end
 

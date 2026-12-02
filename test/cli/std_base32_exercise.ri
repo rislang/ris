@@ -7,22 +7,22 @@ module bench/std_base32_exercise
 
 import std/base32::{Base32, Base32Hex, Base32Error}
 
-def assert_true(cond : Bool, msg : String) : Nil
+def assert_true(cond: Bool, msg: String) -> Nil
   raise "ASSERTION FAILED: #{msg}" unless cond
 end
 
-def assert_str(expected : String, actual : String, msg : String) : Nil
+def assert_str(expected: String, actual: String, msg: String) -> Nil
   raise "ASSERTION FAILED: #{msg}\n  expected #{expected.inspect}\n  got      #{actual.inspect}" unless expected == actual
 end
 
 # What a decode answered, as one string: the bytes as text, or the
 # error's sentence after "error: ".
 # A decode answers its bytes as text now; the error alike.
-def said(answer : String | Base32Error) : String
+def said(answer: String | Base32Error) -> String
   answer.is_a?(Base32Error) ? "error: " + answer.message : answer
 end
 
-def said(answer : Array(UInt8) | Base32Error) : String
+def said(answer: Array(UInt8) | Base32Error) -> String
   if answer.is_a?(Base32Error)
     "error: " + answer.message
   else

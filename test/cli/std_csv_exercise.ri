@@ -7,23 +7,23 @@ module bench/std_csv_exercise
 
 import std/int
 
-def assert_true(cond : Bool, msg : String) : Nil
+def assert_true(cond: Bool, msg: String) -> Nil
   raise "ASSERTION FAILED: #{msg}" unless cond
 end
 
-def assert_str(expected : String, actual : String, msg : String) : Nil
+def assert_str(expected: String, actual: String, msg: String) -> Nil
   raise "ASSERTION FAILED: #{msg}\n  expected #{expected.inspect}\n  got      #{actual.inspect}" unless expected == actual
 end
 
 # Every row of *text*, kept past the parse.
-def csv_rows(text : String) : Array(Array(String))
+def csv_rows(text: String) -> Array(Array(String))
   rows = [] of Array(String)
   CSV.parse(text) { |row| rows << row.copy_to(Program.tape) }
   rows
 end
 
 # What `CSV.parse` panicked with, or "parsed" and the rows.
-def csv_refusal(doc : String) : String
+def csv_refusal(doc: String) -> String
   said = ""
   group do |g|
     attempt = g.spawn { csv_rows(doc).inspect }
@@ -40,7 +40,7 @@ import std/file::{File}
 
 # Every row a reader gives, or the error's message, as one string.
 # Each row is written as it is read: the reader refills it.
-def read_all(r : CSVReader) : String
+def read_all(r: CSVReader) -> String
   io = ""
   io << "["
   first = true
@@ -62,13 +62,13 @@ def read_all(r : CSVReader) : String
 end
 
 # The header row as inspected, or the error's message.
-def headers_text(r : CSVReader) : String
+def headers_text(r: CSVReader) -> String
   head = r.headers
   head.is_a?(CSVError) ? head.message : head.inspect
 end
 
 # The first error a reader answers, "none" if it reads to the end.
-def first_error(r : CSVReader) : CSVError | Nil
+def first_error(r: CSVReader) -> CSVError | Nil
   while true
     got = r.next_row
     return got if got.is_a?(CSVError)
@@ -76,13 +76,13 @@ def first_error(r : CSVReader) : CSVError | Nil
   end
 end
 
-def error_of(doc : String, same_size : Bool = false) : String
+def error_of(doc: String, same_size: Bool = false) -> String
   reader = CSVReader.new(doc, same_size: same_size)
   e = first_error(reader)
   e ? "#{e.message} [#{e.line}:#{e.column}]" : "none"
 end
 
-def written(rows : Array(Array(String)), quote_all : Bool = false, line_end : String = "\n", separator : Char = ',', quote : Char = '"') : String
+def written(rows: Array(Array(String)), quote_all: Bool = false, line_end: String = "\n", separator: Char = ',', quote: Char = '"') -> String
   m = Memory.new
   w = CSVWriter.new(m, separator: separator, quote: quote, quote_all: quote_all, line_end: line_end)
   rows.each { |row| w.row(row) }
@@ -91,12 +91,12 @@ end
 
 # A seeded generator, so a run's corpus is the next run's.
 class Lcg
-  @state : UInt64
+  @state: UInt64
 
-  def initialize(@state : UInt64)
+  def initialize(@state: UInt64)
   end
 
-  def below(n : Int32) : Int32
+  def below(n: Int32) -> Int32
     @state = @state &* 6364136223846793005_u64 &+ 1442695040888963407_u64
     ((@state >> 33) % n.to_u64).to_i32
   end
@@ -104,7 +104,7 @@ end
 
 PIECES = ["a", "b", "Z", "0", " ", ",", ";", "\"", "'", "\n", "\r\n", "\r", "ğ", "€", "😀", "\t", "x y"]
 
-def random_rows(rng : Lcg, count : Int32) : Array(Array(String))
+def random_rows(rng: Lcg, count: Int32) -> Array(Array(String))
   rows = [] of Array(String)
   count.times do
     row = [] of String

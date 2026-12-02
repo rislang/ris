@@ -12,7 +12,7 @@ class Object
       {% if name.is_a?(TypeDeclaration) %}
         @{{ name }}
 
-        def {{ name.var.id }} : {{ name.type }}
+        def {{ name.var.id }} -> {{ name.type }}
           @{{ name.var.id }}
         end
       {% else %}
@@ -49,11 +49,11 @@ class Object
       {% if name.is_a?(TypeDeclaration) %}
         @{{ name }}
 
-        def {{ name.var.id }} : {{ name.type }}
+        def {{ name.var.id }} -> {{ name.type }}
           @{{ name.var.id }}
         end
 
-        def {{ name.var.id }}=(value : {{ name.type }}) : {{ name.type }}
+        def {{ name.var.id }}=(value: {{ name.type }}) -> {{ name.type }}
           @{{ name.var.id }} = value
         end
       {% else %}

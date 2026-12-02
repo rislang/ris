@@ -24,14 +24,14 @@ raise "ca.pem" unless roots.is_a?(Array(Certificate))
 dot_port = File.read("#{dir}/dot.port").as_tape.strip.to_i
 doh_port = File.read("#{dir}/doh.port").as_tape.strip.to_i
 
-def config(made : TlsConfig, roots : Array(Certificate)) : Nil
+def config(made: TlsConfig, roots: Array(Certificate)) -> Nil
   made.roots = roots
   made.alpn.clear
   made.alpn << "http/1.1"
   nil
 end
 
-def ask(resolver : Resolver, name : String) : Nil
+def ask(resolver: Resolver, name: String) -> Nil
   got = resolver.resolve(name)
   if got.is_a?(Array(IPAddress))
     puts "#{name} #{got.map(&.to_s).join(" ")}"

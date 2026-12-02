@@ -177,7 +177,7 @@ class Iyi::TopLevelVisitor < Iyi::SemanticVisitor
         # `Exception` is the runtime's and has no hierarchy under it.
         if superclass.same?(@program.types["Exception"]?) && @program.iyi_prelude? && Lexer.iyi_source?(node.location.try(&.filename))
           node_superclass.raise "ris has no exception hierarchy: an error is a type of its own, `struct #{node.name}` " \
-                                "with a `def message : String` and `impl Error for #{node.name}`, returned as a member " \
+                                "with a `def message -> String` and `impl Error for #{node.name}`, returned as a member " \
                                 "of the result's union, `Int32 | #{node.name}` (iyi SPEC III.1)"
         end
       else

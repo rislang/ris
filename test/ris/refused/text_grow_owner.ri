@@ -7,7 +7,7 @@ end
 @[OnTape]
 class TextOwner
   include IndirectTextOwner
-  @text : String = ""
+  @text: String = ""
 end
 
 TextOwner.new.append

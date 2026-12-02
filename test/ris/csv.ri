@@ -7,7 +7,7 @@ import std/io::{Memory}
 # a String with a header and over a stream, a writer, and an error.
 # CSV.parse yields each row, freed after it: rows kept are copied.
 
-def rows_of(text : String) : Array(Array(String))
+def rows_of(text: String) -> Array(Array(String))
   rows = [] of Array(String)
   CSV.parse(text) { |row| rows << row.copy_to(Program.tape) }
   rows

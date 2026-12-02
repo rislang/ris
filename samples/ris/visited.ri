@@ -27,7 +27,7 @@ links = {
 } of String => Array(String)
 
 # Everything reachable from `start`, breadth first, each page once.
-def reachable(links : Hash(String, Array(String)), start : String) : Set(String)
+def reachable(links: Hash(String, Array(String)), start: String) -> Set(String)
   seen = Set(String).new
   seen.add(start)
   queue = [start]

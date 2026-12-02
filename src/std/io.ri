@@ -36,7 +36,7 @@
 module std/io
 
 class ::IyiIO
-  def write_byte(byte : UInt8) : Nil
+  def write_byte(byte: UInt8) -> Nil
     b = byte
     write(pointerof(b), 1)
   end
@@ -48,7 +48,7 @@ class ::IyiIO
   # 3-7), so an overlong form, a surrogate and a code point past U+10FFFF
   # are refused at the byte that gives them away, not decoded into a Char
   # outside Unicode.
-  def read_char : Char?
+  def read_char -> Char?
     lead = read_byte
     return nil unless lead
     return lead.unsafe_chr if lead < 128_u8
@@ -87,7 +87,7 @@ class ::IyiIO
   end
 
   # Every remaining line, `chomp` dropping the line ends.
-  def lines(texts : String::Builder, chomp : Bool = false) : Array(String)
+  def lines(texts: String::Builder, chomp: Bool = false) -> Array(String)
     result = [] of String
     while line = read_line(chomp)
       from = texts.bytesize
@@ -97,7 +97,7 @@ class ::IyiIO
     result
   end
 
-  def each_line(chomp : Bool = false, &block : String -> Nil) : Nil
+  def each_line(chomp: Bool = false, &block: String -> Nil) -> Nil
     while line = read_line(chomp)
       yield line
     end
@@ -106,15 +106,15 @@ class ::IyiIO
   # Everything left in `source` (at most `limit` bytes) written to
   # `target`, which is flushed; answers the number of bytes moved.
   # A pipe end's handle is copied through its checked `io`.
-  def self.copy(source : Std::Io::PipeReader | IyiIO,
-                target : Std::Io::PipeWriter | IyiIO,
-                limit : Int32? = nil) : Int64
+  def self.copy(source: Std::Io::PipeReader | IyiIO,
+                target: Std::Io::PipeWriter | IyiIO,
+                limit: Int32? = nil) -> Int64
     from = source.is_a?(IyiIO) ? source : source.io
     to = target.is_a?(IyiIO) ? target : target.io
     copy_io(from, to, limit)
   end
 
-  def self.copy_io(source : IyiIO, target : IyiIO, limit : Int32? = nil) : Int64
+  def self.copy_io(source: IyiIO, target: IyiIO, limit: Int32? = nil) -> Int64
     raise "negative limit: #{limit}" if limit && limit < 0
     total = 0_i64
     while true
@@ -133,7 +133,7 @@ class ::IyiIO
     total
   end
 
-  def <<(value) : self
+  def <<(value) -> self
     print(value)
     self
   end
@@ -152,7 +152,7 @@ class ::IyiIO
   # poller, never the thread. Closing the writer ends the reader after
   # the last byte; closing the reader refuses the next write (EPIPE, never
   # SIGPIPE). Other targets keep an in-process queue of writes.
-  def self.pipe : {Std::Io::PipeReader, Std::Io::PipeWriter}
+  def self.pipe -> {Std::Io::PipeReader, Std::Io::PipeWriter}
     {% if flag?(:linux) && (flag?(:x86_64) || flag?(:aarch64)) || flag?(:darwin) %}
       pipe_of(Std::Io::PipeSys.make)
     {% else %}
@@ -166,7 +166,7 @@ class ::IyiIO
     # it is not on the caller's tape; a closed end goes back to the pool
     # and a handle kept past its close is refused. The handles are built
     # in the caller's destination, a tuple of calls (SPEC 1.5).
-    def self.pipe_of(fds) : {Std::Io::PipeReader, Std::Io::PipeWriter}
+    def self.pipe_of(fds) -> {Std::Io::PipeReader, Std::Io::PipeWriter}
       {Std::Io::PipeReader.new(Std::Io::RisPipeEnd.take(fds[0], false)),
        Std::Io::PipeWriter.new(Std::Io::RisPipeEnd.take(fds[1], true))}
     end
@@ -185,7 +185,7 @@ end
         fun error_location = __error : Int32*
       end
 
-      def self.make : {Int32, Int32}
+      def self.make -> {Int32, Int32}
         pair = uninitialized Int32[2]
         fds = pointerof(pair).as(Int32*)
         raise "pipe: errno #{LibPipe.error_location.value}" if LibPipe.pipe(fds) != 0
@@ -199,7 +199,7 @@ end
       end
 
       # The count, or -errno.
-      def self.write(fd : Int32, buffer : Pointer(UInt8), count : Int32) : Int64
+      def self.write(fd: Int32, buffer: Pointer(UInt8), count: Int32) -> Int64
         put = LibPipe.write(fd, buffer.as(Void*), count.to_u64)
         put < 0_i64 ? -(LibPipe.error_location.value.to_i64) : put
       end
@@ -218,7 +218,7 @@ end
         SYS_RT_SIGTIMEDWAIT = 137_i64
       {% end %}
 
-      def self.make : {Int32, Int32}
+      def self.make -> {Int32, Int32}
         pair = uninitialized Int32[2]
         fds = pointerof(pair).as(Int32*)
         # O_CLOEXEC | O_NONBLOCK
@@ -230,7 +230,7 @@ end
       # The count, or -errno. A write to a pipe whose reader is gone raises
       # SIGPIPE on this thread: it is held for the write and taken off the
       # thread when the write answered EPIPE, as std/process's writes do.
-      def self.write(fd : Int32, buffer : Pointer(UInt8), count : Int32) : Int64
+      def self.write(fd: Int32, buffer: Pointer(UInt8), count: Int32) -> Int64
         masks = uninitialized UInt64[4]
         at = pointerof(masks).as(UInt64*)
         at[0] = 1_u64.unsafe_shl(12_u64) # SIGPIPE, 13
@@ -254,11 +254,11 @@ end
   # (`PipeReader`, `PipeWriter`) is refused instead of reading the next
   # pipe that reuses it.
   pub class RisPipeEnd < IyiIO
-    @writer : Bool = false
+    @writer: Bool = false
 
     # A pooled slot (`RisPipeSlot`) holding a closed end, or a new end
     # and slot in program storage.
-    def self.take(fd : Int32, writer : Bool) : RisPipeSlot
+    def self.take(fd: Int32, writer: Bool) -> RisPipeSlot
       slot = RisPipeSlot.take
       if slot.is_a?(RisPipeSlot)
         slot.io.as(RisPipeEnd).start(fd, writer)
@@ -270,23 +270,23 @@ end
       RisPipeSlot.on_program(io)
     end
 
-    def initialize(fd : Int32, writer : Bool)
+    def initialize(fd: Int32, writer: Bool)
       super(fd.to_i64, 4096, writer)
     end
 
-    protected def start(fd : Int32, writer : Bool) : Nil
+    protected def start(fd: Int32, writer: Bool) -> Nil
       reopen(fd.to_i64, writer)
       @writer = writer
     end
 
     # Closes the descriptor even when the last flush fails; the flush's
     # error still reaches the caller.
-    def close_always : Nil
+    def close_always -> Nil
       defer { close_fd }
       close
     end
 
-    private def close_fd : Nil
+    private def close_fd -> Nil
       return if closed?
       wake_closed(fd)
       __iyi_close(handle)
@@ -294,14 +294,14 @@ end
 
     # A cancelled wait is withdrawn (-2), not the end: the next read waits
     # again.
-    private def low_level_read(target_fd : Int64, buffer : Void*, count : UInt64) : Int64
+    private def low_level_read(target_fd: Int64, buffer: Void*, count: UInt64) -> Int64
       raise "a pipe's writer is not read from" if @writer && count >= 0_u64
       got = iyi_read(target_fd.to_i32, buffer, count)
       got.is_a?(Cancelled) ? -2_i64 : got
     end
 
     # A write returns when all of it is in the pipe.
-    private def low_level_write(target_fd : Int64, buffer : Void*, count : UInt64) : Int64
+    private def low_level_write(target_fd: Int64, buffer: Void*, count: UInt64) -> Int64
       raise "a pipe's reader is not written to" unless @writer
       fd = target_fd.to_i32
       bytes = buffer.as(Pointer(UInt8))
@@ -322,7 +322,7 @@ end
       count.to_i64
     end
 
-    private def low_level_close(target_fd : Int64) : Nil
+    private def low_level_close(target_fd: Int64) -> Nil
       wake_closed(target_fd.to_i32)
       __iyi_close(target_fd)
     end
@@ -331,69 +331,69 @@ end
   # The reading end of `IyiIO.pipe`: a handle over a pooled end.
   @[OnTape]
   pub struct PipeReader
-    @end : RisPipeSlot
-    @generation : UInt64
+    @end: RisPipeSlot
+    @generation: UInt64
 
-    def initialize(@end : RisPipeSlot)
+    def initialize(@end: RisPipeSlot)
       @generation = @end.generation
     end
 
     # A joined task transfers the same handle, never a new fd.
-    def __iyi_copy_into(target : Pointer(self), work : RisCopyWork) : Nil
+    def __iyi_copy_into(target: Pointer(self), work: RisCopyWork) -> Nil
       target.value = self
     end
 
     # The end as an `IyiIO`, for code that takes one (`IyiIO.copy`, a
     # response body); refused once this handle's end is closed.
-    def io : IyiIO
+    def io -> IyiIO
       return @end.io if @end.generation == @generation
       raise "this pipe end is closed; its handle is not used after close"
     end
 
-    def closed? : Bool
+    def closed? -> Bool
       @end.generation != @generation
     end
 
     # Closing twice is nothing: the end may already serve another pipe.
-    def close : Nil
+    def close -> Nil
       return if closed?
       defer { @end.recycle }
       @end.io.as(RisPipeEnd).close_always
     end
 
-    def fd : Int32
+    def fd -> Int32
       io.fd
     end
 
-    def eof? : Bool
+    def eof? -> Bool
       io.eof?
     end
 
-    def read_failed? : Bool
+    def read_failed? -> Bool
       io.read_failed?
     end
 
-    def read_byte : UInt8?
+    def read_byte -> UInt8?
       io.read_byte
     end
 
-    def read_bytes(count : Int32) : String
+    def read_bytes(count: Int32) -> String
       io.read_bytes(count)
     end
 
-    def read_str(count : Int32) : String
+    def read_str(count: Int32) -> String
       io.read_str(count)
     end
 
-    def read_str(count : Int32, into : String::Builder) : Int32
+    def read_str(count: Int32, into: String::Builder) -> Int32
       io.read_str(count, into)
     end
 
-    def read_line(chomp : Bool = false) : String?
+    def read_line(chomp: Bool = false) -> String?
       io.read_line(chomp)
     end
 
-    def each_line(chomp : Bool = false, &block : String -> Nil) : Nil
+    def each_line(chomp: Bool = false, &block: String -> Nil) -> Nil
       while line = io.read_line(chomp)
         yield line
       end
@@ -404,57 +404,57 @@ end
   # returns when all of it is in the pipe.
   @[OnTape]
   pub struct PipeWriter
-    @end : RisPipeSlot
-    @generation : UInt64
+    @end: RisPipeSlot
+    @generation: UInt64
 
-    def initialize(@end : RisPipeSlot)
+    def initialize(@end: RisPipeSlot)
       @generation = @end.generation
     end
 
     # A joined task transfers the same handle, never a new fd.
-    def __iyi_copy_into(target : Pointer(self), work : RisCopyWork) : Nil
+    def __iyi_copy_into(target: Pointer(self), work: RisCopyWork) -> Nil
       target.value = self
     end
 
     # The end as an `IyiIO`; refused once this handle's end is closed.
-    def io : IyiIO
+    def io -> IyiIO
       return @end.io if @end.generation == @generation
       raise "this pipe end is closed; its handle is not used after close"
     end
 
-    def closed? : Bool
+    def closed? -> Bool
       @end.generation != @generation
     end
 
     # Closing twice is nothing: the end may already serve another pipe.
-    def close : Nil
+    def close -> Nil
       return if closed?
       defer { @end.recycle }
       @end.io.as(RisPipeEnd).close_always
     end
 
-    def fd : Int32
+    def fd -> Int32
       io.fd
     end
 
-    def write(text : String) : Nil
+    def write(text: String) -> Nil
       io.write(text)
     end
 
-    def print(value) : Nil
+    def print(value) -> Nil
       io.print(value)
     end
 
-    def puts(value) : Nil
+    def puts(value) -> Nil
       io.puts(value)
     end
 
-    def <<(value) : self
+    def <<(value) -> self
       io.print(value)
       self
     end
 
-    def flush : Nil
+    def flush -> Nil
       io.flush
     end
   end
@@ -467,17 +467,17 @@ end
       super(-1_i64, 4096, false)
     end
 
-    private def low_level_read(target_fd : Int64, buffer : Void*, count : UInt64) : Int64
+    private def low_level_read(target_fd: Int64, buffer: Void*, count: UInt64) -> Int64
       raise "IyiIO.pipe is only on Linux and macOS" if count >= 0_u64
       -1_i64
     end
 
-    private def low_level_write(target_fd : Int64, buffer : Void*, count : UInt64) : Int64
+    private def low_level_write(target_fd: Int64, buffer: Void*, count: UInt64) -> Int64
       raise "a pipe's reader is not written to" if count >= 0_u64
       -1_i64
     end
 
-    private def low_level_close(target_fd : Int64) : Nil
+    private def low_level_close(target_fd: Int64) -> Nil
     end
   end
 
@@ -487,17 +487,17 @@ end
       super(-1_i64, 4096, true)
     end
 
-    private def low_level_write(target_fd : Int64, buffer : Void*, count : UInt64) : Int64
+    private def low_level_write(target_fd: Int64, buffer: Void*, count: UInt64) -> Int64
       raise "IyiIO.pipe is only on Linux and macOS" if count >= 0_u64
       -1_i64
     end
 
-    private def low_level_read(target_fd : Int64, buffer : Void*, count : UInt64) : Int64
+    private def low_level_read(target_fd: Int64, buffer: Void*, count: UInt64) -> Int64
       raise "a pipe's writer is not read from" if count >= 0_u64
       -1_i64
     end
 
-    private def low_level_close(target_fd : Int64) : Nil
+    private def low_level_close(target_fd: Int64) -> Nil
     end
   end
 {% end %}
@@ -506,13 +506,13 @@ end
 # buffer; reads advance the cursor; `to_s` is the whole buffer.
 @[OnTape]
 pub class Memory < IyiIO
-  @buffer : Array(UInt8)
-  @capacity : Int32
-  @bytesize : Int32
-  @pos : Int32
-  @shut : Bool
+  @buffer: Array(UInt8)
+  @capacity: Int32
+  @bytesize: Int32
+  @pos: Int32
+  @shut: Bool
 
-  def initialize(capacity : Int32 = 64)
+  def initialize(capacity: Int32 = 64)
     raise "negative capacity: #{capacity}" if capacity < 0
     super(-1_i64, 16, false)
     @capacity = capacity < 16 ? 16 : capacity
@@ -523,7 +523,7 @@ pub class Memory < IyiIO
   end
 
   # A buffer holding a copy of `text`'s bytes, the cursor at its start.
-  def initialize(text : String)
+  def initialize(text: String)
     super(-1_i64, 16, false)
     len = text.bytesize
     @capacity = len < 16 ? 16 : len
@@ -535,64 +535,64 @@ pub class Memory < IyiIO
   end
 
   # Bytes held, written or given.
-  def size : Int32
+  def size -> Int32
     @bytesize
   end
 
-  def empty? : Bool
+  def empty? -> Bool
     @bytesize == 0
   end
 
   # The cursor, in bytes from the start. Int64, as a file's position is:
   # with `std/file` imported every `IyiIO` has a `pos : Int64`, and a
   # narrower answer here made `pos` on any `IyiIO` fail to compile.
-  def pos : Int64
+  def pos -> Int64
     @pos.to_i64
   end
 
-  def pos=(position : Int32) : Nil
+  def pos=(position: Int32) -> Nil
     raise "position #{position} out of range for #{@bytesize} bytes" if position < 0 || position > @bytesize
     @pos = position
   end
 
   # The cursor moved through an `IyiIO`: the stream's own position, not
   # the descriptor's that `std/file` would move.
-  def pos=(position : Int64) : Int64
+  def pos=(position: Int64) -> Int64
     raise "position #{position} out of range for #{@bytesize} bytes" if position < 0_i64 || position > @bytesize.to_i64
     @pos = position.to_i32
     position
   end
 
-  def rewind : Nil
+  def rewind -> Nil
     @pos = 0
   end
 
   # Forgets every byte; the cursor returns to the start.
-  def clear : Nil
+  def clear -> Nil
     @bytesize = 0
     @pos = 0
   end
 
-  def closed? : Bool
+  def closed? -> Bool
     @shut
   end
 
-  def close : Nil
+  def close -> Nil
     @shut = true
   end
 
-  def eof? : Bool
+  def eof? -> Bool
     @shut || @pos >= @bytesize
   end
 
-  def flush : Nil
+  def flush -> Nil
   end
 
-  def to_s : String
+  def to_s -> String
     String.build(@bytesize) { |writer| @bytesize.times { |i| writer.push(@buffer[i]) } }
   end
 
-  def read_byte : UInt8?
+  def read_byte -> UInt8?
     raise "cannot read from closed IO" if @shut
     return nil if @pos >= @bytesize
     b = @buffer[@pos]
@@ -600,7 +600,7 @@ pub class Memory < IyiIO
     b
   end
 
-  def read_bytes(count : Int32) : String
+  def read_bytes(count: Int32) -> String
     raise "cannot read from closed IO" if @shut
     raise "negative count: #{count}" if count < 0
     avail = @bytesize - @pos
@@ -611,7 +611,7 @@ pub class Memory < IyiIO
   end
 
   # Up to *count* bytes into the caller's builder; how many, 0 at the end.
-  def read_str(count : Int32, into : String::Builder) : Int32
+  def read_str(count: Int32, into: String::Builder) -> Int32
     raise "cannot read from closed IO" if @shut
     return 0 if count <= 0
     avail = @bytesize - @pos
@@ -625,11 +625,11 @@ pub class Memory < IyiIO
     take
   end
 
-  def read_all : String
+  def read_all -> String
     read_bytes(@bytesize - @pos)
   end
 
-  def read_line(chomp : Bool = false) : String?
+  def read_line(chomp: Bool = false) -> String?
     raise "cannot read from closed IO" if @shut
     return nil if @pos >= @bytesize
 
@@ -655,7 +655,7 @@ pub class Memory < IyiIO
     String.build(len) { |writer| len.times { |i| writer.push(@buffer[start + i]) } }
   end
 
-  def write(bytes : Pointer(UInt8), count : Int32) : Nil
+  def write(bytes: Pointer(UInt8), count: Int32) -> Nil
     raise "cannot write to closed IO" if @shut
     return if count <= 0
 
@@ -685,18 +685,18 @@ pub abstract class Reader < IyiIO
     super(-1_i64, 16, false)
   end
 
-  abstract def read_byte : UInt8?
+  abstract def read_byte -> UInt8?
 
-  def flush : Nil
+  def flush -> Nil
   end
 
-  def close : Nil
+  def close -> Nil
   end
 
   # The buffer grows with what arrives, up to `count`: a count is a most,
   # and `Sized#read_all` asks for its whole limit, so allocating it up
   # front took 2 GB to read two bytes under a limit of Int32::MAX.
-  def read_bytes(count : Int32) : String
+  def read_bytes(count: Int32) -> String
     raise "negative count: #{count}" if count < 0
     writer = String::Builder.new(count < 256 ? count : 256)
     while writer.length < count
@@ -709,13 +709,13 @@ pub abstract class Reader < IyiIO
 
   # Reader subclasses supply bytes rather than a descriptor. Preserve
   # their read_bytes dispatch when a decoder lends its own storage.
-  def read_str(count : Int32, into : String::Builder) : Int32
+  def read_str(count: Int32, into: String::Builder) -> Int32
     bytes = read_bytes(count)
     into << bytes
     bytes.bytesize
   end
 
-  def read_all : String
+  def read_all -> String
     writer = String::Builder.new
     while byte = read_byte
       writer.push(byte)
@@ -723,7 +723,7 @@ pub abstract class Reader < IyiIO
     writer.finish
   end
 
-  def read_line(chomp : Bool = false) : String?
+  def read_line(chomp: Bool = false) -> String?
     writer = String::Builder.new
     while byte = read_byte
       writer.push(byte)
@@ -738,25 +738,25 @@ end
 # At most `limit` bytes of another stream.
 @[OnTape]
 pub class Sized < Reader
-  @io : IyiIO
-  @remaining : Int32
+  @io: IyiIO
+  @remaining: Int32
 
-  def initialize(@io : IyiIO, limit : Int32)
+  def initialize(@io: IyiIO, limit: Int32)
     raise "negative limit: #{limit}" if limit < 0
     super()
     @remaining = limit
   end
 
   # Bytes the limit still allows, whether or not the stream has them.
-  def remaining : Int32
+  def remaining -> Int32
     @remaining
   end
 
-  def eof? : Bool
+  def eof? -> Bool
     @remaining == 0 || @io.eof?
   end
 
-  def read_byte : UInt8?
+  def read_byte -> UInt8?
     return nil if @remaining == 0
     b = @io.read_byte
     @remaining = @remaining - 1 if b
@@ -766,15 +766,15 @@ pub class Sized < Reader
   # The inner stream is asked for at most 64 KB at a time: a descriptor
   # stream's `read_bytes` allocates the whole count before it reads, and
   # `read_all` under a limit of Int32::MAX took 2 GB to read two bytes.
-  def read_bytes(count : Int32) : String
+  def read_bytes(count: Int32) -> String
     super(count)
   end
 
-  def read_all : String
+  def read_all -> String
     read_bytes(@remaining)
   end
 
-  def write(bytes : Pointer(UInt8), count : Int32) : Nil
+  def write(bytes: Pointer(UInt8), count: Int32) -> Nil
     raise "cannot write to a Sized reader"
   end
 end
@@ -784,15 +784,15 @@ end
 # the whole rest of the stream is answered.
 @[OnTape]
 pub class Delimited < Reader
-  @io : IyiIO
-  @delimiter : String
-  @matched : Int32
-  @finished : Bool
-  @out : Array(UInt8)
-  @out_pos : Int32
-  @out_len : Int32
+  @io: IyiIO
+  @delimiter: String
+  @matched: Int32
+  @finished: Bool
+  @out: Array(UInt8)
+  @out_pos: Int32
+  @out_len: Int32
 
-  def initialize(@io : IyiIO, @delimiter : String)
+  def initialize(@io: IyiIO, @delimiter: String)
     raise "empty delimiter" if @delimiter.bytesize == 0
     super()
     @matched = 0
@@ -802,7 +802,7 @@ pub class Delimited < Reader
     @out_len = 0
   end
 
-  def delimiter : String
+  def delimiter -> String
     @delimiter
   end
 
@@ -810,7 +810,7 @@ pub class Delimited < Reader
   # byte is held or the delimiter (or the end) is met. Answering from the
   # inner stream alone said "not yet" with nothing but the delimiter left,
   # and the next read answered nil.
-  def eof? : Bool
+  def eof? -> Bool
     while @out_pos >= @out_len
       return true if @finished
       pull
@@ -818,7 +818,7 @@ pub class Delimited < Reader
     false
   end
 
-  def read_byte : UInt8?
+  def read_byte -> UInt8?
     while @out_pos >= @out_len
       return nil if @finished
       pull
@@ -829,7 +829,7 @@ pub class Delimited < Reader
   end
 
   # One byte of the inner stream into the held content, or the end.
-  private def pull : Nil
+  private def pull -> Nil
     @out_pos = 0
     @out_len = 0
     b = @io.read_byte
@@ -853,7 +853,7 @@ pub class Delimited < Reader
   # One byte from the inner stream against the delimiter: matched bytes
   # are held back; on a mismatch the first held byte is content and the
   # rest, then `b`, are matched again from the start.
-  private def feed(b : UInt8) : Nil
+  private def feed(b: UInt8) -> Nil
     pattern = @delimiter
     if b == pattern[@matched]
       @matched = @matched + 1
@@ -878,7 +878,7 @@ pub class Delimited < Reader
     end
   end
 
-  def write(bytes : Pointer(UInt8), count : Int32) : Nil
+  def write(bytes: Pointer(UInt8), count: Int32) -> Nil
     raise "cannot write to a Delimited reader"
   end
 end
@@ -887,15 +887,15 @@ end
 # streams behind it.
 @[OnTape]
 pub class MultiWriter < IyiIO
-  @writers : Array(IyiIO)
-  @shut : Bool
+  @writers: Array(IyiIO)
+  @shut: Bool
 
-  def initialize(@writers : Array(IyiIO))
+  def initialize(@writers: Array(IyiIO))
     super(-1_i64, 16, false)
     @shut = false
   end
 
-  def write(bytes : Pointer(UInt8), count : Int32) : Nil
+  def write(bytes: Pointer(UInt8), count: Int32) -> Nil
     raise "cannot write to closed IO" if @shut
     return if count <= 0
     @writers.each do |writer|
@@ -903,38 +903,38 @@ pub class MultiWriter < IyiIO
     end
   end
 
-  def flush : Nil
+  def flush -> Nil
     @writers.each do |writer|
       writer.flush
     end
   end
 
-  def close : Nil
+  def close -> Nil
     flush
     @shut = true
   end
 
-  def closed? : Bool
+  def closed? -> Bool
     @shut
   end
 
-  def eof? : Bool
+  def eof? -> Bool
     true
   end
 
-  def read_byte : UInt8?
+  def read_byte -> UInt8?
     raise "cannot read from a MultiWriter"
   end
 
-  def read_bytes(count : Int32) : String
+  def read_bytes(count: Int32) -> String
     raise "cannot read from a MultiWriter"
   end
 
-  def read_all : String
+  def read_all -> String
     raise "cannot read from a MultiWriter"
   end
 
-  def read_line(chomp : Bool = false) : String?
+  def read_line(chomp: Bool = false) -> String?
     raise "cannot read from a MultiWriter"
   end
 end
@@ -944,12 +944,12 @@ end
 pub class Hexdump
   HEX = "0123456789abcdef"
 
-  @out : IyiIO
+  @out: IyiIO
 
-  def initialize(@out : IyiIO)
+  def initialize(@out: IyiIO)
   end
 
-  private def dump_bytes(bytes : String, count : Int32) : Nil
+  private def dump_bytes(bytes: String, count: Int32) -> Nil
     raise "negative count: #{count}" if count < 0
     line = Array(UInt8).new(80, 0_u8)
     writer = String::Builder.new
@@ -1010,12 +1010,12 @@ pub class Hexdump
     @out.flush
   end
 
-  def dump(text : String) : Nil
+  def dump(text: String) -> Nil
     dump_bytes(text, text.bytesize)
   end
 
   # Everything left in `source`.
-  def dump(source : IyiIO) : Nil
+  def dump(source: IyiIO) -> Nil
     dump(source.read_all)
   end
 end
@@ -1025,28 +1025,28 @@ pub struct ByteFormat
   # unsigned conversion: the bit pattern of a signed integer as a UInt64
   # and back.
   struct Bits
-    def self.of_int64(value : Int64) : UInt64
+    def self.of_int64(value: Int64) -> UInt64
       return value.to_u64 if value >= 0_i64
       0xFFFFFFFFFFFFFFFF_u64 - (-(value + 1_i64)).to_u64
     end
 
-    def self.to_int64(bits : UInt64) : Int64
+    def self.to_int64(bits: UInt64) -> Int64
       return bits.to_i64 if bits < 0x8000000000000000_u64
       -((0xFFFFFFFFFFFFFFFF_u64 - bits).to_i64) - 1_i64
     end
 
-    def self.of_int32(value : Int32) : UInt64
+    def self.of_int32(value: Int32) -> UInt64
       return value.to_u64 if value >= 0
       0x100000000_u64 - (-(value.to_i64)).to_u64
     end
 
-    def self.to_int32(bits : UInt64) : Int32
+    def self.to_int32(bits: UInt64) -> Int32
       return bits.to_i32 if bits < 0x80000000_u64
       (bits.to_i64 - 0x100000000_i64).to_i32
     end
 
     # The low `count` bytes of `bits`, least significant first.
-    def self.put_little(bits : UInt64, buffer : String::Builder | IyiIO, count : Int32) : Nil
+    def self.put_little(bits: UInt64, buffer: String::Builder | IyiIO, count: Int32) -> Nil
       i = 0
       while i < count
         buffer.write_byte((bits & 0xff_u64).to_u8)
@@ -1055,8 +1055,8 @@ pub struct ByteFormat
       end
     end
 
-    def self.put_big(bits : UInt64, buffer : String::Builder | IyiIO,
-                     count : Int32) : Nil
+    def self.put_big(bits: UInt64, buffer: String::Builder | IyiIO,
+                     count: Int32) -> Nil
       i = count - 1
       while i >= 0
         buffer.write_byte(((bits.unsafe_shr((i * 8).to_u64)) & 0xff_u64).to_u8)
@@ -1064,7 +1064,7 @@ pub struct ByteFormat
       end
     end
 
-    def self.get_little(buffer : String, count : Int32) : UInt64
+    def self.get_little(buffer: String, count: Int32) -> UInt64
       bits = 0_u64
       i = count - 1
       while i >= 0
@@ -1074,7 +1074,7 @@ pub struct ByteFormat
       bits
     end
 
-    def self.get_big(buffer : String, count : Int32) : UInt64
+    def self.get_big(buffer: String, count: Int32) -> UInt64
       bits = 0_u64
       i = 0
       while i < count
@@ -1085,7 +1085,7 @@ pub struct ByteFormat
     end
 
     # `count` bytes out of `io`, or a refusal naming the shortfall.
-    def self.take(io : IyiIO, count : Int32) : String
+    def self.take(io: IyiIO, count: Int32) -> String
       chunk = io.read_bytes(count)
       raise "unexpected end of input: needed #{count} bytes, got #{chunk.bytesize}" if chunk.bytesize < count
       chunk
@@ -1093,101 +1093,101 @@ pub struct ByteFormat
   end
 
   pub struct LittleEndian
-    def self.encode(value : Int32, buffer : String::Builder | IyiIO) : Nil
+    def self.encode(value: Int32, buffer: String::Builder | IyiIO) -> Nil
       Bits.put_little(Bits.of_int32(value), buffer, 4)
     end
 
-    def self.encode(value : Int64, buffer : String::Builder | IyiIO) : Nil
+    def self.encode(value: Int64, buffer: String::Builder | IyiIO) -> Nil
       Bits.put_little(Bits.of_int64(value), buffer, 8)
     end
 
-    def self.encode(value : UInt64, buffer : String::Builder | IyiIO) : Nil
+    def self.encode(value: UInt64, buffer: String::Builder | IyiIO) -> Nil
       Bits.put_little(value, buffer, 8)
     end
 
-    def self.encode(value : UInt8, buffer : String::Builder | IyiIO) : Nil
+    def self.encode(value: UInt8, buffer: String::Builder | IyiIO) -> Nil
       buffer.write_byte(value)
     end
 
-    def self.decode_int32(buffer : String) : Int32
+    def self.decode_int32(buffer: String) -> Int32
       Bits.to_int32(Bits.get_little(buffer, 4))
     end
 
-    def self.decode_int64(buffer : String) : Int64
+    def self.decode_int64(buffer: String) -> Int64
       Bits.to_int64(Bits.get_little(buffer, 8))
     end
 
-    def self.decode_uint64(buffer : String) : UInt64
+    def self.decode_uint64(buffer: String) -> UInt64
       Bits.get_little(buffer, 8)
     end
 
-    def self.decode_uint8(buffer : String) : UInt8
+    def self.decode_uint8(buffer: String) -> UInt8
       buffer[0]
     end
 
-    def self.decode_int32(io : IyiIO) : Int32
+    def self.decode_int32(io: IyiIO) -> Int32
       Bits.to_int32(Bits.get_little(Bits.take(io, 4), 4))
     end
 
-    def self.decode_int64(io : IyiIO) : Int64
+    def self.decode_int64(io: IyiIO) -> Int64
       Bits.to_int64(Bits.get_little(Bits.take(io, 8), 8))
     end
 
-    def self.decode_uint64(io : IyiIO) : UInt64
+    def self.decode_uint64(io: IyiIO) -> UInt64
       Bits.get_little(Bits.take(io, 8), 8)
     end
 
-    def self.decode_uint8(io : IyiIO) : UInt8
+    def self.decode_uint8(io: IyiIO) -> UInt8
       Bits.take(io, 1)[0]
     end
   end
 
   pub struct BigEndian
-    def self.encode(value : Int32, buffer : String::Builder | IyiIO) : Nil
+    def self.encode(value: Int32, buffer: String::Builder | IyiIO) -> Nil
       Bits.put_big(Bits.of_int32(value), buffer, 4)
     end
 
-    def self.encode(value : Int64, buffer : String::Builder | IyiIO) : Nil
+    def self.encode(value: Int64, buffer: String::Builder | IyiIO) -> Nil
       Bits.put_big(Bits.of_int64(value), buffer, 8)
     end
 
-    def self.encode(value : UInt64, buffer : String::Builder | IyiIO) : Nil
+    def self.encode(value: UInt64, buffer: String::Builder | IyiIO) -> Nil
       Bits.put_big(value, buffer, 8)
     end
 
-    def self.encode(value : UInt8, buffer : String::Builder | IyiIO) : Nil
+    def self.encode(value: UInt8, buffer: String::Builder | IyiIO) -> Nil
       buffer.write_byte(value)
     end
 
-    def self.decode_int32(buffer : String) : Int32
+    def self.decode_int32(buffer: String) -> Int32
       Bits.to_int32(Bits.get_big(buffer, 4))
     end
 
-    def self.decode_int64(buffer : String) : Int64
+    def self.decode_int64(buffer: String) -> Int64
       Bits.to_int64(Bits.get_big(buffer, 8))
     end
 
-    def self.decode_uint64(buffer : String) : UInt64
+    def self.decode_uint64(buffer: String) -> UInt64
       Bits.get_big(buffer, 8)
     end
 
-    def self.decode_uint8(buffer : String) : UInt8
+    def self.decode_uint8(buffer: String) -> UInt8
       buffer[0]
     end
 
-    def self.decode_int32(io : IyiIO) : Int32
+    def self.decode_int32(io: IyiIO) -> Int32
       Bits.to_int32(Bits.get_big(Bits.take(io, 4), 4))
     end
 
-    def self.decode_int64(io : IyiIO) : Int64
+    def self.decode_int64(io: IyiIO) -> Int64
       Bits.to_int64(Bits.get_big(Bits.take(io, 8), 8))
     end
 
-    def self.decode_uint64(io : IyiIO) : UInt64
+    def self.decode_uint64(io: IyiIO) -> UInt64
       Bits.get_big(Bits.take(io, 8), 8)
     end
 
-    def self.decode_uint8(io : IyiIO) : UInt8
+    def self.decode_uint8(io: IyiIO) -> UInt8
       Bits.take(io, 1)[0]
     end
   end

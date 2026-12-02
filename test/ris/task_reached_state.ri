@@ -7,12 +7,12 @@ LIMITS = [3, 4]
 class Tally
   @@base = 10
 
-  def self.base : Int32
+  def self.base -> Int32
     @@base
   end
 end
 
-def total(list : Array(Int32)) : Int32
+def total(list: Array(Int32)) -> Int32
   list << Tally.base
   sum = 0
   list.each { |n| sum += n }

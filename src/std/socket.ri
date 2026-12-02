@@ -94,15 +94,15 @@ pub alias DnsError = Std::Dns::DnsError
 pub alias ResolvConf = Std::Dns::ResolvConf
 
 pub struct IPv4Address
-  getter b0 : UInt8
-  getter b1 : UInt8
-  getter b2 : UInt8
-  getter b3 : UInt8
+  getter b0: UInt8
+  getter b1: UInt8
+  getter b2: UInt8
+  getter b3: UInt8
 
-  def initialize(@b0 : UInt8, @b1 : UInt8, @b2 : UInt8, @b3 : UInt8)
+  def initialize(@b0: UInt8, @b1: UInt8, @b2: UInt8, @b3: UInt8)
   end
 
-  def to_s : String
+  def to_s -> String
     "#{@b0}.#{@b1}.#{@b2}.#{@b3}"
   end
 end
@@ -112,14 +112,14 @@ end
 # run of two or more zero groups as `::`, the first of two equal runs -
 # and an IPv4-mapped address with its dotted tail, `::ffff:192.0.2.1`.
 pub struct IPv6Address
-  getter high : UInt64
-  getter low : UInt64
+  getter high: UInt64
+  getter low: UInt64
 
-  def initialize(@high : UInt64, @low : UInt64)
+  def initialize(@high: UInt64, @low: UInt64)
   end
 
   # The sixteen bytes at *bytes*, network order.
-  def self.new(bytes : Pointer(UInt8)) : IPv6Address
+  def self.new(bytes: Pointer(UInt8)) -> IPv6Address
     high = 0_u64
     low = 0_u64
     index = 0
@@ -132,7 +132,7 @@ pub struct IPv6Address
   end
 
   # The sixteen bytes of *bytes*, network order.
-  def self.new(bytes : String) : IPv6Address
+  def self.new(bytes: String) -> IPv6Address
     high = 0_u64
     low = 0_u64
     index = 0
@@ -145,18 +145,18 @@ pub struct IPv6Address
   end
 
   # Byte *index*, 0 to 15.
-  def [](index : Int32) : UInt8
+  def [](index: Int32) -> UInt8
     word = index < 8 ? @high : @low
     word.unsafe_shr(((7 - (index & 7)) * 8).to_u64).unsafe_to_u8
   end
 
   # The 16-bit group *index*, 0 to 7. Not `group`: that name is the task
   # group's in iyi (iyi SPEC III.4.9).
-  def hextet(index : Int32) : Int32
+  def hextet(index: Int32) -> Int32
     (self[index * 2].to_i32 << 8) | self[index * 2 + 1].to_i32
   end
 
-  def to_s : String
+  def to_s -> String
     if @high == 0_u64 && @low.unsafe_shr(32_u64) == 0xFFFF_u64
       return "::ffff:#{self[12]}.#{self[13]}.#{self[14]}.#{self[15]}"
     end
@@ -183,7 +183,7 @@ pub struct IPv6Address
 
   # The hextets onto *into*, the run of zeros at *best* (none when below
   # 0) written `::`.
-  private def write_hextets(into : String::Builder, best : Int32, best_size : Int32) : Nil
+  private def write_hextets(into: String::Builder, best: Int32, best_size: Int32) -> Nil
     index = 0
     while index < 8
       if best >= 0 && index == best
@@ -210,43 +210,43 @@ pub alias IPAddress = IPv4Address | IPv6Address
 # none connected, every one of them with how its attempt ended.
 @[OnTape]
 pub struct SocketError
-  getter operation : String
-  getter code : Int32
+  getter operation: String
+  getter code: Int32
   # Why the host's name did not resolve; nil for every other failure.
-  getter dns_error : DnsError? = nil
+  getter dns_error: DnsError? = nil
   # What the protocol over the connection said went wrong; nil otherwise.
-  getter layer_reason : String? = nil
+  getter layer_reason: String? = nil
   # For a connect to a name that stood for more than one address: each
   # address in the order it was tried and how its attempt ended -
   # `[2001:db8::1]:443 timed out; 192.0.2.1:443 connection refused` - which
   # `reason` answers. Nil for every other failure.
-  getter tried : String? = nil
+  getter tried: String? = nil
 
-  def initialize(@operation : String, @code : Int32)
+  def initialize(@operation: String, @code: Int32)
   end
 
-  def initialize(@operation : String, @code : Int32, @dns_error : DnsError?)
+  def initialize(@operation: String, @code: Int32, @dns_error: DnsError?)
   end
 
   # A failure of the protocol over the connection, in its words: `cannot
   # read from example.com: tls: a record that does not decrypt`.
-  def self.layered(operation : String, reason : String) : SocketError
+  def self.layered(operation: String, reason: String) -> SocketError
     SocketError.new(operation, 0, nil, reason)
   end
 
-  def initialize(@operation : String, @code : Int32, @dns_error : DnsError?, @layer_reason : String?)
+  def initialize(@operation: String, @code: Int32, @dns_error: DnsError?, @layer_reason: String?)
   end
 
   # A connect to a name none of whose addresses took the connection:
   # *code* is what `refused?` and `timed_out?` read, and *tried* the
   # sentence naming every address.
-  def self.every_address(operation : String, code : Int32, tried : String) : SocketError
+  def self.every_address(operation: String, code: Int32, tried: String) -> SocketError
     SocketError.new(operation, code, nil, nil, tried)
   end
 
   # The same failure with its texts copied into *into*: what an object
   # keeps past the scope that made it.
-  def kept(into : String::Builder) : SocketError
+  def kept(into: String::Builder) -> SocketError
     dns = @dns_error
     layer = @layer_reason
     tried = @tried
@@ -254,25 +254,25 @@ pub struct SocketError
       layer ? SocketError.keep(into, layer) : nil, tried ? SocketError.keep(into, tried) : nil)
   end
 
-  protected def self.keep(into : String::Builder, text : String) : String
+  protected def self.keep(into: String::Builder, text: String) -> String
     from = into.bytesize
     into << text
     into.finish[from, text.bytesize]
   end
 
-  def initialize(@operation : String, @code : Int32, @dns_error : DnsError?, @layer_reason : String?, @tried : String?)
+  def initialize(@operation: String, @code: Int32, @dns_error: DnsError?, @layer_reason: String?, @tried: String?)
   end
 
   # The host was a name, and no address came of it: `dns_error` says why
   # (`not_found?` for NXDOMAIN, `server_failure?` for SERVFAIL, ...).
-  def unresolved? : ::Bool
+  def unresolved? -> ::Bool
     !@dns_error.nil?
   end
 
   # A wait for the peer that ran past its socket's timeout, carrying the
   # platform's own number for it so `reason` and `timed_out?` read it as
   # they read the kernel's.
-  def self.timed_out(operation : String) : SocketError
+  def self.timed_out(operation: String) -> SocketError
     {% if flag?(:win32) %}
       SocketError.new(operation, 10060)
     {% elsif flag?(:darwin) %}
@@ -284,7 +284,7 @@ pub struct SocketError
 
   # The peer is gone: it reset the connection, or closed it and the write
   # found the pipe broken, or the connection was aborted.
-  def disconnected? : ::Bool
+  def disconnected? -> ::Bool
     {% if flag?(:win32) %}
       @code == 10054 || @code == 10053 || @code == 10058
     {% elsif flag?(:darwin) %}
@@ -294,7 +294,7 @@ pub struct SocketError
     {% end %}
   end
 
-  def reason : String
+  def reason -> String
     if (layered = @layer_reason).is_a?(String)
       return layered
     end
@@ -327,49 +327,49 @@ pub struct SocketError
   end
 
   # EACCES: a port the system keeps from this user.
-  private def denied? : ::Bool
+  private def denied? -> ::Bool
     {% if flag?(:win32) %} @code == 10013 {% else %} @code == 13 {% end %}
   end
 
   # EADDRNOTAVAIL: an address that is not this host's, or the wildcard a
   # server prints, which Windows will not connect to.
-  private def unusable? : ::Bool
+  private def unusable? -> ::Bool
     {% if flag?(:win32) %} @code == 10049 {% elsif flag?(:darwin) %} @code == 49 {% else %} @code == 99 {% end %}
   end
 
-  private def reset? : ::Bool
+  private def reset? -> ::Bool
     {% if flag?(:win32) %} @code == 10054 {% elsif flag?(:darwin) %} @code == 54 {% else %} @code == 104 {% end %}
   end
 
-  private def broken_pipe? : ::Bool
+  private def broken_pipe? -> ::Bool
     {% if flag?(:win32) %} @code == 10058 {% else %} @code == 32 {% end %}
   end
 
-  private def aborted? : ::Bool
+  private def aborted? -> ::Bool
     {% if flag?(:win32) %} @code == 10053 {% elsif flag?(:darwin) %} @code == 53 {% else %} @code == 103 {% end %}
   end
 
-  def refused? : ::Bool
+  def refused? -> ::Bool
     {% if flag?(:win32) %} @code == 10061 {% elsif flag?(:darwin) %} @code == 61 {% else %} @code == 111 {% end %}
   end
 
   # ENOENT: a unix socket's path that is not there. Winsock answers a
   # missing path with a refusal, which says the same.
-  private def missing? : ::Bool
+  private def missing? -> ::Bool
     {% if flag?(:win32) %} false {% else %} @code == 2 {% end %}
   end
 
-  private def in_use? : ::Bool
+  private def in_use? -> ::Bool
     {% if flag?(:win32) %} @code == 10048 {% elsif flag?(:darwin) %} @code == 48 {% else %} @code == 98 {% end %}
   end
 
   # The peer did not answer in time: a connect the network timed out, or a
   # read or write past its socket's timeout.
-  def timed_out? : ::Bool
+  def timed_out? -> ::Bool
     {% if flag?(:win32) %} @code == 10060 {% elsif flag?(:darwin) %} @code == 60 {% else %} @code == 110 {% end %}
   end
 
-  def unreachable? : ::Bool
+  def unreachable? -> ::Bool
     {% if flag?(:win32) %}
       @code == 10065 || @code == 10051
     {% elsif flag?(:darwin) %}
@@ -381,7 +381,7 @@ pub struct SocketError
 end
 
 impl Error for SocketError
-  def message : String
+  def message -> String
     "cannot #{operation}: #{reason}"
   end
 end
@@ -397,29 +397,29 @@ end
   # them. Closing it closes the socket.
   @[OnTape]
   pub class SocketIO < IyiIO
-    getter socket : IyiSocket
+    getter socket: IyiSocket
 
-    def initialize(@socket : IyiSocket, buffer_size : Int32 = 4096)
+    def initialize(@socket: IyiSocket, buffer_size: Int32 = 4096)
       @socket.attach_stream
       super(-1_i64, buffer_size, false)
     end
 
     # A cancelled read is withdrawn (-2), not the end.
-    private def low_level_read(target_fd : Int64, buffer : Void*, count : UInt64) : Int64
+    private def low_level_read(target_fd: Int64, buffer: Void*, count: UInt64) -> Int64
       got = @socket.read(buffer.as(Pointer(UInt8)), count > 1073741824_u64 ? 1073741824 : count.to_i64.to_i32)
       return -2_i64 if got.is_a?(Cancelled)
       return -1_i64 if got.is_a?(SocketError)
       got.to_i64
     end
 
-    private def low_level_write(target_fd : Int64, buffer : Void*, count : UInt64) : Int64
+    private def low_level_write(target_fd: Int64, buffer: Void*, count: UInt64) -> Int64
       put = @socket.write(buffer.as(Pointer(UInt8)), count > 1073741824_u64 ? 1073741824 : count.to_i64.to_i32)
       raise "a write to a socket, its task cancelled while it waited" if put.is_a?(Cancelled)
       raise put.message if put.is_a?(SocketError)
       put.to_i64
     end
 
-    private def low_level_close(target_fd : Int64) : Nil
+    private def low_level_close(target_fd: Int64) -> Nil
       @socket.close
     end
   end
@@ -428,38 +428,38 @@ end
 @[OnTape]
 pub struct IyiSocket
   # Joined tasks transfer this handle; they never duplicate the OS resource.
-  def __iyi_copy_into(target : Pointer(self), work : RisCopyWork) : Nil
+  def __iyi_copy_into(target: Pointer(self), work: RisCopyWork) -> Nil
     target.value = self
   end
 
   # Copies share descriptor state, retained on the program owner.
   @[OnTape]
   struct State
-    property task_owned : Bool = false
-    property fd : Int32
-    property family : Int32
+    property task_owned: Bool = false
+    property fd: Int32
+    property family: Int32
     # A unix listener retains its path until close removes it.
-    property path : String? = nil
+    property path: String? = nil
     # Per-wait bounds; nil waits without a deadline.
-    property read_timeout_ms : Int32? = nil
-    property write_timeout_ms : Int32? = nil
-    property streamed : Bool = false
+    property read_timeout_ms: Int32? = nil
+    property write_timeout_ms: Int32? = nil
+    property streamed: Bool = false
 
-    def initialize(@fd : Int32, @family : Int32)
+    def initialize(@fd: Int32, @family: Int32)
     end
   end
 
-  @state : Pointer(State)
+  @state: Pointer(State)
 
-  def fd : Int32
+  def fd -> Int32
     @state.value.fd
   end
 
-  def family : Int32
+  def family -> Int32
     @state.value.family
   end
 
-  def object_id : UInt64
+  def object_id -> UInt64
     @state.address
   end
 
@@ -468,14 +468,14 @@ pub struct IyiSocket
   # fills in has to be made in it.
   # Its state on the program's storage: made in any scope, it outlives
   # it, so a def may answer it after other work.
-  def initialize(fd : Int32, family : Int32 = AF_INET)
+  def initialize(fd: Int32, family: Int32 = AF_INET)
     @state = Pointer(State).new(RisRegion.program_bytes(sizeof(State).to_u64))
     @state.value = State.new(fd, family)
   end
 
   # A task's own socket (*task_owned*): its state on the running tape,
   # released with the task, so it is made in the task's scope.
-  def initialize(fd : Int32, family : Int32, task_owned : Bool)
+  def initialize(fd: Int32, family: Int32, task_owned: Bool)
     address = task_owned ? RisRegion.tape_bytes(sizeof(State).to_u64) : RisRegion.program_bytes(sizeof(State).to_u64)
     @state = Pointer(State).new(address)
     @state.value = State.new(fd, family)
@@ -484,20 +484,20 @@ pub struct IyiSocket
 
   # The bounds on a read's and a write's wait, in milliseconds; nil waits
   # as long as it takes.
-  def read_timeout_ms : Int32?
+  def read_timeout_ms -> Int32?
     @state.value.read_timeout_ms
   end
 
-  def write_timeout_ms : Int32?
+  def write_timeout_ms -> Int32?
     @state.value.write_timeout_ms
   end
 
-  def read_timeout_ms=(ms : Int32?) : Int32?
+  def read_timeout_ms=(ms: Int32?) -> Int32?
     raise "negative timeout: #{ms}" if ms.is_a?(Int32) && ms < 0
     @state.value.read_timeout_ms = ms
   end
 
-  def write_timeout_ms=(ms : Int32?) : Int32?
+  def write_timeout_ms=(ms: Int32?) -> Int32?
     raise "negative timeout: #{ms}" if ms.is_a?(Int32) && ms < 0
     @state.value.write_timeout_ms = ms
   end
@@ -514,30 +514,30 @@ pub struct IyiSocket
   # 1.10 now; wrk against a server answering a streamed body went from
   # 1,211 to 10,702 requests a second. A unix socket has no Nagle to turn
   # off: it answers false and is left alone.
-  def nodelay=(on : ::Bool) : ::Bool
+  def nodelay=(on: ::Bool) -> ::Bool
     raise "socket is closed" if @state.value.fd < 0
     IyiSocket.__sys_set_nodelay(@state.value.fd, on) unless @state.value.family == AF_UNIX
     on
   end
 
   # Whether TCP_NODELAY is on, as the socket's option reads.
-  def nodelay? : ::Bool
+  def nodelay? -> ::Bool
     raise "socket is closed" if @state.value.fd < 0
     @state.value.family != AF_UNIX && IyiSocket.__sys_nodelay?(@state.value.fd)
   end
 
   # What every connected and accepted socket starts with: TCP_NODELAY, on
   # TCP; a unix socket has no Nagle.
-  def self.__send_at_once(fd : Int32, family : Int32) : Nil
+  def self.__send_at_once(fd: Int32, family: Int32) -> Nil
     __sys_set_nodelay(fd, true) unless family == AF_UNIX
   end
 
-  def to_unsafe : Int32
+  def to_unsafe -> Int32
     @state.value.fd
   end
 
   # A caller-owned stream may hold unread bytes for this descriptor.
-  def attach_stream : Nil
+  def attach_stream -> Nil
     @state.value.streamed = true
   end
 
@@ -592,24 +592,24 @@ pub struct IyiSocket
   # timeout's when the time ran out first. A name with one address is
   # connected to as an address is, and fails with that address's error.
   def self.connect(
-    host : String,
-    port : Int32,
-    timeout_ms : Int32 = -1,
-  ) : IyiSocket | Cancelled | SocketError
+    host: String,
+    port: Int32,
+    timeout_ms: Int32 = -1,
+  ) -> IyiSocket | Cancelled | SocketError
     # A choice of two calls, so the socket is made in the caller's scope.
     IyiSocket.named_checked?(host, timeout_ms) ? IyiSocket.needs_resolver(host) : connect_address(host, port, timeout_ms)
   end
 
   # A name without a resolver: a resolver is an owner the caller
   # declares (SPEC 2.1), so this form takes addresses and `localhost`.
-  def self.needs_resolver(host : String) : NoReturn
+  def self.needs_resolver(host: String) -> NoReturn
     raise "IyiSocket.connect: #{host.inspect} is a name; declare " \
           "resolver = Resolver.new, call resolver.read_system, then " \
           "IyiSocket.connect(host, port, resolver, timeout_ms)"
   end
 
   # Whether *host* is a name to look up; a negative timeout is refused.
-  def self.named_checked?(host : String, timeout_ms : Int32) : ::Bool
+  def self.named_checked?(host: String, timeout_ms: Int32) -> ::Bool
     raise "negative timeout: #{timeout_ms}" if timeout_ms < -1
     named?(host)
   end
@@ -619,29 +619,29 @@ pub struct IyiSocket
   # reach again - std/secure_dns's upstreams, which a resolver asks -
   # connects by this one. A name is the program's mistake, and refused.
   def self.connect_address(
-    address : String,
-    port : Int32,
-    timeout_ms : Int32 = -1,
-  ) : IyiSocket | Cancelled | SocketError
+    address: String,
+    port: Int32,
+    timeout_ms: Int32 = -1,
+  ) -> IyiSocket | Cancelled | SocketError
     # A choice of two calls, so what fails is said in the caller's scope.
     IyiSocket.local_address?(address, timeout_ms) ? race(address, port, loopback, timeout_ms) : connect_to(IyiSocket.packed(address, port), IyiSocket.family_of(address), endpoint(address, port), timeout_ms)
   end
 
   # Whether *address* is `localhost`; a name or a negative timeout is
   # the program's mistake, and refused.
-  def self.local_address?(address : String, timeout_ms : Int32) : ::Bool
+  def self.local_address?(address: String, timeout_ms: Int32) -> ::Bool
     raise "negative timeout: #{timeout_ms}" if timeout_ms < -1
     raise "#{address.inspect} is a name, not an address: connect(host, port) looks it up" if named?(address)
     localhost?(address)
   end
 
   # *address* and *port* packed as the OS takes them.
-  def self.packed(address : String, port : Int32) : String
+  def self.packed(address: String, port: Int32) -> String
     String.build(32) { |into| sockaddr(address, port, into) }
   end
 
   # The family *address* is in: IPv6 when bracketed or with a colon.
-  def self.family_of(address : String) : Int32
+  def self.family_of(address: String) -> Int32
     address.includes?(":") ? AF_INET6 : AF_INET
   end
 
@@ -649,11 +649,11 @@ pub struct IyiSocket
   # hosts file and search list of the program's choosing, rather than the
   # machine's. An address and `localhost` are what they are either way.
   def self.connect(
-    host : String,
-    port : Int32,
-    resolver : Resolver,
-    timeout_ms : Int32 = -1,
-  ) : IyiSocket | Cancelled | SocketError
+    host: String,
+    port: Int32,
+    resolver: Resolver,
+    timeout_ms: Int32 = -1,
+  ) -> IyiSocket | Cancelled | SocketError
     IyiSocket.named_checked?(host, timeout_ms) ? connect_named(host, port, resolver, timeout_ms) : connect_address(host, port, timeout_ms)
   end
 
@@ -662,11 +662,11 @@ pub struct IyiSocket
   # is all digits), and not `localhost`, which never leaves the machine
   # (RFC 6761 6.3). Everything else goes to the numeric parsers, whose
   # refusals are what they were.
-  private def self.named?(host : String) : ::Bool
+  private def self.named?(host: String) -> ::Bool
     !localhost?(host) && DnsName.valid?(host)
   end
 
-  private def self.connect_named(host : String, port : Int32, resolver : Resolver, timeout_ms : Int32) : IyiSocket | Cancelled | SocketError
+  private def self.connect_named(host: String, port: Int32, resolver: Resolver, timeout_ms: Int32) -> IyiSocket | Cancelled | SocketError
     # The port is refused before the name is asked about, as it is for an
     # address: a port that is not one is the program's mistake whatever
     # the name turns out to be. A choice of two calls, so the socket or
@@ -675,23 +675,23 @@ pub struct IyiSocket
   end
 
   # *host*, its *port* checked.
-  def self.port_checked(host : String, port : Int32) : String
+  def self.port_checked(host: String, port: Int32) -> String
     raise "port #{port} is not a port: 0 to 65535" if port < 0 || port > 65535
     host
   end
 
-  def self.found?(found : Array(IPAddress) | DnsError | Cancelled) : ::Bool
+  def self.found?(found: Array(IPAddress) | DnsError | Cancelled) -> ::Bool
     found.is_a?(Array(IPAddress))
   end
 
   # Why *host* has no address to connect to.
-  def self.not_found(host : String, found : Array(IPAddress) | DnsError | Cancelled) : Cancelled | SocketError
+  def self.not_found(host: String, found: Array(IPAddress) | DnsError | Cancelled) -> Cancelled | SocketError
     return SocketError.new("resolve #{host}", 0, found) if found.is_a?(DnsError)
     Cancelled.new
   end
 
   # What `localhost` stands for, in the order `connect` tries it.
-  def self.loopback : Array(IPAddress)
+  def self.loopback -> Array(IPAddress)
     [IPv4Address.new(127_u8, 0_u8, 0_u8, 1_u8).as(IPAddress), IPv6Address.new(0_u64, 1_u64).as(IPAddress)]
   end
 
@@ -709,7 +709,7 @@ pub struct IyiSocket
   # first when it has none, so a machine without IPv6 does not start every
   # connect with an attempt that cannot leave it. A name of one family is
   # left in the resolver's order, and asks nothing.
-  def self.attempt_order(addresses : Array(IPAddress)) : Array(IPAddress)
+  def self.attempt_order(addresses: Array(IPAddress)) -> Array(IPAddress)
     four = [] of IPAddress
     six = [] of IPAddress
     addresses.each do |address|
@@ -741,7 +741,7 @@ pub struct IyiSocket
   # route (ENETUNREACH).
   # The OS borrows the address for this UDP connect.
   @[TapeUnsafe]
-  private def self.routed?(address : IPv6Address) : ::Bool
+  private def self.routed?(address: IPv6Address) -> ::Bool
     fd = __sys_dgram_socket(AF_INET6)
     return false if fd < 0
     connected = __sys_dgram_connect(fd, make_sockaddr_in6(address, 9).to_unsafe, AF_INET6)
@@ -751,7 +751,7 @@ pub struct IyiSocket
 
   # One address of *host*'s, connected to: a failure names the host and
   # the address, `cannot connect to example.com:443 (192.0.2.1): ...`.
-  private def self.attempt(host : String, port : Int32, address : IPAddress, ms : Int32) : IyiSocket | Cancelled | SocketError
+  private def self.attempt(host: String, port: Int32, address: IPAddress, ms: Int32) -> IyiSocket | Cancelled | SocketError
     # A choice of two calls: the failure's sentence is made in the
     # caller's scope, where it is answered.
     address.is_a?(IPv4Address) ? connect_to(make_sockaddr_in(address, port), AF_INET, "#{endpoint(host, port)} (#{address})", ms) : connect_to(make_sockaddr_in6(address.as(IPv6Address), port), AF_INET6, "#{endpoint(host, port)} (#{address})", ms)
@@ -783,19 +783,19 @@ pub struct IyiSocket
     {% if flag?(:linux) || flag?(:darwin) %}
       # A choice of two calls: the socket or the failure is made in the
       # caller's scope.
-      private def self.race(host : String, port : Int32, addresses : Array(IPAddress), timeout_ms : Int32) : IyiSocket | Cancelled | SocketError
+      private def self.race(host: String, port: Int32, addresses: Array(IPAddress), timeout_ms: Int32) -> IyiSocket | Cancelled | SocketError
         IyiSocket.one_address?(port, addresses) ? attempt(host, port, addresses[0], timeout_ms) : race_polled(host, port, addresses, timeout_ms)
       end
     {% end %}
 
     # Whether *addresses* is one, so there is no race; a port that is not
     # one is refused.
-    def self.one_address?(port : Int32, addresses : Array(IPAddress)) : ::Bool
+    def self.one_address?(port: Int32, addresses: Array(IPAddress)) -> ::Bool
       raise "port #{port} is not a port: 0 to 65535" if port < 0 || port > 65535
       addresses.size == 1
     end
 
-    private def self.race_tasks(host : String, port : Int32, addresses : Array(IPAddress), timeout_ms : Int32) : IyiSocket | Cancelled | SocketError
+    private def self.race_tasks(host: String, port: Int32, addresses: Array(IPAddress), timeout_ms: Int32) -> IyiSocket | Cancelled | SocketError
       raise "port #{port} is not a port: 0 to 65535" if port < 0 || port > 65535
       return attempt(host, port, addresses[0], timeout_ms) if addresses.size == 1
       count = addresses.size
@@ -881,7 +881,7 @@ pub struct IyiSocket
       # time out, the caller cancelled or a panic - every socket but the
       # winner's is closed here, and the instance with them. Nothing in
       # the loop raises: a failed launch or watch is an attempt's error.
-      private def self.race_polled(host : String, port : Int32, addresses : Array(IPAddress), timeout_ms : Int32) : IyiSocket | Cancelled | SocketError
+      private def self.race_polled(host: String, port: Int32, addresses: Array(IPAddress), timeout_ms: Int32) -> IyiSocket | Cancelled | SocketError
         count = addresses.size
         outcomes = Array(IyiSocket | Cancelled | SocketError | Nil).new(count, nil)
         flying = Array(Int32).new(count, -1)
@@ -962,7 +962,7 @@ pub struct IyiSocket
       # One attempt's connect begun: its socket's descriptor, in flight and
       # an interest of *poll* under *index*, or how it ended at once.
       @[TapeUnsafe("connect(2) reads the packed address during the call")]
-      private def self.launch(host : String, port : Int32, address : IPAddress, poll : Int32, index : Int32) : Int32 | IyiSocket | SocketError
+      private def self.launch(host: String, port: Int32, address: IPAddress, poll: Int32, index: Int32) -> Int32 | IyiSocket | SocketError
         family = address.is_a?(IPv4Address) ? AF_INET : AF_INET6
         addr = address.is_a?(IPv4Address) ? make_sockaddr_in(address, port) :
           make_sockaddr_in6(address.as(IPv6Address), port)
@@ -1007,7 +1007,7 @@ pub struct IyiSocket
       # The handshakes *poll* says have ended, each taken off it with its
       # outcome in *outcomes*: a connected socket, or the failure SO_ERROR
       # names, its socket closed. How many ended.
-      private def self.handshakes_ended(host : String, port : Int32, addresses : Array(IPAddress), poll : Int32, flying : Array(Int32), outcomes : Array(IyiSocket | Cancelled | SocketError | Nil)) : Int32
+      private def self.handshakes_ended(host: String, port: Int32, addresses: Array(IPAddress), poll: Int32, flying: Array(Int32), outcomes: Array(IyiSocket | Cancelled | SocketError | Nil)) -> Int32
         {% if flag?(:darwin) %}
           # Sixteen kevents of 32 bytes; a zero timespec, so no wait.
           storage = uninitialized UInt64[64]
@@ -1060,7 +1060,7 @@ pub struct IyiSocket
       # Every socket of the race but the winner's (taken out of
       # *outcomes*) closed: those still in flight, and any other that
       # connected in the same round.
-      private def self.race_cleanup(poll : Int32, flying : Array(Int32), outcomes : Array(IyiSocket | Cancelled | SocketError | Nil)) : Nil
+      private def self.race_cleanup(poll: Int32, flying: Array(Int32), outcomes: Array(IyiSocket | Cancelled | SocketError | Nil)) -> Nil
         index = 0
         while index < flying.size
           fd = flying[index]
@@ -1083,7 +1083,7 @@ pub struct IyiSocket
     # One attempt, a task of the race's group. It captures only copied
     # Share values (SPEC 5.1); the caller reads its answer from the
     # task's value.
-    private def self.start_attempt(g : IyiGroup, host : String, port : Int32, address : IPAddress) : IyiTask(Attempt)
+    private def self.start_attempt(g: IyiGroup, host: String, port: Int32, address: IPAddress) -> IyiTask(Attempt)
       g.spawn do
         Attempt.new(attempt(host, port, address, -1))
       end
@@ -1093,7 +1093,7 @@ pub struct IyiSocket
     # first (-1: no bound), `Cancelled` when the caller was. It waits on the
     # oldest running attempt in slices of 2 ms and looks at all of them
     # between slices: a later one may fail first.
-    private def self.next_finished(tasks : Array(IyiTask(Attempt)), seen : Array(Bool), ms : Int32) : Int32 | Cancelled | Nil
+    private def self.next_finished(tasks: Array(IyiTask(Attempt)), seen: Array(Bool), ms: Int32) -> Int32 | Cancelled | Nil
       until_ms = ms < 0 ? -1_i64 : Resolver.now_ms + ms.to_i64
       while true
         oldest = -1
@@ -1127,7 +1127,7 @@ pub struct IyiSocket
     # Without the runtime there is no task to race in: the addresses are
     # tried one after another in the same order, each with the whole
     # *timeout_ms*, and fail the same way.
-    private def self.race(host : String, port : Int32, addresses : Array(IPAddress), timeout_ms : Int32) : IyiSocket | Cancelled | SocketError
+    private def self.race(host: String, port: Int32, addresses: Array(IPAddress), timeout_ms: Int32) -> IyiSocket | Cancelled | SocketError
       raise "port #{port} is not a port: 0 to 65535" if port < 0 || port > 65535
       return attempt(host, port, addresses[0], timeout_ms) if addresses.size == 1
       outcomes = Array(IyiSocket | Cancelled | SocketError | Nil).new(addresses.size, nil)
@@ -1148,7 +1148,7 @@ pub struct IyiSocket
   # came. *ran_out* is the timeout that ended the race, -1 when every
   # attempt failed on its own; the code is then a timeout's, and the first
   # attempt's otherwise, the most preferred address's failure.
-  private def self.every_address_failed(host : String, port : Int32, addresses : Array(IPAddress), outcomes : Array(IyiSocket | Cancelled | SocketError | Nil), started : Int32, ran_out : Int32) : SocketError
+  private def self.every_address_failed(host: String, port: Int32, addresses: Array(IPAddress), outcomes: Array(IyiSocket | Cancelled | SocketError | Nil), started: Int32, ran_out: Int32) -> SocketError
     # Grown in place: a round's text is freed with the round.
     tried = ""
     tried << "timed out after " << ran_out << " ms: " if ran_out >= 0
@@ -1184,7 +1184,7 @@ pub struct IyiSocket
   # *host* and *port* as a message names them: an IPv6 literal in its
   # brackets, as a URL writes it. Bare, `::1:57456` was an address with
   # no port, and `ff02::1:80` another address altogether.
-  def self.endpoint(host : String, port : Int32) : String
+  def self.endpoint(host: String, port: Int32) -> String
     writer = ""
     brackets = host.includes?(":") && !host.starts_with?("[")
     writer << '[' if brackets
@@ -1195,7 +1195,7 @@ pub struct IyiSocket
   end
 
   # The stream socket listening at *path*.
-  def self.connect_unix(path : String) : IyiSocket | Cancelled | SocketError
+  def self.connect_unix(path: String) -> IyiSocket | Cancelled | SocketError
     connect_to(make_sockaddr_un(path), AF_UNIX, path)
   end
 
@@ -1208,13 +1208,13 @@ pub struct IyiSocket
   # handshake is over.
   # The OS borrows the packed address until connect has completed.
   @[TapeUnsafe]
-  def self.connect_to(addr : String, family : Int32, peer : String,
-                      ms : Int32 = -1) : IyiSocket | Cancelled | SocketError
+  def self.connect_to(addr: String, family: Int32, peer: String,
+                      ms: Int32 = -1) -> IyiSocket | Cancelled | SocketError
     connect_to(addr.to_unsafe, family, peer, ms)
   end
 
   # One choice of two calls, so the socket is made in the caller's scope.
-  def self.connect_to(addr : Pointer(UInt8), family : Int32, peer : String, ms : Int32 = -1) : IyiSocket | Cancelled | SocketError
+  def self.connect_to(addr: Pointer(UInt8), family: Int32, peer: String, ms: Int32 = -1) -> IyiSocket | Cancelled | SocketError
     (fd = connect_fd(addr, family, ms)) >= 0 ? IyiSocket.new(fd.to_i32, family) : refusal(fd, "connect to #{peer}")
   end
 
@@ -1227,7 +1227,7 @@ pub struct IyiSocket
   FAILED_STEP   = -(2_i64 << 32)
 
   # The error a negative *fd* stands for, *operation* naming the step.
-  def self.refusal(fd : Int64, operation : String) : Cancelled | SocketError
+  def self.refusal(fd: Int64, operation: String) -> Cancelled | SocketError
     return Cancelled.new if fd == FD_CANCELLED
     return SocketError.timed_out(operation) if fd == FD_TIMED_OUT
     return SocketError.new("create a socket", (FAILED_CREATE - fd).to_i32) if fd > FAILED_STEP
@@ -1235,7 +1235,7 @@ pub struct IyiSocket
   end
 
   # The connected descriptor, or what went wrong (see `refusal`).
-  def self.connect_fd(addr : Pointer(UInt8), family : Int32, ms : Int32) : Int64
+  def self.connect_fd(addr: Pointer(UInt8), family: Int32, ms: Int32) -> Int64
     fd = __sys_socket(family)
     return FAILED_CREATE - __sys_code(fd.to_i64) if fd < 0
     __sys_no_sigpipe(fd)
@@ -1269,30 +1269,30 @@ pub struct IyiSocket
     fd.to_i64
   end
 
-  def accept : IyiSocket | Cancelled | SocketError
+  def accept -> IyiSocket | Cancelled | SocketError
     (fd = accept_fd) >= 0 ? IyiSocket.new(fd.to_i32, @state.value.family, task_owned: @state.value.task_owned) : IyiSocket.refusal(fd, "accept a connection")
   end
 
   # A connection this listener accepted and `release_fd` gave up, a
   # socket again, as `accept` makes one.
   @[NoSpec("SPEC 5.6 idle yield; proven by test/cli/std_http_idle_yield.ri")]
-  def adopt(fd : Int32) : IyiSocket
+  def adopt(fd: Int32) -> IyiSocket
     IyiSocket.new(fd, @state.value.family, task_owned: @state.value.task_owned)
   end
 
   # `accept` that does not wait: nil when no connection is queued. Tasks
   # sharing a listener all wake for one connection, and those that lose it
   # go back to what they were watching.
-  def accept_ready : IyiSocket | Cancelled | SocketError | Nil
+  def accept_ready -> IyiSocket | Cancelled | SocketError | Nil
     accepted_if_ready(accept_fd(false))
   end
 
-  private def accepted_if_ready(fd : Int64) : IyiSocket | Cancelled | SocketError | Nil
+  private def accepted_if_ready(fd: Int64) -> IyiSocket | Cancelled | SocketError | Nil
     fd == FD_NOT_READY ? nil : fd >= 0 ? IyiSocket.new(fd.to_i32, @state.value.family, task_owned: @state.value.task_owned) : IyiSocket.refusal(fd, "accept a connection")
   end
 
   # The accepted descriptor, or what went wrong (see `refusal`).
-  private def accept_fd(wait : ::Bool = true) : Int64
+  private def accept_fd(wait: ::Bool = true) -> Int64
     raise "socket is closed" if @state.value.fd < 0
     # A `sockaddr_storage`'s room: the peer's address in whichever family.
     storage = uninitialized UInt8[128]
@@ -1330,7 +1330,7 @@ pub struct IyiSocket
 
   # --- Reading and Writing ---
 
-  def read(max_bytes : Int32 = 4096) : String | Cancelled | SocketError
+  def read(max_bytes: Int32 = 4096) -> String | Cancelled | SocketError
     # `recv(-1)` died of "arithmetic overflow" on the `to_u64`, which names
     # neither the count nor the call; the enumerable's sentence for it.
     raise "negative count: #{max_bytes}" if max_bytes < 0
@@ -1347,7 +1347,7 @@ pub struct IyiSocket
 
   # Receive into the caller's tape; the OS borrows the builder's room.
   @[TapeUnsafe]
-  private def read_ready(max_bytes : Int32) : String | SocketError | Nil
+  private def read_ready(max_bytes: Int32) -> String | SocketError | Nil
     writer = String::Builder.new(max_bytes)
     received = 0_i64
     writer.unsafe_append(max_bytes) do |room|
@@ -1363,7 +1363,7 @@ pub struct IyiSocket
     writer.finish
   end
 
-  def read(buffer : Pointer(UInt8), count : Int32) : Int32 | Cancelled | SocketError
+  def read(buffer: Pointer(UInt8), count: Int32) -> Int32 | Cancelled | SocketError
     raise "negative count: #{count}" if count < 0
     raise "socket is closed" if @state.value.fd < 0
     while true
@@ -1381,7 +1381,7 @@ pub struct IyiSocket
   # writes straight into the writer's room, nothing copied. Answers how
   # many came, 0 at the end of the stream.
   @[TapeUnsafe]
-  def read(writer : String::Builder, max : Int32) : Int32 | Cancelled | SocketError
+  def read(writer: String::Builder, max: Int32) -> Int32 | Cancelled | SocketError
     result = 0.as(Int32 | Cancelled | SocketError)
     writer.unsafe_append(max) do |room|
       got = read(room, max)
@@ -1395,22 +1395,22 @@ pub struct IyiSocket
   # them: recv writes there directly, nothing copied. A connection's own
   # fixed buffer (std/tls's inbox) is read this way.
   @[TapeUnsafe("recv writes into the checked range of the caller's Array")]
-  def read(buffer : Array(UInt8), at : Int32, count : Int32) : Int32 | Cancelled | SocketError
+  def read(buffer: Array(UInt8), at: Int32, count: Int32) -> Int32 | Cancelled | SocketError
     raise "read of #{count} bytes at #{at} past an Array of #{buffer.size}" if at < 0 || count < 0 || at + count > buffer.size
     read(buffer.to_unsafe + at, count)
   end
 
-  def recv(max_bytes : Int32 = 4096) : String | Cancelled | SocketError
+  def recv(max_bytes: Int32 = 4096) -> String | Cancelled | SocketError
     read(max_bytes)
   end
 
-  def recv(buffer : Pointer(UInt8), count : Int32) : Int32 | Cancelled | SocketError
+  def recv(buffer: Pointer(UInt8), count: Int32) -> Int32 | Cancelled | SocketError
     read(buffer, count)
   end
 
   # The OS borrows the text only until the write completes.
   @[TapeUnsafe]
-  def write(contents : String) : Int32 | Cancelled | SocketError
+  def write(contents: String) -> Int32 | Cancelled | SocketError
     contents = contents.as_tape
     # Checked before the loop: `write("")` on a closed socket has nothing
     # to send and answered 0 where `write("x")` refused.
@@ -1418,7 +1418,7 @@ pub struct IyiSocket
     write(contents.to_unsafe, contents.bytesize)
   end
 
-  def write(buffer : Pointer(UInt8), count : Int32) : Int32 | Cancelled | SocketError
+  def write(buffer: Pointer(UInt8), count: Int32) -> Int32 | Cancelled | SocketError
     raise "socket is closed" if @state.value.fd < 0
     written = 0
     while written < count
@@ -1439,7 +1439,7 @@ pub struct IyiSocket
   # *count* bytes of *buffer* from *at*, which must hold them: the OS reads
   # them in place until the write completes.
   @[TapeUnsafe("send reads the checked range of the caller's Array")]
-  def write(buffer : Array(UInt8), at : Int32, count : Int32) : Int32 | Cancelled | SocketError
+  def write(buffer: Array(UInt8), at: Int32, count: Int32) -> Int32 | Cancelled | SocketError
     raise "write of #{count} bytes at #{at} past an Array of #{buffer.size}" if at < 0 || count < 0 || at + count > buffer.size
     write(buffer.to_unsafe + at, count)
   end
@@ -1449,9 +1449,9 @@ pub struct IyiSocket
   # Both views go directly to the OS; no piece is retained.
   @[TapeUnsafe]
   def write(
-    first : String,
-    second : String,
-  ) : Int32 | Cancelled | SocketError
+    first: String,
+    second: String,
+  ) -> Int32 | Cancelled | SocketError
     raise "socket is closed" if @state.value.fd < 0
     write_pair(first.as_tape.to_unsafe, first.bytesize,
       second.as_tape.to_unsafe, second.bytesize)
@@ -1460,7 +1460,7 @@ pub struct IyiSocket
   # Up to `SENDV_PIECES` of *pieces* from *index*, the first from byte
   # *offset*, in one sendv: their tape addresses go into the iovec.
   @[TapeUnsafe]
-  private def sendv(pieces : Array(String), index : Int32, offset : Int32) : Int64
+  private def sendv(pieces: Array(String), index: Int32, offset: Int32) -> Int64
     iov = uninitialized UInt64[128]
     words = pointerof(iov).as(UInt64*)
     count = 0
@@ -1482,7 +1482,7 @@ pub struct IyiSocket
   # *pieces* in order, as one write where the platform takes several
   # buffers in a call: a head and a page's runs go out without being
   # joined into one buffer first, up to `SENDV_PIECES` a call.
-  def write(pieces : Array(String)) : Int32 | Cancelled | SocketError
+  def write(pieces: Array(String)) -> Int32 | Cancelled | SocketError
     raise "socket is closed" if @state.value.fd < 0
     total = 0
     pieces.each { |piece| total = total + piece.bytesize }
@@ -1523,7 +1523,7 @@ pub struct IyiSocket
   # Buffers in one `sendv`: well under every platform's IOV_MAX.
   SENDV_PIECES = 64
 
-  private def write_pair(first : Pointer(UInt8), first_count : Int32, second : Pointer(UInt8), second_count : Int32) : Int32 | Cancelled | SocketError
+  private def write_pair(first: Pointer(UInt8), first_count: Int32, second: Pointer(UInt8), second_count: Int32) -> Int32 | Cancelled | SocketError
     total = first_count + second_count
     written = 0
     while written < total
@@ -1547,16 +1547,16 @@ pub struct IyiSocket
     written
   end
 
-  def send(contents : String) : Int32 | Cancelled | SocketError
+  def send(contents: String) -> Int32 | Cancelled | SocketError
     write(contents)
   end
 
-  def send(buffer : Pointer(UInt8), count : Int32) : Int32 | Cancelled | SocketError
+  def send(buffer: Pointer(UInt8), count: Int32) -> Int32 | Cancelled | SocketError
     write(buffer, count)
   end
 
   # A timeout as the waits take it: milliseconds, -1 for none.
-  def self.bound(ms : Int32?) : Int32
+  def self.bound(ms: Int32?) -> Int32
     ms.is_a?(Int32) ? ms : -1
   end
 
@@ -1564,23 +1564,23 @@ pub struct IyiSocket
   # on the one descriptor where there is not. True when the descriptor is
   # ready, false when *ms* ran out first.
   {% if @top_level.has_constant?("IyiScheduler") %}
-    def self.await_readable(fd : Int32, ms : Int32 = -1) : ::Bool | Cancelled
+    def self.await_readable(fd: Int32, ms: Int32 = -1) -> ::Bool | Cancelled
       wait_readable(fd, ms)
     end
 
-    def self.await_writable(fd : Int32, ms : Int32 = -1) : ::Bool | Cancelled
+    def self.await_writable(fd: Int32, ms: Int32 = -1) -> ::Bool | Cancelled
       wait_writable(fd, ms)
     end
   {% else %}
     # A wait the kernel cut short (a signal, EINTR) answers `Cancelled`:
     # the one way a wait ends here without the descriptor being ready.
-    def self.await_readable(fd : Int32, ms : Int32 = -1) : ::Bool | Cancelled
+    def self.await_readable(fd: Int32, ms: Int32 = -1) -> ::Bool | Cancelled
       ready = __sys_poll(fd, 1, ms)
       return Cancelled.new if ready < 0
       ready > 0
     end
 
-    def self.await_writable(fd : Int32, ms : Int32 = -1) : ::Bool | Cancelled
+    def self.await_writable(fd: Int32, ms: Int32 = -1) -> ::Bool | Cancelled
       ready = __sys_poll(fd, 4, ms)
       return Cancelled.new if ready < 0
       ready > 0
@@ -1594,7 +1594,7 @@ pub struct IyiSocket
   # descriptor, so the wait is on the task's poller. -1 on other targets,
   # where the caller waits on the one descriptor as before.
   @[NoSpec("SPEC 5.6 idle yield; proven by test/cli/std_http_idle_yield.ri")]
-  def self.watcher : Int32
+  def self.watcher -> Int32
     {% if flag?(:darwin) %}
       poll = LibC.kqueue
       LibC.fcntl(poll, 2, 1) if poll >= 0 # F_SETFD, FD_CLOEXEC
@@ -1610,7 +1610,7 @@ pub struct IyiSocket
   # *fd* an interest of *poll* while readable, until *fd* closes: false
   # when it cannot be.
   @[NoSpec("SPEC 5.6 idle yield; proven by test/cli/std_http_idle_yield.ri")]
-  def self.watch(poll : Int32, fd : Int32) : ::Bool
+  def self.watch(poll: Int32, fd: Int32) -> ::Bool
     {% if flag?(:darwin) %}
       # EVFILT_READ (-1) with EV_ADD: level-triggered, off when fd closes.
       storage = uninitialized UInt64[4]
@@ -1634,14 +1634,14 @@ pub struct IyiSocket
 
   # Whether *fd* is readable now, no wait.
   @[NoSpec("SPEC 5.6 idle yield; proven by test/cli/std_http_idle_yield.ri")]
-  def self.readable_now?(fd : Int32) : ::Bool
+  def self.readable_now?(fd: Int32) -> ::Bool
     __sys_poll(fd, 1, 0) > 0
   end
 
   # Whether *fd*'s peer has closed and nothing is left to read: a peek
   # of one byte finds the end. A nonblocking socket never waits here.
   @[NoSpec("SPEC 5.6 idle yield; proven by test/cli/std_http_idle_yield.ri")]
-  def self.peer_closed?(fd : Int32) : ::Bool
+  def self.peer_closed?(fd: Int32) -> ::Bool
     byte = 0_u8
     __sys_peek(fd, pointerof(byte), 1_u64) == 0_i64
   end
@@ -1650,7 +1650,7 @@ pub struct IyiSocket
   # first, waiting at most *ms* milliseconds (-1: no bound): *a* when both
   # are, 0 when the time ran out.
   @[NoSpec("SPEC 5.6 idle yield; proven by test/cli/std_http_idle_yield.ri")]
-  def self.await_either(poll : Int32, a : Int32, b : Int32, ms : Int32) : Int32 | Cancelled
+  def self.await_either(poll: Int32, a: Int32, b: Int32, ms: Int32) -> Int32 | Cancelled
     deadline = ms < 0 ? -1_i64 : Resolver.now_ms + ms.to_i64
     while true
       return a if readable_now?(a)
@@ -1669,21 +1669,21 @@ pub struct IyiSocket
 
   # A failed setup is a value so a supervisor can distinguish it from a
   # request panic. The socket is never published before setup succeeds.
-  def self.listen_result(host : String, port : Int32,
-                         backlog : Int32 = 128,
-                         reuse_port : Bool = false,
-                         task_owned : Bool = false) : IyiSocket | SocketError
+  def self.listen_result(host: String, port: Int32,
+                         backlog: Int32 = 128,
+                         reuse_port: Bool = false,
+                         task_owned: Bool = false) -> IyiSocket | SocketError
     # One call: the socket or its error is made in the caller's scope.
     listen_made(listen_fd(host, port, backlog, reuse_port), task_owned)
   end
 
   # A listening fd packed with its family (`listen_fd`), made a socket,
   # or the failure it packs: a choice of two calls.
-  private def self.listen_made(packed : Int64, task_owned : Bool) : IyiSocket | SocketError
+  private def self.listen_made(packed: Int64, task_owned: Bool) -> IyiSocket | SocketError
     packed >= 0 ? IyiSocket.new((packed & 0xFFFFFFFF_i64).to_i32, (packed >> 32).to_i32, task_owned: task_owned) : listen_error(packed)
   end
 
-  private def self.listen_error(packed : Int64) : SocketError
+  private def self.listen_error(packed: Int64) -> SocketError
     failed = -packed
     stage = failed >> 32
     code = (failed & 0xFFFFFFFF_i64).to_i32
@@ -1695,8 +1695,8 @@ pub struct IyiSocket
   # family packed in one number (family << 32 | fd), or, negative, the
   # stage that failed and the OS code (`listen_error`). Flat values only.
   @[TapeUnsafe]
-  private def self.listen_fd(host : String, port : Int32, backlog : Int32,
-                             reuse_port : Bool) : Int64
+  private def self.listen_fd(host: String, port: Int32, backlog: Int32,
+                             reuse_port: Bool) -> Int64
     {% unless flag?(:linux) || flag?(:darwin) %}
       return -(5_i64 << 32) if reuse_port
     {% end %}
@@ -1732,8 +1732,8 @@ pub struct IyiSocket
     (family.to_i64 << 32) | fd.to_i64
   end
 
-  def self.listen(host : String, port : Int32, backlog : Int32 = 128,
-                  reuse_port : Bool = false) : IyiSocket
+  def self.listen(host: String, port: Int32, backlog: Int32 = 128,
+                  reuse_port: Bool = false) -> IyiSocket
     result = listen_result(host, port, backlog, reuse_port)
     if result.is_a?(SocketError)
       case result.operation
@@ -1750,8 +1750,8 @@ pub struct IyiSocket
     result
   end
 
-  def self.listen(port : Int32, backlog : Int32 = 128,
-                  reuse_port : Bool = false) : IyiSocket
+  def self.listen(port: Int32, backlog: Int32 = 128,
+                  reuse_port: Bool = false) -> IyiSocket
     listen("0.0.0.0", port, backlog, reuse_port)
   end
 
@@ -1761,7 +1761,7 @@ pub struct IyiSocket
   # removes the file.
   # The OS borrows the address during bind.
   @[TapeUnsafe]
-  def self.listen_unix(path : String, backlog : Int32 = 128) : IyiSocket
+  def self.listen_unix(path: String, backlog: Int32 = 128) -> IyiSocket
     addr = make_sockaddr_un(path)
     fd = __sys_socket(AF_UNIX)
     raise "cannot create socket" if fd < 0
@@ -1779,7 +1779,7 @@ pub struct IyiSocket
     socket
   end
 
-  protected def bound_path(path : String) : Nil
+  protected def bound_path(path: String) -> Nil
     @state.value.path = path
   end
 
@@ -1791,7 +1791,7 @@ pub struct IyiSocket
   # POSIX, `shutdown(SD_SEND)` on Windows. A socket that is not connected
   # answers the platform's refusal as a `SocketError`; `close` is still
   # what gives the socket back.
-  def close_write : SocketError?
+  def close_write -> SocketError?
     raise "socket is closed" if @state.value.fd < 0
     got = IyiSocket.__sys_shutdown_write(@state.value.fd)
     return SocketError.new("shut down sending", IyiSocket.__sys_code(got)) if got < 0_i64
@@ -1800,13 +1800,13 @@ pub struct IyiSocket
 
   # This listener under a second descriptor, a task's own: a fiber waits on
   # a descriptor alone, so tasks sharing a listener each hold one.
-  def self.share_listener(fd : Int32, family : Int32) : IyiSocket
+  def self.share_listener(fd: Int32, family: Int32) -> IyiSocket
     IyiSocket.new(checked_dup(fd), family, task_owned: true)
   end
 
   # Lets this process hold *count* descriptors, raising its soft limit (often
   # 1024) as far as its hard limit allows; false when that is too low.
-  def self.ensure_descriptors(count : UInt64) : Bool
+  def self.ensure_descriptors(count: UInt64) -> Bool
     {% if flag?(:linux) && (flag?(:x86_64) || flag?(:aarch64)) %}
       limits = uninitialized StaticArray(UInt64, 2)
       at = pointerof(limits).address.to_i64
@@ -1827,7 +1827,7 @@ pub struct IyiSocket
     {% end %}
   end
 
-  private def self.checked_dup(fd : Int32) : Int32
+  private def self.checked_dup(fd: Int32) -> Int32
     copy = __sys_dup(fd)
     raise "cannot share a listener: #{SocketError.new("dup", __sys_code(copy.to_i64)).reason}" if copy < 0
     __sys_set_nonblock(copy)
@@ -1837,14 +1837,14 @@ pub struct IyiSocket
   # A listener stops taking connections with its descriptor still open:
   # new ones are refused and everyone sharing it wakes, which closing one
   # descriptor of several would not do.
-  def stop_listening : Nil
+  def stop_listening -> Nil
     IyiSocket.__sys_shutdown_read(@state.value.fd) if @state.value.fd >= 0
   end
 
   # Move a fresh descriptor from *source* into this closed slot, so a
   # connection that dials again keeps one socket. Only scalars move;
   # *source* reads as closed after.
-  def take_descriptor(source : IyiSocket) : Nil
+  def take_descriptor(source: IyiSocket) -> Nil
     unless @state.value.fd < 0 && !@state.value.streamed && @state.value.path.nil?
       raise "an open or buffered socket cannot refill; close it first"
     end
@@ -1863,7 +1863,7 @@ pub struct IyiSocket
   # and the caller owns the number (std/http's macOS idle yield hands an
   # accepted connection to its serving loop, SPEC 5.6). -1 if closed.
   @[NoSpec("SPEC 5.6 idle yield; proven by test/cli/std_http_idle_yield.ri")]
-  def release_fd : Int32
+  def release_fd -> Int32
     fd = @state.value.fd
     @state.value.fd = -1
     fd
@@ -1871,7 +1871,7 @@ pub struct IyiSocket
 
   # The OS borrows the terminated path during unlink.
   @[TapeUnsafe]
-  def close : Nil
+  def close -> Nil
     if @state.value.fd >= 0
       fd = @state.value.fd
       @state.value.fd = -1
@@ -1891,13 +1891,13 @@ pub struct IyiSocket
     end
   end
 
-  def closed? : ::Bool
+  def closed? -> ::Bool
     @state.value.fd < 0
   end
 
   # The port sits at the same two bytes of a `sockaddr_in` and a
   # `sockaddr_in6`.
-  def local_port : Int32
+  def local_port -> Int32
     raise "socket is closed" if @state.value.fd < 0
     raise "a unix socket has no port" if @state.value.family == AF_UNIX
     storage = uninitialized UInt8[128]
@@ -1911,7 +1911,7 @@ pub struct IyiSocket
     (high << 8) | low
   end
 
-  def local_address : String
+  def local_address -> String
     raise "socket is closed" if @state.value.fd < 0
     storage = StaticArray(UInt8, 128).new(0_u8)
     addr = pointerof(storage).as(Pointer(UInt8))
@@ -1926,7 +1926,7 @@ pub struct IyiSocket
   # socket's peer has a path at most, often none (""), and no port. Nil
   # when the other end is gone - the connection was reset or never made -
   # which is the peer's doing and no fault of the program's.
-  def remote_address : String?
+  def remote_address -> String?
     raise "socket is closed" if @state.value.fd < 0
     storage = StaticArray(UInt8, 128).new(0_u8)
     addr = pointerof(storage).as(Pointer(UInt8))
@@ -1935,7 +1935,7 @@ pub struct IyiSocket
     IyiSocket.__address_text(addr, @state.value.family)
   end
 
-  def remote_port : Int32?
+  def remote_port -> Int32?
     raise "socket is closed" if @state.value.fd < 0
     raise "a unix socket has no port" if @state.value.family == AF_UNIX
     storage = StaticArray(UInt8, 128).new(0_u8)
@@ -1948,13 +1948,13 @@ pub struct IyiSocket
   # Whether this is a unix socket, which has a path where TCP has a port:
   # `remote_port` and `local_port` refuse it. std/tls asks before it keys
   # a session's tickets by the port they came from.
-  def unix? : ::Bool
+  def unix? -> ::Bool
     @state.value.family == AF_UNIX
   end
 
   # A `sockaddr` the kernel filled, as text: dotted IPv4, IPv6 written as
   # RFC 5952 has it, or a unix socket's path.
-  def self.__address_text(addr : Pointer(UInt8), family : Int32) : String
+  def self.__address_text(addr: Pointer(UInt8), family: Int32) -> String
     return IPv6Address.new(addr + 8_u64).to_s if family == AF_INET6
     if family == AF_UNIX
       # The path after the family, to its NUL: the listener's, and for an
@@ -1971,8 +1971,8 @@ pub struct IyiSocket
 
   # The kernel borrows the packed address during this call.
   @[TapeUnsafe]
-  def self.__sys_dgram_connect(fd : Int32, addr : String,
-                               family : Int32) : Int32
+  def self.__sys_dgram_connect(fd: Int32, addr: String,
+                               family: Int32) -> Int32
     __sys_dgram_connect(fd, addr.to_unsafe, family)
   end
 
@@ -1982,7 +1982,7 @@ pub struct IyiSocket
   # (`"010.1.1.1"` is refused; glibc's `inet_aton` reads `010` as octal 8,
   # CVE-2021-29921, so it must not quietly be 10 here), plus `localhost`.
   # The refusal inspects the host so a stray space shows.
-  def self.parse_ip(host : String) : IPv4Address
+  def self.parse_ip(host: String) -> IPv4Address
     return IPv4Address.new(127_u8, 0_u8, 0_u8, 1_u8) if localhost?(host)
     return IPv4Address.new(0_u8, 0_u8, 0_u8, 0_u8) if host == "0.0.0.0" || host == ""
     read = read_ipv4(host)
@@ -1994,7 +1994,7 @@ pub struct IyiSocket
   # answer instead of a panic: the resolver reads the addresses a hosts
   # file and a resolv.conf write, and a line it cannot read is skipped
   # there, not the end of the program.
-  def self.read_ipv4(host : String) : IPv4Address | String
+  def self.read_ipv4(host: String) -> IPv4Address | String
     parts = 0
     curr = 0
     has_digit = false
@@ -2042,7 +2042,7 @@ pub struct IyiSocket
   # `LOCALHOST` and `localhost.`. Matched exactly, these were "cannot
   # resolve address: \"LOCALHOST\"", and so were `Localhost` and
   # `localhost.`.
-  def self.localhost?(host : String) : ::Bool
+  def self.localhost?(host: String) -> ::Bool
     size = host.bytesize
     size = size - 1 if size == 10 && host.as_tape[9] == 46_u8
     return false unless size == 9
@@ -2062,7 +2062,7 @@ pub struct IyiSocket
   # groups, and a dotted IPv4 tail for the last two (`::ffff:1.2.3.4`). A
   # zone (`fe80::1%eth0`) is refused by name: it names an interface, and
   # this parser has no way to ask the platform which.
-  def self.parse_ipv6(host : String) : IPv6Address
+  def self.parse_ipv6(host: String) -> IPv6Address
     read = read_ipv6(host)
     raise read if read.is_a?(String)
     read
@@ -2070,7 +2070,7 @@ pub struct IyiSocket
 
   # The reading alone, the refusal's sentence as the answer: see
   # `read_ipv4`.
-  def self.read_ipv6(host : String) : IPv6Address | String
+  def self.read_ipv6(host: String) -> IPv6Address | String
     room = uninitialized StaticArray(Int32, 8)
     groups = pointerof(room).as(Pointer(Int32))
     count = 0
@@ -2163,11 +2163,11 @@ pub struct IyiSocket
     IPv6Address.new(high, low)
   end
 
-  private def self.ipv6_refused(host : String, why : String) : String
+  private def self.ipv6_refused(host: String, why: String) -> String
     "cannot resolve address: #{host.inspect}: #{why}"
   end
 
-  private def self.hex_digit(ch : Char) : Int32
+  private def self.hex_digit(ch: Char) -> Int32
     return ch.ord - 48 if ch >= '0' && ch <= '9'
     return ch.ord - 87 if ch >= 'a' && ch <= 'f'
     return ch.ord - 55 if ch >= 'A' && ch <= 'F'
@@ -2177,10 +2177,10 @@ pub struct IyiSocket
   # A host and port as the address a call takes, onto *into*; its
   # family: an IPv6 literal bare or in brackets, anything else IPv4.
   def self.sockaddr(
-    host : String,
-    port : Int32,
-    into : String::Builder,
-  ) : Int32
+    host: String,
+    port: Int32,
+    into: String::Builder,
+  ) -> Int32
     size = host.bytesize
     if size >= 2 && host.as_tape[0].chr == '[' &&
        host.as_tape[size - 1].chr == ']'
@@ -2196,7 +2196,7 @@ pub struct IyiSocket
   end
 
   # Packed addresses belong to the caller's tape, through the OS call.
-  def self.address_bytes(ip : IPv4Address, port : Int32) : String
+  def self.address_bytes(ip: IPv4Address, port: Int32) -> String
     raise "port #{port} is not a port: 0 to 65535" if port < 0 || port > 65535
     String.build(16) do |writer|
       {% if flag?(:darwin) %}
@@ -2216,7 +2216,7 @@ pub struct IyiSocket
     end
   end
 
-  def self.address_bytes(ip : IPv6Address, port : Int32) : String
+  def self.address_bytes(ip: IPv6Address, port: Int32) -> String
     raise "port #{port} is not a port: 0 to 65535" if port < 0 || port > 65535
     String.build(28) do |writer|
       {% if flag?(:darwin) %}
@@ -2236,7 +2236,7 @@ pub struct IyiSocket
 
   # A `sockaddr_in6`: family, port, a zero flow label, the address, a zero
   # scope. The family's number and where it sits are the platform's.
-  def self.make_sockaddr_in6(ip : IPv6Address, port : Int32) : String
+  def self.make_sockaddr_in6(ip: IPv6Address, port: Int32) -> String
     address_bytes(ip, port)
   end
 
@@ -2244,7 +2244,7 @@ pub struct IyiSocket
   # the path is the platform's - 104 bytes on darwin, 108 elsewhere - and a
   # longer one is refused rather than cut, since a cut path is another
   # path.
-  def self.make_sockaddr_un(path : String) : String
+  def self.make_sockaddr_un(path: String) -> String
     size = path.bytesize
     raise "a unix socket path is empty" if size == 0
     raise "a unix socket path is #{size} bytes, and the platform's limit is 107" if size >= 108
@@ -2260,14 +2260,14 @@ pub struct IyiSocket
   end
 
   # *path* with the NUL a system call reads to.
-  def self.c_path(path : String) : String
+  def self.c_path(path: String) -> String
     String.build(path.bytesize + 1) do |writer|
       writer << path
       writer.push(0_u8)
     end
   end
 
-  def self.make_sockaddr_in(ip : IPv4Address, port : Int32) : String
+  def self.make_sockaddr_in(ip: IPv4Address, port: Int32) -> String
     address_bytes(ip, port)
   end
 
@@ -2276,7 +2276,7 @@ pub struct IyiSocket
   # `CloseHandle` on a SOCKET releases the kernel handle and leaves Winsock's
   # half of it standing, and the graceful close that makes a peer's read
   # answer EOF rather than a reset is `closesocket`'s.
-  def self.__sys_close(fd : Int32) : Nil
+  def self.__sys_close(fd: Int32) -> Nil
     {% if flag?(:win32) %}
       # The send side ends first (SD_SEND, 1): a FIN behind whatever was
       # written. `closesocket` with a read still posted beneath a parked
@@ -2332,50 +2332,50 @@ pub struct IyiSocket
     SOCKADDR_IN6_SIZE =  28_u32
     SOCKADDR_UN_SIZE  = 106_u32
 
-    def self.__sys_addr_size(family : Int32) : UInt32
+    def self.__sys_addr_size(family: Int32) -> UInt32
       return SOCKADDR_UN_SIZE if family == AF_UNIX
       family == AF_INET6 ? SOCKADDR_IN6_SIZE : SOCKADDR_IN_SIZE
     end
 
-    def self.__sys_socket(family : Int32) : Int32
+    def self.__sys_socket(family: Int32) -> Int32
       LibC.socket(family, 1, 0)
     end
 
-    def self.__sys_bind(fd : Int32, addr : Pointer(UInt8), family : Int32) : Int32
+    def self.__sys_bind(fd: Int32, addr: Pointer(UInt8), family: Int32) -> Int32
       LibC.bind(fd, addr.as(Void*), __sys_addr_size(family))
     end
 
-    def self.__sys_listen(fd : Int32, backlog : Int32) : Int32
+    def self.__sys_listen(fd: Int32, backlog: Int32) -> Int32
       LibC.listen(fd, backlog)
     end
 
-    def self.__sys_shutdown_write(fd : Int32) : Int64
+    def self.__sys_shutdown_write(fd: Int32) -> Int64
       LibC.shutdown(fd, 1).to_i64
     end
 
-    def self.__sys_shutdown_read(fd : Int32) : Int64
+    def self.__sys_shutdown_read(fd: Int32) -> Int64
       LibC.shutdown(fd, 0).to_i64
     end
 
-    def self.__sys_dup(fd : Int32) : Int32
+    def self.__sys_dup(fd: Int32) -> Int32
       LibC.dup(fd)
     end
 
-    def self.__sys_accept(fd : Int32, addr : Pointer(UInt8), addrlen : Pointer(UInt32), family : Int32) : Int32
+    def self.__sys_accept(fd: Int32, addr: Pointer(UInt8), addrlen: Pointer(UInt32), family: Int32) -> Int32
       LibC.accept(fd, addr.as(Void*), addrlen)
     end
 
     # *ms* is `connect_to`'s wait's: the call answers EINPROGRESS at once.
-    def self.__sys_connect(fd : Int32, addr : Pointer(UInt8), family : Int32, ms : Int32) : Int32
+    def self.__sys_connect(fd: Int32, addr: Pointer(UInt8), family: Int32, ms: Int32) -> Int32
       LibC.connect(fd, addr.as(Void*), __sys_addr_size(family))
     end
 
-    def self.__sys_send(fd : Int32, buf : Pointer(UInt8), len : UInt64, ms : Int32) : Int64
+    def self.__sys_send(fd: Int32, buf: Pointer(UInt8), len: UInt64, ms: Int32) -> Int64
       LibC.send(fd, buf.as(Void*), len, 0)
     end
 
     # Two buffers in one `writev`; SO_NOSIGPIPE covers it as it does send.
-    def self.__sys_send2(fd : Int32, a : Pointer(UInt8), alen : UInt64, b : Pointer(UInt8), blen : UInt64, ms : Int32) : Int64
+    def self.__sys_send2(fd: Int32, a: Pointer(UInt8), alen: UInt64, b: Pointer(UInt8), blen: UInt64, ms: Int32) -> Int64
       iov = uninitialized UInt64[4]
       words = pointerof(iov).as(UInt64*)
       words[0] = a.address
@@ -2386,68 +2386,68 @@ pub struct IyiSocket
     end
 
     # *count* buffers, as `(address, length)` words at *iov*, in one `writev`.
-    def self.__sys_sendv(fd : Int32, iov : Pointer(UInt64), count : Int32, ms : Int32) : Int64
+    def self.__sys_sendv(fd: Int32, iov: Pointer(UInt64), count: Int32, ms: Int32) -> Int64
       LibC.writev(fd, iov.as(Void*), count)
     end
 
     # Every connect here parks; see the Windows arm for the one that does not.
-    def self.__sys_connects_blocking?(family : Int32) : ::Bool
+    def self.__sys_connects_blocking?(family: Int32) -> ::Bool
       false
     end
 
     # SO_NOSIGPIPE (0x1022) at SOL_SOCKET: a write to a connection the peer
     # closed answers EPIPE instead of killing the process.
-    def self.__sys_no_sigpipe(fd : Int32) : Nil
+    def self.__sys_no_sigpipe(fd: Int32) -> Nil
       val = 1_i32
       LibC.setsockopt(fd, 0xffff, 0x1022, pointerof(val).as(Void*), 4_u32)
     end
 
     # The failure a call answered -1 for, from errno.
-    def self.__sys_code(result : Int64) : Int32
+    def self.__sys_code(result: Int64) -> Int32
       LibC.error_location.value
     end
 
-    def self.__sys_recv(fd : Int32, buf : Pointer(UInt8), len : UInt64) : Int64
+    def self.__sys_recv(fd: Int32, buf: Pointer(UInt8), len: UInt64) -> Int64
       LibC.recv(fd, buf.as(Void*), len, 0)
     end
 
     # recv with MSG_PEEK (2): the bytes stay queued.
     @[NoSpec("SPEC 5.6 idle yield; proven by test/cli/std_http_idle_yield.ri")]
-    def self.__sys_peek(fd : Int32, buf : Pointer(UInt8), len : UInt64) : Int64
+    def self.__sys_peek(fd: Int32, buf: Pointer(UInt8), len: UInt64) -> Int64
       LibC.recv(fd, buf.as(Void*), len, 2)
     end
 
-    def self.__sys_getsockname(fd : Int32, addr : Pointer(UInt8), addrlen : Pointer(UInt32)) : Int32
+    def self.__sys_getsockname(fd: Int32, addr: Pointer(UInt8), addrlen: Pointer(UInt32)) -> Int32
       LibC.getsockname(fd, addr.as(Void*), addrlen)
     end
 
-    def self.__sys_getpeername(fd : Int32, addr : Pointer(UInt8), addrlen : Pointer(UInt32)) : Int32
+    def self.__sys_getpeername(fd: Int32, addr: Pointer(UInt8), addrlen: Pointer(UInt32)) -> Int32
       LibC.getpeername(fd, addr.as(Void*), addrlen)
     end
 
-    def self.__sys_set_reuseaddr(fd : Int32) : Int32
+    def self.__sys_set_reuseaddr(fd: Int32) -> Int32
       val = 1_i32
       LibC.setsockopt(fd, 0xffff, 0x0004, pointerof(val).as(Void*), 4_u32)
     end
 
-    def self.__sys_set_reuseport(fd : Int32) : Int32
+    def self.__sys_set_reuseport(fd: Int32) -> Int32
       val = 1_i32
       LibC.setsockopt(fd, 0xffff, 0x0200, pointerof(val).as(Void*), 4_u32)
     end
 
     # IPV6_V6ONLY (27) at IPPROTO_IPV6 (41).
-    def self.__sys_set_v6only(fd : Int32) : Int32
+    def self.__sys_set_v6only(fd: Int32) -> Int32
       val = 1_i32
       LibC.setsockopt(fd, 41, 27, pointerof(val).as(Void*), 4_u32)
     end
 
     # TCP_NODELAY (1) at IPPROTO_TCP (6): Nagle's algorithm off when *on*.
-    def self.__sys_set_nodelay(fd : Int32, on : ::Bool) : Int32
+    def self.__sys_set_nodelay(fd: Int32, on: ::Bool) -> Int32
       val = on ? 1_i32 : 0_i32
       LibC.setsockopt(fd, 6, 1, pointerof(val).as(Void*), 4_u32)
     end
 
-    def self.__sys_nodelay?(fd : Int32) : ::Bool
+    def self.__sys_nodelay?(fd: Int32) -> ::Bool
       val = 0_i32
       len = 4_u32
       LibC.getsockopt(fd, 6, 1, pointerof(val).as(Void*), pointerof(len)) == 0 && val != 0
@@ -2456,7 +2456,7 @@ pub struct IyiSocket
     # One `pollfd` (fd, events, revents) for *ms* milliseconds, -1 for as
     # long as it takes: the blocking wait a program without the runtime
     # does. 0 when the time ran out.
-    def self.__sys_poll(fd : Int32, events : Int32, ms : Int32) : Int32
+    def self.__sys_poll(fd: Int32, events: Int32, ms: Int32) -> Int32
       pfd_room = uninitialized UInt8[8]
       pfd = pointerof(pfd_room).as(Pointer(UInt8))
       pfd.as(Pointer(Int32)).value = fd
@@ -2468,24 +2468,24 @@ pub struct IyiSocket
     end
 
     # F_SETFL with O_NONBLOCK; the flags already set are read first.
-    def self.__sys_set_nonblock(fd : Int32) : Int32
+    def self.__sys_set_nonblock(fd: Int32) -> Int32
       flags = LibC.fcntl(fd, 3)
       LibC.fcntl(fd, 4, flags | 4)
     end
 
     # libSystem answers -1 and leaves the reason in errno: EAGAIN is 35,
     # EINPROGRESS 36.
-    def self.__sys_would_block?(result : Int64) : ::Bool
+    def self.__sys_would_block?(result: Int64) -> ::Bool
       result < 0_i64 && LibC.error_location.value == 35
     end
 
-    def self.__sys_in_progress?(result : Int32) : ::Bool
+    def self.__sys_in_progress?(result: Int32) -> ::Bool
       result < 0 && LibC.error_location.value == 36
     end
 
     # SO_ERROR (0x1007) at SOL_SOCKET (0xffff): what a connect that was in
     # progress ended with, 0 when it went through.
-    def self.__sys_sock_error(fd : Int32) : Int32
+    def self.__sys_sock_error(fd: Int32) -> Int32
       err = 0_i32
       len = 4_u32
       LibC.getsockopt(fd, 0xffff, 0x1007, pointerof(err).as(Void*), pointerof(len))
@@ -2496,22 +2496,22 @@ pub struct IyiSocket
     # every socket here. A UDP `connect` records the peer and returns: it
     # is what makes the kernel drop a datagram from any other address, and
     # report a port nobody listens on as a refusal at the next receive.
-    def self.__sys_dgram_socket(family : Int32) : Int32
+    def self.__sys_dgram_socket(family: Int32) -> Int32
       fd = LibC.socket(family, 2, 0)
       __sys_set_nonblock(fd) if fd >= 0
       fd
     end
 
-    def self.__sys_dgram_connect(fd : Int32, addr : Pointer(UInt8), family : Int32) : Int32
+    def self.__sys_dgram_connect(fd: Int32, addr: Pointer(UInt8), family: Int32) -> Int32
       __sys_connect(fd, addr, family, -1)
     end
 
-    def self.__sys_dgram_send(fd : Int32, buf : Pointer(UInt8), len : UInt64) : Int64
+    def self.__sys_dgram_send(fd: Int32, buf: Pointer(UInt8), len: UInt64) -> Int64
       LibC.send(fd, buf.as(Void*), len, 0)
     end
 
     # A readiness wait consumes nothing here, so it is the stream's.
-    def self.__sys_dgram_wait(fd : Int32, ms : Int32) : ::Bool | Cancelled
+    def self.__sys_dgram_wait(fd: Int32, ms: Int32) -> ::Bool | Cancelled
       IyiSocket.await_readable(fd, ms)
     end
   {% elsif flag?(:linux) && (flag?(:x86_64) || flag?(:aarch64)) %}
@@ -2562,12 +2562,12 @@ pub struct IyiSocket
     SOCKADDR_IN6_SIZE =  28_i64
     SOCKADDR_UN_SIZE  = 110_i64
 
-    def self.__sys_addr_size(family : Int32) : Int64
+    def self.__sys_addr_size(family: Int32) -> Int64
       return SOCKADDR_UN_SIZE if family == AF_UNIX
       family == AF_INET6 ? SOCKADDR_IN6_SIZE : SOCKADDR_IN_SIZE
     end
 
-    def self.__sys3(number : Int64, a : Int64, b : Int64, c : Int64) : Int64
+    def self.__sys3(number: Int64, a: Int64, b: Int64, c: Int64) -> Int64
       result = uninitialized Int64
       {% if flag?(:x86_64) %}
         asm("syscall" : "={rax}"(result)
@@ -2583,7 +2583,7 @@ pub struct IyiSocket
       result
     end
 
-    def self.__sys5(number : Int64, a : Int64, b : Int64, c : Int64, d : Int64, e : Int64) : Int64
+    def self.__sys5(number: Int64, a: Int64, b: Int64, c: Int64, d: Int64, e: Int64) -> Int64
       result = uninitialized Int64
       {% if flag?(:x86_64) %}
         asm("syscall" : "={rax}"(result)
@@ -2599,7 +2599,7 @@ pub struct IyiSocket
       result
     end
 
-    def self.__sys6(number : Int64, a : Int64, b : Int64, c : Int64, d : Int64, e : Int64, f : Int64) : Int64
+    def self.__sys6(number: Int64, a: Int64, b: Int64, c: Int64, d: Int64, e: Int64, f: Int64) -> Int64
       result = uninitialized Int64
       {% if flag?(:x86_64) %}
         asm("syscall" : "={rax}"(result)
@@ -2615,49 +2615,49 @@ pub struct IyiSocket
       result
     end
 
-    def self.__sys_socket(family : Int32) : Int32
+    def self.__sys_socket(family: Int32) -> Int32
       __sys3(SYS_SOCKET, family.to_i64, 1_i64, 0_i64).to_i32
     end
 
-    def self.__sys_bind(fd : Int32, addr : Pointer(UInt8), family : Int32) : Int32
+    def self.__sys_bind(fd: Int32, addr: Pointer(UInt8), family: Int32) -> Int32
       __sys3(SYS_BIND, fd.to_i64, addr.address.to_i64, __sys_addr_size(family)).to_i32
     end
 
-    def self.__sys_listen(fd : Int32, backlog : Int32) : Int32
+    def self.__sys_listen(fd: Int32, backlog: Int32) -> Int32
       __sys3(SYS_LISTEN, fd.to_i64, backlog.to_i64, 0_i64).to_i32
     end
 
-    def self.__sys_shutdown_write(fd : Int32) : Int64
+    def self.__sys_shutdown_write(fd: Int32) -> Int64
       __sys3(SYS_SHUTDOWN, fd.to_i64, 1_i64, 0_i64)
     end
 
-    def self.__sys_shutdown_read(fd : Int32) : Int64
+    def self.__sys_shutdown_read(fd: Int32) -> Int64
       __sys3(SYS_SHUTDOWN, fd.to_i64, 0_i64, 0_i64)
     end
 
-    def self.__sys_dup(fd : Int32) : Int32
+    def self.__sys_dup(fd: Int32) -> Int32
       __sys3(SYS_DUP, fd.to_i64, 0_i64, 0_i64).to_i32
     end
 
-    def self.__sys_accept(fd : Int32, addr : Pointer(UInt8), addrlen : Pointer(UInt32), family : Int32) : Int32
+    def self.__sys_accept(fd: Int32, addr: Pointer(UInt8), addrlen: Pointer(UInt32), family: Int32) -> Int32
       __sys3(SYS_ACCEPT, fd.to_i64, addr.address.to_i64, addrlen.address.to_i64).to_i32
     end
 
     # *ms* is `connect_to`'s wait's: the call answers EINPROGRESS at once.
-    def self.__sys_connect(fd : Int32, addr : Pointer(UInt8), family : Int32, ms : Int32) : Int32
+    def self.__sys_connect(fd: Int32, addr: Pointer(UInt8), family: Int32, ms: Int32) -> Int32
       __sys3(SYS_CONNECT, fd.to_i64, addr.address.to_i64, __sys_addr_size(family)).to_i32
     end
 
     # MSG_NOSIGNAL (0x4000): a write to a connection the peer closed answers
     # EPIPE instead of killing the process with SIGPIPE.
-    def self.__sys_send(fd : Int32, buf : Pointer(UInt8), len : UInt64, ms : Int32) : Int64
+    def self.__sys_send(fd: Int32, buf: Pointer(UInt8), len: UInt64, ms: Int32) -> Int64
       __sys6(SYS_SENDTO, fd.to_i64, buf.address.to_i64, len.to_i64, 0x4000_i64, 0_i64, 0_i64)
     end
 
     # Two buffers in one `sendmsg`, MSG_NOSIGNAL as `__sys_send`. The
     # `msghdr` is seven words: name, its length, iov, iovlen, control, its
     # length and flags, all zero but the iov.
-    def self.__sys_send2(fd : Int32, a : Pointer(UInt8), alen : UInt64, b : Pointer(UInt8), blen : UInt64, ms : Int32) : Int64
+    def self.__sys_send2(fd: Int32, a: Pointer(UInt8), alen: UInt64, b: Pointer(UInt8), blen: UInt64, ms: Int32) -> Int64
       iov = uninitialized UInt64[4]
       words = pointerof(iov).as(UInt64*)
       words[0] = a.address
@@ -2674,7 +2674,7 @@ pub struct IyiSocket
 
     # *count* buffers, as `(address, length)` words at *iov*, in one
     # `sendmsg` with MSG_NOSIGNAL, as `__sys_send2`.
-    def self.__sys_sendv(fd : Int32, iov : Pointer(UInt64), count : Int32, ms : Int32) : Int64
+    def self.__sys_sendv(fd: Int32, iov: Pointer(UInt64), count: Int32, ms: Int32) -> Int64
       msg = uninitialized UInt64[7]
       header = pointerof(msg).as(UInt64*)
       7.times { |i| header[i] = 0_u64 }
@@ -2683,60 +2683,60 @@ pub struct IyiSocket
       __sys3(SYS_SENDMSG, fd.to_i64, pointerof(msg).address.to_i64, 0x4000_i64)
     end
 
-    def self.__sys_no_sigpipe(fd : Int32) : Nil
+    def self.__sys_no_sigpipe(fd: Int32) -> Nil
     end
 
-    def self.__sys_connects_blocking?(family : Int32) : ::Bool
+    def self.__sys_connects_blocking?(family: Int32) -> ::Bool
       false
     end
 
     # A raw syscall's negative errno, as the number.
-    def self.__sys_code(result : Int64) : Int32
+    def self.__sys_code(result: Int64) -> Int32
       (0_i64 - result).to_i32
     end
 
-    def self.__sys_recv(fd : Int32, buf : Pointer(UInt8), len : UInt64) : Int64
+    def self.__sys_recv(fd: Int32, buf: Pointer(UInt8), len: UInt64) -> Int64
       __sys6(SYS_RECVFROM, fd.to_i64, buf.address.to_i64, len.to_i64, 0_i64, 0_i64, 0_i64)
     end
 
     # recvfrom with MSG_PEEK (2): the bytes stay queued.
     @[NoSpec("SPEC 5.6 idle yield; proven by test/cli/std_http_idle_yield.ri")]
-    def self.__sys_peek(fd : Int32, buf : Pointer(UInt8), len : UInt64) : Int64
+    def self.__sys_peek(fd: Int32, buf: Pointer(UInt8), len: UInt64) -> Int64
       __sys6(SYS_RECVFROM, fd.to_i64, buf.address.to_i64, len.to_i64, 2_i64, 0_i64, 0_i64)
     end
 
-    def self.__sys_getsockname(fd : Int32, addr : Pointer(UInt8), addrlen : Pointer(UInt32)) : Int32
+    def self.__sys_getsockname(fd: Int32, addr: Pointer(UInt8), addrlen: Pointer(UInt32)) -> Int32
       __sys3(SYS_GETSOCKNAME, fd.to_i64, addr.address.to_i64, addrlen.address.to_i64).to_i32
     end
 
-    def self.__sys_getpeername(fd : Int32, addr : Pointer(UInt8), addrlen : Pointer(UInt32)) : Int32
+    def self.__sys_getpeername(fd: Int32, addr: Pointer(UInt8), addrlen: Pointer(UInt32)) -> Int32
       __sys3(SYS_GETPEERNAME, fd.to_i64, addr.address.to_i64, addrlen.address.to_i64).to_i32
     end
 
-    def self.__sys_set_reuseaddr(fd : Int32) : Int32
+    def self.__sys_set_reuseaddr(fd: Int32) -> Int32
       val = 1_i32
       __sys5(SYS_SETSOCKOPT, fd.to_i64, 1_i64, 2_i64, pointerof(val).address.to_i64, 4_i64).to_i32
     end
 
-    def self.__sys_set_reuseport(fd : Int32) : Int32
+    def self.__sys_set_reuseport(fd: Int32) -> Int32
       val = 1_i32
       __sys5(SYS_SETSOCKOPT, fd.to_i64, 1_i64, 15_i64,
         pointerof(val).address.to_i64, 4_i64).to_i32
     end
 
     # IPV6_V6ONLY (26) at IPPROTO_IPV6 (41).
-    def self.__sys_set_v6only(fd : Int32) : Int32
+    def self.__sys_set_v6only(fd: Int32) -> Int32
       val = 1_i32
       __sys5(SYS_SETSOCKOPT, fd.to_i64, 41_i64, 26_i64, pointerof(val).address.to_i64, 4_i64).to_i32
     end
 
     # TCP_NODELAY (1) at IPPROTO_TCP (6): Nagle's algorithm off when *on*.
-    def self.__sys_set_nodelay(fd : Int32, on : ::Bool) : Int32
+    def self.__sys_set_nodelay(fd: Int32, on: ::Bool) -> Int32
       val = on ? 1_i32 : 0_i32
       __sys5(SYS_SETSOCKOPT, fd.to_i64, 6_i64, 1_i64, pointerof(val).address.to_i64, 4_i64).to_i32
     end
 
-    def self.__sys_nodelay?(fd : Int32) : ::Bool
+    def self.__sys_nodelay?(fd: Int32) -> ::Bool
       val = 0_i32
       len = 4_i32
       __sys5(SYS_GETSOCKOPT, fd.to_i64, 6_i64, 1_i64, pointerof(val).address.to_i64, pointerof(len).address.to_i64) == 0_i64 && val != 0
@@ -2744,7 +2744,7 @@ pub struct IyiSocket
 
     # `ppoll` on one descriptor for *ms* milliseconds - a timespec, or none
     # for -1 - and no signal mask. 0 when the time ran out.
-    def self.__sys_poll(fd : Int32, events : Int32, ms : Int32) : Int32
+    def self.__sys_poll(fd: Int32, events: Int32, ms: Int32) -> Int32
       pfd_room = uninitialized UInt8[8]
       pfd = pointerof(pfd_room).as(Pointer(UInt8))
       pfd.as(Pointer(Int32)).value = fd
@@ -2764,23 +2764,23 @@ pub struct IyiSocket
     end
 
     # F_GETFL (3), then F_SETFL (4) with O_NONBLOCK (0x800) added.
-    def self.__sys_set_nonblock(fd : Int32) : Int32
+    def self.__sys_set_nonblock(fd: Int32) -> Int32
       flags = __sys3(SYS_FCNTL, fd.to_i64, 3_i64, 0_i64)
       __sys3(SYS_FCNTL, fd.to_i64, 4_i64, flags | 0x800_i64).to_i32
     end
 
     # A raw syscall answers the negative errno: EAGAIN is 11, EINPROGRESS 115.
-    def self.__sys_would_block?(result : Int64) : ::Bool
+    def self.__sys_would_block?(result: Int64) -> ::Bool
       result == -11_i64
     end
 
-    def self.__sys_in_progress?(result : Int32) : ::Bool
+    def self.__sys_in_progress?(result: Int32) -> ::Bool
       result == -115
     end
 
     # SO_ERROR (4) at SOL_SOCKET (1): what a connect that was in progress
     # ended with, 0 when it went through.
-    def self.__sys_sock_error(fd : Int32) : Int32
+    def self.__sys_sock_error(fd: Int32) -> Int32
       err = 0_i32
       len = 4_i32
       __sys5(SYS_GETSOCKOPT, fd.to_i64, 1_i64, 4_i64, pointerof(err).address.to_i64, pointerof(len).address.to_i64)
@@ -2789,21 +2789,21 @@ pub struct IyiSocket
 
     # The resolver's datagram socket: see the darwin arm. The raw call
     # answers the negative errno, which `__sys_code` reads.
-    def self.__sys_dgram_socket(family : Int32) : Int32
+    def self.__sys_dgram_socket(family: Int32) -> Int32
       fd = __sys3(SYS_SOCKET, family.to_i64, 2_i64, 0_i64).to_i32
       __sys_set_nonblock(fd) if fd >= 0
       fd
     end
 
-    def self.__sys_dgram_connect(fd : Int32, addr : Pointer(UInt8), family : Int32) : Int32
+    def self.__sys_dgram_connect(fd: Int32, addr: Pointer(UInt8), family: Int32) -> Int32
       __sys_connect(fd, addr, family, -1)
     end
 
-    def self.__sys_dgram_send(fd : Int32, buf : Pointer(UInt8), len : UInt64) : Int64
+    def self.__sys_dgram_send(fd: Int32, buf: Pointer(UInt8), len: UInt64) -> Int64
       __sys_send(fd, buf, len, -1)
     end
 
-    def self.__sys_dgram_wait(fd : Int32, ms : Int32) : ::Bool | Cancelled
+    def self.__sys_dgram_wait(fd: Int32, ms: Int32) -> ::Bool | Cancelled
       IyiSocket.await_readable(fd, ms)
     end
   {% elsif flag?(:win32) %}
@@ -2920,13 +2920,13 @@ pub struct IyiSocket
     SOCK_STREAM =  1
     IPPROTO_TCP =  6
 
-    def self.__sys_addr_size(family : Int32) : Int32
+    def self.__sys_addr_size(family: Int32) -> Int32
       return SOCKADDR_UN_SIZE if family == AF_UNIX
       family == AF_INET6 ? SOCKADDR_IN6_SIZE : SOCKADDR_IN_SIZE
     end
 
     # TCP names its protocol; a unix socket has only the one, and says 0.
-    def self.__sys_protocol(family : Int32) : Int32
+    def self.__sys_protocol(family: Int32) -> Int32
       family == AF_UNIX ? 0 : IPPROTO_TCP
     end
 
@@ -2976,9 +2976,9 @@ pub struct IyiSocket
     # close, a library that guessed wrong would answer WSANOTINITIALISED to
     # the next socket the program opened, and process exit releases it
     # anyway — the same answer Go and Rust give.
-    @@winsock : ::Bool = false
+    @@winsock: ::Bool = false
 
-    def self.__sys_winsock : Nil
+    def self.__sys_winsock -> Nil
       return if @@winsock
       # A WSADATA is 408 bytes here and none of its fields is read; only
       # whether the call answered 0 matters.
@@ -2990,7 +2990,7 @@ pub struct IyiSocket
 
     # A SOCKET from the `Int32` the class carries, and back: see the note
     # above the `lib` block for why that is lossless.
-    def self.__sys_handle(fd : Int32) : UInt64
+    def self.__sys_handle(fd: Int32) -> UInt64
       fd.to_i64.unsafe_to_u64
     end
 
@@ -3000,18 +3000,18 @@ pub struct IyiSocket
     # shape, so nothing above learns a second convention: a negative result
     # is the failure, and the two predicates below are the only things that
     # read which failure it was.
-    def self.__sys_error : Int64
+    def self.__sys_error -> Int64
       -(LibWs2_32.WSAGetLastError.to_i64)
     end
 
-    def self.__sys_socket(family : Int32) : Int32
+    def self.__sys_socket(family: Int32) -> Int32
       __sys_winsock
       s = LibWs2_32.socket(family, SOCK_STREAM, __sys_protocol(family))
       return -1 if s == INVALID_SOCKET
       s.unsafe_to_i32
     end
 
-    def self.__sys_bind(fd : Int32, addr : Pointer(UInt8), family : Int32) : Int32
+    def self.__sys_bind(fd: Int32, addr: Pointer(UInt8), family: Int32) -> Int32
       return __sys_error.to_i32 if LibWs2_32.bind(__sys_handle(fd), addr.as(Void*), __sys_addr_size(family)) != 0
       0
     end
@@ -3020,30 +3020,30 @@ pub struct IyiSocket
     # away as refused - where Linux holds it - unless the backlog is asked
     # as SOMAXCONN_HINT(n), which is -n: 220 connects to a listener asked
     # for 256 lost 20.
-    def self.__sys_listen(fd : Int32, backlog : Int32) : Int32
+    def self.__sys_listen(fd: Int32, backlog: Int32) -> Int32
       hinted = backlog > 200 ? -backlog : backlog
       return __sys_error.to_i32 if LibWs2_32.listen(__sys_handle(fd), hinted) != 0
       0
     end
 
-    def self.__sys_shutdown_write(fd : Int32) : Int64
+    def self.__sys_shutdown_write(fd: Int32) -> Int64
       return 0_i64 if LibWs2_32.shutdown(__sys_handle(fd), 1) == 0
       __sys_error
     end
 
-    def self.__sys_shutdown_read(fd : Int32) : Int64
+    def self.__sys_shutdown_read(fd: Int32) -> Int64
       return 0_i64 if LibWs2_32.shutdown(__sys_handle(fd), 0) == 0
       __sys_error
     end
 
-    def self.__sys_dup(fd : Int32) : Int32
+    def self.__sys_dup(fd: Int32) -> Int32
       -1
     end
 
     # Winsock's address length is an `int*` where POSIX has a `socklen_t*`:
     # the same width and the same bytes, so the callers above keep one
     # signature.
-    def self.__sys_accept(fd : Int32, addr : Pointer(UInt8), addrlen : Pointer(UInt32), family : Int32) : Int32
+    def self.__sys_accept(fd: Int32, addr: Pointer(UInt8), addrlen: Pointer(UInt32), family: Int32) -> Int32
       s = __sys_handle(fd)
       client = LibWs2_32.accept(s, addr.as(Void*), addrlen.as(Pointer(Int32)))
       return client.unsafe_to_i32 if client != INVALID_SOCKET
@@ -3056,7 +3056,7 @@ pub struct IyiSocket
       __sys_accept_posted(s, addr, addrlen, family)
     end
 
-    def self.__sys_accept_posted(s : UInt64, addr : Pointer(UInt8), addrlen : Pointer(UInt32), family : Int32) : Int32
+    def self.__sys_accept_posted(s: UInt64, addr: Pointer(UInt8), addrlen: Pointer(UInt32), family: Int32) -> Int32
       # A cancelled task must not post: nothing would wake it but the
       # completion, and a listener nobody connects to never produces one.
       # Answering "would block" sends the caller into the wait it already
@@ -3134,7 +3134,7 @@ pub struct IyiSocket
     # long as the kernel's own SYN retries, and `connect_to`'s wait, which
     # holds *ms* on the POSIX arms, came after it was all over: issue #131
     # measured 21043 ms for a 2000 ms bound to an address that drops SYNs.
-    def self.__sys_connect(fd : Int32, addr : Pointer(UInt8), family : Int32, ms : Int32) : Int32
+    def self.__sys_connect(fd: Int32, addr: Pointer(UInt8), family: Int32, ms: Int32) -> Int32
       s = __sys_handle(fd)
       return -WSAEWOULDBLOCK if IyiScheduler.current.cancelled
       # `ConnectEx` is TCP's alone: a unix socket connects with the plain
@@ -3190,16 +3190,16 @@ pub struct IyiSocket
     end
 
     # The first buffer only: the caller's loop sends the second after it.
-    def self.__sys_send2(fd : Int32, a : Pointer(UInt8), alen : UInt64, b : Pointer(UInt8), blen : UInt64, ms : Int32) : Int64
+    def self.__sys_send2(fd: Int32, a: Pointer(UInt8), alen: UInt64, b: Pointer(UInt8), blen: UInt64, ms: Int32) -> Int64
       __sys_send(fd, a, alen, ms)
     end
 
     # The first buffer only, as `__sys_send2`: the caller's loop goes on.
-    def self.__sys_sendv(fd : Int32, iov : Pointer(UInt64), count : Int32, ms : Int32) : Int64
+    def self.__sys_sendv(fd: Int32, iov: Pointer(UInt64), count: Int32, ms: Int32) -> Int64
       __sys_send(fd, Pointer(UInt8).new(iov[0]), iov[1], ms)
     end
 
-    def self.__sys_send(fd : Int32, buf : Pointer(UInt8), len : UInt64, ms : Int32) : Int64
+    def self.__sys_send(fd: Int32, buf: Pointer(UInt8), len: UInt64, ms: Int32) -> Int64
       s = __sys_handle(fd)
       # A bounded piece at a time. Winsock takes a whole buffer of any size
       # while what it holds is under the send buffer's size, so one send of
@@ -3226,7 +3226,7 @@ pub struct IyiSocket
     # The send as the wait, with the write's deadline on it: a deadline
     # that comes first cancels the send, and the cancellation's completion
     # wakes this frame, so what the send did is known when it returns.
-    def self.__sys_send_posted(s : UInt64, buf : Pointer(UInt8), len : UInt64, ms : Int32) : Int64
+    def self.__sys_send_posted(s: UInt64, buf: Pointer(UInt8), len: UInt64, ms: Int32) -> Int64
       return -(WSAEWOULDBLOCK.to_i64) if IyiScheduler.current.cancelled
       # The buffer descriptor stays on this frame for the whole operation:
       # the kernel reads it after the post, and the fiber is parked in
@@ -3265,7 +3265,7 @@ pub struct IyiSocket
       result
     end
 
-    def self.__sys_recv(fd : Int32, buf : Pointer(UInt8), len : UInt64) : Int64
+    def self.__sys_recv(fd: Int32, buf: Pointer(UInt8), len: UInt64) -> Int64
       n = LibWs2_32.recv(__sys_handle(fd), buf.as(Void*), len.to_i32, 0)
       return n.to_i64 if n >= 0
       __sys_error
@@ -3273,17 +3273,17 @@ pub struct IyiSocket
 
     # recv with MSG_PEEK (2): the bytes stay queued.
     @[NoSpec("SPEC 5.6 idle yield; proven by test/cli/std_http_idle_yield.ri")]
-    def self.__sys_peek(fd : Int32, buf : Pointer(UInt8), len : UInt64) : Int64
+    def self.__sys_peek(fd: Int32, buf: Pointer(UInt8), len: UInt64) -> Int64
       n = LibWs2_32.recv(__sys_handle(fd), buf.as(Void*), len.to_i32, 2)
       return n.to_i64 if n >= 0
       __sys_error
     end
 
-    def self.__sys_getsockname(fd : Int32, addr : Pointer(UInt8), addrlen : Pointer(UInt32)) : Int32
+    def self.__sys_getsockname(fd: Int32, addr: Pointer(UInt8), addrlen: Pointer(UInt32)) -> Int32
       LibWs2_32.getsockname(__sys_handle(fd), addr.as(Void*), addrlen.as(Pointer(Int32)))
     end
 
-    def self.__sys_getpeername(fd : Int32, addr : Pointer(UInt8), addrlen : Pointer(UInt32)) : Int32
+    def self.__sys_getpeername(fd: Int32, addr: Pointer(UInt8), addrlen: Pointer(UInt32)) -> Int32
       LibWs2_32.getpeername(__sys_handle(fd), addr.as(Void*), addrlen.as(Pointer(Int32)))
     end
 
@@ -3295,18 +3295,18 @@ pub struct IyiSocket
     # it the port was not the listener's either - a bind to 127.0.0.1:P went
     # through while 0.0.0.0:P listened, and the other way round, from any
     # process, and the more specific listener took the connections.
-    def self.__sys_set_reuseaddr(fd : Int32) : Int32
+    def self.__sys_set_reuseaddr(fd: Int32) -> Int32
       val = 1_i32
       LibWs2_32.setsockopt(__sys_handle(fd), SOL_SOCKET, -5, pointerof(val).as(Void*), 4)
     end
 
-    def self.__sys_set_reuseport(fd : Int32) : Int32
+    def self.__sys_set_reuseport(fd: Int32) -> Int32
       -1
     end
 
     # IPV6_V6ONLY (27) at IPPROTO_IPV6 (41). Windows' default already, and
     # said anyway: the default is a registry's, and this is the program's.
-    def self.__sys_set_v6only(fd : Int32) : Int32
+    def self.__sys_set_v6only(fd: Int32) -> Int32
       val = 1_i32
       LibWs2_32.setsockopt(__sys_handle(fd), 41, 27, pointerof(val).as(Void*), 4)
     end
@@ -3314,18 +3314,18 @@ pub struct IyiSocket
     # TCP_NODELAY (1) at IPPROTO_TCP (6): Nagle's algorithm off when *on*.
     # Winsock may answer the option in one byte (a BOOLEAN); the rest of
     # the word is left 0, so any byte set reads as on.
-    def self.__sys_set_nodelay(fd : Int32, on : ::Bool) : Int32
+    def self.__sys_set_nodelay(fd: Int32, on: ::Bool) -> Int32
       val = on ? 1_i32 : 0_i32
       LibWs2_32.setsockopt(__sys_handle(fd), 6, 1, pointerof(val).as(Void*), 4)
     end
 
-    def self.__sys_nodelay?(fd : Int32) : ::Bool
+    def self.__sys_nodelay?(fd: Int32) -> ::Bool
       val = 0_i32
       len = 4
       LibWs2_32.getsockopt(__sys_handle(fd), 6, 1, pointerof(val).as(Void*), pointerof(len)) == 0 && val != 0
     end
 
-    def self.__sys_set_nonblock(fd : Int32) : Int32
+    def self.__sys_set_nonblock(fd: Int32) -> Int32
       on = 1
       LibWs2_32.ioctlsocket(__sys_handle(fd), FIONBIO, pointerof(on))
     end
@@ -3333,13 +3333,13 @@ pub struct IyiSocket
     # WSAEWOULDBLOCK answers both questions here: it is what a non-blocking
     # call with nothing to do says, and it is what a connect that is under
     # way says, where POSIX has EAGAIN and EINPROGRESS for the two.
-    def self.__sys_would_block?(result : Int64) : ::Bool
+    def self.__sys_would_block?(result: Int64) -> ::Bool
       result == -WSAEWOULDBLOCK
     end
 
     # Windows raises no SIGPIPE; a write to a closed connection answers
     # WSAECONNRESET or WSAESHUTDOWN.
-    def self.__sys_no_sigpipe(fd : Int32) : Nil
+    def self.__sys_no_sigpipe(fd: Int32) -> Nil
     end
 
     # A unix socket connects blocking, and is made non-blocking after:
@@ -3350,16 +3350,16 @@ pub struct IyiSocket
     # socket still blocking it is Go's `connect` on this platform, and
     # its answer is the outcome: the listener is on this machine, and its
     # kernel queues the connection or refuses it at once.
-    def self.__sys_connects_blocking?(family : Int32) : ::Bool
+    def self.__sys_connects_blocking?(family: Int32) -> ::Bool
       family == AF_UNIX
     end
 
     # The failures above arrive as the Winsock number negated.
-    def self.__sys_code(result : Int64) : Int32
+    def self.__sys_code(result: Int64) -> Int32
       (0_i64 - result).to_i32
     end
 
-    def self.__sys_in_progress?(result : Int32) : ::Bool
+    def self.__sys_in_progress?(result: Int32) -> ::Bool
       result == -WSAEWOULDBLOCK
     end
 
@@ -3369,7 +3369,7 @@ pub struct IyiSocket
     # and `wait_writable` answers `Cancelled` before it gets here. It reads
     # the option rather than guessing, so it is the truth for anything that
     # does ask.
-    def self.__sys_sock_error(fd : Int32) : Int32
+    def self.__sys_sock_error(fd: Int32) -> Int32
       err = 0_i32
       len = 4
       LibWs2_32.getsockopt(__sys_handle(fd), SOL_SOCKET, SO_ERROR, pointerof(err).as(Void*), pointerof(len))
@@ -3379,7 +3379,7 @@ pub struct IyiSocket
     # The pointer to one of mswsock's extension functions, asked of the
     # socket that will use it. Fetched where it is used rather than cached:
     # it is one call, and both callers are about to do a TCP handshake.
-    def self.__sys_extension(s : UInt64, low : UInt64, high : UInt64) : Pointer(UInt64)
+    def self.__sys_extension(s: UInt64, low: UInt64, high: UInt64) -> Pointer(UInt64)
       guid_room = uninitialized UInt64[2]
       guid = pointerof(guid_room).as(Pointer(UInt64))
       guid[0] = low
@@ -3402,7 +3402,7 @@ pub struct IyiSocket
     # transferred nothing, and a successful `AcceptEx` or `ConnectEx` is
     # exactly that — both complete with zero bytes. Nothing waits here: the
     # completion has already arrived, which is what the 0 says.
-    def self.__sys_overlapped_result(s : UInt64, ov : Pointer(UInt8)) : Int64
+    def self.__sys_overlapped_result(s: UInt64, ov: Pointer(UInt8)) -> Int64
       transferred = 0_i32
       flags = 0_i32
       answered = LibWs2_32.WSAGetOverlappedResult(s, ov.as(Void*), pointerof(transferred), 0,
@@ -3430,7 +3430,7 @@ pub struct IyiSocket
     # back, and the wake means the dequeue has happened. Asked first, because
     # a completion the poller delivered *before* the cancel is already over
     # and no second packet is coming — parking on one would never wake.
-    def self.__sys_overlapped_await(s : UInt64, ov : Pointer(UInt8)) : Int64
+    def self.__sys_overlapped_await(s: UInt64, ov: Pointer(UInt8)) -> Int64
       result = __sys_overlapped_result(s, ov)
       return result if result != -(WSA_IO_INCOMPLETE.to_i64)
       IyiScheduler.park_overlapped_current
@@ -3442,7 +3442,7 @@ pub struct IyiSocket
     # on. This one is connected to one name server, so the report says
     # that server has nothing on its port, and the next server is asked at
     # once instead of after the timeout.
-    def self.__sys_dgram_socket(family : Int32) : Int32
+    def self.__sys_dgram_socket(family: Int32) -> Int32
       __sys_winsock
       s = LibWs2_32.socket(family, 2, 17)
       return __sys_error.to_i32 if s == INVALID_SOCKET
@@ -3453,7 +3453,7 @@ pub struct IyiSocket
 
     # The plain call, not `__sys_connect`'s `ConnectEx`, which is TCP's: a
     # datagram socket's connect records the peer and returns.
-    def self.__sys_dgram_connect(fd : Int32, addr : Pointer(UInt8), family : Int32) : Int32
+    def self.__sys_dgram_connect(fd: Int32, addr: Pointer(UInt8), family: Int32) -> Int32
       return __sys_error.to_i32 if LibWs2_32.connect(__sys_handle(fd), addr.as(Void*), __sys_addr_size(family)) != 0
       0
     end
@@ -3461,7 +3461,7 @@ pub struct IyiSocket
     # The plain call, not `__sys_send`'s posted one: a datagram of a
     # query's size goes out whole or not at all, and there is no room to
     # wait for.
-    def self.__sys_dgram_send(fd : Int32, buf : Pointer(UInt8), len : UInt64) : Int64
+    def self.__sys_dgram_send(fd: Int32, buf: Pointer(UInt8), len: UInt64) -> Int64
       n = LibWs2_32.send(__sys_handle(fd), buf.as(Void*), len.to_i32, 0)
       return n.to_i64 if n >= 0
       __sys_error
@@ -3476,7 +3476,7 @@ pub struct IyiSocket
     # wait at all, and the task sleeps on the scheduler between askings -
     # at Windows' timer tick, 15.6 ms, which is nothing next to a name
     # server's round trip.
-    def self.__sys_dgram_wait(fd : Int32, ms : Int32) : ::Bool | Cancelled
+    def self.__sys_dgram_wait(fd: Int32, ms: Int32) -> ::Bool | Cancelled
       deadline = __iyi_monotonic_ns + ms.to_i64 * 1000000_i64
       while true
         entry = LibWs2_32::PollFd.new(fd: __sys_handle(fd), events: 0x0100_i16, revents: 0_i16)
@@ -3515,7 +3515,7 @@ pub struct IyiSocket
     # IPv6 servers learned from router advertisements or DHCPv6 (stored as
     # binary, not read), and per-connection suffixes. Those need
     # iphlpapi; see the `lib` above for why it is not linked.
-    def self.__sys_dns_config : ResolvConf
+    def self.__sys_dns_config -> ResolvConf
       servers = [] of String
       search = [] of String
       root = Pointer(Void).new(HKEY_LOCAL_MACHINE)
@@ -3535,7 +3535,7 @@ pub struct IyiSocket
       ResolvConf.new(servers, search)
     end
 
-    private def self.__sys_interface_servers(root : Void*, path : String, servers : Array(String), dhcp : ::Bool) : Nil
+    private def self.__sys_interface_servers(root: Void*, path: String, servers: Array(String), dhcp: ::Bool) -> Nil
       interfaces = __sys_reg_open(root, path)
       return unless interfaces.is_a?(Pointer(Void))
       name_room = uninitialized UInt16[256]
@@ -3564,7 +3564,7 @@ pub struct IyiSocket
 
     # An interface DHCP gave an address, or one set by hand: the nearest
     # the registry comes to saying the interface is in use.
-    private def self.__sys_has_address?(key : Void*) : ::Bool
+    private def self.__sys_has_address?(key: Void*) -> ::Bool
       leased = __sys_reg_text(key, "DhcpIPAddress").strip
       return true unless leased.empty? || leased == "0.0.0.0"
       fixed = __sys_reg_text(key, "IPAddress").strip
@@ -3573,7 +3573,7 @@ pub struct IyiSocket
 
     # The words of a registry list - Windows separates them with spaces
     # in one value and commas in another - added once each.
-    private def self.__sys_add_words(into : Array(String), text : String) : Nil
+    private def self.__sys_add_words(into: Array(String), text: String) -> Nil
       text.split(',').each do |part|
         part.split(' ').each do |word|
           into << word unless word.empty? || into.includes?(word)
@@ -3581,7 +3581,7 @@ pub struct IyiSocket
       end
     end
 
-    private def self.__sys_reg_open(parent : Void*, path : String) : Void*?
+    private def self.__sys_reg_open(parent: Void*, path: String) -> Void*?
       handle = Pointer(Void).new(0_u64)
       wide = __iyi_win_env_wide(path.to_unsafe, path.bytesize)
       return nil if LibAdvapi32.RegOpenKeyExW(parent, wide, 0_u32, KEY_READ, pointerof(handle)) != 0
@@ -3591,7 +3591,7 @@ pub struct IyiSocket
     # A string value as text, "" when it is absent or not a string. A
     # REG_MULTI_SZ's NULs between its strings read as spaces, which is
     # what separates the words the callers split on.
-    private def self.__sys_reg_text(key : Void*, value : String) : String
+    private def self.__sys_reg_text(key: Void*, value: String) -> String
       wide = __iyi_win_env_wide(value.to_unsafe, value.bytesize)
       null = Pointer(Void).new(0_u64)
       type = 0_u32
@@ -3615,132 +3615,132 @@ pub struct IyiSocket
     AF_INET  =  2
     AF_INET6 = 10
 
-    def self.__sys_socket(family : Int32) : Int32
+    def self.__sys_socket(family: Int32) -> Int32
       raise "IyiSocket is not supported on this platform"
     end
 
-    def self.__sys_bind(fd : Int32, addr : Pointer(UInt8), family : Int32) : Int32
+    def self.__sys_bind(fd: Int32, addr: Pointer(UInt8), family: Int32) -> Int32
       -1
     end
 
-    def self.__sys_listen(fd : Int32, backlog : Int32) : Int32
+    def self.__sys_listen(fd: Int32, backlog: Int32) -> Int32
       -1
     end
 
-    def self.__sys_shutdown_write(fd : Int32) : Int64
+    def self.__sys_shutdown_write(fd: Int32) -> Int64
       -1_i64
     end
 
-    def self.__sys_shutdown_read(fd : Int32) : Int64
+    def self.__sys_shutdown_read(fd: Int32) -> Int64
       -1_i64
     end
 
-    def self.__sys_dup(fd : Int32) : Int32
+    def self.__sys_dup(fd: Int32) -> Int32
       -1
     end
 
-    def self.__sys_accept(fd : Int32, addr : Pointer(UInt8), addrlen : Pointer(UInt32), family : Int32) : Int32
+    def self.__sys_accept(fd: Int32, addr: Pointer(UInt8), addrlen: Pointer(UInt32), family: Int32) -> Int32
       -1
     end
 
-    def self.__sys_connect(fd : Int32, addr : Pointer(UInt8), family : Int32, ms : Int32) : Int32
+    def self.__sys_connect(fd: Int32, addr: Pointer(UInt8), family: Int32, ms: Int32) -> Int32
       -1
     end
 
-    def self.__sys_send(fd : Int32, buf : Pointer(UInt8), len : UInt64, ms : Int32) : Int64
+    def self.__sys_send(fd: Int32, buf: Pointer(UInt8), len: UInt64, ms: Int32) -> Int64
       -1_i64
     end
 
-    def self.__sys_send2(fd : Int32, a : Pointer(UInt8), alen : UInt64, b : Pointer(UInt8), blen : UInt64, ms : Int32) : Int64
+    def self.__sys_send2(fd: Int32, a: Pointer(UInt8), alen: UInt64, b: Pointer(UInt8), blen: UInt64, ms: Int32) -> Int64
       -1_i64
     end
 
-    def self.__sys_sendv(fd : Int32, iov : Pointer(UInt64), count : Int32, ms : Int32) : Int64
+    def self.__sys_sendv(fd: Int32, iov: Pointer(UInt64), count: Int32, ms: Int32) -> Int64
       -1_i64
     end
 
-    def self.__sys_recv(fd : Int32, buf : Pointer(UInt8), len : UInt64) : Int64
+    def self.__sys_recv(fd: Int32, buf: Pointer(UInt8), len: UInt64) -> Int64
       -1_i64
     end
 
     @[NoSpec("SPEC 5.6 idle yield; proven by test/cli/std_http_idle_yield.ri")]
 
-    def self.__sys_peek(fd : Int32, buf : Pointer(UInt8), len : UInt64) : Int64
+    def self.__sys_peek(fd: Int32, buf: Pointer(UInt8), len: UInt64) -> Int64
       -1_i64
     end
 
-    def self.__sys_getsockname(fd : Int32, addr : Pointer(UInt8), addrlen : Pointer(UInt32)) : Int32
+    def self.__sys_getsockname(fd: Int32, addr: Pointer(UInt8), addrlen: Pointer(UInt32)) -> Int32
       -1
     end
 
-    def self.__sys_getpeername(fd : Int32, addr : Pointer(UInt8), addrlen : Pointer(UInt32)) : Int32
+    def self.__sys_getpeername(fd: Int32, addr: Pointer(UInt8), addrlen: Pointer(UInt32)) -> Int32
       -1
     end
 
-    def self.__sys_set_reuseaddr(fd : Int32) : Int32
+    def self.__sys_set_reuseaddr(fd: Int32) -> Int32
       -1
     end
 
-    def self.__sys_set_reuseport(fd : Int32) : Int32
+    def self.__sys_set_reuseport(fd: Int32) -> Int32
       -1
     end
 
-    def self.__sys_set_v6only(fd : Int32) : Int32
+    def self.__sys_set_v6only(fd: Int32) -> Int32
       -1
     end
 
-    def self.__sys_set_nodelay(fd : Int32, on : ::Bool) : Int32
+    def self.__sys_set_nodelay(fd: Int32, on: ::Bool) -> Int32
       -1
     end
 
-    def self.__sys_nodelay?(fd : Int32) : ::Bool
+    def self.__sys_nodelay?(fd: Int32) -> ::Bool
       false
     end
 
-    def self.__sys_set_nonblock(fd : Int32) : Int32
+    def self.__sys_set_nonblock(fd: Int32) -> Int32
       -1
     end
 
-    def self.__sys_poll(fd : Int32, events : Int32, ms : Int32) : Int32
+    def self.__sys_poll(fd: Int32, events: Int32, ms: Int32) -> Int32
       -1
     end
 
-    def self.__sys_would_block?(result : Int64) : ::Bool
+    def self.__sys_would_block?(result: Int64) -> ::Bool
       false
     end
 
-    def self.__sys_in_progress?(result : Int32) : ::Bool
+    def self.__sys_in_progress?(result: Int32) -> ::Bool
       false
     end
 
-    def self.__sys_sock_error(fd : Int32) : Int32
+    def self.__sys_sock_error(fd: Int32) -> Int32
       0
     end
 
-    def self.__sys_no_sigpipe(fd : Int32) : Nil
+    def self.__sys_no_sigpipe(fd: Int32) -> Nil
     end
 
-    def self.__sys_connects_blocking?(family : Int32) : ::Bool
+    def self.__sys_connects_blocking?(family: Int32) -> ::Bool
       false
     end
 
-    def self.__sys_code(result : Int64) : Int32
+    def self.__sys_code(result: Int64) -> Int32
       0
     end
 
-    def self.__sys_dgram_socket(family : Int32) : Int32
+    def self.__sys_dgram_socket(family: Int32) -> Int32
       raise "IyiSocket is not supported on this platform"
     end
 
-    def self.__sys_dgram_connect(fd : Int32, addr : Pointer(UInt8), family : Int32) : Int32
+    def self.__sys_dgram_connect(fd: Int32, addr: Pointer(UInt8), family: Int32) -> Int32
       -1
     end
 
-    def self.__sys_dgram_send(fd : Int32, buf : Pointer(UInt8), len : UInt64) : Int64
+    def self.__sys_dgram_send(fd: Int32, buf: Pointer(UInt8), len: UInt64) -> Int64
       -1_i64
     end
 
-    def self.__sys_dgram_wait(fd : Int32, ms : Int32) : ::Bool | Cancelled
+    def self.__sys_dgram_wait(fd: Int32, ms: Int32) -> ::Bool | Cancelled
       false
     end
   {% end %}
@@ -3754,46 +3754,46 @@ end
 # to implement.
 pub trait DnsUpstream
   # How a message names it: `dns.test (127.0.0.1:853) over TLS`.
-  abstract def label : String
+  abstract def label -> String
   # Whether its queries carry the ID 0: DNS over HTTPS's, which RFC 8484
   # 4.1 asks for so that an HTTP cache sees one request for one question.
   # The answer must carry the ID the query did all the same.
-  abstract def zero_id? : Bool
+  abstract def zero_id? -> Bool
   # The answer to each of *queries*, in their order, each one whole
   # message as it came; or why there are none. *timeout_ms* bounds each
   # wait on the server. An answer is matched to its query by the
   # transport - by ID over one connection, by request over HTTP - and the
   # resolver then reads it as it reads a datagram.
   # The answers are kept in *at* and put into *replies*.
-  abstract def exchange(queries : Array(String), timeout_ms : Int32, at : DnsLookup, replies : Array(String)) : DnsError | Cancelled | Nil
+  abstract def exchange(queries: Array(String), timeout_ms: Int32, at: DnsLookup, replies: Array(String)) -> DnsError | Cancelled | Nil
   # Its connections closed; the next exchange opens new ones.
-  abstract def close : Nil
+  abstract def close -> Nil
 end
 
 # What one lookup reads and keeps: answers, labels and failures' texts,
 # in one builder made where the lookup starts, which the answers view.
 @[OnTape]
 pub class DnsLookup
-  @text : String::Builder
+  @text: String::Builder
 
   def initialize
     @text = String::Builder.new(4096)
   end
 
   # *text* kept here.
-  def keep(text : String) : String
+  def keep(text: String) -> String
     from = @text.bytesize
     @text << text
     @text.finish[from, text.bytesize]
   end
 
   # *error* with its texts kept here.
-  def keep(error : DnsError) : DnsError
+  def keep(error: DnsError) -> DnsError
     error.kept(@text)
   end
 
   # *reply*'s texts kept here.
-  def keep(reply : DnsReply | DnsError) : DnsReply | DnsError
+  def keep(reply: DnsReply | DnsError) -> DnsReply | DnsError
     return keep(reply) if reply.is_a?(DnsError)
     DnsReply.new(keep(reply.packet), keep(reply.label))
   end
@@ -3802,20 +3802,20 @@ end
 # A server's answer: the whole message and the label of who said it.
 @[OnTape]
 pub struct DnsReply
-  getter packet : String
-  getter label : String
+  getter packet: String
+  getter label: String
 
-  def initialize(@packet : String, @label : String)
+  def initialize(@packet: String, @label: String)
   end
 end
 
 # Where a chain of CNAMEs ended, and the label of who said it.
 @[OnTape]
 pub struct DnsEnd
-  getter ends : String
-  getter label : String
+  getter ends: String
+  getter label: String
 
-  def initialize(@ends : String, @label : String)
+  def initialize(@ends: String, @label: String)
   end
 end
 
@@ -3823,11 +3823,11 @@ end
 # message names it (`192.0.2.1:53`).
 @[OnTape]
 struct NameServer
-  getter address : String
-  getter family : Int32
-  getter label : String
+  getter address: String
+  getter family: Int32
+  getter label: String
 
-  def initialize(@address : String, @family : Int32, @label : String)
+  def initialize(@address: String, @family: Int32, @label: String)
   end
 end
 
@@ -3902,30 +3902,30 @@ pub class Resolver
   RESOLV_CONF = "/etc/resolv.conf"
   HOSTS       = "/etc/hosts"
 
-  getter nameservers : Array(String)
-  getter search : Array(String)
-  getter ndots : Int32
-  getter timeout_ms : Int32
-  getter attempts : Int32
+  getter nameservers: Array(String)
+  getter search: Array(String)
+  getter ndots: Int32
+  getter timeout_ms: Int32
+  getter attempts: Int32
   # The hosts file's text, read before any server is asked.
-  getter hosts : String
+  getter hosts: String
   # The encrypted upstreams asked instead of `nameservers`; none for a
   # plaintext resolver.
-  getter upstreams : Array::View(DnsUpstream) = Array(DnsUpstream).new.view
+  getter upstreams: Array::View(DnsUpstream) = Array(DnsUpstream).new.view
   # Whether `nameservers` are asked when no upstream could be (RFC 8310's
   # opportunistic profile); false, the strict one, by default.
-  getter plaintext_fallback : Bool = false
+  getter plaintext_fallback: Bool = false
 
-  @servers : Array::View(NameServer)
+  @servers: Array::View(NameServer)
   # The servers' address bytes and labels, which each NameServer views.
-  @server_text : String = ""
+  @server_text: String = ""
   # What `refill` and `read_system` copy in: this resolver's own lists
   # and texts, refilled in place (SPEC 2.1).
-  @own_names : Array(String) = Array(String).new(4)
-  @own_search : Array(String) = Array(String).new(8)
-  @own_servers : Array(NameServer) = Array(NameServer).new(4)
-  @own_upstreams : Array(DnsUpstream) = Array(DnsUpstream).new(4)
-  @own_text : String::Builder = String::Builder.new(4096)
+  @own_names: Array(String) = Array(String).new(4)
+  @own_search: Array(String) = Array(String).new(8)
+  @own_servers: Array(NameServer) = Array(NameServer).new(4)
+  @own_upstreams: Array(DnsUpstream) = Array(DnsUpstream).new(4)
+  @own_text: String::Builder = String::Builder.new(4096)
 
   # *nameservers* are addresses, each with an optional port:
   # `"192.0.2.1"`, `"192.0.2.1:5353"`, `"2001:db8::1"`,
@@ -3935,9 +3935,9 @@ pub class Resolver
   #
   # *upstreams*, when given, are asked instead of the plaintext servers,
   # which are asked only with *plaintext_fallback* (see `encrypted`).
-  def initialize(nameservers : Array(String), @search : Array(String) = [] of String, @ndots : Int32 = 1,
-                 @timeout_ms : Int32 = 5000, @attempts : Int32 = 2, @hosts : String = "",
-                 upstreams : Array(DnsUpstream) = [] of DnsUpstream, @plaintext_fallback : Bool = false)
+  def initialize(nameservers: Array(String), @search: Array(String) = [] of String, @ndots: Int32 = 1,
+                 @timeout_ms: Int32 = 5000, @attempts: Int32 = 2, @hosts: String = "",
+                 upstreams: Array(DnsUpstream) = [] of DnsUpstream, @plaintext_fallback: Bool = false)
     raise "a resolver's timeout is at least 1 ms, not #{timeout_ms}" if timeout_ms < 1
     raise "a resolver asks at least once, not #{attempts} times" if attempts < 1
     raise "a resolver's ndots is not negative: #{ndots}" if ndots < 0
@@ -3971,7 +3971,7 @@ pub class Resolver
   # in. A `nameserver` line this resolver cannot use - an IPv6 address
   # with a zone, a typo - is skipped as glibc skips one; with none left,
   # the servers a machine without a configuration is assumed to run.
-  def refill(config : ResolvConf, hosts : String) : Nil
+  def refill(config: ResolvConf, hosts: String) -> Nil
     raise "a resolver's timeout is at least 1 ms, not #{config.timeout_ms}" if config.timeout_ms < 1
     raise "a resolver asks at least once, not #{config.attempts} times" if config.attempts < 1
     raise "a resolver's ndots is not negative: #{config.ndots}" if config.ndots < 0
@@ -4022,7 +4022,7 @@ pub class Resolver
 
   # The machine's resolver, read afresh: a configuration the network
   # manager rewrote is the one the next `read_system` reads.
-  def read_system : Nil
+  def read_system -> Nil
     {% if flag?(:win32) %}
       root = __iyi_win_env_get("SystemRoot".to_unsafe, 10) || "C:\\Windows"
       refill(IyiSocket.__sys_dns_config, Resolver.read_text("#{root}\\System32\\drivers\\etc\\hosts") || "")
@@ -4033,7 +4033,7 @@ pub class Resolver
 
   # A resolv.conf and a hosts file at these paths. A file that is not
   # there reads as empty, as it does to the C library.
-  def read_files(resolv_conf : String, hosts : String) : Nil
+  def read_files(resolv_conf: String, hosts: String) -> Nil
     config = ResolvConf.new(Resolver.read_text(resolv_conf) || "")
     refill(config, Resolver.read_text(hosts) || "")
   end
@@ -4041,7 +4041,7 @@ pub class Resolver
   # This resolver asking *upstreams* instead of its plaintext servers,
   # which are asked only with *plaintext_fallback*, and then only when no
   # upstream could be (see the class).
-  def encrypt(upstreams : Array(DnsUpstream), plaintext_fallback : Bool = false) : Nil
+  def encrypt(upstreams: Array(DnsUpstream), plaintext_fallback: Bool = false) -> Nil
     raise "an encrypted resolver asks at least one upstream" if upstreams.empty?
     @own_upstreams.clear
     upstreams.each do |upstream|
@@ -4053,7 +4053,7 @@ pub class Resolver
     nil
   end
 
-  def encrypt(upstream : DnsUpstream, plaintext_fallback : Bool = false) : Nil
+  def encrypt(upstream: DnsUpstream, plaintext_fallback: Bool = false) -> Nil
     @own_upstreams.clear
     @own_upstreams << upstream
     @upstreams = @own_upstreams.view
@@ -4069,7 +4069,7 @@ pub class Resolver
   end
 
   # Every upstream's connections closed.
-  def close : Nil
+  def close -> Nil
     @upstreams.each { |upstream| upstream.close }
   end
 
@@ -4092,7 +4092,7 @@ pub class Resolver
   # address; on Linux the stub systemd-resolved listens on, 127.0.0.53,
   # goes first, since that is where a machine without a resolv.conf of its
   # own most often has one.
-  protected def self.fallback : Array(String)
+  protected def self.fallback -> Array(String)
     {% if flag?(:linux) %}
       ["127.0.0.53", "127.0.0.1"]
     {% else %}
@@ -4105,7 +4105,7 @@ pub class Resolver
   # machine, not a mistake.
   # The OS borrows the terminated path during open.
   @[TapeUnsafe]
-  protected def self.read_text(path : String) : String?
+  protected def self.read_text(path: String) -> String?
     fd = __iyi_open_read(IyiSocket.c_path(path).to_unsafe)
     return nil if fd < 0_i64
     io = IyiIO.new(fd, 4096, false)
@@ -4117,7 +4117,7 @@ pub class Resolver
   # A name server written as an address with an optional port, its
   # address bytes and label written onto *into*, which it views; or the
   # sentence saying why it is not one.
-  def self.server(text : String, into : String::Builder) : NameServer | String
+  def self.server(text: String, into: String::Builder) -> NameServer | String
     host = text
     port = 53
     size = text.bytesize
@@ -4167,14 +4167,14 @@ pub class Resolver
 
   # The server whose address is *size* bytes of *text* from *at*, and
   # whose label is the rest of *text*.
-  def self.name_server(text : String, at : Int32, size : Int32, family : Int32) : NameServer
+  def self.name_server(text: String, at: Int32, size: Int32, family: Int32) -> NameServer
     NameServer.new(text[at, size], family, text[at + size, text.bytesize - at - size])
   end
 
   # Every address *host* stands for: see the class's comment for the
   # order things are asked in. What the lookup reads is kept in one
   # `DnsLookup`; the answer moves down to the caller.
-  def resolve(host : String) : Array(IPAddress) | DnsError | Cancelled
+  def resolve(host: String) -> Array(IPAddress) | DnsError | Cancelled
     size = host.bytesize
     literal = host
     literal = host[1, size - 2] if size >= 2 && host[0] == 91_u8 && host[size - 1] == 93_u8
@@ -4223,7 +4223,7 @@ pub class Resolver
 
   # The hosts file's addresses for *host*, IPv4 first; a line whose
   # address cannot be read is skipped.
-  private def from_hosts(host : String) : Array(IPAddress)
+  private def from_hosts(host: String) -> Array(IPAddress)
     four = [] of IPAddress
     six = [] of IPAddress
     HostsFile.lookup(@hosts, host).each do |text|
@@ -4244,7 +4244,7 @@ pub class Resolver
   # fails after A answered leaves the A records the answer. Over
   # upstreams both questions go in one exchange - pipelined, over TLS -
   # and the AAAA answer is read as if it had been asked second.
-  private def lookup(name : String, at : DnsLookup) : Array(IPAddress) | DnsError | Cancelled
+  private def lookup(name: String, at: DnsLookup) -> Array(IPAddress) | DnsError | Cancelled
     early = [] of DnsReply | DnsError
     unless @upstreams.empty?
       asked = ask_upstreams(name, [DnsTapeRecord::A, DnsTapeRecord::AAAA], at, early)
@@ -4267,7 +4267,7 @@ pub class Resolver
     four.is_a?(DnsError) ? four : DnsError.new(DnsError::NO_ADDRESS, name)
   end
 
-  private def addresses(name : String, type : Int32, first : DnsReply | DnsError | Nil, at : DnsLookup) : Array(IPAddress) | DnsError | Cancelled
+  private def addresses(name: String, type: Int32, first: DnsReply | DnsError | Nil, at: DnsLookup) -> Array(IPAddress) | DnsError | Cancelled
     found = [] of String
     got = records(name, type, first, at, found)
     return got.about(name, got.server) if got.is_a?(DnsError)
@@ -4289,7 +4289,7 @@ pub class Resolver
   # bytes are kept in *into*. The name is asked as written - no hosts
   # file, no search list - since a TXT name (`_acme-challenge.example.com`,
   # a domain's SPF) is written in full.
-  def txt(name : String, texts : Array(String), into : String::Builder) : DnsError | Cancelled | Nil
+  def txt(name: String, texts: Array(String), into: String::Builder) -> DnsError | Cancelled | Nil
     why = DnsName.why(name)
     return DnsError.new(DnsError::INVALID_NAME, name, "", why).kept(into) if why.is_a?(String)
     at = DnsLookup.new
@@ -4331,7 +4331,7 @@ pub class Resolver
   # section 2.2 has it; so is a chain longer than the bound. NXDOMAIN and
   # NODATA for the origin's own name are `not_found?` and `no_address?`,
   # as they are for an address.
-  def https_records(host : String, port : Int32, into : SvcbStore) : SvcbAnswer | DnsError | Cancelled
+  def https_records(host: String, port: Int32, into: SvcbStore) -> SvcbAnswer | DnsError | Cancelled
     raise "port #{port} is not a port: 0 to 65535" if port < 0 || port > 65535
     why = DnsName.why(host)
     return DnsError.new(DnsError::INVALID_NAME, host, "", why) if why.is_a?(String)
@@ -4385,7 +4385,7 @@ pub class Resolver
   # *found*, with where the chain ended and the label of the server that
   # answered. *first* is the answer to the first question when it has
   # been asked already. What is kept is in *at*.
-  private def records(name : String, type : Int32, first : DnsReply | DnsError | Nil, at : DnsLookup, found : Array(String)) : DnsEnd | DnsError | Cancelled
+  private def records(name: String, type: Int32, first: DnsReply | DnsError | Nil, at: DnsLookup, found: Array(String)) -> DnsEnd | DnsError | Cancelled
     target = name
     budget = DnsTapeMessage::MAX_CNAMES
     answered = first
@@ -4416,7 +4416,7 @@ pub class Resolver
 
   # What NODATA for *type* says the name lacks: its records, by name, for
   # the types asked other than as addresses.
-  def self.missing(type : Int32) : String
+  def self.missing(type: Int32) -> String
     case type
     when DnsTapeRecord::TXT   then "no TXT record"
     when DnsTapeRecord::HTTPS then "no HTTPS record"
@@ -4426,7 +4426,7 @@ pub class Resolver
 
   # The answer to one question, from the upstreams when there are any and
   # from the plaintext servers otherwise.
-  private def exchange(name : String, type : Int32, at : DnsLookup) : DnsReply | DnsError | Cancelled
+  private def exchange(name: String, type: Int32, at: DnsLookup) -> DnsReply | DnsError | Cancelled
     return plaintext(name, type, at) if @upstreams.empty?
     answers = [] of DnsReply | DnsError
     asked = ask_upstreams(name, [type], at, answers)
@@ -4437,7 +4437,7 @@ pub class Resolver
   # The answer to one question over plaintext: each server in turn, the
   # round repeated `attempts` times, until one answers NOERROR or
   # NXDOMAIN. The failure answered otherwise is the last server's.
-  protected def plaintext(name : String, type : Int32, at : DnsLookup) : DnsReply | DnsError | Cancelled
+  protected def plaintext(name: String, type: Int32, at: DnsLookup) -> DnsReply | DnsError | Cancelled
     return DnsError.new(DnsError::UNREACHABLE, name, "", "no name server is configured") if @servers.empty?
     failure = nil.as(DnsError?)
     attempt = 0
@@ -4463,7 +4463,7 @@ pub class Resolver
 
   # What an answer's RCODE makes of it: the reply for NOERROR, and the
   # failure it says otherwise, kept in *at*.
-  def self.read_rcode(packet : String, name : String, label : String, at : DnsLookup) : DnsReply | DnsError
+  def self.read_rcode(packet: String, name: String, label: String, at: DnsLookup) -> DnsReply | DnsError
     message = DnsTapeMessage.parse(packet)
     return at.keep(message.about(name, label)) if message.is_a?(DnsError)
     rcode = message.rcode
@@ -4480,7 +4480,7 @@ pub class Resolver
   # the last one's word when none does better. When no upstream could be
   # asked, the plaintext servers are asked instead only when
   # `plaintext_fallback` says so (see the class).
-  private def ask_upstreams(name : String, types : Array(Int32), at : DnsLookup, answers : Array(DnsReply | DnsError)) : Cancelled?
+  private def ask_upstreams(name: String, types: Array(Int32), at: DnsLookup, answers: Array(DnsReply | DnsError)) -> Cancelled?
     failure = nil.as(DnsError?)
     spoken = false
     heard = [] of DnsReply | DnsError
@@ -4540,7 +4540,7 @@ pub class Resolver
   # answers FORMERR to it, as RFC 6891 6.2.2 lets a client do: the retry
   # would send the very length the padding hides, so the FORMERR is the
   # answer, as any other refusal is.
-  private def ask_upstream(upstream : DnsUpstream, name : String, types : Array(Int32), at : DnsLookup, answers : Array(DnsReply | DnsError)) : DnsError | Cancelled | Nil
+  private def ask_upstream(upstream: DnsUpstream, name: String, types: Array(Int32), at: DnsLookup, answers: Array(DnsReply | DnsError)) -> DnsError | Cancelled | Nil
     label = at.keep(upstream.label)
     ids = [] of UInt16
     queries = [] of String
@@ -4576,12 +4576,12 @@ pub class Resolver
   end
 
   # An answer that came over a stream, read: see `ask_upstream`.
-  def self.read_streamed(bytes : String, id : UInt16, name : String, type : Int32, label : String, at : DnsLookup) : DnsReply | DnsError
+  def self.read_streamed(bytes: String, id: UInt16, name: String, type: Int32, label: String, at: DnsLookup) -> DnsReply | DnsError
     Resolver.read_rcode(bytes, name, label, at, Resolver.stream_why(bytes, id, name, type))
   end
 
   # What a stream's answer *bytes* does wrong, or "" when nothing.
-  def self.stream_why(bytes : String, id : UInt16, name : String, type : Int32) : String
+  def self.stream_why(bytes: String, id: UInt16, name: String, type: Int32) -> String
     message = DnsTapeMessage.parse(bytes)
     return message.detail if message.is_a?(DnsError)
     return "the answer is not to the question asked" unless message.answers?(id, name, type)
@@ -4593,12 +4593,12 @@ pub class Resolver
   end
 
   # `read_rcode` for an answer that *why* says nothing wrong of.
-  def self.read_rcode(packet : String, name : String, label : String, at : DnsLookup, why : String) : DnsReply | DnsError
+  def self.read_rcode(packet: String, name: String, label: String, at: DnsLookup, why: String) -> DnsReply | DnsError
     return at.keep(DnsTapeMessage.malformed(why).about(name, label)) unless why.empty?
     read_rcode(packet, name, label, at)
   end
 
-  def self.rcode_name(rcode : Int32) : String
+  def self.rcode_name(rcode: Int32) -> String
     case rcode
     when DnsTapeMessage::RCODE_FORMERR then "FORMERR"
     when DnsTapeMessage::RCODE_NOTIMP  then "NOTIMP"
@@ -4610,7 +4610,7 @@ pub class Resolver
 
   # Whether the message *packet* says TC: it is to be asked again over
   # TCP.
-  def self.truncated?(packet : String) : Bool
+  def self.truncated?(packet: String) -> Bool
     packet.bytesize >= 4 && (packet.byte_at(2) & 2_u8) != 0
   end
 
@@ -4619,7 +4619,7 @@ pub class Resolver
   # `defer`: a deferred close captured the descriptor in a closure the
   # wasm32 code generator could not lay out ("GEP into unsized type",
   # measured), and the one place to close is as plain.
-  private def ask(server : NameServer, name : String, type : Int32, at : DnsLookup) : String | DnsError | Cancelled
+  private def ask(server: NameServer, name: String, type: Int32, at: DnsLookup) -> String | DnsError | Cancelled
     id = (Random::Secure.next_u & 0xFFFF_u32).to_u16
     query = DnsTapeMessage.query(id, name, type)
     fd = IyiSocket.__sys_dgram_socket(server.family)
@@ -4630,7 +4630,7 @@ pub class Resolver
     answer
   end
 
-  private def ask_on(fd : Int32, server : NameServer, query : String, id : UInt16, name : String, type : Int32, at : DnsLookup) : String | DnsError | Cancelled
+  private def ask_on(fd: Int32, server: NameServer, query: String, id: UInt16, name: String, type: Int32, at: DnsLookup) -> String | DnsError | Cancelled
     connected = IyiSocket.__sys_dgram_connect(fd, server.address, server.family)
     return failed(name, server, SocketError.new("connect", IyiSocket.__sys_code(connected.to_i64))) if connected < 0
     sent = Resolver.send(fd, query)
@@ -4659,8 +4659,8 @@ pub class Resolver
     unread || DnsError.new(DnsError::TIMED_OUT, name, label)
   end
 
-  private def decoded_answer(packet : String, id : UInt16, name : String,
-                             type : Int32, server : String, at : DnsLookup) : String | DnsError | Nil
+  private def decoded_answer(packet: String, id: UInt16, name: String,
+                             type: Int32, server: String, at: DnsLookup) -> String | DnsError | Nil
     return nil unless packet.bytesize >= 2 &&
                       ((packet[0].to_i32 << 8) | packet[1].to_i32) == id.to_i32
     message = DnsTapeMessage.parse(packet)
@@ -4671,7 +4671,7 @@ pub class Resolver
 
   # *query* sent on the connected datagram socket *fd*.
   @[TapeUnsafe("hands the query's tape bytes to send")]
-  def self.send(fd : Int32, query : String) : Int64
+  def self.send(fd: Int32, query: String) -> Int64
     IyiSocket.__sys_dgram_send(fd, query.to_unsafe, query.bytesize.to_u64)
   end
 
@@ -4681,7 +4681,7 @@ pub class Resolver
   # One datagram from *fd* onto the end of *writer*: its size, or the
   # receive's negative error.
   @[TapeUnsafe]
-  def self.receive(fd : Int32, writer : String::Builder) : Int64
+  def self.receive(fd: Int32, writer: String::Builder) -> Int64
     count = 0_i64
     writer.unsafe_append(DATAGRAM_ROOM) do |room|
       count = IyiSocket.__sys_recv(fd, room, DATAGRAM_ROOM.to_u64)
@@ -4693,7 +4693,7 @@ pub class Resolver
   # The same query over TCP, to the same server and port, for an answer
   # too large for a datagram: two bytes of length before the message,
   # each way (RFC 1035 4.2.2), every wait bounded by `timeout_ms`.
-  private def ask_tcp(server : NameServer, query : String, id : UInt16, name : String, type : Int32, at : DnsLookup) : String | DnsError | Cancelled
+  private def ask_tcp(server: NameServer, query: String, id: UInt16, name: String, type: Int32, at: DnsLookup) -> String | DnsError | Cancelled
     peer = IyiSocket.connect_to(server.address, server.family, "#{server.label} over TCP", @timeout_ms)
     return peer if peer.is_a?(Cancelled)
     return failed(name, server, peer) if peer.is_a?(SocketError)
@@ -4702,7 +4702,7 @@ pub class Resolver
     answer
   end
 
-  private def ask_tcp_on(peer : IyiSocket, server : NameServer, query : String, id : UInt16, name : String, type : Int32, at : DnsLookup) : String | DnsError | Cancelled
+  private def ask_tcp_on(peer: IyiSocket, server: NameServer, query: String, id: UInt16, name: String, type: Int32, at: DnsLookup) -> String | DnsError | Cancelled
     peer.read_timeout_ms = @timeout_ms
     peer.write_timeout_ms = @timeout_ms
     framed = String.build(query.bytesize + 2) do |writer|
@@ -4725,7 +4725,7 @@ pub class Resolver
     at.keep(body)
   end
 
-  private def read_fully(peer : IyiSocket, count : Int32, name : String, server : NameServer) : String | DnsError | Cancelled
+  private def read_fully(peer: IyiSocket, count: Int32, name: String, server: NameServer) -> String | DnsError | Cancelled
     into = String::Builder.new(count > 0 ? count : 1)
     got = 0
     while got < count
@@ -4740,7 +4740,7 @@ pub class Resolver
 
   # A transport's failure as the resolver's: out of time, or unreachable
   # with the socket's own sentence for why.
-  private def failed(name : String, server : NameServer, error : SocketError) : DnsError
+  private def failed(name: String, server: NameServer, error: SocketError) -> DnsError
     return DnsError.new(DnsError::TIMED_OUT, name, server.label) if error.timed_out?
     DnsError.new(DnsError::UNREACHABLE, name, server.label, error.reason)
   end
@@ -4749,7 +4749,7 @@ pub class Resolver
   # queue keeps deadlines by. A target without the runtime has no socket
   # to wait on either (`__sys_dgram_socket` refuses there), so nothing
   # there reads a time.
-  def self.now_ms : Int64
+  def self.now_ms -> Int64
     {% if @top_level.has_constant?("IyiScheduler") %}
       __iyi_monotonic_ns // 1000000_i64
     {% else %}

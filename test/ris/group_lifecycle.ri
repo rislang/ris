@@ -3,12 +3,12 @@ module test/ris/group_lifecycle
 module Completion
   @@cleaned = false
 
-  def self.cleanup : Nil
+  def self.cleanup -> Nil
     sleep 1
     @@cleaned = true
   end
 
-  def self.cleaned? : Bool
+  def self.cleaned? -> Bool
     @@cleaned
   end
 end

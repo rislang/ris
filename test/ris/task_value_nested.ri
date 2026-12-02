@@ -4,18 +4,18 @@ module test/ris/task_value_nested
 # and a Tuple; each is read after the task's tape is gone. Zero heap.
 @[OnTape]
 struct Inner
-  getter tag : String
+  getter tag: String
 
-  def initialize(@tag : String)
+  def initialize(@tag: String)
   end
 end
 
 @[OnTape]
 struct Outer
-  getter inner : Inner
-  getter list : Array(Inner)
+  getter inner: Inner
+  getter list: Array(Inner)
 
-  def initialize(@inner : Inner, @list : Array(Inner))
+  def initialize(@inner: Inner, @list: Array(Inner))
   end
 end
 

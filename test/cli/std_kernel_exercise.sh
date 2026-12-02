@@ -266,7 +266,7 @@ fi
 # never ran and the buffered error line was lost.
 abort_ends_as_exit() { # abort_ends_as_exit <label> <name>
   local label="$1" name="$2"
-  printf 'module main\n\nimport std/kernel::{abort}\n\ndef work : Nil\n  defer { puts "cleanup ran" }\n  STDOUT.sync = false\n  STDERR.sync = false\n  puts "buffered line"\n  STDERR.puts "buffered error"\n  abort("the message", 4)\nend\n\nwork\n' > "$WORK/$name.ri"
+  printf 'module main\n\nimport std/kernel::{abort}\n\ndef work -> Nil\n  defer { puts "cleanup ran" }\n  STDOUT.sync = false\n  STDERR.sync = false\n  puts "buffered line"\n  STDERR.puts "buffered error"\n  abort("the message", 4)\nend\n\nwork\n' > "$WORK/$name.ri"
   if ! "$RIS" build -o "$WORK/$name" "$WORK/$name.ri" > "$WORK/$name.build" 2>&1; then
     echo "  $label: the program did not build"
     sed -n '1,10p' "$WORK/$name.build"

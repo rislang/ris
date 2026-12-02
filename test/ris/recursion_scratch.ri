@@ -1,11 +1,11 @@
-def scratch(a : Array(Int32), n : Int32) : Int32
+def scratch(a: Array(Int32), n: Int32) -> Int32
   a << n
   return a.size if n == 0
   child = scratch(a, n - 1)
   child + a.size
 end
 
-def dead_local(n : Int32) : Int32
+def dead_local(n: Int32) -> Int32
   a = Array(Int32).new
   a << n
   size = a.size
@@ -13,13 +13,13 @@ def dead_local(n : Int32) : Int32
   size + dead_local(n - 1)
 end
 
-def views(text : String, n : Int32) : Int32
+def views(text: String, n: Int32) -> Int32
   return text.size if n == 0
   child = views(text, n - 1)
   child + text.size
 end
 
-def tail_result(n : Int32) : Array(Int32)
+def tail_result(n: Int32) -> Array(Int32)
   if n == 0
     Array(Int32).new
   else
@@ -29,13 +29,13 @@ end
 
 @[OnTape]
 struct TextView
-  getter text : String
+  getter text: String
 
   def initialize(@text)
   end
 end
 
-def records(view : TextView, n : Int32) : Int32
+def records(view: TextView, n: Int32) -> Int32
   return view.text.size if n == 0
   child = records(view, n - 1)
   child + view.text.size
@@ -45,14 +45,14 @@ class ScratchOwner
   getter data = Array(Int32).new
 end
 
-def owner_scratch(owner : ScratchOwner, n : Int32) : Int32
+def owner_scratch(owner: ScratchOwner, n: Int32) -> Int32
   owner.data << n
   return owner.data.size if n == 0
   child = owner_scratch(owner, n - 1)
   child + owner.data.size
 end
 
-def builder_scratch(builder : String::Builder, n : Int32) : Int32
+def builder_scratch(builder: String::Builder, n: Int32) -> Int32
   builder << "a"
   return builder.length if n == 0
   child = builder_scratch(builder, n - 1)

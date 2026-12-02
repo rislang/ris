@@ -1,10 +1,10 @@
 # A String parameter is the caller's view: it is not lent on.
-def greet(io : String::Builder, name : String)
+def greet(io: String::Builder, name: String)
   io << "hello, " << name
   nil
 end
 
-def relay(text : String)
+def relay(text: String)
   greet(text, "x")
 end
 

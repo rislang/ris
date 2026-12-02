@@ -28,7 +28,7 @@ import app/formal::{address}
 
 @[OnTape]
 pub struct User
-  getter name : String
+  getter name: String
 
   def initialize(@name: String)
   end
@@ -115,7 +115,7 @@ puts App::Formal.title
 #     mv /tmp/app-elsewhere samples/ris/app
 #
 # The second command prints what the third one compiles against: `app/greeter`
-# with `pub def polite(name : String) : String`, `pub trait Greet` with its
+# with `pub def polite(name: String) -> String`, `pub trait Greet` with its
 # requirement, and no bodies at all. `greeting` is not in it — it carries no
 # `pub`, and R-2b's "unreachable rather than absent from an import's names"
 # is the same statement as "not in the artifact".

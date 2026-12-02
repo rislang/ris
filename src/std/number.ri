@@ -17,43 +17,43 @@ end
 # file. The prelude's zeros (src/ris/number.ri) and std/traits' are the
 # type's own and come first.
 struct ::Number
-  def self.zero : self
+  def self.zero -> self
     {{ ("0_" + @type.name.stringify[0..0].downcase + @type.name.stringify.split("t").last).id }}
   end
 
-  def self.additive_identity : self
+  def self.additive_identity -> self
     zero
   end
 
-  def self.multiplicative_identity : self
+  def self.multiplicative_identity -> self
     {{ ("1_" + @type.name.stringify[0..0].downcase + @type.name.stringify.split("t").last).id }}
   end
 
-  def + : self
+  def + -> self
     self
   end
 
-  def abs : self
+  def abs -> self
     self < 0 ? -self : self
   end
 
-  def abs2 : self
+  def abs2 -> self
     self * self
   end
 
-  def sign : Int32
+  def sign -> Int32
     self < 0 ? -1 : (self == 0 ? 0 : 1)
   end
 
-  def zero? : ::Bool
+  def zero? -> ::Bool
     self == 0
   end
 
-  def positive? : ::Bool
+  def positive? -> ::Bool
     self > 0
   end
 
-  def negative? : ::Bool
+  def negative? -> ::Bool
     self < 0
   end
 
@@ -66,13 +66,13 @@ struct ::Number
   # An integer is already whole: every mode answers self. `Float64` names
   # the mode below; `round` with no arguments is the prelude's, a tie to
   # the even one, which is `TiesEven`.
-  def round(mode : Std::Number::RoundingMode = Std::Number::RoundingMode.new(0)) : self
+  def round(mode: Std::Number::RoundingMode = Std::Number::RoundingMode.new(0)) -> self
     self
   end
 end
 
 struct ::Float64
-  def round(mode : Std::Number::RoundingMode) : Float64
+  def round(mode: Std::Number::RoundingMode) -> Float64
     return self if self != self || abs >= 9007199254740992.0
     # A zero is its own answer in every mode, sign and all: `-0.0 < 0.0`
     # is false, and the sign test below answered `(-0.0).round(TiesAway)`
@@ -115,7 +115,7 @@ struct ::Float64
   # tens, hundreds, ..., dividing by the scale first as the prelude's
   # `round(digits)` does.
   # Past a double's range the answer is at hand, as for the prelude's.
-  def round(digits : Int32, mode : Std::Number::RoundingMode) : Float64
+  def round(digits: Int32, mode: Std::Number::RoundingMode) -> Float64
     return round(mode) if digits == 0
     if digits < 0
       scale = 10.0 ** (0 - digits)

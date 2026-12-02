@@ -23,23 +23,23 @@ HTTP_METHODS = %w(get post put patch delete options head)
 APP = Router.new
 
 {% for method in HTTP_METHODS %}
-  pub def {{ method.id }}(path : String, &block : Context -> B) : Nil forall B : IntoBody
+  pub def {{ method.id }}(path: String, &block: Context -> B) -> Nil forall B : IntoBody
     APP.{{ method.id }}(path, &block)
   end
 {% end %}
 
-pub def before_all(path : String = "*", &block : Context -> B) : Nil forall B : IntoBody
+pub def before_all(path: String = "*", &block: Context -> B) -> Nil forall B : IntoBody
   APP.before(path, &block)
 end
 
-pub def after_all(path : String = "*", &block : Context -> B) : Nil forall B : IntoBody
+pub def after_all(path: String = "*", &block: Context -> B) -> Nil forall B : IntoBody
   APP.after(path, &block)
 end
 
-pub def mount(path : String, router : Router) : Nil
+pub def mount(path: String, router: Router) -> Nil
   APP.mount(path, router)
 end
 
-pub def app : Router
+pub def app -> Router
   APP
 end

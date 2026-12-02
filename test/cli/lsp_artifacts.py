@@ -52,12 +52,12 @@ MAIN = """module main
 
 import app/base::{value, tag}
 
-def run : Int32
+def run -> Int32
   n = value
   n
 end
 
-def named : String
+def named -> String
   t = tag
   t.name
 end
@@ -76,19 +76,19 @@ BASE = """module app/base
 pub struct Tag
   @name : String
 
-  def initialize(@name : String)
+  def initialize(@name: String)
   end
 
-  pub def name : String
+  pub def name -> String
     @name
   end
 end
 
-pub def value : Int32
+pub def value -> Int32
   42
 end
 
-pub def tag : Tag
+pub def tag -> Tag
   Tag.new("t")
 end
 """

@@ -117,18 +117,18 @@ import std/dir::{Dir}
 # the entry, or the header's offset in the (uncompressed) stream.
 @[OnTape]
 pub struct TarError
-  getter message : String
+  getter message: String
 
-  def initialize(@message : String)
+  def initialize(@message: String)
   end
 
-  def to_s : String
+  def to_s -> String
     @message
   end
 end
 
 impl Error for TarError
-  def message : String
+  def message -> String
     @message
   end
 end
@@ -169,7 +169,7 @@ struct TarBytes
   MAX_SPECIAL = 1048576_i64
 
   # The bytes of *p* from *at*, up to *len* or the first NUL.
-  def self.cstr(p : String, at : Int32, len : Int32) : String
+  def self.cstr(p: String, at: Int32, len: Int32) -> String
     n = 0
     while n < len && p[at + n] != 0_u8
       n = n + 1
@@ -178,7 +178,7 @@ struct TarBytes
   end
 
   # The first NUL of *s*, or its end.
-  def self.cut_nul(s : String) : String
+  def self.cut_nul(s: String) -> String
     p = s
     i = 0
     while i < s.bytesize
@@ -192,7 +192,7 @@ struct TarBytes
   # GNU's base-256 when the first byte's high bit is set (bit 6 of it set
   # is a negative number, two's complement, as Go reads it). Nil when it
   # is neither, or past what an Int64 holds.
-  def self.number(p : String, at : Int32, len : Int32) : Int64?
+  def self.number(p: String, at: Int32, len: Int32) -> Int64?
     if p[at] & 0x80_u8 != 0_u8
       inv = p[at] & 0x40_u8 != 0_u8 ? 0xff_u8 : 0_u8
       x = 0_u64
@@ -232,7 +232,7 @@ struct TarBytes
 
   # Unsigned and signed sums of a header's bytes, its checksum field
   # counted as eight spaces.
-  def self.sums(p : String | Array(UInt8)) : {Int64, Int64}
+  def self.sums(p: String | Array(UInt8)) -> {Int64, Int64}
     u = 0_i64
     s = 0_i64
     i = 0
@@ -245,7 +245,7 @@ struct TarBytes
     {u, s}
   end
 
-  def self.zero?(p : String) : Bool
+  def self.zero?(p: String) -> Bool
     i = 0
     while i < BLOCK
       return false unless p[i] == 0_u8
@@ -254,7 +254,7 @@ struct TarBytes
     true
   end
 
-  def self.ascii?(s : String) : Bool
+  def self.ascii?(s: String) -> Bool
     p = s
     i = 0
     while i < s.bytesize
@@ -265,7 +265,7 @@ struct TarBytes
   end
 
   # A decimal pax number: digits, nothing else.
-  def self.decimal(s : String) : Int64?
+  def self.decimal(s: String) -> Int64?
     return nil if s.empty? || s.bytesize > 18
     p = s
     v = 0_i64
@@ -281,7 +281,7 @@ struct TarBytes
   # A pax time, `[-]seconds[.fraction]`, as {seconds, nanoseconds} with
   # the nanoseconds 0 to 999,999,999: -1.25 is {-2, 750000000}. Digits
   # past the ninth of the fraction are dropped.
-  def self.pax_time(s : String) : {Int64, Int32}?
+  def self.pax_time(s: String) -> {Int64, Int32}?
     negative = s.starts_with?("-")
     body = negative ? s[1, s.bytesize - 1] : s
     dot = body.index('.')
@@ -307,7 +307,7 @@ struct TarBytes
   end
 
   # The name each typeflag is known by, for a sentence about it.
-  def self.type_name(flag : UInt8) : String
+  def self.type_name(flag: UInt8) -> String
     case flag
     when 0_u8, 48_u8 then "regular file"
     when 49_u8       then "hard link"
@@ -326,7 +326,7 @@ struct TarBytes
     end
   end
 
-  def self.put_octal(dst : Array(UInt8), at : Int32, width : Int32, v : Int64) : Nil
+  def self.put_octal(dst: Array(UInt8), at: Int32, width: Int32, v: Int64) -> Nil
     digits = v.to_s(8)
     pad = width - 1 - digits.bytesize
     i = 0
@@ -338,7 +338,7 @@ struct TarBytes
     dst[at + width - 1] = 0_u8
   end
 
-  def self.put_str(dst : Array(UInt8), at : Int32, s : String) : Nil
+  def self.put_str(dst: Array(UInt8), at: Int32, s: String) -> Nil
     i = 0
     while i < s.bytesize
       dst[at + i] = s.byte_at(i)
@@ -348,7 +348,7 @@ struct TarBytes
 
   # The longest front of *s* that fits *n* bytes and does not cut a
   # UTF-8 character.
-  def self.fit(s : String, n : Int32) : String
+  def self.fit(s: String, n: Int32) -> String
     return s if s.bytesize <= n
     cut = n
     while cut > 0 && s.byte_at(cut) & 0xc0_u8 == 0x80_u8
@@ -363,36 +363,36 @@ end
 pub class TarEntry
   # The name: a pax `path`, a GNU long name, the ustar prefix and name
   # joined by `/`, or the name field, the first of these there is.
-  getter name : String
+  getter name: String
   # A link's target, the same way: pax `linkpath`, GNU `K`, the field.
-  getter linkname : String
+  getter linkname: String
   # The size the header (or a pax `size`) declares. Links, devices,
   # FIFOs and directories carry no data whatever it says, as POSIX
   # specifies and Go reads them.
-  getter size : Int64
-  getter mode : Int32
-  getter uid : Int64
-  getter gid : Int64
-  getter uname : String
-  getter gname : String
-  getter mtime : Time
+  getter size: Int64
+  getter mode: Int32
+  getter uid: Int64
+  getter gid: Int64
+  getter uname: String
+  getter gname: String
+  getter mtime: Time
   # The typeflag byte as written.
-  getter typeflag : UInt8
-  getter devmajor : Int64
-  getter devminor : Int64
+  getter typeflag: UInt8
+  getter devmajor: Int64
+  getter devminor: Int64
   # Every pax record given to this entry, the global ones under the ones
   # of its own.
-  getter pax : Hash(String, String)
-  getter format : TarFormat
+  getter pax: Hash(String, String)
+  getter format: TarFormat
   # Where its header is, from the start of the (uncompressed) archive.
-  getter offset : Int64
-  getter type : TarType
-  @reader : TarReader
-  @index : Int32
+  getter offset: Int64
+  getter type: TarType
+  @reader: TarReader
+  @index: Int32
 
   # The reader's one entry, refilled by each `next_entry`: what it holds
   # views the reader's storage, which the next entry reuses.
-  def initialize(@reader : TarReader, @pax : Hash(String, String))
+  def initialize(@reader: TarReader, @pax: Hash(String, String))
     @index = 0
     @name = ""
     @linkname = ""
@@ -412,9 +412,9 @@ pub class TarEntry
   end
 
   # The next header's fields over this entry's.
-  def refill(@index : Int32, @name : String, @linkname : String, @size : Int64, @mode : Int32,
-             @uid : Int64, @gid : Int64, @uname : String, @gname : String, @mtime : Time, @typeflag : UInt8,
-             @devmajor : Int64, @devminor : Int64, @format : TarFormat, @offset : Int64) : Nil
+  def refill(@index: Int32, @name: String, @linkname: String, @size: Int64, @mode: Int32,
+             @uid: Int64, @gid: Int64, @uname: String, @gname: String, @mtime: Time, @typeflag: UInt8,
+             @devmajor: Int64, @devminor: Int64, @format: TarFormat, @offset: Int64) -> Nil
     @type = case @typeflag
             when 0_u8
               @name.ends_with?("/") ? TarType::Directory : TarType::Regular
@@ -431,35 +431,35 @@ pub class TarEntry
     nil
   end
 
-  def index : Int32
+  def index -> Int32
     @index
   end
 
-  def file? : Bool
+  def file? -> Bool
     @type == TarType::Regular || @type == TarType::Contiguous
   end
 
-  def directory? : Bool
+  def directory? -> Bool
     @type == TarType::Directory
   end
 
-  def symlink? : Bool
+  def symlink? -> Bool
     @type == TarType::Symlink
   end
 
-  def hardlink? : Bool
+  def hardlink? -> Bool
     @type == TarType::Hardlink
   end
 
   # What the typeflag names, for a sentence: "regular file", "FIFO",
   # "GNU sparse file", "type 'Q'".
-  def type_name : String
+  def type_name -> String
     @type == TarType::Directory ? "directory" : TarBytes.type_name(@typeflag)
   end
 
   # How many bytes of data follow the header: the size, or none for a
   # type that carries none.
-  def data_size : Int64
+  def data_size -> Int64
     case @type
     when TarType::Hardlink, TarType::Symlink, TarType::CharDevice, TarType::BlockDevice, TarType::Directory, TarType::Fifo
       0_i64
@@ -471,12 +471,12 @@ pub class TarEntry
   # Up to *max* bytes of the data, "" at its end; or what is wrong with
   # the archive. Only until the reader's next `next_entry`: a read after
   # it is a panic, as is a *max* below 1.
-  def read(max : Int32 = 65536) : String | TarError
+  def read(max: Int32 = 65536) -> String | TarError
     @reader.entry_read(self, max)
   end
 
   # The whole of the data (what is left of it).
-  def read_all : String | TarError
+  def read_all -> String | TarError
     @reader.entry_read_all(self)
   end
 end
@@ -491,45 +491,45 @@ end
 # end
 # ```
 pub class TarReader
-  @io : IyiIO
-  @inflater : Inflater | Nil
-  @bzip2 : Bzip2Reader | Nil
-  @xz : XzReader | Nil
-  @pending : String
+  @io: IyiIO
+  @inflater: Inflater | Nil
+  @bzip2: Bzip2Reader | Nil
+  @xz: XzReader | Nil
+  @pending: String
   # The first block, which picks the decoder; read by `new`, so the
   # decoder is the reader's own.
-  @first : String::Builder
-  @gzip : Bool
-  @offset : Int64
-  @left : Int64
-  @pad : Int64
-  @index : Int32
-  @current : TarEntry | Nil
-  @ended : Bool
+  @first: String::Builder
+  @gzip: Bool
+  @offset: Int64
+  @left: Int64
+  @pad: Int64
+  @index: Int32
+  @current: TarEntry | Nil
+  @ended: Bool
   # Whether an error was answered: every call after answers it again,
   # the last sentence in @error_text (@error_at, @error_size).
-  @failed : Bool
-  @error_at : Int32
-  @error_size : Int32
-  @gather_failed : Bool = false
-  @global : Hash(String, String)
+  @failed: Bool
+  @error_at: Int32
+  @error_size: Int32
+  @gather_failed: Bool = false
+  @global: Hash(String, String)
   # An entry's text, cleared by each `next_entry`: its names and pax
   # records are views of @names, its records in @local and @pax, the
   # header it came from in @header. Global records keep theirs in
   # @global_text for the whole archive.
-  @names : String::Builder
-  @global_text : String::Builder
-  @header : String::Builder
-  @local : Hash(String, String)
-  @pax : Hash(String, String)
-  @entry : TarEntry | Nil
+  @names: String::Builder
+  @global_text: String::Builder
+  @header: String::Builder
+  @local: Hash(String, String)
+  @pax: Hash(String, String)
+  @entry: TarEntry | Nil
   # What is wrong, the sentences of every TarError this reader answers;
   # only grows, so an error kept (the reader's own @failed) stays.
-  @error_text : String::Builder
+  @error_text: String::Builder
 
   # The archive *io* holds from where it is, plain or compressed: its
   # first block is read here, to pick the decoder.
-  def initialize(@io : IyiIO)
+  def initialize(@io: IyiIO)
     @inflater = nil
     @bzip2 = nil
     @xz = nil
@@ -575,17 +575,17 @@ pub class TarReader
   end
 
   # Whether the stream is gzip; known once the first entry is asked for.
-  def gzip? : Bool
+  def gzip? -> Bool
     @gzip
   end
 
   # Whether the stream is bzip2; known once the first entry is asked for.
-  def bzip2? : Bool
+  def bzip2? -> Bool
     !@bzip2.nil?
   end
 
   # Whether the stream is xz; known once the first entry is asked for.
-  def xz? : Bool
+  def xz? -> Bool
     !@xz.nil?
   end
 
@@ -593,7 +593,7 @@ pub class TarReader
   # data of the entry before, as much as was not read, is read past.
   # The reader has one entry, refilled here: its names and pax records
   # view the reader's storage until the next call, as a CSV row does.
-  def next_entry : TarEntry | Nil | TarError
+  def next_entry -> TarEntry | Nil | TarError
     return failure if @failed
     return nil if @ended
     got = advance
@@ -603,7 +603,7 @@ pub class TarReader
 
   # Why *name* may not be written under a directory, or nil when it may.
   # *windows* refuses the separator and the drive Windows reads in it.
-  def self.unsafe_name(name : String, windows : Bool = false) : String?
+  def self.unsafe_name(name: String, windows: Bool = false) -> String?
     return "the name is empty" if name.empty?
     return "the name is absolute" if name.starts_with?("/") || (windows && TarReader.windows_absolute?(name))
     return "the name holds a \\, a separator on Windows" if windows && name.includes?("\\")
@@ -618,7 +618,7 @@ pub class TarReader
   # with `..` no higher than the link's own directory, and only before
   # its first other part - after one, the part could be a link itself and
   # the `..` would climb from wherever that points.
-  def self.unsafe_link(name : String, target : String, windows : Bool = false) : String?
+  def self.unsafe_link(name: String, target: String, windows: Bool = false) -> String?
     return "the target is empty" if target.empty?
     return "the target is absolute" if target.starts_with?("/") || (windows && TarReader.windows_absolute?(target))
     return "the target holds a \\, a separator on Windows" if windows && target.includes?("\\")
@@ -643,7 +643,7 @@ pub class TarReader
   # `\x`, or a drive with its separator, `C:\x` and `C:/x`. Refused anyway
   # for its `\` or its `:`, but the sentence names what it is. `C:x`, the
   # drive's own working directory, is not one, and is refused for its `:`.
-  def self.windows_absolute?(path : String) : Bool
+  def self.windows_absolute?(path: String) -> Bool
     return true if path.starts_with?("\\")
     return false if path.bytesize < 3
     p = path
@@ -652,14 +652,14 @@ pub class TarReader
   end
 
   # *path*'s parts, without empty ones and `.`.
-  def self.parts(path : String) : Array(String)
+  def self.parts(path: String) -> Array(String)
     path.split('/').reject { |p| p.empty? || p == "." }
   end
 
   # Every entry written under *dir* (made if it is not there), as it is
   # read; see the module's comment for what is refused. Answers the first
   # error, the archive's or the refusal's; a file cut short is deleted.
-  def extract(dir : String) : Nil | TarError
+  def extract(dir: String) -> Nil | TarError
     windows = {% if flag?(:win32) %} true {% else %} false {% end %}
     Dir.mkdir_p(dir)
     # Each directory's path is kept in *paths*, its place in *later*: a
@@ -754,7 +754,7 @@ pub class TarReader
 
   # Nil when no part of *dir*/*parts* before the last is a symbolic link
   # or other than a directory.
-  private def through(dir : String, parts : Array(String), name : String) : Nil | TarError
+  private def through(dir: String, parts: Array(String), name: String) -> Nil | TarError
     path = ""
     path << dir
     i = 0
@@ -774,7 +774,7 @@ pub class TarReader
   end
 
   # For `TarEntry#read`.
-  def entry_read(entry : TarEntry, max : Int32) : String | TarError
+  def entry_read(entry: TarEntry, max: Int32) -> String | TarError
     raise "TarEntry: read wants at least one byte, not #{max}" if max < 1
     check_current(entry)
     return failure if @failed
@@ -794,13 +794,13 @@ pub class TarReader
   end
 
   # For `TarEntry#read_all`.
-  def entry_read_all(entry : TarEntry) : String | TarError
+  def entry_read_all(entry: TarEntry) -> String | TarError
     taken(read_all_text(entry))
   end
 
   # The rest of the data as a flat String, which moves down (SPEC 1.5);
   # a failure sets @gather_failed, its error recorded.
-  private def read_all_text(entry : TarEntry) : String
+  private def read_all_text(entry: TarEntry) -> String
     check_current(entry)
     @gather_failed = false
     if @left > 2147483647_i64
@@ -813,7 +813,7 @@ pub class TarReader
     sink
   end
 
-  private def read_rest(entry : TarEntry, sink : String::Builder) : Nil
+  private def read_rest(entry: TarEntry, sink: String::Builder) -> Nil
     while true
       piece = entry_read(entry, 65536)
       if piece.is_a?(TarError)
@@ -826,7 +826,7 @@ pub class TarReader
     nil
   end
 
-  private def check_current(entry : TarEntry) : Nil
+  private def check_current(entry: TarEntry) -> Nil
     current = @current
     unless current && current.index == entry.index && entry.index == @index
       raise "TarEntry: #{entry.name.inspect} was read past; its data is read before the next next_entry"
@@ -834,13 +834,13 @@ pub class TarReader
   end
 
   # Up to *n* bytes of the archive, fewer only where it ends.
-  private def take(n : Int32) : String | TarError
+  private def take(n: Int32) -> String | TarError
     taken(take_text(n))
   end
 
   # The bytes as a flat String, which moves down (SPEC 1.5); a decoder's
   # failure sets @gather_failed.
-  private def take_text(n : Int32) : String
+  private def take_text(n: Int32) -> String
     @gather_failed = false
     sink = ""
     if @inflater || @bzip2 || @xz
@@ -852,14 +852,14 @@ pub class TarReader
     sink
   end
 
-  private def taken(text : String) : String | TarError
+  private def taken(text: String) -> String | TarError
     return failure if @gather_failed
     text
   end
 
   # Up to *n* bytes of a plain archive into *sink*: what the first block
   # read ahead, then the stream.
-  private def plain(sink : String::Builder, n : Int32) : Nil
+  private def plain(sink: String::Builder, n: Int32) -> Nil
     if @pending.bytesize >= n
       sink << @pending[0, n]
       @pending = @pending[n, @pending.bytesize - n]
@@ -875,7 +875,7 @@ pub class TarReader
 
   # Up to *n* decoded bytes into *sink*; a failure sets @gather_failed,
   # its error recorded.
-  private def pump(sink : String::Builder, n : Int32) : Nil
+  private def pump(sink: String::Builder, n: Int32) -> Nil
     while sink.bytesize < n
       piece = decoded(n - sink.bytesize)
       if piece.is_a?(TarError)
@@ -890,7 +890,7 @@ pub class TarReader
 
   # Up to *n* bytes from the decompressor the stream is read through; ""
   # where it has ended.
-  private def decoded(n : Int32) : String | TarError
+  private def decoded(n: Int32) -> String | TarError
     if inflater = @inflater
       piece = inflater.read(n)
       return error("tar: the gzip stream is corrupt: #{piece.message}") if piece.is_a?(CompressError)
@@ -909,7 +909,7 @@ pub class TarReader
   end
 
   # *count* bytes read past, or the archive ending inside them.
-  private def skip(count : Int64, what : String) : Nil | TarError
+  private def skip(count: Int64, what: String) -> Nil | TarError
     left = count
     while left > 0_i64
       n = left < 65536_i64 ? left.to_i32 : 65536
@@ -925,14 +925,14 @@ pub class TarReader
   # and length, bzip2's block and stream CRCs, xz's block checks, index
   # and footer) are made: the data handed out before them is vouched for
   # at last.
-  private def drain : Nil | TarError
+  private def drain -> Nil | TarError
     while true
       break if decoded(65536)!.empty?
     end
     nil
   end
 
-  private def advance : TarEntry | Nil | TarError
+  private def advance -> TarEntry | Nil | TarError
     if current = @current
       skip(@left + @pad, "#{current.name.inspect}'s data")!
       @left = 0_i64
@@ -1010,31 +1010,31 @@ pub class TarReader
   end
 
   # A TarError whose message is *text* copied into the reader's own.
-  private def error(text : String) : TarError
+  private def error(text: String) -> TarError
     @error_at = @error_text.bytesize
     @error_size = text.bytesize
     TarError.new(TarReader.keep(@error_text, text))
   end
 
   # The error answered last, again.
-  private def failure : TarError
+  private def failure -> TarError
     TarError.new(@error_text.finish[@error_at, @error_size])
   end
 
   # *text* copied into the entry's text; a view of the copy.
-  private def keep(text : String) : String
+  private def keep(text: String) -> String
     TarReader.keep(@names, text)
   end
 
   # *text* copied into *into*; a view of the copy, which stays as *into*
   # grows in place.
-  def self.keep(into : String::Builder, text : String) : String
+  def self.keep(into: String::Builder, text: String) -> String
     start = into.bytesize
     into << text
     into.finish[start, text.bytesize]
   end
 
-  private def field(p : String, at : Int32, len : Int32, label : String, header_at : Int64) : Int64 | TarError
+  private def field(p: String, at: Int32, len: Int32, label: String, header_at: Int64) -> Int64 | TarError
     v = TarBytes.number(p, at, len)
     return error("tar: the header at offset #{header_at} has a #{label} field that is not a number: #{TarBytes.cstr(p, at, len).inspect}") unless v
     v
@@ -1043,7 +1043,7 @@ pub class TarReader
   # A pax header's records into *into*. A global record with no value
   # takes the key away; an entry's keeps it, empty, which stands for the
   # header's own field.
-  def records(data : String, at : Int64, into : Hash(String, String), text : String::Builder, global : Bool) : Nil | TarError
+  def records(data: String, at: Int64, into: Hash(String, String), text: String::Builder, global: Bool) -> Nil | TarError
     p = data
     n = data.bytesize
     i = 0
@@ -1075,8 +1075,8 @@ pub class TarReader
     nil
   end
 
-  private def entry(p : String, at : Int64, flag : UInt8, size : Int64, pad : Int64,
-                    long_name : String?, long_link : String?) : TarEntry | TarError
+  private def entry(p: String, at: Int64, flag: UInt8, size: Int64, pad: Int64,
+                    long_name: String?, long_link: String?) -> TarEntry | TarError
     magic = TarBytes.cstr(p, 257, 6)
     posix = magic == "ustar" && p[263] == 48_u8 && p[264] == 48_u8
     gnu = magic == "ustar " && p[263] == 32_u8
@@ -1182,14 +1182,14 @@ end
 # a mode outside 0 to 0o7777; a source that ends before the size it was
 # said to hold; an `add` after `finish`, and `finish` twice.
 pub class TarWriter
-  @io : IyiIO
-  @deflater : Deflater | Nil
-  @held : String::Builder
-  @finished : Bool
-  @at : Int64
+  @io: IyiIO
+  @deflater: Deflater | Nil
+  @held: String::Builder
+  @finished: Bool
+  @at: Int64
 
   # *gzip* writes the archive through `Deflater` in the gzip envelope.
-  def initialize(@io : IyiIO, gzip : Bool = false)
+  def initialize(@io: IyiIO, gzip: Bool = false)
     @deflater = gzip ? Deflater.new(Envelope::Gzip) : nil
     @held = String::Builder.new(131072 + 65536)
     @finished = false
@@ -1197,8 +1197,8 @@ pub class TarWriter
   end
 
   # *data* as the regular file *name*.
-  def add(name : String, data : String, mode : Int32 = 0o644, mtime : Time = Time.utc, uid : Int64 = 0_i64, gid : Int64 = 0_i64,
-          uname : String = "", gname : String = "") : Nil
+  def add(name: String, data: String, mode: Int32 = 0o644, mtime: Time = Time.utc, uid: Int64 = 0_i64, gid: Int64 = 0_i64,
+          uname: String = "", gname: String = "") -> Nil
     check(name)
     header(name, "", 48_u8, data.bytesize.to_i64, mode, mtime, uid, gid, uname, gname)
     emit(data)
@@ -1207,8 +1207,8 @@ pub class TarWriter
 
   # *size* bytes of *source* as the regular file *name*, copied as they
   # are read. *source* is not closed.
-  def add(name : String, source : IyiIO, size : Int64, mode : Int32 = 0o644, mtime : Time = Time.utc, uid : Int64 = 0_i64,
-          gid : Int64 = 0_i64, uname : String = "", gname : String = "") : Nil
+  def add(name: String, source: IyiIO, size: Int64, mode: Int32 = 0o644, mtime: Time = Time.utc, uid: Int64 = 0_i64,
+          gid: Int64 = 0_i64, uname: String = "", gname: String = "") -> Nil
     check(name)
     raise "TarWriter: #{name.inspect} is to hold #{size} bytes; a size is not negative" if size < 0_i64
     header(name, "", 48_u8, size, mode, mtime, uid, gid, uname, gname)
@@ -1223,24 +1223,24 @@ pub class TarWriter
   end
 
   # A directory: *name* with a `/` after it if it has none.
-  def add_directory(name : String, mode : Int32 = 0o755, mtime : Time = Time.utc, uid : Int64 = 0_i64, gid : Int64 = 0_i64,
-                    uname : String = "", gname : String = "") : Nil
+  def add_directory(name: String, mode: Int32 = 0o755, mtime: Time = Time.utc, uid: Int64 = 0_i64, gid: Int64 = 0_i64,
+                    uname: String = "", gname: String = "") -> Nil
     check(name)
     name = name + "/" unless name.ends_with?("/")
     header(name, "", 53_u8, 0_i64, mode, mtime, uid, gid, uname, gname)
   end
 
   # A symbolic link *name* to *target*, which is written as it is given.
-  def add_symlink(name : String, target : String, mode : Int32 = 0o777, mtime : Time = Time.utc, uid : Int64 = 0_i64,
-                  gid : Int64 = 0_i64, uname : String = "", gname : String = "") : Nil
+  def add_symlink(name: String, target: String, mode: Int32 = 0o777, mtime: Time = Time.utc, uid: Int64 = 0_i64,
+                  gid: Int64 = 0_i64, uname: String = "", gname: String = "") -> Nil
     check(name)
     check_target(name, target)
     header(name, target, 50_u8, 0_i64, mode, mtime, uid, gid, uname, gname)
   end
 
   # A hard link *name* to the entry *target*, earlier in the archive.
-  def add_hardlink(name : String, target : String, mode : Int32 = 0o644, mtime : Time = Time.utc, uid : Int64 = 0_i64,
-                   gid : Int64 = 0_i64, uname : String = "", gname : String = "") : Nil
+  def add_hardlink(name: String, target: String, mode: Int32 = 0o644, mtime: Time = Time.utc, uid: Int64 = 0_i64,
+                   gid: Int64 = 0_i64, uname: String = "", gname: String = "") -> Nil
     check(name)
     check_target(name, target)
     header(name, target, 49_u8, 0_i64, mode, mtime, uid, gid, uname, gname)
@@ -1248,7 +1248,7 @@ pub class TarWriter
 
   # The end: two zero blocks, then zeros to a 10,240-byte record; then
   # the gzip trailer, if gzip; then *io* is flushed. Once only.
-  def finish : Nil
+  def finish -> Nil
     raise "TarWriter: finish was called twice" if @finished
     @finished = true
     total = @at + 2_i64 * TarBytes::BLOCK.to_i64
@@ -1262,14 +1262,14 @@ pub class TarWriter
     @io.flush
   end
 
-  private def check(name : String) : Nil
+  private def check(name: String) -> Nil
     raise "TarWriter: add after finish" if @finished
     raise "TarWriter: an entry needs a name" if name.empty?
     raise "TarWriter: #{name.inspect} holds a NUL byte, which ends a name in a tar header" if name.includes?("\u0000")
     raise "TarWriter: #{name.inspect} is absolute; a name in an archive is relative" if name.starts_with?("/")
   end
 
-  private def check_target(name : String, target : String) : Nil
+  private def check_target(name: String, target: String) -> Nil
     raise "TarWriter: the link #{name.inspect} needs a target" if target.empty?
     raise "TarWriter: the link #{name.inspect}'s target holds a NUL byte" if target.includes?("\u0000")
   end
@@ -1277,7 +1277,7 @@ pub class TarWriter
   # *name* as {prefix, name} for a ustar header, or nil when it does not
   # split: the longest prefix of at most 155 bytes ending at a `/` whose
   # rest is 1 to 100 bytes, as Python splits it.
-  private def split(name : String) : {String, String}?
+  private def split(name: String) -> {String, String}?
     n = name.bytesize
     return {"", name} if n <= 100
     cut = n - 1 < 155 ? n - 1 : 155
@@ -1288,8 +1288,8 @@ pub class TarWriter
     {name[0, cut], name[cut + 1, n - cut - 1]}
   end
 
-  private def header(name : String, linkname : String, flag : UInt8, size : Int64, mode : Int32, mtime : Time, uid : Int64, gid : Int64,
-                     uname : String, gname : String) : Nil
+  private def header(name: String, linkname: String, flag: UInt8, size: Int64, mode: Int32, mtime: Time, uid: Int64, gid: Int64,
+                     uname: String, gname: String) -> Nil
     raise "TarWriter: #{name.inspect} has mode 0o#{mode.to_s(8)}; a mode is 0 to 0o7777" if mode < 0 || mode > 0o7777
     raise "TarWriter: #{name.inspect} has uid #{uid}; an id is not negative" if uid < 0_i64
     raise "TarWriter: #{name.inspect} has gid #{gid}; an id is not negative" if gid < 0_i64
@@ -1347,12 +1347,12 @@ pub class TarWriter
 
   # One pax record: its length counts its own digits.
   # Each of *records* as a pax record onto *into*.
-  def self.records(records : Array({String, String}), into : String::Builder) : Nil
+  def self.records(records: Array({String, String}), into: String::Builder) -> Nil
     records.each { |r| into << TarWriter.record(r[0], r[1]) }
     nil
   end
 
-  def self.record(key : String, value : String) : String
+  def self.record(key: String, value: String) -> String
     rest = key.bytesize + value.bytesize + 3
     digits = 1
     while (rest + digits).to_s.bytesize > digits
@@ -1362,8 +1362,8 @@ pub class TarWriter
     "#{len} #{key}=#{value}\n"
   end
 
-  private def block(name : String, linkname : String, flag : UInt8, size : Int64, mode : Int32, mtime : Int64, uid : Int64, gid : Int64,
-                    uname : String, gname : String, prefix : String) : String
+  private def block(name: String, linkname: String, flag: UInt8, size: Int64, mode: Int32, mtime: Int64, uid: Int64, gid: Int64,
+                    uname: String, gname: String, prefix: String) -> String
     dst = Array(UInt8).new(TarBytes::BLOCK, 0_u8)
     begin
       TarBytes.put_str(dst, 0, name)
@@ -1389,7 +1389,7 @@ pub class TarWriter
     String.build(TarBytes::BLOCK) { |w| dst.each { |b| w.push(b) } }
   end
 
-  private def pad(size : Int64) : Nil
+  private def pad(size: Int64) -> Nil
     rest = (TarBytes::BLOCK.to_i64 - size % TarBytes::BLOCK.to_i64) % TarBytes::BLOCK.to_i64
     emit("\u0000" * rest.to_i32) if rest > 0_i64
   end
@@ -1397,7 +1397,7 @@ pub class TarWriter
   # Bytes to *io*, or held and deflated 128 KiB at a time: each
   # `Deflater#compress` starts its window afresh, so pieces as small as a
   # header would not compress at all.
-  private def emit(bytes : String) : Nil
+  private def emit(bytes: String) -> Nil
     @at = @at + bytes.bytesize.to_i64
     if deflater = @deflater
       @held << bytes

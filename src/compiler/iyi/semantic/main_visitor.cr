@@ -2163,7 +2163,7 @@ module Iyi
         node.raise <<-MSG
           `!` can't propagate out of `initialize`
 
-          `new` answers the object whatever `initialize` returns, so the #{error} would be dropped and the object built with the fields not assigned yet left uninitialized. Decide before building: write a constructor `def self.build(...) : #{scope} | #{error}` that propagates with `!` and then calls `new` with values that cannot fail — see iyi SPEC III.1.2.
+          `new` answers the object whatever `initialize` returns, so the #{error} would be dropped and the object built with the fields not assigned yet left uninitialized. Decide before building: write a constructor `def self.build(...) -> #{scope} | #{error}` that propagates with `!` and then calls `new` with values that cannot fail — see iyi SPEC III.1.2.
           MSG
       end
 
@@ -2181,7 +2181,7 @@ module Iyi
       node.raise <<-MSG
         `return` can't leave `initialize` before #{unassigned.join(", ")} #{unassigned.size == 1 ? "is" : "are"} assigned
 
-        `new` answers the object whatever `initialize` returns, so the object would be built with #{unassigned.size == 1 ? "that field" : "those fields"} uninitialized. Assign #{unassigned.size == 1 ? "it" : "them"} first, or decide before building with a constructor `def self.build(...) : #{scope} | E` that calls `new` only once it can — see iyi SPEC III.1.2.
+        `new` answers the object whatever `initialize` returns, so the object would be built with #{unassigned.size == 1 ? "that field" : "those fields"} uninitialized. Assign #{unassigned.size == 1 ? "it" : "them"} first, or decide before building with a constructor `def self.build(...) -> #{scope} | E` that calls `new` only once it can — see iyi SPEC III.1.2.
         MSG
     end
 

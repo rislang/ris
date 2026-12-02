@@ -7,11 +7,11 @@ module bench/std_uuid_exercise
 
 import std/int
 
-def assert_true(cond : Bool, msg : String) : Nil
+def assert_true(cond: Bool, msg: String) -> Nil
   raise "ASSERTION FAILED: #{msg}" unless cond
 end
 
-def assert_str(expected : String, actual : String, msg : String) : Nil
+def assert_str(expected: String, actual: String, msg: String) -> Nil
   raise "ASSERTION FAILED: #{msg}\n  expected #{expected.inspect}\n  got      #{actual.inspect}" unless expected == actual
 end
 
@@ -19,7 +19,7 @@ import std/uuid::{UUID}
 import std/time::{Time}
 
 # Byte by byte, as an index compares keys.
-def before?(a : UUID, b : UUID) : Bool
+def before?(a: UUID, b: UUID) -> Bool
   x = a.bytes
   y = b.bytes
   i = 0
@@ -31,7 +31,7 @@ def before?(a : UUID, b : UUID) : Bool
 end
 
 # The 48-bit millisecond stamp a version 7 UUID begins with.
-def stamp(u : UUID) : Int64
+def stamp(u: UUID) -> Int64
   b = u.bytes
   ms = 0_i64
   i = 0

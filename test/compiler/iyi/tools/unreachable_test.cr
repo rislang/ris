@@ -447,7 +447,7 @@ describe "unreachable" do
   # probes made every def of a file with a module header reachable.
   it "does not count a definition probe as a call" do
     with_tempfile("unreachable-probe.ri") do |path|
-      File.write path, "module probe\n\ndef used : Int32\n  1\nend\n\ndef unused : Int32\n  2\nend\n\nused\n"
+      File.write path, "module probe\n\ndef used -> Int32\n  1\nend\n\ndef unused -> Int32\n  2\nend\n\nused\n"
       compiler = Compiler.new
       compiler.prelude = "ris/prelude"
       compiler.no_codegen = true

@@ -1,11 +1,11 @@
 module test/scope_return
 
-def choose(value : Int32?) : Int32
+def choose(value: Int32?) -> Int32
   return 7 unless value
   value + 1
 end
 
-def conditional(value : Int32?) : Int32
+def conditional(value: Int32?) -> Int32
   result = if value
              value + 2
            else

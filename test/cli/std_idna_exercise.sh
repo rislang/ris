@@ -135,7 +135,7 @@ cases = ["".join(chr(point()) for _ in range(rng.randrange(0, 50))) for _ in ran
 cases += ["bücher", "münchen", "例え", "テスト", "пример", "испытание", "παράδειγμα", "مثال", "उदाहरण", "실례", "faß", "a" * 3000 + "\U0010FFFF"]
 # Decoded strings come back as hex, so a code point is compared as bytes.
 lines = ["module puny_cases", "", "import std/idna::{Punycode, PunycodeError}", "", """
-def hex_of(text : String) : String
+def hex_of(text: String) -> String
   digits = "0123456789abcdef"
   String.build do |io|
     i = 0

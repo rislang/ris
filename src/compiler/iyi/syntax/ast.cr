@@ -1689,6 +1689,11 @@ module Iyi
     # span the warning's edit replaces, read by `Iyi::DefSignatureRewrite`.
     property ris_old_signature : RisOldSignature?
 
+    # ris: the def was parsed as ris source, so `to_s` writes its signature
+    # in SPEC 7.7's form; a `.cr` def keeps `x : T` and `: R`, which its
+    # parser reads back.
+    property? ris_source = false
+
     property? macro_def : Bool
     property? calls_super = false
     property? calls_initialize = false
@@ -1739,6 +1744,7 @@ module Iyi
       a_def.where_bounds = @where_bounds.clone
       a_def.ris_arrow_type = @ris_arrow_type.clone
       a_def.ris_old_signature = ris_old_signature
+      a_def.ris_source = ris_source?
       a_def
     end
 

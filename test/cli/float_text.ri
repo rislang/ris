@@ -5,7 +5,7 @@
 # at ten to the fifteenth, the fraction that is always there, the signed
 # exponent - are pinned one case each. `test/cli/float_text.sh` drives it and
 # proves the check fails when the printer is broken.
-def check(value : Float64, expected : String) : Nil
+def check(value: Float64, expected: String) -> Nil
   actual = value.to_s
   if actual != expected
     puts "float text: #{expected} printed as #{actual}"
@@ -70,7 +70,7 @@ check(3.1476980611636e-167, "3.1476980611636e-167")
 # of the format, a 30-digit integer, the literal that is not the double
 # it names, digits past what one word holds - then every printed double
 # read back to the same bits.
-def check_parse(text : String, expected : String) : Nil
+def check_parse(text: String, expected: String) -> Nil
   actual = text.to_f.to_s
   if actual != expected
     puts "float text: #{text} read as #{actual}, expected #{expected}"
@@ -78,7 +78,7 @@ def check_parse(text : String, expected : String) : Nil
   end
 end
 
-def check_long(name : String, text : String, expected : String) : Nil
+def check_long(name: String, text: String, expected: String) -> Nil
   actual = text.to_f.to_s
   if actual != expected
     puts "float text: #{name} read as #{actual}, expected #{expected}"

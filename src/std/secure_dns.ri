@@ -106,29 +106,29 @@ pub class DnsOverTls
   IDLE_MS = 10000
 
   # The authentication domain name: what the certificate must carry.
-  getter name : String
+  getter name: String
   # The address connected to, IPv4 or IPv6.
-  getter address : String
-  getter port : Int32
-  getter idle_ms : Int32
-  getter config : TlsConfig
+  getter address: String
+  getter port: Int32
+  getter idle_ms: Int32
+  getter config: TlsConfig
   # Connections this upstream has opened: what a program reads to see its
   # connection kept.
-  getter connections_made : Int32 = 0
+  getter connections_made: Int32 = 0
 
-  @tls : TlsClient? = nil
-  @used_ms : Int64 = 0_i64
+  @tls: TlsClient? = nil
+  @used_ms: Int64 = 0_i64
   # What the connection has delivered and no answer has taken yet.
-  @pending : Array(UInt8) = [] of UInt8
-  @session : TlsSession
-  @slot : TlsClient
+  @pending: Array(UInt8) = [] of UInt8
+  @session: TlsSession
+  @slot: TlsClient
 
   # *name* is what the server's certificate is checked for and *address*
   # where it is; *config* holds the roots it must chain to (the system's
   # by default) and the versions spoken. A name that is not a host name,
   # or an address that is not one, is the program's mistake and refused
   # here.
-  def initialize(@name : String, @address : String, @port : Int32 = PORT, config : TlsConfig? = nil, @idle_ms : Int32 = IDLE_MS)
+  def initialize(@name: String, @address: String, @port: Int32 = PORT, config: TlsConfig? = nil, @idle_ms: Int32 = IDLE_MS)
     session = TlsSession.new
     @session = session
     own = TlsConfig.new
@@ -144,15 +144,15 @@ pub class DnsOverTls
     raise "DNS over TLS: an idle timeout of #{@idle_ms} ms" if @idle_ms < 0
   end
 
-  def label : String
+  def label -> String
     "#{@name} (#{IyiSocket.endpoint(@address, @port)}) over TLS"
   end
 
-  def zero_id? : Bool
+  def zero_id? -> Bool
     false
   end
 
-  def exchange(queries : Array(String), timeout_ms : Int32, at : DnsLookup, replies : Array(String)) : DnsError | Cancelled | Nil
+  def exchange(queries: Array(String), timeout_ms: Int32, at: DnsLookup, replies: Array(String)) -> DnsError | Cancelled | Nil
     got = nil.as(Bool | DnsError | Cancelled | Nil)
     if kept = live
       got = over(kept, queries, timeout_ms, true, at, replies)
@@ -169,7 +169,7 @@ pub class DnsOverTls
     nil
   end
 
-  def close : Nil
+  def close -> Nil
     if held = @tls
       @tls = nil
       held.close
@@ -178,7 +178,7 @@ pub class DnsOverTls
   end
 
   # The kept connection, unless it has sat idle too long.
-  private def live : TlsClient?
+  private def live -> TlsClient?
     held = @tls
     return nil unless held
     if Resolver.now_ms - @used_ms > @idle_ms.to_i64
@@ -188,7 +188,7 @@ pub class DnsOverTls
     held
   end
 
-  private def open(timeout_ms : Int32) : TlsClient | DnsError | Cancelled
+  private def open(timeout_ms: Int32) -> TlsClient | DnsError | Cancelled
     close
     socket = IyiSocket.connect_address(@address, @port, timeout_ms)
     return socket if socket.is_a?(Cancelled)
@@ -215,7 +215,7 @@ pub class DnsOverTls
   # out closed before a byte of an answer: the caller asks again on a new
   # one. Every failure closes the connection. The answers are kept in
   # *at* and put into *replies*; true when they all came.
-  private def over(tls : TlsClient, queries : Array(String), timeout_ms : Int32, reused : Bool, at : DnsLookup, replies : Array(String)) : Bool | DnsError | Cancelled | Nil
+  private def over(tls: TlsClient, queries: Array(String), timeout_ms: Int32, reused: Bool, at: DnsLookup, replies: Array(String)) -> Bool | DnsError | Cancelled | Nil
     framed = [] of UInt8
     ids = [] of Int32
     queries.each do |query|
@@ -270,7 +270,7 @@ pub class DnsOverTls
   # The next message: its two bytes of length, then that many. Nil when
   # the connection ended cleanly between messages with nothing of the next
   # one read; a truncated answer when it ended inside one.
-  private def read_frame(tls : TlsClient) : String | DnsError | Cancelled | Nil
+  private def read_frame(tls: TlsClient) -> String | DnsError | Cancelled | Nil
     while @pending.size < 2
       more = fill(tls)
       return more unless more.is_a?(Bool)
@@ -293,7 +293,7 @@ pub class DnsOverTls
 
   # One read's bytes added to `@pending`: true, or false at the end of the
   # connection.
-  private def fill(tls : TlsClient) : Bool | DnsError | Cancelled
+  private def fill(tls: TlsClient) -> Bool | DnsError | Cancelled
     chunk = tls.read(16384)
     if chunk.is_a?(TlsError)
       return Cancelled.new if chunk.cancelled?
@@ -305,16 +305,16 @@ pub class DnsOverTls
     true
   end
 
-  private def truncated(got : Int32, length : Int32) : DnsError
+  private def truncated(got: Int32, length: Int32) -> DnsError
     said = length < 0 ? "#{got} byte of an answer's length" : "#{got} of an answer's #{length} bytes"
     DnsError.new(DnsError::MALFORMED, "", label, "truncated: the connection ended after #{said}")
   end
 
-  private def lost(why : String) : DnsError
+  private def lost(why: String) -> DnsError
     DnsError.new(DnsError::UNREACHABLE, "", label, why)
   end
 
-  private def failed(timed_out : Bool, why : String) : DnsError
+  private def failed(timed_out: Bool, why: String) -> DnsError
     return DnsError.new(DnsError::TIMED_OUT, "", label) if timed_out
     DnsError.new(DnsError::UNREACHABLE, "", label, why)
   end
@@ -330,22 +330,22 @@ pub class DnsOverHttps
   # a stream's two bytes of length can say.
   MAX_ANSWER = 65535
 
-  getter url : String
+  getter url: String
   # "POST" or "GET".
-  getter method : String
+  getter method: String
 
-  @client : HTTPClient
-  @http : RisHttpClientExchange
+  @client: HTTPClient
+  @http: RisHttpClientExchange
   # Where the URL's host is, given or found when this was made, or why it
   # could not be found.
-  @at : String | DnsError
+  @at: String | DnsError
 
   # *url* is `https://`: an `http://` upstream would be plaintext with
   # extra steps, and is refused. *address*, when given, is where the URL's
   # host is, and nothing is asked to find it. *config* holds the roots the
   # server must chain to and the ALPN offered: by default the system's
   # roots, and `h2` before `http/1.1`.
-  def initialize(@url : String, address : String? = nil, config : TlsConfig? = nil, @method : String = "POST")
+  def initialize(@url: String, address: String? = nil, config: TlsConfig? = nil, @method: String = "POST")
     uri = URI.parse?(@url)
     raise "DNS over HTTPS: #{@url.inspect} is not a URL" unless uri
     scheme = uri.scheme
@@ -367,7 +367,7 @@ pub class DnsOverHttps
 
   # *address* when given, *host* when it is one, and otherwise *host*'s
   # first address by `Resolver.system`, asked here, outside any exchange.
-  def self.bootstrap(url : String, host : String, address : String?) : String | DnsError
+  def self.bootstrap(url: String, host: String, address: String?) -> String | DnsError
     if at = address
       read = at.includes?(":") ? IyiSocket.read_ipv6(at) : IyiSocket.read_ipv4(at)
       raise "DNS over HTTPS: #{at.inspect} is not an address: #{read}" if read.is_a?(String)
@@ -383,25 +383,25 @@ pub class DnsOverHttps
     found[0].to_s
   end
 
-  def label : String
+  def label -> String
     "#{@url} over HTTPS"
   end
 
-  def zero_id? : Bool
+  def zero_id? -> Bool
     true
   end
 
   # Connections the HTTP client has opened, and requests sent over one it
   # kept.
-  def connections_made : Int32
+  def connections_made -> Int32
     @client.connections_made
   end
 
-  def connections_reused : Int32
+  def connections_reused -> Int32
     @client.connections_reused
   end
 
-  def exchange(queries : Array(String), timeout_ms : Int32, at : DnsLookup, replies : Array(String)) : DnsError | Cancelled | Nil
+  def exchange(queries: Array(String), timeout_ms: Int32, at: DnsLookup, replies: Array(String)) -> DnsError | Cancelled | Nil
     replies.clear
     index = 0
     while index < queries.size
@@ -413,13 +413,13 @@ pub class DnsOverHttps
     nil
   end
 
-  def close : Nil
+  def close -> Nil
     @client.close
   end
 
   # RFC 8484 4.1's `dns` parameter: base64url (RFC 4648 5) "with padding
   # characters removed".
-  def self.base64url(message : String) : String
+  def self.base64url(message: String) -> String
     text = Base64.urlsafe_encode(message)
     size = text.bytesize
     while size > 0 && text.byte_at(size - 1) == 61_u8
@@ -428,7 +428,7 @@ pub class DnsOverHttps
     text[0, size]
   end
 
-  private def ask(query : String, timeout_ms : Int32) : String | DnsError | Cancelled
+  private def ask(query: String, timeout_ms: Int32) -> String | DnsError | Cancelled
     body = query
     headers = {"Accept" => MEDIA}
     target = @url
@@ -458,7 +458,7 @@ pub class DnsOverHttps
   # `MAX_ANSWER` bytes. RFC 8484 4.2.1 calls any 2xx a success, but no
   # other 2xx carries an answer to a query: 204 has no body and 206 a part
   # of one.
-  def self.answer(response : Response, label : String) : String | DnsError | Cancelled
+  def self.answer(response: Response, label: String) -> String | DnsError | Cancelled
     return DnsError.new(DnsError::REFUSED, "", label, "HTTP #{response.status} #{response.reason}") unless response.status == 200
     said = response.header("Content-Type") || ""
     media = said.split(';')[0].strip.downcase
@@ -474,7 +474,7 @@ pub class DnsOverHttps
     body
   end
 
-  private def self.oversized(label : String) : DnsError
+  private def self.oversized(label: String) -> DnsError
     DnsError.new(DnsError::MALFORMED, "", label, "oversized: an answer past #{MAX_ANSWER} bytes, longer than any DNS message")
   end
 end

@@ -1,7 +1,7 @@
 module test/ris/cleanup_current
 import std/int
 
-def returned : Nil
+def returned -> Nil
   value = 1
   defer puts value
   value = 2

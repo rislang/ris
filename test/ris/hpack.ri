@@ -59,7 +59,7 @@ tape do
 end
 
 # A connection owns its runs; request text never becomes table storage.
-def churn(table : DynamicTable, index : Int32) : Nil
+def churn(table: DynamicTable, index: Int32) -> Nil
   table.add("key#{index % 3}", "v" * (index % 23 + 1))
 end
 

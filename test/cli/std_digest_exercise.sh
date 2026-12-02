@@ -174,12 +174,12 @@ module sha3_random
 import std/digest::{SHA256, SHA3_224, SHA3_256, SHA3_384, SHA3_512, SHAKE128, SHAKE256, Shake}
 
 class Mix
-  @s : UInt64
+  @s: UInt64
 
-  def initialize(@s : UInt64)
+  def initialize(@s: UInt64)
   end
 
-  def draw : UInt64
+  def draw -> UInt64
     @s = @s &+ 0x9e3779b97f4a7c15_u64
     z = @s
     z = (z ^ z.unsafe_shr(30)) &* 0xbf58476d1ce4e5b9_u64
@@ -187,16 +187,16 @@ class Mix
     z ^ z.unsafe_shr(31)
   end
 
-  def below(n : Int32) : Int32
+  def below(n: Int32) -> Int32
     (draw % n.to_u64).to_i32
   end
 end
 
-def piece(rng : Mix, left : Int32) : Int32
+def piece(rng: Mix, left: Int32) -> Int32
   rng.below((left < 300 ? left : 300) + 1)
 end
 
-def shake_hex(x : Shake, rng : Mix) : String
+def shake_hex(x: Shake, rng: Mix) -> String
   total = rng.below(600)
   all = [] of UInt8
   while all.size < total
@@ -324,12 +324,12 @@ module crc64_random
 import std/digest::{CRC64}
 
 class Mix
-  @s : UInt64
+  @s: UInt64
 
-  def initialize(@s : UInt64)
+  def initialize(@s: UInt64)
   end
 
-  def draw : UInt64
+  def draw -> UInt64
     @s = @s &+ 0x9e3779b97f4a7c15_u64
     z = @s
     z = (z ^ z.unsafe_shr(30)) &* 0xbf58476d1ce4e5b9_u64
@@ -337,7 +337,7 @@ class Mix
     z ^ z.unsafe_shr(31)
   end
 
-  def below(n : Int32) : Int32
+  def below(n: Int32) -> Int32
     (draw % n.to_u64).to_i32
   end
 end
@@ -421,12 +421,12 @@ module xxh64_random
 import std/digest::{XXH64}
 
 class Mix
-  @s : UInt64
+  @s: UInt64
 
-  def initialize(@s : UInt64)
+  def initialize(@s: UInt64)
   end
 
-  def draw : UInt64
+  def draw -> UInt64
     @s = @s &+ 0x9e3779b97f4a7c15_u64
     z = @s
     z = (z ^ z.unsafe_shr(30)) &* 0xbf58476d1ce4e5b9_u64
@@ -434,7 +434,7 @@ class Mix
     z ^ z.unsafe_shr(31)
   end
 
-  def below(n : Int32) : Int32
+  def below(n: Int32) -> Int32
     (draw % n.to_u64).to_i32
   end
 end

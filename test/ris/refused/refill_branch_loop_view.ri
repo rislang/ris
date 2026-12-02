@@ -2,10 +2,10 @@
 # buffer a later round's refill clears, so reading it after is refused.
 
 class RefillViewClient
-  @text : String::Builder = String::Builder.new(16)
+  @text: String::Builder = String::Builder.new(16)
   @names = [] of String
 
-  def refill : Int32
+  def refill -> Int32
     @text.clear
     @names.clear
     @text << "ab"
@@ -13,7 +13,7 @@ class RefillViewClient
     @names.size
   end
 
-  def first : String
+  def first -> String
     @names[0]
   end
 end

@@ -21,7 +21,7 @@ module bench/std_enum_exercise
 
 import std/enum
 
-def check(cond : Bool, what : String) : Nil
+def check(cond: Bool, what: String) -> Nil
   raise "ASSERTION FAILED: #{what}" unless cond
 end
 

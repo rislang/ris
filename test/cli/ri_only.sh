@@ -69,7 +69,7 @@ refused "check's own walk refuses old.iyi" out.txt "old.iyi: $rename old.ri"
 
 fresh
 printf 'module main\n\nimport lib::*\n\nputs lib_value\n' > main.ri
-printf 'module lib\n\npub def lib_value : Int32\n  7\nend\n' > lib.iyi
+printf 'module lib\n\npub def lib_value -> Int32\n  7\nend\n' > lib.iyi
 "$RIS" run main.ri > out.txt 2>&1; rc=$?
 refused "an import only lib.iyi satisfies is refused, naming it" out.txt \
   "lib.iyi: $rename lib.ri"
@@ -121,7 +121,7 @@ refused "iyi.sum is refused" out.txt "rename iyi.sum to ris.sum"
 echo "7.3: IYI_X is not read; RIS_X is"
 fresh
 mkdir -p libdir cachex cachei
-printf 'module shared\n\npub def shared_value : Int32\n  9\nend\n' \
+printf 'module shared\n\npub def shared_value -> Int32\n  9\nend\n' \
   > libdir/shared.ri
 printf 'module main\n\nimport shared::*\n\nputs shared_value\n' > main.ri
 notice='IYI_PATH is not read: set RIS_PATH'

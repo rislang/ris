@@ -1,5 +1,5 @@
 class Growing
-  getter rows : Array(Int32)
+  getter rows: Array(Int32)
 
   def initialize
     @rows = Array(Int32).new

@@ -150,8 +150,8 @@ proofs = {
     "minus": ("to_f64 - other.real, -other.imag", "to_f64 - other.real, 0.0 - other.imag"),
     "root": ("Math.copysign(im, y)", "(y >= 0.0 ? im : 0.0 - im)"),
     "rootsign": ("Math.copysign(im, y)", "(y >= 0.0 ? im : -im)"),
-    "divide": ("  def /(other : Complex) : Complex\n",
-               "  def /(other : Complex) : Complex\n"
+    "divide": ("  def /(other: Complex) -> Complex\n",
+               "  def /(other: Complex) -> Complex\n"
                "    d = other.abs2\n"
                '    raise "Division by zero" if d == 0.0\n'
                "    return Complex.new((@real * other.real + @imag * other.imag) / d, (@imag * other.real - @real * other.imag) / d)\n"),
@@ -164,7 +164,7 @@ proofs = {
     "hash": ("    h = @real.hash\n    return h if @imag == 0.0\n"
              "    (h.to_i64.unsafe_to_u64 &* 0x100000001B3_u64 ^ @imag.hash.to_i64.unsafe_to_u64).hash\n",
              "    @real.to_i64.to_i32 ^ @imag.to_i64.to_i32\n"),
-    "equal": ("  def ==(other : Std::Complex::Complex) : ::Bool\n    other == self\n  end\n", ""),
+    "equal": ("  def ==(other: Std::Complex::Complex) -> ::Bool\n    other == self\n  end\n", ""),
     "cis": ("Std::Math::Math.cos(val), Std::Math::Math.sin(val)", "Math.cos(val), Math.sin(val)"),
     "zero": ("    n = other.to_f64\n    Complex.new(@real / n, @imag / n)\n",
              '    n = other.to_f64\n    raise "Division by zero" if n == 0.0\n    Complex.new(@real / n, @imag / n)\n'),

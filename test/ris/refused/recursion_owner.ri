@@ -2,7 +2,7 @@ class Scratch
   getter data = Array(Int32).new
 end
 
-def descend(n : Int32) : Int32
+def descend(n: Int32) -> Int32
   owner = Scratch.new
   child = n > 0 ? descend(n - 1) : 0
   child + owner.data.size

@@ -3,18 +3,18 @@
 module test/ris/refused/union_class_return
 
 class Box
-  getter v : Int32
+  getter v: Int32
 
-  def initialize(@v : Int32)
+  def initialize(@v: Int32)
   end
 end
 
 class Failed
-  def initialize(@code : Int32)
+  def initialize(@code: Int32)
   end
 end
 
-def open(a : Int32) : Box | Failed
+def open(a: Int32) -> Box | Failed
   size = "x#{a}".size
   return Failed.new(size) if size < 0
   Box.new(size)

@@ -40,19 +40,19 @@ KEY_PEM = "-----BEGIN PRIVATE KEY-----\n" \
           "-----END PRIVATE KEY-----\n"
 
 class PlainHandler
-  @acme : AcmeHttp01
+  @acme: AcmeHttp01
 
-  def initialize(config : Int32)
+  def initialize(config: Int32)
     acme = AcmeHttp01.new
     acme.add("tok", "tok.print")
     @acme = acme
   end
 
-  def listening(port : Int32) : Nil
+  def listening(port: Int32) -> Nil
     RisBoard.post(Ready.new)
   end
 
-  def call(req : Incoming, res : Outgoing) : Nil
+  def call(req: Incoming, res: Outgoing) -> Nil
     if req.path == "/echo"
       res.header("Upgrade", "echo")
       res.upgrade
@@ -65,7 +65,7 @@ class PlainHandler
 
   # The bytes after the request, then each read, sent back until the
   # client closes.
-  def take_over(socket, leftover : String, res : Outgoing) : Nil
+  def take_over(socket, leftover: String, res: Outgoing) -> Nil
     socket.write("#{res.header("Upgrade")}:#{leftover}")
     while true
       piece = socket.read(1024)
@@ -76,24 +76,24 @@ class PlainHandler
 end
 
 class TlsHandler
-  getter tls_config : TlsServerConfig
+  getter tls_config: TlsServerConfig
 
-  def initialize(config : Int32)
+  def initialize(config: Int32)
     identity = TlsIdentity.new(LEAF_PEM + ROOT_PEM, KEY_PEM)
     raise identity.error.as(TlsError).message if identity.error
     server = TlsServerConfig.new(identity)
     @tls_config = server
   end
 
-  def listening(port : Int32) : Nil
+  def listening(port: Int32) -> Nil
     RisBoard.post(Ready.new)
   end
 
-  def call(req : Incoming, res : Outgoing) : Nil
+  def call(req: Incoming, res: Outgoing) -> Nil
     WebSocket.upgrade(req, res, deflate: false)
   end
 
-  def take_over(socket, leftover : String, res : Outgoing) : Nil
+  def take_over(socket, leftover: String, res: Outgoing) -> Nil
     WebSocket.serve(socket, leftover, res) do |ws|
       got = ws.receive
       ws.send("echo #{got.data}") if got.is_a?(Message)
@@ -102,7 +102,7 @@ class TlsHandler
   end
 end
 
-def free_port : Int32
+def free_port -> Int32
   probe = IyiSocket.listen(0)
   port = probe.local_port
   probe.close
@@ -110,14 +110,14 @@ def free_port : Int32
 end
 
 # Status, body and Allow of a request to *path*.
-def ask(port : Int32, method : String, path : String) : String
+def ask(port: Int32, method: String, path: String) -> String
   got = HTTP.request(method, "http://127.0.0.1:#{port}#{path}", redirects: 0)
   return "failed" unless got.is_a?(Response)
   "#{method} #{path}: #{got.status} #{got.body.strip} #{got.header("Allow")}".strip
 end
 
 # The echo: upgrade with bytes sent after the head, then one more write.
-def echo(port : Int32) : String
+def echo(port: Int32) -> String
   socket = IyiSocket.connect("127.0.0.1", port).or_panic
   socket.read_timeout_ms = 5000
   socket.write("GET /echo HTTP/1.1\r\nHost: h\r\nUpgrade: echo\r\n" +
@@ -139,7 +139,7 @@ def echo(port : Int32) : String
 end
 
 # A WebSocket text message "hi" over TLS, and the server's answer.
-def wss(port : Int32, config : TlsConfig) : String
+def wss(port: Int32, config: TlsConfig) -> String
   tls = TlsClient.new("localhost", config)
   if problem = tls.connect(port)
     return problem.message

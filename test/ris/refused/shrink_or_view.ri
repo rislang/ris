@@ -1,4 +1,4 @@
-def maybe_text(bytes : String::Builder) : String?
+def maybe_text(bytes: String::Builder) -> String?
   Program.args.empty? ? nil : bytes.finish
 end
 

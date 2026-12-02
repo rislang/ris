@@ -43,7 +43,7 @@ import std/http::{HTTP}
 pub struct HTTPProxy
   # The proxy *url* goes through under the environment, ready for `open`'s
   # *proxy*; nil when it goes direct.
-  def self.from_env(url : String) : String?
+  def self.from_env(url: String) -> String?
     cgi = !ENV["REQUEST_METHOD"]?.nil?
     http = if cgi && HTTPProxy.folded?
              nil
@@ -54,7 +54,7 @@ pub struct HTTPProxy
   end
 
   # Whether a variable's name has no case here: Windows'.
-  protected def self.folded? : Bool
+  protected def self.folded? -> Bool
     {% if flag?(:win32) %}
       true
     {% else %}
@@ -64,7 +64,7 @@ pub struct HTTPProxy
 
   # *lower*'s value, or the name in capitals' when *lower* is not set and
   # *capitals* allows it; an empty value is none.
-  private def self.variable(lower : String, capitals : Bool) : String?
+  private def self.variable(lower: String, capitals: Bool) -> String?
     if value = ENV[lower]?
       return value.empty? ? nil : value
     end

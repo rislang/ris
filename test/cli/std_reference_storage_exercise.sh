@@ -159,11 +159,11 @@ else
   "$PY" - <<PY
 from pathlib import Path
 src = Path("$REPO/src/std/reference_storage.ri").read_text()
-start = src.find("  def hash : Int32\n")
-stop = src.find("  def to_s : String")
+start = src.find("  def hash -> Int32\n")
+stop = src.find("  def to_s -> String")
 if start < 0 or stop < start:
     raise SystemExit("hash patch site missing")
-old_hash = "  def hash : Int32\n    h = 0\n    ptr = pointerof(@type_id).as(Pointer(UInt8))\n    i = 0\n    sz = instance_sizeof(T)\n    while i < sz\n      h = (h &* 31) ^ ptr[i].to_i32\n      i = i + 1\n    end\n    h\n  end\n\n"
+old_hash = "  def hash -> Int32\n    h = 0\n    ptr = pointerof(@type_id).as(Pointer(UInt8))\n    i = 0\n    sz = instance_sizeof(T)\n    while i < sz\n      h = (h &* 31) ^ ptr[i].to_i32\n      i = i + 1\n    end\n    h\n  end\n\n"
 Path("$WORK/patched_bytes/std/reference_storage.ri").write_text(src[:start] + old_hash + src[stop:])
 PY
   if [ $? -ne 0 ]; then

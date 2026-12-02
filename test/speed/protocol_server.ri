@@ -5,20 +5,20 @@ import std/socket::{IyiSocket}
 import std/file::{File}
 
 class BombHandler
-  def initialize(@ready : String)
+  def initialize(@ready: String)
   end
 
-  def listening(port : Int32) : Nil
+  def listening(port: Int32) -> Nil
     File.write(@ready, port.to_s)
     nil
   end
 
-  def call(req : Incoming, res : Outgoing) : Nil
+  def call(req: Incoming, res: Outgoing) -> Nil
     WebSocket.upgrade(req, res)
   end
 
-  def take_over(socket : IyiSocket | TlsStream, leftover : String,
-                res : Outgoing) : Nil
+  def take_over(socket: IyiSocket | TlsStream, leftover: String,
+                res: Outgoing) -> Nil
     WebSocket.serve(socket, leftover, res) do |ws|
       ws.receive
       nil

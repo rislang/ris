@@ -94,17 +94,17 @@ pub class SystemRoots
   module Storage
     include RisCertificateStore::Storage
 
-    getter unreadable : Int32 = 0
-    getter system_roots_loaded : Bool = false
-    getter system_roots_generation : UInt64 = 0_u64
+    getter unreadable: Int32 = 0
+    getter system_roots_loaded: Bool = false
+    getter system_roots_generation: UInt64 = 0_u64
     @roots_source = String::Builder.new(512)
     @denied_roots = Array(Array::View(UInt8)).new
 
-    def certificates : Array(Certificate)
+    def certificates -> Array(Certificate)
       kept_certificates
     end
 
-    def source : String
+    def source -> String
       @roots_source.finish
     end
 
@@ -118,7 +118,7 @@ pub class SystemRoots
     DIRECTORIES = StaticArray["/etc/ssl/certs", "/etc/pki/tls/certs"]
 
     # Refill this owner's roots. A failed load leaves no trusted roots.
-    def read_system : X509Error?
+    def read_system -> X509Error?
       @system_roots_generation += 1_u64
       @system_roots_loaded = false
       @denied_roots.clear
@@ -159,7 +159,7 @@ pub class SystemRoots
       {% end %}
     end
 
-    def read_file(path : String) : Nil
+    def read_file(path: String) -> Nil
       return unless File.file?(path) && File.readable?(path)
       blocks = Certificate.pem_blocks(File.read(path))
       if blocks.is_a?(X509Error)
@@ -174,7 +174,7 @@ pub class SystemRoots
     end
 
     # One certificate's DER: kept, unless it was kept or denied before.
-    def add(der : Array::View(UInt8)) : Nil
+    def add(der: Array::View(UInt8)) -> Nil
       return if kept_certificates.any? { |cert| cert.raw == der }
       return if @denied_roots.any? { |denied| denied == der }
       @unreadable += 1 if append_certificate(der)
@@ -183,12 +183,12 @@ pub class SystemRoots
 
     # A certificate the platform says not to trust: never kept after.
     # It does not drop one kept already: Windows reads Disallowed first.
-    def deny(der : Array::View(UInt8)) : Nil
+    def deny(der: Array::View(UInt8)) -> Nil
       @denied_roots << certificate_bytes(der)
       nil
     end
 
-    def read_directory(path : String) : Nil
+    def read_directory(path: String) -> Nil
       return unless File.directory?(path)
       texts = String::Builder.new(512)
       names = Array(String).new
@@ -200,8 +200,8 @@ pub class SystemRoots
       nil
     end
 
-    private def directory_names(path : String, texts : String::Builder,
-                                names : Array(String)) : Nil
+    private def directory_names(path: String, texts: String::Builder,
+                                names: Array(String)) -> Nil
       Dir.each_child(path) do |name|
         at = texts.bytesize
         texts << name
@@ -211,7 +211,7 @@ pub class SystemRoots
       nil
     end
 
-    def answer(where : String) : X509Error?
+    def answer(where: String) -> X509Error?
       @roots_source << where
       return X509Error.new("no root certificates in #{source}") if kept_certificates.empty?
       @system_roots_loaded = true
@@ -240,7 +240,7 @@ end
     RESULT_TRUST_AS_ROOT =              2
     RESULT_DENY          =              3
 
-    def self.read(collected) : Nil
+    def self.read(collected) -> Nil
       anchors = Pointer(Void).new(0_u64)
       if LibSecurity.SecTrustCopyAnchorCertificates(pointerof(anchors)) == 0 && anchors.address != 0
         each_certificate(anchors) { |certificate| collected.add(bytes(certificate)) }
@@ -265,7 +265,7 @@ end
     end
 
     # 1 trusted as a root without constraint, -1 denied, 0 neither.
-    private def self.verdict(certificate : Void*, domain : UInt32, result_key : Void*, constraints : Array(Void*)) : Int32
+    private def self.verdict(certificate: Void*, domain: UInt32, result_key: Void*, constraints: Array(Void*)) -> Int32
       settings = Pointer(Void).new(0_u64)
       return 0 unless LibSecurity.SecTrustSettingsCopyTrustSettings(certificate, domain, pointerof(settings)) == 0 && settings.address != 0
       count = LibCoreFoundation.CFArrayGetCount(settings)
@@ -293,7 +293,7 @@ end
       answer
     end
 
-    private def self.each_certificate(array : Void*, & : Void* -> Nil) : Nil
+    private def self.each_certificate(array: Void*, & : Void* -> Nil) -> Nil
       count = LibCoreFoundation.CFArrayGetCount(array)
       i = 0_i64
       while i < count
@@ -302,7 +302,7 @@ end
       end
     end
 
-    private def self.bytes(certificate : Void*) : Array(UInt8)
+    private def self.bytes(certificate: Void*) -> Array(UInt8)
       data = LibSecurity.SecCertificateCopyData(certificate)
       return [] of UInt8 if data.address == 0
       size = LibCoreFoundation.CFDataGetLength(data).to_i32
@@ -313,13 +313,13 @@ end
     end
 
     @[TapeUnsafe("CFStringCreateWithCString copies the bytes during the call")]
-    private def self.string(text : String) : Void*
+    private def self.string(text: String) -> Void*
       LibCoreFoundation.CFStringCreateWithCString(Pointer(Void).new(0_u64), text.to_unsafe, UTF8)
     end
   end
 {% elsif flag?(:win32) %}
   struct SystemRootsWindows
-    def self.read(collected : SystemRoots) : Nil
+    def self.read(collected: SystemRoots) -> Nil
       each_der("Disallowed") { |der| collected.deny(der) }
       each_der("ROOT") { |der| collected.add(der) }
     end
@@ -328,7 +328,7 @@ end
     # is { DWORD encoding; BYTE* encoded; DWORD size; ... } on the 64-bit
     # ABI: the bytes' pointer at 8, their count at 16. The enumeration
     # frees the context it is handed, so the last one needs no release.
-    private def self.each_der(name : String, & : Array(UInt8) -> Nil) : Nil
+    private def self.each_der(name: String, & : Array(UInt8) -> Nil) -> Nil
       wide = Array(UInt16).new(name.bytesize + 1, 0_u16)
       i = 0
       while i < name.bytesize

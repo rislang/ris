@@ -24,40 +24,40 @@ module RisExerciseServer
 
   @[OnTape]
   struct RisConfig(C, H)
-    getter value : C
+    getter value: C
 
     def initialize(@value)
     end
   end
 
-  def self.port : Int32
+  def self.port -> Int32
     probe = IyiSocket.listen("127.0.0.1", 0)
     port = probe.local_port
     probe.close
     port
   end
 
-  def self.ready(handler : H.class) : Nil forall H
+  def self.ready(handler: H.class) -> Nil forall H
     raise "ready queue full" unless RisBoard.post(RisReady(H).new)
   end
 
-  def self.wait(handler : H.class) : Nil forall H
+  def self.wait(handler: H.class) -> Nil forall H
     ready = RisBoard.take(RisReady(H), 10000_i64)
     raise "cancelled before listening" if ready.is_a?(Cancelled)
     raise "server did not listen within 10 s" unless ready[1]
   end
 
-  def self.stop(handler : H.class) : Nil forall H
+  def self.stop(handler: H.class) -> Nil forall H
     raise "stop queue full" unless RisBoard.post(RisStop(H).new)
   end
 
-  def self.answer(port : Int32, config : C, handler : H.class,
-                  stream_bodies : Bool = false, compress : Bool = false,
-                  timeout_ms : Int32 = 60000,
-                  request_timeout_ms : Int32 = Server::REQUEST_TIMEOUT,
-                  max_connections : Int32 = 64,
-                  print_port : Bool = false,
-                  port_file : String? = nil) : Nil forall C, H
+  def self.answer(port: Int32, config: C, handler: H.class,
+                  stream_bodies: Bool = false, compress: Bool = false,
+                  timeout_ms: Int32 = 60000,
+                  request_timeout_ms: Int32 = Server::REQUEST_TIMEOUT,
+                  max_connections: Int32 = 64,
+                  print_port: Bool = false,
+                  port_file: String? = nil) -> Nil forall C, H
     raise "config queue full" unless RisBoard.post(RisConfig(C, H).new(config))
     group do |pool|
       pool.spawn do
@@ -88,25 +88,25 @@ module RisExerciseServer
 end
 
 struct RisTicks
-  getter count : Int32
-  getter gone : Bool
+  getter count: Int32
+  getter gone: Bool
 
   def initialize(@count, @gone)
   end
 end
 
 class RisSse1Handler
-  @routes : Routes
+  @routes: Routes
 
   def initialize(config)
     @routes = Routes.new
   end
 
-  def listening(port : Int32) : Nil
+  def listening(port: Int32) -> Nil
     RisExerciseServer.ready(RisSse1Handler)
   end
 
-  def call(req : Incoming, res : Outgoing) : Nil
+  def call(req: Incoming, res: Outgoing) -> Nil
     if req.path == "/stop"
       RisExerciseServer.stop(RisSse1Handler)
       res.body << "bye"
@@ -117,17 +117,17 @@ class RisSse1Handler
 end
 
 class RisSse2Handler
-  @routes : Routes
+  @routes: Routes
 
   def initialize(config)
     @routes = Routes.new
   end
 
-  def listening(port : Int32) : Nil
+  def listening(port: Int32) -> Nil
     RisExerciseServer.ready(RisSse2Handler)
   end
 
-  def call(req : Incoming, res : Outgoing) : Nil
+  def call(req: Incoming, res: Outgoing) -> Nil
     if req.path == "/stop"
       RisExerciseServer.stop(RisSse2Handler)
       res.body << "bye"
@@ -137,11 +137,11 @@ class RisSse2Handler
   end
 end
 
-def assert_true(cond : Bool, msg : String) : Nil
+def assert_true(cond: Bool, msg: String) -> Nil
   raise "ASSERTION FAILED: #{msg}" unless cond
 end
 
-def assert_str(expected : String, actual : String, msg : String) : Nil
+def assert_str(expected: String, actual: String, msg: String) -> Nil
   raise "ASSERTION FAILED: #{msg}\n  expected #{expected.inspect}\n  got      #{actual.inspect}" unless expected == actual
 end
 
@@ -149,14 +149,14 @@ import std/sse::{SSE, SSEError, Event, EventParser, EventWriter}
 import std/http::{HTTP, HTTPError, Incoming, Outgoing, Response, Server}
 import std/socket::{IyiSocket, SocketError}
 
-def bytes(list : Array(Int32)) : String
+def bytes(list: Array(Int32)) -> String
   String.from_bytes(list.size) do |p|
     list.each_with_index { |b, i| p[i] = b.to_u8 }
   end
 end
 
 # The bytes of *text* in hex, two digits each.
-def hex(text : String) : String
+def hex(text: String) -> String
   p = text
   out_text = ""
   i = 0
@@ -168,7 +168,7 @@ def hex(text : String) : String
   out_text.to_s
 end
 
-def unhex(text : String) : String
+def unhex(text: String) -> String
   p = text
   String.from_bytes(text.bytesize // 2) do |buf|
     i = 0
@@ -179,22 +179,22 @@ def unhex(text : String) : String
   end
 end
 
-def nibble(c : UInt8) : Int32
+def nibble(c: UInt8) -> Int32
   c >= 97_u8 ? c.to_i32 - 87 : c.to_i32 - 48
 end
 
-def event_text(e : Event) : String
+def event_text(e: Event) -> String
   "#{e.event}|#{e.data}|#{e.id}"
 end
 
-def append_event(event : Event, sink : String::Builder) : Nil
+def append_event(event: Event, sink: String::Builder) -> Nil
   sink << event.event << "|" << event.data << "|" << event.id << "\n"
 end
 
 # *text* parsed as a whole stream - fed whole, or in pieces of *piece*
 # bytes - its events one a line, then the last event ID and the
 # reconnection time.
-def parse(text : String, piece : Int32 = 0) : String
+def parse(text: String, piece: Int32 = 0) -> String
   parser = EventParser.new
   seen = ""
   if piece == 0
@@ -211,24 +211,24 @@ def parse(text : String, piece : Int32 = 0) : String
   seen
 end
 
-def retain_text(text : String, values : Array(String),
-                backing : String::Builder) : Nil
+def retain_text(text: String, values: Array(String),
+                backing: String::Builder) -> Nil
   at = backing.length
   backing << text
   values << backing.finish[at, backing.length - at]
 end
 
-def capture_outcome(sink : String::Builder, value) : Nil
+def capture_outcome(sink: String::Builder, value) -> Nil
   sink.clear
   sink << outcome_text(value)
 end
 
-def read_status(sink : String::Builder, url : String) : Nil
+def read_status(sink: String::Builder, url: String) -> Nil
   sink.clear
   sink << HTTP.get(url).or_panic.body
 end
 
-def chunk(text : String) : String
+def chunk(text: String) -> String
   text.bytesize.to_s(16) + "\r\n" + text + "\r\n"
 end
 
@@ -242,7 +242,7 @@ SCRIPT_SEPARATOR = "\u001E"
 # exactly as written, then closes it: a stream dropped where the test
 # wants it. Answers the request heads it read and the milliseconds
 # between one connection and the next (0 for the first).
-def scripted(answers : Array(String), & : String -> Nil) : {Array(String), Array(Int64)}
+def scripted(answers: Array(String), & : String -> Nil) -> {Array(String), Array(Int64)}
   l = IyiSocket.listen("127.0.0.1", 0)
   port = l.local_port
   base = "http://127.0.0.1:#{port}/stream"
@@ -293,7 +293,7 @@ def scripted(answers : Array(String), & : String -> Nil) : {Array(String), Array
   got.copy_to(RisCurrentTape.new)
 end
 
-def header_in(head : String, name : String) : String?
+def header_in(head: String, name: String) -> String?
   HTTP.split_crlf(head).each do |line|
     colon = line.index(':')
     next unless colon
@@ -302,7 +302,7 @@ def header_in(head : String, name : String) : String?
   nil
 end
 
-def outcome_text(got : Nil | Cancelled | SocketError | HTTPError | SSEError) : String
+def outcome_text(got: Nil | Cancelled | SocketError | HTTPError | SSEError) -> String
   case got
   in Nil
     "nil"
@@ -319,7 +319,7 @@ end
 
 # The events the gate's servers send, in order: what `serve` answers
 # /events with and the round trip below reads back.
-def feed_events(events : EventWriter) : Nil
+def feed_events(events: EventWriter) -> Nil
   events.comment("hello")
   events.send("first")
   events.send("two\nlines", event: "update", id: "7")
@@ -354,15 +354,15 @@ FEED_PARSED = "message|first|\n" \
 # every 5 ms until the client goes, at most 2000), /ticks-status (what
 # that loop ended with), /resume (three events after `Last-Event-ID`).
 class Routes
-  getter ticks_end : Int32
-  getter ticks_gone : Bool
+  getter ticks_end: Int32
+  getter ticks_gone: Bool
 
   def initialize
     @ticks_end = -1
     @ticks_gone = false
   end
 
-  def answer(req : Incoming, res : Outgoing) : Nil
+  def answer(req: Incoming, res: Outgoing) -> Nil
     case req.path
     when "/events"
       SSE.stream(res) { |events| feed_events(events) }

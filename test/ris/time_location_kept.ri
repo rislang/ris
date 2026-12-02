@@ -3,7 +3,7 @@
 import std/time::{Time, Location, LocationError}
 
 # 2 header and block with 64-bit times, then the footer's rule.
-def tzif_be(sink : Array(UInt8), n : Int64, width : Int32) : Nil
+def tzif_be(sink: Array(UInt8), n: Int64, width: Int32) -> Nil
   shift = (width - 1) * 8
   while shift >= 0
     sink << ((n >> shift) & 255_i64).to_u8
@@ -11,13 +11,13 @@ def tzif_be(sink : Array(UInt8), n : Int64, width : Int32) : Nil
   end
 end
 
-def tzif_header(sink : Array(UInt8), version : UInt8, count : Int64, type_count : Int64, char_count : Int64) : Nil
+def tzif_header(sink: Array(UInt8), version: UInt8, count: Int64, type_count: Int64, char_count: Int64) -> Nil
   sink << 84_u8 << 90_u8 << 105_u8 << 102_u8 << version
   15.times { sink << 0_u8 }
   [0_i64, 0_i64, 0_i64, count, type_count, char_count].each { |n| tzif_be(sink, n, 4) }
 end
 
-def tzif_block(sink : Array(UInt8), times : Array(Int64), indexes : Array(UInt8), types : Array({Int64, UInt8, UInt8}), chars : String, width : Int32) : Nil
+def tzif_block(sink: Array(UInt8), times: Array(Int64), indexes: Array(UInt8), types: Array({Int64, UInt8, UInt8}), chars: String, width: Int32) -> Nil
   times.each { |t| tzif_be(sink, t, width) }
   indexes.each { |i| sink << i }
   types.each do |type|
@@ -27,11 +27,11 @@ def tzif_block(sink : Array(UInt8), times : Array(Int64), indexes : Array(UInt8)
   tzif_text(sink, chars)
 end
 
-def tzif_text(sink : Array(UInt8), text : String) : Nil
+def tzif_text(sink: Array(UInt8), text: String) -> Nil
   text.bytesize.times { |i| sink << text.byte_at(i) }
 end
 
-def tzif_bytes(version : UInt8, times : Array(Int64), indexes : Array(UInt8), types : Array({Int64, UInt8, UInt8}), chars : String, footer : String) : String
+def tzif_bytes(version: UInt8, times: Array(Int64), indexes: Array(UInt8), types: Array({Int64, UInt8, UInt8}), chars: String, footer: String) -> String
   bytes = [] of UInt8
   if version == 0_u8
     tzif_header(bytes, version, times.size.to_i64, types.size.to_i64, chars.bytesize.to_i64)
@@ -50,7 +50,7 @@ def tzif_bytes(version : UInt8, times : Array(Int64), indexes : Array(UInt8), ty
   String.from_bytes(bytes.size) { |buf| (bytes.size).times { |k_| buf[k_] = bytes[k_] } }
 end
 
-def location(result : Location | LocationError) : Location
+def location(result: Location | LocationError) -> Location
   case result
   when LocationError
     raise "refused: #{result.message}"

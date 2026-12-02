@@ -8,7 +8,7 @@ end
 
 @[OnTape]
 struct Wrapper
-  getter log : Array(String)
+  getter log: Array(String)
 
   def initialize(@log)
   end

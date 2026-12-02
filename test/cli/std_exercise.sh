@@ -160,13 +160,13 @@ prove_fails "Hashable String hash_key is length" no_strhash "traits.ri" "Hashabl
 #    of the type. Renaming the definition puts the program back where it was,
 #    and `Int8` is the first of the six the exercise asks.
 prove_fails "the tower's hash falls back to the type id" no_inthash "int.ri" "hash: Int8 values differ" \
-  's/def hash : Int32/def hash_elsewhere : Int32/'
+  's/def hash -> Int32/def hash_elsewhere -> Int32/'
 
 # 9. The same for `Float32`, whose `hash` lives in `std/float`. `Float64`'s
 #    is the prelude's, as every prelude type's is, so a table of doubles
 #    spreads without an import.
 prove_fails "Float32 hash falls back to the type id" no_floathash "float.ri" "hash: Float32 values differ" \
-  's/def hash : Int32/def hash_elsewhere : Int32/'
+  's/def hash -> Int32/def hash_elsewhere -> Int32/'
 
 # 10. And the import itself is load-bearing, not decoration: `std/traits` is
 #     the only module this exercise imports for the scalars, so taking the

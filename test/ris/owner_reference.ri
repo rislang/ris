@@ -5,10 +5,10 @@
 # HTTPClient, whose resolver refills its text). Silent on success.
 
 class RefInner
-  @text : String::Builder = String::Builder.new(16)
+  @text: String::Builder = String::Builder.new(16)
   @names = [] of String
 
-  def refill(text : String) : Int32
+  def refill(text: String) -> Int32
     @text.clear
     @names.clear
     @text << text
@@ -18,25 +18,25 @@ class RefInner
 end
 
 class RefStore
-  @inner : RefInner
+  @inner: RefInner
 
   def initialize
     inner = RefInner.new
     @inner = inner
   end
 
-  def refill(text : String) : Int32
+  def refill(text: String) -> Int32
     @inner.refill(text)
   end
 end
 
 class RefHolder
-  @store : RefStore?
+  @store: RefStore?
 
-  def initialize(@name : String, @store : RefStore? = nil)
+  def initialize(@name: String, @store: RefStore? = nil)
   end
 
-  def self.exchange(text : String, store : RefStore?) : Int32
+  def self.exchange(text: String, store: RefStore?) -> Int32
     if s = store
       s.refill(text)
     else
@@ -44,12 +44,12 @@ class RefHolder
     end
   end
 
-  def run(text : String) : Int32
+  def run(text: String) -> Int32
     RefHolder.exchange(text, @store)
   end
 end
 
-def again(holder : RefHolder, text : String) : Int32
+def again(holder: RefHolder, text: String) -> Int32
   holder.run(text)
 end
 

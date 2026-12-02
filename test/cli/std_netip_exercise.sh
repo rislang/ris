@@ -476,44 +476,44 @@ module netip_corpus
 import std/netip::{IP, Prefix, PrefixSet, NetipError}
 import std/int
 
-def flag(value : Bool) : String
+def flag(value: Bool) -> String
   value ? "1" : "0"
 end
 
-def opt(value : IP?) : String
+def opt(value: IP?) -> String
   value ? value.to_s : "-"
 end
 
-def hex(bytes : Array(UInt8)) : String
+def hex(bytes: Array(UInt8)) -> String
   String.build { |io| bytes.each { |byte| io << byte.to_i32.to_s(16).rjust(2, '0') } }
 end
 
-def ip_of(text : String) : IP
+def ip_of(text: String) -> IP
   IP.parse(text).or_panic
 end
 
-def prefix_of(text : String) : Prefix
+def prefix_of(text: String) -> Prefix
   Prefix.parse(text).or_panic
 end
 
-def u128_of(text : String) : UInt128
+def u128_of(text: String) -> UInt128
   value = 0_u128
   text.each_char { |ch| value = value * 10_u128 + (ch.ord - 48).to_u128 }
   value
 end
 
-def list(text : String) : Array(String)
+def list(text: String) -> Array(String)
   text.empty? ? [] of String : text.split(',')
 end
 
-def lookups(set : PrefixSet, addresses : Array(String)) : String
+def lookups(set: PrefixSet, addresses: Array(String)) -> String
   addresses.map do |text|
     found = set.lookup(ip_of(text))
     found ? found.to_s : "-"
   end.join(",")
 end
 
-def describe(a : IP) : String
+def describe(a: IP) -> String
   flags = flag(a.loopback?) + flag(a.unspecified?) + flag(a.link_local?) + flag(a.multicast?) +
           flag(a.reserved?) + flag(a.site_local?) + flag(a.private?) + flag(a.global?)
   back = IP.parse(a.to_s)
@@ -522,7 +522,7 @@ def describe(a : IP) : String
    opt(a.ipv4_mapped), a.unmap.to_s, a.zone || "-", hex(a.bytes), round].join("|")
 end
 
-def describe(p : Prefix) : String
+def describe(p: Prefix) -> String
   [p.to_s, p.first.to_s, p.last.to_s, p.netmask.to_s, p.hostmask.to_s, p.length.to_s,
    p.supernet.to_s, flag(p.masked == p)].join("|")
 end

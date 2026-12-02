@@ -46,15 +46,15 @@ end
 
 pub struct RisBits
   {% for w in [8, 16, 32, 64, 128] %}
-    def self.popcount(x : Int{{ w }}) : Int32
+    def self.popcount(x: Int{{ w }}) -> Int32
       LibLLVMBits.ctpop{{ w }}(x).to_i32
     end
 
-    def self.leading_zeros(x : Int{{ w }}) : Int32
+    def self.leading_zeros(x: Int{{ w }}) -> Int32
       LibLLVMBits.ctlz{{ w }}(x, false).to_i32
     end
 
-    def self.trailing_zeros(x : Int{{ w }}) : Int32
+    def self.trailing_zeros(x: Int{{ w }}) -> Int32
       LibLLVMBits.cttz{{ w }}(x, false).to_i32
     end
   {% end %}
@@ -145,7 +145,7 @@ pub struct RisBits
         {% unless prelude.includes?(from[0]) && prelude_convs.includes?(conv[0]) %}
           @[::Primitive(:convert)]
           @[Raises]
-          def {{ conv[0].id }} : {{ to_name.id }}
+          def {{ conv[0].id }} -> {{ to_name.id }}
           end
 
           @[::Primitive(:unchecked_convert)]
@@ -155,7 +155,7 @@ pub struct RisBits
 
         {% need_low = from[2] && (!to[2] || to[1] < from[1]) %}
         {% need_high = to[1] < from[1] || (to[1] == from[1] && to[2] && !from[2]) %}
-        def {{ conv[0].id }}? : {{ to_name.id }}?
+        def {{ conv[0].id }}? -> {{ to_name.id }}?
           {% if need_low %}
             return nil if self < {{ (to[2] ? mins[to_name] : "0").id }}_{{ from[3].id }}
           {% end %}
@@ -168,15 +168,15 @@ pub struct RisBits
 
       {% unless prelude.includes?(from[0]) %}
         @[::Primitive(:convert)]
-        def to_f : Float64
+        def to_f -> Float64
         end
 
         @[::Primitive(:convert)]
-        def to_f64 : Float64
+        def to_f64 -> Float64
         end
 
         @[::Primitive(:unchecked_convert)]
-        def unsafe_chr : Char
+        def unsafe_chr -> Char
         end
       {% end %}
 
@@ -191,7 +191,7 @@ pub struct RisBits
         {% unless prelude_comparables.includes?(from[0]) && prelude_comparables.includes?(other[0]) %}
           {% for op in %w(== != < <= > >=) %}
             @[::Primitive(:binary)]
-            def {{ op.id }}(other : {{ other[0].id }}) : Bool
+            def {{ op.id }}(other: {{ other[0].id }}) -> Bool
             end
           {% end %}
         {% end %}
@@ -201,17 +201,17 @@ pub struct RisBits
           {% for op in %w(+ - *) %}
             @[::Primitive(:binary)]
             @[Raises]
-            def {{ op.id }}(other : {{ other[0].id }}) : self
+            def {{ op.id }}(other: {{ other[0].id }}) -> self
             end
 
             @[::Primitive(:binary)]
-            def &{{ op.id }}(other : {{ other[0].id }}) : self
+            def &{{ op.id }}(other: {{ other[0].id }}) -> self
             end
           {% end %}
 
           {% for op in %w(| & ^ unsafe_shl unsafe_shr unsafe_div unsafe_mod) %}
             @[::Primitive(:binary)]
-            def {{ op.id }}(other : {{ other[0].id }}) : self
+            def {{ op.id }}(other: {{ other[0].id }}) -> self
             end
           {% end %}
         {% end %}
@@ -222,7 +222,7 @@ pub struct RisBits
           # Every value of the type is a double exactly, so the double's own
           # comparison is the exact one.
           {% for op in %w(== != < <= > >=) %}
-            def {{ op.id }}(other : Float64) : Bool
+            def {{ op.id }}(other: Float64) -> Bool
               to_f64 {{ op.id }} other
             end
           {% end %}
@@ -232,29 +232,29 @@ pub struct RisBits
           # before the comparison. `<=>` below compares exactly.
           # IEEE against NaN: only `!=` is true. `<=>` places NaN for
           # sorting and would answer `<` here.
-          def ==(other : Float64) : Bool
+          def ==(other: Float64) -> Bool
             !(other != other) && (self <=> other) == 0
           end
 
-          def !=(other : Float64) : Bool
+          def !=(other: Float64) -> Bool
             (other != other) || (self <=> other) != 0
           end
 
-          def <(other : Float64) : Bool
+          def <(other: Float64) -> Bool
             !(other != other) && (self <=> other) == -1
           end
 
-          def <=(other : Float64) : Bool
+          def <=(other: Float64) -> Bool
             return false if other != other
             c = self <=> other
             c == -1 || c == 0
           end
 
-          def >(other : Float64) : Bool
+          def >(other: Float64) -> Bool
             !(other != other) && (self <=> other) == 1
           end
 
-          def >=(other : Float64) : Bool
+          def >=(other: Float64) -> Bool
             return false if other != other
             c = self <=> other
             c == 1 || c == 0
@@ -263,7 +263,7 @@ pub struct RisBits
 
         {% for op in %w(+ - *) %}
           @[::Primitive(:binary)]
-          def {{ op.id }}(other : Float64) : Float64
+          def {{ op.id }}(other: Float64) -> Float64
           end
         {% end %}
       {% end %}
@@ -274,7 +274,7 @@ pub struct RisBits
       # literal divisor the `Float32` overload took it, so `1_u8 / 3.0` was a
       # single, 0.33333334.
       {% unless from[0] == "Int32" || from[0] == "Int64" %}
-        def /(other : Float64) : Float64
+        def /(other: Float64) -> Float64
           to_f64 / other
         end
       {% end %}
@@ -284,7 +284,7 @@ pub struct RisBits
       # the value, then its fraction decides a tie. NaN is after every
       # number, as `Float64#<=>` places it. The prelude's `Int64 == Float64`
       # is exact too, and agrees with this on every number.
-      def <=>(other : Float64) : Int32
+      def <=>(other: Float64) -> Int32
         return -1 if other != other
         return -1 if other >= {{ float_limits[from[0]].id }}
         return 1 if other < {{ (from[2] ? mins[from[0]] : "0").id }}.0
@@ -303,19 +303,19 @@ pub struct RisBits
       {% unless prelude.includes?(from[0]) %}
         # The integer's comparison, exact, with the sides swapped.
         {% for pair in [{"==", "=="}, {"!=", "!="}, {"<", ">"}, {"<=", ">="}, {">", "<"}, {">=", "<="}] %}
-          def {{ pair[0].id }}(other : {{ from[0].id }}) : Bool
+          def {{ pair[0].id }}(other: {{ from[0].id }}) -> Bool
             other {{ pair[1].id }} self
           end
         {% end %}
 
         {% for op in %w(+ - *) %}
           @[::Primitive(:binary)]
-          def {{ op.id }}(other : {{ from[0].id }}) : self
+          def {{ op.id }}(other: {{ from[0].id }}) -> self
           end
         {% end %}
 
         @[::Primitive(:binary)]
-        def fdiv(other : {{ from[0].id }}) : self
+        def fdiv(other: {{ from[0].id }}) -> self
         end
       {% end %}
     {% end %}
@@ -364,7 +364,7 @@ pub struct RisBits
       {% end %}
 
       {% unless prelude_convs.includes?(conv[0]) %}
-        def {{ conv[0].id }} : {{ conv[1].id }}
+        def {{ conv[0].id }} -> {{ conv[1].id }}
           if self != self || {{ float_refuse_low[conv[1]].id }} || self >= {{ float_limits[conv[1]].id }}
             raise "arithmetic overflow"
           end
@@ -384,7 +384,7 @@ pub struct RisBits
       {% unless name == "Int32" || name == "Int64" || name == "UInt64" %}
         # The zero is checked here rather than left to the processor, which
         # reports an integer division by zero as a floating-point fault.
-        def //(other : {{ name.id }}) : {{ name.id }}
+        def //(other: {{ name.id }}) -> {{ name.id }}
           raise "division by zero" if other == 0
           {% if signed %}
             # The one division that overflows: the smallest value has no
@@ -394,7 +394,7 @@ pub struct RisBits
           unsafe_div(other)
         end
 
-        def %(other : {{ name.id }}) : {{ name.id }}
+        def %(other: {{ name.id }}) -> {{ name.id }}
           raise "modulo by zero" if other == 0
           {% if signed %}
             # Zero, and it fits: only the division underneath traps.
@@ -408,11 +408,11 @@ pub struct RisBits
         # A shift by the width or more answers zero (or the sign, shifting a
         # negative value right), which the processor does not promise, and a
         # negative count shifts the other way, as the prelude's `Int32` does.
-        def <<(count : Int32) : {{ name.id }}
+        def <<(count: Int32) -> {{ name.id }}
           count < 0 ? self >> (0 - count) : (count >= {{ bits }} ? 0_{{ suffix.id }} : unsafe_shl(count))
         end
 
-        def >>(count : Int32) : {{ name.id }}
+        def >>(count: Int32) -> {{ name.id }}
           {% if signed %}
             count < 0 ? self << (0 - count) : (count >= {{ bits }} ? (self < 0 ? -1_{{ suffix.id }} : 0_{{ suffix.id }}) : unsafe_shr(count))
           {% else %}
@@ -421,15 +421,15 @@ pub struct RisBits
         end
 
         {% if signed %}
-          def - : {{ name.id }}
+          def - -> {{ name.id }}
             0_{{ suffix.id }} - self
           end
 
-          def abs : {{ name.id }}
+          def abs -> {{ name.id }}
             self < 0 ? -self : self
           end
         {% else %}
-          def abs : {{ name.id }}
+          def abs -> {{ name.id }}
             self
           end
         {% end %}
@@ -438,28 +438,28 @@ pub struct RisBits
       {% unless prelude.includes?(name) %}
         {% if bits < 64 %}
           # Fits an `Int64`: the prelude's printer.
-          def to_s : String
+          def to_s -> String
             to_i64.to_s
           end
 
-          def to_s(base : Int32) : String
+          def to_s(base: Int32) -> String
             to_i64.to_s(base)
           end
 
-          def hash : Int32
+          def hash -> Int32
             {% if bits < 32 || signed %} to_i32 {% else %} unsafe_shr(1).to_i32 ^ (self & 1).to_i32 {% end %}
           end
         {% else %}
-          def to_s : String
+          def to_s -> String
             to_s(10)
           end
 
-          def to_s(base : Int32) : String
+          def to_s(base: Int32) -> String
             String.build(130) { |w| to_s(w, base) }
           end
 
           # Append directly; division uses an unsigned magnitude so MIN fits.
-          def to_s(writer : String::Builder, base : Int32 = 10) : Nil
+          def to_s(writer: String::Builder, base: Int32 = 10) -> Nil
             raise "base out of range (2..36)" if base < 2 || base > 36
             {% if signed %}
               negative = self < 0
@@ -483,7 +483,7 @@ pub struct RisBits
             end
           end
 
-          def hash : Int32
+          def hash -> Int32
             mix = (self ^ unsafe_shr(64)) & 18446744073709551615_u64
             mix = mix ^ mix.unsafe_shr(32)
             (mix & 2147483647).to_i32
@@ -494,21 +494,21 @@ pub struct RisBits
       # --- the bits, counted by the processor for every type -------------
       # A negative value has its sign bits counted: `(-1).popcount` is 32.
       {% raw = signed ? "self" : "unsafe_to_i#{bits}" %}
-      def popcount : Int32
+      def popcount -> Int32
         ::Std::Int::RisBits.popcount({{ raw.id }})
       end
 
-      def leading_zeros_count : Int32
+      def leading_zeros_count -> Int32
         ::Std::Int::RisBits.leading_zeros({{ raw.id }})
       end
 
-      def trailing_zeros_count : Int32
+      def trailing_zeros_count -> Int32
         ::Std::Int::RisBits.trailing_zeros({{ raw.id }})
       end
 
       # Bits needed to write the value, the sign excluded: `255.bit_length`
       # is 8, `(-1).bit_length` is 0 and `(-2).bit_length` is 1.
-      def bit_length : Int32
+      def bit_length -> Int32
         {% if signed %}
           x = self < 0 ? ~self : self
           {{ bits }} - x.leading_zeros_count
@@ -517,7 +517,7 @@ pub struct RisBits
         {% end %}
       end
 
-      def ~ : {{ name.id }}
+      def ~ -> {{ name.id }}
         {% if signed %}
           self ^ -1_{{ suffix.id }}
         {% else %}
@@ -535,16 +535,16 @@ struct ::Int
   # `Int64` beside an `Int32` did not type, and once `std/traits` added
   # `Int32#<=>(Int32)` the literal in `1 <=> 1_i64` cast to that and to
   # `Float64` both: "ambiguous call" where the other library answers 0.
-  def <=>(other : ::Int) : Int32
+  def <=>(other: ::Int) -> Int32
     self < other ? -1 : (self > other ? 1 : 0)
   end
 
   # Bit `n`, 0 or 1; a bit past the width is 0 (or the sign).
-  def bit(n : Int32) : Int32
+  def bit(n: Int32) -> Int32
     ((self >> n) & 1).to_i32
   end
 
-  def bits_set?(mask : self) : Bool
+  def bits_set?(mask: self) -> Bool
     (self & mask) == mask
   end
 
@@ -553,7 +553,7 @@ struct ::Int
   # Taking `abs` first refused the minimum, and `(-2147483648).gcd(6)`
   # panicked "arithmetic overflow" where `Math.gcd` answered 2. Only
   # gcd(minimum, 0), whose answer does not fit, overflows.
-  def gcd(other : self) : self
+  def gcd(other: self) -> self
     zero = self - self
     signed = zero &- 1 < zero
     a = signed && self > 0 ? zero - self : self
@@ -566,14 +566,14 @@ struct ::Int
     signed ? zero - a : a
   end
 
-  def lcm(other : self) : self
+  def lcm(other: self) -> self
     return self - self if self == 0 || other == 0
     (abs // gcd(other)) * other.abs
   end
 
   # The digits, least significant first: `1234.digits` is `[4, 3, 2, 1]`.
   # A negative number has no digits in this sense and is refused.
-  def digits(base : Int32 = 10) : Array(Int32)
+  def digits(base: Int32 = 10) -> Array(Int32)
     raise "base out of range: #{base}" if base < 2
     raise "digits of a negative number: #{self}" if self < 0
     return [0] if self == 0
@@ -590,7 +590,7 @@ struct ::Int
   # for every integer type, every code point but the surrogates. It stopped
   # at ASCII after the prelude's had moved on, so `233.chr` was 'é' and
   # `233_i64.chr` panicked "233 is out of char range".
-  def chr : Char
+  def chr -> Char
     raise "#{self} is out of char range" if self < 0 || self > 0x10FFFF || (self >= 0xD800 && self <= 0xDFFF)
     to_i32.unsafe_chr
   end
@@ -602,11 +602,11 @@ struct ::String
   {% for signed in [true, false] %}
     {% name = signed ? "to_i128" : "to_u128" %}
     {% type = signed ? "Int128" : "UInt128" %}
-    def {{ name.id }}(base : Int32 = 10) : {{ type.id }}
+    def {{ name.id }}(base: Int32 = 10) -> {{ type.id }}
       {{ name.id }}?(base) || raise "not a 128-bit number"
     end
 
-    def {{ name.id }}?(base : Int32 = 10) : {{ type.id }}?
+    def {{ name.id }}?(base: Int32 = 10) -> {{ type.id }}?
       raise "base out of range (2..36)" if base < 2 || base > 36
       text = strip
       return nil if text.empty?

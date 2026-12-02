@@ -41,7 +41,7 @@ def hover_alive(c, uri):
 def main():
     work = tempfile.mkdtemp(prefix="iyi-lsp-soak")
     path = os.path.join(work, "alive.ri")
-    text = ("module alive\n\npub def ping : String\n  \"pong\"\nend\n\n"
+    text = ("module alive\n\npub def ping -> String\n  \"pong\"\nend\n\n"
             "puts ping\n")
     with open(path, "w") as f:
         f.write(text)
@@ -92,7 +92,7 @@ def main():
     step("didChange for a document never opened", hover_alive(c, uri))
 
     big = "module big\n\n" + "".join(
-        f"pub def f{n} : Int32\n  {n}\nend\n\n" for n in range(1500))
+        f"pub def f{n} -> Int32\n  {n}\nend\n\n" for n in range(1500))
     big_uri = "file://" + os.path.join(work, "big.ri")
     with open(os.path.join(work, "big.ri"), "w") as f:
         f.write(big)
@@ -108,7 +108,7 @@ def main():
     # `.type` off both and the answer was -32603 "BUG: ... has no type";
     # 96,608 requests over the whole standard library found 18 of them.
     dead = ("module dead\n\n"
-            "def whole(s : String) : Int32\n"
+            "def whole(s: String) -> Int32\n"
             "  {% if flag?(:win32) %}\n    w = s.bytesize\n  {% else %}\n    w = 0\n  {% end %}\n"
             "  if s.empty? && !s.empty?\n    s_len = s.bytesize\n  end\n"
             "  w\nend\n\nputs whole(\"x\")\n")

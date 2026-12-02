@@ -13,6 +13,7 @@ module Iyi
     @str : IO
     @macro_expansion_pragmas : Hash(Int32, Array(Lexer::LocPragma))?
     @current_arg_type : DefArgType = :none
+    @ris_def_args = false
 
     # Represents the root level `Expressions` instance within a `MacroExpression`.
     @root_level_macro_expressions : Expressions? = nil
@@ -975,6 +976,8 @@ module Iyi
       @str << node.name
       if node.args.size > 0 || node.block_arity || node.double_splat
         @str << '('
+        # ris: a ris def's parameters print in SPEC 7.7's form, `x: T`.
+        @ris_def_args = node.ris_source?
         printed_arg = false
         node.args.each_with_index do |arg, i|
           @str << ", " if printed_arg
@@ -996,10 +999,11 @@ module Iyi
           @str << ", " if printed_arg
           @str << '&'
         end
+        @ris_def_args = false
         @str << ')'
       end
       if return_type = node.return_type
-        @str << " : "
+        @str << (node.ris_source? ? " -> " : " : ")
         return_type.accept self
       end
 
@@ -1230,7 +1234,7 @@ module Iyi
         @str << '?'
       end
       if restriction = node.restriction
-        @str << " : "
+        @str << (@ris_def_args && !node.name.empty? ? ": " : " : ")
         restriction.accept self
       end
       if default_value = node.default_value

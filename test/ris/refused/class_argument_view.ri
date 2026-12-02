@@ -2,24 +2,24 @@
 # the caller kept is live across the clear and is refused. (Reusing the
 # instance itself is not: test/ris/http_pool.ri reuses an exchange.)
 class Holder
-  getter bytes : String::Builder
+  getter bytes: String::Builder
 
   def initialize
     @bytes = String::Builder.new(16)
     @bytes << "abc"
   end
 
-  def head : String
+  def head -> String
     @bytes.finish
   end
 
-  def refill : Nil
+  def refill -> Nil
     @bytes.clear
     @bytes << "def"
   end
 end
 
-def refill(holder : Holder) : Int32
+def refill(holder: Holder) -> Int32
   holder.refill
   1
 end

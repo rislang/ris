@@ -94,19 +94,19 @@ import std/mime::{MIME}
 # `status` is the answer's. `message` says it is SSE's.
 @[OnTape]
 pub struct SSEError
-  getter reason : String
-  getter status : Int32
+  getter reason: String
+  getter status: Int32
 
-  def initialize(@reason : String, @status : Int32 = 200)
+  def initialize(@reason: String, @status: Int32 = 200)
   end
 
-  def to_s : String
+  def to_s -> String
     "SSE: " + @reason
   end
 end
 
 impl Error for SSEError
-  def message : String
+  def message -> String
     "SSE: " + @reason
   end
 end
@@ -116,11 +116,11 @@ end
 # dispatched, which an event without an `id:` field inherits.
 @[OnTape]
 pub struct Event
-  getter event : String
-  getter data : String
-  getter id : String
+  getter event: String
+  getter data: String
+  getter id: String
 
-  def initialize(@event : String, @data : String, @id : String)
+  def initialize(@event: String, @data: String, @id: String)
   end
 end
 
@@ -133,20 +133,20 @@ end
 # nil until it sets one; `dispatched` the events yielded so far.
 @[OnTape]
 pub class EventParser
-  getter retry : Int32?
-  getter dispatched : Int64
-  getter data : String::Builder
-  getter line : String::Builder
-  getter after_cr : Bool
-  getter first : Bool
+  getter retry: Int32?
+  getter dispatched: Int64
+  getter data: String::Builder
+  getter line: String::Builder
+  getter after_cr: Bool
+  getter first: Bool
 
   MAX_RETRY = 2147483647
 
   # Each text the parser keeps lives in a builder of its own, emptied
   # with `clear` and written again: nothing is made per line or event.
-  @last_id : String::Builder
-  @id : String::Builder
-  @kind : String::Builder
+  @last_id: String::Builder
+  @id: String::Builder
+  @kind: String::Builder
 
   # A stream resumed under a last event ID sets it with `resume`.
   def initialize
@@ -161,28 +161,28 @@ pub class EventParser
     @dispatched = 0_i64
   end
 
-  def last_event_id : String
+  def last_event_id -> String
     @last_id.finish
   end
 
-  def id_buffer : String
+  def id_buffer -> String
     @id.finish
   end
 
-  def type : String
+  def type -> String
     @kind.finish
   end
 
-  def data_buffer : String
+  def data_buffer -> String
     @data.finish
   end
 
-  def line_buffer : String
+  def line_buffer -> String
     @line.finish
   end
 
   # The last event ID a resumed stream starts from.
-  def resume(id : String) : Nil
+  def resume(id: String) -> Nil
     @last_id.clear
     @last_id << id
     @id.clear
@@ -192,7 +192,7 @@ pub class EventParser
   # A new connection to the same source: what the last one left unended
   # is dropped and `dispatched` counts from zero; the last event ID and
   # the reconnection time stay.
-  def reconnect : Nil
+  def reconnect -> Nil
     finish
     @id.clear
     @id << @last_id.finish
@@ -200,10 +200,10 @@ pub class EventParser
     @dispatched = 0_i64
   end
 
-  def restore(id : String, type : String,
-              data : String, line : String,
-              after_cr : Bool, first : Bool, retry : Int32?,
-              dispatched : Int64) : Nil
+  def restore(id: String, type: String,
+              data: String, line: String,
+              after_cr: Bool, first: Bool, retry: Int32?,
+              dispatched: Int64) -> Nil
     @id.clear
     @id << id
     @kind.clear
@@ -218,7 +218,7 @@ pub class EventParser
     @dispatched = dispatched
   end
 
-  def feed(text : String, & : Event -> Nil) : Nil
+  def feed(text: String, & : Event -> Nil) -> Nil
     p = text
     n = text.bytesize
     i = 0
@@ -263,7 +263,7 @@ pub class EventParser
 
   # The end of the stream: a line or an event not yet ended is discarded,
   # not dispatched. The last event ID and the reconnection time stay.
-  def finish : Nil
+  def finish -> Nil
     @line.clear
     @data.clear
     @kind.clear
@@ -271,7 +271,7 @@ pub class EventParser
   end
 
   # One line, its end taken off: the event it dispatches, if it does.
-  private def take(bytes : String) : Event?
+  private def take(bytes: String) -> Event?
     line = SSE.clean(bytes)
     if @first
       @first = false
@@ -313,7 +313,7 @@ pub class EventParser
 
   # A blank line: the last event ID is the buffer's whether or not an
   # event goes, and an event goes when it has data.
-  private def dispatch : Event?
+  private def dispatch -> Event?
     @last_id.clear
     @last_id << @id.finish
     if @data.length == 0
@@ -332,7 +332,7 @@ pub class EventParser
 
   # A `retry` value: ASCII digits and nothing else, base ten, saturating
   # at `MAX_RETRY`; nil for anything else, the empty value included.
-  def self.digits(text : String) : Int32?
+  def self.digits(text: String) -> Int32?
     return nil if text.bytesize == 0
     p = text
     value = 0_i64
@@ -355,13 +355,13 @@ end
 # writer: a copy handed on writes to the same body.
 @[OnTape]
 pub struct EventWriter
-  @writer : BodyWriter
+  @writer: BodyWriter
 
-  def initialize(@writer : BodyWriter)
+  def initialize(@writer: BodyWriter)
   end
 
   # Whether a write found the client gone.
-  def gone? : Bool
+  def gone? -> Bool
     @writer.failed?
   end
 
@@ -369,25 +369,25 @@ pub struct EventWriter
   # line per line (CRLF, CR and LF each end one, and each arrives as LF),
   # then the blank line that dispatches it. An empty *data* is an event
   # whose data is empty; an empty *id* resets the client's last event ID.
-  def send(data : String, event : String? = nil, id : String? = nil, retry : Int32? = nil) : Nil | Cancelled | SocketError
+  def send(data: String, event: String? = nil, id: String? = nil, retry: Int32? = nil) -> Nil | Cancelled | SocketError
     @writer.write(SSE.encode(data, event, id, retry))
   end
 
-  def comment(text : String = "") : Nil | Cancelled | SocketError
+  def comment(text: String = "") -> Nil | Cancelled | SocketError
     @writer.write(SSE.comment(text))
   end
 end
 
 pub struct SSE
-  def self.encode(data : String, event : String? = nil,
-                  id : String? = nil,
-                  retry : Int32? = nil) : String
+  def self.encode(data: String, event: String? = nil,
+                  id: String? = nil,
+                  retry: Int32? = nil) -> String
     String.build { |w| encode(data, w, event, id, retry) }
   end
 
-  def self.encode(data : String, writer : String::Builder,
-                  event : String? = nil, id : String? = nil,
-                  retry : Int32? = nil) : Nil
+  def self.encode(data: String, writer: String::Builder,
+                  event: String? = nil, id: String? = nil,
+                  retry: Int32? = nil) -> Nil
     # Validate every field before changing the caller's writer.
     if kind = event
       utf8(kind, "an event type")
@@ -418,12 +418,12 @@ pub struct SSE
     writer << '\n'
   end
 
-  def self.comment(text : String) : String
+  def self.comment(text: String) -> String
     String.build { |w| comment(text, w) }
   end
 
-  def self.comment(text : String,
-                   writer : String::Builder) : Nil
+  def self.comment(text: String,
+                   writer: String::Builder) -> Nil
     utf8(text, "a comment")
     lines(text) do |line|
       writer << ':'
@@ -432,11 +432,11 @@ pub struct SSE
     end
   end
 
-  private def self.breaks?(text : String) : Bool
+  private def self.breaks?(text: String) -> Bool
     text.includes?('\n') || text.includes?('\r')
   end
 
-  private def self.utf8(text : String, what : String) : Nil
+  private def self.utf8(text: String, what: String) -> Nil
     at = 0
     while at < text.bytesize
       width = sequence_at(text, text.bytesize, at)
@@ -447,8 +447,8 @@ pub struct SSE
     end
   end
 
-  private def self.lines(text : String,
-                         & : String -> Nil) : Nil
+  private def self.lines(text: String,
+                         & : String -> Nil) -> Nil
     start = 0
     at = 0
     while at < text.bytesize
@@ -468,7 +468,7 @@ pub struct SSE
   end
 
   # UTF-8 replacement uses the Encoding Standard's maximal subpart.
-  def self.clean(bytes : String) : String
+  def self.clean(bytes: String) -> String
     at = 0
     while at < bytes.bytesize
       length = sequence_at(bytes, bytes.bytesize, at)
@@ -491,8 +491,8 @@ pub struct SSE
     writer
   end
 
-  private def self.sequence_at(bytes : String,
-                               size : Int32, at : Int32) : Int32
+  private def self.sequence_at(bytes: String,
+                               size: Int32, at: Int32) -> Int32
     lead = bytes[at]
     return 1 if lead < 0x80_u8
     need = 0
@@ -542,7 +542,7 @@ pub struct SSE
   # wrote its own first, whose body *block* writes through an
   # `EventWriter` as it goes (`Outgoing#stream`). The stream ends when the
   # block returns. A `Content-Type` the handler wrote is refused.
-  def self.stream(res : Outgoing, & : EventWriter -> Nil) : Nil
+  def self.stream(res: Outgoing, & : EventWriter -> Nil) -> Nil
     if res.header("Content-Type")
       raise "SSE: Content-Type is the stream's own, text/event-stream"
     end
@@ -562,7 +562,7 @@ pub struct SSE
   # that is not a 200 `text/event-stream` is an `SSEError` at once.
   # *headers* go with every request; `Accept` and `Last-Event-ID` are the
   # stream's own and are refused there.
-  def self.open(url : String, headers : Hash(String, String) = {} of String => String, last_event_id : String? = nil, reconnects : Int32 = RECONNECTS, retry : Int32 = RETRY, &block : Event -> Bool) : Nil | Cancelled | SocketError | HTTPError | SSEError
+  def self.open(url: String, headers: Hash(String, String) = {} of String => String, last_event_id: String? = nil, reconnects: Int32 = RECONNECTS, retry: Int32 = RETRY, &block: Event -> Bool) -> Nil | Cancelled | SocketError | HTTPError | SSEError
     raise "SSE: reconnects is 0 or more, not #{reconnects}" if reconnects < 0
     raise "SSE: a retry is 0 or more milliseconds, not #{retry}" if retry < 0
     cached = false
@@ -619,7 +619,7 @@ pub struct SSE
 
   # One connection's answer read: true when the block stopped, false when
   # the stream ended, or why it could not be read.
-  protected def self.follow(response : Response, parser : EventParser, & : Event -> Bool) : Bool | SSEError | Cancelled | SocketError | HTTPError
+  protected def self.follow(response: Response, parser: EventParser, & : Event -> Bool) -> Bool | SSEError | Cancelled | SocketError | HTTPError
     status = response.status
     return SSEError.new("the server answered #{status}, not 200", status) unless status == 200
     type = response.header("Content-Type")
@@ -642,7 +642,7 @@ pub struct SSE
 
   # Whether a `Content-Type` is `text/event-stream`, in any case, with any
   # parameters.
-  def self.event_stream?(type : String) : Bool
+  def self.event_stream?(type: String) -> Bool
     parsed = MIME.parse?(type)
     return false unless parsed
     parsed.essence == "text/event-stream"

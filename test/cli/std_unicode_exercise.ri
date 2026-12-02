@@ -6,11 +6,11 @@
 
 module bench/std_unicode_exercise
 
-def assert_true(cond : Bool, msg : String) : Nil
+def assert_true(cond: Bool, msg: String) -> Nil
   raise "ASSERTION FAILED: #{msg}" unless cond
 end
 
-def assert_str(expected : String, actual : String, msg : String) : Nil
+def assert_str(expected: String, actual: String, msg: String) -> Nil
   raise "ASSERTION FAILED: #{msg}\n  expected #{expected.inspect}\n  got      #{actual.inspect}" unless expected == actual
 end
 
@@ -37,7 +37,7 @@ if Program.args.size > 0 && Program.args[0] == "graphemes"
 end
 
 # The byte sizes of *text*'s clusters, joined by commas.
-def clusters_of(text : String) : String
+def clusters_of(text: String) -> String
   text.graphemes.map { |cluster| cluster.bytesize.to_s }.join(",")
 end
 

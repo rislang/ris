@@ -5,27 +5,27 @@ import std/int
 
 @[OnTape]
 struct Keep
-  @texts : Array(String)
+  @texts: Array(String)
 
   def initialize
     @texts = Array(String).new(1) { "".as_tape }
   end
 
-  def put(value : String) : Nil
+  def put(value: String) -> Nil
     @texts[0] = value.as_tape
   end
 
-  def first : String
+  def first -> String
     @texts[0]
   end
 end
 
-def fill(k : Keep, n : Int32) : Nil
+def fill(k: Keep, n: Int32) -> Nil
   k.put("<" + n.to_s + ">")
 end
 
 # Scratch text written after fill returns lands where its value was.
-def scribble(n : Int32) : Int32
+def scribble(n: Int32) -> Int32
   total = 0
   i = 0
   while i < 4
@@ -37,7 +37,7 @@ def scribble(n : Int32) : Int32
   total
 end
 
-def call(k : Keep) : Nil
+def call(k: Keep) -> Nil
   fill(k, 12345)
   scribble(7)
 end

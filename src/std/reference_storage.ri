@@ -12,11 +12,11 @@ module std/reference_storage
 
 class ::Reference
   @[Primitive(:pre_initialize)]
-  def self.pre_initialize(address : Pointer)
+  def self.pre_initialize(address: Pointer)
     {% @type %}
   end
 
-  def self.unsafe_construct(address : Pointer, *args, **opts) : self
+  def self.unsafe_construct(address: Pointer, *args, **opts) -> self
     obj = pre_initialize(address)
     obj.initialize(*args, **opts)
     obj
@@ -25,7 +25,7 @@ end
 
 @[Primitive(:ReferenceStorageType)]
 pub struct ReferenceStorage(T) < Value
-  def to_reference : T
+  def to_reference -> T
     pointerof(@type_id).as(T)
   end
 
@@ -35,7 +35,7 @@ pub struct ReferenceStorage(T) < Value
   # addresses compared equal while `hash` mixed the pointer bytes. Whole-
   # blob compare is also wrong: `other` is passed by value and padding
   # bytes are not copied, so two constructed `Node`s compared unequal.
-  def ==(other : ReferenceStorage(T)) : Bool
+  def ==(other: ReferenceStorage(T)) -> Bool
     {% for ivar in T.instance_vars %}
       {% if ivar.type.class? %}
         return false unless to_reference.@{{ivar.id}}.object_id == other.to_reference.@{{ivar.id}}.object_id
@@ -46,7 +46,7 @@ pub struct ReferenceStorage(T) < Value
     true
   end
 
-  def ==(other : Object) : Bool
+  def ==(other: Object) -> Bool
     false
   end
 
@@ -57,7 +57,7 @@ pub struct ReferenceStorage(T) < Value
   # holding `0.0` and one holding `-0.0` compare equal and differ in their
   # sign bit, and a `String?` field compares by content while its bytes
   # are the pointer, so equal storages hashed apart.
-  def hash : Int32
+  def hash -> Int32
     h = 0
     {% for ivar in T.instance_vars %}
       {% if ivar.type.class? %}
@@ -69,11 +69,11 @@ pub struct ReferenceStorage(T) < Value
     h
   end
 
-  def to_s : String
+  def to_s -> String
     "ReferenceStorage(#<" + {{ T.name.stringify }} + ">)"
   end
 
-  def inspect : String
+  def inspect -> String
     to_s
   end
 end

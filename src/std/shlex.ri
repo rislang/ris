@@ -58,19 +58,19 @@ module std/shlex
 # `offset` is the byte where the quote or the backslash stands.
 @[OnTape]
 pub struct ShlexError
-  getter message : String
-  getter offset : Int32
+  getter message: String
+  getter offset: Int32
 
-  def initialize(@message : String, @offset : Int32)
+  def initialize(@message: String, @offset: Int32)
   end
 
-  def to_s : String
+  def to_s -> String
     @message
   end
 end
 
 impl Error for ShlexError
-  def message : String
+  def message -> String
     @message
   end
 end
@@ -79,17 +79,17 @@ end
 pub struct Shlex
   # The words of *text*, quotes and backslashes taken off as `sh` takes
   # them; with *comments*, `#` to the end of the line is skipped.
-  def self.split(text : String,
-                 comments : ::Bool = false) : Array(String) | ShlexError
+  def self.split(text: String,
+                 comments: ::Bool = false) -> Array(String) | ShlexError
     answer(tagged(text, comments))
   end
 
   # What `tagged` read, as the answer: the words view it.
-  def self.answer(tagged : String) : Array(String) | ShlexError
+  def self.answer(tagged: String) -> Array(String) | ShlexError
     tagged.byte_at(0) == 1_u8 ? refused(tagged) : words(tagged)
   end
 
-  private def self.refused(tagged : String) : ShlexError
+  private def self.refused(tagged: String) -> ShlexError
     at = tagged.byte_at(1).to_i32 | (tagged.byte_at(2).to_i32 << 8) |
          (tagged.byte_at(3).to_i32 << 16) | (tagged.byte_at(4).to_i32 << 24)
     ShlexError.new(tagged[5, tagged.bytesize - 5], at)
@@ -97,13 +97,13 @@ pub struct Shlex
 
   # The words `tagged` wrote, each a view of *tagged*. Each is followed
   # by its length, so they are read from the end, then put in order.
-  private def self.words(tagged : String) : Array(String)
+  private def self.words(tagged: String) -> Array(String)
     words = Array(String).new
     fill(words, tagged)
     words
   end
 
-  private def self.fill(words : Array(String), tagged : String) : Nil
+  private def self.fill(words: Array(String), tagged: String) -> Nil
     i = tagged.bytesize
     while i > 1
       i -= 4
@@ -119,7 +119,7 @@ pub struct Shlex
   # little end first), or after a 1 the error's byte offset (4 bytes)
   # and its sentence: one flat String, which moves down to the caller
   # (SPEC 1.5).
-  def self.tagged(text : String, comments : ::Bool) : String
+  def self.tagged(text: String, comments: ::Bool) -> String
     raw = text
     n = text.bytesize
     words = String::Builder.new(n + 8)
@@ -199,18 +199,18 @@ pub struct Shlex
     words.finish
   end
 
-  private def self.put(words : String::Builder, byte : UInt8) : Nil
+  private def self.put(words: String::Builder, byte: UInt8) -> Nil
     words.push(byte)
   end
 
   # *arg* as one shell word: as it is when every byte is a letter, a
   # digit or one of `%+,-./:=@_`, `''` when empty, else single-quoted.
-  def self.quote(arg : String) : String
+  def self.quote(arg: String) -> String
     String.build(arg.bytesize + 8) { |w| quote(arg, w) }
   end
 
-  def self.quote(arg : String,
-                 writer : String::Builder) : Nil
+  def self.quote(arg: String,
+                 writer: String::Builder) -> Nil
     if arg.empty?
       writer << "''"
       return
@@ -238,23 +238,23 @@ pub struct Shlex
   end
 
   # Quoted arguments separated by one space.
-  def self.join(args : Array(String)) : String
+  def self.join(args: Array(String)) -> String
     String.build { |w| join(args, w) }
   end
 
-  def self.join(args : Array(String),
-                writer : String::Builder) : Nil
+  def self.join(args: Array(String),
+                writer: String::Builder) -> Nil
     args.each_with_index do |arg, i|
       writer << " " if i > 0
       quote(arg, writer)
     end
   end
 
-  private def self.blank?(c : UInt8) : ::Bool
+  private def self.blank?(c: UInt8) -> ::Bool
     c == 32_u8 || c == 9_u8 || c == 10_u8 || c == 13_u8
   end
 
-  private def self.safe?(c : UInt8) : ::Bool
+  private def self.safe?(c: UInt8) -> ::Bool
     (c >= 97_u8 && c <= 122_u8) ||
       (c >= 65_u8 && c <= 90_u8) ||
       (c >= 48_u8 && c <= 58_u8) ||
@@ -264,8 +264,8 @@ pub struct Shlex
   end
 
   # The index after the line feed that ends the line holding *i*, or *n*.
-  private def self.past_line(raw : String, n : Int32,
-                             i : Int32) : Int32
+  private def self.past_line(raw: String, n: Int32,
+                             i: Int32) -> Int32
     while i < n && raw[i] != 10_u8
       i += 1
     end
@@ -273,7 +273,7 @@ pub struct Shlex
   end
 
   # An error in `tagged`'s form.
-  private def self.refusal(at : Int32, sentence : String) : String
+  private def self.refusal(at: Int32, sentence: String) -> String
     String.build(sentence.bytesize + 5) do |w|
       w.push(1_u8)
       4.times { |k| w.push(((at >> (8 * k)) & 255).to_u8) }
@@ -281,14 +281,14 @@ pub struct Shlex
     end
   end
 
-  private def self.unclosed(text : String, at : Int32) : String
+  private def self.unclosed(text: String, at: Int32) -> String
     quote = text[at] == 39_u8 ? "'" : "\""
     refusal(at,
       "shlex: no closing quotation: the #{quote} at byte #{at} is never " \
       "closed")
   end
 
-  private def self.dangling(text : String, at : Int32) : String
+  private def self.dangling(text: String, at: Int32) -> String
     refusal(at,
       "shlex: no escaped character: the backslash at byte #{at} ends " \
       "the text")

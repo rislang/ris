@@ -1,15 +1,15 @@
 class State
-  @@held : Holder? = nil
+  @@held: Holder? = nil
 
-  def self.keep(value : Holder)
+  def self.keep(value: Holder)
     @@held = value
   end
 end
 
 class Holder
-  getter text : String
+  getter text: String
 
-  def initialize(@text : String)
+  def initialize(@text: String)
   end
 
   def keep
@@ -17,7 +17,7 @@ class Holder
   end
 end
 
-def helper(value : Holder)
+def helper(value: Holder)
   State.keep(value)
 end
 

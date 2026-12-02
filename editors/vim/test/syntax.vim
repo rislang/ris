@@ -18,7 +18,12 @@ function! s:Check(text, needle, expected) abort
   endfor
 endfunction
 
-call s:Check('pub def self.read(path : String)', 'read', 'iyiFunction')
+call s:Check('pub def self.read(path: String) -> Bytes', 'read', 'iyiFunction')
+call s:Check('pub def self.read(path: String) -> Bytes', 'Bytes', 'iyiType')
+call s:Check('pub def self.read(path: String) -> Bytes', 'String', 'iyiType')
+call s:Check('pub def self.read(path: String) -> Bytes', 'path:', 'iyiNamedArgument')
+call s:Check('  getter name: String', 'String', 'iyiType')
+call s:Check('  @name: String', '@name', 'iyiInstanceVariable')
 call s:Check('def HTTP::Client.get', 'get', 'iyiFunction')
 call s:Check('def []=(index, value)', '[]=', 'iyiFunction')
 call s:Check('def value=(value)', 'value=', 'iyiFunction')

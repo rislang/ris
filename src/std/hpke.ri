@@ -143,18 +143,18 @@ import std/ecdsa::{EcdsaPublicKey, EcdsaCurve, EcdsaError}
 # outside, or a context out of nonces: `message` is the sentence.
 @[OnTape]
 pub struct HpkeError
-  getter message : String
+  getter message: String
 
-  def initialize(@message : String)
+  def initialize(@message: String)
   end
 
-  def to_s : String
+  def to_s -> String
     @message
   end
 end
 
 impl Error for HpkeError
-  def message : String
+  def message -> String
     @message
   end
 end
@@ -174,12 +174,12 @@ pub enum HpkeKem
   X25519Sha256 = 0x0020
 
   # Nsecret: the bytes of a shared secret, the KEM's hash's.
-  def secret_size : Int32
+  def secret_size -> Int32
     self == HpkeKem::P384Sha384 ? 48 : 32
   end
 
   # Nenc and Npk, which are the same: a serialised public key.
-  def public_key_size : Int32
+  def public_key_size -> Int32
     case self
     when HpkeKem::P256Sha256 then 65
     when HpkeKem::P384Sha384 then 97
@@ -188,17 +188,17 @@ pub enum HpkeKem
   end
 
   # Nsk: the bytes of a serialised private key.
-  def private_key_size : Int32
+  def private_key_size -> Int32
     self == HpkeKem::P384Sha384 ? 48 : 32
   end
 
   # The KDF the KEM's own steps use (section 4.1), whatever the suite's.
-  def kdf : HpkeKdf
+  def kdf -> HpkeKdf
     self == HpkeKem::P384Sha384 ? HpkeKdf::HkdfSha384 : HpkeKdf::HkdfSha256
   end
 
   # RFC 9180's name for it.
-  def name : String
+  def name -> String
     case self
     when HpkeKem::P256Sha256 then "DHKEM(P-256, HKDF-SHA256)"
     when HpkeKem::P384Sha384 then "DHKEM(P-384, HKDF-SHA384)"
@@ -211,7 +211,7 @@ pub enum HpkeKem
   # DeriveKeyPair makes of *randomness* (at least Nsk bytes). An
   # `HpkeError` when a Diffie-Hellman step is refused: *recipient* is an
   # X25519 key of small order.
-  def encapsulate(recipient : HpkePublicKey, randomness : String | Array::View(UInt8), sender_key : HpkePrivateKey | Nil = nil) : {Array(UInt8), Array(UInt8)} | HpkeError
+  def encapsulate(recipient: HpkePublicKey, randomness: String | Array::View(UInt8), sender_key: HpkePrivateKey | Nil = nil) -> {Array(UInt8), Array(UInt8)} | HpkeError
     RisHpkeEncapsulation.result(
       RisHpkeEncapsulation.new(self, recipient, randomness, sender_key))
   end
@@ -219,7 +219,7 @@ pub enum HpkeKem
   # Decap, or AuthDecap when *sender_public* is given (section 4.1): the
   # shared secret *enc* carries to *key*, or an `HpkeError` for an *enc*
   # of the wrong length, not a point of the curve, or of small order.
-  def decapsulate(key : HpkePrivateKey, enc : String | Array::View(UInt8), sender_public : HpkePublicKey | Nil = nil) : Array(UInt8) | HpkeError
+  def decapsulate(key: HpkePrivateKey, enc: String | Array::View(UInt8), sender_public: HpkePublicKey | Nil = nil) -> Array(UInt8) | HpkeError
     HpkeKeys.same_kem(self, key.kem, "the recipient's key")
     sent = HpkeBytes.array(enc)
     unless sent.size == public_key_size
@@ -239,7 +239,7 @@ pub enum HpkeKem
   end
 
   # ExtractAndExpand (section 4.1), under the KEM's suite_id.
-  def extract_and_expand(dh : Array(UInt8), kem_context : Array(UInt8)) : Array(UInt8)
+  def extract_and_expand(dh: Array(UInt8), kem_context: Array(UInt8)) -> Array(UInt8)
     labels = HpkeLabels.kem(self)
     eae_prk = labels.extract(Array(UInt8).new, "eae_prk", dh)
     labels.expand(eae_prk, "shared_secret", kem_context, secret_size)
@@ -248,13 +248,13 @@ end
 
 @[OnTape]
 struct RisHpkeEncapsulation
-  getter enc : Array(UInt8)
-  getter secret : Array(UInt8)
-  getter error : HpkeError?
+  getter enc: Array(UInt8)
+  getter secret: Array(UInt8)
+  getter error: HpkeError?
 
-  def initialize(kem : HpkeKem, recipient : HpkePublicKey,
-                 randomness : String | Array::View(UInt8),
-                 sender_key : HpkePrivateKey?)
+  def initialize(kem: HpkeKem, recipient: HpkePublicKey,
+                 randomness: String | Array::View(UInt8),
+                 sender_key: HpkePrivateKey?)
     enc = Array(UInt8).new
     secret = Array(UInt8).new
     @error = nil
@@ -286,7 +286,7 @@ struct RisHpkeEncapsulation
     @secret = secret
   end
 
-  def self.result(value : RisHpkeEncapsulation) : {Array(UInt8), Array(UInt8)} | HpkeError
+  def self.result(value: RisHpkeEncapsulation) -> {Array(UInt8), Array(UInt8)} | HpkeError
     if error = value.error
       error
     else
@@ -302,7 +302,7 @@ pub enum HpkeKdf
   HkdfSha512 = 0x0003
 
   # Nh: the bytes of the hash's output.
-  def hash_size : Int32
+  def hash_size -> Int32
     case self
     when HpkeKdf::HkdfSha256 then 32
     when HpkeKdf::HkdfSha384 then 48
@@ -310,7 +310,7 @@ pub enum HpkeKdf
     end
   end
 
-  def name : String
+  def name -> String
     case self
     when HpkeKdf::HkdfSha256 then "HKDF-SHA256"
     when HpkeKdf::HkdfSha384 then "HKDF-SHA384"
@@ -319,7 +319,7 @@ pub enum HpkeKdf
   end
 
   # HMAC under the hash, keyed with *key*.
-  def mac(key : String | Array::View(UInt8)) : HMAC
+  def mac(key: String | Array::View(UInt8)) -> HMAC
     if self == HpkeKdf::HkdfSha256
       HMAC.new(SHA256, key)
     elsif self == HpkeKdf::HkdfSha384
@@ -330,7 +330,7 @@ pub enum HpkeKdf
   end
 
   # HKDF-Expand (RFC 5869 section 2.3) of *prk* to *length* bytes.
-  def expand(prk : Array(UInt8), info : Array(UInt8), length : Int32) : Array(UInt8)
+  def expand(prk: Array(UInt8), info: Array(UInt8), length: Int32) -> Array(UInt8)
     case self
     when HpkeKdf::HkdfSha256 then HKDF.expand(SHA256, prk, info, length)
     when HpkeKdf::HkdfSha384 then HKDF.expand(SHA384, prk, info, length)
@@ -347,7 +347,7 @@ pub enum HpkeAead
   ExportOnly       = 0xffff
 
   # Nk: the bytes of a key; none for export-only.
-  def key_size : Int32
+  def key_size -> Int32
     case self
     when HpkeAead::Aes128Gcm  then 16
     when HpkeAead::ExportOnly then 0
@@ -356,16 +356,16 @@ pub enum HpkeAead
   end
 
   # Nn: the bytes of a nonce; none for export-only.
-  def nonce_size : Int32
+  def nonce_size -> Int32
     self == HpkeAead::ExportOnly ? 0 : 12
   end
 
   # Nt: the bytes of a tag; none for export-only.
-  def tag_size : Int32
+  def tag_size -> Int32
     self == HpkeAead::ExportOnly ? 0 : 16
   end
 
-  def name : String
+  def name -> String
     case self
     when HpkeAead::Aes128Gcm        then "AES-128-GCM"
     when HpkeAead::Aes256Gcm        then "AES-256-GCM"
@@ -378,16 +378,16 @@ end
 # A KEM, a KDF and an AEAD: what the two ends agree on before anything is
 # sealed, and what every function of sections 5 and 6 runs under.
 pub struct HpkeSuite
-  getter kem : HpkeKem
-  getter kdf : HpkeKdf
-  getter aead : HpkeAead
+  getter kem: HpkeKem
+  getter kdf: HpkeKdf
+  getter aead: HpkeAead
 
-  def initialize(@kem : HpkeKem, @kdf : HpkeKdf, @aead : HpkeAead)
+  def initialize(@kem: HpkeKem, @kdf: HpkeKdf, @aead: HpkeAead)
   end
 
   # The suite named by its three code points, or an `HpkeError` naming the
   # one this module does not have.
-  def self.from_ids(kem_id : Int32, kdf_id : Int32, aead_id : Int32) : HpkeSuite | HpkeError
+  def self.from_ids(kem_id: Int32, kdf_id: Int32, aead_id: Int32) -> HpkeSuite | HpkeError
     kem = HpkeKem.from_value?(kem_id)
     return HpkeError.new("HPKE: no KEM 0x#{kem_id.to_s(16).rjust(4, '0')} here") if kem.nil?
     kdf = HpkeKdf.from_value?(kdf_id)
@@ -397,7 +397,7 @@ pub struct HpkeSuite
     HpkeSuite.new(kem, kdf, aead)
   end
 
-  def to_s : String
+  def to_s -> String
     "#{@kem.name}, #{@kdf.name}, #{@aead.name}"
   end
 
@@ -405,7 +405,7 @@ pub struct HpkeSuite
   # which of *psk* and *psk_id*, and *sender_key*, are given: the sender's
   # context, whose `enc` goes to the recipient. An `HpkeError` when the
   # encapsulation is refused (*recipient* is an X25519 key of small order).
-  def sender(*args : *T, **options : **U) : NoReturn forall T, U
+  def sender(*args: *T, **options: **U) -> NoReturn forall T, U
     {% raise "HpkeSuite#sender returns no owner: declare context = HpkeSender.new,
 " +
              "then context.setup(suite, recipient, info, randomness, ...)." %}
@@ -415,7 +415,7 @@ pub struct HpkeSuite
   # recipient's context for *enc*, or an `HpkeError` when *enc* is refused.
   # The mode is chosen as `sender`'s is, by *sender_public* in place of
   # the sender's key.
-  def recipient(*args : *T, **options : **U) : NoReturn forall T, U
+  def recipient(*args: *T, **options: **U) -> NoReturn forall T, U
     {% raise "HpkeSuite#recipient returns no owner: declare context = HpkeRecipient.new,
 " +
              "then context.setup(suite, key, enc, info, ...)." %}
@@ -423,9 +423,9 @@ pub struct HpkeSuite
 
   # Single-shot Seal<MODE> (section 6.1): enc and *plaintext* sealed, the
   # context's first message.
-  def seal(recipient : HpkePublicKey, info : String | Array::View(UInt8), aad : String | Array::View(UInt8), plaintext : String | Array::View(UInt8),
-           randomness : String | Array::View(UInt8), psk : String | Array::View(UInt8) | Nil = nil, psk_id : String | Array::View(UInt8) | Nil = nil,
-           sender_key : HpkePrivateKey | Nil = nil) : {Array(UInt8), String} | HpkeError
+  def seal(recipient: HpkePublicKey, info: String | Array::View(UInt8), aad: String | Array::View(UInt8), plaintext: String | Array::View(UInt8),
+           randomness: String | Array::View(UInt8), psk: String | Array::View(UInt8) | Nil = nil, psk_id: String | Array::View(UInt8) | Nil = nil,
+           sender_key: HpkePrivateKey | Nil = nil) -> {Array(UInt8), String} | HpkeError
     context = HpkeSender.new
     problem = context.setup(self, recipient, info, randomness, psk, psk_id, sender_key)
     # One answer, copied out of the context this def owns.
@@ -439,9 +439,9 @@ pub struct HpkeSuite
   end
 
   # Single-shot Open<MODE> (section 6.1): the plaintext, or an `HpkeError`.
-  def open(key : HpkePrivateKey, enc : String | Array::View(UInt8), info : String | Array::View(UInt8), aad : String | Array::View(UInt8),
-           ciphertext : String | Array::View(UInt8), psk : String | Array::View(UInt8) | Nil = nil, psk_id : String | Array::View(UInt8) | Nil = nil,
-           sender_public : HpkePublicKey | Nil = nil) : String | HpkeError
+  def open(key: HpkePrivateKey, enc: String | Array::View(UInt8), info: String | Array::View(UInt8), aad: String | Array::View(UInt8),
+           ciphertext: String | Array::View(UInt8), psk: String | Array::View(UInt8) | Nil = nil, psk_id: String | Array::View(UInt8) | Nil = nil,
+           sender_public: HpkePublicKey | Nil = nil) -> String | HpkeError
     context = HpkeRecipient.new
     problem = context.setup(self, key, enc, info, psk, psk_id, sender_public)
     return problem if problem
@@ -450,9 +450,9 @@ pub struct HpkeSuite
 
   # Single-shot SendExport<MODE> (section 6.2): enc and *length* bytes
   # exported under *exporter_context*.
-  def send_export(recipient : HpkePublicKey, info : String | Array::View(UInt8), exporter_context : String | Array::View(UInt8), length : Int32,
-                  randomness : String | Array::View(UInt8), psk : String | Array::View(UInt8) | Nil = nil, psk_id : String | Array::View(UInt8) | Nil = nil,
-                  sender_key : HpkePrivateKey | Nil = nil) : {Array(UInt8), Array(UInt8)} | HpkeError
+  def send_export(recipient: HpkePublicKey, info: String | Array::View(UInt8), exporter_context: String | Array::View(UInt8), length: Int32,
+                  randomness: String | Array::View(UInt8), psk: String | Array::View(UInt8) | Nil = nil, psk_id: String | Array::View(UInt8) | Nil = nil,
+                  sender_key: HpkePrivateKey | Nil = nil) -> {Array(UInt8), Array(UInt8)} | HpkeError
     context = HpkeSender.new
     problem = context.setup(self, recipient, info, randomness, psk, psk_id, sender_key)
     result = problem ? problem : {context.enc, context.export(exporter_context, length)}
@@ -461,9 +461,9 @@ pub struct HpkeSuite
 
   # Single-shot ReceiveExport<MODE> (section 6.2): what `send_export`
   # exported, or an `HpkeError` when *enc* is refused.
-  def receive_export(key : HpkePrivateKey, enc : String | Array::View(UInt8), info : String | Array::View(UInt8), exporter_context : String | Array::View(UInt8),
-                     length : Int32, psk : String | Array::View(UInt8) | Nil = nil, psk_id : String | Array::View(UInt8) | Nil = nil,
-                     sender_public : HpkePublicKey | Nil = nil) : Array(UInt8) | HpkeError
+  def receive_export(key: HpkePrivateKey, enc: String | Array::View(UInt8), info: String | Array::View(UInt8), exporter_context: String | Array::View(UInt8),
+                     length: Int32, psk: String | Array::View(UInt8) | Nil = nil, psk_id: String | Array::View(UInt8) | Nil = nil,
+                     sender_public: HpkePublicKey | Nil = nil) -> Array(UInt8) | HpkeError
     context = HpkeRecipient.new
     problem = context.setup(self, key, enc, info, psk, psk_id, sender_public)
     return problem if problem
@@ -474,17 +474,17 @@ end
 # A KEM's public key, serialised as section 7.1.1 has it.
 @[OnTape]
 pub struct HpkePublicKey
-  getter kem : HpkeKem
+  getter kem: HpkeKem
   # SerializePublicKey: 32 bytes for X25519, the uncompressed point for
   # P-256 (65) and P-384 (97).
-  getter bytes : Array(UInt8)
+  getter bytes: Array(UInt8)
 
-  def initialize(@kem : HpkeKem, @bytes : Array(UInt8))
+  def initialize(@kem: HpkeKem, @bytes: Array(UInt8))
   end
 
   # DeserializePublicKey, validated: the key *bytes* are, or an
   # `HpkeError` for the wrong length or a point not on the curve.
-  def self.from_bytes(kem : HpkeKem, bytes : String | Array::View(UInt8)) : HpkePublicKey | HpkeError
+  def self.from_bytes(kem: HpkeKem, bytes: String | Array::View(UInt8)) -> HpkePublicKey | HpkeError
     if why = check_bytes(kem, bytes)
       HpkeError.new(why)
     else
@@ -492,7 +492,7 @@ pub struct HpkePublicKey
     end
   end
 
-  private def self.check_bytes(kem : HpkeKem, bytes : String | Array::View(UInt8)) : String?
+  private def self.check_bytes(kem: HpkeKem, bytes: String | Array::View(UInt8)) -> String?
     raw = HpkeBytes.copy(bytes)
     unless raw.size == kem.public_key_size
       return ("HPKE: a #{kem.name} public key is #{kem.public_key_size} bytes, not #{raw.size}")
@@ -509,22 +509,22 @@ end
 # A KEM's private key and the public key that goes with it.
 @[OnTape]
 pub struct HpkePrivateKey
-  getter kem : HpkeKem
-  getter public_key : HpkePublicKey
-  @secret : Array(UInt8)
-  @curve : P256PrivateKey | P384PrivateKey | Nil
+  getter kem: HpkeKem
+  getter public_key: HpkePublicKey
+  @secret: Array(UInt8)
+  @curve: P256PrivateKey | P384PrivateKey | Nil
 
-  def initialize(@kem : HpkeKem, @public_key : HpkePublicKey, @secret : Array(UInt8), @curve : P256PrivateKey | P384PrivateKey | Nil)
+  def initialize(@kem: HpkeKem, @public_key: HpkePublicKey, @secret: Array(UInt8), @curve: P256PrivateKey | P384PrivateKey | Nil)
   end
 
   # DeriveKeyPair (section 7.1.3): the key pair of *ikm*, at least Nsk
   # bytes, under the KEM's own KDF. For P-256 and P-384, candidates are
   # drawn until one is in [1, n - 1].
-  def self.derive(kem : HpkeKem, ikm : String | Array::View(UInt8)) : HpkePrivateKey
+  def self.derive(kem: HpkeKem, ikm: String | Array::View(UInt8)) -> HpkePrivateKey
     HpkePrivateKey.new(kem, derive_secret(kem, ikm))
   end
 
-  def initialize(kem : HpkeKem, secret : Array(UInt8))
+  def initialize(kem: HpkeKem, secret: Array(UInt8))
     @kem = kem
     @secret = secret.dup
     if kem == HpkeKem::X25519Sha256
@@ -540,7 +540,7 @@ pub struct HpkePrivateKey
     end
   end
 
-  private def self.derive_secret(kem : HpkeKem, ikm : String | Array::View(UInt8)) : Array(UInt8)
+  private def self.derive_secret(kem: HpkeKem, ikm: String | Array::View(UInt8)) -> Array(UInt8)
     raw = HpkeBytes.array(ikm)
     size = kem.private_key_size
     raise "HPKE: a #{kem.name} key's input keying material is at least #{size} bytes, not #{raw.size}" if raw.size < size
@@ -566,7 +566,7 @@ pub struct HpkePrivateKey
   # DeserializePrivateKey: the key *bytes* are, or an `HpkeError` for the
   # wrong length or, on P-256 and P-384, a scalar not in [1, n - 1]. An
   # X25519 key is clamped (section 7.1.2).
-  def self.from_bytes(kem : HpkeKem, bytes : String | Array::View(UInt8)) : HpkePrivateKey | HpkeError
+  def self.from_bytes(kem: HpkeKem, bytes: String | Array::View(UInt8)) -> HpkePrivateKey | HpkeError
     raw = HpkeBytes.copy(bytes)
     result = if raw.size != kem.private_key_size
                HpkeError.new("HPKE: a #{kem.name} private key is #{kem.private_key_size} bytes, not #{raw.size}")
@@ -579,11 +579,11 @@ pub struct HpkePrivateKey
     result.copy_to(RisCurrentTape.new)
   end
 
-  private def self.x25519(secret : Array(UInt8)) : HpkePrivateKey
+  private def self.x25519(secret: Array(UInt8)) -> HpkePrivateKey
     HpkePrivateKey.new(secret)
   end
 
-  def initialize(secret : Array(UInt8))
+  def initialize(secret: Array(UInt8))
     @kem = HpkeKem::X25519Sha256
     @secret = secret.dup
     @secret[0] = @secret[0] & 248_u8
@@ -593,7 +593,7 @@ pub struct HpkePrivateKey
     @curve = nil
   end
 
-  private def self.nist(kem : HpkeKem, secret : Array(UInt8)) : HpkePrivateKey | EcdsaError
+  private def self.nist(kem: HpkeKem, secret: Array(UInt8)) -> HpkePrivateKey | EcdsaError
     if why = check_nist(kem, secret)
       EcdsaError.new(why)
     else
@@ -601,14 +601,14 @@ pub struct HpkePrivateKey
     end
   end
 
-  private def self.check_nist(kem : HpkeKem, secret : Array(UInt8)) : String?
+  private def self.check_nist(kem: HpkeKem, secret: Array(UInt8)) -> String?
     key = kem == HpkeKem::P256Sha256 ? P256PrivateKey.from_bytes(secret) : P384PrivateKey.from_bytes(secret)
     key.is_a?(EcdsaError) ? key.message.dup : nil
   end
 
   # SerializePrivateKey: the 32 bytes of an X25519 key, clamped; the
   # scalar of a P-256 or P-384 key, 32 or 48 bytes big-endian.
-  def bytes : Array(UInt8)
+  def bytes -> Array(UInt8)
     @secret.dup
   end
 
@@ -616,7 +616,7 @@ pub struct HpkePrivateKey
   # X25519 secret, or the x-coordinate of the product on P-256 and P-384.
   # An `HpkeError` for a peer of the wrong length, a point not on the
   # curve, or an all-zero X25519 secret (section 7.1.4).
-  def agree(peer : String | Array::View(UInt8)) : Array(UInt8) | HpkeError
+  def agree(peer: String | Array::View(UInt8)) -> Array(UInt8) | HpkeError
     curve = @curve
     if curve.nil?
       got = X25519.shared(@secret, peer)
@@ -633,9 +633,9 @@ end
 # The sender's context (section 5.2): `enc` for the recipient, then
 # messages sealed at sequence 0, 1, 2 and on, and secrets exported.
 pub class HpkeSender
-  @cipher : HpkeCipher
+  @cipher: HpkeCipher
   # The encapsulation the recipient sets its context up from.
-  getter enc : Array(UInt8)
+  getter enc: Array(UInt8)
 
   def initialize
     @enc = Array(UInt8).new(97)
@@ -643,12 +643,12 @@ pub class HpkeSender
     @cipher = cipher
   end
 
-  def setup(suite : HpkeSuite, recipient : HpkePublicKey,
-            info : String | Array::View(UInt8),
-            randomness : String | Array::View(UInt8),
-            psk : String | Array::View(UInt8) | Nil = nil,
-            psk_id : String | Array::View(UInt8) | Nil = nil,
-            sender_key : HpkePrivateKey? = nil) : HpkeError?
+  def setup(suite: HpkeSuite, recipient: HpkePublicKey,
+            info: String | Array::View(UInt8),
+            randomness: String | Array::View(UInt8),
+            psk: String | Array::View(UInt8) | Nil = nil,
+            psk_id: String | Array::View(UInt8) | Nil = nil,
+            sender_key: HpkePrivateKey? = nil) -> HpkeError?
     mode = HpkeKeys.mode(psk, psk_id, !sender_key.nil?)
     sent = suite.kem.encapsulate(recipient, randomness, sender_key)
     return sent if sent.is_a?(HpkeError)
@@ -661,29 +661,29 @@ pub class HpkeSender
   # ContextS.Seal: *plaintext* sealed under the next nonce, *aad*
   # authenticated with it; or an `HpkeError` once the sequence is at
   # 2^96 - 1, with nothing sealed.
-  def seal(plaintext : String | Array::View(UInt8), aad : String | Array::View(UInt8) = "") : String | HpkeError
+  def seal(plaintext: String | Array::View(UInt8), aad: String | Array::View(UInt8) = "") -> String | HpkeError
     @cipher.seal(plaintext, aad)
   end
 
   # Context.Export (section 5.3): *length* bytes, at most 255 hashes,
   # bound to *exporter_context*.
-  def export(exporter_context : String | Array::View(UInt8), length : Int32) : Array(UInt8)
+  def export(exporter_context: String | Array::View(UInt8), length: Int32) -> Array(UInt8)
     @cipher.export(exporter_context, length)
   end
 
   # The sequence number the next message is sealed at.
-  def sequence : UInt128
+  def sequence -> UInt128
     @cipher.sequence
   end
 
   # Skips the sequence forward to *sequence*, never back, so no nonce is
   # used twice: for a protocol that numbers its messages itself.
-  def advance_to(sequence : UInt128) : Nil
+  def advance_to(sequence: UInt128) -> Nil
     @cipher.advance_to(sequence)
   end
 
   # The mode the context was set up in, by the inputs given.
-  def mode : HpkeMode
+  def mode -> HpkeMode
     @cipher.mode
   end
 end
@@ -691,19 +691,19 @@ end
 # The recipient's context (section 5.2): messages opened at sequence 0, 1,
 # 2 and on, and secrets exported, the same ones the sender's exports.
 pub class HpkeRecipient
-  @cipher : HpkeCipher
+  @cipher: HpkeCipher
 
   def initialize
     cipher = HpkeCipher.new
     @cipher = cipher
   end
 
-  def setup(suite : HpkeSuite, key : HpkePrivateKey,
-            enc : String | Array::View(UInt8),
-            info : String | Array::View(UInt8),
-            psk : String | Array::View(UInt8) | Nil = nil,
-            psk_id : String | Array::View(UInt8) | Nil = nil,
-            sender_public : HpkePublicKey? = nil) : HpkeError?
+  def setup(suite: HpkeSuite, key: HpkePrivateKey,
+            enc: String | Array::View(UInt8),
+            info: String | Array::View(UInt8),
+            psk: String | Array::View(UInt8) | Nil = nil,
+            psk_id: String | Array::View(UInt8) | Nil = nil,
+            sender_public: HpkePublicKey? = nil) -> HpkeError?
     mode = HpkeKeys.mode(psk, psk_id, !sender_public.nil?)
     secret = suite.kem.decapsulate(key, enc, sender_public)
     return secret if secret.is_a?(HpkeError)
@@ -714,28 +714,28 @@ pub class HpkeRecipient
   # ContextR.Open: the plaintext of *ciphertext* at the next nonce, or an
   # `HpkeError` - its tag does not match, or the sequence is at 2^96 - 1 -
   # with the sequence left where it was.
-  def open(ciphertext : String | Array::View(UInt8), aad : String | Array::View(UInt8) = "") : String | HpkeError
+  def open(ciphertext: String | Array::View(UInt8), aad: String | Array::View(UInt8) = "") -> String | HpkeError
     @cipher.open(ciphertext, aad)
   end
 
   # Context.Export (section 5.3).
-  def export(exporter_context : String | Array::View(UInt8), length : Int32) : Array(UInt8)
+  def export(exporter_context: String | Array::View(UInt8), length: Int32) -> Array(UInt8)
     @cipher.export(exporter_context, length)
   end
 
   # The sequence number the next message is opened at.
-  def sequence : UInt128
+  def sequence -> UInt128
     @cipher.sequence
   end
 
   # Skips the sequence forward to *sequence*, never back: a message lost
   # in between is not opened.
-  def advance_to(sequence : UInt128) : Nil
+  def advance_to(sequence: UInt128) -> Nil
     @cipher.advance_to(sequence)
   end
 
   # The mode the context was set up in, by the inputs given.
-  def mode : HpkeMode
+  def mode -> HpkeMode
     @cipher.mode
   end
 end
@@ -746,21 +746,21 @@ class HpkeCipher
   # 2^96 - 1: the sequence IncrementSeq refuses to step past.
   LAST = 1_u128.unsafe_shl(96) &- 1_u128
 
-  getter mode : HpkeMode
-  getter sequence : UInt128
-  @aead : HpkeAead
-  @kdf : HpkeKdf
-  @box : AesGcm | ChaCha20Poly1305 | Nil
-  @base_nonce : Array(UInt8)
-  @exporter_secret : Array(UInt8)
+  getter mode: HpkeMode
+  getter sequence: UInt128
+  @aead: HpkeAead
+  @kdf: HpkeKdf
+  @box: AesGcm | ChaCha20Poly1305 | Nil
+  @base_nonce: Array(UInt8)
+  @exporter_secret: Array(UInt8)
 
-  private def labels : HpkeLabels
+  private def labels -> HpkeLabels
     HpkeLabels.new(@kdf, @suite_id)
   end
 
-  @suite_id : Array(UInt8)
-  @gcm : AesGcm
-  @chacha : ChaCha20Poly1305
+  @suite_id: Array(UInt8)
+  @gcm: AesGcm
+  @chacha: ChaCha20Poly1305
 
   def initialize
     @mode = HpkeMode::Base
@@ -777,8 +777,8 @@ class HpkeCipher
     @box = nil
   end
 
-  def configure(suite : HpkeSuite, mode : HpkeMode, shared_secret : Array(UInt8), info : String | Array::View(UInt8),
-                psk : String | Array::View(UInt8) | Nil, psk_id : String | Array::View(UInt8) | Nil)
+  def configure(suite: HpkeSuite, mode: HpkeMode, shared_secret: Array(UInt8), info: String | Array::View(UInt8),
+                psk: String | Array::View(UInt8) | Nil, psk_id: String | Array::View(UInt8) | Nil)
     @mode = mode
     @aead = suite.aead
     @kdf = suite.kdf
@@ -810,7 +810,7 @@ class HpkeCipher
     nil
   end
 
-  def seal(plaintext : String | Array::View(UInt8), aad : String | Array::View(UInt8)) : String | HpkeError
+  def seal(plaintext: String | Array::View(UInt8), aad: String | Array::View(UInt8)) -> String | HpkeError
     box = @box
     raise "HPKE: an export-only context seals nothing" if box.nil?
     return HpkeError.new("HPKE: the context's nonces are spent: sequence 2^96 - 1 is never sealed at") if @sequence >= LAST
@@ -819,7 +819,7 @@ class HpkeCipher
     sealed
   end
 
-  def open(ciphertext : String | Array::View(UInt8), aad : String | Array::View(UInt8)) : String | HpkeError
+  def open(ciphertext: String | Array::View(UInt8), aad: String | Array::View(UInt8)) -> String | HpkeError
     box = @box
     raise "HPKE: an export-only context opens nothing" if box.nil?
     return HpkeError.new("HPKE: the context's nonces are spent: sequence 2^96 - 1 is never opened at") if @sequence >= LAST
@@ -829,13 +829,13 @@ class HpkeCipher
     opened
   end
 
-  def export(exporter_context : String | Array::View(UInt8), length : Int32) : Array(UInt8)
+  def export(exporter_context: String | Array::View(UInt8), length: Int32) -> Array(UInt8)
     most = 255 * @kdf.hash_size
     raise "HPKE: an export is 0 to #{most} bytes under #{@kdf.name}, not #{length}" if length < 0 || length > most
     labels.expand(@exporter_secret, "sec", HpkeBytes.array(exporter_context), length)
   end
 
-  def advance_to(sequence : UInt128) : Nil
+  def advance_to(sequence: UInt128) -> Nil
     raise "HPKE: a context's sequence goes forward only: it is at #{@sequence}, not back to #{sequence}" if sequence < @sequence
     raise "HPKE: a context's sequence ends at 2^96 - 1, not #{sequence}" if sequence > LAST
     @sequence = sequence
@@ -843,7 +843,7 @@ class HpkeCipher
 
   # ComputeNonce: the base nonce XORed with the sequence number, 12 bytes
   # big-endian.
-  private def nonce : String
+  private def nonce -> String
     base = @base_nonce
     seq = @sequence
     String.new(12) do |buf|
@@ -863,26 +863,26 @@ end
 struct HpkeLabels
   VERSION = "HPKE-v1"
 
-  def initialize(@kdf : HpkeKdf, @suite_id : Array(UInt8))
+  def initialize(@kdf: HpkeKdf, @suite_id: Array(UInt8))
   end
 
-  def self.kem(kem : HpkeKem) : HpkeLabels
+  def self.kem(kem: HpkeKem) -> HpkeLabels
     HpkeLabels.new(kem.kdf, HpkeBytes.array("KEM") + HpkeBytes.two(kem.value))
   end
 
-  def self.suite(suite : HpkeSuite) : HpkeLabels
+  def self.suite(suite: HpkeSuite) -> HpkeLabels
     HpkeLabels.new(suite.kdf, HpkeBytes.array("HPKE") +
                               HpkeBytes.two(suite.kem.value) + HpkeBytes.two(suite.kdf.value) +
                               HpkeBytes.two(suite.aead.value))
   end
 
   # Extract(salt, "HPKE-v1" || suite_id || label || ikm).
-  def extract(salt : Array(UInt8), label : String, ikm : Array(UInt8)) : Array(UInt8)
+  def extract(salt: Array(UInt8), label: String, ikm: Array(UInt8)) -> Array(UInt8)
     @kdf.mac(salt).update(VERSION).update(@suite_id).update(label).update(ikm).final
   end
 
   # Expand(prk, I2OSP(L, 2) || "HPKE-v1" || suite_id || label || info, L).
-  def expand(prk : Array(UInt8), label : String, info : Array(UInt8), length : Int32) : Array(UInt8)
+  def expand(prk: Array(UInt8), label: String, info: Array(UInt8), length: Int32) -> Array(UInt8)
     labeled = HpkeBytes.two(length) + HpkeBytes.array(VERSION) + @suite_id + HpkeBytes.array(label) + info
     @kdf.expand(prk, labeled, length)
   end
@@ -890,7 +890,7 @@ end
 
 struct HpkeKeys
   # Section 5.1's VerifyPSKInputs, and the mode the inputs make.
-  def self.mode(psk : String | Array::View(UInt8) | Nil, psk_id : String | Array::View(UInt8) | Nil, auth : Bool) : HpkeMode
+  def self.mode(psk: String | Array::View(UInt8) | Nil, psk_id: String | Array::View(UInt8) | Nil, auth: Bool) -> HpkeMode
     raise "HPKE: a psk needs its psk_id, and a psk_id its psk (section 5.1)" if psk.nil? != psk_id.nil?
     if psk && psk_id
       size = HpkeBytes.array(psk).size
@@ -901,25 +901,25 @@ struct HpkeKeys
     auth ? HpkeMode::Auth : HpkeMode::Base
   end
 
-  def self.same_kem(kem : HpkeKem, other : HpkeKem, what : String) : Nil
+  def self.same_kem(kem: HpkeKem, other: HpkeKem, what: String) -> Nil
     raise "HPKE: #{what} is a #{other.name} key, not #{kem.name}" unless kem == other
   end
 end
 
 struct HpkeBytes
   # Copy the borrowed bytes onto the caller's tape.
-  def self.array(data : String | Array::View(UInt8)) : Array(UInt8)
+  def self.array(data: String | Array::View(UInt8)) -> Array(UInt8)
     size = data.is_a?(String) ? data.bytesize : data.size
     Array(UInt8).new(size) { |i| data[i] }
   end
 
   # The bytes of *data*, always a copy: what a key keeps.
-  def self.copy(data : String | Array::View(UInt8)) : Array(UInt8)
+  def self.copy(data: String | Array::View(UInt8)) -> Array(UInt8)
     array(data)
   end
 
   # I2OSP(n, 2).
-  def self.two(n : Int32) : Array(UInt8)
+  def self.two(n: Int32) -> Array(UInt8)
     [(n.unsafe_shr(8) & 0xff).to_u8, (n & 0xff).to_u8]
   end
 end

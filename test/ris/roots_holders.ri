@@ -1,7 +1,7 @@
 # spec: 3.1@7e5647c9
 @[OnTape]
 struct HeldText
-  property text : String
+  property text: String
 
   def initialize(@text)
   end
@@ -9,29 +9,29 @@ end
 
 @[OnTape]
 struct NestedText
-  getter inner : HeldText
+  getter inner: HeldText
 
   def initialize(@inner)
   end
 end
 
 class SeparateFields
-  property held : String = ""
+  property held: String = ""
   getter left = String::Builder.new
   getter right = String::Builder.new
 end
 
 @[OnTape]
 struct BorrowedFields
-  getter left : Array(Int32)
-  getter right : Array(Int32)
+  getter left: Array(Int32)
+  getter right: Array(Int32)
   getter fresh = Array(Int32).new
 
   def initialize(@left, @right)
   end
 end
 
-def local_holder : Bool
+def local_holder -> Bool
   owner = SeparateFields.new
   owner.left << "local"
   holder = HeldText.new(owner.left.finish)

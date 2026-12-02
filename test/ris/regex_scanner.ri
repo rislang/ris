@@ -3,7 +3,7 @@ module test/regex_scanner
 import std/regex::{Regex}
 import std/string_scanner::{StringScanner}
 
-def add(io : String::Builder, prefix : String, text : String) : Nil
+def add(io: String::Builder, prefix: String, text: String) -> Nil
   io << prefix << text
   nil
 end

@@ -15,7 +15,7 @@ import std/list::{List}
 import std/regex::{Regex}
 import std/text
 
-def check(ok : Bool, what : String) : Nil
+def check(ok: Bool, what: String) -> Nil
   raise "text scale: #{what}" unless ok
 end
 

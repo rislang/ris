@@ -20,8 +20,8 @@ module samples/derive
 import std/derives::*
 
 pub struct Point
-  @x : Int32
-  @y : Int32
+  @x: Int32
+  @y: Int32
 
   def initialize(@x: Int32, @y: Int32)
   end
@@ -33,9 +33,9 @@ end
 # neither type had to be written down inside the macro.
 @[OnTape]
 pub struct Span
-  @from : Int32
-  @to : Int32
-  @label : String
+  @from: Int32
+  @to: Int32
+  @label: String
 
   def initialize(@from: Int32, @to: Int32, @label: String)
   end
@@ -60,8 +60,8 @@ puts Span.new(1, 9, "range").described
 # methods.
 @[OnTape]
 pub struct Tag
-  getter label : Name
-  @count : Int32
+  getter label: Name
+  @count: Int32
 
   def initialize(@label: Name, @count: Int32)
   end

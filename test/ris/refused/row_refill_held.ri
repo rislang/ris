@@ -2,8 +2,8 @@
 module test/ris/refused/row_refill_held
 # A row kept past the next call, which clears it (SPEC 3.3).
 class RowReader
-  @b : String::Builder
-  @row : Array(String)
+  @b: String::Builder
+  @row: Array(String)
   @n = 0
 
   def initialize
@@ -11,7 +11,7 @@ class RowReader
     @row = Array(String).new(4)
   end
 
-  def next_row : Array(String)?
+  def next_row -> Array(String)?
     @n += 1
     return nil if @n > 3
     @row.clear

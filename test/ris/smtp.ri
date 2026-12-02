@@ -12,7 +12,7 @@ struct Ready
 end
 
 # A scripted server: answers each command line and prints what it got.
-def serve(server : IyiSocket) : Nil
+def serve(server: IyiSocket) -> Nil
   conn = server.accept
   server.close
   return unless conn.is_a?(IyiSocket)
@@ -70,7 +70,7 @@ tape do
 end
 
 # The client's session, in a def of its own: what it makes is the def's.
-def session(port : Int32) : Nil
+def session(port: Int32) -> Nil
   session = SmtpClient.new("127.0.0.1", port, SmtpSecurity::Cleartext, helo: "client.test")
   client = session.connect
   if client.is_a?(SmtpError)

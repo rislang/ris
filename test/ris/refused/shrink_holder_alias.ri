@@ -1,6 +1,6 @@
 @[OnTape]
 struct ArrayHolder
-  getter data : Array(Int32)
+  getter data: Array(Int32)
 
   def initialize(@data)
   end

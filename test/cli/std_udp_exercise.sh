@@ -348,7 +348,7 @@ struct Boom
 end
 
 impl Error for Boom
-  def message : String
+  def message -> String
     "boom"
   end
 end

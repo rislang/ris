@@ -1,7 +1,7 @@
 # 16 nested blocks check in linear time (SPEC 1.1 rounds).
 module test/ris/nested_blocks_depth
 
-def step(x : Int32, &block : Int32 -> Nil) : Nil
+def step(x: Int32, &block: Int32 -> Nil) -> Nil
   yield x + 1
 end
 

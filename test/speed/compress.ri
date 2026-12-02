@@ -1,6 +1,6 @@
 module speed/measure_compress
 import std/compress::{Gzip}
-def run_of(byte : Int32, n : Int32) : String
+def run_of(byte: Int32, n: Int32) -> String
   String.from_bytes(n) do |dst|
     i = 0
     while i < n
@@ -9,11 +9,11 @@ def run_of(byte : Int32, n : Int32) : String
     end
   end
 end
-def assert_true(cond : Bool, msg : String) : Nil
+def assert_true(cond: Bool, msg: String) -> Nil
   raise "ASSERTION FAILED: #{msg}" unless cond
 end
 
-def check(cond : Bool, msg : String) : Nil
+def check(cond: Bool, msg: String) -> Nil
   raise msg unless cond
 end
 

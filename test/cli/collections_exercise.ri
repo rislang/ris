@@ -22,15 +22,15 @@
 # line to assert on.
 module main
 
-def assert_true(condition : Bool, msg : String) : Nil
+def assert_true(condition: Bool, msg: String) -> Nil
   raise "assert failed: #{msg}" unless condition
 end
 
-def assert_int(actual : Int32, expected : Int32, msg : String) : Nil
+def assert_int(actual: Int32, expected: Int32, msg: String) -> Nil
   raise "assert failed: #{msg} (#{actual} != #{expected})" unless actual == expected
 end
 
-def assert_str(actual : String, expected : String, msg : String) : Nil
+def assert_str(actual: String, expected: String, msg: String) -> Nil
   raise "assert failed: #{msg} (#{actual} != #{expected})" unless actual == expected
 end
 
@@ -115,16 +115,16 @@ assert_str({ {1, 2} => 5 }.inspect, "{ {1, 2} => 5 }", "hash: a first key in bra
 # is what finds it. (Arrays did this by accident, hashing to their type's
 # id, until an array hashed its elements.)
 struct Crowded
-  getter n : Int32
+  getter n: Int32
 
-  def initialize(@n : Int32)
+  def initialize(@n: Int32)
   end
 
-  def ==(other : Crowded) : Bool
+  def ==(other: Crowded) -> Bool
     @n == other.n
   end
 
-  def hash : Int32
+  def hash -> Int32
     7
   end
 end
@@ -273,10 +273,10 @@ assert_str(pairs[0][0], "a", "hash: to_a keeps the key")
 # three million; a merge sort about n*log2(n), 1.7 million. The order must
 # be ascending and, for equal keys, the order the elements came in.
 struct Keyed
-  getter key : Int32
-  getter seq : Int32
+  getter key: Int32
+  getter seq: Int32
 
-  def initialize(@key : Int32, @seq : Int32)
+  def initialize(@key: Int32, @seq: Int32)
   end
 end
 
@@ -285,12 +285,12 @@ class Tally
 
   # Past the bound the sort is not a merge sort, and waiting out the rest
   # of an insertion sort's billions is a minute; the check fails here.
-  def self.bump : Nil
+  def self.bump -> Nil
     @@calls = @@calls + 1
     raise "assert failed: array: a sort of 100,000 made #{@@calls} comparisons, past n*log2(n)" if @@calls > 3000000_i64
   end
 
-  def self.calls : Int64
+  def self.calls -> Int64
     @@calls
   end
 end
@@ -327,17 +327,17 @@ assert_int(by_key[99999].seq, ordered[99999].seq, "array: sorted_by agrees with 
 # An element that counts what it is asked: no `==` at all, and the key
 # sort asks `<` exactly as often as the element sort, on the same order.
 struct Asked
-  getter value : Int32
+  getter value: Int32
 
-  def initialize(@value : Int32)
+  def initialize(@value: Int32)
   end
 
-  def <(other : Asked) : Bool
+  def <(other: Asked) -> Bool
     AskedCount.less = AskedCount.less + 1
     @value < other.value
   end
 
-  def ==(other : Asked) : Bool
+  def ==(other: Asked) -> Bool
     AskedCount.equal = AskedCount.equal + 1
     @value == other.value
   end
@@ -347,19 +347,19 @@ class AskedCount
   @@less = 0
   @@equal = 0
 
-  def self.less : Int32
+  def self.less -> Int32
     @@less
   end
 
-  def self.less=(count : Int32) : Int32
+  def self.less=(count: Int32) -> Int32
     @@less = count
   end
 
-  def self.equal : Int32
+  def self.equal -> Int32
     @@equal
   end
 
-  def self.equal=(count : Int32) : Int32
+  def self.equal=(count: Int32) -> Int32
     @@equal = count
   end
 end
@@ -381,16 +381,16 @@ struct BadKey
 end
 
 impl Error for BadKey
-  def message : String
+  def message -> String
     "a negative key"
   end
 end
 
-def key_of(x : Int32) : Int32 | BadKey
+def key_of(x: Int32) -> Int32 | BadKey
   x < 0 ? BadKey.new : x
 end
 
-def by_checked_key(xs : Array(Int32)) : Array(Int32) | BadKey
+def by_checked_key(xs: Array(Int32)) -> Array(Int32) | BadKey
   xs.sorted_by { |x| key_of(x)! }.sorted { |a, b| key_of(b)! < key_of(a)! ? 1 : 0 }
 end
 
@@ -404,7 +404,7 @@ assert_true(by_checked_key([3, -1, 2]).is_a?(BadKey), "array: `!` in a sort's bl
 # inserts did not finish in two minutes that way. A thousand distinct keys
 # of each type have a thousand distinct hashes (the bytes and characters
 # as many as there are).
-def spread(hashes : Array(Int32)) : Int32
+def spread(hashes: Array(Int32)) -> Int32
   seen = {} of Int32 => Bool
   hashes.each { |h| seen[h] = true }
   seen.size
@@ -447,7 +447,7 @@ assert_true(shared.size == 20000 && shared[19999 &* 65536]? == 19999, "hash: mul
 
 # Dense deletion must leave the oldest live key first. The large drain
 # measurement lives in test/speed/.
-def oldest(table : Hash(Int32, Int32)) : Int32
+def oldest(table: Hash(Int32, Int32)) -> Int32
   table.each { |key, value| return key }
   -1
 end
@@ -465,17 +465,17 @@ assert_int(popped, 400, "hash: the oldest key is taken in order")
 # found what was added to it. A class that says what equal means keeps
 # finding equal instances by it.
 class Visit
-  def initialize(@id : Int32)
+  def initialize(@id: Int32)
   end
 end
 
 class Named
-  getter name : String
+  getter name: String
 
-  def initialize(@name : String)
+  def initialize(@name: String)
   end
 
-  def ==(other : Named) : Bool
+  def ==(other: Named) -> Bool
     name == other.name
   end
 end

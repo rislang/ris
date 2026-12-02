@@ -14,20 +14,20 @@ module bench/std_string_scanner_exercise
 import std/regex::{Regex}
 import std/string_scanner::{StringScanner}
 
-def assert_true(cond : Bool, msg : String) : Nil
+def assert_true(cond: Bool, msg: String) -> Nil
   raise "ASSERTION FAILED: #{msg}" unless cond
 end
 
-def assert_str(expected : String?, actual : String?, msg : String) : Nil
+def assert_str(expected: String?, actual: String?, msg: String) -> Nil
   raise "ASSERTION FAILED: #{msg}\n  expected #{expected.inspect}\n  got      #{actual.inspect}" unless expected == actual
 end
 
-def assert_int(expected : Int32?, actual : Int32?, msg : String) : Nil
+def assert_int(expected: Int32?, actual: Int32?, msg: String) -> Nil
   raise "ASSERTION FAILED: #{msg}\n  expected #{expected.inspect}\n  got      #{actual.inspect}" unless expected == actual
 end
 
 # What *block* panics with, run as a task of its own, or "answered".
-def panic_of(&block : -> _) : String
+def panic_of(&block: -> _) -> String
   group do |g|
     task = g.spawn do
       block.call
@@ -43,26 +43,26 @@ end
 # with backslash escapes, `#` comments, and operators longest first.
 @[OnTape]
 struct Token
-  getter kind : String
-  getter text : String
-  getter at : Int32
+  getter kind: String
+  getter text: String
+  getter at: Int32
 
-  def initialize(@kind : String, @text : String, @at : Int32)
+  def initialize(@kind: String, @text: String, @at: Int32)
   end
 end
 
 # Source the tokenizer cannot read: a value, because the source is input.
 @[OnTape]
 struct LexError
-  getter at : Int32
-  getter reason : String
+  getter at: Int32
+  getter reason: String
 
-  def initialize(@reason : String, @at : Int32)
+  def initialize(@reason: String, @at: Int32)
   end
 end
 
 impl Error for LexError
-  def message : String
+  def message -> String
     "#{@reason} at byte #{@at}"
   end
 end
@@ -70,7 +70,7 @@ end
 KEYWORDS = ["let", "fn", "if", "else", "print"]
 
 # *source*'s tokens appended to *tokens*, or why it cannot be read.
-def tokenize(source : String, tokens : Array(Token)) : LexError?
+def tokenize(source: String, tokens: Array(Token)) -> LexError?
   s = StringScanner.new(source)
   while !s.eos?
     at = s.offset
@@ -98,7 +98,7 @@ def tokenize(source : String, tokens : Array(Token)) : LexError?
   nil
 end
 
-def hex(text : String) : String
+def hex(text: String) -> String
   begin
     io = ""
     i = 0

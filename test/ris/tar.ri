@@ -12,11 +12,11 @@ import std/base64::{Base64}
 # bzip2 and xz) listed with each entry's data CRC-32; an archive written
 # here, plain and gzipped, read back; a bad checksum refused. No heap.
 
-def hex(v : UInt32) : String
+def hex(v: UInt32) -> String
   v.to_s(16).rjust(8, '0')
 end
 
-def list(data : String) : Nil
+def list(data: String) -> Nil
   source = Memory.new(data)
   reader = TarReader.new(source)
   while true

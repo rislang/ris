@@ -8,16 +8,16 @@ module test/ris/curve_views
 import std/int
 import std/curve25519::{X25519, Ed25519, CurveError}
 
-def assert_true(cond : Bool, msg : String) : Nil
+def assert_true(cond: Bool, msg: String) -> Nil
   raise "ASSERTION FAILED: #{msg}" unless cond
 end
 
-def assert_str(expected : String, actual : String, msg : String) : Nil
+def assert_str(expected: String, actual: String, msg: String) -> Nil
   raise "ASSERTION FAILED: #{msg}\n  expected #{expected.inspect}\n  got      #{actual.inspect}" unless expected == actual
 end
 
 # Hex to raw bytes, and back.
-def b(hex : String) : String
+def b(hex: String) -> String
   p = hex
   String.build(hex.bytesize // 2) do |buf|
     i = 0
@@ -32,7 +32,7 @@ def b(hex : String) : String
   end
 end
 
-def hex(s : String) : String
+def hex(s: String) -> String
   digits = "0123456789abcdef"
   String.build(s.bytesize * 2) do |writer|
     s.each_byte do |byte|
@@ -42,12 +42,12 @@ def hex(s : String) : String
   end
 end
 
-def bytes_of(s : String) : Array(UInt8)
+def bytes_of(s: String) -> Array(UInt8)
   p = s
   Array(UInt8).new(s.bytesize) { |i| p[i] }
 end
 
-def shared_hex(k : String, u : String) : String
+def shared_hex(k: String, u: String) -> String
   got = X25519.shared(b(k), b(u))
   got.is_a?(CurveError) ? "error: #{got.message}" : hex(got)
 end

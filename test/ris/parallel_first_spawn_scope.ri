@@ -7,7 +7,7 @@ module test/ris/parallel_first_spawn_scope
 
 IyiWorkers.count = 2
 
-def run : Int32
+def run -> Int32
   sum = 0
   group do |g|
     [10, 20, 30].each do |p|

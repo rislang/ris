@@ -1,9 +1,9 @@
 # spec: 6.5@3293e333
 # SlicePool holds values too: a resource inside an element is refused.
 struct Opened
-  getter file : File
+  getter file: File
 
-  def initialize(@file : File)
+  def initialize(@file: File)
   end
 end
 

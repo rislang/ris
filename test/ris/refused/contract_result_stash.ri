@@ -1,18 +1,18 @@
 class Box
-  property view : String
+  property view: String
 
-  def initialize(@view : String)
+  def initialize(@view: String)
   end
 end
 
 class Stash
   @@kept = Box.new("k")
 
-  def self.kept : Box
+  def self.kept -> Box
     @@kept
   end
 
-  def self.wrap(view : String) : Box
+  def self.wrap(view: String) -> Box
     box = Box.new("h")
     box.view = view
     @@kept = box

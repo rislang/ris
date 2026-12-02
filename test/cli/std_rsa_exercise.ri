@@ -32,11 +32,11 @@ import std/dir::{Dir}
 import std/file::{File}
 import std/time::{Time}
 
-def check(cond : Bool, label : String) : Nil
+def check(cond: Bool, label: String) -> Nil
   raise "ASSERTION FAILED: #{label}" unless cond
 end
 
-def b(hex : String) : Array(UInt8)
+def b(hex: String) -> Array(UInt8)
   p = hex
   Array(UInt8).new(hex.bytesize // 2) do |i|
     hi = p.byte_at(i * 2).to_i32
@@ -47,7 +47,7 @@ def b(hex : String) : Array(UInt8)
   end
 end
 
-def hash_named(name : String) : RsaHash
+def hash_named(name: String) -> RsaHash
   case name
   when "SHA1"   then RsaHash::SHA1
   when "SHA256" then RsaHash::SHA256
@@ -56,7 +56,7 @@ def hash_named(name : String) : RsaHash
   end
 end
 
-def verify(key : RsaPublicKey, scheme : String, hash : String, salt : Int32, message : Array(UInt8) | String, signature : Array(UInt8)) : Bool
+def verify(key: RsaPublicKey, scheme: String, hash: String, salt: Int32, message: Array(UInt8) | String, signature: Array(UInt8)) -> Bool
   if scheme == "v15"
     key.verify_pkcs1v15(hash_named(hash), message, signature)
   else
@@ -64,21 +64,21 @@ def verify(key : RsaPublicKey, scheme : String, hash : String, salt : Int32, mes
   end
 end
 
-def refused(der : String, phrase : String, label : String) : Nil
+def refused(der: String, phrase: String, label: String) -> Nil
   answer = RsaPublicKey.from_spki(b(der))
   raise "ASSERTION FAILED: #{label}: accepted" unless answer.is_a?(RsaError)
   check answer.message.includes?(phrase), "#{label}: refused with #{answer.message.inspect}, not #{phrase.inspect}"
 end
 
-def hex(bytes : Array(UInt8)) : String
+def hex(bytes: Array(UInt8)) -> String
   bytes.map { |x| (x < 16_u8 ? "0" : "") + x.to_s(16) }.join("")
 end
 
-def text(bytes : Array(UInt8)) : String
+def text(bytes: Array(UInt8)) -> String
   String.from_bytes(bytes.size) { |buf| (bytes.size).times { |k_| buf[k_] = bytes[k_] } }
 end
 
-def pem(label : String, der : Array(UInt8)) : String
+def pem(label: String, der: Array(UInt8)) -> String
   body = Base64.encode(text(der))
   lines = [] of String
   at = 0
@@ -89,13 +89,13 @@ def pem(label : String, der : Array(UInt8)) : String
   "-----BEGIN #{label}-----\n#{lines.join("\n")}\n-----END #{label}-----\n"
 end
 
-def private_refused(answer : RsaPrivateKey | RsaError, phrase : String, label : String) : Nil
+def private_refused(answer: RsaPrivateKey | RsaError, phrase: String, label: String) -> Nil
   raise "ASSERTION FAILED: #{label}: accepted" unless answer.is_a?(RsaError)
   check answer.message.includes?(phrase), "#{label}: refused with #{answer.message.inspect}, not #{phrase.inspect}"
 end
 
 # The eight numbers of an RSAPrivateKey, n first, as BigInts.
-def numbers(der : Array(UInt8)) : Array(BigInt)
+def numbers(der: Array(UInt8)) -> Array(BigInt)
   fields = Der.parse(der).or_panic.sequence.or_panic
   columns = {[] of UInt64, [] of UInt64, [] of UInt64, [] of UInt64,
              [] of UInt64, [] of UInt64, [] of UInt64, [] of UInt64}
@@ -110,7 +110,7 @@ def numbers(der : Array(UInt8)) : Array(BigInt)
 end
 
 # RsaPrivateKey.new from eight numbers.
-def from_numbers(v : Array(BigInt)) : RsaPrivateKey | RsaError
+def from_numbers(v: Array(BigInt)) -> RsaPrivateKey | RsaError
   bytes = Array(Array(UInt8)).new(v.size) do |i|
     x = v[i]
     x.to_bytes((x.to_s(16).bytesize + 1) // 2) || [] of UInt8
@@ -118,12 +118,12 @@ def from_numbers(v : Array(BigInt)) : RsaPrivateKey | RsaError
   RsaPrivateKey.new(bytes[0], bytes[1], bytes[2], bytes[3], bytes[4], bytes[5], bytes[6], bytes[7]).copy_to(RisCurrentTape.new)
 end
 
-def read_file(path : String) : Array(UInt8)
+def read_file(path: String) -> Array(UInt8)
   data = File.read(path)
   Array(UInt8).new(data.bytesize) { |i| data.byte_at(i) }
 end
 
-def pss_hash_id(field : DerValue) : Int32
+def pss_hash_id(field: DerValue) -> Int32
   case field.explicit(0).or_panic.sequence.or_panic[0].oid.or_panic
   when "2.16.840.1.101.3.4.2.1" then 1
   when "2.16.840.1.101.3.4.2.2" then 2
@@ -134,7 +134,7 @@ end
 
 # The hash a certificate's signature algorithm names, with its scheme and
 # PSS salt: sha*WithRSAEncryption, or RSASSA-PSS with its parameters.
-def certificate_scheme(algorithm : Array(DerValue)) : {String, String, Int32}?
+def certificate_scheme(algorithm: Array(DerValue)) -> {String, String, Int32}?
   case algorithm[0].oid.or_panic
   when "1.2.840.113549.1.1.5"  then {"v15", "SHA1", -1}
   when "1.2.840.113549.1.1.11" then {"v15", "SHA256", -1}

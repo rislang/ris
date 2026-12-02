@@ -50,49 +50,49 @@ import std/traits::{Comparable, Num, Hashable}
 pub trait Enumerable
   type Elem
 
-  abstract def each(& : Elem -> Nil) : Nil
+  abstract def each(& : Elem -> Nil) -> Nil
 
   # ---- building ------------------------------------------------------------
 
-  def to_a : Array(Elem)
+  def to_a -> Array(Elem)
     result = [] of Elem
     each { |e| result << e }
     result
   end
 
-  def size : Int32
+  def size -> Int32
     n = 0
     each { |e| n = n + 1 }
     n
   end
 
-  def empty? : Bool
+  def empty? -> Bool
     each { |e| return false }
     true
   end
 
-  def present? : Bool
+  def present? -> Bool
     !empty?
   end
 
   # ---- predicates ----------------------------------------------------------
 
-  def all?(& : Elem -> Bool) : Bool
+  def all?(& : Elem -> Bool) -> Bool
     each { |e| return false unless yield e }
     true
   end
 
-  def any?(& : Elem -> Bool) : Bool
+  def any?(& : Elem -> Bool) -> Bool
     each { |e| return true if yield e }
     false
   end
 
-  def none?(& : Elem -> Bool) : Bool
+  def none?(& : Elem -> Bool) -> Bool
     each { |e| return false if yield e }
     true
   end
 
-  def one?(& : Elem -> Bool) : Bool
+  def one?(& : Elem -> Bool) -> Bool
     found = false
     each do |e|
       if yield e
@@ -103,7 +103,7 @@ pub trait Enumerable
     found
   end
 
-  def count(& : Elem -> Bool) : Int32
+  def count(& : Elem -> Bool) -> Int32
     n = 0
     each { |e| n = n + 1 if yield e }
     n
@@ -135,12 +135,12 @@ pub trait Enumerable
   # `max?`/`max`, `min?`/`min`, `first?`/`first` and `minmax?`/`minmax` keep
   # their pairs: there the plain name raising *is* the common case.
 
-  def find(& : Elem -> Bool) : Elem?
+  def find(& : Elem -> Bool) -> Elem?
     each { |e| return e if yield e }
     nil
   end
 
-  def index(& : Elem -> Bool) : Int32?
+  def index(& : Elem -> Bool) -> Int32?
     i = 0
     each do |e|
       return i if yield e
@@ -149,12 +149,12 @@ pub trait Enumerable
     nil
   end
 
-  def first? : Elem?
+  def first? -> Elem?
     each { |e| return e }
     nil
   end
 
-  def first : Elem
+  def first -> Elem
     each { |e| return e }
     raise "first of an empty collection"
   end
@@ -164,19 +164,19 @@ pub trait Enumerable
   # `U` belongs to the method, not to the trait: `map` is one method that works
   # for every result type, not one trait per result type (iyi SPEC II.6).
 
-  def map(& : Elem -> U) : Array(U) forall U
+  def map(& : Elem -> U) -> Array(U) forall U
     result = [] of U
     each { |e| result << yield e }
     result
   end
 
-  def flat_map(& : Elem -> Array(U)) : Array(U) forall U
+  def flat_map(& : Elem -> Array(U)) -> Array(U) forall U
     result = [] of U
     each { |e| (yield e).each { |inner| result << inner } }
     result
   end
 
-  def map_with_index(& : Elem, Int32 -> U) : Array(U) forall U
+  def map_with_index(& : Elem, Int32 -> U) -> Array(U) forall U
     result = [] of U
     i = 0
     each do |e|
@@ -186,19 +186,19 @@ pub trait Enumerable
     result
   end
 
-  def select(& : Elem -> Bool) : Array(Elem)
+  def select(& : Elem -> Bool) -> Array(Elem)
     result = [] of Elem
     each { |e| result << e if yield e }
     result
   end
 
-  def reject(& : Elem -> Bool) : Array(Elem)
+  def reject(& : Elem -> Bool) -> Array(Elem)
     result = [] of Elem
     each { |e| result << e unless yield e }
     result
   end
 
-  def partition(& : Elem -> Bool) : Array(Array(Elem))
+  def partition(& : Elem -> Bool) -> Array(Array(Elem))
     yes = [] of Elem
     no = [] of Elem
     each do |e|
@@ -211,7 +211,7 @@ pub trait Enumerable
     [yes, no]
   end
 
-  def take(n : Int32) : Array(Elem)
+  def take(n: Int32) -> Array(Elem)
     # A negative prefix is not a prefix. `result.size >= n` holds before the
     # first element for any negative `n`, so the unchecked form answered `[]`
     # where `Array#first(-1)` and `Slice.new(-1)` refuse. `first(n)` forwards
@@ -232,7 +232,7 @@ pub trait Enumerable
     result
   end
 
-  def skip(n : Int32) : Array(Elem)
+  def skip(n: Int32) -> Array(Elem)
     # Dropping a negative number of elements is the same mistake as taking one,
     # and the unchecked form hid it by answering with everything.
     raise "negative count: #{n}" if n < 0
@@ -245,7 +245,7 @@ pub trait Enumerable
     result
   end
 
-  def take_while(& : Elem -> Bool) : Array(Elem)
+  def take_while(& : Elem -> Bool) -> Array(Elem)
     result = [] of Elem
     each do |e|
       return result unless yield e
@@ -254,7 +254,7 @@ pub trait Enumerable
     result
   end
 
-  def skip_while(& : Elem -> Bool) : Array(Elem)
+  def skip_while(& : Elem -> Bool) -> Array(Elem)
     result = [] of Elem
     skipping = true
     each do |e|
@@ -266,13 +266,13 @@ pub trait Enumerable
 
   # ---- folding -------------------------------------------------------------
 
-  def reduce(initial : U, & : U, Elem -> U) : U forall U
+  def reduce(initial: U, & : U, Elem -> U) -> U forall U
     acc = initial
     each { |e| acc = yield acc, e }
     acc
   end
 
-  def each_with_index(& : Elem, Int32 -> Nil) : Nil
+  def each_with_index(& : Elem, Int32 -> Nil) -> Nil
     i = 0
     each do |e|
       yield e, i
@@ -284,7 +284,7 @@ pub trait Enumerable
   # It was the reverse, so `[[1], [2]].each_with_object([] of Int32) { |x,
   # acc| acc.concat(x) }` compiled under both and answered `[]` here: the
   # element was the one mutated (iyi SPEC III.1.7a's worst shape).
-  def each_with_object(obj : U, & : Elem, U -> Nil) : U forall U
+  def each_with_object(obj: U, & : Elem, U -> Nil) -> U forall U
     each { |e| yield e, obj }
     obj
   end
@@ -297,7 +297,7 @@ pub trait Enumerable
   #
   # Into one builder: adding each element to the text so far copied that
   # text once per element, and a `List` of 100,000 took nine seconds.
-  def join(separator : String = "") : String
+  def join(separator: String = "") -> String
     io = ""
     first = true
     each do |e|
@@ -320,12 +320,12 @@ pub trait Enumerable
   # `==` says and `[nan].includes?(nan)` does not. And so no bound: every
   # type has `==`, and the `Comparable` one left from the `<=>` days
   # refused a list of arrays, of nilable numbers or of any class.
-  def includes?(value : Elem) : Bool
+  def includes?(value: Elem) -> Bool
     each { |e| return true if e == value }
     false
   end
 
-  def max? : Elem? where Elem : Comparable
+  def max? -> Elem? where Elem : Comparable
     best = nil
     each do |e|
       current = best
@@ -334,13 +334,13 @@ pub trait Enumerable
     best
   end
 
-  def max : Elem where Elem : Comparable
+  def max -> Elem where Elem : Comparable
     found = max?
     return found unless found.nil?
     raise "max of an empty collection"
   end
 
-  def min? : Elem? where Elem : Comparable
+  def min? -> Elem? where Elem : Comparable
     best = nil
     each do |e|
       current = best
@@ -349,40 +349,40 @@ pub trait Enumerable
     best
   end
 
-  def min : Elem where Elem : Comparable
+  def min -> Elem where Elem : Comparable
     found = min?
     return found unless found.nil?
     raise "min of an empty collection"
   end
 
-  def sum : Elem where Elem : Num
+  def sum -> Elem where Elem : Num
     acc = Elem.zero
     each { |e| acc = acc.add(e) }
     acc
   end
 
-  def product : Elem where Elem : Num
+  def product -> Elem where Elem : Num
     acc = Elem.one
     each { |e| acc = acc.mul(e) }
     acc
   end
 
-  def tally : Hash(Elem, Int32) where Elem : Hashable
+  def tally -> Hash(Elem, Int32) where Elem : Hashable
     tally(Hash(Elem, Int32).new)
   end
 
-  def tally(counts : Hash(Elem, Int32)) : Hash(Elem, Int32) where Elem : Hashable
+  def tally(counts: Hash(Elem, Int32)) -> Hash(Elem, Int32) where Elem : Hashable
     each { |e| counts[e] = (counts[e]? || 0) + 1 }
     counts
   end
 
-  def sorted : Array(Elem) where Elem : Comparable
+  def sorted -> Array(Elem) where Elem : Comparable
     to_a.sorted { |a, b| (a <=> b) }
   end
 
   # ---- needing something of the block's result type -------------------------
 
-  def max_by?(& : Elem -> U) : Elem? forall U : Comparable
+  def max_by?(& : Elem -> U) -> Elem? forall U : Comparable
     max_by_entry { |e| yield e }[0]
   end
 
@@ -391,7 +391,7 @@ pub trait Enumerable
   # `List.new([nil, 1]).max_by { |x| x ? x : 5 }` as empty where
   # `Array#max_by` and the other library answer nil. `min_by` and
   # `minmax_by` read the key the same way.
-  def max_by(& : Elem -> U) : Elem forall U : Comparable
+  def max_by(& : Elem -> U) -> Elem forall U : Comparable
     entry = max_by_entry { |e| yield e }
     raise "max_by of an empty collection" if entry[1].nil?
     entry[0].as(Elem)
@@ -399,7 +399,7 @@ pub trait Enumerable
 
   # The first element with the largest key, and that key: nil only when
   # there was no element.
-  private def max_by_entry(& : Elem -> U) : Tuple(Elem?, U?) forall U : Comparable
+  private def max_by_entry(& : Elem -> U) -> Tuple(Elem?, U?) forall U : Comparable
     best = nil
     best_key = nil
     each do |e|
@@ -413,24 +413,24 @@ pub trait Enumerable
     {best, best_key}
   end
 
-  def group_by(& : Elem -> U) : Hash(U, Array(Elem)) forall U : Hashable
+  def group_by(& : Elem -> U) -> Hash(U, Array(Elem)) forall U : Hashable
     RisGrouped(Elem, U).new(to_a) { |e| yield e }.value
   end
 
-  def index_by(& : Elem -> U) : Hash(U, Elem) forall U : Hashable
+  def index_by(& : Elem -> U) -> Hash(U, Elem) forall U : Hashable
     index_by(Hash(U, Elem).new) { |e| yield e }
   end
 
-  def index_by(result : Hash(U, Elem), & : Elem -> U) : Hash(U, Elem) forall U : Hashable
+  def index_by(result: Hash(U, Elem), & : Elem -> U) -> Hash(U, Elem) forall U : Hashable
     each { |e| result[yield e] = e }
     result
   end
 
-  def to_h(& : Elem -> Tuple(K, V)) : Hash(K, V) forall K : Hashable, V
+  def to_h(& : Elem -> Tuple(K, V)) -> Hash(K, V) forall K : Hashable, V
     to_h(Hash(K, V).new) { |e| yield e }
   end
 
-  def to_h(result : Hash(K, V), & : Elem -> Tuple(K, V)) : Hash(K, V) forall K : Hashable, V
+  def to_h(result: Hash(K, V), & : Elem -> Tuple(K, V)) -> Hash(K, V) forall K : Hashable, V
     each do |e|
       pair = yield e
       result[pair[0]] = pair[1]
@@ -445,7 +445,7 @@ pub trait Enumerable
   # exception: they materialised `Array(Array(Elem))` and refused a block,
   # which allocates every window up front, the cost a block exists to
   # avoid. `Indexable` has had both shapes all along.
-  def each_slice(n : Int32, & : Array(Elem) -> Nil) : Nil
+  def each_slice(n: Int32, & : Array(Elem) -> Nil) -> Nil
     raise "slice size must be positive" if n <= 0
     current = [] of Elem
     each do |e|
@@ -459,7 +459,7 @@ pub trait Enumerable
   end
 
   # And the same windows as an array, for a caller that wants them all.
-  def each_slice(n : Int32) : Array(Array(Elem))
+  def each_slice(n: Int32) -> Array(Array(Elem))
     # The same refusal `Indexable#each_slice` makes: a window of zero is a
     # question with no answer, and the three trait towers gave it three
     # different ones - a panic here, nothing there, and a shift of an empty
@@ -480,7 +480,7 @@ pub trait Enumerable
 
   # Yields each overlapping window of *n* elements; nothing when the source
   # is shorter than one window.
-  def each_cons(n : Int32, & : Array(Elem) -> Nil) : Nil
+  def each_cons(n: Int32, & : Array(Elem) -> Nil) -> Nil
     raise "cons size must be positive" if n <= 0
     window = [] of Elem
     each do |e|
@@ -490,11 +490,11 @@ pub trait Enumerable
     end
   end
 
-  def in_slices_of(n : Int32) : Array(Array(Elem))
+  def in_slices_of(n: Int32) -> Array(Array(Elem))
     each_slice(n)
   end
 
-  def each_cons(n : Int32) : Array(Array(Elem))
+  def each_cons(n: Int32) -> Array(Array(Elem))
     raise "cons size must be positive" if n <= 0
     result = [] of Array(Elem)
     window = [] of Elem
@@ -509,7 +509,7 @@ pub trait Enumerable
   # Whether there is a previous element is a flag, not a nil: an element
   # that is itself nil is still an element, and `[nil, 2]` has the pair
   # `{nil, 2}`. The nil test skipped every pair whose first half was nil.
-  def each_cons_pair(& : Elem, Elem -> Nil) : Nil
+  def each_cons_pair(& : Elem, Elem -> Nil) -> Nil
     started = false
     previous = nil
     each do |e|
@@ -519,7 +519,7 @@ pub trait Enumerable
     end
   end
 
-  def each_step(n : Int32, & : Elem -> Nil) : Nil
+  def each_step(n: Int32, & : Elem -> Nil) -> Nil
     raise "step size must be positive" if n <= 0
     i = 0
     each do |e|
@@ -531,7 +531,7 @@ pub trait Enumerable
   # The same flag as `each_cons_pair`: with the nil test, a nil element
   # read as "no previous element", so the block was never asked about the
   # element after it and `[nil, nil, 1]` came back as one chunk.
-  def chunk_while(& : Elem, Elem -> Bool) : Array(Array(Elem))
+  def chunk_while(& : Elem, Elem -> Bool) -> Array(Array(Elem))
     chunks = [] of Array(Elem)
     current = [] of Elem
     started = false
@@ -551,7 +551,7 @@ pub trait Enumerable
     chunks
   end
 
-  def cycle(n : Int32, & : Elem -> Nil) : Nil
+  def cycle(n: Int32, & : Elem -> Nil) -> Nil
     i = 0
     while i < n
       each { |e| yield e }
@@ -559,11 +559,11 @@ pub trait Enumerable
     end
   end
 
-  def first(n : Int32) : Array(Elem)
+  def first(n: Int32) -> Array(Elem)
     take(n)
   end
 
-  def compact_map(& : Elem -> U?) : Array(U) forall U
+  def compact_map(& : Elem -> U?) -> Array(U) forall U
     result = [] of U
     each do |e|
       value = yield e
@@ -576,7 +576,7 @@ pub trait Enumerable
   # non-nil one, `false` included, so `[1, 2, 3, 4].find_value { |i| i > 2 }`
   # answered false where the other library documents true for that very
   # call, and `{ |i| i > 8 }` answered false where it answers nil.
-  def find_value(& : Elem -> U?) : U? forall U
+  def find_value(& : Elem -> U?) -> U? forall U
     each do |e|
       value = yield e
       return value if value
@@ -584,7 +584,7 @@ pub trait Enumerable
     nil
   end
 
-  def accumulate(initial : U, & : U, Elem -> U) : Array(U) forall U
+  def accumulate(initial: U, & : U, Elem -> U) -> Array(U) forall U
     acc = initial
     result = [acc]
     each do |e|
@@ -596,7 +596,7 @@ pub trait Enumerable
 
   # A flag for "an element was seen", not a nil accumulator: a nil element
   # reset the fold, so `[nil, 2]` answered 2 without calling the block.
-  def reduce?(& : Elem, Elem -> Elem) : Elem?
+  def reduce?(& : Elem, Elem -> Elem) -> Elem?
     found = false
     acc = nil
     each do |e|
@@ -609,7 +609,7 @@ pub trait Enumerable
   # Refused under its own name, as `minmax` below is: delegated, a size of
   # zero was refused with `each_slice`'s sentence, "slice size must be
   # positive", from a call the reader never wrote.
-  def in_groups_of(n : Int32, filler : Elem) : Array(Array(Elem))
+  def in_groups_of(n: Int32, filler: Elem) -> Array(Array(Elem))
     raise "group size must be positive" if n <= 0
     groups = each_slice(n)
     last = groups.last?
@@ -621,7 +621,7 @@ pub trait Enumerable
     groups
   end
 
-  def zip(other : O) : Array(Tuple(Elem, O::Elem)) forall O : Enumerable
+  def zip(other: O) -> Array(Tuple(Elem, O::Elem)) forall O : Enumerable
     # iyi SPEC II.6 finding 6: a
     # `zip(*others : Indexable | Iterable | Iterator)` is duck typing left over
     # from having no traits. One bound replaces the union, and `O::Elem` names
@@ -639,17 +639,17 @@ pub trait Enumerable
     result
   end
 
-  def min_by?(& : Elem -> U) : Elem? forall U : Comparable
+  def min_by?(& : Elem -> U) -> Elem? forall U : Comparable
     min_by_entry { |e| yield e }[0]
   end
 
-  def min_by(& : Elem -> U) : Elem forall U : Comparable
+  def min_by(& : Elem -> U) -> Elem forall U : Comparable
     entry = min_by_entry { |e| yield e }
     raise "min_by of an empty collection" if entry[1].nil?
     entry[0].as(Elem)
   end
 
-  private def min_by_entry(& : Elem -> U) : Tuple(Elem?, U?) forall U : Comparable
+  private def min_by_entry(& : Elem -> U) -> Tuple(Elem?, U?) forall U : Comparable
     best = nil
     best_key = nil
     each do |e|
@@ -663,7 +663,7 @@ pub trait Enumerable
     {best, best_key}
   end
 
-  def max_of?(& : Elem -> U) : U? forall U : Comparable
+  def max_of?(& : Elem -> U) -> U? forall U : Comparable
     best = nil
     each do |e|
       key = yield e
@@ -673,13 +673,13 @@ pub trait Enumerable
     best
   end
 
-  def max_of(& : Elem -> U) : U forall U : Comparable
+  def max_of(& : Elem -> U) -> U forall U : Comparable
     found = max_of? { |e| yield e }
     return found unless found.nil?
     raise "max_of of an empty collection"
   end
 
-  def min_of?(& : Elem -> U) : U? forall U : Comparable
+  def min_of?(& : Elem -> U) -> U? forall U : Comparable
     best = nil
     each do |e|
       key = yield e
@@ -689,7 +689,7 @@ pub trait Enumerable
     best
   end
 
-  def min_of(& : Elem -> U) : U forall U : Comparable
+  def min_of(& : Elem -> U) -> U forall U : Comparable
     found = min_of? { |e| yield e }
     return found unless found.nil?
     raise "min_of of an empty collection"
@@ -699,7 +699,7 @@ pub trait Enumerable
   # collection twice, so a source that can be read once (a pipe, a
   # generator) answered {1, nil} for [3, 1, 4, 1, 5] and `minmax` refused
   # it as empty.
-  def minmax? : Tuple(Elem?, Elem?) where Elem : Comparable
+  def minmax? -> Tuple(Elem?, Elem?) where Elem : Comparable
     low = nil
     high = nil
     each do |e|
@@ -714,7 +714,7 @@ pub trait Enumerable
   # Refuses under its own name rather than letting `min`'s refusal surface
   # from a call the reader never wrote: `minmax` of an empty collection is
   # `minmax`'s mistake, not `min`'s.
-  def minmax : Tuple(Elem, Elem) where Elem : Comparable
+  def minmax -> Tuple(Elem, Elem) where Elem : Comparable
     pair = minmax?
     low = pair[0]
     high = pair[1]
@@ -724,12 +724,12 @@ pub trait Enumerable
     {low, high}
   end
 
-  def minmax_by?(& : Elem -> U) : Tuple(Elem?, Elem?) forall U : Comparable
+  def minmax_by?(& : Elem -> U) -> Tuple(Elem?, Elem?) forall U : Comparable
     entry = minmax_by_entry { |e| yield e }
     {entry[0], entry[1]}
   end
 
-  def minmax_by(& : Elem -> U) : Tuple(Elem, Elem) forall U : Comparable
+  def minmax_by(& : Elem -> U) -> Tuple(Elem, Elem) forall U : Comparable
     entry = minmax_by_entry { |e| yield e }
     raise "minmax_by of an empty collection" if entry[2].nil?
     {entry[0].as(Elem), entry[1].as(Elem)}
@@ -737,7 +737,7 @@ pub trait Enumerable
 
   # The first smallest and first largest elements, and the smallest key,
   # which is nil only when there was no element.
-  private def minmax_by_entry(& : Elem -> U) : Tuple(Elem?, Elem?, U?) forall U : Comparable
+  private def minmax_by_entry(& : Elem -> U) -> Tuple(Elem?, Elem?, U?) forall U : Comparable
     min_elem = nil
     max_elem = nil
     min_key = nil
@@ -758,7 +758,7 @@ pub trait Enumerable
     {min_elem, max_elem, min_key}
   end
 
-  def minmax_of?(& : Elem -> U) : Tuple(U?, U?) forall U : Comparable
+  def minmax_of?(& : Elem -> U) -> Tuple(U?, U?) forall U : Comparable
     low = nil
     high = nil
     each do |e|
@@ -775,7 +775,7 @@ pub trait Enumerable
     {low, high}
   end
 
-  def minmax_of(& : Elem -> U) : Tuple(U, U) forall U : Comparable
+  def minmax_of(& : Elem -> U) -> Tuple(U, U) forall U : Comparable
     pair = minmax_of? { |e| yield e }
     low = pair[0]
     high = pair[1]
@@ -785,11 +785,11 @@ pub trait Enumerable
     {low, high}
   end
 
-  def tally_by(& : Elem -> U) : Hash(U, Int32) forall U : Hashable
+  def tally_by(& : Elem -> U) -> Hash(U, Int32) forall U : Hashable
     tally_by(Hash(U, Int32).new) { |e| yield e }
   end
 
-  def tally_by(counts : Hash(U, Int32), & : Elem -> U) : Hash(U, Int32) forall U : Hashable
+  def tally_by(counts: Hash(U, Int32), & : Elem -> U) -> Hash(U, Int32) forall U : Hashable
     each do |e|
       key = yield e
       counts[key] = (counts[key]? || 0) + 1
@@ -797,7 +797,7 @@ pub trait Enumerable
     counts
   end
 
-  def sum_by(& : Elem -> U) : U forall U : Num
+  def sum_by(& : Elem -> U) -> U forall U : Num
     acc = U.zero
     each { |e| acc = acc.add(yield e) }
     acc
@@ -841,9 +841,9 @@ end
 # Build the map and its bucket storage at the caller's constructor scope.
 @[OnTape]
 struct RisGrouped(E, U)
-  getter value : Hash(U, Array(E))
+  getter value: Hash(U, Array(E))
 
-  def initialize(elements : Array(E), & : E -> U)
+  def initialize(elements: Array(E), & : E -> U)
     groups = Hash(U, Array(E)).new
     indexes = Hash(U, Int32).new
     buckets = Array(Array(E)).new(elements.size) { [] of E }

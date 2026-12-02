@@ -4,10 +4,10 @@ module test/iterator_stop
 import std/iterator::{Stop}
 
 struct Countdown
-  def initialize(@n : Int32)
+  def initialize(@n: Int32)
   end
 
-  def next : Int32 | Stop
+  def next -> Int32 | Stop
     return Stop.new if @n == 0
     @n -= 1
     @n

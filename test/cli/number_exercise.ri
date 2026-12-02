@@ -18,15 +18,15 @@
 # Exits non-zero at the first check that does not hold.
 module main
 
-def assert_true(condition : Bool, msg : String) : Nil
+def assert_true(condition: Bool, msg: String) -> Nil
   raise "assert failed: #{msg}" unless condition
 end
 
-def assert_int(actual : Int32, expected : Int32, msg : String) : Nil
+def assert_int(actual: Int32, expected: Int32, msg: String) -> Nil
   raise "assert failed: #{msg} (#{actual} != #{expected})" unless actual == expected
 end
 
-def assert_str(actual : String, expected : String, msg : String) : Nil
+def assert_str(actual: String, expected: String, msg: String) -> Nil
   raise "assert failed: #{msg} (#{actual} != #{expected})" unless actual == expected
 end
 
@@ -329,7 +329,7 @@ assert_int(0x10FFFF.chr.ord, 0x10FFFF, "number: chr reads the last code point")
 # over the bits of every power in its sweep, the same fold Python makes
 # over `float(Fraction(base) ** i)`, which is correctly rounded; the
 # spot values are Python's, the last two from `decimal` at 80 digits.
-def power_digest(base : Float64, from : Int32, to : Int32) : UInt64
+def power_digest(base: Float64, from: Int32, to: Int32) -> UInt64
   digest = 0xCBF29CE484222325_u64
   (from..to).each { |i| digest = (digest ^ IyiFloatText.bits_of(base ** i)) &* 0x100000001B3_u64 }
   digest

@@ -1,6 +1,6 @@
 @[OnTape]
 class TextResetUnion
-  @text : String | Array(String) = ""
+  @text: String | Array(String) = ""
 
   def append
     @text << "old"

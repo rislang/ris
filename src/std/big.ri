@@ -70,16 +70,16 @@ import std/traits::{Comparable, Num, Hashable}
 
 @[OnTape]
 private struct RisMulFrame
-  property a : Array::View(UInt64)
-  property b : Array::View(UInt64)
-  property z0 : Array::View(UInt64)
-  property z2 : Array::View(UInt64)
-  property res : Array::View(UInt64)
-  property stage : Int32
-  property k : Int32
-  property offset : Int32
+  property a: Array::View(UInt64)
+  property b: Array::View(UInt64)
+  property z0: Array::View(UInt64)
+  property z2: Array::View(UInt64)
+  property res: Array::View(UInt64)
+  property stage: Int32
+  property k: Int32
+  property offset: Int32
 
-  def initialize(a : Array::View(UInt64), b : Array::View(UInt64))
+  def initialize(a: Array::View(UInt64), b: Array::View(UInt64))
     @a = a
     @b = b
     @z0 = a
@@ -94,7 +94,7 @@ private struct RisMulFrame
   # Refills this frame for the factors *a* and *b*, trimmed of their high
   # zero limbs: mul_karatsuba's loop reuses its stack's frames, since one
   # made in a round would end with the round (SPEC 1.1, 3.6).
-  def reset(a : Array::View(UInt64), b : Array::View(UInt64)) : Nil
+  def reset(a: Array::View(UInt64), b: Array::View(UInt64)) -> Nil
     na = a.size
     nb = b.size
     while na > 0 && a[na - 1] == 0_u64
@@ -115,43 +115,43 @@ private struct RisMulFrame
 end
 
 class RisBigScratch
-  @limbs : Array(UInt64)
+  @limbs: Array(UInt64)
 
-  def initialize(capacity : Int32 = 128)
+  def initialize(capacity: Int32 = 128)
     @limbs = Array(UInt64).new(capacity)
   end
 
-  def keep(value : BigInt) : BigInt
+  def keep(value: BigInt) -> BigInt
     BigInt.new(value.sign, keep_limbs(value.limbs))
   end
 
-  def keep_limbs(value : Array(UInt64) | Array::View(UInt64)) : Array::View(UInt64)
+  def keep_limbs(value: Array(UInt64) | Array::View(UInt64)) -> Array::View(UInt64)
     start = @limbs.size
     @limbs.concat(value)
     @limbs[start, value.size]
   end
 
-  def zeros(count : Int32) : Array::View(UInt64)
+  def zeros(count: Int32) -> Array::View(UInt64)
     start = @limbs.size
     count.times { @limbs << 0_u64 }
     @limbs[start, count]
   end
 
-  def pair(value : Tuple(BigInt, BigInt)) : Tuple(BigInt, BigInt)
+  def pair(value: Tuple(BigInt, BigInt)) -> Tuple(BigInt, BigInt)
     {keep(value[0]), keep(value[1])}
   end
 end
 
 @[OnTape]
 struct RisBigDivision
-  getter pair : Tuple(BigInt, BigInt)
+  getter pair: Tuple(BigInt, BigInt)
 
-  def initialize(left : BigInt, right : BigInt)
+  def initialize(left: BigInt, right: BigInt)
     scratch = RisBigScratch.new(left.limbs.size + right.limbs.size)
     @pair = left.divmod_into(right, scratch)
   end
 
-  def self.result(value : RisBigDivision) : Tuple(BigInt, BigInt)
+  def self.result(value: RisBigDivision) -> Tuple(BigInt, BigInt)
     value.pair
   end
 end
@@ -179,8 +179,8 @@ end
 
 @[OnTape]
 pub struct BigInt
-  getter sign : Int32
-  getter limbs : Array::View(UInt64)
+  getter sign: Int32
+  getter limbs: Array::View(UInt64)
 
   # Crossover point above which Karatsuba multiplication is used.
   # Empirically measured: schoolbook is faster below 64 limbs (2048 bits)
@@ -189,8 +189,8 @@ pub struct BigInt
 
   # Raw constructor from sign and limbs. Trims leading zero limbs to enforce
   # the canonical representation invariant: zero has empty limbs and sign 0.
-  def initialize(sign : Int32,
-                 limbs : Array(UInt64) | Array::View(UInt64))
+  def initialize(sign: Int32,
+                 limbs: Array(UInt64) | Array::View(UInt64))
     count = limbs.size
     while count > 0 && limbs[count - 1] == 0_u64
       count -= 1
@@ -199,13 +199,13 @@ pub struct BigInt
     @limbs = limbs[0, count]
   end
 
-  def initialize(value : BigInt)
+  def initialize(value: BigInt)
     @sign = value.sign
     @limbs = value.limbs
   end
 
   # Constructs a BigInt from an Int64.
-  def self.new(val : Int64) : BigInt
+  def self.new(val: Int64) -> BigInt
     return BigInt.zero if val == 0_i64
     if val < 0_i64
       sign = -1
@@ -222,30 +222,30 @@ pub struct BigInt
   end
 
   # Constructs a BigInt from an Int32.
-  def self.new(val : Int32) : BigInt
+  def self.new(val: Int32) -> BigInt
     new(val.to_i64)
   end
 
   # Parses a BigInt from a string in the given base (2..36, default 10).
   # Supports leading whitespace, optional sign ('+' or '-'), and base prefixes
   # (0x/0X for hex, 0b/0B for binary, 0o/0O for octal).
-  def self.new(str : String, base : Int32 = 10) : BigInt
+  def self.new(str: String, base: Int32 = 10) -> BigInt
     parse(str, base)
   end
 
   # Parses a hexadecimal string (with or without '0x' prefix).
-  def self.from_hex(str : String) : BigInt
+  def self.from_hex(str: String) -> BigInt
     parse(str, 16)
   end
 
   # The big-endian *bytes* as a non-negative BigInt: a key, a signature, a
   # coordinate as cryptography writes them. Four bytes a limb, the low
   # limb from the last four.
-  def self.from_bytes(bytes : Array::View(UInt8)) : BigInt
+  def self.from_bytes(bytes: Array::View(UInt8)) -> BigInt
     BigInt.new(1, byte_limbs(bytes))
   end
 
-  private def self.byte_limbs(bytes : Array::View(UInt8)) : Array(UInt64)
+  private def self.byte_limbs(bytes: Array::View(UInt8)) -> Array(UInt64)
     limbs = Array(UInt64).new((bytes.size + 3) // 4, 0_u64)
     n = bytes.size
     i = 0
@@ -260,7 +260,7 @@ pub struct BigInt
   # inverse of `from_bytes` at a fixed width, which is how a signature or a
   # coordinate is written. Nil for a negative value or one that does not
   # fit, never a value cut short.
-  def to_bytes(size : Int32) : Array(UInt8)?
+  def to_bytes(size: Int32) -> Array(UInt8)?
     return nil if negative? || size < 0
     bytes = Array(UInt8).new(size, 0_u8)
     i = 0
@@ -283,19 +283,19 @@ pub struct BigInt
   end
 
   # Parses a string with full error checking.
-  def self.parse(str : String, base : Int32 = 10) : BigInt
+  def self.parse(str: String, base: Int32 = 10) -> BigInt
     BigInt.signed(BigInt.parse_limbs(str, base))
   end
 
   # *limbs* with a sign marker last (1 for negative), as parse_limbs
   # answers them.
-  protected def self.signed(limbs : Array(UInt64)) : BigInt
+  protected def self.signed(limbs: Array(UInt64)) -> BigInt
     BigInt.new(limbs.last == 1_u64 ? -1 : 1, limbs[0, limbs.size - 1])
   end
 
   # parse's magnitude, then 1 when it is negative: a flat Array that moves
   # to the caller.
-  protected def self.parse_limbs(str : String, base : Int32) : Array(UInt64)
+  protected def self.parse_limbs(str: String, base: Int32) -> Array(UInt64)
     raise "invalid base: #{base} (must be 2..36)" if base < 2 || base > 36
 
     bytes = str
@@ -368,7 +368,7 @@ pub struct BigInt
 
   # A digit byte's value in any base up to 36, or 36 for a byte that is a
   # digit in none.
-  protected def self.digit_value(byte : UInt8) : Int32
+  protected def self.digit_value(byte: UInt8) -> Int32
     if byte >= 48_u8 && byte <= 57_u8
       (byte - 48_u8).to_i32
     elsif byte >= 97_u8 && byte <= 122_u8
@@ -383,7 +383,7 @@ pub struct BigInt
   # The value of `digits`, most significant first, in `base`, appended
   # to *limbs*. A power-of-two base packs the digits' bits into limbs;
   # any other runs one multiply-add per chunk of digits, in place.
-  protected def self.from_digits(digits : Array(UInt8), base : Int32, limbs : Array(UInt64)) : Nil
+  protected def self.from_digits(digits: Array(UInt8), base: Int32, limbs: Array(UInt64)) -> Nil
     count = digits.size
     return if count == 0
     if base & (base - 1) == 0
@@ -438,56 +438,56 @@ pub struct BigInt
   end
 
   # Number of limbs currently allocated.
-  def size : Int32
+  def size -> Int32
     @limbs.size
   end
 
   # Returns true if this number is zero.
-  def zero? : Bool
+  def zero? -> Bool
     @sign == 0
   end
 
   # Returns true if this number is strictly positive (> 0).
-  def positive? : Bool
+  def positive? -> Bool
     @sign > 0
   end
 
   # Returns true if this number is strictly negative (< 0).
-  def negative? : Bool
+  def negative? -> Bool
     @sign < 0
   end
 
   # Returns true if this number is even.
-  def even? : Bool
+  def even? -> Bool
     @limbs.empty? || (@limbs[0] & 1_u64) == 0_u64
   end
 
   # Returns true if this number is odd.
-  def odd? : Bool
+  def odd? -> Bool
     !even?
   end
 
   # Returns the absolute value of self.
-  def abs : BigInt
+  def abs -> BigInt
     BigInt.new(@sign < 0 ? 1 : @sign, @limbs)
   end
 
   # Returns the negated value of self (-self).
-  def negate : BigInt
+  def negate -> BigInt
     BigInt.new(-@sign, @limbs)
   end
 
-  def - : BigInt
+  def - -> BigInt
     negate
   end
 
-  def + : BigInt
+  def + -> BigInt
     self
   end
 
   # Magnitude comparison: compares |self| and |other|.
   # Returns -1 if |self| < |other|, 0 if |self| == |other|, 1 if |self| > |other|.
-  def cmp_abs(other : BigInt) : Int32
+  def cmp_abs(other: BigInt) -> Int32
     if @limbs.size != other.limbs.size
       return @limbs.size < other.limbs.size ? -1 : 1
     end
@@ -502,73 +502,73 @@ pub struct BigInt
   end
 
   # Three-way comparison is `<=>`, from `impl Comparable` below.
-  def !=(other : BigInt) : Bool
+  def !=(other: BigInt) -> Bool
     (self <=> other) != 0
   end
 
   # Comparison overloads for Int64 and Int32
-  def <=>(other : Int64) : Int32
+  def <=>(other: Int64) -> Int32
     (self <=> BigInt.new(other))
   end
 
-  def ==(other : Int64) : Bool
+  def ==(other: Int64) -> Bool
     (self <=> other) == 0
   end
 
-  def !=(other : Int64) : Bool
+  def !=(other: Int64) -> Bool
     (self <=> other) != 0
   end
 
-  def <(other : Int64) : Bool
+  def <(other: Int64) -> Bool
     (self <=> other) < 0
   end
 
-  def <=(other : Int64) : Bool
+  def <=(other: Int64) -> Bool
     (self <=> other) <= 0
   end
 
-  def >(other : Int64) : Bool
+  def >(other: Int64) -> Bool
     (self <=> other) > 0
   end
 
-  def >=(other : Int64) : Bool
+  def >=(other: Int64) -> Bool
     (self <=> other) >= 0
   end
 
-  def <=>(other : Int32) : Int32
+  def <=>(other: Int32) -> Int32
     (self <=> other.to_i64)
   end
 
-  def ==(other : Int32) : Bool
+  def ==(other: Int32) -> Bool
     (self <=> other) == 0
   end
 
-  def !=(other : Int32) : Bool
+  def !=(other: Int32) -> Bool
     (self <=> other) != 0
   end
 
-  def <(other : Int32) : Bool
+  def <(other: Int32) -> Bool
     (self <=> other) < 0
   end
 
-  def <=(other : Int32) : Bool
+  def <=(other: Int32) -> Bool
     (self <=> other) <= 0
   end
 
-  def >(other : Int32) : Bool
+  def >(other: Int32) -> Bool
     (self <=> other) > 0
   end
 
-  def >=(other : Int32) : Bool
+  def >=(other: Int32) -> Bool
     (self <=> other) >= 0
   end
 
   # Addition
-  def +(other : BigInt) : BigInt
+  def +(other: BigInt) -> BigInt
     BigInt.new(self, other, RisBigAdd.new)
   end
 
-  def initialize(left : BigInt, other : BigInt, operation : RisBigAdd)
+  def initialize(left: BigInt, other: BigInt, operation: RisBigAdd)
     @sign = left.sign
     @limbs = left.limbs
     return initialize(other) if zero?
@@ -590,20 +590,20 @@ pub struct BigInt
     end
   end
 
-  def +(other : Int64) : BigInt
+  def +(other: Int64) -> BigInt
     self + BigInt.new(other)
   end
 
-  def +(other : Int32) : BigInt
+  def +(other: Int32) -> BigInt
     self + BigInt.new(other.to_i64)
   end
 
   # Subtraction: the sum with the other's sign turned, without copying it.
-  def -(other : BigInt) : BigInt
+  def -(other: BigInt) -> BigInt
     BigInt.new(self, other, RisBigSubtract.new)
   end
 
-  def initialize(left : BigInt, other : BigInt, operation : RisBigSubtract)
+  def initialize(left: BigInt, other: BigInt, operation: RisBigSubtract)
     @sign = left.sign
     @limbs = left.limbs
     return if other.zero?
@@ -622,18 +622,18 @@ pub struct BigInt
     end
   end
 
-  def -(other : Int64) : BigInt
+  def -(other: Int64) -> BigInt
     self - BigInt.new(other)
   end
 
-  def -(other : Int32) : BigInt
+  def -(other: Int32) -> BigInt
     self - BigInt.new(other.to_i64)
   end
 
   # The limb loops below go through the arrays' pointers: every index is
   # inside the sizes they are given, and a bounds check and a growth check
   # per limb were most of what adding, multiplying and dividing cost.
-  private def add_abs_limbs(a : Array(UInt64) | Array::View(UInt64), b : Array(UInt64) | Array::View(UInt64)) : Array(UInt64)
+  private def add_abs_limbs(a: Array(UInt64) | Array::View(UInt64), b: Array(UInt64) | Array::View(UInt64)) -> Array(UInt64)
     long = a.size >= b.size ? a : b
     short = a.size >= b.size ? b : a
     n = long.size
@@ -662,7 +662,7 @@ pub struct BigInt
   end
 
   # |a| - |b|, |a| at least |b|.
-  private def sub_abs_limbs(a : Array(UInt64) | Array::View(UInt64), b : Array(UInt64) | Array::View(UInt64)) : Array(UInt64)
+  private def sub_abs_limbs(a: Array(UInt64) | Array::View(UInt64), b: Array(UInt64) | Array::View(UInt64)) -> Array(UInt64)
     n = a.size
     m = b.size
     res = Array(UInt64).new(n, 0_u64)
@@ -687,11 +687,11 @@ pub struct BigInt
   end
 
   # Multiplication
-  def *(other : BigInt) : BigInt
+  def *(other: BigInt) -> BigInt
     BigInt.new(self, other, RisBigMultiply.new)
   end
 
-  def initialize(left : BigInt, other : BigInt, operation : RisBigMultiply)
+  def initialize(left: BigInt, other: BigInt, operation: RisBigMultiply)
     @sign = left.sign
     @limbs = left.limbs
     return initialize(BigInt.zero) if zero? || other.zero?
@@ -705,7 +705,7 @@ pub struct BigInt
     initialize(sign, res_limbs)
   end
 
-  def *(other : Int64) : BigInt
+  def *(other: Int64) -> BigInt
     magnitude = other == -9223372036854775808_i64 ? 0x8000000000000000_u64 : (other < 0_i64 ? -other : other).to_u64
     result = if zero? || other == 0_i64
                BigInt.zero
@@ -717,12 +717,12 @@ pub struct BigInt
     result.copy_to(RisCurrentTape.new)
   end
 
-  def *(other : Int32) : BigInt
+  def *(other: Int32) -> BigInt
     self * other.to_i64
   end
 
   # |a| times one limb, in one pass.
-  private def mul_limb(a : Array(UInt64) | Array::View(UInt64), limb : UInt64) : Array(UInt64)
+  private def mul_limb(a: Array(UInt64) | Array::View(UInt64), limb: UInt64) -> Array(UInt64)
     n = a.size
     res = Array(UInt64).new(n + 1, 0_u64)
     r = res.view
@@ -741,7 +741,7 @@ pub struct BigInt
   end
 
   # The product starts with zero limbs on the caller's tape.
-  private def mul_schoolbook(a : Array(UInt64) | Array::View(UInt64), b : Array(UInt64) | Array::View(UInt64)) : Array(UInt64)
+  private def mul_schoolbook(a: Array(UInt64) | Array::View(UInt64), b: Array(UInt64) | Array::View(UInt64)) -> Array(UInt64)
     n = a.size
     m = b.size
     res = Array(UInt64).new(n + m, 0_u64)
@@ -773,7 +773,7 @@ pub struct BigInt
     res
   end
 
-  private def shift_limbs_left(a : Array(UInt64) | Array::View(UInt64), k : Int32) : Array(UInt64)
+  private def shift_limbs_left(a: Array(UInt64) | Array::View(UInt64), k: Int32) -> Array(UInt64)
     return a.dup if a.empty? || k <= 0
     res = Array(UInt64).new(a.size + k) { 0_u64 }
     i = 0
@@ -786,9 +786,9 @@ pub struct BigInt
 
   # An explicit stack keeps scratch on the caller's tape. Each frame
   # holds fixed views; no growing local crosses a recursive call.
-  private def mul_karatsuba(a : Array(UInt64) | Array::View(UInt64),
-                            b : Array(UInt64) | Array::View(UInt64),
-                            threshold : Int32) : Array(UInt64)
+  private def mul_karatsuba(a: Array(UInt64) | Array::View(UInt64),
+                            b: Array(UInt64) | Array::View(UInt64),
+                            threshold: Int32) -> Array(UInt64)
     scratch = RisBigScratch.new(a.size + b.size)
     output = Array(UInt64).new(a.size + b.size)
     frames = Array(RisMulFrame).new(32, RisMulFrame.new(a.view, b.view))
@@ -901,11 +901,11 @@ pub struct BigInt
   # value twice a divisor of 524,288 bits took 282 ms in a release build
   # and one of 2,097,152 bits 4,929 ms, four times over per doubling,
   # where these take 179 and 1,964.
-  def divmod(other : BigInt) : Tuple(BigInt, BigInt)
+  def divmod(other: BigInt) -> Tuple(BigInt, BigInt)
     RisBigDivision.result(RisBigDivision.new(self, other))
   end
 
-  protected def divmod_into(other : BigInt, scratch : RisBigScratch) : Tuple(BigInt, BigInt)
+  protected def divmod_into(other: BigInt, scratch: RisBigScratch) -> Tuple(BigInt, BigInt)
     raise "division by zero" if other.zero?
     divisor_bits = BigInt.bit_length(other)
     if divisor_bits > DIVIDE_RECURSIVE_BITS && BigInt.bit_length(self) - divisor_bits > DIVIDE_SPLIT_BITS
@@ -916,7 +916,7 @@ pub struct BigInt
   end
 
   # Knuth's Algorithm D, with the signs `divmod` gives.
-  protected def divmod_long_into(other : BigInt, scratch : RisBigScratch) : Tuple(BigInt, BigInt)
+  protected def divmod_long_into(other: BigInt, scratch: RisBigScratch) -> Tuple(BigInt, BigInt)
     raise "division by zero" if other.zero?
     return scratch.pair({BigInt.zero, BigInt.zero}) if zero?
 
@@ -1080,7 +1080,7 @@ pub struct BigInt
   # quotient and short of it by less than A / B^2 + 1, at most three; a - q
   # b is taken in one pass and the divisor taken off what is left while it
   # is not below it.
-  protected def divmod_one_limb_into(other : BigInt, shift : Int32, q_sign : Int32, r_sign : Int32, scratch : RisBigScratch) : Tuple(BigInt, BigInt)
+  protected def divmod_one_limb_into(other: BigInt, shift: Int32, q_sign: Int32, r_sign: Int32, scratch: RisBigScratch) -> Tuple(BigInt, BigInt)
     q = BigInt.window(@limbs, shift) // (BigInt.window(other.limbs, shift) + 1_u64)
     n = @limbs.size
     m = other.limbs.size
@@ -1128,7 +1128,7 @@ pub struct BigInt
   end
 
   # |value| over 2^shift, for one under 2^64: the limbs from bit *shift*.
-  protected def self.window(limbs : Array(UInt64) | Array::View(UInt64), shift : Int32) : UInt64
+  protected def self.window(limbs: Array(UInt64) | Array::View(UInt64), shift: Int32) -> UInt64
     i = shift >> 5
     s = (shift & 31).to_u64
     w = limbs[i].unsafe_shr(s)
@@ -1138,7 +1138,7 @@ pub struct BigInt
   end
 
   # Whether the *n* limbs at *r* are at least the *m* at *v*.
-  protected def self.limbs_at_least(r : Array::View(UInt64), n : Int32, v : Array::View(UInt64), m : Int32) : Bool
+  protected def self.limbs_at_least(r: Array::View(UInt64), n: Int32, v: Array::View(UInt64), m: Int32) -> Bool
     i = n - 1
     while i >= m
       return true if r[i] != 0_u64
@@ -1151,21 +1151,21 @@ pub struct BigInt
     true
   end
 
-  def //(other : BigInt) : BigInt
+  def //(other: BigInt) -> BigInt
     divmod(other)[0]
   end
 
-  def //(other : Int64) : BigInt
+  def //(other: Int64) -> BigInt
     self // BigInt.new(other)
   end
 
-  def //(other : Int32) : BigInt
+  def //(other: Int32) -> BigInt
     self // BigInt.new(other.to_i64)
   end
 
   # A choice of a raise and one call: the remainder is built in the
   # caller's destination (SPEC 1.5).
-  def %(other : BigInt) : BigInt
+  def %(other: BigInt) -> BigInt
     if other.zero?
       raise "modulo by zero"
     else
@@ -1173,15 +1173,15 @@ pub struct BigInt
     end
   end
 
-  def %(other : Int64) : BigInt
+  def %(other: Int64) -> BigInt
     self % BigInt.new(other)
   end
 
-  def %(other : Int32) : BigInt
+  def %(other: Int32) -> BigInt
     self % BigInt.new(other.to_i64)
   end
 
-  private def shift_left_limbs(limbs : Array(UInt64) | Array::View(UInt64), bits : UInt64) : Array(UInt64)
+  private def shift_left_limbs(limbs: Array(UInt64) | Array::View(UInt64), bits: UInt64) -> Array(UInt64)
     return limbs.dup if bits == 0_u64
     n = limbs.size
     res = Array(UInt64).new(n + 1, 0_u64)
@@ -1201,7 +1201,7 @@ pub struct BigInt
     res
   end
 
-  private def shift_right_limbs(limbs : Array(UInt64) | Array::View(UInt64), bits : UInt64) : Array(UInt64)
+  private def shift_right_limbs(limbs: Array(UInt64) | Array::View(UInt64), bits: UInt64) -> Array(UInt64)
     return limbs.dup if bits == 0_u64
     n = limbs.size
     res = Array(UInt64).new(n, 0_u64)
@@ -1225,21 +1225,21 @@ pub struct BigInt
   end
 
   # Exponentiation by squaring: a ** exp
-  def **(exp : Int32) : BigInt
+  def **(exp: Int32) -> BigInt
     self ** exp.to_i64
   end
 
-  def **(exp : Int64) : BigInt
+  def **(exp: Int64) -> BigInt
     BigInt.new(@sign < 0 && (exp & 1_i64) == 1_i64 ? -1 : 1, BigInt.power_limbs(self, exp))
   end
 
-  def **(exp : BigInt) : BigInt
+  def **(exp: BigInt) -> BigInt
     BigInt.new(@sign < 0 && exp.odd? ? -1 : 1, BigInt.power_limbs(self, exp))
   end
 
   # |base| ** exp's limbs by squaring, each round's product copied into
   # two buffers refilled in place: a flat Array that moves to the caller.
-  protected def self.power_limbs(base : BigInt, exp : Int64 | BigInt) : Array(UInt64)
+  protected def self.power_limbs(base: BigInt, exp: Int64 | BigInt) -> Array(UInt64)
     raise "negative exponent: #{exp}" if exp < 0_i64
     result = Array(UInt64).new(base.limbs.size + 1)
     square = Array(UInt64).new(base.limbs.size + 1)
@@ -1268,12 +1268,12 @@ pub struct BigInt
   end
 
   # Greatest Common Divisor (Euclidean algorithm)
-  def gcd(other : BigInt) : BigInt
+  def gcd(other: BigInt) -> BigInt
     BigInt.new(1, BigInt.gcd_limbs(self, other))
   end
 
   # The Euclidean algorithm on two buffers refilled in place.
-  protected def self.gcd_limbs(left : BigInt, right : BigInt) : Array(UInt64)
+  protected def self.gcd_limbs(left: BigInt, right: BigInt) -> Array(UInt64)
     a = Array(UInt64).new(left.limbs.size + 1)
     b = Array(UInt64).new(right.limbs.size + 1)
     left.limbs.each { |limb| a << limb }
@@ -1286,44 +1286,44 @@ pub struct BigInt
     a
   end
 
-  def gcd(other : Int64) : BigInt
+  def gcd(other: Int64) -> BigInt
     gcd(BigInt.new(other))
   end
 
-  def gcd(other : Int32) : BigInt
+  def gcd(other: Int32) -> BigInt
     gcd(BigInt.new(other.to_i64))
   end
 
   # Least Common Multiple
-  def lcm(other : BigInt) : BigInt
+  def lcm(other: BigInt) -> BigInt
     BigInt.new(self, other, RisBigLcm.new)
   end
 
-  def initialize(left : BigInt, other : BigInt, operation : RisBigLcm)
+  def initialize(left: BigInt, other: BigInt, operation: RisBigLcm)
     @sign = left.sign
     @limbs = left.limbs
     return initialize(BigInt.zero) if zero? || other.zero?
     initialize((self.abs // gcd(other)) * other.abs)
   end
 
-  def lcm(other : Int64) : BigInt
+  def lcm(other: Int64) -> BigInt
     lcm(BigInt.new(other))
   end
 
-  def lcm(other : Int32) : BigInt
+  def lcm(other: Int32) -> BigInt
     lcm(BigInt.new(other.to_i64))
   end
 
   # Bitwise NOT (~a = -a - 1 in two's complement)
-  def ~ : BigInt
+  def ~ -> BigInt
     -(self + 1_i64)
   end
 
-  def abs2 : BigInt
+  def abs2 -> BigInt
     self * self
   end
 
-  def to_big_i : BigInt
+  def to_big_i -> BigInt
     self
   end
 
@@ -1338,12 +1338,12 @@ pub struct BigInt
   # bits: 63.2 and 42.3, 4096: 168.7 and 100.3). Montgomery's takes 2.5 ms,
   # 8.5 and 20.6 in the run of test/cli/std_big_exercise.sh that measured
   # Python at 13.7, 45.4 and 102.1, which prints these each run.
-  def pow_mod(exp : BigInt, mod : BigInt) : BigInt
+  def pow_mod(exp: BigInt, mod: BigInt) -> BigInt
     BigInt.new(1, BigInt.pow_mod_limbs(self, exp, mod))
   end
 
   # pow_mod's magnitude, a flat Array that moves to the caller.
-  def self.pow_mod_limbs(left : BigInt, exp : BigInt, mod : BigInt) : Array(UInt64)
+  def self.pow_mod_limbs(left: BigInt, exp: BigInt, mod: BigInt) -> Array(UInt64)
     raise "modulo by zero" if mod.zero?
     raise "modulus must be positive" if mod.negative?
     raise "negative exponent in pow_mod: #{exp}" if exp.negative?
@@ -1375,7 +1375,7 @@ pub struct BigInt
   end
 
   # *into* refilled with *value*'s limbs, a value below the modulus.
-  protected def self.refill(into : Array(UInt64), value : BigInt) : Nil
+  protected def self.refill(into: Array(UInt64), value: BigInt) -> Nil
     into.clear
     value.limbs.each { |limb| into << limb }
     nil
@@ -1392,12 +1392,12 @@ pub struct BigInt
   # What it does not hide: the base is reduced by `%`, whose time depends
   # on the base and the modulus, so a caller with a secret base (RSA's
   # CRT halves of a message) blinds it first, as std/rsa's signing does.
-  def pow_mod_secret(exp : BigInt, mod : BigInt) : BigInt
+  def pow_mod_secret(exp: BigInt, mod: BigInt) -> BigInt
     BigInt.new(1, BigInt.pow_mod_secret_limbs(self, exp, mod))
   end
 
   # pow_mod_secret's magnitude, a flat Array that moves to the caller.
-  def self.pow_mod_secret_limbs(left : BigInt, exp : BigInt, mod : BigInt) : Array(UInt64)
+  def self.pow_mod_secret_limbs(left: BigInt, exp: BigInt, mod: BigInt) -> Array(UInt64)
     raise "modulo by zero" if mod.zero?
     raise "modulus must be positive" if mod.negative?
     raise "negative exponent in pow_mod_secret: #{exp}" if exp.negative?
@@ -1418,7 +1418,7 @@ pub struct BigInt
   # misuse, refused. As with `pow_mod_secret`, self is reduced by `%`
   # first, whose time depends on it: a caller hands in a value below the
   # modulus.
-  def inverse_mod_secret(mod : BigInt) : BigInt?
+  def inverse_mod_secret(mod: BigInt) -> BigInt?
     # No limbs when there is none: an inverse modulo m > 1 is not zero.
     if (found = BigInt.inverse_secret_limbs(self, mod)).empty? && mod != 1_i64
       nil
@@ -1428,7 +1428,7 @@ pub struct BigInt
   end
 
   # inverse_mod_secret's magnitude, a flat Array that moves to the caller.
-  def self.inverse_secret_limbs(left : BigInt, mod : BigInt) : Array(UInt64)
+  def self.inverse_secret_limbs(left: BigInt, mod: BigInt) -> Array(UInt64)
     raise "modulo by zero" if mod.zero?
     raise "modulus must be positive" if mod.negative?
     raise "inverse_mod_secret needs an odd modulus, not #{mod}" if mod.even?
@@ -1438,20 +1438,20 @@ pub struct BigInt
     Montgomery.new(mod, false).inverse(x)
   end
 
-  def pow_mod(exp : Int64, mod : Int64) : BigInt
+  def pow_mod(exp: Int64, mod: Int64) -> BigInt
     pow_mod(BigInt.new(exp), BigInt.new(mod))
   end
 
-  def pow_mod(exp : Int32, mod : Int32) : BigInt
+  def pow_mod(exp: Int32, mod: Int32) -> BigInt
     pow_mod(BigInt.new(exp.to_i64), BigInt.new(mod.to_i64))
   end
 
   # Bitwise Left Shift: a << count
-  def <<(count : Int32) : BigInt
+  def <<(count: Int32) -> BigInt
     BigInt.new(self, count, RisBigShiftLeft.new)
   end
 
-  def initialize(left : BigInt, count : Int32, operation : RisBigShiftLeft)
+  def initialize(left: BigInt, count: Int32, operation: RisBigShiftLeft)
     @sign = left.sign
     @limbs = left.limbs
     return initialize(self >> (-count)) if count < 0
@@ -1480,11 +1480,11 @@ pub struct BigInt
   end
 
   # Bitwise Right Shift (arithmetic): a >> count
-  def >>(count : Int32) : BigInt
+  def >>(count: Int32) -> BigInt
     BigInt.new(self, count, RisBigShiftRight.new)
   end
 
-  def initialize(left : BigInt, count : Int32, operation : RisBigShiftRight)
+  def initialize(left: BigInt, count: Int32, operation: RisBigShiftRight)
     @sign = left.sign
     @limbs = left.limbs
     return initialize(self << (-count)) if count < 0
@@ -1548,12 +1548,12 @@ pub struct BigInt
   end
 
   # Helper: bitwise magnitude operation with sign inversion
-  protected def twos_mag : BigInt
+  protected def twos_mag -> BigInt
     abs - BigInt.one
   end
 
   # Bitwise AND (&) with two's complement semantics
-  def &(other : BigInt) : BigInt
+  def &(other: BigInt) -> BigInt
     result = if positive? && other.positive?
                n = @limbs.size < other.limbs.size ? @limbs.size : other.limbs.size
                res = Array(UInt64).new(n)
@@ -1598,7 +1598,7 @@ pub struct BigInt
   end
 
   # Bitwise OR (|) with two's complement semantics
-  def |(other : BigInt) : BigInt
+  def |(other: BigInt) -> BigInt
     return other if zero?
     return self if other.zero?
 
@@ -1645,7 +1645,7 @@ pub struct BigInt
   end
 
   # Bitwise XOR (^) with two's complement semantics
-  def ^(other : BigInt) : BigInt
+  def ^(other: BigInt) -> BigInt
     return other if zero?
     return self if other.zero?
 
@@ -1705,15 +1705,15 @@ pub struct BigInt
   # a fresh one-limb BigInt per chunk, or per digit outside bases 2, 10
   # and 16: 3 ** 400000 took a second in decimal and in binary, and nine
   # and a half in base 7.
-  def to_s(base : Int32) : String
+  def to_s(base: Int32) -> String
     String.build { |writer| to_s(writer, base) }
   end
 
-  def to_s(writer : String::Builder) : Nil
+  def to_s(writer: String::Builder) -> Nil
     to_s(writer, 10)
   end
 
-  def to_s(writer : String::Builder, base : Int32) : Nil
+  def to_s(writer: String::Builder, base: Int32) -> Nil
     raise "invalid base: #{base} (must be 2..36)" if base < 2 || base > 36
     if zero?
       writer << '0'
@@ -1769,7 +1769,7 @@ pub struct BigInt
   # The bits one digit of a power-of-two base takes; for any other base,
   # the fewest bits a digit can carry, so that a limb's worth of bits
   # bounds how many digits it makes.
-  protected def self.bits_per_digit(base : Int32) : Int32
+  protected def self.bits_per_digit(base: Int32) -> Int32
     bits = 1
     while (1 << (bits + 1)) <= base
       bits = bits + 1
@@ -1777,7 +1777,7 @@ pub struct BigInt
     bits
   end
 
-  protected def self.digit_byte(value : UInt64) : UInt8
+  protected def self.digit_byte(value: UInt64) -> UInt8
     value < 10_u64 ? (48_u64 + value).to_u8 : (87_u64 + value).to_u8
   end
 
@@ -1794,7 +1794,7 @@ pub struct BigInt
   # limb per nine digits, n^2 / 9 of them; the split does that only for the
   # short pieces at the bottom and multiplies its way through the rest,
   # dividing by `divmod_recursive`.
-  protected def append_digits(radix : UInt64, chunk : UInt64, per : Int32, powers : Array(BigInt), level : Int32, width : Int32, sink : Array(UInt8)) : Nil
+  protected def append_digits(radix: UInt64, chunk: UInt64, per: Int32, powers: Array(BigInt), level: Int32, width: Int32, sink: Array(UInt8)) -> Nil
     if level >= 0 && @limbs.size >= DIGITS_SPLIT_LIMBS
       if cmp_abs(powers[level]) < 0
         append_digits(radix, chunk, per, powers, level - 1, width, sink)
@@ -1856,7 +1856,7 @@ pub struct BigInt
   # first, as long division takes a digit at a time; the rest is shifted so
   # that the divisor's length halves evenly down to where long division is
   # the faster, and the remainder shifted back.
-  protected def divmod_recursive_into(divisor : BigInt, scratch : RisBigScratch) : Tuple(BigInt, BigInt)
+  protected def divmod_recursive_into(divisor: BigInt, scratch: RisBigScratch) -> Tuple(BigInt, BigInt)
     n = BigInt.bit_length(divisor)
     high = self >> n
     if high.cmp_abs(divisor) >= 0
@@ -1880,7 +1880,7 @@ pub struct BigInt
   # `n + n/2` bits by the divisor, then the remainder and the next `n/2`.
   # Each is a division by the divisor's top half, a product by its bottom
   # half, and at most two corrections, the divisor's top bit being set.
-  protected def div_two_by_one_into(divisor : BigInt, n : Int32, scratch : RisBigScratch) : Tuple(BigInt, BigInt)
+  protected def div_two_by_one_into(divisor: BigInt, n: Int32, scratch: RisBigScratch) -> Tuple(BigInt, BigInt)
     return divmod_long_into(divisor, scratch) if BigInt.bit_length(self) - n <= DIVIDE_SPLIT_BITS
     half = n >> 1
     top = divisor >> half
@@ -1892,7 +1892,7 @@ pub struct BigInt
 
   # This value's `2n` bits and `low`'s `n` by `b`, `top` and `bottom` its
   # halves of `n` bits each.
-  protected def div_three_by_two_into(low : BigInt, b : BigInt, top : BigInt, bottom : BigInt, n : Int32, scratch : RisBigScratch) : Tuple(BigInt, BigInt)
+  protected def div_three_by_two_into(low: BigInt, b: BigInt, top: BigInt, bottom: BigInt, n: Int32, scratch: RisBigScratch) -> Tuple(BigInt, BigInt)
     if (self >> n).cmp_abs(top) == 0
       q = (BigInt.one << n) - BigInt.one
       r = self - (top << n) + top
@@ -1910,11 +1910,11 @@ pub struct BigInt
 
   # `count` bits of this value, not negative, from bit `from` up, in one
   # copy.
-  protected def bits(from : Int32, count : Int32) : BigInt
+  protected def bits(from: Int32, count: Int32) -> BigInt
     BigInt.new(self, from, count, RisBigBits.new)
   end
 
-  def initialize(left : BigInt, from : Int32, count : Int32, operation : RisBigBits)
+  def initialize(left: BigInt, from: Int32, count: Int32, operation: RisBigBits)
     @sign = left.sign
     @limbs = left.limbs
     size = (count + 31) >> 5
@@ -1934,7 +1934,7 @@ pub struct BigInt
   end
 
   # The bits |value| takes to write.
-  protected def self.bit_length(value : BigInt) : Int32
+  protected def self.bit_length(value: BigInt) -> Int32
     return 0 if value.zero?
     top = value.limbs.last
     bits = (value.limbs.size - 1) * 32
@@ -1945,12 +1945,12 @@ pub struct BigInt
     bits
   end
 
-  def to_s : String
+  def to_s -> String
     to_s(10)
   end
 
   # Converts to Int64 if the value fits, or nil if it overflows.
-  def to_i64? : Int64?
+  def to_i64? -> Int64?
     return 0_i64 if zero?
     return nil if @limbs.size > 2
 
@@ -1978,12 +1978,12 @@ pub struct BigInt
   end
 
   # Converts to Int64, raising an overflow error if the value exceeds Int64 range.
-  def to_i64 : Int64
+  def to_i64 -> Int64
     to_i64? || raise "BigInt overflow: #{self} does not fit in Int64"
   end
 
   # Converts to Int32 if the value fits, or nil if it overflows.
-  def to_i32? : Int32?
+  def to_i32? -> Int32?
     return 0 if zero?
     return nil if @limbs.size > 1
 
@@ -1999,30 +1999,30 @@ pub struct BigInt
   end
 
   # Converts to Int32, raising an overflow error if the value exceeds Int32 range.
-  def to_i32 : Int32
+  def to_i32 -> Int32
     to_i32? || raise "BigInt overflow: #{self} does not fit in Int32"
   end
 
-  def to_i : Int32
+  def to_i -> Int32
     to_i32
   end
 
-  def to_big : BigInt
+  def to_big -> BigInt
     self
   end
 
-  def to_big_d : BigDecimal
+  def to_big_d -> BigDecimal
     BigDecimal.new(self, 0)
   end
 
-  def to_big_r : BigRational
+  def to_big_r -> BigRational
     BigRational.new(self, BigInt.one)
   end
 
   # FNV-1a over the sign and every limb, folded to 31 bits. Wrapping
   # multiplication (`&*`) is the point: a checked product would overflow on
   # the second limb, and a hash has to answer for any size.
-  def hash : Int32
+  def hash -> Int32
     h = 14695981039346656037_u64
     h = (h ^ (@sign + 1).to_u64) &* 1099511628211_u64
     i = 0
@@ -2035,7 +2035,7 @@ pub struct BigInt
 end
 
 impl Comparable for BigInt
-  def <=>(other : self) : Int32
+  def <=>(other: self) -> Int32
     if @sign != other.sign
       return @sign < other.sign ? -1 : 1
     end
@@ -2046,25 +2046,25 @@ impl Comparable for BigInt
 end
 
 impl Num for BigInt
-  def self.zero : self
+  def self.zero -> self
     BigInt.new(0, Array(UInt64).new)
   end
 
-  def self.one : self
+  def self.one -> self
     BigInt.new(1, [1_u64])
   end
 
-  def add(other : self) : self
+  def add(other: self) -> self
     self + other
   end
 
-  def mul(other : self) : self
+  def mul(other: self) -> self
     self * other
   end
 end
 
 impl Hashable for BigInt
-  def hash_key : Int32
+  def hash_key -> Int32
     hash
   end
 end
@@ -2096,24 +2096,24 @@ end
 # and the or in both loops, every time.
 @[OnTape]
 struct Montgomery
-  @m : Array(UInt64)
-  @n : Int32
-  @inv : UInt64
+  @m: Array(UInt64)
+  @n: Int32
+  @inv: UInt64
   # n + 2 words: a product before its final subtraction, or a square's q
   # words
-  @t : Array(UInt64)
+  @t: Array(UInt64)
   # 2n words: a product's q words, or a square while it is reduced
-  @p : Array(UInt64)
+  @p: Array(UInt64)
   # R mod m, which is 1 in Montgomery form, and R^2 mod m, which takes a
   # value into it (made only for a secret exponent)
-  @one : Array(UInt64)
-  @r2 : Array(UInt64)
+  @one: Array(UInt64)
+  @r2: Array(UInt64)
   # 0, read where it is needed by an atomic load (see above)
-  @zero : Atomic(UInt64)
-  @mod : BigInt
-  @secret : Bool
+  @zero: Atomic(UInt64)
+  @mod: BigInt
+  @secret: Bool
 
-  def initialize(@mod : BigInt, @secret : Bool)
+  def initialize(@mod: BigInt, @secret: Bool)
     mod = @mod
     @m = Montgomery.words(mod.limbs, (mod.limbs.size + 1) >> 1)
     @n = @m.size
@@ -2127,7 +2127,7 @@ struct Montgomery
   end
 
   # BigInt's 32-bit limbs two to a word, *n* words.
-  def self.words(limbs : Array(UInt64) | Array::View(UInt64), n : Int32) : Array(UInt64)
+  def self.words(limbs: Array(UInt64) | Array::View(UInt64), n: Int32) -> Array(UInt64)
     res = Array(UInt64).new(n, 0_u64)
     i = 0
     while i < limbs.size
@@ -2138,7 +2138,7 @@ struct Montgomery
   end
 
   # The bits a BigInt's limbs take to write.
-  def self.bit_length(limbs : Array(UInt64) | Array::View(UInt64)) : Int32
+  def self.bit_length(limbs: Array(UInt64) | Array::View(UInt64)) -> Int32
     return 0 if limbs.empty?
     top = limbs.last
     bits = (limbs.size - 1) * 32
@@ -2150,7 +2150,7 @@ struct Montgomery
   end
 
   # Bit *i* of a BigInt's limbs, 0 past the top.
-  def self.bit(limbs : Array(UInt64) | Array::View(UInt64), i : Int32) : Int32
+  def self.bit(limbs: Array(UInt64) | Array::View(UInt64), i: Int32) -> Int32
     return 0 if (i >> 5) >= limbs.size
     (limbs[i >> 5].unsafe_shr((i & 31).to_u64) & 1_u64).to_i32
   end
@@ -2158,7 +2158,7 @@ struct Montgomery
   # -1/m0 mod 2^64 by Newton's iteration: an odd m0 is its own inverse to
   # three bits, and each step doubles the bits that are right, so five
   # steps make 96.
-  def self.negated_inverse(m0 : UInt64) : UInt64
+  def self.negated_inverse(m0: UInt64) -> UInt64
     x = m0
     5.times { x = x &* (2_u64 &- m0 &* x) }
     0_u64 &- x
@@ -2167,7 +2167,7 @@ struct Montgomery
   # The window for an exponent of *bits* bits: the sizes OpenSSL takes,
   # where one more bit of window costs more products to fill the table
   # than it saves in the exponent.
-  def self.window(bits : Int32) : Int32
+  def self.window(bits: Int32) -> Int32
     return 6 if bits > 671
     return 5 if bits > 239
     return 4 if bits > 79
@@ -2181,7 +2181,7 @@ struct Montgomery
   # Montgomery form; doubling on to 2^h R and squaring s times makes
   # 2^(h 2^s) R, which is R^2 when h 2^s = 64 n: s the trailing zero bits
   # of 64 n, h its odd part.
-  private def constants(bits : Int32) : Nil
+  private def constants(bits: Int32) -> Nil
     n = @n
     x = @one.view
     x[(bits - 1) >> 6] = 1_u64.unsafe_shl(((bits - 1) & 63).to_u64)
@@ -2204,7 +2204,7 @@ struct Montgomery
   end
 
   # x = 2x mod m, in place.
-  private def double(x : Array::View(UInt64)) : Nil
+  private def double(x: Array::View(UInt64)) -> Nil
     n = @n
     t = @t.view
     carry = 0_u64
@@ -2221,7 +2221,7 @@ struct Montgomery
   # the difference is always taken and one of the two kept by a mask. t is
   # under 2m, so top - borrow is 0 (keep the difference) or -1 (keep t),
   # and its high word is the mask. r is not t.
-  private def reduce(t : Array::View(UInt64), top : UInt64, r : Array::View(UInt64)) : Nil
+  private def reduce(t: Array::View(UInt64), top: UInt64, r: Array::View(UInt64)) -> Nil
     n = @n
     m = @m.view
     borrow = 0_u64
@@ -2259,7 +2259,7 @@ struct Montgomery
   # fully unrolled for 16 words by a macro, 622 ns (LLVM spilled and
   # shuffled the products through vector registers); the sums split into
   # one of low words and one of high, no faster.
-  def mul(a : Array::View(UInt64), b : Array::View(UInt64), r : Array::View(UInt64)) : Nil
+  def mul(a: Array::View(UInt64), b: Array::View(UInt64), r: Array::View(UInt64)) -> Nil
     n = @n
     m = @m.view
     t = @t.view
@@ -2323,7 +2323,7 @@ struct Montgomery
   # and the reduction in rows (separated operand scanning), and takes 222
   # (measured as `mul` is); the products and the reduction interleaved in
   # one set of columns took 235.
-  def sqr(a : Array::View(UInt64), r : Array::View(UInt64)) : Nil
+  def sqr(a: Array::View(UInt64), r: Array::View(UInt64)) -> Nil
     n = @n
     m = @m.view
     q = @t.view
@@ -2410,7 +2410,7 @@ struct Montgomery
   end
 
   # *base*, below m, into Montgomery form at *r*.
-  private def enter(base : BigInt, r : Array::View(UInt64)) : Nil
+  private def enter(base: BigInt, r: Array::View(UInt64)) -> Nil
     if @secret
       x = Montgomery.words(base.limbs, @n)
       mul(x.view, @r2.view, r)
@@ -2425,7 +2425,7 @@ struct Montgomery
   end
 
   # The value at *a* out of Montgomery form, as a BigInt: a times 1 / R.
-  private def leave(a : Array::View(UInt64)) : Array(UInt64)
+  private def leave(a: Array::View(UInt64)) -> Array(UInt64)
     n = @n
     one = Array(UInt64).new(n, 0_u64)
     one[0] = 1_u64
@@ -2447,7 +2447,7 @@ struct Montgomery
   # costs a square each, and a window of up to k bits that starts and ends
   # on a one costs its squares and one product.
   # The answer's limbs: a flat Array, which moves to the caller.
-  def pow(base : BigInt, exp : BigInt) : Array(UInt64)
+  def pow(base: BigInt, exp: BigInt) -> Array(UInt64)
     n = @n
     bits = Montgomery.bit_length(exp.limbs)
     return leave(@one.view) if bits == 0
@@ -2513,7 +2513,7 @@ struct Montgomery
   # so a 64-entry table costs more scanning than the products it saves.
   # With the one-pass product, a 2048-bit PSS signature went from 1,077 to
   # 1,013 us (best of eight, --release, a machine other jobs shared).
-  def pow_fixed(base : BigInt, exp : BigInt, width : Int32) : Array(UInt64)
+  def pow_fixed(base: BigInt, exp: BigInt, width: Int32) -> Array(UInt64)
     n = @n
     k = Montgomery.window(width)
     k = 5 if k > 5
@@ -2600,7 +2600,7 @@ struct Montgomery
   # 100, --release, a machine other jobs shared); s mod P-256's n takes
   # 2.5, where Fermat's x^(n - 2) on std/ecdsa's words took 10.
   # The inverse's limbs, or none when there is no inverse.
-  def inverse(x : BigInt) : Array(UInt64)
+  def inverse(x: BigInt) -> Array(UInt64)
     n = @n
     m = @m.view
     zero = @zero.get
@@ -2768,7 +2768,7 @@ struct Montgomery
   # The n words at *r* and the signed word *top* above them, a value in
   # (-2m, 3m), taken into [0, m): m added twice where the value is
   # negative, then taken off twice where what is left is at least m.
-  private def into_range(r : Array::View(UInt64), top : UInt64) : Nil
+  private def into_range(r: Array::View(UInt64), top: UInt64) -> Nil
     n = @n
     m = @m.view
     zero = @zero.get
@@ -2805,7 +2805,7 @@ struct Montgomery
   end
 
   # The n words at *r* negated, two's complement, where *mask* is all ones.
-  def self.negate(r : Array::View(UInt64), n : Int32, mask : UInt64) : Nil
+  def self.negate(r: Array::View(UInt64), n: Int32, mask: UInt64) -> Nil
     carry = mask & 1_u64
     j = 0
     while j < n
@@ -2818,19 +2818,19 @@ struct Montgomery
 
   # The borrow out of x - y - c, 0 or 1, without a comparison (Hacker's
   # Delight 2-13), as std/p256 takes it.
-  def self.borrow_of(x : UInt64, y : UInt64, c : UInt64) : UInt64
+  def self.borrow_of(x: UInt64, y: UInt64, c: UInt64) -> UInt64
     d = x &- y &- c
     ((~x & y) | (~(x ^ y) & d)).unsafe_shr(63_u64)
   end
 
   # All ones where x is y, else 0.
-  def self.equal_mask(x : UInt64, y : UInt64, zero : UInt64) : UInt64
+  def self.equal_mask(x: UInt64, y: UInt64, zero: UInt64) -> UInt64
     d = x ^ y
     ((d | (0_u64 &- d)).unsafe_shr(63_u64) &- 1_u64) ^ zero
   end
 
   # The bits *x* takes to write, by a search of six masked halvings.
-  def self.bits_of(x : UInt64, zero : UInt64) : UInt64
+  def self.bits_of(x: UInt64, zero: UInt64) -> UInt64
     bits = 0_u64
     step = 32_u64
     while step > 0_u64
@@ -2846,24 +2846,24 @@ end
 
 @[OnTape]
 pub struct BigDecimal
-  getter value : BigInt
-  getter scale : Int32
+  getter value: BigInt
+  getter scale: Int32
 
-  def initialize(@value : BigInt, @scale : Int32 = 0)
+  def initialize(@value: BigInt, @scale: Int32 = 0)
   end
 
-  def initialize(num : Int32 = 0, scale : Int32 = 0)
+  def initialize(num: Int32 = 0, scale: Int32 = 0)
     @value = BigInt.new(num.to_i64)
     @scale = scale
   end
 
-  def initialize(num : Int64, scale : Int32 = 0)
+  def initialize(num: Int64, scale: Int32 = 0)
     @value = BigInt.new(num)
     @scale = scale
   end
 
   # Parses `[+-]digits[.digits][e[+-]digits]`; anything else is refused.
-  def initialize(str : String)
+  def initialize(str: String)
     raise "not a decimal: \"#{str}\"" if str.empty?
     negative = false
     idx = 0
@@ -2936,35 +2936,35 @@ pub struct BigDecimal
   # Fractional digits `/` keeps when the quotient is not exact.
   DIVISION_PRECISION = 20
 
-  def zero? : Bool
+  def zero? -> Bool
     @value.zero?
   end
 
-  def positive? : Bool
+  def positive? -> Bool
     @value.positive?
   end
 
-  def negative? : Bool
+  def negative? -> Bool
     @value.negative?
   end
 
-  def abs : BigDecimal
+  def abs -> BigDecimal
     BigDecimal.new(@value.abs, @scale).copy_to(RisCurrentTape.new)
   end
 
-  def negate : BigDecimal
+  def negate -> BigDecimal
     BigDecimal.new(-@value, @scale).copy_to(RisCurrentTape.new)
   end
 
-  def - : BigDecimal
+  def - -> BigDecimal
     negate
   end
 
-  def + : BigDecimal
+  def + -> BigDecimal
     self
   end
 
-  protected def self.align(a : BigDecimal, b : BigDecimal) : Tuple(BigInt, BigInt, Int32)
+  protected def self.align(a: BigDecimal, b: BigDecimal) -> Tuple(BigInt, BigInt, Int32)
     result = if a.scale == b.scale
                {a.value, b.value, a.scale}
              elsif a.scale > b.scale
@@ -2979,29 +2979,29 @@ pub struct BigDecimal
     result.copy_to(RisCurrentTape.new)
   end
 
-  def +(other : BigDecimal) : BigDecimal
+  def +(other: BigDecimal) -> BigDecimal
     tup = BigDecimal.align(self, other)
     BigDecimal.new(tup[0] + tup[1], tup[2]).copy_to(RisCurrentTape.new)
   end
 
-  def +(other : Int32 | Int64) : BigDecimal
+  def +(other: Int32 | Int64) -> BigDecimal
     self + BigDecimal.new(other)
   end
 
-  def -(other : BigDecimal) : BigDecimal
+  def -(other: BigDecimal) -> BigDecimal
     tup = BigDecimal.align(self, other)
     BigDecimal.new(tup[0] - tup[1], tup[2]).copy_to(RisCurrentTape.new)
   end
 
-  def -(other : Int32 | Int64) : BigDecimal
+  def -(other: Int32 | Int64) -> BigDecimal
     self - BigDecimal.new(other)
   end
 
-  def *(other : BigDecimal) : BigDecimal
+  def *(other: BigDecimal) -> BigDecimal
     BigDecimal.new(@value * other.value, @scale + other.scale).copy_to(RisCurrentTape.new)
   end
 
-  def *(other : Int32 | Int64) : BigDecimal
+  def *(other: Int32 | Int64) -> BigDecimal
     self * BigDecimal.new(other)
   end
 
@@ -3009,7 +3009,7 @@ pub struct BigDecimal
   # zero. A quotient that is exact within `precision` digits is answered with
   # the fewest digits that write it: `1/4` is `0.25`, `6/3` is `2`. One that
   # is not keeps all `precision` digits, so the reader sees where it was cut.
-  def div(other : BigDecimal, precision : Int32) : BigDecimal
+  def div(other: BigDecimal, precision: Int32) -> BigDecimal
     raise "division by zero" if other.zero?
     raise "negative precision: #{precision}" if precision < 0
     # self / other = (@value / other.value) * 10^(other.scale - @scale);
@@ -3039,21 +3039,21 @@ pub struct BigDecimal
     result.copy_to(RisCurrentTape.new)
   end
 
-  def /(other : BigDecimal) : BigDecimal
+  def /(other: BigDecimal) -> BigDecimal
     div(other, DIVISION_PRECISION)
   end
 
-  def /(other : Int32 | Int64) : BigDecimal
+  def /(other: Int32 | Int64) -> BigDecimal
     div(BigDecimal.new(other), DIVISION_PRECISION)
   end
 
-  def //(other : BigDecimal) : BigDecimal
+  def //(other: BigDecimal) -> BigDecimal
     raise "division by zero" if other.zero?
     tup = BigDecimal.align(self, other)
     BigDecimal.new(tup[0] // tup[1], 0).copy_to(RisCurrentTape.new)
   end
 
-  def %(other : BigDecimal) : BigDecimal
+  def %(other: BigDecimal) -> BigDecimal
     raise "modulo by zero" if other.zero?
     tup = BigDecimal.align(self, other)
     BigDecimal.new(tup[0] % tup[1], tup[2]).copy_to(RisCurrentTape.new)
@@ -3061,7 +3061,7 @@ pub struct BigDecimal
 
   # The same value with the smallest non-negative scale: trailing zeros of
   # the fraction are dropped and a negative scale is multiplied out.
-  def normalized : BigDecimal
+  def normalized -> BigDecimal
     result = if zero?
                BigDecimal.zero
              elsif @scale < 0
@@ -3078,7 +3078,7 @@ pub struct BigDecimal
   # by ten per zero was quadratic, and the hash of `1.` and 40,000 zeros, or
   # `3.div(3, 40000)`, took 725 ms. A value that does not end in zero is
   # answered by one division by ten, without printing it.
-  protected def strip_zeros(limit : Int32) : Tuple(BigInt, Int32)
+  protected def strip_zeros(limit: Int32) -> Tuple(BigInt, Int32)
     return {@value, 0} if limit <= 0 || !(@value % BigInt.new(10_i64)).zero?
     digits = @value.abs.to_s
     bytes = digits
@@ -3092,17 +3092,17 @@ pub struct BigDecimal
     result.copy_to(RisCurrentTape.new)
   end
 
-  def !=(other : BigDecimal) : Bool
+  def !=(other: BigDecimal) -> Bool
     (self <=> other) != 0
   end
 
   # Zero is `0` whatever its scale; every other value prints every digit of
   # its scale, so `1.10` stays `1.10`.
-  def to_s : String
+  def to_s -> String
     String.build { |writer| to_s(writer) }
   end
 
-  def to_s(writer : String::Builder) : Nil
+  def to_s(writer: String::Builder) -> Nil
     if @value.zero?
       writer << '0'
       return
@@ -3124,38 +3124,38 @@ pub struct BigDecimal
     end
   end
 
-  def inspect : String
+  def inspect -> String
     to_s
   end
 
-  def to_big_d : BigDecimal
+  def to_big_d -> BigDecimal
     self
   end
 
-  def to_big_i : BigInt
+  def to_big_i -> BigInt
     @scale <= 0 ? @value * (BigInt.new(10_i64) ** (-@scale)) : @value // (BigInt.new(10_i64) ** @scale)
   end
 
-  def to_f64 : Float64
+  def to_f64 -> Float64
     to_s.to_f
   end
 
-  def to_f : Float64
+  def to_f -> Float64
     to_f64
   end
 
-  def to_i64 : Int64
+  def to_i64 -> Int64
     to_big_i.to_i64
   end
 
-  def to_i32 : Int32
+  def to_i32 -> Int32
     to_big_i.to_i32
   end
 
   # Bounds on the place of the leading digit, from the limb count alone:
   # 10^(lo - 1) <= |self| < 10^hi. 30102 and 30103 in 100,000 bracket
   # log10(2) for each 32-bit limb.
-  protected def magnitude_bounds : Tuple(Int64, Int64)
+  protected def magnitude_bounds -> Tuple(Int64, Int64)
     limbs = @value.limbs.size.to_i64
     lo = (32_i64 * (limbs - 1_i64) * 30102_i64) // 100000_i64 + 1_i64 - @scale.to_i64
     hi = (32_i64 * limbs * 30103_i64) // 100000_i64 + 1_i64 - @scale.to_i64
@@ -3166,7 +3166,7 @@ pub struct BigDecimal
   # `11e-1` hash alike because `==` says they are equal. The digits without
   # their trailing zeros and the exponent that goes with them name the value;
   # multiplying a negative scale out made `1e1000000.hash` take 2.6 s.
-  def hash : Int32
+  def hash -> Int32
     return BigInt.zero.hash if zero?
     stripped = strip_zeros(2147483647)
     stripped[0].hash &* 31 &+ (@scale &- stripped[1])
@@ -3174,7 +3174,7 @@ pub struct BigDecimal
 end
 
 impl Comparable for BigDecimal
-  def <=>(other : self) : Int32
+  def <=>(other: self) -> Int32
     if @value.sign != other.value.sign
       return @value.sign < other.value.sign ? -1 : 1
     end
@@ -3193,35 +3193,35 @@ impl Comparable for BigDecimal
 end
 
 impl Num for BigDecimal
-  def self.zero : self
+  def self.zero -> self
     BigDecimal.new(BigInt.zero, 0)
   end
 
-  def self.one : self
+  def self.one -> self
     BigDecimal.new(BigInt.one, 0)
   end
 
-  def add(other : self) : self
+  def add(other: self) -> self
     self + other
   end
 
-  def mul(other : self) : self
+  def mul(other: self) -> self
     self * other
   end
 end
 
 impl Hashable for BigDecimal
-  def hash_key : Int32
+  def hash_key -> Int32
     hash
   end
 end
 
 @[OnTape]
 pub struct BigRational
-  getter numerator : BigInt
-  getter denominator : BigInt
+  getter numerator: BigInt
+  getter denominator: BigInt
 
-  def initialize(numerator : BigInt, denominator : BigInt)
+  def initialize(numerator: BigInt, denominator: BigInt)
     raise "division by zero" if denominator.zero?
     if denominator.negative?
       numerator = -numerator
@@ -3237,15 +3237,15 @@ pub struct BigRational
     end
   end
 
-  def initialize(num : Int64 = 0_i64, den : Int64 = 1_i64)
+  def initialize(num: Int64 = 0_i64, den: Int64 = 1_i64)
     initialize(BigInt.new(num), BigInt.new(den))
   end
 
-  def initialize(num : Int32, den : Int32 = 1)
+  def initialize(num: Int32, den: Int32 = 1)
     initialize(BigInt.new(num.to_i64), BigInt.new(den.to_i64))
   end
 
-  def initialize(str : String)
+  def initialize(str: String)
     slash_idx = str.index('/')
     if slash_idx
       n_str = str[0, slash_idx]
@@ -3256,75 +3256,75 @@ pub struct BigRational
     end
   end
 
-  def zero? : Bool
+  def zero? -> Bool
     @numerator.zero?
   end
 
-  def positive? : Bool
+  def positive? -> Bool
     @numerator.positive?
   end
 
-  def negative? : Bool
+  def negative? -> Bool
     @numerator.negative?
   end
 
-  def abs : BigRational
+  def abs -> BigRational
     BigRational.new(@numerator.abs, @denominator).copy_to(RisCurrentTape.new)
   end
 
-  def negate : BigRational
+  def negate -> BigRational
     BigRational.new(-@numerator, @denominator).copy_to(RisCurrentTape.new)
   end
 
-  def - : BigRational
+  def - -> BigRational
     negate
   end
 
-  def + : BigRational
+  def + -> BigRational
     self
   end
 
-  def inv : BigRational
+  def inv -> BigRational
     raise "division by zero" if @numerator.zero?
     result = BigRational.new(@denominator, @numerator)
     result.copy_to(RisCurrentTape.new)
   end
 
-  def +(other : BigRational) : BigRational
+  def +(other: BigRational) -> BigRational
     BigRational.new(@numerator * other.denominator + other.numerator * @denominator, @denominator * other.denominator).copy_to(RisCurrentTape.new)
   end
 
-  def +(other : Int32 | Int64 | BigInt) : BigRational
+  def +(other: Int32 | Int64 | BigInt) -> BigRational
     self + BigRational.new(other.to_big_i, BigInt.one)
   end
 
-  def -(other : BigRational) : BigRational
+  def -(other: BigRational) -> BigRational
     BigRational.new(@numerator * other.denominator - other.numerator * @denominator, @denominator * other.denominator).copy_to(RisCurrentTape.new)
   end
 
-  def -(other : Int32 | Int64 | BigInt) : BigRational
+  def -(other: Int32 | Int64 | BigInt) -> BigRational
     self - BigRational.new(other.to_big_i, BigInt.one)
   end
 
-  def *(other : BigRational) : BigRational
+  def *(other: BigRational) -> BigRational
     BigRational.new(@numerator * other.numerator, @denominator * other.denominator).copy_to(RisCurrentTape.new)
   end
 
-  def *(other : Int32 | Int64 | BigInt) : BigRational
+  def *(other: Int32 | Int64 | BigInt) -> BigRational
     self * BigRational.new(other.to_big_i, BigInt.one)
   end
 
-  def /(other : BigRational) : BigRational
+  def /(other: BigRational) -> BigRational
     raise "division by zero" if other.zero?
     result = BigRational.new(@numerator * other.denominator, @denominator * other.numerator)
     result.copy_to(RisCurrentTape.new)
   end
 
-  def /(other : Int32 | Int64 | BigInt) : BigRational
+  def /(other: Int32 | Int64 | BigInt) -> BigRational
     self / BigRational.new(other.to_big_i, BigInt.one)
   end
 
-  def **(exp : Int32) : BigRational
+  def **(exp: Int32) -> BigRational
     if exp == 0
       BigRational.one
     elsif exp > 0
@@ -3334,15 +3334,15 @@ pub struct BigRational
     end
   end
 
-  def !=(other : BigRational) : Bool
+  def !=(other: BigRational) -> Bool
     (self <=> other) != 0
   end
 
-  def to_s : String
+  def to_s -> String
     String.build { |writer| to_s(writer) }
   end
 
-  def to_s(writer : String::Builder) : Nil
+  def to_s(writer: String::Builder) -> Nil
     @numerator.to_s(writer)
     unless @denominator == 1_i64
       writer << '/'
@@ -3350,19 +3350,19 @@ pub struct BigRational
     end
   end
 
-  def inspect : String
+  def inspect -> String
     to_s
   end
 
-  def to_big_r : BigRational
+  def to_big_r -> BigRational
     self
   end
 
-  def to_big_i : BigInt
+  def to_big_i -> BigInt
     @numerator // @denominator
   end
 
-  def to_big_d : BigDecimal
+  def to_big_d -> BigDecimal
     (BigDecimal.new(@numerator) / BigDecimal.new(@denominator)).copy_to(RisCurrentTape.new)
   end
 
@@ -3374,7 +3374,7 @@ pub struct BigRational
   # low bit for a nonzero remainder, rounded to the bits a Float64 keeps (53,
   # fewer as a subnormal), and scaled by the power of two it was shifted by,
   # which is exact: a value past the largest Float64 is Infinity.
-  def to_f64 : Float64
+  def to_f64 -> Float64
     return 0.0 if zero?
     a = @numerator.abs
     b = @denominator
@@ -3404,37 +3404,37 @@ pub struct BigRational
   end
 
   # A rational is stored reduced, so equal values have equal parts.
-  def hash : Int32
+  def hash -> Int32
     @numerator.hash &* 31 &+ @denominator.hash
   end
 end
 
 impl Comparable for BigRational
-  def <=>(other : self) : Int32
+  def <=>(other: self) -> Int32
     ((@numerator * other.denominator) <=> other.numerator * @denominator)
   end
 end
 
 impl Num for BigRational
-  def self.zero : self
+  def self.zero -> self
     BigRational.new(BigInt.zero, BigInt.one)
   end
 
-  def self.one : self
+  def self.one -> self
     BigRational.new(BigInt.one, BigInt.one)
   end
 
-  def add(other : self) : self
+  def add(other: self) -> self
     self + other
   end
 
-  def mul(other : self) : self
+  def mul(other: self) -> self
     self * other
   end
 end
 
 impl Hashable for BigRational
-  def hash_key : Int32
+  def hash_key -> Int32
     hash
   end
 end
@@ -3462,29 +3462,29 @@ end
 pub struct BigFloat
   DEFAULT_PRECISION = 128
 
-  getter precision : Int32
-  @negative : Bool
+  getter precision: Int32
+  @negative: Bool
   # 0, or exactly *precision* bits.
-  @mantissa : BigInt
-  @exponent : Int64
+  @mantissa: BigInt
+  @exponent: Int64
 
-  protected def initialize(@negative : Bool, @mantissa : BigInt, @exponent : Int64, @precision : Int32)
+  protected def initialize(@negative: Bool, @mantissa: BigInt, @exponent: Int64, @precision: Int32)
   end
 
-  def self.new(value : Int32, precision : Int32 = DEFAULT_PRECISION) : BigFloat
+  def self.new(value: Int32, precision: Int32 = DEFAULT_PRECISION) -> BigFloat
     new(BigInt.new(value.to_i64), precision)
   end
 
-  def self.new(value : Int64, precision : Int32 = DEFAULT_PRECISION) : BigFloat
+  def self.new(value: Int64, precision: Int32 = DEFAULT_PRECISION) -> BigFloat
     new(BigInt.new(value), precision)
   end
 
-  def self.new(value : BigInt, precision : Int32 = DEFAULT_PRECISION) : BigFloat
+  def self.new(value: BigInt, precision: Int32 = DEFAULT_PRECISION) -> BigFloat
     rounded(value.negative?, value.abs, BigInt.one, 0_i64, precision)
   end
 
   # The double's exact value, rounded to *precision* bits.
-  def self.new(value : Float64, precision : Int32 = DEFAULT_PRECISION) : BigFloat
+  def self.new(value: Float64, precision: Int32 = DEFAULT_PRECISION) -> BigFloat
     bits = IyiFloatText.bits_of(value)
     exponent_bits = bits.unsafe_shr(52_u64) & 2047_u64
     fraction = bits & 4503599627370495_u64
@@ -3494,11 +3494,11 @@ pub struct BigFloat
     rounded(bits.unsafe_shr(63_u64) != 0_u64, BigInt.new(f.to_i64), BigInt.one, e, precision)
   end
 
-  def self.new(value : BigRational, precision : Int32 = DEFAULT_PRECISION) : BigFloat
+  def self.new(value: BigRational, precision: Int32 = DEFAULT_PRECISION) -> BigFloat
     rounded(value.numerator.negative?, value.numerator.abs, value.denominator, 0_i64, precision)
   end
 
-  def self.new(value : BigDecimal, precision : Int32 = DEFAULT_PRECISION) : BigFloat
+  def self.new(value: BigDecimal, precision: Int32 = DEFAULT_PRECISION) -> BigFloat
     if value.scale >= 0
       rounded(value.value.negative?, value.value.abs, BigInt.new(10_i64) ** value.scale, 0_i64, precision)
     else
@@ -3508,12 +3508,12 @@ pub struct BigFloat
 
   # A decimal - `-12.5`, `1e-30`, `6.02214076E23` - rounded to *precision*
   # bits; anything else is refused.
-  def self.new(text : String, precision : Int32 = DEFAULT_PRECISION) : BigFloat
+  def self.new(text: String, precision: Int32 = DEFAULT_PRECISION) -> BigFloat
     parse?(text, precision) || raise "BigFloat: not a number: #{text.inspect}"
   end
 
   # As `new`, nil for a string that is no number.
-  def self.parse?(text : String, precision : Int32 = DEFAULT_PRECISION) : BigFloat?
+  def self.parse?(text: String, precision: Int32 = DEFAULT_PRECISION) -> BigFloat?
     check(precision)
     bytes = text
     size = text.bytesize
@@ -3574,19 +3574,19 @@ pub struct BigFloat
   # *num*/*den* · 2^*shift* (both non-negative, *den* not zero), rounded to
   # *precision* bits, ties to even: every value here is made by this, from
   # an exact one.
-  protected def self.rounded(negative : Bool, num : BigInt, den : BigInt, shift : Int64, precision : Int32) : BigFloat
+  protected def self.rounded(negative: Bool, num: BigInt, den: BigInt, shift: Int64, precision: Int32) -> BigFloat
     BigFloat.from_rounded(negative, BigFloat.rounded_limbs(num, den, shift, precision), precision)
   end
 
   # A mantissa's limbs with the exponent's bits last, as rounded_limbs
   # answers them.
-  protected def self.from_rounded(negative : Bool, limbs : Array(UInt64), precision : Int32) : BigFloat
+  protected def self.from_rounded(negative: Bool, limbs: Array(UInt64), precision: Int32) -> BigFloat
     new(negative && limbs.size > 1, BigInt.new(1, limbs[0, limbs.size - 1]), limbs.last.unsafe_to_i64, precision)
   end
 
   # num/den rounded to *precision* bits: the mantissa's limbs, then the
   # exponent's bits. A flat Array, which moves to the caller.
-  protected def self.rounded_limbs(num : BigInt, den : BigInt, shift : Int64, precision : Int32) : Array(UInt64)
+  protected def self.rounded_limbs(num: BigInt, den: BigInt, shift: Int64, precision: Int32) -> Array(UInt64)
     check(precision)
     limbs = Array(UInt64).new(precision // 32 + 3)
     if num.zero?
@@ -3617,91 +3617,91 @@ pub struct BigFloat
     limbs
   end
 
-  protected def self.check(precision : Int32) : Nil
+  protected def self.check(precision: Int32) -> Nil
     raise "BigFloat: a precision of #{precision} bits; it is at least 1" if precision < 1
   end
 
-  def zero? : Bool
+  def zero? -> Bool
     @mantissa.zero?
   end
 
-  def negative? : Bool
+  def negative? -> Bool
     @negative
   end
 
-  def positive? : Bool
+  def positive? -> Bool
     !@negative && !zero?
   end
 
-  protected def mantissa : BigInt
+  protected def mantissa -> BigInt
     @mantissa
   end
 
-  protected def exponent : Int64
+  protected def exponent -> Int64
     @exponent
   end
 
   # The place above the leading bit: 2^(top - 1) <= |self| < 2^top.
-  protected def top : Int64
+  protected def top -> Int64
     @exponent + BigInt.bit_length(@mantissa).to_i64
   end
 
   # This value at another precision, rounded if it is fewer bits.
-  def with_precision(bits : Int32) : BigFloat
+  def with_precision(bits: Int32) -> BigFloat
     BigFloat.rounded(@negative, @mantissa, BigInt.one, @exponent, bits).copy_to(RisCurrentTape.new)
   end
 
-  def - : BigFloat
+  def - -> BigFloat
     BigFloat.new(zero? ? false : !@negative, @mantissa, @exponent, @precision)
   end
 
-  def + : BigFloat
+  def + -> BigFloat
     self
   end
 
-  def abs : BigFloat
+  def abs -> BigFloat
     @negative ? -self : self
   end
 
-  def +(other : BigFloat) : BigFloat
+  def +(other: BigFloat) -> BigFloat
     sum(other, @precision > other.precision ? @precision : other.precision)
   end
 
-  def -(other : BigFloat) : BigFloat
+  def -(other: BigFloat) -> BigFloat
     sum(-other, @precision > other.precision ? @precision : other.precision)
   end
 
-  def *(other : BigFloat) : BigFloat
+  def *(other: BigFloat) -> BigFloat
     BigFloat.rounded(@negative != other.negative?, @mantissa * other.mantissa, BigInt.one, @exponent + other.exponent, @precision > other.precision ? @precision : other.precision).copy_to(RisCurrentTape.new)
   end
 
-  def /(other : BigFloat) : BigFloat
+  def /(other: BigFloat) -> BigFloat
     raise "BigFloat: division by zero" if other.zero?
     result = BigFloat.rounded(@negative != other.negative?, @mantissa, other.mantissa, @exponent - other.exponent, @precision > other.precision ? @precision : other.precision)
     result.copy_to(RisCurrentTape.new)
   end
 
-  def +(other : Int32 | Int64 | BigInt) : BigFloat
+  def +(other: Int32 | Int64 | BigInt) -> BigFloat
     sum(BigFloat.exactly(other), @precision)
   end
 
-  def -(other : Int32 | Int64 | BigInt) : BigFloat
+  def -(other: Int32 | Int64 | BigInt) -> BigFloat
     sum(-BigFloat.exactly(other), @precision)
   end
 
-  def *(other : Int32 | Int64 | BigInt) : BigFloat
+  def *(other: Int32 | Int64 | BigInt) -> BigFloat
     exact = BigFloat.exactly(other)
     BigFloat.rounded(@negative != exact.negative?, @mantissa * exact.mantissa, BigInt.one, @exponent + exact.exponent, @precision).copy_to(RisCurrentTape.new)
   end
 
-  def /(other : Int32 | Int64 | BigInt) : BigFloat
+  def /(other: Int32 | Int64 | BigInt) -> BigFloat
     exact = BigFloat.exactly(other)
     raise "BigFloat: division by zero" if exact.zero?
     BigFloat.rounded(@negative != exact.negative?, @mantissa, exact.mantissa, @exponent - exact.exponent, @precision).copy_to(RisCurrentTape.new)
   end
 
   # An integer at exactly the bits it has.
-  protected def self.exactly(value : Int32 | Int64 | BigInt) : BigFloat
+  protected def self.exactly(value: Int32 | Int64 | BigInt) -> BigFloat
     whole = value.is_a?(BigInt) ? value : BigInt.new(value.to_i64)
     bits = BigInt.bit_length(whole.abs)
     rounded(whole.negative?, whole.abs, BigInt.one, 0_i64, bits < 1 ? 1 : bits)
@@ -3711,7 +3711,7 @@ pub struct BigFloat
   # below the other cannot move it - it is under a quarter of the larger's
   # last place, even where that place halves below a power of two - and
   # is not shifted out to a size it would only be rounded away from.
-  protected def sum(other : BigFloat, precision : Int32) : BigFloat
+  protected def sum(other: BigFloat, precision: Int32) -> BigFloat
     gap = zero? || other.zero? ? 0_i64 : top - other.top
     result = if zero?
                other.with_precision(precision)
@@ -3733,7 +3733,7 @@ pub struct BigFloat
   # 2·precision + 4 bits over an even power of two, so the integer root
   # has two bits past the ones kept, and a root that is not exact carries a
   # half below its last bit into the rounding, which no tie can be.
-  def sqrt : BigFloat
+  def sqrt -> BigFloat
     raise "BigFloat: the square root of a negative number" if @negative
     return self if zero?
     widen = 2 * @precision + 4 - BigInt.bit_length(@mantissa)
@@ -3748,7 +3748,7 @@ pub struct BigFloat
 
   # The largest integer whose square is at most *value*, by Newton's
   # method from above.
-  protected def self.isqrt(value : BigInt) : BigInt
+  protected def self.isqrt(value: BigInt) -> BigInt
     return value if value < BigInt.new(2_i64)
     x = [] of UInt64
     BigInt.refill(x, BigInt.one << ((BigInt.bit_length(value) + 1) // 2))
@@ -3763,7 +3763,7 @@ pub struct BigFloat
 
   # The power, its exact value rounded once; a negative exponent is the
   # reciprocal of the power, rounded once.
-  def **(exponent : Int32) : BigFloat
+  def **(exponent: Int32) -> BigFloat
     odd = exponent % 2 != 0
     raise "BigFloat: division by zero" if exponent < 0 && zero?
     result = if exponent < 0
@@ -3776,7 +3776,7 @@ pub struct BigFloat
   end
 
   # The exact value as a fraction.
-  def to_big_r : BigRational
+  def to_big_r -> BigRational
     if @exponent >= 0_i64
       BigRational.new(signed(@mantissa << @exponent.to_i32), BigInt.one)
     else
@@ -3784,13 +3784,13 @@ pub struct BigFloat
     end
   end
 
-  private def signed(value : BigInt) : BigInt
+  private def signed(value: BigInt) -> BigInt
     @negative ? -value : value
   end
 
   # The double nearest, ties to even; past the largest double, infinite,
   # and below the smallest, zero.
-  def to_f64 : Float64
+  def to_f64 -> Float64
     return 0.0 if @mantissa.zero?
     if top > 1025_i64
       bits = @negative ? 0xFFF0000000000000_u64 : 0x7FF0000000000000_u64
@@ -3801,23 +3801,23 @@ pub struct BigFloat
   end
 
   # Toward zero, floor, ceiling, and to the nearest integer, ties to even.
-  def to_big_i : BigInt
+  def to_big_i -> BigInt
     trunc_whole
   end
 
-  def trunc : BigFloat
+  def trunc -> BigFloat
     whole = trunc_whole
     BigFloat.rounded(whole.negative?, whole.abs, BigInt.one, 0_i64, @precision).copy_to(RisCurrentTape.new)
   end
 
-  def floor : BigFloat
+  def floor -> BigFloat
     whole = trunc_whole
     whole = whole - BigInt.one if @negative && !exact_whole?
     result = BigFloat.rounded(whole.negative?, whole.abs, BigInt.one, 0_i64, @precision)
     result.copy_to(RisCurrentTape.new)
   end
 
-  def ceil : BigFloat
+  def ceil -> BigFloat
     whole = trunc_whole
     whole = whole + BigInt.one if !@negative && !zero? && !exact_whole?
     result = BigFloat.rounded(whole.negative?, whole.abs, BigInt.one, 0_i64, @precision)
@@ -3826,7 +3826,7 @@ pub struct BigFloat
 
   # Under one half is zero; from there the fraction is at most
   # *precision* bits, compared with one half exactly.
-  def round : BigFloat
+  def round -> BigFloat
     return self if exact_whole?
     result = if top < 0_i64
                BigFloat.rounded(false, BigInt.zero, BigInt.one, 0_i64, @precision)
@@ -3841,7 +3841,7 @@ pub struct BigFloat
     result.copy_to(RisCurrentTape.new)
   end
 
-  protected def trunc_whole : BigInt
+  protected def trunc_whole -> BigInt
     result = if @exponent >= 0_i64
                signed(@mantissa << @exponent.to_i32)
              elsif top <= 0_i64
@@ -3852,7 +3852,7 @@ pub struct BigFloat
     result.copy_to(RisCurrentTape.new)
   end
 
-  private def exact_whole? : Bool
+  private def exact_whole? -> Bool
     return true if @exponent >= 0_i64 || zero?
     return false if top <= 0_i64
     drop = (0_i64 - @exponent).to_i32
@@ -3862,11 +3862,11 @@ pub struct BigFloat
   # The fewest decimal digits that read back as this value at its
   # precision, the nearest such when there are two; written as
   # `Float64#to_s` writes a double.
-  def to_s : String
+  def to_s -> String
     String.build { |writer| to_s(writer) }
   end
 
-  def to_s(writer : String::Builder) : Nil
+  def to_s(writer: String::Builder) -> Nil
     if zero?
       writer << "0.0"
       return
@@ -3897,14 +3897,14 @@ pub struct BigFloat
     BigFloat.place(writer, text[0, stop], point)
   end
 
-  def inspect : String
+  def inspect -> String
     to_s
   end
 
   # *digits* with its first digit at 10^*point*, as `Float64#to_s` puts
   # a point: positional from 10^-4 to 10^14, an exponent outside.
-  protected def self.place(writer : String::Builder, digits : String,
-                           point : Int64) : Nil
+  protected def self.place(writer: String::Builder, digits: String,
+                           point: Int64) -> Nil
     if point >= -4_i64 && point < 15_i64
       if point >= 0_i64
         whole = point.to_i32 + 1
@@ -3930,7 +3930,7 @@ pub struct BigFloat
 
   # The power of ten of the leading decimal digit: 10^lead <= |self| <
   # 10^(lead + 1), exactly.
-  private def decimal_lead : Int64
+  private def decimal_lead -> Int64
     lead = ((top - 1_i64) * 30103_i64) // 100000_i64
     lead = lead - 1_i64 if top - 1_i64 < 0_i64
     while compare_power(lead) < 0
@@ -3943,7 +3943,7 @@ pub struct BigFloat
   end
 
   # |self| against 10^*power*, exactly.
-  private def compare_power(power : Int64) : Int32
+  private def compare_power(power: Int64) -> Int32
     left = @mantissa
     right = BigInt.one
     if @exponent >= 0_i64
@@ -3963,7 +3963,7 @@ pub struct BigFloat
   # integer and the power of ten of the last one. A carry to one more digit
   # is the next power's first.
   # The integer refills *digits*' limbs.
-  private def decimal_digits(count : Int32, lead : Int64, digits : Array(UInt64)) : Int64
+  private def decimal_digits(count: Int32, lead: Int64, digits: Array(UInt64)) -> Int64
     last = lead - count.to_i64 + 1_i64
     num = @mantissa
     den = BigInt.one
@@ -3985,7 +3985,7 @@ pub struct BigFloat
   end
 
   # Whether *digits* · 10^*last* rounds back to this value.
-  private def reads_back?(digits : BigInt, last : Int64) : Bool
+  private def reads_back?(digits: BigInt, last: Int64) -> Bool
     back = if last >= 0_i64
              BigFloat.rounded(@negative, digits * (BigInt.new(10_i64) ** last.to_i32), BigInt.one, 0_i64, @precision)
            else
@@ -3996,7 +3996,7 @@ pub struct BigFloat
 
   # Equal values hash alike whatever their precision: the mantissa without
   # its trailing zero bits.
-  def hash : Int32
+  def hash -> Int32
     return 0 if zero?
     # Trailing zero bits counted, then dropped at once: a BigInt made in
     # a round is freed when it ends.
@@ -4010,13 +4010,13 @@ pub struct BigFloat
     (m.hash &* 31 &+ e.to_i32) &* (@negative ? -1 : 1)
   end
 
-  def ==(other : BigFloat) : Bool
+  def ==(other: BigFloat) -> Bool
     (self <=> other) == 0
   end
 end
 
 impl Comparable for BigFloat
-  def <=>(other : self) : Int32
+  def <=>(other: self) -> Int32
     return 0 if zero? && other.zero?
     return (other.negative? ? 1 : -1) if zero?
     return (negative? ? -1 : 1) if other.zero?
@@ -4032,97 +4032,97 @@ impl Comparable for BigFloat
 end
 
 impl Hashable for BigFloat
-  def hash_key : Int32
+  def hash_key -> Int32
     hash
   end
 end
 
 struct ::Int64
-  def to_big : Std::Big::BigInt
+  def to_big -> Std::Big::BigInt
     Std::Big::BigInt.new(self)
   end
 
-  def to_big_i : Std::Big::BigInt
+  def to_big_i -> Std::Big::BigInt
     to_big
   end
 
-  def to_big_d : Std::Big::BigDecimal
+  def to_big_d -> Std::Big::BigDecimal
     Std::Big::BigDecimal.new(self, 0)
   end
 
-  def to_big_r : Std::Big::BigRational
+  def to_big_r -> Std::Big::BigRational
     Std::Big::BigRational.new(self, 1_i64)
   end
 
-  def +(other : Std::Big::BigInt) : Std::Big::BigInt
+  def +(other: Std::Big::BigInt) -> Std::Big::BigInt
     to_big + other
   end
 
-  def -(other : Std::Big::BigInt) : Std::Big::BigInt
+  def -(other: Std::Big::BigInt) -> Std::Big::BigInt
     to_big - other
   end
 
-  def *(other : Std::Big::BigInt) : Std::Big::BigInt
+  def *(other: Std::Big::BigInt) -> Std::Big::BigInt
     to_big * other
   end
 
-  def ==(other : Std::Big::BigInt) : Bool
+  def ==(other: Std::Big::BigInt) -> Bool
     other == self
   end
 
-  def <=>(other : Std::Big::BigInt) : Int32
+  def <=>(other: Std::Big::BigInt) -> Int32
     to_big <=> other
   end
 end
 
 struct ::Int32
-  def to_big : Std::Big::BigInt
+  def to_big -> Std::Big::BigInt
     Std::Big::BigInt.new(self.to_i64)
   end
 
-  def to_big_i : Std::Big::BigInt
+  def to_big_i -> Std::Big::BigInt
     to_big
   end
 
-  def to_big_d : Std::Big::BigDecimal
+  def to_big_d -> Std::Big::BigDecimal
     Std::Big::BigDecimal.new(self, 0)
   end
 
-  def to_big_r : Std::Big::BigRational
+  def to_big_r -> Std::Big::BigRational
     Std::Big::BigRational.new(self, 1)
   end
 
-  def +(other : Std::Big::BigInt) : Std::Big::BigInt
+  def +(other: Std::Big::BigInt) -> Std::Big::BigInt
     to_big + other
   end
 
-  def -(other : Std::Big::BigInt) : Std::Big::BigInt
+  def -(other: Std::Big::BigInt) -> Std::Big::BigInt
     to_big - other
   end
 
-  def *(other : Std::Big::BigInt) : Std::Big::BigInt
+  def *(other: Std::Big::BigInt) -> Std::Big::BigInt
     to_big * other
   end
 
-  def ==(other : Std::Big::BigInt) : Bool
+  def ==(other: Std::Big::BigInt) -> Bool
     other == self
   end
 
-  def <=>(other : Std::Big::BigInt) : Int32
+  def <=>(other: Std::Big::BigInt) -> Int32
     to_big <=> other
   end
 end
 
 struct ::String
-  def to_big_i : Std::Big::BigInt
+  def to_big_i -> Std::Big::BigInt
     Std::Big::BigInt.new(self)
   end
 
-  def to_big_d : Std::Big::BigDecimal
+  def to_big_d -> Std::Big::BigDecimal
     Std::Big::BigDecimal.new(self)
   end
 
-  def to_big_r : Std::Big::BigRational
+  def to_big_r -> Std::Big::BigRational
     Std::Big::BigRational.new(self)
   end
 end

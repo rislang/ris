@@ -1,4 +1,4 @@
-def retain(values : Array(String), text : String)
+def retain(values: Array(String), text: String)
   values << text
   nil
 end

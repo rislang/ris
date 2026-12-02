@@ -2,7 +2,7 @@
 # A def returns an Array of Arrays it grew: the inner rows live in the
 # outer one's pool, made in its scratch, so the scratch stays with the
 # caller (SPEC 1.5) and nothing it holds is freed under it.
-def rows_of(text : String) : Array(Array(String))
+def rows_of(text: String) -> Array(Array(String))
   rows = [] of Array(String)
   row = [] of String
   row << text[0, 2]

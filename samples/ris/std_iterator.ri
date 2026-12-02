@@ -16,7 +16,7 @@ import std/iterator::{Iterator, ArrayIterator, Stop}
 # An infinite sequence generator. Eagerly evaluating this would hang or OOM;
 # lazily evaluating it pulls only what the pipeline asks for.
 pub class NaturalNumbers
-  getter pulls : Int32
+  getter pulls: Int32
 
   def initialize
     @current = 1

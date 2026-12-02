@@ -202,16 +202,16 @@ module deep
 
 import std/debug
 
-def gamma(n : Int32) : Int32
+def gamma(n: Int32) -> Int32
   raise "boom"
   n
 end
 
-def beta(n : Int32) : Int32
+def beta(n: Int32) -> Int32
   gamma(n)
 end
 
-def alpha(n : Int32) : Int32
+def alpha(n: Int32) -> Int32
   beta(n)
 end
 
@@ -257,7 +257,7 @@ module moved
 
 import std/debug
 
-def gamma(n : Int32) : Int32
+def gamma(n: Int32) -> Int32
   x = n + 1
   y = x + 1
   raise "boom"
@@ -319,16 +319,16 @@ module probe
 import std/debug
 import std/file
 
-def gamma(n : Int32) : Int32
+def gamma(n: Int32) -> Int32
   raise "boom"
   n
 end
 
-def beta(n : Int32) : Int32
+def beta(n: Int32) -> Int32
   gamma(n)
 end
 
-def alpha(n : Int32) : Int32
+def alpha(n: Int32) -> Int32
   beta(n)
 end
 
@@ -427,12 +427,12 @@ module task
 
 import std/debug
 
-def inner(n : Int32) : Int32
+def inner(n: Int32) -> Int32
   raise "in a task" if n > 0
   n
 end
 
-def outer(n : Int32) : Int32
+def outer(n: Int32) -> Int32
   inner(n) + 1
 end
 

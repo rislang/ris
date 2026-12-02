@@ -1,12 +1,12 @@
 class State
-  property value : String | Cancelled | Nil = "hello"
+  property value: String | Cancelled | Nil = "hello"
 end
 
-def empty(state : State) : Nil
+def empty(state: State) -> Nil
   state.value = nil
 end
 
-def cancel(state : State) : Nil
+def cancel(state: State) -> Nil
   state.value = Cancelled.new
   nil
 end

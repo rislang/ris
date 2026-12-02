@@ -64,7 +64,7 @@ def block(lines, todo=False):
     return f'\nspec 1.1\n{body}end\n'
 
 
-POST = 'class Post\n  def self.slugify(s : String) : String\n    s\n' \
+POST = 'class Post\n  def self.slugify(s: String) -> String\n    s\n' \
        '  end\nend\n'
 
 check('no spec', {'src/a.ri': '1\n'}, False, spec=False, err=[
@@ -95,8 +95,8 @@ check('&.name', {'src/w.ri': 'class W\n  def size\n    1\n  end\nend\n'
 check('.new covers initialize',
       {'src/n.ri': 'class N\n  def initialize\n  end\nend\n'
        + block(['N.new != nil'])}, True)
-check('operator', {'src/v.ri': 'struct V\n  def +(o : V)\n    self\n'
-                   '  end\n  def [](i : Int32)\n    i\n  end\nend\n'
+check('operator', {'src/v.ri': 'struct V\n  def +(o: V)\n    self\n'
+                   '  end\n  def [](i: Int32)\n    i\n  end\nend\n'
                    + block(['a = V.new', 'a + a == a', 'a[1] == 1'])},
       True)
 check('call only off an assertion line',
@@ -167,7 +167,7 @@ printf '@[NoSpec("old")]\nimport std/json\n\n@[NoSpec("x")]\ndef f\nend\nf\n' \
 echo "ok   the compiler takes NoSpec marks and refuses an empty reason"
 # A module's mark stands above its header: doc still finds the header.
 mkdir -p "$work/p/app"
-printf '@[NoSpec("old")]\nmodule app/greet\n\npub def hi : String\n  "hi"\nend\n' \
+printf '@[NoSpec("old")]\nmodule app/greet\n\npub def hi -> String\n  "hi"\nend\n' \
   > "$work/p/app/greet.ri"
 ./bin/ris doc "$work/p/app/greet.ri" > "$work/out" 2>&1 &&
   grep -qF 'module app/greet' "$work/out" || { cat "$work/out"; exit 1; }

@@ -41,9 +41,9 @@ module std/option_parser
 
 # A flag registered with `OptionParser#on`, read from `RisOptions`.
 pub struct RisFlag
-  getter index : Int32
+  getter index: Int32
 
-  def initialize(@index : Int32)
+  def initialize(@index: Int32)
   end
 end
 
@@ -51,9 +51,9 @@ end
 # view of the parsed args, `""` when it has none), and the flags it could
 # not take after `record_errors`.
 pub class RisOptions
-  @given : Array({Int32, String})
-  @invalid : Array(String)
-  @missing : Array(String)
+  @given: Array({Int32, String})
+  @invalid: Array(String)
+  @missing: Array(String)
 
   def initialize
     @given = [] of {Int32, String}
@@ -62,30 +62,30 @@ pub class RisOptions
   end
 
   # Whether the command line gave *flag*.
-  def has?(flag : RisFlag) : Bool
+  def has?(flag: RisFlag) -> Bool
     @given.each { |entry| return true if entry[0] == flag.index }
     false
   end
 
   # The value *flag* was last given, `""` for a flag without one; nil when
   # it was not given.
-  def []?(flag : RisFlag) : String?
+  def []?(flag: RisFlag) -> String?
     answer = nil
     @given.each { |entry| answer = entry[1] if entry[0] == flag.index }
     answer
   end
 
   # Unknown flags, and flags given a value they take none of, as typed.
-  def invalid : Array(String)
+  def invalid -> Array(String)
     @invalid
   end
 
   # Flags that need a value and were last, as typed.
-  def missing : Array(String)
+  def missing -> Array(String)
     @missing
   end
 
-  protected def given : Array({Int32, String})
+  protected def given -> Array({Int32, String})
     @given
   end
 end
@@ -102,14 +102,14 @@ pub class OptionParser
 
   # Each name, a view of the text given to `on`, with what it takes and
   # its registration's index.
-  @long : Hash(String, {Value, Int32})
-  @short : Hash(String, {Value, Int32})
+  @long: Hash(String, {Value, Int32})
+  @short: Hash(String, {Value, Int32})
   # The help's lines: flag, second spelling or "", description. A
   # separator is {text, "", ""}, its text with no dash.
-  @help : Array({String, String, String})
-  @banner : String?
-  @record : Bool
-  @count : Int32
+  @help: Array({String, String, String})
+  @banner: String?
+  @record: Bool
+  @count: Int32
 
   def initialize
     @long = {} of String => {Value, Int32}
@@ -121,23 +121,23 @@ pub class OptionParser
   end
 
   # The help's first line, "options:" until it is set.
-  def banner=(text : String) : Nil
+  def banner=(text: String) -> Nil
     @banner = text
   end
 
-  def banner : String?
+  def banner -> String?
     @banner
   end
 
   # A line of its own in the help, between the flags registered before it
   # and after it.
-  def separator(text : String) : Nil
+  def separator(text: String) -> Nil
     @help << {text, "", ""}
   end
 
   # Bad flags are recorded in `found.invalid` and `found.missing` instead
   # of panicking.
-  def record_errors : Nil
+  def record_errors -> Nil
     @record = true
   end
 
@@ -145,7 +145,7 @@ pub class OptionParser
   # `-nVALUE`. A short flag is one character, not one byte: `-é` is one.
   # A bracketed value, `--color [WHEN]`, `-c [WHEN]` or `-c[WHEN]`, may be
   # left out.
-  def on(flag : String, description : String) : RisFlag
+  def on(flag: String, description: String) -> RisFlag
     name, takes = spelled(flag)
     index = @count
     @count = @count + 1
@@ -156,7 +156,7 @@ pub class OptionParser
 
   # One flag spelled two ways, `-v` and `--verbose`: the value either
   # states, both take.
-  def on(short : String, long : String, description : String) : RisFlag
+  def on(short: String, long: String, description: String) -> RisFlag
     first, first_takes = spelled(short)
     second, second_takes = spelled(long)
     if !first_takes.none? && !second_takes.none? && first_takes != second_takes
@@ -172,7 +172,7 @@ pub class OptionParser
   end
 
   # Refused at compile time: a ris program reads its flags after parse.
-  def on(flag : String, description : String, &block : String -> Nil) : Nil
+  def on(flag: String, description: String, &block: String -> Nil) -> Nil
     {% raise "a ris program reads its flags after parse:
   flag = parser.on(\"-e EXT\", \"ending\")
   found = RisOptions.new
@@ -181,7 +181,7 @@ pub class OptionParser
   end
 
   # Refused at compile time: a ris program reads its flags after parse.
-  def on(short : String, long : String, description : String, &block : String -> Nil) : Nil
+  def on(short: String, long: String, description: String, &block: String -> Nil) -> Nil
     {% raise "a ris program reads its flags after parse:
   flag = parser.on(\"-e EXT\", \"ending\")
   found = RisOptions.new
@@ -191,19 +191,19 @@ pub class OptionParser
 
   # Refused at compile time: call `record_errors`, then read
   # `found.invalid` and `found.missing` after parse.
-  def invalid_option(&block : String -> Nil) : Nil
+  def invalid_option(&block: String -> Nil) -> Nil
     {% raise "a ris program records bad flags: parser.record_errors, then read found.invalid and found.missing after parse" %}
   end
 
   # Refused at compile time: call `record_errors`, then read
   # `found.invalid` and `found.missing` after parse.
-  def missing_option(&block : String -> Nil) : Nil
+  def missing_option(&block: String -> Nil) -> Nil
     {% raise "a ris program records bad flags: parser.record_errors, then read found.invalid and found.missing after parse" %}
   end
 
   # The name *flag* is looked up by, a view of it, and what it does with
   # a value.
-  private def spelled(flag : String) : {String, Value}
+  private def spelled(flag: String) -> {String, Value}
     unless flag.starts_with?("-")
       raise "option: not a flag: #{flag}; list commands with separator and dispatch on rest[0]"
     end
@@ -229,7 +229,7 @@ pub class OptionParser
     {name, takes}
   end
 
-  private def store(name : String, takes : Value, index : Int32) : Nil
+  private def store(name: String, takes: Value, index: Int32) -> Nil
     if name.starts_with?("--")
       @long[name] = {takes, index}
     else
@@ -239,19 +239,19 @@ pub class OptionParser
 
   # `[WHEN]`: a name in brackets, the way a usage line marks what may be
   # left out.
-  private def bracketed?(text : String) : Bool
+  private def bracketed?(text: String) -> Bool
     text.bytesize >= 3 && text.starts_with?("[") && text.ends_with?("]")
   end
 
   # Whether *arg* is a flag this parser knows, which an optional value
   # never takes as its own.
-  private def known?(arg : String) : Bool
+  private def known?(arg: String) -> Bool
     @long.has_key?(arg) || @short.has_key?(arg)
   end
 
   # Where the character starting at byte *at* ends: a short flag is `-`
   # and one character.
-  private def char_end(s : String, at : Int32) : Int32
+  private def char_end(s: String, at: Int32) -> Int32
     b = s[at]
     width = b < 0xC0_u8 ? 1 : (b < 0xE0_u8 ? 2 : (b < 0xF0_u8 ? 3 : 4))
     e = at + width
@@ -260,7 +260,7 @@ pub class OptionParser
 
   # Reads *args* into *found*, dropping what it held, and answers the
   # operands. `--` ends the flags.
-  def parse(args : Array(String), found : RisOptions) : Array(String)
+  def parse(args: Array(String), found: RisOptions) -> Array(String)
     found.given.clear
     found.invalid.clear
     found.missing.clear
@@ -346,7 +346,7 @@ pub class OptionParser
   # the first flag that takes a value is a flag, and what follows that one
   # is its value. A bundle with a character that is no flag takes none of
   # it: it is `-v` handed a value it does not take.
-  private def bundle?(a : String) : Bool
+  private def bundle?(a: String) -> Bool
     pos = 1
     while pos < a.bytesize
       e = char_end(a, pos)
@@ -358,7 +358,7 @@ pub class OptionParser
     true
   end
 
-  private def run_bundle(a : String, found : RisOptions) : Nil
+  private def run_bundle(a: String, found: RisOptions) -> Nil
     pos = 1
     while pos < a.bytesize
       e = char_end(a, pos)
@@ -376,7 +376,7 @@ pub class OptionParser
 
   # The banner, then `  FLAG  DESC` or `  SHORT, LONG  DESC` for each flag
   # and each separator as given, one per line.
-  def help(io : String::Builder) : Nil
+  def help(io: String::Builder) -> Nil
     io << (@banner || "options:")
     @help.each do |entry|
       io << '\n'
@@ -390,11 +390,11 @@ pub class OptionParser
     end
   end
 
-  def help : String
+  def help -> String
     String.build { |io| help(io) }
   end
 
-  def to_s : String
+  def to_s -> String
     String.build { |io| help(io) }
   end
 end

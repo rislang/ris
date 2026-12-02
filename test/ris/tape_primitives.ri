@@ -3,7 +3,7 @@
 # text, offsets in bytes, strings, characters and counts as patterns.
 module tape_primitives
 
-def check(what : String, ok : Bool) : Nil
+def check(what: String, ok: Bool) -> Nil
   raise "FAIL: #{what}" unless ok
 end
 

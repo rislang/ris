@@ -14,8 +14,8 @@ with tempfile.TemporaryDirectory(prefix="ris-iyimod-tape-") as directory:
     library.write_text('''module app/record
 @[OnTape]
 pub struct Record
-  getter text : String
-  def initialize(@text : String)
+  getter text: String
+  def initialize(@text: String)
   end
 end
 ''')

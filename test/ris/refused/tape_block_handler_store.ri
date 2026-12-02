@@ -4,12 +4,12 @@ import std/http::{Server, Incoming, Outgoing}
 
 @[OnTape]
 struct Handler
-  @path : String = ""
+  @path: String = ""
 
-  def initialize(config : Int32)
+  def initialize(config: Int32)
   end
 
-  def call(req : Incoming, res : Outgoing) : Nil
+  def call(req: Incoming, res: Outgoing) -> Nil
     @path = req.path
     res.body.append("x")
   end

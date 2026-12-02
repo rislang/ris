@@ -1,24 +1,24 @@
 # spec: 1.5@9935f4c7, 1.9@3f448e8c
-def pending_used : UInt64
+def pending_used -> UInt64
   IyiHeap.read64(RisRegion.tape &+ RisRegion::OFF_CURSOR)
 end
 
 @[OnTape]
 struct PendingPair
-  getter first : String
-  getter second : String
+  getter first: String
+  getter second: String
 
-  def initialize(@first : String, @second : String)
+  def initialize(@first: String, @second: String)
   end
 end
 
 # A struct holding fresh text is built by one call, in the caller's
 # destination (SPEC 1.5); after other work it would be refused (1.9).
-def pending_pair(input : String) : PendingPair
+def pending_pair(input: String) -> PendingPair
   PendingPair.new(input[1, 2], String.build(8) { |w| w.append("fresh") })
 end
 
-def pending_array(input : String) : Array(String)
+def pending_array(input: String) -> Array(String)
   scratch = String::Builder.new(65_536)
   scratch.push(65_u8)
   made = Array(String).new(2)
@@ -28,7 +28,7 @@ def pending_array(input : String) : Array(String)
   made
 end
 
-def pending_early(n : Int32) : String?
+def pending_early(n: Int32) -> String?
   scratch = String::Builder.new(65_536)
   scratch.push(65_u8)
   return if n == 0

@@ -1,8 +1,8 @@
-def invoke(callback, a : Array(Int32), n : Int32) : Int32
+def invoke(callback, a: Array(Int32), n: Int32) -> Int32
   callback.call(a, n)
 end
 
-def descend(a : Array(Int32), n : Int32) : Int32
+def descend(a: Array(Int32), n: Int32) -> Int32
   return 0 if n == 0
   local = Array(Int32).new
   callback = ->(scratch : Array(Int32), depth : Int32) do

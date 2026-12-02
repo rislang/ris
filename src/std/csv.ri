@@ -52,12 +52,12 @@
 module std/csv
 
 pub struct CSV
-  def self.build(rows : Array(Array(String)),
-                 writer : String::Builder) : Nil
+  def self.build(rows: Array(Array(String)),
+                 writer: String::Builder) -> Nil
     write_rows(rows, writer)
   end
 
-  def self.parse(text : String, & : Array(String) -> Nil) : Nil
+  def self.parse(text: String, & : Array(String) -> Nil) -> Nil
     row = Array(String).new
     n = text.bytesize
     src = text
@@ -152,14 +152,14 @@ pub struct CSV
 
   # Into one builder: adding each field to the text so far copied that
   # text once per field, and 20,000 rows of five took 12.8 seconds.
-  def self.build(rows : Array(Array(String))) : String
+  def self.build(rows: Array(Array(String))) -> String
     String.build { |w| build(rows, w) }
   end
 
   private def self.write_rows(
-    rows : Array(Array(String)),
-    io : String::Builder,
-  ) : Nil
+    rows: Array(Array(String)),
+    io: String::Builder,
+  ) -> Nil
     r = 0
     while r < rows.size
       io << '\n' if r > 0
@@ -193,17 +193,17 @@ pub struct CSV
 
   # A quoted field views the row's builder from *from*; a bare one, the
   # text.
-  private def self.field_value(text : String, start : Int32,
-                               field : String::Builder, from : Int32,
-                               size : Int32, quoted : Bool) : String
+  private def self.field_value(text: String, start: Int32,
+                               field: String::Builder, from: Int32,
+                               size: Int32, quoted: Bool) -> String
     quoted ? field.finish[from, size] : text[start, size]
   end
 
   # The line and column of the byte at *at*, both counted from 1 and the
   # column in characters, as the other library counts them: worked out
   # here, on the way out, so a document that parses pays nothing for them.
-  private def self.refuse(text : String, at : Int32,
-                          what : String) : NoReturn
+  private def self.refuse(text: String, at: Int32,
+                          what: String) -> NoReturn
     src = text
     line = 1
     column = 1
@@ -222,15 +222,15 @@ pub struct CSV
   end
 
   # The character that starts at byte *at*, for a refusal to name.
-  private def self.char_at(text : String, at : Int32) : String
+  private def self.char_at(text: String, at: Int32) -> String
     b = text[at]
     len = b < 0x80_u8 ? 1 : (b < 0xE0_u8 ? 2 : (b < 0xF0_u8 ? 3 : 4))
     len = text.bytesize - at if len > text.bytesize - at
     text[at, len]
   end
 
-  private def self.escape(field : String,
-                          writer : String::Builder) : Nil
+  private def self.escape(field: String,
+                          writer: String::Builder) -> Nil
     need = false
     p = field
     n = field.bytesize
@@ -252,8 +252,8 @@ pub struct CSV
 
   # Always quoted: a field that holds a separator, or a first field that
   # opens with U+FEFF.
-  private def self.quote(field : String,
-                         writer : String::Builder) : Nil
+  private def self.quote(field: String,
+                         writer: String::Builder) -> Nil
     writer << '"'
     field.each_byte do |byte|
       writer.push(byte)
@@ -267,20 +267,20 @@ end
 # 1, the column in characters.
 @[OnTape]
 pub struct CSVError
-  getter message : String
-  getter line : Int32
-  getter column : Int32
+  getter message: String
+  getter line: Int32
+  getter column: Int32
 
-  def initialize(@message : String, @line : Int32, @column : Int32)
+  def initialize(@message: String, @line: Int32, @column: Int32)
   end
 
-  def to_s : String
+  def to_s -> String
     @message
   end
 end
 
 impl Error for CSVError
-  def message : String
+  def message -> String
     @message
   end
 end
@@ -290,13 +290,13 @@ struct CSVBytes
   # One byte each, so a field's bytes are compared without decoding; not a
   # line end, which would end the row; and not the same, which would make
   # every separator a quote.
-  def self.check(who : String, separator : Char, quote : Char) : Nil
+  def self.check(who: String, separator: Char, quote: Char) -> Nil
     raise "#{who}: the separator must be one ASCII character other than a line end, not #{separator.inspect}" unless plain?(separator)
     raise "#{who}: the quote must be one ASCII character other than a line end, not #{quote.inspect}" unless plain?(quote)
     raise "#{who}: the separator and the quote are both #{quote.inspect}" if separator == quote
   end
 
-  def self.plain?(c : Char) : Bool
+  def self.plain?(c: Char) -> Bool
     c.ord > 0 && c.ord < 128 && c != '\n' && c != '\r'
   end
 end
@@ -306,32 +306,32 @@ end
 # next read; `copy_to(owner)` keeps it longer.
 @[OnTape]
 pub struct CSVRow
-  getter fields : Array(String)
+  getter fields: Array(String)
   # The header row, or none when the reader was made without one.
-  getter headers : Array(String)
+  getter headers: Array(String)
   # The line the row starts on.
-  getter line : Int32
-  @index : Hash(String, Int32)
+  getter line: Int32
+  @index: Hash(String, Int32)
 
-  def initialize(@fields : Array(String), @headers : Array(String), @index : Hash(String, Int32), @line : Int32)
+  def initialize(@fields: Array(String), @headers: Array(String), @index: Hash(String, Int32), @line: Int32)
   end
 
-  def size : Int32
+  def size -> Int32
     @fields.size
   end
 
-  def [](at : Int32) : String
+  def [](at: Int32) -> String
     @fields[at]
   end
 
-  def []?(at : Int32) : String?
+  def []?(at: Int32) -> String?
     @fields[at]?
   end
 
   # The field under the header *name*: "" when this row is too short to
   # have one, which is the document's doing. A name the header does not
   # have is the program's, and panics.
-  def [](name : String) : String
+  def [](name: String) -> String
     at = @index[name]?
     raise "CSVRow: no column is named #{name.inspect}; the header is #{@headers.inspect}" unless at
     @fields[at]? || ""
@@ -339,14 +339,14 @@ pub struct CSVRow
 
   # The field under the header *name*, or nil when the header has no such
   # name or this row is too short to reach it.
-  def []?(name : String) : String?
+  def []?(name: String) -> String?
     at = @index[name]?
     return nil unless at
     @fields[at]?
   end
 
   # The header's names to this row's fields, as far as both go.
-  def to_h : Hash(String, String)
+  def to_h -> Hash(String, String)
     h = {} of String => String
     i = 0
     while i < @headers.size && i < @fields.size
@@ -376,42 +376,42 @@ pub class CSVReader
   # How much of a stream is read at a time.
   CHUNK = 65536
 
-  @io : IyiIO | Nil = nil
+  @io: IyiIO | Nil = nil
   # The text read from: the whole document, or the stream's current chunk.
-  @text : String = ""
-  @pos : Int32 = 0
-  @limit : Int32 = 0
-  @ended : Bool = true
-  @begun : Bool = false
-  @done : Bool = false
-  @failed : CSVError | Nil = nil
-  @sep : UInt8 = 44_u8
-  @quote : UInt8 = 34_u8
-  @strip : Bool = false
-  @same_size : Bool = false
-  @has_headers : Bool = false
-  @header : Array(String) | Nil = nil
-  @index : Hash(String, Int32) = {} of String => Int32
-  @width : Int32 = -1
-  @line : Int32 = 1
-  @column : Int32 = 1
-  @row_line : Int32 = 1
-  @prev_cr : Bool = false
+  @text: String = ""
+  @pos: Int32 = 0
+  @limit: Int32 = 0
+  @ended: Bool = true
+  @begun: Bool = false
+  @done: Bool = false
+  @failed: CSVError | Nil = nil
+  @sep: UInt8 = 44_u8
+  @quote: UInt8 = 34_u8
+  @strip: Bool = false
+  @same_size: Bool = false
+  @has_headers: Bool = false
+  @header: Array(String) | Nil = nil
+  @index: Hash(String, Int32) = {} of String => Int32
+  @width: Int32 = -1
+  @line: Int32 = 1
+  @column: Int32 = 1
+  @row_line: Int32 = 1
+  @prev_cr: Bool = false
   # The field being read, refilled with `clear` for each one.
-  @field : Array(UInt8)
-  @flen : Int32 = 0
-  @read_failed : Bool = false
+  @field: Array(UInt8)
+  @flen: Int32 = 0
+  @read_failed: Bool = false
   # Each row is freed by the next (SPEC 1.1): its fields view `@bytes`,
   # both refilled with `clear`. The header keeps its own copy, the
   # stream's chunk and an error's message theirs.
-  @row : Array(String)
-  @bytes : String::Builder
-  @head : Array(String)
-  @head_bytes : String::Builder
-  @chunk : String::Builder
-  @message : String::Builder
+  @row: Array(String)
+  @bytes: String::Builder
+  @head: Array(String)
+  @head_bytes: String::Builder
+  @chunk: String::Builder
+  @message: String::Builder
 
-  def initialize(text : String, separator : Char = ',', quote : Char = '"', headers : Bool = false, strip : Bool = false, same_size : Bool = false)
+  def initialize(text: String, separator: Char = ',', quote: Char = '"', headers: Bool = false, strip: Bool = false, same_size: Bool = false)
     CSVBytes.check("CSVReader", separator, quote)
     @text = text
     @limit = text.bytesize
@@ -431,7 +431,7 @@ pub class CSVReader
 
   # Reads *io* as far as each row needs, CHUNK bytes at a time; it is not
   # closed.
-  def initialize(io : IyiIO, separator : Char = ',', quote : Char = '"', headers : Bool = false, strip : Bool = false, same_size : Bool = false)
+  def initialize(io: IyiIO, separator: Char = ',', quote: Char = '"', headers: Bool = false, strip: Bool = false, same_size: Bool = false)
     CSVBytes.check("CSVReader", separator, quote)
     @io = io
     @ended = false
@@ -451,7 +451,7 @@ pub class CSVReader
 
   # The header row, read now if no row has been. Only for a reader made
   # with `headers: true`: on any other, the first row is a row.
-  def headers : Array(String) | CSVError
+  def headers -> Array(String) | CSVError
     raise "CSVReader: there is no header row; the reader was made without headers: true" unless @has_headers
     if bad = load_header
       return bad
@@ -462,7 +462,7 @@ pub class CSVReader
   # The next row's fields, nil past the last, or what is wrong with the
   # document there. A blank line is a row of no fields, except under a
   # header, where it is passed over.
-  def next_row : Array(String) | CSVError | Nil
+  def next_row -> Array(String) | CSVError | Nil
     if @has_headers
       if bad = load_header
         return bad
@@ -472,7 +472,7 @@ pub class CSVReader
   end
 
   # A row past the header, which is read already.
-  private def read_row : Array(String) | CSVError | Nil
+  private def read_row -> Array(String) | CSVError | Nil
     while true
       got = read_fields
       return got unless got.is_a?(Array(String))
@@ -482,7 +482,7 @@ pub class CSVReader
           @width = got.size
         elsif got.size != @width
           first = @has_headers ? "the header" : "the first row"
-          return fail("csv: the row at line #{@row_line} has #{got.size} fields, and #{first} has #{@width}", @row_line, 1)
+          return bail("csv: the row at line #{@row_line} has #{got.size} fields, and #{first} has #{@width}", @row_line, 1)
         end
       end
       return got
@@ -490,14 +490,14 @@ pub class CSVReader
   end
 
   # The next row with its header's names, nil past the last.
-  def next : CSVRow | CSVError | Nil
+  def next -> CSVRow | CSVError | Nil
     got = next_row
     return got unless got.is_a?(Array(String))
     CSVRow.new(got, @head, @index, @row_line)
   end
 
   # Each row left, in order; the error that stopped them, if one did.
-  def each(& : CSVRow -> Nil) : Nil | CSVError
+  def each(& : CSVRow -> Nil) -> Nil | CSVError
     if @has_headers
       if bad = load_header
         return bad
@@ -511,7 +511,7 @@ pub class CSVReader
     end
   end
 
-  private def load_header : CSVError | Nil
+  private def load_header -> CSVError | Nil
     return nil unless @header.nil?
     got = read_fields
     return got if got.is_a?(CSVError)
@@ -536,7 +536,7 @@ pub class CSVReader
   end
 
   # The reader's one error, its message in the reader's own builder.
-  private def fail(text : String, line : Int32, column : Int32) : CSVError
+  private def bail(text: String, line: Int32, column: Int32) -> CSVError
     @message.clear
     @message.append(text)
     error = CSVError.new(@message.finish, line, column)
@@ -546,7 +546,7 @@ pub class CSVReader
   end
 
   # The fields of the next line, a row of none for a blank one.
-  private def read_fields : Array(String) | CSVError | Nil
+  private def read_fields -> Array(String) | CSVError | Nil
     if failed = @failed
       return failed
     end
@@ -554,7 +554,7 @@ pub class CSVReader
     unless @begun
       @begun = true
       if bad = begin_marks
-        return fail(bad, 1, 1)
+        return bail(bad, 1, 1)
       end
     end
     fields = @row
@@ -601,7 +601,7 @@ pub class CSVReader
         elsif b == @quote
           # `a"b` was a guess at what an unpaired quote meant; RFC 4180
           # has no such field.
-          return fail("csv: unexpected quote at line #{@line}, column #{@column}", @line, @column)
+          return bail("csv: unexpected quote at line #{@line}, column #{@column}", @line, @column)
         else
           fields << take_field(true)
           step(b)
@@ -643,7 +643,7 @@ pub class CSVReader
         state = AFTER
       else
         # `"a"b` was the field `ab`.
-        return fail("csv: expecting #{@sep.unsafe_chr.inspect}, newline or end, not #{char_here} at line #{@line}, column #{@column}", @line, @column)
+        return bail("csv: expecting #{@sep.unsafe_chr.inspect}, newline or end, not #{char_here} at line #{@line}, column #{@column}", @line, @column)
       end
       step(b)
     end
@@ -653,7 +653,7 @@ pub class CSVReader
     end
     @done = true
     if state == QUOTED
-      return fail("csv: unterminated quoted field, opened at line #{quote_line}, column #{quote_column}", quote_line, quote_column)
+      return bail("csv: unterminated quoted field, opened at line #{quote_line}, column #{quote_column}", quote_line, quote_column)
     end
     if state == START
       return nil if fields.empty? && !touched
@@ -666,7 +666,7 @@ pub class CSVReader
 
   # Past the byte at *pos*, counting lines and columns: a CR ends a line,
   # and so does an LF unless it follows one.
-  private def step(b : UInt8) : Nil
+  private def step(b: UInt8) -> Nil
     @pos = @pos + 1
     if b == 10_u8
       @line = @line + 1 unless @prev_cr
@@ -682,18 +682,18 @@ pub class CSVReader
     end
   end
 
-  private def line_end?(b : UInt8) : Bool
+  private def line_end?(b: UInt8) -> Bool
     b == 10_u8 || b == 13_u8
   end
 
   # A space or a tab under `strip: true`, unless it is the separator.
-  private def space?(b : UInt8) : Bool
+  private def space?(b: UInt8) -> Bool
     @strip && (b == 32_u8 || b == 9_u8) && b != @sep
   end
 
   # The field so far, the buffer emptied for the next. An unquoted one
   # loses its trailing spaces and tabs under `strip: true`.
-  private def take_field(bare : Bool) : String
+  private def take_field(bare: Bool) -> String
     n = @flen
     if bare && @strip
       while n > 0 && space?(@field[n - 1])
@@ -714,7 +714,7 @@ pub class CSVReader
   # *count* bytes onto the field, false when that would make it longer than
   # a string holds. The buffer doubles, in Int64: in Int32, past 1 GiB the
   # doubling overflowed.
-  private def append(from : Int32, count : Int32) : Bool
+  private def append(from: Int32, count: Int32) -> Bool
     want = @flen.to_i64 + count.to_i64
     return false if want > 2147483647_i64
     k = 0
@@ -726,7 +726,7 @@ pub class CSVReader
     true
   end
 
-  private def read_failed : CSVError
+  private def read_failed -> CSVError
     @read_failed = false
     @message.clear
     @message << "csv: the stream's read failed at line " << @line
@@ -739,7 +739,7 @@ pub class CSVReader
 
   # Written straight into the reader's builder: the refusal is the
   # reader's, not this def's scratch.
-  private def too_long : CSVError
+  private def too_long -> CSVError
     @message.clear
     @message << "csv: the field at line " << @line << ", column " << @column
     @message << " is past the 2147483647 bytes a string holds"
@@ -751,12 +751,12 @@ pub class CSVReader
 
   # The byte at *pos* of the text or chunk in hand: read in its own def,
   # so no view of a chunk lives across the refill that clears it.
-  private def at(pos : Int32) : UInt8
+  private def at(pos: Int32) -> UInt8
     @text.byte_at(pos)
   end
 
   # The character at *pos*, for an error to name, as much of it as is read.
-  private def char_here : String
+  private def char_here -> String
     b = @text.byte_at(@pos)
     len = b < 0x80_u8 ? 1 : (b < 0xE0_u8 ? 2 : (b < 0xF0_u8 ? 3 : 4))
     len = @limit - @pos if len > @limit - @pos
@@ -764,7 +764,7 @@ pub class CSVReader
   end
 
   # The next chunk of the stream, false at its end or when its read failed.
-  private def refill : Bool
+  private def refill -> Bool
     return false if @ended
     io = @io
     return false unless io
@@ -789,7 +789,7 @@ pub class CSVReader
   # file, is read past; a UTF-16 one (Windows PowerShell 5.1's `Out-File`)
   # is an error, its fields would read with a NUL between their letters.
   # A stream is read until three bytes are in hand, or it ends.
-  private def begin_marks : String | Nil
+  private def begin_marks -> String | Nil
     if io = @io
       while @limit < 3 && !@ended
         if io.read_str(CHUNK, @chunk) == 0
@@ -817,14 +817,14 @@ end
 # out.row(["Ada", "\"hello\", she said"])
 # ```
 pub class CSVWriter
-  @io : IyiIO
-  @sep : UInt8
-  @quote : UInt8
-  @quote_all : Bool
-  @line_end : String
-  @rows : Int32 = 0
+  @io: IyiIO
+  @sep: UInt8
+  @quote: UInt8
+  @quote_all: Bool
+  @line_end: String
+  @rows: Int32 = 0
 
-  def initialize(@io : IyiIO, separator : Char = ',', quote : Char = '"', quote_all : Bool = false, line_end : String = "\n")
+  def initialize(@io: IyiIO, separator: Char = ',', quote: Char = '"', quote_all: Bool = false, line_end: String = "\n")
     CSVBytes.check("CSVWriter", separator, quote)
     unless line_end == "\n" || line_end == "\r\n" || line_end == "\r"
       raise "CSVWriter: a line ends with \"\\n\", \"\\r\\n\" or \"\\r\", not #{line_end.inspect}"
@@ -836,12 +836,12 @@ pub class CSVWriter
   end
 
   # The rows written so far.
-  def rows : Int32
+  def rows -> Int32
     @rows
   end
 
   # One row, and its line end.
-  def row(fields : Array(String)) : Nil
+  def row(fields: Array(String)) -> Nil
     lone = fields.size == 1 && fields[0].empty?
     i = 0
     while i < fields.size
@@ -861,11 +861,11 @@ pub class CSVWriter
     @rows = @rows + 1
   end
 
-  def flush : Nil
+  def flush -> Nil
     @io.flush
   end
 
-  private def needs_quotes?(f : String) : Bool
+  private def needs_quotes?(f: String) -> Bool
     n = f.bytesize
     return false if n == 0
     # Spaces at either end would be lost to a `strip: true` reader.
@@ -883,7 +883,7 @@ pub class CSVWriter
 
   # Between quotes, each quote in it doubled; the runs between them written
   # whole.
-  private def write_quoted(f : String) : Nil
+  private def write_quoted(f: String) -> Nil
     put(@quote)
     n = f.bytesize
     from = 0
@@ -900,7 +900,7 @@ pub class CSVWriter
     put(@quote)
   end
 
-  private def put(b : UInt8) : Nil
+  private def put(b: UInt8) -> Nil
     @io.write(String.build(1) { |w| w.push(b) })
   end
 end

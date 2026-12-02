@@ -31,9 +31,9 @@ describe "Codegen: iyi object type id" do
       # word under the object.
       run_iyi("dispatch", <<-'IYI').should eq("array\nhash\nnil\n")
         class Any
-          getter raw : Nil | Bool | Int64 | Float64 | String | Array(Any) | Hash(Any, Any)
+          getter raw: Nil | Bool | Int64 | Float64 | String | Array(Any) | Hash(Any, Any)
 
-          def initialize(@raw : Nil | Bool | Int64 | Float64 | String | Array(Any) | Hash(Any, Any))
+          def initialize(@raw: Nil | Bool | Int64 | Float64 | String | Array(Any) | Hash(Any, Any))
           end
         end
 
@@ -56,7 +56,7 @@ describe "Codegen: iyi object type id" do
     with_tempdir("iyi-generic-virtual") do
       run_iyi("virtual", <<-'IYI').should eq("bar\nfoo\ntrue\nfalse\n")
         class Foo(T)
-          def initialize(@v : T)
+          def initialize(@v: T)
           end
 
           def name

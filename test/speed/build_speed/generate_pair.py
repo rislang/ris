@@ -50,18 +50,18 @@ pub struct Widget{index}
   @a : Int32
   @b : Int32
 
-  def initialize(@a : Int32, @b : Int32)
+  def initialize(@a: Int32, @b: Int32)
   end
 
-  def score : Int32
+  def score -> Int32
     ((@a * {3 + index % 7}) + (@b * {5 + index % 11})) % 1000
   end
 
-  def blend(other : Widget{index}) : Int32
+  def blend(other: Widget{index}) -> Int32
     (score + other.score) % 1000
   end
 
-  def label : String
+  def label -> String
     "widget-{index}"
   end
 end

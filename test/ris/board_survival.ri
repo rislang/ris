@@ -1,9 +1,9 @@
 @[OnTape]
 struct BoardSurvivor(T)
-  getter text : String
-  getter tag : T
+  getter text: String
+  getter tag: T
 
-  def initialize(@text : String, @tag : T)
+  def initialize(@text: String, @tag: T)
   end
 end
 

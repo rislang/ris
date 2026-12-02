@@ -25,13 +25,13 @@ module bench/std_eiy_exercise
 
 import std/eiy::{Eiy}
 
-def assert_true(cond : Bool, msg : String) : Nil
+def assert_true(cond: Bool, msg: String) -> Nil
   if !cond
     raise "ASSERTION FAILED: #{msg}"
   end
 end
 
-def assert_text(expected : String, actual : String, msg : String) : Nil
+def assert_text(expected: String, actual: String, msg: String) -> Nil
   if expected != actual
     puts "expected (#{expected.bytesize} bytes):"
     puts expected
@@ -50,11 +50,11 @@ EXPECTED = "Merhaba dünya!\n" \
            "☕ 2 çeşit\n"
 
 class Menu
-  getter name : String
-  getter show : Bool
-  getter items : Array(String)
+  getter name: String
+  getter show: Bool
+  getter items: Array(String)
 
-  def initialize(@name : String, @show : Bool, @items : Array(String))
+  def initialize(@name: String, @show: Bool, @items: Array(String))
   end
 
   Eiy.def_to_s("std_eiy_exercise.eiy")
@@ -63,9 +63,9 @@ end
 # Its template names its block's value `io`, the name a `to_s(io)` is
 # usually written with.
 class Basket
-  getter items : Array(String)
+  getter items: Array(String)
 
-  def initialize(@items : Array(String))
+  def initialize(@items: Array(String))
   end
 
   Eiy.def_to_s("std_eiy_exercise_part.eiy")

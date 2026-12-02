@@ -205,7 +205,7 @@ group do |g|
   g.spawn_parallel { items.size }
 end'
 refused assigns_after '`count` is assigned here, after the task was spawned' '
-def launch(g : IyiGroup) : Nil
+def launch(g: IyiGroup) -> Nil
   count = 1
   g.spawn_parallel { count + 1 }
   count = 2

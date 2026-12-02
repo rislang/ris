@@ -21,18 +21,18 @@ group do |g|
 end
 @[OnTape]
 struct Tm
-  getter what : String
+  getter what: String
 
-  def initialize(@what : String)
+  def initialize(@what: String)
   end
 end
 
-def rd(name : String) : String | Tm
+def rd(name: String) -> String | Tm
   return Tm.new(name) if name == "slow"
   "<#{name}>"
 end
 
-def one(n : String) : String | Tm | Panicked
+def one(n: String) -> String | Tm | Panicked
   group do |g|
     t = g.spawn { rd(n) }
     t.value

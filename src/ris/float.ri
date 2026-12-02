@@ -39,9 +39,9 @@ end
 {% if flag?(:x86_64) %}
   class IyiRounding
     # 0 not asked yet, 1 the processor has `roundsd`, 2 it has not.
-    @@rounds : Int32 = 0
+    @@rounds: Int32 = 0
 
-    def self.hardware? : Bool
+    def self.hardware? -> Bool
       rounds = @@rounds
       if rounds == 0
         leaf = uninitialized UInt64
@@ -56,14 +56,14 @@ end
     end
 
     # 0 not asked yet, 1 the processor fuses, 2 it does not.
-    @@fuses : Int32 = 0
+    @@fuses: Int32 = 0
 
     # FMA3 (leaf 1, ECX bit 12) and AVX's registers saved by the operating
     # system: OSXSAVE (bit 27), AVX (bit 28), and XCR0's SSE and AVX state
     # both on. An instruction the processor has and the system does not
     # save is an invalid-opcode fault. `std/math`'s `fma` asks, as `floor`
     # asks for `roundsd`, and takes musl's exact software arm on a no.
-    def self.fuses? : Bool
+    def self.fuses? -> Bool
       fuses = @@fuses
       if fuses == 0
         leaf = uninitialized UInt64
@@ -86,13 +86,13 @@ end
 
     # a * b + c rounded once, by the instruction: for a caller that asked
     # `fuses?` first.
-    def self.fma(a : Float64, b : Float64, c : Float64) : Float64
+    def self.fma(a: Float64, b: Float64, c: Float64) -> Float64
       fused = uninitialized Float64
       asm("vfmadd213sd $3, $2, $0" : "=x"(fused) : "0"(a), "x"(b), "x"(c))
       fused
     end
 
-    def self.fma(a : Float32, b : Float32, c : Float32) : Float32
+    def self.fma(a: Float32, b: Float32, c: Float32) -> Float32
       fused = uninitialized Float32
       asm("vfmadd213ss $3, $2, $0" : "=x"(fused) : "0"(a), "x"(b), "x"(c))
       fused
@@ -101,14 +101,14 @@ end
 {% end %}
 
 struct Float64
-  def to_s : String
+  def to_s -> String
     bits = IyiFloatText.bits_of(self)
     IyiFloatText.text(bits)
   end
 
   # `-0.0 == 0.0`, so they hash alike. It was `std/float`'s, and a
   # `Hash(Float64, V)` without that import put every key in one slot.
-  def hash : Int32
+  def hash -> Int32
     bits = IyiFloatText.bits_of(self == 0.0 ? 0.0 : self)
     mix = bits ^ bits.unsafe_shr(32_u64)
     (mix & 2147483647_u64).to_i32 ^ (mix.unsafe_shr(31_u64) & 1_u64).to_i32
@@ -120,7 +120,7 @@ struct Float64
   # and `0.9999999 ** 10000000` 854,604 ulp off. A negative exponent powers
   # the reciprocal, itself a pair, so `2.0 ** -1074` is 5.0e-324 although
   # `2.0 ** 1074` is infinite, and `Int32::MIN` is counted in an Int64.
-  def **(exponent : Int32) : Float64
+  def **(exponent: Int32) -> Float64
     base, low = self, 0.0
     if exponent < 0
       base = 1.0 / self
@@ -140,7 +140,7 @@ struct Float64
   # The sign cleared, which a comparison cannot do: `-0.0 < 0.0` is false,
   # and `(-0.0).abs` answered `-0.0` - `log10(-0.0)` came out `+Infinity`
   # for it. `copysign` is an instruction on every target.
-  def abs : Float64
+  def abs -> Float64
     LibIyiRounding.copysign(self, 1.0)
   end
 
@@ -151,7 +151,7 @@ struct Float64
   # it. The answer carries the argument's sign, which is where a zero's
   # comes from - `(-0.3).ceil` is `-0.0`, as the instruction and the other
   # library answer.
-  def floor : Float64
+  def floor -> Float64
     {% if flag?(:aarch64) %}
       LibIyiRounding.floor(self)
     {% else %}
@@ -168,7 +168,7 @@ struct Float64
     {% end %}
   end
 
-  def ceil : Float64
+  def ceil -> Float64
     {% if flag?(:aarch64) %}
       LibIyiRounding.ceil(self)
     {% else %}
@@ -193,7 +193,7 @@ struct Float64
   # back by a multiplication, so `(-0.25).round` is -0.0, as there. A zero
   # is its own nearest integer and is answered as it is: `-0.0 < 0.0` is
   # false, and the sign test below answered `(-0.0).round` as 0.0.
-  def round : Float64
+  def round -> Float64
     return self if self != self || abs >= 9007199254740992.0
     return self if self == 0.0
     magnitude = abs
@@ -228,7 +228,7 @@ struct Float64
   # `(-0.05).round(300)`, whose scale `10.0 ** 300` is not 10^300 exactly,
   # was -0.049999999999999996. Between 2^52 and 2^53 the place can still
   # be the coarser one, so that band is scaled back as before.
-  def round(digits : Int32) : Float64
+  def round(digits: Int32) -> Float64
     return round if digits == 0
     if digits < 0
       scale = 10.0 ** (0 - digits)
@@ -247,13 +247,13 @@ end
 # An integer divided by a float is a float, as in Crystal; the integer
 # division that stays an integer is `//`.
 struct Int32
-  def /(other : Float64) : Float64
+  def /(other: Float64) -> Float64
     to_f64 / other
   end
 end
 
 struct Int64
-  def /(other : Float64) : Float64
+  def /(other: Float64) -> Float64
     to_f64 / other
   end
 end
@@ -275,11 +275,11 @@ class IyiBig
   BASE  = 4294967296_u64
   MASK  = 4294967295_u64
 
-  @limbs : Pointer(UInt64)
-  @size : Int32
-  @capacity : Int32
+  @limbs: Pointer(UInt64)
+  @size: Int32
+  @capacity: Int32
 
-  def initialize(value : UInt64, capacity : Int32 = START)
+  def initialize(value: UInt64, capacity: Int32 = START)
     @capacity = capacity
     @limbs = Pointer(UInt64).new(RisRegion.tape_bytes(capacity.to_u64 * 8_u64))
     @size = 0
@@ -290,15 +290,15 @@ class IyiBig
     end
   end
 
-  def size : Int32
+  def size -> Int32
     @size
   end
 
-  def limb(index : Int32) : UInt64
+  def limb(index: Int32) -> UInt64
     @limbs[index]
   end
 
-  def copy : IyiBig
+  def copy -> IyiBig
     other = IyiBig.new(0_u64, @capacity)
     index = 0
     while index < @size
@@ -309,18 +309,18 @@ class IyiBig
     other
   end
 
-  protected def set_limb(index : Int32, value : UInt64) : Nil
+  protected def set_limb(index: Int32, value: UInt64) -> Nil
     @limbs[index] = value
   end
 
-  protected def set_size(size : Int32) : Nil
+  protected def set_size(size: Int32) -> Nil
     @size = size
   end
 
   # Room for *limbs*, doubling past it. The printer sizes a number to the
   # value it prints, and that size is an estimate: past it this grows
   # rather than writing beyond the buffer.
-  protected def room(limbs : Int32) : Nil
+  protected def room(limbs: Int32) -> Nil
     return if limbs <= @capacity
     capacity = @capacity
     while capacity < limbs
@@ -337,7 +337,7 @@ class IyiBig
   end
 
   # self * small, small under 2^32.
-  def mul_small(small : UInt64) : Nil
+  def mul_small(small: UInt64) -> Nil
     carry = 0_u64
     index = 0
     while index < @size
@@ -353,7 +353,7 @@ class IyiBig
     end
   end
 
-  def mul_pow10(count : Int32) : Nil
+  def mul_pow10(count: Int32) -> Nil
     while count > 0
       mul_small(10_u64)
       count = count - 1
@@ -361,7 +361,7 @@ class IyiBig
   end
 
   # self * 2^bits.
-  def shl(bits : Int32) : Nil
+  def shl(bits: Int32) -> Nil
     return if @size == 0
     words = bits // 32
     rest = (bits % 32).to_u64
@@ -395,7 +395,7 @@ class IyiBig
     end
   end
 
-  def add(other : IyiBig) : Nil
+  def add(other: IyiBig) -> Nil
     carry = 0_u64
     index = 0
     top = @size > other.size ? @size : other.size
@@ -416,7 +416,7 @@ class IyiBig
   end
 
   # self - other, self not below other.
-  def sub(other : IyiBig) : Nil
+  def sub(other: IyiBig) -> Nil
     borrow = 0_u64
     index = 0
     while index < @size
@@ -436,7 +436,7 @@ class IyiBig
     end
   end
 
-  def add_small(small : UInt64) : Nil
+  def add_small(small: UInt64) -> Nil
     carry = small
     index = 0
     while carry != 0_u64
@@ -454,7 +454,7 @@ class IyiBig
     end
   end
 
-  def bit_length : Int32
+  def bit_length -> Int32
     return 0 if @size == 0
     top = @limbs[@size - 1]
     bits = 0
@@ -465,11 +465,11 @@ class IyiBig
     (@size - 1) * 32 + bits
   end
 
-  def low_bit : UInt64
+  def low_bit -> UInt64
     @size == 0 ? 0_u64 : @limbs[0] & 1_u64
   end
 
-  def shr1 : Nil
+  def shr1 -> Nil
     index = @size - 1
     carry = 0_u64
     while index >= 0
@@ -482,7 +482,7 @@ class IyiBig
   end
 
   # The low 64 bits.
-  def to_u64 : UInt64
+  def to_u64 -> UInt64
     low = @size > 0 ? @limbs[0] : 0_u64
     high = @size > 1 ? @limbs[1] : 0_u64
     low | high.unsafe_shl(32_u64)
@@ -491,7 +491,7 @@ class IyiBig
   # self / other into `quotient`, self reduced to the remainder; answers
   # whether a remainder was left. Binary long division, a bit at a time:
   # the quotients here are a few dozen bits.
-  def divide(other : IyiBig, quotient : IyiBig) : Bool
+  def divide(other: IyiBig, quotient: IyiBig) -> Bool
     shift = bit_length - other.bit_length
     return @size != 0 if shift < 0
     divisor = other.copy
@@ -511,7 +511,7 @@ class IyiBig
   end
 
   # -1, 0, 1 for self against other.
-  def compare(other : IyiBig) : Int32
+  def compare(other: IyiBig) -> Int32
     return @size < other.size ? -1 : 1 if @size != other.size
     index = @size - 1
     while index >= 0
@@ -525,14 +525,14 @@ class IyiBig
 
   # The compare of self + addend against other, the sum made in *scratch*
   # rather than in a number of its own: the digit loop asks twice a digit.
-  def compare_sum(addend : IyiBig, other : IyiBig, scratch : IyiBig) : Int32
+  def compare_sum(addend: IyiBig, other: IyiBig, scratch: IyiBig) -> Int32
     copy_into(scratch)
     scratch.add(addend)
     scratch.compare(other)
   end
 
   # Self's value written over *target*'s, which is answered.
-  def copy_into(target : IyiBig) : IyiBig
+  def copy_into(target: IyiBig) -> IyiBig
     target.room(@size)
     index = 0
     while index < @size
@@ -545,7 +545,7 @@ class IyiBig
 
   # floor(self / other) for a quotient under ten, self reduced to the
   # remainder: the digit loop's one division, by subtraction.
-  def divide_digit(other : IyiBig) : Int32
+  def divide_digit(other: IyiBig) -> Int32
     digit = 0
     while compare(other) >= 0
       sub(other)
@@ -1280,11 +1280,11 @@ module IyiFloatText
     "\x8f\xff\x44\x5e\x2f\x9c\x67\x8e\x48\x76\xea\xa7\xea\x09\x0f\x57"
 
   # The *index*th word of a table above.
-  def self.word(table : String, index : Int32) : UInt64
+  def self.word(table: String, index: Int32) -> UInt64
     (table.to_unsafe + (index * 8).to_i64).as(Pointer(UInt64)).value
   end
 
-  def self.bits_of(value : Float64) : UInt64
+  def self.bits_of(value: Float64) -> UInt64
     holder = value
     pointerof(holder).as(Pointer(UInt64)).value
   end
@@ -1292,7 +1292,7 @@ module IyiFloatText
   # The double whose bits these are, read through a local rather than a
   # heap cell: `Math.exp` asked this once a call, and the allocation was a
   # tenth of a neural network's training loop.
-  def self.from_bits(bits : UInt64) : Float64
+  def self.from_bits(bits: UInt64) -> Float64
     holder = bits
     pointerof(holder).as(Pointer(Float64)).value
   end
@@ -1302,7 +1302,7 @@ module IyiFloatText
   # past 2^996. Past the range the low part is dropped, not made a NaN; a
   # product below 2^-969, whose error terms underflow, is taken 2^108 up
   # and rounded down once: `10.0 ** -312` was 1.000000000003e-312.
-  def self.product(ah : Float64, al : Float64, bh : Float64, bl : Float64) : {Float64, Float64}
+  def self.product(ah: Float64, al: Float64, bh: Float64, bl: Float64) -> {Float64, Float64}
     p = ah * bh
     return {p, 0.0} unless p - p == 0.0
     if p != 0.0 && p.abs < 2.004168360008973e-292
@@ -1316,7 +1316,7 @@ module IyiFloatText
     {high, e - (high - p)}
   end
 
-  def self.tail_is?(bytes : Pointer(UInt8), word : String) : Bool
+  def self.tail_is?(bytes: Pointer(UInt8), word: String) -> Bool
     index = 0
     while index < word.bytesize
       return false if bytes[index] != word.to_unsafe[index]
@@ -1330,7 +1330,7 @@ module IyiFloatText
   # digits the word is a truncation: when it and the word one above it
   # round to the same double, so does every digit string between them, and
   # that is the answer; otherwise the digits are read exactly.
-  def self.parse(text : String) : Float64
+  def self.parse(text: String) -> Float64
     bytes = text.to_unsafe
     size = text.bytesize
     raise "not a number: #{text.inspect}" if size == 0
@@ -1404,7 +1404,7 @@ module IyiFloatText
   # The digits read into a bignum - all of them to 800, which is past the
   # 767 that can decide a double, any beyond only telling whether the rest
   # is zero - and the quotient taken to 54 bits with a sticky remainder.
-  def self.parse_exact(text : String) : Float64
+  def self.parse_exact(text: String) -> Float64
     bytes = text.to_unsafe
     size = text.bytesize
     at = 0
@@ -1534,7 +1534,7 @@ module IyiFloatText
 
   # The digits of `value`'s shortest round-tripping decimal, and where the
   # point falls: value = 0.d1 d2 ... dn * 10^k.
-  def self.text(bits : UInt64) : String
+  def self.text(bits: UInt64) -> String
     room = uninitialized UInt8[32]
     buffer = pointerof(room).as(Pointer(UInt8))
     size = write(bits, buffer)
@@ -1543,7 +1543,7 @@ module IyiFloatText
 
   # `text` into *buffer*, 32 bytes at least, with no String made: what a
   # writer on the tape prints a float with. The count of bytes written.
-  def self.write(bits : UInt64, buffer : Pointer(UInt8)) : Int32
+  def self.write(bits: UInt64, buffer: Pointer(UInt8)) -> Int32
     negative = bits.unsafe_shr(63_u64) != 0_u64
     exponent_bits = bits.unsafe_shr(52_u64) & 2047_u64
     fraction = bits & 4503599627370495_u64
@@ -1676,14 +1676,14 @@ module IyiFloatText
 
   # Float text fits in 32 bytes. Fixed stores keep LLVM from replacing
   # the copy loop with a libc memcpy (the dependency floor forbids it).
-  private def self.copy_text(target : Pointer(UInt8),
-                             source : Pointer(UInt8), size : Int32) : Nil
+  private def self.copy_text(target: Pointer(UInt8),
+                             source: Pointer(UInt8), size: Int32) -> Nil
     {% for i in 0...32 %}
       target[{{i}}] = source[{{i}}] if {{i}} < size
     {% end %}
   end
 
-  private def self.word(buffer : Pointer(UInt8), text : String) : Int32
+  private def self.word(buffer: Pointer(UInt8), text: String) -> Int32
     copy_text(buffer, text.to_unsafe, text.bytesize)
     text.bytesize
   end
@@ -1697,7 +1697,7 @@ module IyiFloatText
   # the shortest digits, the nearest of them - and a count of zero says it
   # could have. value = f * 2^e; the answer is the digits as one integer,
   # their count, and k with value = 0.d1d2...dn * 10^k.
-  def self.shortest(f : UInt64, e : Int32, unequal : Bool) : {UInt64, Int32, Int32}
+  def self.shortest(f: UInt64, e: Int32, unequal: Bool) -> {UInt64, Int32, Int32}
     # w: f normalised so bit 63 is set.
     wf = f
     we = e
@@ -1790,7 +1790,7 @@ module IyiFloatText
   # Moves the last digit toward w while that stays inside the interval and
   # gets nearer, then says whether the digits are provably the nearest and
   # provably inside: distances are from the upper bound, in units.
-  def self.weed(digits : UInt64, distance_high_w : UInt64, unsafe_interval : UInt64, rest : UInt64, ten_kappa : UInt64, unit : UInt64) : {UInt64, Bool}
+  def self.weed(digits: UInt64, distance_high_w: UInt64, unsafe_interval: UInt64, rest: UInt64, ten_kappa: UInt64, unit: UInt64) -> {UInt64, Bool}
     small = distance_high_w &- unit
     big = distance_high_w &+ unit
     while rest < small && unsafe_interval &- rest >= ten_kappa &&
@@ -1807,7 +1807,7 @@ module IyiFloatText
 
   # The upper 64 bits of x * y, rounded: w, its boundaries and the cached
   # power are each 64-bit, and the product is off by under one unit.
-  def self.times(x : UInt64, y : UInt64) : UInt64
+  def self.times(x: UInt64, y: UInt64) -> UInt64
     a = x.unsafe_shr(32_u64)
     b = x & 4294967295_u64
     c = y.unsafe_shr(32_u64)
@@ -1821,7 +1821,7 @@ module IyiFloatText
   end
 
   # 10^n for n in 0..9; 0 below that, which only a kappa of zero asks for.
-  def self.small_pow10(n : Int32) : UInt64
+  def self.small_pow10(n: Int32) -> UInt64
     return 0_u64 if n < 0
     power = 1_u64
     while n > 0
@@ -1832,7 +1832,7 @@ module IyiFloatText
   end
 
   # All 128 bits of x * y, high word first.
-  def self.wide(x : UInt64, y : UInt64) : {UInt64, UInt64}
+  def self.wide(x: UInt64, y: UInt64) -> {UInt64, UInt64}
     a = x.unsafe_shr(32_u64)
     b = x & 4294967295_u64
     c = y.unsafe_shr(32_u64)
@@ -1843,7 +1843,7 @@ module IyiFloatText
     {high, middle.unsafe_shl(32_u64) | (bd & 4294967295_u64)}
   end
 
-  def self.leading_zeros(value : UInt64) : Int32
+  def self.leading_zeros(value: UInt64) -> Int32
     count = 0
     if value & 0xFFFFFFFF00000000_u64 == 0_u64
       count = count + 32
@@ -1875,7 +1875,7 @@ module IyiFloatText
   # decide the rounding for every q in range (Mushtak and Lemire, "Fast
   # number parsing without fallback", 2023), and the powers of two ride in
   # the exponent. The sign is the caller's.
-  def self.nearest(q : Int32, w : UInt64) : UInt64
+  def self.nearest(q: Int32, w: UInt64) -> UInt64
     return 0_u64 if q < -342
     return 9218868437227405312_u64 if q > 308
     lz = leading_zeros(w)
@@ -1921,7 +1921,7 @@ module IyiFloatText
   # Crystal's notation: fixed from 0.0001 to just under 10^15, a fractional
   # part always, exponent form outside with a signed exponent. The digits
   # are one integer, written from the last.
-  def self.format(negative : Bool, digits : UInt64, count : Int32, k : Int32) : String
+  def self.format(negative: Bool, digits: UInt64, count: Int32, k: Int32) -> String
     room = uninitialized UInt8[32]
     buffer = pointerof(room).as(Pointer(UInt8))
     size = format_into(buffer, negative, digits, count, k)
@@ -1929,7 +1929,7 @@ module IyiFloatText
   end
 
   # `format` into *buffer*, 32 bytes at least; the count written.
-  def self.format_into(buffer : Pointer(UInt8), negative : Bool, digits : UInt64, count : Int32, k : Int32) : Int32
+  def self.format_into(buffer: Pointer(UInt8), negative: Bool, digits: UInt64, count: Int32, k: Int32) -> Int32
     size = 0
     sign = negative ? 1 : 0
     if k > -4 && k <= 15
@@ -1985,7 +1985,7 @@ module IyiFloatText
 
   # The *count* digits of *digits* into *buffer*, the ones from index
   # *point* on one place further along, past where the point goes.
-  def self.put_digits(buffer : Pointer(UInt8), digits : UInt64, count : Int32, point : Int32) : Nil
+  def self.put_digits(buffer: Pointer(UInt8), digits: UInt64, count: Int32, point: Int32) -> Nil
     index = count - 1
     while index >= 0
       buffer[index >= point ? index + 1 : index] = 48_u8 + digits.unsafe_mod(10_u64).to_u8

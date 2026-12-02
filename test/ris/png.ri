@@ -9,7 +9,7 @@ import std/base64::{Base64}
 # a skipped chunk) decoded to RGBA whose CRC-32 Python computed; images
 # encoded and read back; and what a reader refuses. No heap.
 
-def hex(v : UInt32) : String
+def hex(v: UInt32) -> String
   v.to_s(16).rjust(8, '0')
 end
 

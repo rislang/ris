@@ -56,7 +56,7 @@ import std/steppable
 import std/int
 
 # djb2 over the bytes, in 32 bits as the Crystal file computes it.
-def checksum(v : String) : UInt32
+def checksum(v: String) -> UInt32
   hash = 5381_u32
   i = 0
   n = v.bytesize
@@ -68,13 +68,13 @@ def checksum(v : String) : UInt32
 end
 
 trait Bench
-  abstract def name : String
-  abstract def run : Nil
-  abstract def result_text : String
-  abstract def expected_text : String
+  abstract def name -> String
+  abstract def run -> Nil
+  abstract def result_text -> String
+  abstract def expected_text -> String
 end
 
-def ok?(b : Bench) : Bool
+def ok?(b: Bench) -> Bool
   b.result_text == b.expected_text
 end
 
@@ -82,21 +82,21 @@ end
 # Pidigits
 # ---------------------------------------------------------------------------
 class Pidigits
-  @nn : Int32
-  @buf : Memory
+  @nn: Int32
+  @buf: Memory
 
-  def initialize(nn : Int32)
+  def initialize(nn: Int32)
     @nn = nn
     @buf = Memory.new(65536)
   end
 end
 
 impl Bench for Pidigits
-  def name : String
+  def name -> String
     "Pidigits"
   end
 
-  def run : Nil
+  def run -> Nil
     i = 0
     k = 0
     ns = BigInt.new(0)
@@ -137,11 +137,11 @@ impl Bench for Pidigits
     end
   end
 
-  def result_text : String
+  def result_text -> String
     checksum(@buf.to_s).to_s
   end
 
-  def expected_text : String
+  def expected_text -> String
     "519471024"
   end
 end
@@ -150,11 +150,11 @@ end
 # Binarytrees
 # ---------------------------------------------------------------------------
 class TreeNode
-  @item : Int32
-  @left : TreeNode?
-  @right : TreeNode?
+  @item: Int32
+  @left: TreeNode?
+  @right: TreeNode?
 
-  def initialize(item : Int32, depth : Int32)
+  def initialize(item: Int32, depth: Int32)
     @item = item
     @left = nil
     @right = nil
@@ -165,11 +165,11 @@ class TreeNode
   end
 
   # Crystal's `TreeNode.create(item, depth)`, which is `new(item, depth - 1)`.
-  def self.create(item : Int32, depth : Int32) : TreeNode
+  def self.create(item: Int32, depth: Int32) -> TreeNode
     TreeNode.new(item, depth - 1)
   end
 
-  def check : Int32
+  def check -> Int32
     lft = @left
     return @item if lft.nil?
     rgt = @right
@@ -179,21 +179,21 @@ class TreeNode
 end
 
 class Binarytrees
-  @n : Int32
-  @res : Int32
+  @n: Int32
+  @res: Int32
 
-  def initialize(n : Int32)
+  def initialize(n: Int32)
     @n = n
     @res = 0
   end
 end
 
 impl Bench for Binarytrees
-  def name : String
+  def name -> String
     "Binarytrees"
   end
 
-  def run : Nil
+  def run -> Nil
     min_depth = 4
     max_depth = min_depth + 2 > @n ? min_depth + 2 : @n
     stretch_depth = max_depth + 1
@@ -214,11 +214,11 @@ impl Bench for Binarytrees
     @res = @res + long_lived_tree.check - long_lived_tree.check
   end
 
-  def result_text : String
+  def result_text -> String
     @res.to_s
   end
 
-  def expected_text : String
+  def expected_text -> String
     "-699041"
   end
 end
@@ -233,41 +233,41 @@ BF_TEXT = "Benchmark brainf*ck program
 +++++++++[-]<-]<-]<-]<-]<-]<-]<-]++++++++++."
 
 class BfTape
-  @tape : Array(Int32)
-  @pos : Int32
+  @tape: Array(Int32)
+  @pos: Int32
 
   def initialize
     @tape = [0]
     @pos = 0
   end
 
-  def get : Int32
+  def get -> Int32
     @tape[@pos]
   end
 
-  def inc : Nil
+  def inc -> Nil
     @tape[@pos] = @tape[@pos] + 1
   end
 
-  def dec : Nil
+  def dec -> Nil
     @tape[@pos] = @tape[@pos] - 1
   end
 
-  def advance : Nil
+  def advance -> Nil
     @pos = @pos + 1
     @tape << 0 if @tape.size <= @pos
   end
 
-  def devance : Nil
+  def devance -> Nil
     @pos = @pos - 1 if @pos > 0
   end
 end
 
 class BfProgram
-  @chars : Array(Char)
-  @bracket_map : Hash(Int32, Int32)
+  @chars: Array(Char)
+  @bracket_map: Hash(Int32, Int32)
 
-  def initialize(text : String)
+  def initialize(text: String)
     @chars = [] of Char
     @bracket_map = {} of Int32 => Int32
     leftstack = [] of Int32
@@ -290,7 +290,7 @@ class BfProgram
     end
   end
 
-  def run : Int32
+  def run -> Int32
     result = 0
     tape = BfTape.new
     pc = 0
@@ -318,7 +318,7 @@ class BfProgram
 end
 
 class Brainfuck
-  @res : Int32
+  @res: Int32
 
   def initialize
     @res = 0
@@ -326,19 +326,19 @@ class Brainfuck
 end
 
 impl Bench for Brainfuck
-  def name : String
+  def name -> String
     "Brainfuck"
   end
 
-  def run : Nil
+  def run -> Nil
     @res = BfProgram.new(BF_TEXT).run
   end
 
-  def result_text : String
+  def result_text -> String
     @res.to_s
   end
 
-  def expected_text : String
+  def expected_text -> String
     "2025"
   end
 end
@@ -353,23 +353,23 @@ record OpPrint
 alias OpT = OpInc | OpMove | OpPrint | Array(OpT)
 
 class Bf2Tape
-  @tape : Array(UInt8)
-  @pos : Int32
+  @tape: Array(UInt8)
+  @pos: Int32
 
   def initialize
     @tape = [0_u8]
     @pos = 0
   end
 
-  def get : UInt8
+  def get -> UInt8
     @tape[@pos]
   end
 
-  def inc(x : Int32) : Nil
+  def inc(x: Int32) -> Nil
     @tape[@pos] = (@tape[@pos].to_i32 &+ x).to_u8
   end
 
-  def move(x : Int32) : Nil
+  def move(x: Int32) -> Nil
     @pos = @pos + x
     while @pos >= @tape.size
       @tape << 0_u8
@@ -378,10 +378,10 @@ class Bf2Tape
 end
 
 class Bf2Program
-  @ops : Array(OpT)
-  @res : Int32
+  @ops: Array(OpT)
+  @res: Int32
 
-  def initialize(code : String)
+  def initialize(code: String)
     @res = 0
     # Crystal parses from a `Char` iterator and recurses on it; `each_char`
     # here only takes a block, so the position is carried explicitly.
@@ -389,11 +389,11 @@ class Bf2Program
     @ops = parsed[0]
   end
 
-  def result : Int32
+  def result -> Int32
     @res
   end
 
-  def parse(code : String, from : Int32) : Tuple(Array(OpT), Int32)
+  def parse(code: String, from: Int32) -> Tuple(Array(OpT), Int32)
     res = [] of OpT
     i = from
     n = code.bytesize
@@ -421,11 +421,11 @@ class Bf2Program
     {res, i}
   end
 
-  def run : Nil
+  def run -> Nil
     _run(@ops, Bf2Tape.new)
   end
 
-  def _run(program : Array(OpT), tape : Bf2Tape) : Nil
+  def _run(program: Array(OpT), tape: Bf2Tape) -> Nil
     program.each do |op|
       if op.is_a?(OpInc)
         tape.inc(op.val)
@@ -443,7 +443,7 @@ class Bf2Program
 end
 
 class Brainfuck2
-  @res : Int32
+  @res: Int32
 
   def initialize
     @res = 0
@@ -451,21 +451,21 @@ class Brainfuck2
 end
 
 impl Bench for Brainfuck2
-  def name : String
+  def name -> String
     "Brainfuck2"
   end
 
-  def run : Nil
+  def run -> Nil
     program = Bf2Program.new(BF_TEXT)
     program.run
     @res = program.result
   end
 
-  def result_text : String
+  def result_text -> String
     @res.to_s
   end
 
-  def expected_text : String
+  def expected_text -> String
     "2025"
   end
 end
@@ -474,21 +474,21 @@ end
 # Fannkuchredux
 # ---------------------------------------------------------------------------
 class Fannkuchredux
-  @n : Int32
-  @res : Tuple(Int32, Int32)
+  @n: Int32
+  @res: Tuple(Int32, Int32)
 
-  def initialize(n : Int32)
+  def initialize(n: Int32)
     @n = n
     @res = {0, 0}
   end
 
-  def result : Tuple(Int32, Int32)
+  def result -> Tuple(Int32, Int32)
     @res
   end
 
   # `StaticArray(Int32, 32)` in Crystal; `Slice` is the fixed buffer with a
   # fill constructor here.
-  def fannkuchredux(n : Int32) : Tuple(Int32, Int32)
+  def fannkuchredux(n: Int32) -> Tuple(Int32, Int32)
     perm1 = Slice(Int32).new(32) { |i| i }
     perm = Slice(Int32).new(32, 0)
     count = Slice(Int32).new(32, 0)
@@ -554,19 +554,19 @@ class Fannkuchredux
 end
 
 impl Bench for Fannkuchredux
-  def name : String
+  def name -> String
     "Fannkuchredux"
   end
 
-  def run : Nil
+  def run -> Nil
     @res = fannkuchredux(@n)
   end
 
-  def result_text : String
+  def result_text -> String
     "{#{@res[0]}, #{@res[1]}}"
   end
 
-  def expected_text : String
+  def expected_text -> String
     "{556355, 51}"
   end
 end
@@ -583,9 +583,9 @@ LINE_LENGTH =     60
 # and the expected checksums of Fasta, Knuckeotide, RegexDna and Revcomp
 # depend on that sharing. Same here.
 class FastaLast
-  @@last : Int32 = 42
+  @@last: Int32 = 42
 
-  def self.gen_random(max : Int32) : Float64
+  def self.gen_random(max: Int32) -> Float64
     @@last = (@@last * FASTA_IA + FASTA_IC) % FASTA_IM
     max * @@last / FASTA_IM.to_f64
   end
@@ -614,25 +614,25 @@ HOMO = [{'a', 0.3029549426680}, {'c', 0.1979883004921}, {'g', 0.1975473066391}, 
 ALU  = "GGCCGGGCGCGGTGGCTCACGCCTGTAATCCCAGCACTTTGGGAGGCCGAGGCGGGCGGATCACCTGAGGTCAGGAGTTCGAGACCAGCCTGGCCAACATGGTGAAACCCCGTCTCTACTAAAAATACAAAAATTAGCCGGGCGTGGTGGCGCGCGCCTGTAATCCCAGCTACTCGGGAGGCTGAGGCAGGAGAATCGCTTGAACCCGGGAGGCGGAGGTTGCAGTGAGCCGAGATCGCGCCACTGCACTCCAGCCTGGGCGACAGAGCGAGACTCCGTCTCAAAAA"
 
 class Fasta
-  @n : Int32
-  @buf : Memory
+  @n: Int32
+  @buf: Memory
 
-  def initialize(n : Int32)
+  def initialize(n: Int32)
     @n = n
     make_cumulative(IUB)
     make_cumulative(HOMO)
     @buf = Memory.new(1048576)
   end
 
-  def text : String
+  def text -> String
     @buf.to_s
   end
 
-  def buf : Memory
+  def buf -> Memory
     @buf
   end
 
-  def make_cumulative(genelist : Array(Tuple(Char, Float64))) : Nil
+  def make_cumulative(genelist: Array(Tuple(Char, Float64))) -> Nil
     cp = 0.0
     i = 0
     while i < genelist.size
@@ -643,7 +643,7 @@ class Fasta
     end
   end
 
-  def select_random(genelist : Array(Tuple(Char, Float64))) : Char
+  def select_random(genelist: Array(Tuple(Char, Float64))) -> Char
     r = FastaLast.gen_random(1)
     return genelist[0][0] if r < genelist[0][1]
 
@@ -661,7 +661,7 @@ class Fasta
     genelist[hi][0]
   end
 
-  def make_random_fasta(id : String, desc : String, genelist : Array(Tuple(Char, Float64)), n : Int32) : Nil
+  def make_random_fasta(id: String, desc: String, genelist: Array(Tuple(Char, Float64)), n: Int32) -> Nil
     todo = n
     @buf.write(">#{id} #{desc}")
     @buf.write("\n")
@@ -681,7 +681,7 @@ class Fasta
     end
   end
 
-  def make_repeat_fasta(id : String, desc : String, s : String, n : Int32) : Nil
+  def make_repeat_fasta(id: String, desc: String, s: String, n: Int32) -> Nil
     todo = n
     k = 0
     kn = s.bytesize
@@ -705,7 +705,7 @@ class Fasta
     end
   end
 
-  def generate : Nil
+  def generate -> Nil
     make_repeat_fasta("ONE", "Homo sapiens alu", ALU, @n * 2)
     make_random_fasta("TWO", "IUB ambiguity codes", IUB, @n * 3)
     make_random_fasta("THREE", "Homo sapiens frequency", HOMO, @n * 5)
@@ -713,19 +713,19 @@ class Fasta
 end
 
 impl Bench for Fasta
-  def name : String
+  def name -> String
     "Fasta"
   end
 
-  def run : Nil
+  def run -> Nil
     generate
   end
 
-  def result_text : String
+  def result_text -> String
     checksum(@buf.to_s).to_s
   end
 
-  def expected_text : String
+  def expected_text -> String
     "3574419414"
   end
 end
@@ -734,8 +734,8 @@ end
 # Knuckeotide
 # ---------------------------------------------------------------------------
 class Knuckeotide
-  @seq : String
-  @buf : Memory
+  @seq: String
+  @buf: Memory
 
   def initialize
     @buf = Memory.new(4096)
@@ -757,7 +757,7 @@ class Knuckeotide
     @seq = seq.to_s
   end
 
-  def frecuency(seq : String, length : Int32) : Tuple(Int32, Hash(String, Int32))
+  def frecuency(seq: String, length: Int32) -> Tuple(Int32, Hash(String, Int32))
     n = seq.bytesize - length + 1
     table = Hash(String, Int32).new(0)
     (0...n).each do |f|
@@ -766,7 +766,7 @@ class Knuckeotide
     {n, table}
   end
 
-  def sort_by_freq(seq : String, length : Int32) : Nil
+  def sort_by_freq(seq: String, length: Int32) -> Nil
     fr = frecuency(seq, length)
     n = fr[0]
     table = fr[1]
@@ -780,7 +780,7 @@ class Knuckeotide
     @buf.write("\n")
   end
 
-  def find_seq(seq : String, s : String) : Nil
+  def find_seq(seq: String, s: String) -> Nil
     fr = frecuency(seq, s.bytesize)
     table = fr[1]
     @buf.write("#{table[s].to_s}\t#{s.upcase}\n")
@@ -788,20 +788,20 @@ class Knuckeotide
 end
 
 impl Bench for Knuckeotide
-  def name : String
+  def name -> String
     "Knuckeotide"
   end
 
-  def run : Nil
+  def run -> Nil
     (1..2).each { |i| sort_by_freq(@seq, i) }
     ["ggt", "ggta", "ggtatt", "ggtattttaatt", "ggtattttaatttatagt"].each { |s| find_seq(@seq, s) }
   end
 
-  def result_text : String
+  def result_text -> String
     checksum(@buf.to_s).to_s
   end
 
-  def expected_text : String
+  def expected_text -> String
     "1459386462"
   end
 end
@@ -813,21 +813,21 @@ MANDEL_ITER  =  50
 MANDEL_LIMIT = 2.0
 
 class Mandelbrot
-  @n : Int32
-  @buf : Memory
+  @n: Int32
+  @buf: Memory
 
-  def initialize(n : Int32)
+  def initialize(n: Int32)
     @n = n
     @buf = Memory.new(1048576)
   end
 end
 
 impl Bench for Mandelbrot
-  def name : String
+  def name -> String
     "Mandelbrot"
   end
 
-  def run : Nil
+  def run -> Nil
     w = @n
     h = @n
     @buf.write("P4\n#{w} #{h}\n")
@@ -878,11 +878,11 @@ impl Bench for Mandelbrot
     end
   end
 
-  def result_text : String
+  def result_text -> String
     checksum(@buf.to_s).to_s
   end
 
-  def expected_text : String
+  def expected_text -> String
     "58810785"
   end
 end
@@ -891,15 +891,15 @@ end
 # Matmul
 # ---------------------------------------------------------------------------
 class Matmul
-  @n : Int32
-  @res : Float64
+  @n: Int32
+  @res: Float64
 
-  def initialize(n : Int32)
+  def initialize(n: Int32)
     @n = n
     @res = 0.0
   end
 
-  def matmul(a : Array(Array(Float64)), b : Array(Array(Float64))) : Array(Array(Float64))
+  def matmul(a: Array(Array(Float64)), b: Array(Array(Float64))) -> Array(Array(Float64))
     m = a.size
     n = a[0].size
     p = b[0].size
@@ -929,7 +929,7 @@ class Matmul
     c
   end
 
-  def matgen(n : Int32) : Array(Array(Float64))
+  def matgen(n: Int32) -> Array(Array(Float64))
     tmp = 1.0 / n / n
     a = Array.new(n) { Array.new(n) { 0.0 } }
     i = 0
@@ -946,22 +946,22 @@ class Matmul
 end
 
 impl Bench for Matmul
-  def name : String
+  def name -> String
     "Matmul"
   end
 
-  def run : Nil
+  def run -> Nil
     a = matgen(@n)
     b = matgen(@n)
     c = matmul(a, b)
     @res = c[@n >> 1][@n >> 1]
   end
 
-  def result_text : String
+  def result_text -> String
     @res.to_s
   end
 
-  def expected_text : String
+  def expected_text -> String
     "-93.66692176867205"
   end
 end
@@ -973,15 +973,15 @@ SOLAR_MASS    = 4.0 * Math::PI ** 2
 DAYS_PER_YEAR = 365.24
 
 class Planet
-  property x : Float64
-  property y : Float64
-  property z : Float64
-  property vx : Float64
-  property vy : Float64
-  property vz : Float64
-  property mass : Float64
+  property x: Float64
+  property y: Float64
+  property z: Float64
+  property vx: Float64
+  property vy: Float64
+  property vz: Float64
+  property mass: Float64
 
-  def initialize(x : Float64, y : Float64, z : Float64, vx : Float64, vy : Float64, vz : Float64, mass : Float64)
+  def initialize(x: Float64, y: Float64, z: Float64, vx: Float64, vy: Float64, vz: Float64, mass: Float64)
     @x = x
     @y = y
     @z = z
@@ -991,7 +991,7 @@ class Planet
     @mass = mass * SOLAR_MASS
   end
 
-  def move_from_i(bodies : Array(Planet), nbodies : Int32, dt : Float64, i : Int32) : Nil
+  def move_from_i(bodies: Array(Planet), nbodies: Int32, dt: Float64, i: Int32) -> Nil
     while i < nbodies
       b2 = bodies[i]
       dx = @x - b2.x
@@ -1064,17 +1064,17 @@ BODIES = [
 ]
 
 class Nbody
-  @n : Int32
-  @body : Array(Planet)
-  @res : Tuple(Float64, Float64)
+  @n: Int32
+  @body: Array(Planet)
+  @res: Tuple(Float64, Float64)
 
-  def initialize(n : Int32)
+  def initialize(n: Int32)
     @n = n
     @body = BODIES
     @res = {0.0, 0.0}
   end
 
-  def energy(bodies : Array(Planet)) : Float64
+  def energy(bodies: Array(Planet)) -> Float64
     e = 0.0
     nbodies = bodies.size
 
@@ -1097,7 +1097,7 @@ class Nbody
     e
   end
 
-  def offset_momentum(bodies : Array(Planet)) : Nil
+  def offset_momentum(bodies: Array(Planet)) -> Nil
     px = 0.0
     py = 0.0
     pz = 0.0
@@ -1117,11 +1117,11 @@ class Nbody
 end
 
 impl Bench for Nbody
-  def name : String
+  def name -> String
     "Nbody"
   end
 
-  def run : Nil
+  def run -> Nil
     offset_momentum(@body)
 
     v1 = energy(@body)
@@ -1144,11 +1144,11 @@ impl Bench for Nbody
     @res = {v1, v2}
   end
 
-  def result_text : String
+  def result_text -> String
     "{#{@res[0]}, #{@res[1]}}"
   end
 
-  def expected_text : String
+  def expected_text -> String
     "{-0.16907516382852447, -0.16905678767532126}"
   end
 end
@@ -1175,10 +1175,10 @@ DNA_SUBS = {
 }
 
 class RegexDna
-  @seq : String
-  @ilen : Int32
-  @clen : Int32
-  @buf : Memory
+  @seq: String
+  @ilen: Int32
+  @clen: Int32
+  @buf: Memory
 
   def initialize
     @buf = Memory.new(4096)
@@ -1201,11 +1201,11 @@ class RegexDna
 end
 
 impl Bench for RegexDna
-  def name : String
+  def name -> String
     "RegexDna"
   end
 
-  def run : Nil
+  def run -> Nil
     [
       /agggtaaa|tttaccct/,
       /[cgt]gggtaaa|tttaccc[acg]/,
@@ -1226,11 +1226,11 @@ impl Bench for RegexDna
     @buf.write("#{@seq.bytesize}\n")
   end
 
-  def result_text : String
+  def result_text -> String
     checksum(@buf.to_s).to_s
   end
 
-  def expected_text : String
+  def expected_text -> String
     "2813760484"
   end
 end
@@ -1239,8 +1239,8 @@ end
 # Revcomp
 # ---------------------------------------------------------------------------
 class Revcomp
-  @input : String
-  @buf : Memory
+  @input: String
+  @buf: Memory
 
   def initialize
     @buf = Memory.new(1048576)
@@ -1250,7 +1250,7 @@ class Revcomp
     @input = f.text
   end
 
-  def revcomp(seq : String) : Nil
+  def revcomp(seq: String) -> Nil
     seq = seq.reverse.tr("wsatugcyrkmbdhvnATUGCYRKMBDHVN", "WSTAACGRYMKVHDBNTAACGRYMKVHDBN")
     stringlen = seq.bytesize - 1
     0.step(to: stringlen, by: 60) do |x|
@@ -1261,11 +1261,11 @@ class Revcomp
 end
 
 impl Bench for Revcomp
-  def name : String
+  def name -> String
     "Revcomp"
   end
 
-  def run : Nil
+  def run -> Nil
     seq = Memory.new(1048576)
 
     @input.each_line do |line|
@@ -1283,11 +1283,11 @@ impl Bench for Revcomp
     revcomp(seq.to_s)
   end
 
-  def result_text : String
+  def result_text -> String
     checksum(@buf.to_s).to_s
   end
 
-  def expected_text : String
+  def expected_text -> String
     "2734405216"
   end
 end
@@ -1296,19 +1296,19 @@ end
 # Spectralnorm
 # ---------------------------------------------------------------------------
 class Spectralnorm
-  @n : Int32
-  @res : Float64
+  @n: Int32
+  @res: Float64
 
-  def initialize(n : Int32)
+  def initialize(n: Int32)
     @n = n
     @res = 0.0
   end
 
-  def eval_a(i : Int32, j : Int32) : Float64
+  def eval_a(i: Int32, j: Int32) -> Float64
     1.0 / ((i + j) * (i + j + 1.0) / 2.0 + i + 1.0)
   end
 
-  def eval_a_times_u(u : Array(Float64)) : Array(Float64)
+  def eval_a_times_u(u: Array(Float64)) -> Array(Float64)
     (0...u.size).map do |i|
       v = 0.0
       u.each_with_index do |uu, j|
@@ -1318,7 +1318,7 @@ class Spectralnorm
     end
   end
 
-  def eval_at_times_u(u : Array(Float64)) : Array(Float64)
+  def eval_at_times_u(u: Array(Float64)) -> Array(Float64)
     (0...u.size).map do |i|
       v = 0.0
       u.each_with_index do |uu, j|
@@ -1328,17 +1328,17 @@ class Spectralnorm
     end
   end
 
-  def eval_ata_times_u(u : Array(Float64)) : Array(Float64)
+  def eval_ata_times_u(u: Array(Float64)) -> Array(Float64)
     eval_at_times_u(eval_a_times_u(u))
   end
 end
 
 impl Bench for Spectralnorm
-  def name : String
+  def name -> String
     "Spectralnorm"
   end
 
-  def run : Nil
+  def run -> Nil
     u = Array.new(@n) { 1.0 }
     v = Array.new(@n) { 1.0 }
     10.times do
@@ -1356,11 +1356,11 @@ impl Bench for Spectralnorm
     @res = Math.sqrt(vbv / vv)
   end
 
-  def result_text : String
+  def result_text -> String
     @res.to_s
   end
 
-  def expected_text : String
+  def expected_text -> String
     "1.2742241527688491"
   end
 end
@@ -1379,7 +1379,7 @@ THREAD_COUNT = 503
 record RingToken, holder : Int32, count : Int32, quit : Bool
 record RingAnswer, name : Int32
 
-def ring_loop : Nil
+def ring_loop -> Nil
   while true
     token = RisBoard.take(RingToken)
     break unless token.is_a?(RingToken)
@@ -1393,21 +1393,21 @@ def ring_loop : Nil
 end
 
 class Threadring
-  @n : Int32
-  @result : Int32
+  @n: Int32
+  @result: Int32
 
-  def initialize(n : Int32)
+  def initialize(n: Int32)
     @n = n
     @result = 0
   end
 end
 
 impl Bench for Threadring
-  def name : String
+  def name -> String
     "Threadring"
   end
 
-  def run : Nil
+  def run -> Nil
     n = @n
     answer = group do |g|
       THREAD_COUNT.times do
@@ -1425,11 +1425,11 @@ impl Bench for Threadring
     nil
   end
 
-  def result_text : String
+  def result_text -> String
     @result.to_s
   end
 
-  def expected_text : String
+  def expected_text -> String
     "38"
   end
 end
@@ -1443,13 +1443,13 @@ end
 B64_TRIES = 8192
 
 class Base64Encode
-  @n : Int32
-  @str : String
-  @str2 : String
-  @str3 : String
-  @res : String
+  @n: Int32
+  @str: String
+  @str2: String
+  @str3: String
+  @res: String
 
-  def initialize(n : Int32)
+  def initialize(n: Int32)
     @n = n
     @str = "a" * n
     @str2 = Base64.encode(@str)
@@ -1459,11 +1459,11 @@ class Base64Encode
 end
 
 impl Bench for Base64Encode
-  def name : String
+  def name -> String
     "Base64Encode"
   end
 
-  def run : Nil
+  def run -> Nil
     s_encoded = 0_i64
 
     B64_TRIES.times do |i|
@@ -1473,23 +1473,23 @@ impl Bench for Base64Encode
     @res = @res + "encode #{@str[0, 4]}... to #{@str2[0, 4]}...: #{s_encoded}\n"
   end
 
-  def result_text : String
+  def result_text -> String
     @res
   end
 
-  def expected_text : String
+  def expected_text -> String
     "encode aaaa... to YWFh...: 3276800000\n"
   end
 end
 
 class Base64Decode
-  @n : Int32
-  @str : String
-  @str2 : String
-  @str3 : String
-  @res : String
+  @n: Int32
+  @str: String
+  @str2: String
+  @str3: String
+  @res: String
 
-  def initialize(n : Int32)
+  def initialize(n: Int32)
     @n = n
     @str = "a" * n
     @str2 = Base64.encode(@str)
@@ -1499,11 +1499,11 @@ class Base64Decode
 end
 
 impl Bench for Base64Decode
-  def name : String
+  def name -> String
     "Base64Decode"
   end
 
-  def run : Nil
+  def run -> Nil
     s_decoded = 0_i64
 
     B64_TRIES.times do |i|
@@ -1513,11 +1513,11 @@ impl Bench for Base64Decode
     @res = @res + "decode #{@str2[0, 4]}... to #{@str3[0, 4]}...: #{s_decoded}\n"
   end
 
-  def result_text : String
+  def result_text -> String
     @res
   end
 
-  def expected_text : String
+  def expected_text -> String
     "decode YWFh... to aaaa...: 1884160000\n"
   end
 end
@@ -1528,8 +1528,8 @@ end
 PRIMES_PREFIX = 32338
 
 class TrieNode
-  property children : Hash(Char, TrieNode)
-  property terminal : Bool
+  property children: Hash(Char, TrieNode)
+  property terminal: Bool
 
   def initialize
     @children = {} of Char => TrieNode
@@ -1538,15 +1538,15 @@ class TrieNode
 end
 
 class Sieve
-  @limit : Int32
-  @prime : Slice(Bool)
+  @limit: Int32
+  @prime: Slice(Bool)
 
-  def initialize(limit : Int32)
+  def initialize(limit: Int32)
     @limit = limit
     @prime = Slice(Bool).new(limit + 1, false)
   end
 
-  def to_list : Array(Int32)
+  def to_list -> Array(Int32)
     result = [2, 3]
     p = 5
     while p <= @limit
@@ -1556,7 +1556,7 @@ class Sieve
     result
   end
 
-  def omit_squares : Sieve
+  def omit_squares -> Sieve
     r = 5
     while r * r < @limit
       if @prime[r]
@@ -1572,22 +1572,22 @@ class Sieve
     self
   end
 
-  def step1(x : Int32, y : Int32) : Nil
+  def step1(x: Int32, y: Int32) -> Nil
     n = (4 * x * x) + (y * y)
     @prime[n] = !@prime[n] if n <= @limit && (n % 12 == 1 || n % 12 == 5)
   end
 
-  def step2(x : Int32, y : Int32) : Nil
+  def step2(x: Int32, y: Int32) -> Nil
     n = (3 * x * x) + (y * y)
     @prime[n] = !@prime[n] if n <= @limit && n % 12 == 7
   end
 
-  def step3(x : Int32, y : Int32) : Nil
+  def step3(x: Int32, y: Int32) -> Nil
     n = (3 * x * x) - (y * y)
     @prime[n] = !@prime[n] if x > y && n <= @limit && n % 12 == 11
   end
 
-  def loop_y(x : Int32) : Nil
+  def loop_y(x: Int32) -> Nil
     y = 1
     while y * y < @limit
       step1(x, y)
@@ -1597,7 +1597,7 @@ class Sieve
     end
   end
 
-  def loop_x : Nil
+  def loop_x -> Nil
     x = 1
     while x * x < @limit
       loop_y(x)
@@ -1605,22 +1605,22 @@ class Sieve
     end
   end
 
-  def calc : Sieve
+  def calc -> Sieve
     loop_x
     omit_squares
   end
 end
 
 class Primes
-  @n : Int32
-  @results : Array(Int32)
+  @n: Int32
+  @results: Array(Int32)
 
-  def initialize(n : Int32)
+  def initialize(n: Int32)
     @n = n
     @results = [] of Int32
   end
 
-  def generate_trie(l : Array(Int32)) : TrieNode
+  def generate_trie(l: Array(Int32)) -> TrieNode
     root = TrieNode.new
     l.each do |el|
       head = root
@@ -1634,7 +1634,7 @@ class Primes
     root
   end
 
-  def find(upper_bound : Int32, prefix : Int32) : Array(Int32)
+  def find(upper_bound: Int32, prefix: Int32) -> Array(Int32)
     primes = Sieve.new(upper_bound).calc
     str_prefix = prefix.to_s
     head = generate_trie(primes.to_list)
@@ -1662,19 +1662,19 @@ class Primes
 end
 
 impl Bench for Primes
-  def name : String
+  def name -> String
     "Primes"
   end
 
-  def run : Nil
+  def run -> Nil
     @results = find(@n, PRIMES_PREFIX)
   end
 
-  def result_text : String
+  def result_text -> String
     @results.join(",")
   end
 
-  def expected_text : String
+  def expected_text -> String
     "323381,323383,3233803,3233809,3233851,3233863,3233873,3233887,3233897,32338123,32338129,32338147,32338169,32338351,32338367,32338387,32338039,32338099,32338013,32338027,32338043,32338049,32338067,32338517,32338507,32338541,32338577,32338633,32338637,32338609,32338619,32338643,32338661,32338687,32338697,32338699,32338739,32338751,32338763,32338871,32338819,32338829,32338837,32338843,32338849,32338853,32338861,32338907,32338909,32338937,32338949,32338993,32338997,32338223,32338231,32338249,32338291,32338433,32338499"
   end
 end
@@ -1688,24 +1688,24 @@ end
 # the derive would have emitted.
 # ---------------------------------------------------------------------------
 pub struct Coord
-  getter x : Float64
-  getter y : Float64
-  getter z : Float64
-  getter name : String
+  getter x: Float64
+  getter y: Float64
+  getter z: Float64
+  getter name: String
 
-  def initialize(@x : Float64, @y : Float64, @z : Float64, @name : String)
+  def initialize(@x: Float64, @y: Float64, @z: Float64, @name: String)
   end
 end
 
-def coord_text(c : Coord) : String
+def coord_text(c: Coord) -> String
   "{#{c.x}, #{c.y}, #{c.z}}"
 end
 
-def letters_a_to_z : Array(Char)
+def letters_a_to_z -> Array(Char)
   Array.new(26) { |i| (97 + i).chr }
 end
 
-def generate_coordinates(n : Int32) : Array(Coord)
+def generate_coordinates(n: Int32) -> Array(Coord)
   data = [] of Coord
   r = Random.new(0, 0_u64)
   letters = letters_a_to_z
@@ -1719,7 +1719,7 @@ def generate_coordinates(n : Int32) : Array(Coord)
   data
 end
 
-def coordinates_json(data : Array(Coord)) : String
+def coordinates_json(data: Array(Coord)) -> String
   JSON.build do |j|
     j.object do
       j.field("coordinates") do
@@ -1750,35 +1750,35 @@ def coordinates_json(data : Array(Coord)) : String
 end
 
 class JsonGenerate
-  @n : Int32
-  @data : Array(Coord)
-  @text : String
+  @n: Int32
+  @data: Array(Coord)
+  @text: String
 
-  def initialize(n : Int32)
+  def initialize(n: Int32)
     @n = n
     @text = ""
     @data = generate_coordinates(n)
   end
 
-  def text : String
+  def text -> String
     @text
   end
 end
 
 impl Bench for JsonGenerate
-  def name : String
+  def name -> String
     "JsonGenerate"
   end
 
-  def run : Nil
+  def run -> Nil
     @text = coordinates_json(@data)
   end
 
-  def result_text : String
+  def result_text -> String
     checksum(@text).to_s
   end
 
-  def expected_text : String
+  def expected_text -> String
     "3931493865"
   end
 end
@@ -1787,8 +1787,8 @@ end
 # JsonParsePure
 # ---------------------------------------------------------------------------
 class JsonParsePure
-  @text : String
-  @res : Coord
+  @text: String
+  @res: Coord
 
   def initialize
     j = JsonGenerate.new(600000)
@@ -1797,7 +1797,7 @@ class JsonParsePure
     @res = Coord.new(0.0, 0.0, 0.0, "")
   end
 
-  def calc(text : String) : Coord
+  def calc(text: String) -> Coord
     jobj = JSON.parse(text)
     coordinates = jobj["coordinates"].as_a
     len = coordinates.size.to_f
@@ -1816,19 +1816,19 @@ class JsonParsePure
 end
 
 impl Bench for JsonParsePure
-  def name : String
+  def name -> String
     "JsonParsePure"
   end
 
-  def run : Nil
+  def run -> Nil
     @res = calc(@text)
   end
 
-  def result_text : String
+  def result_text -> String
     coord_text(@res)
   end
 
-  def expected_text : String
+  def expected_text -> String
     "{0.49995358947126856, 0.5000557786699196, 0.5007583687182323}"
   end
 end
@@ -1840,24 +1840,24 @@ end
 # ---------------------------------------------------------------------------
 class JsonParseSerializable
   struct Coordinate
-    getter x : Float64
-    getter y : Float64
-    getter z : Float64
+    getter x: Float64
+    getter y: Float64
+    getter z: Float64
 
-    def initialize(@x : Float64, @y : Float64, @z : Float64)
+    def initialize(@x: Float64, @y: Float64, @z: Float64)
     end
 
     derive serializable
   end
 
   class Coordinates
-    getter coordinates : Array(Coordinate)
+    getter coordinates: Array(Coordinate)
 
     derive serializable
   end
 
-  @text : String
-  @res : Coord
+  @text: String
+  @res: Coord
 
   def initialize
     j = JsonGenerate.new(800000)
@@ -1866,7 +1866,7 @@ class JsonParseSerializable
     @res = Coord.new(0.0, 0.0, 0.0, "")
   end
 
-  def calc(text : String) : Coord
+  def calc(text: String) -> Coord
     coordinates = Coordinates.from_json(text).coordinates
     len = coordinates.size.to_f
     x = 0.0
@@ -1884,19 +1884,19 @@ class JsonParseSerializable
 end
 
 impl Bench for JsonParseSerializable
-  def name : String
+  def name -> String
     "JsonParseSerializable"
   end
 
-  def run : Nil
+  def run -> Nil
     @res = calc(@text)
   end
 
-  def result_text : String
+  def result_text -> String
     coord_text(@res)
   end
 
-  def expected_text : String
+  def expected_text -> String
     "{0.49986260081787687, 0.500113702362733, 0.5006048890911176}"
   end
 end
@@ -1905,8 +1905,8 @@ end
 # JsonParsePull
 # ---------------------------------------------------------------------------
 class JsonParsePull
-  @text : String
-  @res : Coord
+  @text: String
+  @res: Coord
 
   def initialize
     j = JsonGenerate.new(800000)
@@ -1915,7 +1915,7 @@ class JsonParsePull
     @res = Coord.new(0.0, 0.0, 0.0, "")
   end
 
-  def calc(text : String) : Coord
+  def calc(text: String) -> Coord
     len = 0
     x = 0.0
     y = 0.0
@@ -1944,19 +1944,19 @@ class JsonParsePull
 end
 
 impl Bench for JsonParsePull
-  def name : String
+  def name -> String
     "JsonParsePull"
   end
 
-  def run : Nil
+  def run -> Nil
     @res = calc(@text)
   end
 
-  def result_text : String
+  def result_text -> String
     coord_text(@res)
   end
 
-  def expected_text : String
+  def expected_text -> String
     "{0.49986260081787687, 0.500113702362733, 0.5006048890911176}"
   end
 end
@@ -1969,15 +1969,15 @@ end
 # value, so the rounds are written out. `x + y.i` is `Complex.new(x, y)`.
 # ---------------------------------------------------------------------------
 class Mandelbrot2
-  @n : Int32
-  @res : UInt64
+  @n: Int32
+  @res: UInt64
 
-  def initialize(n : Int32)
+  def initialize(n: Int32)
     @n = n
     @res = 0_u64
   end
 
-  def mandelbrot(a : Complex) : Complex
+  def mandelbrot(a: Complex) -> Complex
     z = a
     i = 0
     while i < 100
@@ -1989,11 +1989,11 @@ class Mandelbrot2
 end
 
 impl Bench for Mandelbrot2
-  def name : String
+  def name -> String
     "Mandelbrot2"
   end
 
-  def run : Nil
+  def run -> Nil
     res = 0_u64
     n = @n.to_f
     n.step(to: -n, by: -0.05) do |y|
@@ -2005,11 +2005,11 @@ impl Bench for Mandelbrot2
     @res = res
   end
 
-  def result_text : String
+  def result_text -> String
     @res.to_s
   end
 
-  def expected_text : String
+  def expected_text -> String
     "130139180"
   end
 end
@@ -2022,20 +2022,20 @@ NOISE_SYM    = [' ', '░', '▒', '▓', '█', '█']
 
 record Vec2, x : Float64, y : Float64
 
-def noise_lerp(a : Float64, b : Float64, v : Float64) : Float64
+def noise_lerp(a: Float64, b: Float64, v: Float64) -> Float64
   a * (1.0 - v) + b * v
 end
 
-def noise_smooth(v : Float64) : Float64
+def noise_smooth(v: Float64) -> Float64
   v * v * (3.0 - 2.0 * v)
 end
 
-def noise_random_gradient : Vec2
+def noise_random_gradient -> Vec2
   v = NOISE_RANDOM.next_float * Math::PI * 2.0
   Vec2.new(Math.cos(v), Math.sin(v))
 end
 
-def noise_gradient(orig : Vec2, grad : Vec2, p : Vec2) : Float64
+def noise_gradient(orig: Vec2, grad: Vec2, p: Vec2) -> Float64
   sp = Vec2.new(p.x - orig.x, p.y - orig.y)
   grad.x * sp.x + grad.y * sp.y
 end
@@ -2044,8 +2044,8 @@ end
 # every lookup read the array's size and buffer first, a sixth more
 # instructions than Crystal's for the whole benchmark.
 struct Noise2DContext
-  @rgradients : StaticArray(Vec2, 256)
-  @permutations : StaticArray(Int32, 256)
+  @rgradients: StaticArray(Vec2, 256)
+  @permutations: StaticArray(Int32, 256)
 
   def initialize
     @rgradients = StaticArray(Vec2, 256).new { |i| noise_random_gradient }
@@ -2053,12 +2053,12 @@ struct Noise2DContext
     @permutations.shuffle_in_place(NOISE_RANDOM)
   end
 
-  def get_gradient(x : Int32, y : Int32) : Vec2
+  def get_gradient(x: Int32, y: Int32) -> Vec2
     idx = @permutations[x & 255] + @permutations[y & 255]
     @rgradients[idx & 255]
   end
 
-  def get(x : Float64, y : Float64) : Float64
+  def get(x: Float64, y: Float64) -> Float64
     p = Vec2.new(x, y)
     x0f = x.floor
     y0f = y.floor
@@ -2090,15 +2090,15 @@ struct Noise2DContext
 end
 
 class Noise
-  @n : Int32
-  @res : UInt64
+  @n: Int32
+  @res: UInt64
 
-  def initialize(n : Int32)
+  def initialize(n: Int32)
     @n = n
     @res = 0_u64
   end
 
-  def noise : UInt64
+  def noise -> UInt64
     pixels = Array.new(256) { Array.new(256) { 0.0 } }
 
     n2d = Noise2DContext.new
@@ -2135,11 +2135,11 @@ class Noise
 end
 
 impl Bench for Noise
-  def name : String
+  def name -> String
     "Noise"
   end
 
-  def run : Nil
+  def run -> Nil
     i = 0
     while i < @n
       @res = @res &+ noise
@@ -2147,11 +2147,11 @@ impl Bench for Noise
     end
   end
 
-  def result_text : String
+  def result_text -> String
     @res.to_s
   end
 
-  def expected_text : String
+  def expected_text -> String
     "22052067725"
   end
 end
@@ -2182,15 +2182,15 @@ SUDOKU = <<-SUDOKU
 SUDOKU
 
 class Sudoku
-  @n : Int32
-  @buf : Memory
+  @n: Int32
+  @buf: Memory
 
-  def initialize(n : Int32)
+  def initialize(n: Int32)
     @n = n
     @buf = Memory.new(1048576)
   end
 
-  def sd_genmat : Tuple(Array(Array(Int32)), Array(Array(Int32)))
+  def sd_genmat -> Tuple(Array(Array(Int32)), Array(Array(Int32)))
     mr = Array.new(324) { [] of Int32 }
     mc = Array.new(729) { [] of Int32 }
     r = 0
@@ -2220,7 +2220,7 @@ class Sudoku
     {mr, mc}
   end
 
-  def sd_update(mr : Array(Array(Int32)), mc : Array(Array(Int32)), sr : Array(Int32), sc : Array(Int32), r : Int32, v : Int32) : Tuple(Int32, Int32)
+  def sd_update(mr: Array(Array(Int32)), mc: Array(Array(Int32)), sr: Array(Int32), sc: Array(Int32), r: Int32, v: Int32) -> Tuple(Int32, Int32)
     min = 10
     min_c = 0
     c2 = 0
@@ -2285,7 +2285,7 @@ class Sudoku
     {min, min_c}
   end
 
-  def sd_solve(mr : Array(Array(Int32)), mc : Array(Array(Int32)), s : String) : Array(Array(Int32))
+  def sd_solve(mr: Array(Array(Int32)), mc: Array(Array(Int32)), s: String) -> Array(Array(Int32))
     ret = [] of Array(Int32)
     sr = Array.new(729) { 0 }
     sc = Array.new(324) { 9 }
@@ -2371,7 +2371,7 @@ class Sudoku
     ret
   end
 
-  def solve_all(sudoku : String) : Array(Array(String))
+  def solve_all(sudoku: String) -> Array(Array(String))
     mats = sd_genmat
     mr = mats[0]
     mc = mats[1]
@@ -2387,11 +2387,11 @@ class Sudoku
 end
 
 impl Bench for Sudoku
-  def name : String
+  def name -> String
     "Sudoku"
   end
 
-  def run : Nil
+  def run -> Nil
     i = 0
     while i < @n
       res = solve_all(SUDOKU)
@@ -2400,11 +2400,11 @@ impl Bench for Sudoku
     end
   end
 
-  def result_text : String
+  def result_text -> String
     checksum(@buf.to_s).to_s
   end
 
-  def expected_text : String
+  def expected_text -> String
     "3422637057"
   end
 end
@@ -2413,27 +2413,27 @@ end
 # TextRaytracer
 # ---------------------------------------------------------------------------
 record Vector, x : Float64, y : Float64, z : Float64 do
-  def scale(s : Float64) : Vector
+  def scale(s: Float64) -> Vector
     Vector.new(@x * s, @y * s, @z * s)
   end
 
-  def +(other : Vector) : Vector
+  def +(other: Vector) -> Vector
     Vector.new(@x + other.x, @y + other.y, @z + other.z)
   end
 
-  def -(other : Vector) : Vector
+  def -(other: Vector) -> Vector
     Vector.new(@x - other.x, @y - other.y, @z - other.z)
   end
 
-  def dot(other : Vector) : Float64
+  def dot(other: Vector) -> Float64
     @x * other.x + @y * other.y + @z * other.z
   end
 
-  def magnitude : Float64
+  def magnitude -> Float64
     Math.sqrt(dot(self))
   end
 
-  def normalize : Vector
+  def normalize -> Vector
     scale(1.0 / magnitude)
   end
 end
@@ -2441,17 +2441,17 @@ end
 record Ray, orig : Vector, dir : Vector
 
 record RColor, r : Float64, g : Float64, b : Float64 do
-  def scale(s : Float64) : RColor
+  def scale(s: Float64) -> RColor
     RColor.new(@r * s, @g * s, @b * s)
   end
 
-  def +(other : RColor) : RColor
+  def +(other: RColor) -> RColor
     RColor.new(@r + other.r, @g + other.g, @b + other.b)
   end
 end
 
 record Sphere, center : Vector, radius : Float64, color : RColor do
-  def get_normal(pt : Vector) : Vector
+  def get_normal(pt: Vector) -> Vector
     (pt - @center).normalize
   end
 end
@@ -2476,24 +2476,24 @@ SCENE = [
 ]
 
 class TextRaytracer
-  @w : Int32
-  @h : Int32
-  @res : UInt64
+  @w: Int32
+  @h: Int32
+  @res: UInt64
 
-  def initialize(w : Int32, h : Int32)
+  def initialize(w: Int32, h: Int32)
     @w = w
     @h = h
     @res = 0_u64
   end
 
-  def shade_pixel(ray : Ray, obj : Sphere, tval : Float64) : Int32
+  def shade_pixel(ray: Ray, obj: Sphere, tval: Float64) -> Int32
     pi = ray.orig + ray.dir.scale(tval)
     color = diffuse_shading(pi, obj, LIGHT1)
     col = (color.r + color.g + color.b) / 3.0
     (col * 6.0).to_i
   end
 
-  def intersect_sphere(ray : Ray, center : Vector, radius : Float64) : Float64?
+  def intersect_sphere(ray: Ray, center: Vector, radius: Float64) -> Float64?
     l = center - ray.orig
     tca = l.dot(ray.dir)
     return nil if tca < 0.0
@@ -2509,13 +2509,13 @@ class TextRaytracer
     t0
   end
 
-  def clamp(x : Float64, a : Float64, b : Float64) : Float64
+  def clamp(x: Float64, a: Float64, b: Float64) -> Float64
     return a if x < a
     return b if x > b
     x
   end
 
-  def diffuse_shading(pi : Vector, obj : Sphere, light : LightSource) : RColor
+  def diffuse_shading(pi: Vector, obj: Sphere, light: LightSource) -> RColor
     n = obj.get_normal(pi)
     lam1 = (light.position - pi).normalize.dot(n)
     lam2 = clamp(lam1, 0.0, 1.0)
@@ -2524,11 +2524,11 @@ class TextRaytracer
 end
 
 impl Bench for TextRaytracer
-  def name : String
+  def name -> String
     "TextRaytracer"
   end
 
-  def run : Nil
+  def run -> Nil
     res = 0_u64
     j = 0
     while j < @h
@@ -2561,11 +2561,11 @@ impl Bench for TextRaytracer
     @res = res
   end
 
-  def result_text : String
+  def result_text -> String
     @res.to_s
   end
 
-  def expected_text : String
+  def expected_text -> String
     "3165789000"
   end
 end
@@ -2578,12 +2578,12 @@ NN_LEARNING_RATE = 1.0
 NN_MOMENTUM      = 0.3
 
 class Neuron
-  property threshold : Float64
-  property prev_threshold : Float64
-  property error : Float64
-  property output : Float64
-  property synapses_in : Array(Synapse)
-  property synapses_out : Array(Synapse)
+  property threshold: Float64
+  property prev_threshold: Float64
+  property error: Float64
+  property output: Float64
+  property synapses_in: Array(Synapse)
+  property synapses_out: Array(Synapse)
 
   def initialize
     t = NN_RANDOM.next_float * 2 - 1
@@ -2595,7 +2595,7 @@ class Neuron
     @error = 0.0
   end
 
-  def calculate_output : Nil
+  def calculate_output -> Nil
     activation = @synapses_in.reduce(0.0) do |sum, synapse|
       sum + synapse.weight * synapse.source_neuron.output
     end
@@ -2604,23 +2604,23 @@ class Neuron
     @output = 1.0 / (1.0 + Math.exp(-activation))
   end
 
-  def derivative : Float64
+  def derivative -> Float64
     @output * (1 - @output)
   end
 
-  def output_train(rate : Float64, target : Float64) : Nil
+  def output_train(rate: Float64, target: Float64) -> Nil
     @error = (target - @output) * derivative
     update_weights(rate)
   end
 
-  def hidden_train(rate : Float64) : Nil
+  def hidden_train(rate: Float64) -> Nil
     @error = @synapses_out.reduce(0.0) do |sum, synapse|
       sum + synapse.prev_weight * synapse.dest_neuron.error
     end * derivative
     update_weights(rate)
   end
 
-  def update_weights(rate : Float64) : Nil
+  def update_weights(rate: Float64) -> Nil
     @synapses_in.each do |synapse|
       temp_weight = synapse.weight
       synapse.weight = synapse.weight + (rate * NN_LEARNING_RATE * @error * synapse.source_neuron.output) + (NN_MOMENTUM * (synapse.weight - synapse.prev_weight))
@@ -2633,12 +2633,12 @@ class Neuron
 end
 
 class Synapse
-  property weight : Float64
-  property prev_weight : Float64
-  property source_neuron : Neuron
-  property dest_neuron : Neuron
+  property weight: Float64
+  property prev_weight: Float64
+  property source_neuron: Neuron
+  property dest_neuron: Neuron
 
-  def initialize(source_neuron : Neuron, dest_neuron : Neuron)
+  def initialize(source_neuron: Neuron, dest_neuron: Neuron)
     @source_neuron = source_neuron
     @dest_neuron = dest_neuron
     w = NN_RANDOM.next_float * 2 - 1
@@ -2648,11 +2648,11 @@ class Synapse
 end
 
 class NeuralNetwork
-  @input_layer : Array(Neuron)
-  @hidden_layer : Array(Neuron)
-  @output_layer : Array(Neuron)
+  @input_layer: Array(Neuron)
+  @hidden_layer: Array(Neuron)
+  @output_layer: Array(Neuron)
 
-  def initialize(inputs : Int32, hidden : Int32, outputs : Int32)
+  def initialize(inputs: Int32, hidden: Int32, outputs: Int32)
     @input_layer = (1..inputs).map { Neuron.new }
     @hidden_layer = (1..hidden).map { Neuron.new }
     @output_layer = (1..outputs).map { Neuron.new }
@@ -2669,7 +2669,7 @@ class NeuralNetwork
     end
   end
 
-  def train(inputs : Array(Int32), targets : Array(Int32)) : Nil
+  def train(inputs: Array(Int32), targets: Array(Int32)) -> Nil
     feed_forward(inputs)
 
     @output_layer.zip(targets) do |neuron, target|
@@ -2680,7 +2680,7 @@ class NeuralNetwork
     end
   end
 
-  def feed_forward(inputs : Array(Int32)) : Nil
+  def feed_forward(inputs: Array(Int32)) -> Nil
     @input_layer.zip(inputs) do |neuron, input|
       neuron.output = input.to_f64
     end
@@ -2692,7 +2692,7 @@ class NeuralNetwork
     end
   end
 
-  def current_outputs : Array(Float64)
+  def current_outputs -> Array(Float64)
     @output_layer.map do |neuron|
       neuron.output
     end
@@ -2700,21 +2700,21 @@ class NeuralNetwork
 end
 
 class NeuralNet
-  @n : Int32
-  @res : Array(Float64)
+  @n: Int32
+  @res: Array(Float64)
 
-  def initialize(n : Int32)
+  def initialize(n: Int32)
     @n = n
     @res = [] of Float64
   end
 end
 
 impl Bench for NeuralNet
-  def name : String
+  def name -> String
     "NeuralNet"
   end
 
-  def run : Nil
+  def run -> Nil
     xor = NeuralNetwork.new(2, 10, 1)
 
     i = 0
@@ -2736,11 +2736,11 @@ impl Bench for NeuralNet
     @res.concat(xor.current_outputs)
   end
 
-  def result_text : String
+  def result_text -> String
     @res.map { |v| v.round(8) }.join(",")
   end
 
-  def expected_text : String
+  def expected_text -> String
     [0.000845335077086041, 0.9990857490807116, 0.9991775011715351, 0.0008922162500023385].map { |v| v.round(8) }.join(",")
   end
 end
@@ -2782,7 +2782,7 @@ BENCH_NAMES = [
   "NeuralNet",
 ]
 
-def make(bench_name : String) : Bench
+def make(bench_name: String) -> Bench
   return Pidigits.new(4500) if bench_name == "Pidigits"
   return Binarytrees.new(18) if bench_name == "Binarytrees"
   return Brainfuck.new if bench_name == "Brainfuck"
@@ -2812,12 +2812,12 @@ def make(bench_name : String) : Bench
   raise "unknown benchmark: #{bench_name}"
 end
 
-def release_results_error : Nil
+def release_results_error -> Nil
   puts "ERROR\nNot found release results!\nBefore run in any other mode, you should compile and run this metric in --release mode,\nbecause all other modes compare to release."
   exit(1)
 end
 
-def load_release_results : Hash(String, Float64)
+def load_release_results -> Hash(String, Float64)
   out = {} of String => Float64
   {% unless flag?(:release) %}
     if File.exists?(RESULTS_FILE)

@@ -3,13 +3,13 @@
 module test/ris/block_value_dropped
 
 class Box
-  getter n : Int32
+  getter n: Int32
 
-  def initialize(@n : Int32)
+  def initialize(@n: Int32)
   end
 end
 
-def each_twice(& : Int32 -> _) : Nil
+def each_twice(& : Int32 -> _) -> Nil
   yield 1
   i = 2
   while i < 4
@@ -24,7 +24,7 @@ sum = 0
 each_twice { |i| sum += i; [Box.new(i)] }
 
 # A `tape` call whose value a statement drops needs no `nil` either.
-def taped(n : Int32) : Int32
+def taped(n: Int32) -> Int32
   tape do
     Box.new(n)
   end

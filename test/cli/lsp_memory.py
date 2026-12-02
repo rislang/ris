@@ -165,8 +165,8 @@ def hovering_position(client, uri, text, tries=80):
 # A def the gate appends to the buffer and never saves. `s` is a String,
 # so what `s.up` may become is a question with one answer the whole
 # library agrees on.
-PROBE_GOOD = "\n\npub def probe_mid_edit(s : String) : String\n  s\nend\n"
-PROBE_EDIT = "\n\npub def probe_mid_edit(s : String) : String\n  s.up\nend\n"
+PROBE_GOOD = "\n\npub def probe_mid_edit(s: String) -> String\n  s\nend\n"
+PROBE_EDIT = "\n\npub def probe_mid_edit(s: String) -> String\n  s.up\nend\n"
 
 
 def completion_across_retirement(argv):

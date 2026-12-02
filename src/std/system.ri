@@ -85,7 +85,7 @@ pub struct System
 
   # The name of the machine, as the kernel holds it: `"build-07"`, or
   # `"host.example.org"` where it was set to a fully qualified name.
-  def self.hostname : String
+  def self.hostname -> String
     {% if flag?(:linux) %}
       # struct utsname is six fields of 65 bytes, `nodename` the second;
       # the kernel NUL-terminates every one.
@@ -125,7 +125,7 @@ pub struct System
 
   # How many CPUs this process may run on: never more than the machine
   # has, fewer when the process is held to some of them.
-  def self.cpu_count : Int32
+  def self.cpu_count -> Int32
     {% if flag?(:linux) %}
       count = affinity_count
       return count if count > 0
@@ -156,7 +156,7 @@ pub struct System
 
   # The size of a memory page in bytes: 4096 on most machines, 16384 on
   # Apple silicon and on some aarch64 Linux kernels, 65536 on others.
-  def self.page_size : Int32
+  def self.page_size -> Int32
     cached = @@page_size
     return cached if cached > 0
     {% if flag?(:linux) %}
@@ -177,7 +177,7 @@ pub struct System
   end
 
   # The bytes before the first NUL in the *limit* bytes at *text*.
-  private def self.c_text(text : Pointer(UInt8), limit : Int32) : String
+  private def self.c_text(text: Pointer(UInt8), limit: Int32) -> String
     length = 0
     while length < limit && text[length] != 0_u8
       length = length + 1
@@ -197,7 +197,7 @@ pub struct System
     # AT_PAGESZ, the auxiliary vector's tag for the page size (elf.h).
     AT_PAGESZ = 6_u64
 
-    private def self.sys(number : Int64, a : Int64, b : Int64, c : Int64) : Int64
+    private def self.sys(number: Int64, a: Int64, b: Int64, c: Int64) -> Int64
       result = uninitialized Int64
       {% if flag?(:x86_64) %}
         asm("syscall" : "={rax}"(result)
@@ -221,7 +221,7 @@ pub struct System
     # NR_CPUS=8192 in distribution configs). On success the answer is the
     # bytes the kernel wrote, and only those are counted.
     @[TapeUnsafe("hands the mask Array's words to sched_getaffinity")]
-    private def self.affinity_count : Int32
+    private def self.affinity_count -> Int32
       bytes = 128
       # One tape Array, grown in place: growth never moves it.
       mask = [] of UInt64
@@ -253,7 +253,7 @@ pub struct System
     # The CPUs online, out of `/sys/devices/system/cpu/online`: a list of
     # ranges and single numbers, `0-7` or `0,2-5,8`. 0 when it cannot be
     # read or does not parse.
-    private def self.online_count : Int32
+    private def self.online_count -> Int32
       text = read_small("/sys/devices/system/cpu/online")
       return 0 if text.nil?
       count = 0
@@ -275,7 +275,7 @@ pub struct System
     # AT_PAGESZ out of `/proc/self/auxv`: (tag, value) pairs of 64-bit
     # words on both x86_64 and aarch64, ending at tag 0. 0 when the file
     # cannot be read or has no such entry.
-    private def self.auxv_page_size : Int32
+    private def self.auxv_page_size -> Int32
       text = read_small("/proc/self/auxv")
       return 0 if text.nil?
       pairs = text.bytesize // 16
@@ -291,7 +291,7 @@ pub struct System
 
     # The native-order 64-bit word at *at* in *text*: little-endian on
     # both of ris's targets.
-    private def self.word(text : String, at : Int32) : UInt64
+    private def self.word(text: String, at: Int32) -> UInt64
       value = 0_u64
       8.times { |k| value = value | text.byte_at(at + k).to_u64.unsafe_shl((8 * k).to_u64) }
       value
@@ -301,7 +301,7 @@ pub struct System
     # opened or read. Those files report a size of 0 to `stat` and are read
     # until the kernel answers 0; a read a signal interrupted is asked again.
     @[TapeUnsafe("passes the path and the builder's room to the kernel")]
-    private def self.read_small(path : String) : String?
+    private def self.read_small(path: String) -> String?
       fd = __iyi_open_read(path.to_unsafe)
       return nil if fd < 0_i64
       text = String::Builder.new(4096)
@@ -324,7 +324,7 @@ pub struct System
   {% elsif flag?(:darwin) %}
     # A 32-bit integer sysctl by name, or 0 when the name is not there.
     @[TapeUnsafe("sysctlbyname reads the name and fills value and size")]
-    private def self.sysctl_int(name : String) : Int32
+    private def self.sysctl_int(name: String) -> Int32
       value = 0_i32
       size = 4_u64
       result = LibC.sysctlbyname(name.to_unsafe, pointerof(value).as(Void*), pointerof(size), Pointer(Void).new(0_u64), 0_u64)

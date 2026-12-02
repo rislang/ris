@@ -213,7 +213,7 @@ prove_fails "take limit broken" broken_take "assertion failed for infinite take"
 
 # 2. Pipeline mapping broken (map iterator answers the end prematurely)
 prove_fails "map transform broken" broken_map "assertion failed for pipeline result" \
-  's/def next : U | Stop/def next : U | Stop; return Stop.new/g'
+  's/def next -> U | Stop/def next -> U | Stop; return Stop.new/g'
 
 # 3. Select filtering broken (fails to loop over elements)
 prove_fails "select predicate broken" broken_select "assertion failed for pipeline result" \

@@ -116,7 +116,7 @@ prove_fails() {
 
 # 1. Flush broken: flush is a no-op so unflushed write never reaches disk
 prove_fails "flush check fails" noflush "flush:" \
-  '{ sub(/def flush : Nil/, "def flush : Nil\n    return"); print }'
+  '{ sub(/def flush -> Nil/, "def flush -> Nil\n    return"); print }'
 
 # 2. Short reads broken: bytes in read_bytes corrupted
 prove_fails "short reads fail" noshort "short_reads:" \
@@ -128,7 +128,7 @@ prove_fails "read across buffer boundary fails" noboundary "buffer_boundary:" \
 
 # 4. EOF check broken: eof? always returns false
 prove_fails "eof check fails" noeof "eof:" \
-  '{ sub(/def eof\? : Bool/, "def eof? : Bool\n    return false"); print }'
+  '{ sub(/def eof\? -> Bool/, "def eof? -> Bool\n    return false"); print }'
 
 # 4b. read_all through the stream's buffer again, a buffer at a time
 case "$(uname -s)" in

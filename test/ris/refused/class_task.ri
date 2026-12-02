@@ -1,9 +1,9 @@
 # A class instance captured by two tasks of one group: one task may
 # borrow it (SPEC 5.1), not two.
 class TaskValue
-  getter n : Int32
+  getter n: Int32
 
-  def initialize(@n : Int32)
+  def initialize(@n: Int32)
   end
 end
 

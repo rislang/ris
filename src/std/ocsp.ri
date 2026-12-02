@@ -85,23 +85,23 @@ import std/time::{Time}
 # What reading or checking a response answers when it fails.
 @[OnTape]
 pub struct OcspError
-  getter message : String
+  getter message: String
   # The responseStatus of a responder that answered with no response: 1
   # malformedRequest, 2 internalError, 3 tryLater, 5 sigRequired, 6
   # unauthorized. Nil for every other refusal.
-  getter response_status : Int32?
+  getter response_status: Int32?
 
-  def initialize(message : String, @response_status : Int32? = nil)
+  def initialize(message: String, @response_status: Int32? = nil)
     @message = "ocsp: #{message}"
   end
 
-  def to_s : String
+  def to_s -> String
     @message
   end
 end
 
 impl Error for OcspError
-  def message : String
+  def message -> String
     @message
   end
 end
@@ -112,7 +112,7 @@ pub enum OcspCertStatus
   Revoked
   Unknown
 
-  def word : String
+  def word -> String
     return "good" if self == OcspCertStatus::Good
     self == OcspCertStatus::Revoked ? "revoked" : "unknown"
   end
@@ -125,23 +125,23 @@ pub enum OcspHash
   SHA384
   SHA512
 
-  def oid : String
+  def oid -> String
     return "1.3.14.3.2.26" if self == OcspHash::SHA1
     return "2.16.840.1.101.3.4.2.1" if self == OcspHash::SHA256
     self == OcspHash::SHA384 ? "2.16.840.1.101.3.4.2.2" : "2.16.840.1.101.3.4.2.3"
   end
 
-  def size : Int32
+  def size -> Int32
     return 20 if self == OcspHash::SHA1
     return 32 if self == OcspHash::SHA256
     self == OcspHash::SHA384 ? 48 : 64
   end
 
-  def digest(data : Array::View(UInt8)) : Array(UInt8)
+  def digest(data: Array::View(UInt8)) -> Array(UInt8)
     OcspDigest.of(self, data)
   end
 
-  def self.from_oid(oid : String) : OcspHash?
+  def self.from_oid(oid: String) -> OcspHash?
     return OcspHash::SHA1 if oid == OcspHash::SHA1.oid
     return OcspHash::SHA256 if oid == OcspHash::SHA256.oid
     return OcspHash::SHA384 if oid == OcspHash::SHA384.oid
@@ -155,30 +155,30 @@ end
 # two's-complement bytes, as `Certificate#serial` holds it).
 @[OnTape]
 pub struct OcspCertId
-  getter hash : OcspHash
-  getter issuer_name_hash : Array::View(UInt8)
-  getter issuer_key_hash : Array::View(UInt8)
-  getter serial : Array::View(UInt8)
+  getter hash: OcspHash
+  getter issuer_name_hash: Array::View(UInt8)
+  getter issuer_key_hash: Array::View(UInt8)
+  getter serial: Array::View(UInt8)
 
-  def initialize(@hash : OcspHash, @issuer_name_hash : Array::View(UInt8), @issuer_key_hash : Array::View(UInt8), @serial : Array::View(UInt8))
+  def initialize(@hash: OcspHash, @issuer_name_hash: Array::View(UInt8), @issuer_key_hash: Array::View(UInt8), @serial: Array::View(UInt8))
   end
 
   # *leaf*'s CertID, *issuer* its issuer's certificate.
-  def self.of(leaf : Certificate, issuer : Certificate, hash : OcspHash = OcspHash::SHA1) : OcspCertId
+  def self.of(leaf: Certificate, issuer: Certificate, hash: OcspHash = OcspHash::SHA1) -> OcspCertId
     OcspCertId.new(hash, hash.digest(leaf.issuer), hash.digest(issuer.public_key_bits), leaf.serial)
   end
 
   # Whether this is *leaf*'s CertID, *issuer* its issuer: the name hash
   # over the leaf's issuer name, the key hash over the issuer's key, and
   # the serial number the leaf's.
-  def matches?(leaf : Certificate, issuer : Certificate) : Bool
+  def matches?(leaf: Certificate, issuer: Certificate) -> Bool
     return false unless @serial == leaf.serial
     @issuer_name_hash == @hash.digest(leaf.issuer) && @issuer_key_hash == @hash.digest(issuer.public_key_bits)
   end
 
   # Its DER, appended to *into*: the hash's AlgorithmIdentifier with NULL
   # parameters, as OpenSSL writes it.
-  def der(into : Array(UInt8)) : Nil
+  def der(into: Array(UInt8)) -> Nil
     algorithm = [] of UInt8
     OcspDer.oid(@hash.oid, algorithm)
     algorithm << 0x05_u8 << 0x00_u8
@@ -196,15 +196,15 @@ end
 # time the status is for.
 @[OnTape]
 pub struct OcspSingleResponse
-  getter cert_id : OcspCertId
-  getter status : OcspCertStatus
-  getter revocation_time : Time?
-  getter revocation_reason : Int32?
-  getter this_update : Time
-  getter next_update : Time?
+  getter cert_id: OcspCertId
+  getter status: OcspCertStatus
+  getter revocation_time: Time?
+  getter revocation_reason: Int32?
+  getter this_update: Time
+  getter next_update: Time?
 
-  def initialize(@cert_id : OcspCertId, @status : OcspCertStatus, @revocation_time : Time?, @revocation_reason : Int32?,
-                 @this_update : Time, @next_update : Time?)
+  def initialize(@cert_id: OcspCertId, @status: OcspCertStatus, @revocation_time: Time?, @revocation_reason: Int32?,
+                 @this_update: Time, @next_update: Time?)
   end
 end
 
@@ -213,12 +213,12 @@ end
 # issuer, or a delegated responder.
 @[OnTape]
 pub struct OcspVerdict
-  getter status : OcspCertStatus
-  getter single : OcspSingleResponse
-  getter signer : Certificate
-  getter delegated : Bool
+  getter status: OcspCertStatus
+  getter single: OcspSingleResponse
+  getter signer: Certificate
+  getter delegated: Bool
 
-  def initialize(@status : OcspCertStatus, @single : OcspSingleResponse, @signer : Certificate, @delegated : Bool)
+  def initialize(@status: OcspCertStatus, @single: OcspSingleResponse, @signer: Certificate, @delegated: Bool)
   end
 end
 
@@ -240,7 +240,7 @@ pub struct Ocsp
   # issuer's certificate: one Request, unsigned, and a nonce extension
   # holding *nonce* when one is given. Appended to *der*, the caller's
   # (SPEC 1.5): returned, the bytes were made in this def's scratch.
-  def self.request(leaf : Certificate, issuer : Certificate, der : Array(UInt8), hash : OcspHash = OcspHash::SHA1, nonce : Array(UInt8)? = nil) : Nil
+  def self.request(leaf: Certificate, issuer: Certificate, der: Array(UInt8), hash: OcspHash = OcspHash::SHA1, nonce: Array(UInt8)? = nil) -> Nil
     cert_id = [] of UInt8
     OcspCertId.of(leaf, issuer, hash).der(cert_id)
     one = [] of UInt8
@@ -265,7 +265,7 @@ pub struct Ocsp
   end
 
   # A responseStatus by the name RFC 6960 gives it.
-  def self.status_name(status : Int64) : String
+  def self.status_name(status: Int64) -> String
     case status
     when 0 then "successful"
     when 1 then "malformedRequest"
@@ -278,7 +278,7 @@ pub struct Ocsp
   end
 
   # A CRLReason by the name RFC 5280 section 5.3.1 gives it.
-  def self.reason_name(reason : Int32) : String
+  def self.reason_name(reason: Int32) -> String
     case reason
     when  0 then "unspecified"
     when  1 then "keyCompromise"
@@ -308,36 +308,36 @@ end
 pub struct OcspResponse
   # The whole OCSPResponse as it was read, and the ResponseData the
   # signature is over.
-  getter raw : Array::View(UInt8)
-  getter tbs : Array::View(UInt8)
-  getter version : Int32
+  getter raw: Array::View(UInt8)
+  getter tbs: Array::View(UInt8)
+  getter version: Int32
   # The responderID: a Name's DER (byName), or the SHA-1 of the
   # responder's key (byKey); one of the two is nil.
-  getter responder_name : Array::View(UInt8)?
-  getter responder_key_hash : Array::View(UInt8)?
-  getter produced_at : Time
-  getter responses : Array::View(OcspSingleResponse)
+  getter responder_name: Array::View(UInt8)?
+  getter responder_key_hash: Array::View(UInt8)?
+  getter produced_at: Time
+  getter responses: Array::View(OcspSingleResponse)
   # The nonce extension's OCTET STRING, nil when absent.
-  getter nonce : Array::View(UInt8)?
+  getter nonce: Array::View(UInt8)?
   # The signature algorithm's OID, and the signature.
-  getter signature_algorithm : String
-  getter signature : Array::View(UInt8)
+  getter signature_algorithm: String
+  getter signature: Array::View(UInt8)
   # The certificates the response carries, for a delegated responder.
-  getter certificates : Array::View(Certificate)
-  @signature_parameters : DerValue?
+  getter certificates: Array::View(Certificate)
+  @signature_parameters: DerValue?
 
-  def initialize(@raw : Array::View(UInt8), @tbs : Array::View(UInt8), @version : Int32, @responder_name : Array::View(UInt8)?, @responder_key_hash : Array::View(UInt8)?,
-                 @produced_at : Time, @responses : Array::View(OcspSingleResponse), @nonce : Array::View(UInt8)?, @signature_algorithm : String,
-                 @signature_parameters : DerValue?, @signature : Array::View(UInt8), @certificates : Array::View(Certificate))
+  def initialize(@raw: Array::View(UInt8), @tbs: Array::View(UInt8), @version: Int32, @responder_name: Array::View(UInt8)?, @responder_key_hash: Array::View(UInt8)?,
+                 @produced_at: Time, @responses: Array::View(OcspSingleResponse), @nonce: Array::View(UInt8)?, @signature_algorithm: String,
+                 @signature_parameters: DerValue?, @signature: Array::View(UInt8), @certificates: Array::View(Certificate))
   end
 
   # The OCSPResponse *der* holds (RFC 6960 section 4.2.1). The parse
   # and the lists of values it walks are on the caller's tape.
-  def self.parse(der : Array(UInt8), store : RisOcspStore) : OcspResponse | OcspError
+  def self.parse(der: Array(UInt8), store: RisOcspStore) -> OcspResponse | OcspError
     parse_on_tape(der, store)
   end
 
-  private def self.parse_on_tape(der : Array(UInt8), store : RisOcspStore) : OcspResponse | OcspError
+  private def self.parse_on_tape(der: Array(UInt8), store: RisOcspStore) -> OcspResponse | OcspError
     top = OcspAsn1.tape_values(OcspAsn1.value(Der.parse(der))!.tape_sequence)!
     return OcspError.new("an OCSPResponse of #{top.size} values, not 1 or 2") unless top.size == 1 || top.size == 2
     status = OcspAsn1.int(top[0].enumerated)!
@@ -418,8 +418,8 @@ pub struct OcspResponse
 
   # The SingleResponse in *single*, appended to *responses*; or why it
   # does not read.
-  private def self.read_single(single : DerValue, store : RisOcspStore,
-                               responses : Array(OcspSingleResponse)) : OcspError?
+  private def self.read_single(single: DerValue, store: RisOcspStore,
+                               responses: Array(OcspSingleResponse)) -> OcspError?
     fields = OcspAsn1.tape_values(single.tape_sequence)!
     return OcspError.new("a SingleResponse of #{fields.size} values, not 3 to 5") unless fields.size >= 3 && fields.size <= 5
     cert_id = read_cert_id(fields[0], store)!
@@ -459,7 +459,7 @@ pub struct OcspResponse
     nil
   end
 
-  private def self.read_cert_id(value : DerValue, store : RisOcspStore) : OcspCertId | OcspError
+  private def self.read_cert_id(value: DerValue, store: RisOcspStore) -> OcspCertId | OcspError
     fields = OcspAsn1.tape_values(value.tape_sequence)!
     return OcspError.new("a CertID of #{fields.size} values, not 4") unless fields.size == 4
     algorithm = OcspAsn1.tape_values(fields[0].tape_sequence)!
@@ -482,7 +482,7 @@ pub struct OcspResponse
   end
 
   # The responderID, for a sentence.
-  def responder_text : String
+  def responder_text -> String
     if (hash = @responder_key_hash)
       return "the key hashed to #{OcspAsn1.hex(hash)}"
     end
@@ -491,14 +491,14 @@ pub struct OcspResponse
   end
 
   # The SingleResponse for *leaf*, *issuer* its issuer, or nil.
-  def single_for(leaf : Certificate, issuer : Certificate) : OcspSingleResponse?
+  def single_for(leaf: Certificate, issuer: Certificate) -> OcspSingleResponse?
     @responses.find { |single| single.cert_id.matches?(leaf, issuer) }
   end
 
   # The status this response gives *leaf*, *issuer* its issuer's
   # certificate, checked at *now* (see the module's header); or why it
   # gives none that can be taken.
-  def verify(leaf : Certificate, issuer : Certificate, now : Time = Time.utc, skew_seconds : Int32 = Ocsp::SKEW_SECONDS) : OcspVerdict | OcspError
+  def verify(leaf: Certificate, issuer: Certificate, now: Time = Time.utc, skew_seconds: Int32 = Ocsp::SKEW_SECONDS) -> OcspVerdict | OcspError
     unless leaf.issuer == issuer.subject
       return OcspError.new("#{leaf.subject_name} was issued by #{leaf.issuer_name}, not #{issuer.subject_name}")
     end
@@ -522,7 +522,7 @@ pub struct OcspResponse
   # The certificate that signed this response, and whether it is a
   # delegated responder: each candidate the responderID names - the issuer,
   # then the certificates carried - tried in turn; or why none did.
-  private def signer(issuer : Certificate, now : Time) : {Certificate, Bool} | OcspError
+  private def signer(issuer: Certificate, now: Time) -> {Certificate, Bool} | OcspError
     failure = ""
     i = -1
     while i < @certificates.size
@@ -540,7 +540,7 @@ pub struct OcspResponse
   end
 
   # Whether the responderID names *candidate*.
-  private def names?(candidate : Certificate) : Bool
+  private def names?(candidate: Certificate) -> Bool
     if (hash = @responder_key_hash)
       return SHA1.hash_bytes(candidate.public_key_bits) == hash
     end
@@ -549,7 +549,7 @@ pub struct OcspResponse
 
   # Why *responder* may not answer for *issuer*'s certificates at *now*
   # (RFC 6960 section 4.2.2.2), or nil.
-  private def delegate_error(responder : Certificate, issuer : Certificate, now : Time) : String?
+  private def delegate_error(responder: Certificate, issuer: Certificate, now: Time) -> String?
     name = responder.subject_name
     return "the responder #{name} was not issued by #{issuer.subject_name}, the CA it answers for" unless responder.issuer == issuer.subject
     usages = responder.extended_key_usage
@@ -567,40 +567,40 @@ end
 
 # std/asn1's errors as this one's, and the readers this module shares.
 struct OcspAsn1
-  def self.same(value : T) : T forall T
+  def self.same(value: T) -> T forall T
     value
   end
 
-  def self.value(answer : DerValue | Asn1Error) : DerValue | OcspError
+  def self.value(answer: DerValue | Asn1Error) -> DerValue | OcspError
     answer.is_a?(Asn1Error) ? OcspError.new(answer.message) : OcspAsn1.same(answer)
   end
 
-  def self.tape_values(answer : Array(DerValue) | Asn1Error) : Array(DerValue) | OcspError
+  def self.tape_values(answer: Array(DerValue) | Asn1Error) -> Array(DerValue) | OcspError
     answer.is_a?(Asn1Error) ? OcspError.new(answer.message) : OcspAsn1.same(answer)
   end
 
-  def self.values(answer : Array(DerValue) | Asn1Error) : Array(DerValue) | OcspError
+  def self.values(answer: Array(DerValue) | Asn1Error) -> Array(DerValue) | OcspError
     answer.is_a?(Asn1Error) ? OcspError.new(answer.message) : OcspAsn1.same(answer)
   end
 
-  def self.bytes(answer : Array(UInt8) | Asn1Error) : Array(UInt8) | OcspError
+  def self.bytes(answer: Array(UInt8) | Asn1Error) -> Array(UInt8) | OcspError
     answer.is_a?(Asn1Error) ? OcspError.new(answer.message) : OcspAsn1.same(answer)
   end
 
-  def self.text(answer : String | Asn1Error) : String | OcspError
+  def self.text(answer: String | Asn1Error) -> String | OcspError
     answer.is_a?(Asn1Error) ? OcspError.new(answer.message) : OcspAsn1.same(answer)
   end
 
-  def self.int(answer : Int64 | Asn1Error) : Int64 | OcspError
+  def self.int(answer: Int64 | Asn1Error) -> Int64 | OcspError
     answer.is_a?(Asn1Error) ? OcspError.new(answer.message) : OcspAsn1.same(answer)
   end
 
-  def self.bool(answer : Bool | Asn1Error) : Bool | OcspError
+  def self.bool(answer: Bool | Asn1Error) -> Bool | OcspError
     answer.is_a?(Asn1Error) ? OcspError.new(answer.message) : OcspAsn1.same(answer)
   end
 
   # A GeneralizedTime, the one form RFC 6960 writes its times in.
-  def self.generalized(value : DerValue, what : String) : Time | OcspError
+  def self.generalized(value: DerValue, what: String) -> Time | OcspError
     if value.universal?(DerTag::GENERALIZED_TIME)
       OcspAsn1.time(value.time)
     else
@@ -608,13 +608,13 @@ struct OcspAsn1
     end
   end
 
-  def self.time(answer : Time | Asn1Error) : Time | OcspError
+  def self.time(answer: Time | Asn1Error) -> Time | OcspError
     answer.is_a?(Asn1Error) ? OcspError.new(answer.message) : OcspAsn1.same(answer)
   end
 
   # Extensions (RFC 5280 section 4.1): each once, none critical that this
   # does not understand; the nonce's OCTET STRING when there is one.
-  def self.extensions(value : DerValue, where : String, store : RisOcspStore) : Array::View(UInt8)? | OcspError
+  def self.extensions(value: DerValue, where: String, store: RisOcspStore) -> Array::View(UInt8)? | OcspError
     seen = [] of String
     nonce = nil.as(Array::View(UInt8)?)
     extensions = values(value.sequence)!
@@ -640,7 +640,7 @@ struct OcspAsn1
     nonce
   end
 
-  def self.hex(bytes : Array::View(UInt8)) : String
+  def self.hex(bytes: Array::View(UInt8)) -> String
     io = ""
     bytes.each do |b|
       # One byte of text each: `[i]` is a byte, and appended it read as
@@ -652,7 +652,7 @@ struct OcspAsn1
   end
 
   # A Name's DER as a sentence names it, or its bytes when it is not one.
-  def self.describe_name(der : Array::View(UInt8)) : String
+  def self.describe_name(der: Array::View(UInt8)) -> String
     parts = String::Builder.new(256)
     top = Der.parse(der)
     return hex(der) if top.is_a?(Asn1Error)
@@ -676,7 +676,7 @@ end
 # The digest a CertID's hash names: apart from `OcspHash`, whose members
 # would otherwise be read for std/digest's classes of the same names.
 struct OcspDigest
-  def self.of(hash : OcspHash, data : Array::View(UInt8)) : Array(UInt8)
+  def self.of(hash: OcspHash, data: Array::View(UInt8)) -> Array(UInt8)
     return SHA1.hash_bytes(data) if hash == OcspHash::SHA1
     return SHA256.hash_bytes(data) if hash == OcspHash::SHA256
     hash == OcspHash::SHA384 ? SHA384.hash_bytes(data) : SHA512.hash_bytes(data)
@@ -686,7 +686,7 @@ end
 # The DER a request is written in: what `Ocsp.request` needs, and no more.
 struct OcspDer
   # A tag, its length and *content*, appended to *into*.
-  def self.tlv(tag : UInt8, content : Array::View(UInt8), into : Array(UInt8)) : Nil
+  def self.tlv(tag: UInt8, content: Array::View(UInt8), into: Array(UInt8)) -> Nil
     size = content.size
     into << tag
     if size < 128
@@ -708,11 +708,11 @@ struct OcspDer
     nil
   end
 
-  def self.sequence(content : Array(UInt8), into : Array(UInt8)) : Nil
+  def self.sequence(content: Array(UInt8), into: Array(UInt8)) -> Nil
     tlv(0x30_u8, content, into)
   end
 
-  def self.oid(dotted : String, into : Array(UInt8)) : Nil
+  def self.oid(dotted: String, into: Array(UInt8)) -> Nil
     body = [] of UInt8
     first = 0_i64
     i = 0
@@ -731,7 +731,7 @@ struct OcspDer
   end
 
   # One subidentifier, base 128, most significant first.
-  private def self.arc(value : Int64, body : Array(UInt8)) : Nil
+  private def self.arc(value: Int64, body: Array(UInt8)) -> Nil
     chunks = [(value & 0x7F).to_u8]
     rest = value >> 7
     while rest > 0

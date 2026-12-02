@@ -49,7 +49,7 @@ mkdir -p src test
 cat > src/post.ri <<'EOF'
 module src/post
 
-pub def title_ok?(title : String) : Bool
+pub def title_ok?(title: String) -> Bool
   title.size > 0
 end
 
@@ -141,15 +141,15 @@ cd ..
 mkdir g && cd g
 printf '# Demo\n\n## 1. A\n\n* 1.1 One.\n' > SPEC.md
 mkdir web
-printf 'module web/spec\n\npub def get(path : String) : Int32\n  200\nend\n' > web/spec.ri
-printf 'module web/server\n\npub def serve : Int32\n  1\nend\n' > web/server.ri
-printf 'module site\n\nimport web/server::{serve}\n\npub def run : Int32\n  serve\nend\n' > site.ri
+printf 'module web/spec\n\npub def get(path: String) -> Int32\n  200\nend\n' > web/spec.ri
+printf 'module web/server\n\npub def serve -> Int32\n  1\nend\n' > web/server.ri
+printf 'module site\n\nimport web/server::{serve}\n\npub def run -> Int32\n  serve\nend\n' > site.ri
 cat > blog.ri <<'EOF'
 module blog
 
 import site::{run}
 
-pub def home : Int32
+pub def home -> Int32
   run
 end
 
@@ -167,7 +167,7 @@ cd ..
 # spec.lock (now .spec.lock) fails.
 mkdir h && cd h
 printf '# Demo\n\n## 1. A\n\n* 1.1 One.\n' > SPEC.md
-printf 'module h\n\npub def one : Int32\n  1\nend\n\nspec 1.1\n  one() == 1\nend\n' > h.ri
+printf 'module h\n\npub def one -> Int32\n  1\nend\n\nspec 1.1\n  one() == 1\nend\n' > h.ri
 "$RIS" spec ack 1.1 > /dev/null 2>&1
 printf '# Changelog\n\n## 0.2.0 (unreleased)\n\n### 2026-01-01 · %s\n\nWhy.\n' \
   "$(version 1.1)" > CHANGELOG.md

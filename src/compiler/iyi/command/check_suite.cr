@@ -43,6 +43,11 @@ class Iyi::Command
                  "(the types step carries the diagnostics)", :USAGE_ERROR
         end
         fixing = true
+      when "--rewrite-only"
+        # `check types --fix --rewrite-only PATH`: only the SPEC 7.7 and
+        # `using` rewrites, no compile (fix.cr).
+        @fix_rewrite_only = true
+        fixing = true
       when "--format"
         abort! "check: --format is gone; use --json " \
                "(the types step carries the diagnostics)", :USAGE_ERROR
@@ -117,8 +122,6 @@ class Iyi::Command
   private def check_part(part : String, fix : Bool, jobs : String?,
                          affected : Array(String),
                          paths : Array(String)) : NoReturn
-    # ris: the old def signature warns here, not in `run` (SPEC 7.7).
-    RisDefSignatureChecker.warn_old_form = true if part == "types"
     # A named path is fixed as given: fix.cr walks a directory itself.
     fixes_paths = part == "types" && fix && !paths.empty?
     if !fixes_paths && (why = check_skip(part, paths, affected))
@@ -188,7 +191,6 @@ class Iyi::Command
   private def check_types_json(paths : Array(String),
                                affected : Array(String),
                                missing : Array(String)) : NoReturn
-    RisDefSignatureChecker.warn_old_form = true
     started = Time.instant
     status = "ok"
     errors = [] of CodeError

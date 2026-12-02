@@ -45,7 +45,7 @@ import app/greeter::{polite}
 import app/formal
 import std/list
 
-pub def check(source : String) : String
+pub def check(source: String) -> String
   tokens = scan(source)
   return "lex error" if tokens.is_a?(Error)
   "ok"

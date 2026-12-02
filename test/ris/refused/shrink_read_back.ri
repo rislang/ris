@@ -1,6 +1,6 @@
 @[OnTape]
 struct ReadHolder
-  property text : String
+  property text: String
 
   def initialize(@text)
   end

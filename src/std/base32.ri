@@ -46,18 +46,18 @@ module std/base32
 # What `decode` answers for a text that is not base32.
 @[OnTape]
 pub struct Base32Error
-  getter message : String
+  getter message: String
 
-  def initialize(@message : String)
+  def initialize(@message: String)
   end
 
-  def to_s : String
+  def to_s -> String
     @message
   end
 end
 
 impl Error for Base32Error
-  def message : String
+  def message -> String
     @message
   end
 end
@@ -75,23 +75,23 @@ pub struct Base32
   BASE32_VALUES = Base32Codec.values_of(
     BASE32_ALPHABET).copy_to(Program.tape)
 
-  def self.encode(data : String,
-                  padding : Bool = true) : String
+  def self.encode(data: String,
+                  padding: Bool = true) -> String
     Base32Codec.encode(data, BASE32_ALPHABET, padding)
   end
 
-  def self.encode(data : String, writer : String::Builder,
-                  padding : Bool = true) : Nil
+  def self.encode(data: String, writer: String::Builder,
+                  padding: Bool = true) -> Nil
     writer << encode(data, padding)
   end
 
-  def self.decode(text : String) : String | Base32Error
+  def self.decode(text: String) -> String | Base32Error
     Base32Codec.decode(text, BASE32_VALUES, BASE32_ALPHABET,
       "base32")
   end
 
-  def self.decode(text : String,
-                  writer : String::Builder) : Nil | Base32Error
+  def self.decode(text: String,
+                  writer: String::Builder) -> Nil | Base32Error
     Base32Codec.put(decode(text), writer)
   end
 end
@@ -102,30 +102,30 @@ pub struct Base32Hex
   BASE32HEX_VALUES = Base32Codec.values_of(
     BASE32HEX_ALPHABET).copy_to(Program.tape)
 
-  def self.encode(data : String,
-                  padding : Bool = true) : String
+  def self.encode(data: String,
+                  padding: Bool = true) -> String
     Base32Codec.encode(data, BASE32HEX_ALPHABET, padding)
   end
 
-  def self.encode(data : String, writer : String::Builder,
-                  padding : Bool = true) : Nil
+  def self.encode(data: String, writer: String::Builder,
+                  padding: Bool = true) -> Nil
     writer << encode(data, padding)
   end
 
-  def self.decode(text : String) : String | Base32Error
+  def self.decode(text: String) -> String | Base32Error
     Base32Codec.decode(text, BASE32HEX_VALUES, BASE32HEX_ALPHABET,
       "base32hex")
   end
 
-  def self.decode(text : String,
-                  writer : String::Builder) : Nil | Base32Error
+  def self.decode(text: String,
+                  writer: String::Builder) -> Nil | Base32Error
     Base32Codec.put(decode(text), writer)
   end
 end
 
 struct Base32Codec
-  def self.encode(data : String, alphabet : String,
-                  padding : Bool) : String
+  def self.encode(data: String, alphabet: String,
+                  padding: Bool) -> String
     src = data
     n = data.bytesize
     table = alphabet
@@ -163,23 +163,23 @@ struct Base32Codec
     end
   end
 
-  def self.decode(text : String, values : Array(Int32),
-                  alphabet : String,
-                  name : String) : String | Base32Error
+  def self.decode(text: String, values: Array(Int32),
+                  alphabet: String,
+                  name: String) -> String | Base32Error
     answer(tagged(text, values, alphabet, name))
   end
 
   # *decoded* into *writer*, or its error: the decoded value is the
   # caller's (SPEC 1.5).
-  def self.put(decoded : String | Base32Error,
-               writer : String::Builder) : Nil | Base32Error
+  def self.put(decoded: String | Base32Error,
+               writer: String::Builder) -> Nil | Base32Error
     return decoded if decoded.is_a?(Base32Error)
     writer << decoded
     nil
   end
 
   # What `tagged` read, as the answer: a view of it.
-  def self.answer(tagged : String) : String | Base32Error
+  def self.answer(tagged: String) -> String | Base32Error
     text = tagged[1, tagged.bytesize - 1]
     return Base32Error.new(text) if tagged.byte_at(0) == 1_u8
     text
@@ -187,8 +187,8 @@ struct Base32Codec
 
   # The bytes after a 0 byte, or the error's sentence after a 1: one
   # flat String, which moves down to the caller (SPEC 1.5).
-  def self.tagged(text : String, values : Array(Int32),
-                  alphabet : String, name : String) : String
+  def self.tagged(text: String, values: Array(Int32),
+                  alphabet: String, name: String) -> String
     src = text
     n = text.bytesize
     table = values
@@ -250,13 +250,13 @@ struct Base32Codec
     answer.finish
   end
 
-  private def self.count(n : Int32, noun : String) : String
+  private def self.count(n: Int32, noun: String) -> String
     n == 1 ? "1 " + noun : "#{n} #{noun}s"
   end
 
   # A byte as the sentence names it: a printable one quoted, any other in
   # hexadecimal.
-  private def self.show(b : UInt8) : String
+  private def self.show(b: UInt8) -> String
     if b >= 33_u8 && b <= 126_u8
       "'" + b.unsafe_chr.to_s + "'"
     else
@@ -265,7 +265,7 @@ struct Base32Codec
     end
   end
 
-  protected def self.values_of(alphabet : String) : Array(Int32)
+  protected def self.values_of(alphabet: String) -> Array(Int32)
     chars = alphabet
     values = Array(Int32).new(256, -1)
     k = 0

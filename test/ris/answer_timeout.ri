@@ -12,19 +12,19 @@ struct Ready
 end
 
 struct Handler
-  def initialize(config : Int32)
+  def initialize(config: Int32)
   end
 
-  def listening(port : Int32) : Nil
+  def listening(port: Int32) -> Nil
     RisBoard.post(Ready.new)
   end
 
-  def call(req : Incoming, res : Outgoing) : Nil
+  def call(req: Incoming, res: Outgoing) -> Nil
     res.body << "ok"
   end
 end
 
-def free_port : Int32
+def free_port -> Int32
   probe = IyiSocket.listen(0)
   port = probe.local_port
   probe.close
@@ -34,7 +34,7 @@ end
 # Milliseconds until the server closed a connection on which *drip*
 # bytes of a head that never ends are sent, one each 50 ms, after
 # *first*; -1 when it stayed open for 5 s.
-def closed_after(port : Int32, first : String, drip : Bool) : Int64
+def closed_after(port: Int32, first: String, drip: Bool) -> Int64
   client = IyiSocket.connect("127.0.0.1", port).or_panic
   client.read_timeout_ms = 50
   started = Time.monotonic_nanoseconds

@@ -1,4 +1,4 @@
-def temporary(n : Int32) : Int32
+def temporary(n: Int32) -> Int32
   text = "hello"
   items = Array(Int32).new(4)
   items << n

@@ -83,31 +83,31 @@ import std/digest::{MD5}
 # one; `reply` the reply's text, its lines joined with newlines.
 @[OnTape]
 pub struct SmtpError
-  getter reason : String
-  getter code : Int32
-  getter reply : String
-  @timed_out : Bool
-  @cancelled : Bool
+  getter reason: String
+  getter code: Int32
+  getter reply: String
+  @timed_out: Bool
+  @cancelled: Bool
 
-  def initialize(@reason : String, @code : Int32 = 0, @reply : String = "", @timed_out : Bool = false, @cancelled : Bool = false)
+  def initialize(@reason: String, @code: Int32 = 0, @reply: String = "", @timed_out: Bool = false, @cancelled: Bool = false)
   end
 
   # Whether a read or a write waited `timeout_ms` and nothing came.
-  def timed_out? : Bool
+  def timed_out? -> Bool
     @timed_out
   end
 
-  def cancelled? : Bool
+  def cancelled? -> Bool
     @cancelled
   end
 
-  def to_s : String
+  def to_s -> String
     message
   end
 end
 
 impl Error for SmtpError
-  def message : String
+  def message -> String
     return "SMTP: " + @reason if @code == 0
     "SMTP: #{@reason}: #{@code} #{@reply.gsub("\n", " / ")}"
   end
@@ -133,13 +133,13 @@ end
 # off each.
 @[OnTape]
 pub struct SmtpReply
-  getter code : Int32
-  getter lines : Array::View(String)
+  getter code: Int32
+  getter lines: Array::View(String)
 
-  def initialize(@code : Int32, @lines : Array::View(String))
+  def initialize(@code: Int32, @lines: Array::View(String))
   end
 
-  def text : String
+  def text -> String
     @lines.join("\n")
   end
 end
@@ -153,33 +153,33 @@ pub class SmtpClient
   TIMEOUT_MS = 300000
 
   # The server's 220.
-  getter greeting : SmtpReply
+  getter greeting: SmtpReply
   # What EHLO named, by its keyword in upper case: each extension's
   # parameters ("" when none). Empty after HELO.
-  getter extensions : Hash(String, String) = {} of String => String
+  getter extensions: Hash(String, String) = {} of String => String
   # Whether a password may go over a connection without TLS.
-  property cleartext_auth : Bool = false
-  @socket : IyiSocket
-  @tls : TlsClient?
-  @host : String
-  @helo : String
-  @timeout_ms : Int32
-  @input : String::Builder
-  @texts : String::Builder
-  @reply_lines : Array(String)
-  @read_at : Int32 = 0
-  @port : Int32
-  @security : SmtpSecurity
-  @closed : Bool = false
+  property cleartext_auth: Bool = false
+  @socket: IyiSocket
+  @tls: TlsClient?
+  @host: String
+  @helo: String
+  @timeout_ms: Int32
+  @input: String::Builder
+  @texts: String::Builder
+  @reply_lines: Array(String)
+  @read_at: Int32 = 0
+  @port: Int32
+  @security: SmtpSecurity
+  @closed: Bool = false
 
   # The TLS connection this session refills when it goes under TLS.
-  @tls_slot : TlsClient
-  @tls_config : TlsConfig
+  @tls_slot: TlsClient
+  @tls_config: TlsConfig
 
-  def initialize(@host : String, @port : Int32,
-                 @security : SmtpSecurity = SmtpSecurity::StartTls,
-                 config : TlsConfig? = nil, helo : String? = nil,
-                 @timeout_ms : Int32 = TIMEOUT_MS)
+  def initialize(@host: String, @port: Int32,
+                 @security: SmtpSecurity = SmtpSecurity::StartTls,
+                 config: TlsConfig? = nil, helo: String? = nil,
+                 @timeout_ms: Int32 = TIMEOUT_MS)
     raise "SMTP: a timeout must be at least 1 ms" if @timeout_ms < 1
     if name = helo
       raise "SMTP: the EHLO name #{name.inspect} is not a name" if name.empty? || SmtpClient.unsafe?(name) || name.includes?(" ")
@@ -198,7 +198,7 @@ pub class SmtpClient
   end
 
   # Fill this caller-declared session, then greet and negotiate TLS.
-  def connect : SmtpClient | SmtpError
+  def connect -> SmtpClient | SmtpError
     problem = dial
     return problem if problem
     @socket.read_timeout_ms = @timeout_ms
@@ -212,34 +212,34 @@ pub class SmtpClient
     self
   end
 
-  private def dial : SmtpError?
+  private def dial -> SmtpError?
     take_connection(IyiSocket.connect(@host, @port, @timeout_ms))
   end
 
-  private def take_connection(socket : IyiSocket | Cancelled | SocketError) : SmtpError?
+  private def take_connection(socket: IyiSocket | Cancelled | SocketError) -> SmtpError?
     return SmtpError.new("the connection to #{@host}:#{@port} was cancelled", cancelled: true) if socket.is_a?(Cancelled)
     return SmtpError.new("could not connect to #{@host}:#{@port}: #{socket.message}", timed_out: socket.timed_out?) if socket.is_a?(SocketError)
     @socket.take_descriptor(socket)
     nil
   end
 
-  private def keep(text : String) : String
+  private def keep(text: String) -> String
     at = @texts.bytesize
     @texts << text
     @texts.finish[at, text.bytesize]
   end
 
-  private def retain(error : SmtpError) : SmtpError
+  private def retain(error: SmtpError) -> SmtpError
     SmtpError.new(keep(error.reason), error.code, keep(error.reply),
       error.timed_out?, error.cancelled?)
   end
 
   # `[192.0.2.1]`, or `[IPv6:2001:db8::1]` (section 4.1.3).
-  def self.literal(address : String) : String
+  def self.literal(address: String) -> String
     address.includes?(":") ? "[IPv6:#{address}]" : "[#{address}]"
   end
 
-  def self.unsafe?(text : String) : Bool
+  def self.unsafe?(text: String) -> Bool
     p = text
     i = 0
     while i < text.bytesize
@@ -249,7 +249,7 @@ pub class SmtpClient
     false
   end
 
-  protected def open(security : SmtpSecurity, config : TlsConfig) : SmtpError?
+  protected def open(security: SmtpSecurity, config: TlsConfig) -> SmtpError?
     if security == SmtpSecurity::Tls
       problem = secure(config)
       return problem if problem
@@ -265,7 +265,7 @@ pub class SmtpClient
       answer = command("STARTTLS")
       return answer if answer.is_a?(SmtpError)
       return SmtpError.new("STARTTLS was refused", answer.code, answer.text) unless answer.code == 220
-      return fail("the server sent more after its 220 to STARTTLS, which would be read as though it came under TLS") unless @read_at == @input.bytesize
+      return bail("the server sent more after its 220 to STARTTLS, which would be read as though it came under TLS") unless @read_at == @input.bytesize
       problem = secure(config)
       return problem if problem
       problem = hello
@@ -274,18 +274,18 @@ pub class SmtpClient
     nil
   end
 
-  private def secure(config : TlsConfig) : SmtpError?
+  private def secure(config: TlsConfig) -> SmtpError?
     conn = @tls_slot
     conn.configure(@socket, @host, config)
     problem = conn.over(@timeout_ms)
-    return fail("the TLS handshake with #{@host} failed: #{problem.message}", problem.timed_out?) if problem
+    return bail("the TLS handshake with #{@host} failed: #{problem.message}", problem.timed_out?) if problem
     @tls = conn
     nil
   end
 
   # EHLO, and HELO where the server does not know EHLO; the extensions
   # read afresh either way.
-  private def hello : SmtpError?
+  private def hello -> SmtpError?
     @extensions.clear
     answer = command("EHLO " + @helo)
     return answer if answer.is_a?(SmtpError)
@@ -307,17 +307,17 @@ pub class SmtpClient
   end
 
   # Whether the session is under TLS.
-  def tls? : Bool
+  def tls? -> Bool
     !@tls.nil?
   end
 
-  def closed? : Bool
+  def closed? -> Bool
     @closed
   end
 
   # AUTH as *user* with *password*, by *mechanism*, or by the first the
   # server offers of PLAIN, LOGIN and CRAM-MD5.
-  def auth(user : String, password : String, mechanism : SmtpAuth? = nil) : SmtpError?
+  def auth(user: String, password: String, mechanism: SmtpAuth? = nil) -> SmtpError?
     raise "SMTP: a user name or password holds a line break" if SmtpClient.unsafe?(user) || SmtpClient.unsafe?(password)
     return SmtpError.new("the connection is closed") if @closed
     unless tls? || @cleartext_auth
@@ -354,7 +354,7 @@ pub class SmtpClient
     nil
   end
 
-  def self.mechanism_name(mechanism : SmtpAuth) : String
+  def self.mechanism_name(mechanism: SmtpAuth) -> String
     case mechanism
     when SmtpAuth::Plain then "PLAIN"
     when SmtpAuth::Login then "LOGIN"
@@ -363,7 +363,7 @@ pub class SmtpClient
   end
 
   # *line*, whose reply must be *code*.
-  private def step(line : String, code : Int32) : SmtpReply | SmtpError
+  private def step(line: String, code: Int32) -> SmtpReply | SmtpError
     answer = command(line)
     return answer if answer.is_a?(SmtpError)
     return SmtpError.new("the server answered #{line.split(' ')[0]} with #{answer.code}, not #{code}", answer.code, answer.text) unless answer.code == code
@@ -378,7 +378,7 @@ pub class SmtpClient
   # message with no recipients`. Every other failure - the connection, the
   # server's replies, a size or extension the server refuses - is the
   # `SmtpError` returned.
-  def send(message : Mail::Message) : SmtpError?
+  def send(message: Mail::Message) -> SmtpError?
     sender = message.from
     raise "SMTP: a message has no From" unless sender
     recipients = Array(String).new
@@ -394,7 +394,7 @@ pub class SmtpClient
   # or an angle bracket, panics (`SMTP: a message with no recipients`,
   # `SMTP: ... is not an address to put in angle brackets`); every other
   # failure is the `SmtpError` returned.
-  def send(sender : String, recipients : Array(String), data : String, utf8 : Bool = false) : SmtpError?
+  def send(sender: String, recipients: Array(String), data: String, utf8: Bool = false) -> SmtpError?
     raise "SMTP: a message with no recipients" if recipients.empty?
     ([sender] + recipients).each do |a|
       raise "SMTP: #{a.inspect} is not an address to put in angle brackets" if SmtpClient.unsafe?(a) || a.includes?("<") || a.includes?(">")
@@ -449,7 +449,7 @@ pub class SmtpClient
     nil
   end
 
-  def self.ascii?(text : String) : Bool
+  def self.ascii?(text: String) -> Bool
     p = text
     i = 0
     while i < text.bytesize
@@ -462,12 +462,12 @@ pub class SmtpClient
   # *data* as DATA sends it (section 4.5.2): line breaks CRLF, a dot
   # doubled at a line's start, a CRLF at the end if it had none, and the
   # lone dot after.
-  def self.stuffed(data : String) : String
+  def self.stuffed(data: String) -> String
     String.build { |w| stuffed(data, w) }
   end
 
-  def self.stuffed(data : String,
-                   io : String::Builder) : Nil
+  def self.stuffed(data: String,
+                   io: String::Builder) -> Nil
     p = data
     n = data.bytesize
     start = true
@@ -491,7 +491,7 @@ pub class SmtpClient
   end
 
   # QUIT, its 221 read, and the connection closed.
-  def quit : SmtpError?
+  def quit -> SmtpError?
     return nil if @closed
     answer = command("QUIT")
     close
@@ -501,7 +501,7 @@ pub class SmtpClient
   end
 
   # The connection closed, without QUIT.
-  def close : Nil
+  def close -> Nil
     return if @closed
     @closed = true
     if conn = @tls
@@ -512,7 +512,7 @@ pub class SmtpClient
   end
 
   # *line* sent, and its reply.
-  def command(line : String) : SmtpReply | SmtpError
+  def command(line: String) -> SmtpReply | SmtpError
     raise "SMTP: a command holds a line break" if SmtpClient.unsafe?(line)
     return SmtpError.new("the connection is closed") if @closed
     problem = write(line + "\r\n")
@@ -520,26 +520,26 @@ pub class SmtpClient
     reply
   end
 
-  private def write(data : String) : SmtpError?
+  private def write(data: String) -> SmtpError?
     if conn = @tls
       sent = conn.write(data)
-      return fail("writing to #{@host} failed: #{sent.message}", sent.timed_out?) if sent.is_a?(TlsError)
+      return bail("writing to #{@host} failed: #{sent.message}", sent.timed_out?) if sent.is_a?(TlsError)
     else
       sent = @socket.write(data)
-      return fail("writing to #{@host} was cancelled", false, true) if sent.is_a?(Cancelled)
-      return fail("writing to #{@host} failed: #{sent.message}", sent.timed_out?) if sent.is_a?(SocketError)
+      return bail("writing to #{@host} was cancelled", false, true) if sent.is_a?(Cancelled)
+      return bail("writing to #{@host} failed: #{sent.message}", sent.timed_out?) if sent.is_a?(SocketError)
     end
     nil
   end
 
   # The closed connection and the error that closed it.
-  private def fail(reason : String, timed_out : Bool = false, cancelled : Bool = false) : SmtpError
+  private def bail(reason: String, timed_out: Bool = false, cancelled: Bool = false) -> SmtpError
     close
     SmtpError.new(reason, timed_out: timed_out, cancelled: cancelled)
   end
 
   # The next reply, every line of it.
-  def reply : SmtpReply | SmtpError
+  def reply -> SmtpReply | SmtpError
     start = @reply_lines.size
     lines = @reply_lines
     code = 0
@@ -549,27 +549,27 @@ pub class SmtpClient
       p = line
       ok = line.bytesize >= 3 && p[0] >= 50_u8 && p[0] <= 53_u8 && SmtpClient.digit?(p[1]) && SmtpClient.digit?(p[2])
       ok = false if ok && line.bytesize > 3 && p[3] != 32_u8 && p[3] != 45_u8
-      return fail("the server's reply line #{line[0, line.bytesize > 40 ? 40 : line.bytesize].inspect} is not a reply") unless ok
+      return bail("the server's reply line #{line[0, line.bytesize > 40 ? 40 : line.bytesize].inspect} is not a reply") unless ok
       this = line[0, 3].to_i
-      return fail("a reply's lines have the codes #{code} and #{this}") if code != 0 && this != code
+      return bail("a reply's lines have the codes #{code} and #{this}") if code != 0 && this != code
       code = this
       lines << (line.bytesize > 4 ? line[4, line.bytesize - 4] : "")
       return SmtpReply.new(code, lines[start, lines.size - start]) unless line.bytesize > 3 && p[3] == 45_u8
-      return fail("a reply of more than #{MAX_LINES} lines") if lines.size - start >= MAX_LINES
+      return bail("a reply of more than #{MAX_LINES} lines") if lines.size - start >= MAX_LINES
     end
     SmtpReply.new(code, lines[start, lines.size - start])
   end
 
-  def self.digit?(b : UInt8) : Bool
+  def self.digit?(b: UInt8) -> Bool
     b >= 48_u8 && b <= 57_u8
   end
 
   # One line without its CRLF (a bare LF ends one too).
-  private def read_line : String | SmtpError
+  private def read_line -> String | SmtpError
     while true
       held = @input.finish[@read_at, @input.bytesize - @read_at]
       nl = held.index('\n')
-      return fail("a reply line longer than #{MAX_LINE} bytes") if (nl || held.bytesize) > MAX_LINE + 1
+      return bail("a reply line longer than #{MAX_LINE} bytes") if (nl || held.bytesize) > MAX_LINE + 1
       if nl
         line = held[0, nl]
         @read_at = @read_at + nl + 1
@@ -577,21 +577,21 @@ pub class SmtpClient
       end
       more = pull
       return more if more.is_a?(SmtpError)
-      return fail("the server closed the connection") if more.empty?
+      return bail("the server closed the connection") if more.empty?
       @input << more
     end
     ""
   end
 
-  private def pull : String | SmtpError
+  private def pull -> String | SmtpError
     if conn = @tls
       got = conn.read(4096)
-      return fail("reading from #{@host} failed: #{got.message}", got.timed_out?) if got.is_a?(TlsError)
+      return bail("reading from #{@host} failed: #{got.message}", got.timed_out?) if got.is_a?(TlsError)
       got
     else
       got = @socket.read(4096)
-      return fail("reading from #{@host} was cancelled", false, true) if got.is_a?(Cancelled)
-      return fail("reading from #{@host} failed: #{got.message}", got.timed_out?) if got.is_a?(SocketError)
+      return bail("reading from #{@host} was cancelled", false, true) if got.is_a?(Cancelled)
+      return bail("reading from #{@host} failed: #{got.message}", got.timed_out?) if got.is_a?(SocketError)
       got
     end
   end

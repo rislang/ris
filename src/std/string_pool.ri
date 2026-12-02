@@ -8,15 +8,15 @@ module std/string_pool
 # Array of entry numbers; the entries and their hashes are append-only
 # Arrays, so a rehash refills only the slot Array, in place.
 pub class StringPool
-  getter capacity : Int32
-  @slots : Array(Int32)
-  @hashes : Array(UInt64)
-  @values : Array(String)
+  getter capacity: Int32
+  @slots: Array(Int32)
+  @hashes: Array(UInt64)
+  @values: Array(String)
   # The interned bytes, one after another: each value is a view of it,
   # made with the pool, so it outlives the `get` that adds it (SPEC 1.1).
-  @text : String::Builder
+  @text: String::Builder
 
-  def initialize(initial_capacity : Int32 = 8)
+  def initialize(initial_capacity: Int32 = 8)
     cap = 8
     while cap < initial_capacity
       cap *= 2
@@ -28,15 +28,15 @@ pub class StringPool
     @text = String::Builder.new(cap * 16)
   end
 
-  def size : Int32
+  def size -> Int32
     @values.size
   end
 
-  def empty? : Bool
+  def empty? -> Bool
     @values.empty?
   end
 
-  def get(str : String) : String
+  def get(str: String) -> String
     h = compute_hash(str)
     if existing = find_entry(h, str)
       return existing
@@ -51,12 +51,12 @@ pub class StringPool
     entry
   end
 
-  def get?(str : String) : String?
+  def get?(str: String) -> String?
     find_entry(compute_hash(str), str)
   end
 
   # Twice the slots, every entry placed again.
-  def rehash : Nil
+  def rehash -> Nil
     @capacity = @capacity * 2
     @slots.clear
     @capacity.times { @slots << -1 }
@@ -67,7 +67,7 @@ pub class StringPool
     end
   end
 
-  private def find_entry(h : UInt64, str : String) : String?
+  private def find_entry(h: UInt64, str: String) -> String?
     mask = (@capacity - 1).to_u64
     index = (h & mask).to_i32
     next_probe = 1_u64
@@ -79,7 +79,7 @@ pub class StringPool
     nil
   end
 
-  private def insert(h : UInt64, entry : Int32) : Nil
+  private def insert(h: UInt64, entry: Int32) -> Nil
     mask = (@capacity - 1).to_u64
     index = (h & mask).to_i32
     next_probe = 1_u64
@@ -90,7 +90,7 @@ pub class StringPool
     @slots[index] = entry
   end
 
-  private def compute_hash(str : String) : UInt64
+  private def compute_hash(str: String) -> UInt64
     h = 14695981039346656037_u64
     str.each_byte { |byte| h = (h ^ byte.to_u64) &* 1099511628211_u64 }
     h | 0x8000000000000000_u64

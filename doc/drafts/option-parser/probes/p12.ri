@@ -1,10 +1,10 @@
 module p12
 class Reg
-  def parse(args : Array(String)) : Nil
+  def parse(args: Array(String)) -> Nil
     {% raise "parse(args): use parse(args, found)" %}
   end
 
-  def parse(args : Array(String), found : Array(String)) : Nil
+  def parse(args: Array(String), found: Array(String)) -> Nil
     found << args[0] if args.size > 0
   end
 end

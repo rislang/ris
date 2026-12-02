@@ -3,7 +3,7 @@
 # 3.6): an Array made in it and kept past it is refused.
 module test/ris/refused/until_round_kept
 
-def keep_rows(n : Int32) : Int32
+def keep_rows(n: Int32) -> Int32
   kept = [] of Array(Int32)
   i = 0
   until i == n

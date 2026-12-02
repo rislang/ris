@@ -33,61 +33,61 @@ class RisRegion
   # took a fresh mapping and faulted in each page it wrote (a 364 KB
   # page: 85 faults a request, 2,500 requests/s where 4,400 were warm).
   @[ThreadLocal]
-  @@spare : UInt64 = 0_u64
+  @@spare: UInt64 = 0_u64
   @[ThreadLocal]
-  @@spares : UInt64 = 0_u64
+  @@spares: UInt64 = 0_u64
   @[ThreadLocal]
-  @@side_spare : UInt64 = 0_u64
+  @@side_spare: UInt64 = 0_u64
   @[ThreadLocal]
-  @@side_spares : UInt64 = 0_u64
+  @@side_spares: UInt64 = 0_u64
   SPARES = 64_u64
   # A spare keeps this much of what it was written warm; the pages past
   # it go back to the kernel, so one large scope does not stay resident.
   KEEP_WARM = 1048576_u64
-  @@first_region : UInt64 = 0_u64
-  @@registered : UInt64 = 0_u64
+  @@first_region: UInt64 = 0_u64
+  @@registered: UInt64 = 0_u64
 
   # What the tapes did, for `RIS_TAPE_STATS` (`report_stats`): counted
   # on the slow paths only, per thread, and added to the totals under
   # the runtime lock when a thread ends.
   @[ThreadLocal]
-  @@scopes : UInt64 = 0_u64
+  @@scopes: UInt64 = 0_u64
   @[ThreadLocal]
-  @@mapped : UInt64 = 0_u64
+  @@mapped: UInt64 = 0_u64
   @[ThreadLocal]
-  @@unmapped : UInt64 = 0_u64
+  @@unmapped: UInt64 = 0_u64
   @[ThreadLocal]
-  @@moved : UInt64 = 0_u64
+  @@moved: UInt64 = 0_u64
   @[ThreadLocal]
-  @@moved_bytes : UInt64 = 0_u64
+  @@moved_bytes: UInt64 = 0_u64
   @[ThreadLocal]
-  @@sides : UInt64 = 0_u64
+  @@sides: UInt64 = 0_u64
   @[ThreadLocal]
-  @@side_bytes : UInt64 = 0_u64
+  @@side_bytes: UInt64 = 0_u64
   @[ThreadLocal]
-  @@grown : UInt64 = 0_u64
+  @@grown: UInt64 = 0_u64
   @[ThreadLocal]
-  @@pool_waste : UInt64 = 0_u64
+  @@pool_waste: UInt64 = 0_u64
   @[ThreadLocal]
-  @@results : UInt64 = 0_u64
+  @@results: UInt64 = 0_u64
   @[ThreadLocal]
-  @@result_bytes : UInt64 = 0_u64
-  @@total_scopes : UInt64 = 0_u64
-  @@total_mapped : UInt64 = 0_u64
-  @@total_unmapped : UInt64 = 0_u64
-  @@total_moved : UInt64 = 0_u64
-  @@total_moved_bytes : UInt64 = 0_u64
-  @@total_sides : UInt64 = 0_u64
-  @@total_side_bytes : UInt64 = 0_u64
-  @@total_grown : UInt64 = 0_u64
-  @@total_results : UInt64 = 0_u64
-  @@total_pool_waste : UInt64 = 0_u64
-  @@reported : Bool = false
-  @@total_result_bytes : UInt64 = 0_u64
+  @@result_bytes: UInt64 = 0_u64
+  @@total_scopes: UInt64 = 0_u64
+  @@total_mapped: UInt64 = 0_u64
+  @@total_unmapped: UInt64 = 0_u64
+  @@total_moved: UInt64 = 0_u64
+  @@total_moved_bytes: UInt64 = 0_u64
+  @@total_sides: UInt64 = 0_u64
+  @@total_side_bytes: UInt64 = 0_u64
+  @@total_grown: UInt64 = 0_u64
+  @@total_results: UInt64 = 0_u64
+  @@total_pool_waste: UInt64 = 0_u64
+  @@reported: Bool = false
+  @@total_result_bytes: UInt64 = 0_u64
 
   # A def's fresh result moved down to its caller's boundary (SPEC 1.5,
   # 6.6): counted for RIS_TAPE_STATS.
-  def self.result_moved(bytes : UInt64) : Nil
+  def self.result_moved(bytes: UInt64) -> Nil
     @@results = @@results &+ 1_u64
     @@result_bytes = @@result_bytes &+ bytes
   end
@@ -96,26 +96,26 @@ class RisRegion
   # A pool that ends with its tape keeps its freed slots counted: they
   # were never reused. Counts wrap per thread; the total is exact.
   @[NoSpec("runtime hook; test/ris/tape_stats.ri proves it (SPEC 6.6)")]
-  def self.pool_freed(bytes : UInt64) : Nil
+  def self.pool_freed(bytes: UInt64) -> Nil
     @@pool_waste = @@pool_waste &+ bytes
   end
 
   @[NoSpec("runtime hook; test/ris/tape_stats.ri proves it (SPEC 6.6)")]
 
-  def self.pool_reused(bytes : UInt64) : Nil
+  def self.pool_reused(bytes: UInt64) -> Nil
     @@pool_waste = @@pool_waste &- bytes
   end
 
   @[ThreadLocal]
-  @@pool_unused : UInt64 = 0_u64
-  @@total_pool_unused : UInt64 = 0_u64
-  @@program_moves : UInt64 = 0_u64
-  @@request_moves : UInt64 = 0_u64
+  @@pool_unused: UInt64 = 0_u64
+  @@total_pool_unused: UInt64 = 0_u64
+  @@program_moves: UInt64 = 0_u64
+  @@request_moves: UInt64 = 0_u64
 
   # Capacity not occupied by initialized slots; freed slots are counted
   # separately above. Deltas avoid retaining pointers into dead tapes.
   @[NoSpec("runtime hook; test/ris/tape_stats_paths.ri proves SPEC 6.6")]
-  def self.pool_unused(before : UInt64, after : UInt64) : Nil
+  def self.pool_unused(before: UInt64, after: UInt64) -> Nil
     return unless stats_asked?
     @@pool_unused = @@pool_unused &+ after &- before
   end
@@ -123,7 +123,7 @@ class RisRegion
   # Moving targets call this only on the copying slow path. The side
   # word belongs to the growing value, even when another tape is active.
   @[NoSpec("runtime hook; test/ris/tape_stats_paths.ri proves SPEC 6.6")]
-  def self.owner_move(side : Pointer(UInt64), region : UInt64) : Nil
+  def self.owner_move(side: Pointer(UInt64), region: UInt64) -> Nil
     return unless stats_asked?
     IyiRuntimeLock.lock
     found = false
@@ -150,7 +150,7 @@ class RisRegion
   end
 
   @[NoSpec("runtime hook; test/ris/tape_stats_paths.ri proves SPEC 6.6")]
-  def self.report_copies(name : String, moves : UInt64) : Nil
+  def self.report_copies(name: String, moves: UInt64) -> Nil
     RisHeap.text("ris tape copies ")
     RisHeap.text(name)
     RisHeap.text(": ")
@@ -164,13 +164,13 @@ class RisRegion
   # field of a program-owned object, by the name the compiler gave it
   # (`Log.items`): address, name, element width and copy count.
   OWNER_SLOTS = 1024_u64
-  @@owner_table : UInt64 = 0_u64
-  @@owner_count : UInt64 = 0_u64
-  @@owner_dropped : UInt64 = 0_u64
+  @@owner_table: UInt64 = 0_u64
+  @@owner_count: UInt64 = 0_u64
+  @@owner_dropped: UInt64 = 0_u64
 
   @[NoSpec("runtime hook; test/ris/tape_stats.ri proves it (SPEC 6.6)")]
 
-  def self.owner_field(field : UInt64, name : String, width : UInt64) : Nil
+  def self.owner_field(field: UInt64, name: String, width: UInt64) -> Nil
     return unless stats_asked?
     IyiRuntimeLock.lock
     if @@owner_count >= OWNER_SLOTS
@@ -195,7 +195,7 @@ class RisRegion
 
   # One line per owner field name: objects, reserved and used bytes.
   @[NoSpec("runtime hook; test/ris/tape_stats.ri proves it (SPEC 6.6)")]
-  def self.report_owners : Nil
+  def self.report_owners -> Nil
     index = 0_u64
     while index < @@owner_count
       entry = @@owner_table &+ index &* 40_u64
@@ -252,20 +252,20 @@ class RisRegion
   # The running fiber's tape, or 0: `IyiScheduler.switch_to` swaps it
   # with the fiber's own slot.
   @[ThreadLocal]
-  @@tape : UInt64 = 0_u64
+  @@tape: UInt64 = 0_u64
 
   @[AlwaysInline]
-  def self.tape : UInt64
+  def self.tape -> UInt64
     @@tape
   end
 
-  def self.tape=(region : UInt64) : UInt64
+  def self.tape=(region: UInt64) -> UInt64
     @@tape = region
   end
 
   # The program owns one chain, independently of every fiber's chain.
-  @@program_tape : UInt64 = 0_u64
-  @@program_depth : Int32 = 0
+  @@program_tape: UInt64 = 0_u64
+  @@program_depth: Int32 = 0
 
   def self.program_scope(&)
     return yield if @@program_depth > 0
@@ -294,14 +294,14 @@ class RisRegion
     yield
   end
 
-  def self.once_restore(saved_tape : UInt64, saved_program : UInt64) : Nil
+  def self.once_restore(saved_tape: UInt64, saved_program: UInt64) -> Nil
     @@program_storage = @@program_tape
     @@program_tape = saved_program
     @@program_depth = 1
     @@tape = saved_tape
   end
 
-  def self.program_restore(saved : UInt64) : Nil
+  def self.program_restore(saved: UInt64) -> Nil
     @@program_tape = @@tape
     @@program_depth = 0
     @@tape = saved
@@ -311,10 +311,10 @@ class RisRegion
   # chains stay registered as roots until exit, including after a worker
   # ends. Allocation cannot park a fiber, so restoring its tape is direct.
   @[ThreadLocal]
-  @@program_storage : UInt64 = 0_u64
+  @@program_storage: UInt64 = 0_u64
 
-  def self.program_bytes(size : UInt64, clear : Bool = false,
-                         type_id : UInt64 = 0_u64) : UInt64
+  def self.program_bytes(size: UInt64, clear: Bool = false,
+                         type_id: UInt64 = 0_u64) -> UInt64
     saved = @@tape
     @@program_storage = acquire(CAPACITY) if @@program_storage == 0
     old = @@program_storage
@@ -338,28 +338,28 @@ class RisRegion
     yield
   end
 
-  def self.storage_restore(saved : UInt64) : Nil
+  def self.storage_restore(saved: UInt64) -> Nil
     @@program_storage = @@tape
     @@tape = saved
   end
 
   # Bytes taken from program storage, which never frees: RIS_TAPE_STATS
   # reports it, and a server's count must stop growing once warm.
-  @@program_taken : UInt64 = 0_u64
+  @@program_taken: UInt64 = 0_u64
 
-  def self.note_program(size : UInt64) : Nil
+  def self.note_program(size: UInt64) -> Nil
     IyiRuntimeLock.lock
     @@program_taken = @@program_taken &+ size
     IyiRuntimeLock.unlock
   end
 
-  def self.storage_taken : UInt64
+  def self.storage_taken -> UInt64
     @@program_taken
   end
 
   # Codegen initializes ordinary defaults and records this concrete type,
   # so virtual calls see program-owned instances as well as heap ones.
-  def self.program_object(type : T.class) : T forall T
+  def self.program_object(type: T.class) -> T forall T
     {% if ([T] + T.ancestors).any? { |t| t.methods.any? { |m| m.name == "finalize" } } %}
       {% raise "Program-owned objects cannot finalize; close their resources explicitly." %}
     {% end %}
@@ -368,7 +368,7 @@ class RisRegion
     object
   end
 
-  def self.release_program : Nil
+  def self.release_program -> Nil
     # Readers may still be running when main returns. The OS releases
     # this chain at process exit once kernel threads have been started.
     {% if (flag?(:linux) && (flag?(:x86_64) || flag?(:aarch64))) ||
@@ -386,14 +386,14 @@ class RisRegion
     @@tape = saved
   end
 
-  def self.program_active? : Bool
+  def self.program_active? -> Bool
     @@program_depth > 0
   end
 
   # A growing value remembers its owner, even when another tape is active.
-  def self.owned_resize(start : UInt64, stop : UInt64, used : UInt64,
-                        bytes : UInt64, side : Pointer(UInt64),
-                        program : UInt64, width : UInt64 = 1_u64) : UInt64
+  def self.owned_resize(start: UInt64, stop: UInt64, used: UInt64,
+                        bytes: UInt64, side: Pointer(UInt64),
+                        program: UInt64, width: UInt64 = 1_u64) -> UInt64
     if program != 0
       program_scope { tape_resize(start, stop, used, bytes, side, width) }
     else
@@ -405,19 +405,19 @@ class RisRegion
   # calling a helper that opens its own) runs on the same tape and
   # frees nothing, because what it made may already be held by values
   # of the outer one.
-  def self.tape_scope(capacity : UInt64, &)
+  def self.tape_scope(capacity: UInt64, &)
     return yield if @@tape != 0
     @@tape = acquire(capacity)
     defer ::__iyi_tape_release
     yield
   end
 
-  def self.restore_tape(saved : UInt64) : Nil
+  def self.restore_tape(saved: UInt64) -> Nil
     release_tape
     @@tape = saved
   end
 
-  def self.release_tape : Nil
+  def self.release_tape -> Nil
     @@scopes = @@scopes &+ 1_u64
     # The tape may have grown past its first mapping (`grow_onto`): the
     # running one is the newest, and each names the one before it.
@@ -433,7 +433,7 @@ class RisRegion
 
   # These helpers never format a String or allocate on an error path.
   @[NoInline]
-  def self.size_error(message : String, value : UInt64) : NoReturn
+  def self.size_error(message: String, value: UInt64) -> NoReturn
     RisHeap.text(message)
     RisHeap.number(value)
     RisHeap.text("\n")
@@ -442,7 +442,7 @@ class RisRegion
   end
 
   @[NoInline]
-  def self.overflow(a : UInt64, op : String, b : UInt64) : NoReturn
+  def self.overflow(a: UInt64, op: String, b: UInt64) -> NoReturn
     RisHeap.text("ris: tape size overflow: ")
     RisHeap.number(a)
     RisHeap.text(op)
@@ -453,20 +453,20 @@ class RisRegion
   end
 
   @[AlwaysInline]
-  def self.size_add(a : UInt64, b : UInt64) : UInt64
+  def self.size_add(a: UInt64, b: UInt64) -> UInt64
     overflow(a, " + ", b) if a > 18446744073709551615_u64 - b
     a &+ b
   end
 
   @[AlwaysInline]
-  def self.size_mul(a : UInt64, b : UInt64) : UInt64
+  def self.size_mul(a: UInt64, b: UInt64) -> UInt64
     if b != 0 && a > 18446744073709551615_u64 // b
       overflow(a, " * ", b)
     end
     a &* b
   end
 
-  def self.nonnegative(value : Int64) : UInt64
+  def self.nonnegative(value: Int64) -> UInt64
     if value < 0
       RisHeap.text("ris: tape bad size: -")
       RisHeap.number(0_u64 &- value.unsafe_to_u64)
@@ -478,7 +478,7 @@ class RisRegion
 
   # Scanner offsets may move backwards, but must remain representable.
   @[AlwaysInline]
-  def self.offset_add(offset : Int32, count : Int32) : Int32
+  def self.offset_add(offset: Int32, count: Int32) -> Int32
     sum = offset.to_i64 + count.to_i64
     if sum < -2147483648_i64 || sum > 2147483647_i64
       offset_overflow(sum)
@@ -487,7 +487,7 @@ class RisRegion
   end
 
   @[NoInline]
-  def self.offset_overflow(value : Int64) : NoReturn
+  def self.offset_overflow(value: Int64) -> NoReturn
     RisHeap.text("ris: tape offset overflow: ")
     RisHeap.text("-") if value < 0
     magnitude = value < 0 ? (0_u64 &- value.unsafe_to_u64) : value.to_u64
@@ -497,14 +497,14 @@ class RisRegion
   end
 
   # String lengths and Array/RisTree element counts are signed 32-bit values.
-  def self.count(value : UInt64) : UInt64
+  def self.count(value: UInt64) -> UInt64
     size_error("ris: tape size exceeds 2147483647: ", value) \
       if value > MAX_COUNT
     value
   end
 
   @[NoInline]
-  def self.no_tape : NoReturn
+  def self.no_tape -> NoReturn
     __iyi_write(2, "ris: a tape value made outside a tape block\n" \
                    .to_unsafe.as(Void*), 44_u64)
     __iyi_exit(1)
@@ -513,7 +513,7 @@ class RisRegion
   # Bytes on the tape, uncleared, with no header: a tape value's storage
   # is never an object the collector or dispatch reads.
   @[AlwaysInline]
-  def self.tape_bytes(size : UInt64) : UInt64
+  def self.tape_bytes(size: UInt64) -> UInt64
     region = @@tape
     no_tape if region == 0
     take(region, size, false, 0_u64)
@@ -521,7 +521,7 @@ class RisRegion
 
   # Fixed instances keep dispatch headers and never move. Check before
   # codegen runs field defaults or initialize, using the fatal tape path.
-  def self.tape_object(size : UInt64, type_id : UInt64) : UInt64
+  def self.tape_object(size: UInt64, type_id: UInt64) -> UInt64
     region = @@tape
     no_tape if region == 0
     take(region, size, true, type_id)
@@ -530,8 +530,8 @@ class RisRegion
   # Construct growing storage before any element can be published. State
   # stays on the ordinary tape; Linux payloads each own a guarded virtual
   # reservation, returned to the side spares at the owning scope's end.
-  def self.growing_state(bytes : UInt64, width : UInt64,
-                         words : UInt64 = 5_u64) : Pointer(UInt64)
+  def self.growing_state(bytes: UInt64, width: UInt64,
+                         words: UInt64 = 5_u64) -> Pointer(UInt64)
     {% if flag?(:linux) || flag?(:darwin) %}
       capacity = side_capacity(width)
       payload = bytes &- 40_u64
@@ -557,24 +557,24 @@ class RisRegion
   end
 
   @[ThreadLocal]
-  @@text_reservations : UInt64 = 0_u64
+  @@text_reservations: UInt64 = 0_u64
   @[ThreadLocal]
-  @@text_copied_bytes : UInt64 = 0_u64
+  @@text_copied_bytes: UInt64 = 0_u64
 
-  def self.text_reservations : UInt64
+  def self.text_reservations -> UInt64
     @@text_reservations
   end
 
-  def self.text_copied_bytes : UInt64
+  def self.text_copied_bytes -> UInt64
     @@text_copied_bytes
   end
 
-  def self.text_initial_copy(bytes : UInt64) : Nil
+  def self.text_initial_copy(bytes: UInt64) -> Nil
     @@text_reservations &+= 1_u64
     @@text_copied_bytes &+= bytes
   end
 
-  def self.text_reset_copy(bytes : UInt64) : Nil
+  def self.text_reset_copy(bytes: UInt64) -> Nil
     @@text_copied_bytes &+= bytes
   end
 
@@ -582,7 +582,7 @@ class RisRegion
   # at its declaration, even before this tape has made its first side.
   # So a tape's first text slot takes one empty side region; it returns to
   # the spares with the tape and is reused, and counts as no transfer.
-  def self.text_anchor(home : UInt64) : UInt64
+  def self.text_anchor(home: UInt64) -> UInt64
     return 0_u64 if home == 0
     side = IyiHeap.read64(home &+ OFF_SIDE)
     return side unless side == 0
@@ -598,8 +598,8 @@ class RisRegion
   # *after* is the home's newest side region when the text's slot was
   # made (0: none): the reservation is linked just behind it, as if taken
   # then, so a scope begun since then does not release it at its end.
-  def self.text_state(home : UInt64, capacity : UInt64,
-                      after : UInt64 = 0_u64) : Pointer(UInt64)
+  def self.text_state(home: UInt64, capacity: UInt64,
+                      after: UInt64 = 0_u64) -> Pointer(UInt64)
     no_tape if home == 0
     reservation = side_capacity(1_u64)
     reservation = capacity if capacity > reservation
@@ -637,9 +637,9 @@ class RisRegion
   # A raw, unpublished extent may acquire a reservation on first growth;
   # a displaced published extent is refused rather than copied.
   # Other targets retain the legacy moving side-region implementation.
-  def self.tape_resize(start : UInt64, stop : UInt64, used : UInt64,
-                       bytes : UInt64, side : Pointer(UInt64),
-                       width : UInt64 = 1_u64) : UInt64
+  def self.tape_resize(start: UInt64, stop: UInt64, used: UInt64,
+                       bytes: UInt64, side: Pointer(UInt64),
+                       width: UInt64 = 1_u64) -> UInt64
     region = @@tape
     no_tape if region == 0
     own = side.value
@@ -702,7 +702,7 @@ class RisRegion
   SIDE_RESERVE = 134217728_u64
   SIDE_FIRST   = CAPACITY
 
-  def self.side_capacity(width : UInt64) : UInt64
+  def self.side_capacity(width: UInt64) -> UInt64
     maximum = size_mul(MAX_COUNT, width)
     maximum < SIDE_RESERVE ? maximum : SIDE_RESERVE
   end
@@ -710,12 +710,12 @@ class RisRegion
   {% if flag?(:darwin) %}
     # libSystem, as the prelude's darwin arm: raw syscalls are no stable ABI.
     # MAP_NORESERVE has no effect there; pages still commit on touch.
-    def self.sys_mmap(length : UInt64, flags : Int64,
+    def self.sys_mmap(length: UInt64, flags: Int64,
                       prot : Int64 = 3_i64) : UInt64
       LibC.mmap(Pointer(Void).new(0_u64), length, 3, 0x1002, -1, 0_i64).address
     end
 
-    def self.sys_mprotect(address : UInt64, length : UInt64, prot : Int64) : Int32
+    def self.sys_mprotect(address: UInt64, length: UInt64, prot: Int64) -> Int32
       LibC.mprotect(Pointer(Void).new(address), length, prot.to_i32)
     end
   {% end %}
@@ -724,7 +724,7 @@ class RisRegion
     # Raw syscalls, as the prelude's `__iyi_mmap`: a Linux program names
     # no libc symbol for its tape (test/cli/floor_base.sh). Each answers
     # what libc's would: an address or all ones, 0 or -1.
-    def self.sys_mmap(length : UInt64, flags : Int64,
+    def self.sys_mmap(length: UInt64, flags: Int64,
                       prot : Int64 = 3_i64) : UInt64
       result = uninitialized Int64
       {% if flag?(:x86_64) %}
@@ -744,7 +744,7 @@ class RisRegion
       result.unsafe_to_u64
     end
 
-    def self.sys_mprotect(address : UInt64, length : UInt64, prot : Int64) : Int32
+    def self.sys_mprotect(address: UInt64, length: UInt64, prot: Int64) -> Int32
       result = uninitialized Int64
       {% if flag?(:x86_64) %}
         asm("syscall" : "={rax}"(result)
@@ -763,7 +763,7 @@ class RisRegion
   {% end %}
 
   {% if flag?(:linux) || flag?(:darwin) %}
-    def self.acquire_side(capacity : UInt64) : UInt64
+    def self.acquire_side(capacity: UInt64) -> UInt64
       usable = mapping_length(capacity)
       length = size_add(usable, GRAIN)
       # Mixed element widths can have different reservation limits. Search
@@ -814,17 +814,17 @@ class RisRegion
     # mprotect and munmap per array.
     ARENA_SLICES = 512_u64
     @[ThreadLocal]
-    @@arena_next : UInt64 = 0_u64
+    @@arena_next: UInt64 = 0_u64
     @[ThreadLocal]
-    @@arena_end : UInt64 = 0_u64
+    @@arena_end: UInt64 = 0_u64
 
-    def self.arena_length : UInt64
+    def self.arena_length -> UInt64
       size_add(mapping_length(side_capacity(1_u64)), GRAIN)
     end
 
     # Linux reserves inaccessible pages: MAP_NORESERVE alone is ignored
     # under strict overcommit. Darwin retains read/write demand paging.
-    def self.side_slice(length : UInt64) : UInt64
+    def self.side_slice(length: UInt64) -> UInt64
       prot = {% if flag?(:linux) %} 0_i64 {% else %} 3_i64 {% end %}
       unless length == arena_length
         region = sys_mmap(length, 0x4022_i64, prot)
@@ -848,7 +848,7 @@ class RisRegion
   # GRAIN is page aligned on every supported Linux target. The guard and
   # reservation limit remain unchanged, including when a spare is reused.
   @[NoSpec("runtime hook; test/cli/side_commit.sh checks staged commitment")]
-  def self.commit_side(region : UInt64, need : UInt64) : Nil
+  def self.commit_side(region: UInt64, need: UInt64) -> Nil
     {% if flag?(:linux) %}
       committed = IyiHeap.read64(region &+ OFF_COMMIT)
       return if need <= committed
@@ -865,7 +865,7 @@ class RisRegion
     {% end %}
   end
 
-  def self.acquire(capacity : UInt64) : UInt64
+  def self.acquire(capacity: UInt64) -> UInt64
     length = mapping_length(capacity)
     spare = @@spare
     if spare != 0 && IyiHeap.read64(spare &+ OFF_MAP) >= length
@@ -885,14 +885,14 @@ class RisRegion
     region
   end
 
-  def self.mapping_length(capacity : UInt64) : UInt64
+  def self.mapping_length(capacity: UInt64) -> UInt64
     size_add(size_add(capacity, DATA), GRAIN - 1_u64) & 0xFFFFFFFFFFFF0000_u64
   end
 
   # Initial tape and reserved side mappings have separate spare lists.
   # Pages past KEEP_WARM go back to the kernel; excess spares and grown
   # tape mappings are unmapped, including a side reservation's guard.
-  def self.release(region : UInt64) : Nil
+  def self.release(region: UInt64) -> Nil
     side = IyiHeap.read64(region &+ OFF_SIDE)
     IyiHeap.write64(region &+ OFF_SIDE, 0_u64)
     while side != 0
@@ -937,7 +937,7 @@ class RisRegion
   end
 
   # The thread's counts added to the totals, when the thread ends.
-  def self.add_stats : Nil
+  def self.add_stats -> Nil
     IyiRuntimeLock.lock
     @@total_scopes = @@total_scopes &+ @@scopes
     @@total_mapped = @@total_mapped &+ @@mapped
@@ -970,7 +970,7 @@ class RisRegion
   # set: run as the program ends. Side regions count copying transfers,
   # not construction reservations. Both copy counts are zero on Linux;
   # scopes reuse reserved side spares.
-  def self.report_stats : Nil
+  def self.report_stats -> Nil
     return unless stats_asked?
     return if @@reported
     @@reported = true
@@ -1038,9 +1038,9 @@ class RisRegion
   # `Program.env`, whose `environ` would be one more undefined symbol
   # in every program, for a flag almost none of them is run with.
   @[ThreadLocal]
-  @@stats_enabled : Int32 = 0
+  @@stats_enabled: Int32 = 0
 
-  def self.stats_asked? : Bool
+  def self.stats_asked? -> Bool
     cached = @@stats_enabled
     return cached == 2 if cached != 0
     enabled = stats_environment?
@@ -1048,7 +1048,7 @@ class RisRegion
     enabled
   end
 
-  private def self.stats_environment? : Bool
+  private def self.stats_environment? -> Bool
     {% if flag?(:win32) %}
       !Program.env("RIS_TAPE_STATS").nil?
     {% else %}
@@ -1058,7 +1058,7 @@ class RisRegion
 
   {% unless flag?(:win32) %}
     @[NoSpec("runtime hook; test/ris/tape_poison.ri proves it")]
-    def self.env_named?(wanted : Pointer(UInt8), length : Int32) : Bool
+    def self.env_named?(wanted: Pointer(UInt8), length: Int32) -> Bool
       entry = ARGV_UNSAFE + (ARGC_UNSAFE + 1)
       while entry.value.address != 0_u64
         name = entry.value
@@ -1078,10 +1078,10 @@ class RisRegion
   # a read of freed memory sees 0xDB bytes instead of the old value.
   # Read once; when off, a release costs one branch.
   POISON = 0xDB_u8
-  @@poison : Int32 = 0
+  @@poison: Int32 = 0
 
   @[NoSpec("runtime hook; test/ris/tape_poison.ri proves it")]
-  def self.poison? : Bool
+  def self.poison? -> Bool
     state = @@poison
     if state == 0
       {% if flag?(:win32) %}
@@ -1095,14 +1095,14 @@ class RisRegion
   end
 
   @[NoSpec("runtime hook; test/ris/tape_poison.ri proves it")]
-  def self.poison(start : UInt64, stop : UInt64) : Nil
+  def self.poison(start: UInt64, stop: UInt64) -> Nil
     return unless stop > start
     LibTapeCopy.memset(Pointer(UInt8).new(start), POISON, stop &- start,
       false)
   end
 
   # The thread's spares back to the kernel, when the thread ends.
-  def self.drop_spares : Nil
+  def self.drop_spares -> Nil
     add_stats
     side = @@side_spare
     @@side_spare = 0_u64
@@ -1127,7 +1127,7 @@ class RisRegion
   # A fixed table of 256 regions ended the program at the 257th tape
   # alive at once - a server with that many requests in flight. The list
   # runs through the mappings' headers instead.
-  def self.register(region : UInt64) : Nil
+  def self.register(region: UInt64) -> Nil
     IyiHeap.lock
     first = @@first_region
     IyiHeap.write64(region &+ OFF_NEXT, first)
@@ -1138,7 +1138,7 @@ class RisRegion
     IyiHeap.unlock
   end
 
-  def self.unregister(region : UInt64) : Nil
+  def self.unregister(region: UInt64) -> Nil
     IyiHeap.lock
     following = IyiHeap.read64(region &+ OFF_NEXT)
     previous = IyiHeap.read64(region &+ OFF_PREV)
@@ -1153,8 +1153,8 @@ class RisRegion
   end
 
   @[AlwaysInline]
-  def self.take(region : UInt64, size : UInt64, clear : Bool,
-                type_id : UInt64) : UInt64
+  def self.take(region: UInt64, size: UInt64, clear: Bool,
+                type_id: UInt64) -> UInt64
     cursor = IyiHeap.read64(region &+ OFF_CURSOR)
     bytes = size_add(size, 7_u64) & 0xFFFFFFFFFFFFFFF8_u64
     need = size_add(bytes, UNDER)
@@ -1178,7 +1178,7 @@ class RisRegion
   # it is, and the scope's end releases the whole chain. A full tape
   # used to end the program with "region full".
   @[NoInline]
-  def self.grow_onto(region : UInt64, need : UInt64) : UInt64
+  def self.grow_onto(region: UInt64, need: UInt64) -> UInt64
     capacity = size_mul(IyiHeap.read64(region &+ OFF_MAP) - DATA, 2_u64)
     capacity = need if capacity < need
     length = mapping_length(capacity)
@@ -1196,7 +1196,7 @@ class RisRegion
 
   # Every region's used words, as roots: a region object may hold the
   # only reference to a collected one.
-  def self.each_root(visit : Proc(UInt64, Nil)) : Nil
+  def self.each_root(visit: Proc(UInt64, Nil)) -> Nil
     {% unless flag?(:gc_none) %}
       region = @@first_region
       while region != 0
@@ -1213,7 +1213,7 @@ end
 # main fiber, on its own stack, are made here (a no-op once made). The
 # fiber counts the callback, so a panic in it stops at the C frame.
 @[NoSpec("compiler hook; test/ris/ffi_callback.ri proves it (SPEC 5.4)")]
-def __ris_foreign_enter : Nil
+def __ris_foreign_enter -> Nil
   fiber = IyiScheduler.current
   fiber.foreign_depth = fiber.foreign_depth + 1
   nil
@@ -1221,7 +1221,7 @@ end
 
 # SPEC 5.4: what a proc literal passed to C runs as it returns to C.
 @[NoSpec("compiler hook; test/ris/ffi_callback.ri proves it (SPEC 5.4)")]
-def __ris_foreign_leave : Nil
+def __ris_foreign_leave -> Nil
   fiber = IyiScheduler.current
   fiber.foreign_depth = fiber.foreign_depth - 1
   nil
@@ -1232,7 +1232,7 @@ end
 # process ends here, saying where.
 @[NoSpec("compiler hook; test/ris/ffi_callback.ri proves it (SPEC 5.4)")]
 @[NoInline]
-def __ris_foreign_panic(message : String) : NoReturn
+def __ris_foreign_panic(message: String) -> NoReturn
   RisHeap.text("ris: panic in a C callback: ")
   RisHeap.text(message)
   RisHeap.text("\nA panic cannot cross the C frames below a callback: return an error value from the proc instead (SPEC 5.4)\n")

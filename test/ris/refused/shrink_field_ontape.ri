@@ -7,7 +7,7 @@ struct Storage
   end
 end
 
-def reset_storage(s : Storage)
+def reset_storage(s: Storage)
   s.reset
 end
 

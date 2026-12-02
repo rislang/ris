@@ -8,15 +8,15 @@ module bench/std_yaml_exercise
 import std/yaml::{YAML, TapeValue, TapeParser, yaml_serializable}
 import std/json::{JSON, serializable}
 
-def assert_true(cond : Bool, msg : String) : Nil
+def assert_true(cond: Bool, msg: String) -> Nil
   raise "ASSERTION FAILED: #{msg}" unless cond
 end
 
-def assert_str(expected : String, actual : String, msg : String) : Nil
+def assert_str(expected: String, actual: String, msg: String) -> Nil
   raise "ASSERTION FAILED: #{msg}\n  expected #{expected.inspect}\n  got      #{actual.inspect}" unless expected == actual
 end
 
-def refused(source : String, sentence : String) : Nil
+def refused(source: String, sentence: String) -> Nil
   parser = TapeParser.new(source)
   docs = parser.parse_all
   err = parser.error
@@ -28,14 +28,14 @@ end
 
 # An array of a derived type read and written inside a def: its views of
 # the parse are gone before the next parse reuses a parser's buffer.
-def check_spots : Nil
+def check_spots -> Nil
   spots = YAML.from_yaml("- {x: 1, name: p}\n- {x: 2, name: q, note: r}\n", Array(Spot))
   assert_true(spots.size == 2 && spots[1].note == "r", "YAML.from_yaml into an array of a derived type")
   assert_str("- x: 1.0\n  name: p\n  note: null\n- x: 2.0\n  name: q\n  note: r\n", YAML.to_yaml(spots), "YAML.to_yaml of an array of a derived type")
 end
 
 # The sentence `action` panicked with, or what it answered when it did not.
-def panic_of(action : Proc(String)) : String
+def panic_of(action: Proc(String)) -> String
   said = ""
   group do |g|
     task = g.spawn { action.call }
@@ -52,10 +52,10 @@ end
 # same value as JSON.
 @[OnTape]
 struct Inner
-  getter x : Int32
-  getter label : String?
+  getter x: Int32
+  getter label: String?
 
-  def initialize(@x : Int32, @label : String?)
+  def initialize(@x: Int32, @label: String?)
   end
 
   derive serializable, yaml_serializable
@@ -63,20 +63,20 @@ end
 
 @[OnTape]
 struct Record
-  getter name : String
-  getter tags : Array(String)
-  getter weights : Hash(String, Float64)
-  getter count : Int64
-  getter small : UInt8
-  getter big : UInt64
-  getter ratio : Float64
-  getter flag : Bool
-  getter note : String?
-  getter inner : Inner
-  getter inners : Array(Inner)
-  getter maybe : Inner?
+  getter name: String
+  getter tags: Array(String)
+  getter weights: Hash(String, Float64)
+  getter count: Int64
+  getter small: UInt8
+  getter big: UInt64
+  getter ratio: Float64
+  getter flag: Bool
+  getter note: String?
+  getter inner: Inner
+  getter inners: Array(Inner)
+  getter maybe: Inner?
 
-  def initialize(@name : String, @tags : Array(String), @weights : Hash(String, Float64), @count : Int64, @small : UInt8, @big : UInt64, @ratio : Float64, @flag : Bool, @note : String?, @inner : Inner, @inners : Array(Inner), @maybe : Inner?)
+  def initialize(@name: String, @tags: Array(String), @weights: Hash(String, Float64), @count: Int64, @small: UInt8, @big: UInt64, @ratio: Float64, @flag: Bool, @note: String?, @inner: Inner, @inners: Array(Inner), @maybe: Inner?)
   end
 
   derive serializable, yaml_serializable
@@ -84,9 +84,9 @@ end
 
 @[OnTape]
 struct Spot
-  getter x : Float64
-  getter name : String
-  getter note : String?
+  getter x: Float64
+  getter name: String
+  getter note: String?
 
   derive yaml_serializable
 end
@@ -94,32 +94,32 @@ end
 # Fields with defaults, as the json exercise's `Listener` has them.
 @[OnTape]
 struct Listener
-  @port : Int32 = 8080
-  @host : String? = "localhost"
+  @port: Int32 = 8080
+  @host: String? = "localhost"
   getter port
   getter host
-  getter name : String
+  getter name: String
 
   derive yaml_serializable
 end
 
 @[OnTape]
 struct Kinds
-  getter any : TapeValue
-  getter by_number : Hash(Int32, String)
-  getter maybes : Array(Int32?)
-  getter empty : Array(String)
+  getter any: TapeValue
+  getter by_number: Hash(Int32, String)
+  getter maybes: Array(Int32?)
+  getter empty: Array(String)
 
   derive yaml_serializable
 end
 
 # The document `source` reads to, or a failed assertion naming `msg` (not
 # the parser's own panic) when the reader refuses it.
-def reads(source : String, msg : String) : TapeValue
+def reads(source: String, msg: String) -> TapeValue
   first_read(TapeParser.new(source), msg)
 end
 
-def first_read(parser : TapeParser, msg : String) : TapeValue
+def first_read(parser: TapeParser, msg: String) -> TapeValue
   docs = parser.parse_all
   raise "ASSERTION FAILED: #{msg}: refused with #{parser.error.inspect}" if docs.nil?
   docs.size == 0 ? TapeValue.new(nil) : docs[0]
@@ -392,7 +392,7 @@ refused("[" * 101 + "]" * 101, "nesting deeper than 100 levels at line 1, column
 # is two levels a line as written and N as built, and 110 such lines
 # parsed in a task whose `==` then took the process down with a stack
 # overflow. The chain to `a99` is as deep as the limit allows.
-def append_chain(writer : String::Builder, link : Int32) : Nil
+def append_chain(writer: String::Builder, link: Int32) -> Nil
   writer << "a#{link}: &a#{link} [*a#{link - 1}]\n"
   nil
 end
@@ -452,11 +452,11 @@ record_time = Record.new("22:30", ["1.0e-05"], {"-0" => -0.0, "1e300" => 1.0e300
 # The corpus first, before any check here can stop the program: the gate
 # hands each line to Python, whose `yaml` must read the YAML to what its
 # `json` reads the JSON to. The YAML text travels as a JSON string.
-def corpus(record : Record) : Nil
+def corpus(record: Record) -> Nil
   puts "CORPUS #{record.to_json}\t#{JSON.to_json(record.to_yaml)}"
 end
 
-def round_trips(record : Record) : Nil
+def round_trips(record: Record) -> Nil
   assert_str(record.to_json, Record.from_yaml(record.to_yaml).to_json, "a nested derived type reads back from its YAML: #{record.name}")
   assert_str(record.to_yaml, Record.from_json(record.to_json).to_yaml, "a type deriving both writes the same YAML after a JSON round trip: #{record.name}")
 end

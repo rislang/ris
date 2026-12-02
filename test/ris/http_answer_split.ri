@@ -9,14 +9,14 @@ struct Ready
 end
 
 struct Handler
-  def initialize(config : Int32)
+  def initialize(config: Int32)
   end
 
-  def listening(port : Int32) : Nil
+  def listening(port: Int32) -> Nil
     RisBoard.post(Ready.new)
   end
 
-  def call(req : Incoming, res : Outgoing) : Nil
+  def call(req: Incoming, res: Outgoing) -> Nil
     w = res.body
     w.append(req.path)
     w.append(" ")
@@ -28,7 +28,7 @@ struct Handler
 end
 
 # Reads one answer whose body is Content-Length long.
-def answer(socket : IyiSocket) : String
+def answer(socket: IyiSocket) -> String
   got = ""
   while true
     at = got.index("\r\n\r\n")

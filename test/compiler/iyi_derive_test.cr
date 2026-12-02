@@ -37,7 +37,7 @@ describe "Semantic: iyi derive" do
         module app/derives
 
         pub macro described(declaration)
-          def described : String
+          def described -> String
             result = {{declaration[:name]}} + "("
             {% for field in declaration[:fields] %}
               result = result + {{field[:name]}} + "=" + {{field[:name].id}}.to_s + ";"
@@ -52,10 +52,10 @@ describe "Semantic: iyi derive" do
         import app/derives::*
 
         pub struct Point
-          @x : Int32
-          @y : Int32
+          @x: Int32
+          @y: Int32
 
-          def initialize(@x : Int32, @y : Int32)
+          def initialize(@x: Int32, @y: Int32)
           end
 
           derive described
@@ -100,25 +100,25 @@ describe "Semantic: iyi derive" do
         module app/kinds
 
         pub trait ToJSON
-          abstract def to_json : String
+          abstract def to_json -> String
         end
 
         @[OnTape]
         pub struct Customer
-          @name : String
+          @name: String
 
-          def initialize(@name : String)
+          def initialize(@name: String)
           end
         end
 
         impl ToJSON for Customer
-          def to_json : String
+          def to_json -> String
             "\\"" + @name + "\\""
           end
         end
 
         pub macro json(declaration)
-          def to_json : String
+          def to_json -> String
             result = "{"
             {% for field in declaration[:fields] %}
               {% if field[:type] && field[:type] <= ToJSON %}
@@ -136,10 +136,10 @@ describe "Semantic: iyi derive" do
 
         @[OnTape]
         pub struct Order
-          @customer : Customer
-          @count : Int32
+          @customer: Customer
+          @count: Int32
 
-          def initialize(@customer : Customer, @count : Int32)
+          def initialize(@customer: Customer, @count: Int32)
           end
 
           derive json
@@ -184,7 +184,7 @@ describe "Semantic: iyi derive" do
         module app/derives
 
         pub macro shapes(declaration)
-          def shapes : String
+          def shapes -> String
             {% names = [] of ::String %}
             {% for field in declaration[:fields] %}
               {% names << field[:name] + ":" + field[:type].stringify %}
@@ -200,10 +200,10 @@ describe "Semantic: iyi derive" do
 
         @[OnTape]
         pub struct Boxed
-          getter n : Int32
-          @tail : Array(Int32)
+          getter n: Int32
+          @tail: Array(Int32)
 
-          def initialize(@n : Int32, @tail : Array(Int32))
+          def initialize(@n: Int32, @tail: Array(Int32))
           end
 
           derive shapes
@@ -443,13 +443,13 @@ describe "Semantic: iyi derive" do
         module app/derives
 
         pub macro named(declaration)
-          def named : String
+          def named -> String
             {{declaration[:name]}}
           end
         end
 
         pub macro counted(declaration)
-          def counted : Int32
+          def counted -> Int32
             {{declaration[:fields].size}}
           end
         end
@@ -460,10 +460,10 @@ describe "Semantic: iyi derive" do
         import app/derives::*
 
         pub struct Pair
-          @a : Int32
-          @b : Int32
+          @a: Int32
+          @b: Int32
 
-          def initialize(@a : Int32, @b : Int32)
+          def initialize(@a: Int32, @b: Int32)
           end
 
           derive named, counted
@@ -533,17 +533,17 @@ describe "Semantic: iyi derive" do
         module lib/shown
 
         pub trait Shown
-          abstract def shown : String
+          abstract def shown -> String
         end
 
         pub macro showable(declaration)
           impl ::Lib::Shown::Shown for {{declaration[:name].id}}
-            def shown : String
+            def shown -> String
               {{declaration[:name]}}
             end
           end
 
-          def after_the_impl : Int32
+          def after_the_impl -> Int32
             1
           end
         end
@@ -558,7 +558,7 @@ describe "Semantic: iyi derive" do
         derive showable
       end
 
-      def show(s : Shown) : String
+      def show(s: Shown) -> String
         s.shown
       end
 
@@ -576,7 +576,7 @@ describe "Semantic: iyi derive" do
         derive showable
       end
 
-      def show(s : Shown) : String
+      def show(s: Shown) -> String
         s.shown
       end
 

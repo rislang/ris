@@ -12,8 +12,8 @@ module Chat
   # Users, the room and its posted messages live on the program tape.
   @[OnTape]
   struct User
-    getter id : Int32
-    getter name : String
+    getter id: Int32
+    getter name: String
 
     def initialize(*, @id: Int32, @name: String)
     end
@@ -21,8 +21,8 @@ module Chat
 
   @[OnTape]
   struct Message
-    getter user : User
-    getter body : String
+    getter user: User
+    getter body: String
 
     def initialize(*, @user: User, @body: String)
     end
@@ -42,8 +42,8 @@ module Chat
   # into the request's bytes.
   @[OnTape]
   struct MessageParams
-    getter user_id : Int32
-    getter body : String
+    getter user_id: Int32
+    getter body: String
 
     def initialize(*, @user_id: Int32, @body: String)
     end

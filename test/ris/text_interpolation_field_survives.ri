@@ -1,7 +1,7 @@
 class Kept
-  getter text : String
+  getter text: String
 
-  def initialize(n : Int32)
+  def initialize(n: Int32)
     @text = "number #{n}"
   end
 end

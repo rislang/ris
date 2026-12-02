@@ -7,11 +7,11 @@ module bench/std_digest_exercise
 
 import std/int
 
-def assert_true(cond : Bool, msg : String) : Nil
+def assert_true(cond: Bool, msg: String) -> Nil
   raise "ASSERTION FAILED: #{msg}" unless cond
 end
 
-def assert_str(expected : String, actual : String, msg : String) : Nil
+def assert_str(expected: String, actual: String, msg: String) -> Nil
   raise "ASSERTION FAILED: #{msg}\n  expected #{expected.inspect}\n  got      #{actual.inspect}" unless expected == actual
 end
 
@@ -60,7 +60,7 @@ puts "  SHA-224, SHA-256, SHA-384 and SHA-512 on FIPS 180-4's messages"
 # hashed once more. Python's hashlib gives these.
 puts "\n== every length"
 
-def chain(algorithm : H.class) : String forall H
+def chain(algorithm: H.class) -> String forall H
   joined = ""
   n = 0
   while n <= 300
@@ -84,7 +84,7 @@ puts "  six hashes over every length to 300 bytes"
 puts "\n== in pieces"
 bytes = Array(UInt8).new(1280) { |i| (i % 256).to_u8 }
 
-def in_pieces(d : Digest, bytes : Array(UInt8)) : String
+def in_pieces(d: Digest, bytes: Array(UInt8)) -> String
   i = 0
   step = 1
   while i < bytes.size
@@ -204,11 +204,11 @@ puts "  CRC-32 and Adler-32"
 # taken in its pieces is the checksum of the whole: every cut of 300
 # bytes, and cuts either side of 5,552 bytes in the long one, where
 # Adler-32's reduction falls inside the first piece or straddles the two.
-def crc_in_pieces(s : String, cut : Int32) : UInt32
+def crc_in_pieces(s: String, cut: Int32) -> UInt32
   CRC32.update(CRC32.update(0_u32, s, cut), s[cut, s.bytesize - cut], s.bytesize - cut)
 end
 
-def adler_in_pieces(s : String, cut : Int32) : UInt32
+def adler_in_pieces(s: String, cut: Int32) -> UInt32
   Adler32.update(Adler32.update(1_u32, s, cut), s[cut, s.bytesize - cut], s.bytesize - cut)
 end
 
@@ -241,7 +241,7 @@ assert_str "995dc9bbdf1939fa", CRC64.hexdigest("123456789"), "crc64 check value"
 assert_str "0000000000000000", CRC64.hexdigest(""), "crc64 empty"
 assert_str "1f641a570685fc3f", CRC64.hexdigest("abcdefghijklmnopqrstuvwxyz0123456789" * 3), "crc64 of 108 bytes, as liblzma has it"
 
-def crc64_in_pieces(s : String, cut : Int32) : UInt64
+def crc64_in_pieces(s: String, cut: Int32) -> UInt64
   CRC64.update(CRC64.update(0_u64, s, cut), s[cut, s.bytesize - cut], s.bytesize - cut)
 end
 
@@ -261,7 +261,7 @@ puts "  CRC-64 of the check value, of nothing, and in pieces, cut anywhere"
 # the pass in a plain build. A release build turns the pass into vector
 # code, so the ratio means nothing there and is not asked.
 {% unless flag?(:release) %}
-  def byte_sum(s : String) : UInt32
+  def byte_sum(s: String) -> UInt32
     p = s
     sum = 0_u32
     i = 0

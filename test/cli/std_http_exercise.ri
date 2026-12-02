@@ -10,7 +10,7 @@ module bench/std_http_exercise
 # one another's lifecycle messages. Stop gives the response time to flush.
 # These exercises still use std's legacy String APIs and assertions.
 # Board messages themselves own copied tape text; this is the heap adapter.
-def ris_heap_text(value : String) : String
+def ris_heap_text(value: String) -> String
   value.to_s
 end
 
@@ -25,40 +25,40 @@ module RisExerciseServer
 
   @[OnTape]
   struct RisConfig(C, H)
-    getter value : C
+    getter value: C
 
     def initialize(@value)
     end
   end
 
-  def self.port : Int32
+  def self.port -> Int32
     probe = IyiSocket.listen("127.0.0.1", 0)
     port = probe.local_port
     probe.close
     port
   end
 
-  def self.ready(handler : H.class) : Nil forall H
+  def self.ready(handler: H.class) -> Nil forall H
     raise "ready queue full" unless RisBoard.post(RisReady(H).new)
   end
 
-  def self.wait(handler : H.class) : Nil forall H
+  def self.wait(handler: H.class) -> Nil forall H
     ready = RisBoard.take(RisReady(H), 10000_i64)
     raise "cancelled before listening" if ready.is_a?(Cancelled)
     raise "server did not listen within 10 s" unless ready[1]
   end
 
-  def self.stop(handler : H.class) : Nil forall H
+  def self.stop(handler: H.class) -> Nil forall H
     raise "stop queue full" unless RisBoard.post(RisStop(H).new)
   end
 
-  def self.answer(port : Int32, config : C, handler : H.class,
-                  stream_bodies : Bool = false, compress : Bool = false,
-                  timeout_ms : Int32 = 60000,
-                  request_timeout_ms : Int32 = Server::REQUEST_TIMEOUT,
-                  max_connections : Int32 = 64,
-                  print_port : Bool = false,
-                  port_file : String? = nil) : Nil forall C, H
+  def self.answer(port: Int32, config: C, handler: H.class,
+                  stream_bodies: Bool = false, compress: Bool = false,
+                  timeout_ms: Int32 = 60000,
+                  request_timeout_ms: Int32 = Server::REQUEST_TIMEOUT,
+                  max_connections: Int32 = 64,
+                  print_port: Bool = false,
+                  port_file: String? = nil) -> Nil forall C, H
     raise "config queue full" unless RisBoard.post(RisConfig(C, H).new(config))
     group do |pool|
       pool.spawn do
@@ -93,28 +93,28 @@ module RisExerciseServer
 end
 
 struct RisHttpIdleClosed
-  getter time : Int64
+  getter time: Int64
 
   def initialize(@time)
   end
 end
 
 struct RisHttpIdleReturned
-  getter time : Int64
+  getter time: Int64
 
   def initialize(@time)
   end
 end
 
 struct RisHttpUpStopped
-  getter time : Int64
+  getter time: Int64
 
   def initialize(@time)
   end
 end
 
 struct RisHttpUpReturned
-  getter time : Int64
+  getter time: Int64
 
   def initialize(@time)
   end
@@ -122,7 +122,7 @@ end
 
 @[OnTape]
 struct RisHttpSeen
-  getter line : String
+  getter line: String
 
   def initialize(@line)
   end
@@ -135,11 +135,11 @@ class RisHttp1Handler
   def initialize(config)
   end
 
-  def listening(port : Int32) : Nil
+  def listening(port: Int32) -> Nil
     RisExerciseServer.ready(RisHttpFactory)
   end
 
-  def call(req : Incoming, res : Outgoing) : Nil
+  def call(req: Incoming, res: Outgoing) -> Nil
     RisExerciseServer.stop(RisHttpFactory) if req.path == "/stop"
     res.body << "ok"
   end
@@ -149,11 +149,11 @@ class RisHttp2Handler
   def initialize(config)
   end
 
-  def listening(port : Int32) : Nil
+  def listening(port: Int32) -> Nil
     RisExerciseServer.ready(RisHttpFactory)
   end
 
-  def call(req : Incoming, res : Outgoing) : Nil
+  def call(req: Incoming, res: Outgoing) -> Nil
     raise "request observation queue full" unless RisBoard.post(RisHttpSeen.new((req.method + " " + req.path).as_tape))
     if req.path == "/echo"
       res.header("X-Query", req.query || "-")
@@ -179,11 +179,11 @@ class RisHttp3Handler
   def initialize(config)
   end
 
-  def listening(port : Int32) : Nil
+  def listening(port: Int32) -> Nil
     RisExerciseServer.ready(RisHttpFactory)
   end
 
-  def call(req : Incoming, res : Outgoing) : Nil
+  def call(req: Incoming, res: Outgoing) -> Nil
     if req.path == "/bye"
       res.close
       res.body << "bye"
@@ -198,11 +198,11 @@ class RisHttp4Handler
   def initialize(config)
   end
 
-  def listening(port : Int32) : Nil
+  def listening(port: Int32) -> Nil
     RisExerciseServer.ready(RisHttpFactory)
   end
 
-  def call(req : Incoming, res : Outgoing) : Nil
+  def call(req: Incoming, res: Outgoing) -> Nil
     res.body << (req.query || "-")
   end
 end
@@ -211,28 +211,28 @@ class RisHttp5Handler
   def initialize(config)
   end
 
-  def listening(port : Int32) : Nil
+  def listening(port: Int32) -> Nil
     RisExerciseServer.ready(RisHttpFactory)
   end
 
-  def call(req : Incoming, res : Outgoing) : Nil
+  def call(req: Incoming, res: Outgoing) -> Nil
     RisExerciseServer.stop(RisHttpFactory) if req.path == "/stop"
     res.body << "#{req.method} #{req.path} #{req.body}"
   end
 end
 
 class RisHttp6Handler
-  @stream_dir : String
+  @stream_dir: String
 
-  def initialize(config : String)
+  def initialize(config: String)
     @stream_dir = ris_heap_text(config)
   end
 
-  def listening(port : Int32) : Nil
+  def listening(port: Int32) -> Nil
     RisExerciseServer.ready(RisHttpFactory)
   end
 
-  def call(req : Incoming, res : Outgoing) : Nil
+  def call(req: Incoming, res: Outgoing) -> Nil
     if req.path == "/stop"
       RisExerciseServer.stop(RisHttpFactory)
       res.body << "bye"
@@ -281,17 +281,17 @@ class RisHttp6Handler
 end
 
 class RisHttp7Handler
-  @long_text : String
+  @long_text: String
 
   def initialize(config)
     @long_text = "the quick brown fox jumps over the lazy dog. " * 400
   end
 
-  def listening(port : Int32) : Nil
+  def listening(port: Int32) -> Nil
     RisExerciseServer.ready(RisHttpFactory)
   end
 
-  def call(req : Incoming, res : Outgoing) : Nil
+  def call(req: Incoming, res: Outgoing) -> Nil
     if req.path == "/stop"
       RisExerciseServer.stop(RisHttpFactory)
       res.body << "bye"
@@ -370,17 +370,17 @@ class RisHttp7Handler
 end
 
 class RisHttp8Handler
-  @other_base : String
+  @other_base: String
 
-  def initialize(config : String)
+  def initialize(config: String)
     @other_base = ris_heap_text(config)
   end
 
-  def listening(port : Int32) : Nil
+  def listening(port: Int32) -> Nil
     RisExerciseServer.ready(RisHttpFactory)
   end
 
-  def call(req : Incoming, res : Outgoing) : Nil
+  def call(req: Incoming, res: Outgoing) -> Nil
     case req.path
     when "/stop"
       RisExerciseServer.stop(RisHttpFactory)
@@ -413,11 +413,11 @@ class RisHttp9Handler
   def initialize(config)
   end
 
-  def listening(port : Int32) : Nil
+  def listening(port: Int32) -> Nil
     RisExerciseServer.ready(RisHttpOtherFactory)
   end
 
-  def call(req : Incoming, res : Outgoing) : Nil
+  def call(req: Incoming, res: Outgoing) -> Nil
     RisExerciseServer.stop(RisHttpOtherFactory) if req.path == "/stop"
     res.body << ("other auth=#{req.header("Authorization") || "-"} cookie=#{req.header("Cookie") || "-"}")
   end
@@ -427,11 +427,11 @@ class RisHttp10Handler
   def initialize(config)
   end
 
-  def listening(port : Int32) : Nil
+  def listening(port: Int32) -> Nil
     RisExerciseServer.ready(RisHttpFactory)
   end
 
-  def call(req : Incoming, res : Outgoing) : Nil
+  def call(req: Incoming, res: Outgoing) -> Nil
     if req.path == "/stop"
       RisExerciseServer.stop(RisHttpFactory)
       res.body << "bye"
@@ -469,11 +469,11 @@ class RisHttp11Handler
   def initialize(config)
   end
 
-  def listening(port : Int32) : Nil
+  def listening(port: Int32) -> Nil
     RisExerciseServer.ready(RisHttpFactory)
   end
 
-  def call(req : Incoming, res : Outgoing) : Nil
+  def call(req: Incoming, res: Outgoing) -> Nil
     if req.path == "/stop"
       RisExerciseServer.stop(RisHttpFactory)
       res.body << "bye"
@@ -501,11 +501,11 @@ class RisHttp12Handler
   def initialize(config)
   end
 
-  def listening(port : Int32) : Nil
+  def listening(port: Int32) -> Nil
     RisExerciseServer.ready(RisHttpFactory)
   end
 
-  def call(req : Incoming, res : Outgoing) : Nil
+  def call(req: Incoming, res: Outgoing) -> Nil
     if req.path == "/stop"
       RisExerciseServer.stop(RisHttpFactory)
       res.body << "bye"
@@ -517,7 +517,7 @@ class RisHttp12Handler
     end
   end
 
-  def take_over(sock : IyiSocket | TlsStream, leftover : String, res : Outgoing) : Nil
+  def take_over(sock: IyiSocket | TlsStream, leftover: String, res: Outgoing) -> Nil
     got = sock.read(100)
     sock.write("echo:" + got) if got.is_a?(String)
   end
@@ -527,11 +527,11 @@ class RisHttp13Handler
   def initialize(config)
   end
 
-  def listening(port : Int32) : Nil
+  def listening(port: Int32) -> Nil
     RisExerciseServer.ready(RisHttpFactory)
   end
 
-  def call(req : Incoming, res : Outgoing) : Nil
+  def call(req: Incoming, res: Outgoing) -> Nil
     RisExerciseServer.stop(RisHttpFactory) if req.path == "/stop"
     res.body << "ok"
   end
@@ -541,11 +541,11 @@ class RisHttp14Handler
   def initialize(config)
   end
 
-  def listening(port : Int32) : Nil
+  def listening(port: Int32) -> Nil
     RisExerciseServer.ready(RisHttpFactory)
   end
 
-  def call(req : Incoming, res : Outgoing) : Nil
+  def call(req: Incoming, res: Outgoing) -> Nil
     if req.path == "/stop"
       RisExerciseServer.stop(RisHttpFactory)
       res.body << "bye"
@@ -559,7 +559,7 @@ class RisHttp14Handler
     end
   end
 
-  def take_over(sock : IyiSocket | TlsStream, leftover : String, res : Outgoing) : Nil
+  def take_over(sock: IyiSocket | TlsStream, leftover: String, res: Outgoing) -> Nil
     said = ""
     said << leftover
     while said.bytesize < 4
@@ -571,11 +571,11 @@ class RisHttp14Handler
   end
 end
 
-def assert_true(cond : Bool, msg : String) : Nil
+def assert_true(cond: Bool, msg: String) -> Nil
   raise "ASSERTION FAILED: #{msg}" unless cond
 end
 
-def assert_str(expected : String, actual : String, msg : String) : Nil
+def assert_str(expected: String, actual: String, msg: String) -> Nil
   raise "ASSERTION FAILED: #{msg}\n  expected #{expected.inspect}\n  got      #{actual.inspect}" unless expected == actual
 end
 
@@ -585,13 +585,13 @@ class RisHttp15Handler
   def initialize(config)
   end
 
-  def listening(port : Int32) : Nil
+  def listening(port: Int32) -> Nil
     RisExerciseServer.ready(RisHttpFactory)
   end
 
   # The request as the handler is handed it: method, path, query, each
   # field once with its repeats joined by ", ", and the body.
-  def call(req : Incoming, res : Outgoing) : Nil
+  def call(req: Incoming, res: Outgoing) -> Nil
     res.body << req.method << " " << req.path << " ?" << (req.query || "-") << " "
     fields = req.fields
     i = 0
@@ -622,9 +622,9 @@ class RisHttp15Handler
 end
 
 class RisHttpFactory
-  @handler : RisHttp1Handler | RisHttp2Handler | RisHttp3Handler | RisHttp4Handler | RisHttp5Handler | RisHttp6Handler | RisHttp7Handler | RisHttp8Handler | RisHttp9Handler | RisHttp10Handler | RisHttp11Handler | RisHttp12Handler | RisHttp13Handler | RisHttp14Handler | RisHttp15Handler
+  @handler: RisHttp1Handler | RisHttp2Handler | RisHttp3Handler | RisHttp4Handler | RisHttp5Handler | RisHttp6Handler | RisHttp7Handler | RisHttp8Handler | RisHttp9Handler | RisHttp10Handler | RisHttp11Handler | RisHttp12Handler | RisHttp13Handler | RisHttp14Handler | RisHttp15Handler
 
-  def initialize(config : {Int32, String})
+  def initialize(config: {Int32, String})
     @handler = case config[0]
                when 1
                  RisHttp1Handler.new(0)
@@ -661,27 +661,27 @@ class RisHttpFactory
                end
   end
 
-  def listening(port : Int32) : Nil
+  def listening(port: Int32) -> Nil
     RisExerciseServer.ready(RisHttpFactory)
   end
 
-  def call(req : Incoming, res : Outgoing) : Nil
+  def call(req: Incoming, res: Outgoing) -> Nil
     @handler.call(req, res)
   end
 end
 
 class RisHttpOtherFactory
-  @handler : RisHttp9Handler
+  @handler: RisHttp9Handler
 
   def initialize(config)
     @handler = RisHttp9Handler.new(0)
   end
 
-  def listening(port : Int32) : Nil
+  def listening(port: Int32) -> Nil
     RisExerciseServer.ready(RisHttpOtherFactory)
   end
 
-  def call(req : Incoming, res : Outgoing) : Nil
+  def call(req: Incoming, res: Outgoing) -> Nil
     @handler.call(req, res)
   end
 end
@@ -697,7 +697,7 @@ import std/random::{Random}
 
 # The server side of one connection: the request text, headers and the
 # body `Content-Length` promises, read until both have arrived.
-def read_request(conn : IyiSocket) : String | Cancelled | SocketError
+def read_request(conn: IyiSocket) -> String | Cancelled | SocketError
   buf = ""
   while true
     if split = HTTP.find_headers_end(buf)
@@ -720,7 +720,7 @@ end
 
 # One response off a raw socket: the head, then the body its length
 # promises (the server always writes one), without reading past it.
-def read_response(c : IyiSocket) : String
+def read_response(c: IyiSocket) -> String
   buf = ""
   while true
     if split = HTTP.find_headers_end(buf)
@@ -742,7 +742,7 @@ def read_response(c : IyiSocket) : String
 end
 
 # Everything the server writes until it closes.
-def read_to_close(c : IyiSocket) : String
+def read_to_close(c: IyiSocket) -> String
   buf = ""
   while true
     chunk = c.read(4096).or_panic
@@ -753,7 +753,7 @@ def read_to_close(c : IyiSocket) : String
 end
 
 # The request line: what comes before the first CRLF.
-def first_line(req : String) : String
+def first_line(req: String) -> String
   p = req
   i = 0
   while i + 1 < req.bytesize
@@ -764,7 +764,7 @@ def first_line(req : String) : String
 end
 
 # `text` as chunks of eight bytes, sizes in hexadecimal, a zero chunk last.
-def chunked(text : String) : String
+def chunked(text: String) -> String
   out = ""
   i = 0
   while i < text.bytesize
@@ -778,7 +778,7 @@ end
 
 # What `work` answers, or "refused: <why>" when it raises: run as a task,
 # whose value catches the panic.
-def answer(&work : -> String) : String
+def answer(&work: -> String) -> String
   group do |g|
     task = g.spawn { work.call }
     case got = task.value
@@ -794,7 +794,7 @@ end
 # write side: "<status> <why>" for a refusal, "more" when the server
 # answered nothing, or the request its block was handed and whether the
 # connection is kept ("keep") or closed ("close").
-def server_reads(text : String) : String
+def server_reads(text: String) -> String
   port = RisExerciseServer.port
   group do |g|
     g.spawn do
@@ -824,7 +824,7 @@ def server_reads(text : String) : String
 end
 
 # What arrives on *c* until it ends, closes or fails.
-def drain(c : IyiSocket) : String
+def drain(c: IyiSocket) -> String
   got = ""
   while true
     chunk = c.read(4096)
@@ -837,7 +837,7 @@ end
 
 # A streamed body read in pieces of 100 bytes, joined; *firsts* gets the
 # monotonic time the first piece came.
-def body_pieces(io : BodyReader, firsts : Array(Int64)) : String
+def body_pieces(io: BodyReader, firsts: Array(Int64)) -> String
   joined = ""
   while true
     piece = io.read(100).or_panic
@@ -851,7 +851,7 @@ end
 # *start* and what arrives on *c* after it, until there are *size* bytes
 # (when positive), the text ends in *ending* (when not empty), or *c*
 # ends, closes or fails.
-def gather(c : IyiSocket | TlsStream, start : String, size : Int32, ending : String) : String
+def gather(c: IyiSocket | TlsStream, start: String, size: Int32, ending: String) -> String
   got = ""
   got << start
   while true
@@ -866,7 +866,7 @@ def gather(c : IyiSocket | TlsStream, start : String, size : Int32, ending : Str
 end
 
 # A raw answer as server_reads says it.
-def wire_reads(got : String) : String
+def wire_reads(got: String) -> String
   return "more" if got.empty?
   res = HTTP.parse_response(got)
   if res.status == 200
@@ -878,8 +878,8 @@ end
 
 # The wire text of an answer of *status* and *body* with one line *name*
 # (none when empty), as `Server.format_response` writes it.
-def formatted(status : Int32, body : String, name : String, value : String,
-              head : Bool, close : Bool) : String
+def formatted(status: Int32, body: String, name: String, value: String,
+              head: Bool, close: Bool) -> String
   res = Outgoing.new
   res.status = status
   res.header(name, value) unless name.empty?
@@ -890,16 +890,16 @@ end
 # An answer's text handed to the task that reads it.
 @[OnTape]
 struct RisClientText
-  getter text : String
+  getter text: String
 
-  def initialize(@text : String)
+  def initialize(@text: String)
   end
 end
 
 # What the client makes of an answer: "<status> <reason> <headers> <body>",
 # or "refused: <why>" when reading it panics. The text reaches the task
 # through the board: a task may capture no tape value of this def.
-def client_reads(text : String) : String
+def client_reads(text: String) -> String
   raise "client text queue full" unless RisBoard.post(RisClientText.new(text))
   group do |g|
     task = g.spawn do
@@ -1324,7 +1324,7 @@ puts "  a head past a megabyte is refused, not read for as long as it comes"
 
 # A client partway through a request: it sends *part*, and leaves three
 # seconds later.
-def partway(port : Int32, part : String) : Int32
+def partway(port: Int32, part: String) -> Int32
   c = IyiSocket.connect("127.0.0.1", port).or_panic
   c.write(part).or_panic
   sleep(3000)
@@ -1807,7 +1807,7 @@ puts "\n== content codings"
 
 # A zstd frame by hand (RFC 8878 §3.1.1): no checksum, no content size,
 # the window *descriptor* asks for, and "hello" in one raw block.
-def zstd_hello(descriptor : Int32) : String
+def zstd_hello(descriptor: Int32) -> String
   head = [0x28, 0xb5, 0x2f, 0xfd, 0x00, descriptor, 0x29, 0x00, 0x00]
   framed = String.from_bytes(head.size) do |dst|
     head.each_with_index { |b, i| dst[i] = b.to_u8 }
@@ -2119,7 +2119,7 @@ puts "\n== timeouts"
 # however its bytes are spread; a connection handed over by an upgrade is
 # not held to it. Each client here measures whether the server closed on
 # it (the read ends) or kept it (the client's own 3 s read limit runs out).
-def closed_on?(c : IyiSocket) : Bool
+def closed_on?(c: IyiSocket) -> Bool
   c.read_timeout_ms = 3000
   while true
     got = c.read(4096)

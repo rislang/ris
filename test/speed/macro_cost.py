@@ -67,7 +67,7 @@ def template_macro(n):
     return (
         "macro gen\n"
         f"  {{% for i in 0...{n} %}}\n"
-        "    def m{{i}} : Int32\n"
+        "    def m{{i}} -> Int32\n"
         "      {{i}}\n"
         "    end\n"
         "  {% end %}\n"
@@ -76,7 +76,7 @@ def template_macro(n):
 
 
 def template_hand(n):
-    return "".join(f"def m{i} : Int32\n  {i}\nend\n\n" for i in range(n)) + calls(n)
+    return "".join(f"def m{i} -> Int32\n  {i}\nend\n\n" for i in range(n)) + calls(n)
 
 
 def computing_macro(n):
@@ -85,9 +85,9 @@ def computing_macro(n):
         f"  {{% for i in 0...{n} %}}\n"
         '    {% name = "m" + i.stringify %}\n'
         "    {% if i % 2 == 0 %}\n"
-        "      def {{name.id}} : Int32\n        {{i}}\n      end\n"
+        "      def {{name.id}} -> Int32\n        {{i}}\n      end\n"
         "    {% else %}\n"
-        "      def {{name.id}} : Int32\n        {{i * 2}}\n      end\n"
+        "      def {{name.id}} -> Int32\n        {{i * 2}}\n      end\n"
         "    {% end %}\n"
         "  {% end %}\n"
         "end\n\ngen\n\n" + calls(n)
@@ -96,7 +96,7 @@ def computing_macro(n):
 
 def computing_hand(n):
     body = "".join(
-        f"def m{i} : Int32\n  {i if i % 2 == 0 else i * 2}\nend\n\n" for i in range(n)
+        f"def m{i} -> Int32\n  {i if i % 2 == 0 else i * 2}\nend\n\n" for i in range(n)
     )
     return body + calls(n)
 
@@ -121,12 +121,12 @@ def compare(title, make_macro, make_hand, sizes):
 
 def macro_run():
     print("\n(c) macro_run, cold cache — one full nested compile per distinct script")
-    (OUT / "gen_a.cr").write_text('puts "def gen_a : Int32\\n  1\\nend"\n')
-    (OUT / "gen_b.cr").write_text('puts "def gen_b : Int32\\n  2\\nend"\n')
+    (OUT / "gen_a.cr").write_text('puts "def gen_a -> Int32\\n  1\\nend"\n')
+    (OUT / "gen_b.cr").write_text('puts "def gen_b -> Int32\\n  2\\nend"\n')
 
     cases = {
-        "no macro_run": "def gen_a : Int32\n  1\nend\ndef gen_b : Int32\n  2\nend\ngen_a\ngen_b\n",
-        "one script": '{{ run("./gen_a.cr").stringify.id }}\ndef gen_b : Int32\n  2\nend\ngen_a\ngen_b\n',
+        "no macro_run": "def gen_a -> Int32\n  1\nend\ndef gen_b -> Int32\n  2\nend\ngen_a\ngen_b\n",
+        "one script": '{{ run("./gen_a.cr").stringify.id }}\ndef gen_b -> Int32\n  2\nend\ngen_a\ngen_b\n',
         "two scripts": '{{ run("./gen_a.cr").stringify.id }}\n{{ run("./gen_b.cr").stringify.id }}\ngen_a\ngen_b\n',
         "same script twice": '{{ run("./gen_a.cr").stringify.id }}\n{{ run("./gen_a.cr").stringify.id }}\ngen_a\n',
     }

@@ -38,10 +38,10 @@ import std/enumerable::{Enumerable}
 pub class Deque(T)
   # The ring: slot i of `capacity`. It fills as slots are first stored,
   # so its size is at most `capacity`, and grows in place.
-  @buffer : Array(T?)
-  @capacity : Int32
-  @size : Int32
-  @start : Int32
+  @buffer: Array(T?)
+  @capacity: Int32
+  @size: Int32
+  @start: Int32
 
   # An empty deque; the first push allocates.
   def initialize
@@ -52,7 +52,7 @@ pub class Deque(T)
   end
 
   # An empty deque with room for initial_capacity elements before it grows.
-  def initialize(initial_capacity : Int32)
+  def initialize(initial_capacity: Int32)
     raise "negative capacity" if initial_capacity < 0
     @start = 0
     @size = 0
@@ -61,7 +61,7 @@ pub class Deque(T)
   end
 
   # size copies of value.
-  def initialize(size : Int32, value : T)
+  def initialize(size: Int32, value: T)
     raise "negative size" if size < 0
     @start = 0
     @size = size
@@ -70,7 +70,7 @@ pub class Deque(T)
   end
 
   # size elements, each what the block answers for its index.
-  def self.new(size : Int32, & : Int32 -> T) : Deque(T)
+  def self.new(size: Int32, & : Int32 -> T) -> Deque(T)
     raise "negative size" if size < 0
     deq = Deque(T).new(size)
     i = 0
@@ -82,28 +82,28 @@ pub class Deque(T)
   end
 
   # The array's elements, in its order.
-  def self.new(items : Array(T)) : Deque(T)
+  def self.new(items: Array(T)) -> Deque(T)
     deq = Deque(T).new(items.size)
     items.each { |x| deq.push(x) }
     deq
   end
 
-  def size : Int32
+  def size -> Int32
     @size
   end
 
   # Slots allocated, live or not.
-  def capacity : Int32
+  def capacity -> Int32
     @capacity
   end
 
   # The element at a logical index, no bounds check; `Indexable#[]` does
   # the checking.
-  def unsafe_fetch(index : Int32) : T
+  def unsafe_fetch(index: Int32) -> T
     @buffer[slot_of(index)].as(T)
   end
 
-  def []=(index : Int32, value : T) : T
+  def []=(index: Int32, value: T) -> T
     asked = index
     index = @size + index if index < 0
     raise "index #{asked} out of range for #{@size} elements" if index < 0 || index >= @size
@@ -111,19 +111,19 @@ pub class Deque(T)
   end
 
   # Appends value; answers the deque.
-  def push(value : T) : Deque(T)
+  def push(value: T) -> Deque(T)
     ensure_capacity_for(1)
     store(slot_of(@size), value)
     @size = @size + 1
     self
   end
 
-  def <<(value : T) : Deque(T)
+  def <<(value: T) -> Deque(T)
     push(value)
   end
 
   # Removes and answers the last element.
-  def pop : T
+  def pop -> T
     raise "pop of an empty deque" if @size == 0
     @size = @size - 1
     slot = slot_of(@size)
@@ -131,12 +131,12 @@ pub class Deque(T)
     value
   end
 
-  def pop? : T?
+  def pop? -> T?
     @size == 0 ? nil : pop
   end
 
   # Removes the last n elements, or all of them when there are fewer.
-  def pop(n : Int32) : Nil
+  def pop(n: Int32) -> Nil
     raise "negative count: #{n}" if n < 0
     count = n > @size ? @size : n
     i = 0
@@ -147,7 +147,7 @@ pub class Deque(T)
   end
 
   # Prepends value; answers the deque.
-  def unshift(value : T) : Deque(T)
+  def unshift(value: T) -> Deque(T)
     ensure_capacity_for(1)
     @start = @start - 1
     @start = @start + @capacity if @start < 0
@@ -157,7 +157,7 @@ pub class Deque(T)
   end
 
   # Removes and answers the first element.
-  def shift : T
+  def shift -> T
     raise "shift of an empty deque" if @size == 0
     value = @buffer[@start].as(T)
     @size = @size - 1
@@ -166,12 +166,12 @@ pub class Deque(T)
     value
   end
 
-  def shift? : T?
+  def shift? -> T?
     @size == 0 ? nil : shift
   end
 
   # Removes the first n elements, or all of them when there are fewer.
-  def shift(n : Int32) : Nil
+  def shift(n: Int32) -> Nil
     raise "negative count: #{n}" if n < 0
     count = n > @size ? @size : n
     i = 0
@@ -184,7 +184,7 @@ pub class Deque(T)
   # Rotates in place so that the element at position n comes first; a
   # negative n rotates the other way. A full buffer only moves `@start`;
   # otherwise the shorter end is walked around.
-  def rotate_in_place(n : Int32 = 1) : Deque(T)
+  def rotate_in_place(n: Int32 = 1) -> Deque(T)
     return self if @size <= 1
     steps = n % @size
     steps = steps + @size if steps < 0
@@ -211,7 +211,7 @@ pub class Deque(T)
 
   # Inserts value before index; `size` appends, `-1` appends too (the
   # position after the last). The shorter side moves.
-  def insert(index : Int32, value : T) : Deque(T)
+  def insert(index: Int32, value: T) -> Deque(T)
     asked = index
     index = @size + 1 + index if index < 0
     raise "index #{asked} out of range for #{@size} elements" if index < 0 || index > @size
@@ -254,7 +254,7 @@ pub class Deque(T)
 
   # Removes and answers the element at index; the shorter side closes
   # the gap.
-  def delete_at(index : Int32) : T
+  def delete_at(index: Int32) -> T
     asked = index
     index = @size + index if index < 0
     raise "index #{asked} out of range for #{@size} elements" if index < 0 || index >= @size
@@ -297,7 +297,7 @@ pub class Deque(T)
   # Appends every element of other; answers the deque. The count is read
   # once: walking `other.size` while pushing grew it along with this deque
   # when the two were one, so `d.concat(d)` never ended.
-  def concat(other : Deque(T)) : Deque(T)
+  def concat(other: Deque(T)) -> Deque(T)
     count = other.size
     i = 0
     while i < count
@@ -307,13 +307,13 @@ pub class Deque(T)
     self
   end
 
-  def concat(items : Array(T)) : Deque(T)
+  def concat(items: Array(T)) -> Deque(T)
     items.each { |x| push(x) }
     self
   end
 
   # Forgets every element; the capacity stays.
-  def clear : Deque(T)
+  def clear -> Deque(T)
     while @size > 0
       pop
     end
@@ -325,7 +325,7 @@ pub class Deque(T)
   # other, as tuples compare (src/ris/object.ri). Restricted to
   # `Deque(T)`, a `Deque(Int32)` was taken for a `Deque(Int32?)` and not
   # back: the one equality answered true one way and false the other.
-  def ==(other : Deque(U)) : Bool forall U
+  def ==(other: Deque(U)) -> Bool forall U
     return false unless {{ T <= U || U <= T }} && @size == other.size
     i = 0
     while i < @size
@@ -338,7 +338,7 @@ pub class Deque(T)
   # `Deque{1, 2, 3}`, elements inspected.
   # Each element's text is written as it is made: a round's text is
   # freed when the round ends (SPEC 1.1).
-  def to_s : String
+  def to_s -> String
     w = "Deque{"
     first = true
     each do |value|
@@ -350,19 +350,19 @@ pub class Deque(T)
     w
   end
 
-  def inspect : String
+  def inspect -> String
     to_s
   end
 
   # The buffer slot of a logical index.
-  private def slot_of(index : Int32) : Int32
+  private def slot_of(index: Int32) -> Int32
     slot = @start + index
     slot = slot - @capacity if slot >= @capacity
     slot
   end
 
   # *value* into ring slot *slot*, filling the slots before it first.
-  private def store(slot : Int32, value : T) : T
+  private def store(slot: Int32, value: T) -> T
     while @buffer.size <= slot
       @buffer << nil
     end
@@ -372,14 +372,14 @@ pub class Deque(T)
   # The element in slot *src* moved to slot *dst*, whose old element is
   # no longer held: a swap, so no element is read out as a view of the
   # ring while the ring is written.
-  private def move(dst : Int32, src : Int32) : Nil
+  private def move(dst: Int32, src: Int32) -> Nil
     while @buffer.size <= dst
       @buffer << nil
     end
     @buffer.swap(dst, src)
   end
 
-  private def ensure_capacity_for(count : Int32) : Nil
+  private def ensure_capacity_for(count: Int32) -> Nil
     return if @size + count <= @capacity
     new_cap = @capacity == 0 ? 4 : @capacity * 2
     while new_cap < @size + count
@@ -390,7 +390,7 @@ pub class Deque(T)
 
   # Doubles the buffer. If the elements were wrapped, the shorter of the
   # two runs is moved so the logical order is contiguous again.
-  private def resize_to(new_cap : Int32) : Nil
+  private def resize_to(new_cap: Int32) -> Nil
     old_cap = @capacity
     @capacity = new_cap
     return if old_cap == 0
@@ -426,7 +426,7 @@ end
 impl IndexableMutable for Deque(T) forall T
   type Elem = T
 
-  def unsafe_put(index : Int32, value : T) : T
+  def unsafe_put(index: Int32, value: T) -> T
     store(slot_of(index), value)
   end
 end

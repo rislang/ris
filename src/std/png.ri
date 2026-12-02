@@ -80,18 +80,18 @@ import std/static_array::{StaticArray}
 # in the file where that helps.
 @[OnTape]
 pub struct PngError
-  getter message : String
+  getter message: String
 
-  def initialize(@message : String)
+  def initialize(@message: String)
   end
 
-  def to_s : String
+  def to_s -> String
     @message
   end
 end
 
 impl Error for PngError
-  def message : String
+  def message -> String
     @message
   end
 end
@@ -110,9 +110,9 @@ end
 # color that is to be read as transparent (a gray value, or red, green and
 # blue), in the image's own depth.
 pub class Image
-  getter error : PngError? = nil
+  getter error: PngError? = nil
 
-  def initialize(d : PngDecode, data : String, idats : Array({Int32, Int32}))
+  def initialize(d: PngDecode, data: String, idats: Array({Int32, Int32}))
     @width = d.width
     @height = d.height
     @layout = d.layout
@@ -166,14 +166,14 @@ pub class Image
     @transparent = d.key
   end
 
-  getter width : Int32
-  getter height : Int32
-  getter layout : Layout
-  getter depth : Int32
-  getter samples : String
-  getter transparent : Array(Int32)?
+  getter width: Int32
+  getter height: Int32
+  getter layout: Layout
+  getter depth: Int32
+  getter samples: String
+  getter transparent: Array(Int32)?
 
-  def initialize(@width : Int32, @height : Int32, @layout : Layout, @depth : Int32, @samples : String, @transparent : Array(Int32)? = nil)
+  def initialize(@width: Int32, @height: Int32, @layout: Layout, @depth: Int32, @samples: String, @transparent: Array(Int32)? = nil)
     raise "Image: a width and height are at least 1, not #{width}x#{height}" if width < 1 || height < 1
     raise "Image: a sample is 8 or 16 bits, not #{depth}" unless depth == 8 || depth == 16
     want = width.to_i64 * height.to_i64 * Image.channels_of(layout).to_i64 * (depth // 8).to_i64
@@ -194,7 +194,7 @@ pub class Image
     end
   end
 
-  def self.channels_of(layout : Layout) : Int32
+  def self.channels_of(layout: Layout) -> Int32
     case layout
     when Layout::Gray      then 1
     when Layout::GrayAlpha then 2
@@ -203,7 +203,7 @@ pub class Image
     end
   end
 
-  def self.layout_name(layout : Layout) : String
+  def self.layout_name(layout: Layout) -> String
     case layout
     when Layout::Gray      then "Gray"
     when Layout::GrayAlpha then "GrayAlpha"
@@ -212,13 +212,13 @@ pub class Image
     end
   end
 
-  def channels : Int32
+  def channels -> Int32
     Image.channels_of(@layout)
   end
 
   # Sample *c* of the pixel at column *x*, row *y*: 0 to 255, or to 65535
   # at depth 16. Outside the image, a panic.
-  def sample(x : Int32, y : Int32, c : Int32) : Int32
+  def sample(x: Int32, y: Int32, c: Int32) -> Int32
     if x < 0 || x >= @width || y < 0 || y >= @height || c < 0 || c >= channels
       raise "Image: no sample #{c} at (#{x}, #{y}) in a #{@width}x#{@height} #{Image.layout_name(@layout)} image"
     end
@@ -234,7 +234,7 @@ pub class Image
   # Four bytes a pixel, red, green, blue and alpha. A gray sample is all
   # three colors; a pixel of the transparent color has alpha 0, any other
   # without an alpha sample 255; a 16-bit sample is its high byte.
-  def to_rgba8 : String
+  def to_rgba8 -> String
     n = @width * @height
     ch = channels
     wide = @depth == 16
@@ -294,42 +294,42 @@ end
 # `translated_keyword` are iTXt's, "" for the other two.
 @[OnTape]
 pub struct PngText
-  getter chunk : String
-  getter keyword : String
-  getter text : String
-  getter language : String
-  getter translated_keyword : String
+  getter chunk: String
+  getter keyword: String
+  getter text: String
+  getter language: String
+  getter translated_keyword: String
 
-  def initialize(@chunk : String, @keyword : String, @text : String, @language : String = "", @translated_keyword : String = "")
+  def initialize(@chunk: String, @keyword: String, @text: String, @language: String = "", @translated_keyword: String = "")
   end
 end
 
 # A decoded file: the image and what the file said about it.
 pub class PngFile
-  getter image : Image
+  getter image: Image
   # IHDR's color type (0, 2, 3, 4 or 6) and bit depth, as written.
-  getter color_type : Int32
-  getter bit_depth : Int32
-  getter interlaced : Bool
+  getter color_type: Int32
+  getter bit_depth: Int32
+  getter interlaced: Bool
   # PLTE's entries, red, green and blue a byte each; "" without one.
-  getter palette : String
+  getter palette: String
   # tRNS as written: an alpha byte per palette entry, or the transparent
   # gray or RGB sample(s) as two bytes each; "" without one.
-  getter transparency : String
+  getter transparency: String
   # gAMA's value, the gamma times 100,000; nil without one.
-  getter gamma : Int32?
+  getter gamma: Int32?
   # sRGB's rendering intent, 0 to 3; nil without one.
-  getter srgb_intent : Int32?
+  getter srgb_intent: Int32?
   # iCCP's profile name and the profile inflated; nil without one.
-  getter icc_name : String?
-  getter icc_profile : String?
-  getter texts : Array(PngText)
+  getter icc_name: String?
+  getter icc_profile: String?
+  getter texts: Array(PngText)
   # The ancillary chunks skipped, by name, in file order.
-  getter skipped : Array(String)
+  getter skipped: Array(String)
 
-  def initialize(@image : Image, @color_type : Int32, @bit_depth : Int32, @interlaced : Bool, @palette : String,
-                 @transparency : String, @gamma : Int32?, @srgb_intent : Int32?, @icc_name : String?,
-                 @icc_profile : String?, @texts : Array(PngText), @skipped : Array(String))
+  def initialize(@image: Image, @color_type: Int32, @bit_depth: Int32, @interlaced: Bool, @palette: String,
+                 @transparency: String, @gamma: Int32?, @srgb_intent: Int32?, @icc_name: String?,
+                 @icc_profile: String?, @texts: Array(PngText), @skipped: Array(String))
   end
 end
 
@@ -343,38 +343,38 @@ struct Adam7
 
   # The columns (or rows) a pass has of *size*: none where the image is
   # smaller than the pass's first one.
-  def self.span(size : Int32, start : Int32, step : Int32) : Int32
+  def self.span(size: Int32, start: Int32, step: Int32) -> Int32
     size > start ? (size - start + step - 1) // step : 0
   end
 end
 
 struct PngBytes
-  def self.be32(p : String, at : Int32) : UInt32
+  def self.be32(p: String, at: Int32) -> UInt32
     (p[at].to_u32 << 24) | (p[at + 1].to_u32 << 16) | (p[at + 2].to_u32 << 8) | p[at + 3].to_u32
   end
 
-  def self.put32(io : String::Builder, v : UInt32) : Nil
+  def self.put32(io: String::Builder, v: UInt32) -> Nil
     io.push((v >> 24).to_u8)
     io.push(((v >> 16) & 255_u32).to_u8)
     io.push(((v >> 8) & 255_u32).to_u8)
     io.push((v & 255_u32).to_u8)
   end
 
-  def self.slice(p : String, at : Int32, count : Int32) : String
+  def self.slice(p: String, at: Int32, count: Int32) -> String
     p[at, count]
   end
 
   # *count* bytes of *src* from *at* as a String.
-  def self.text(src : Array(UInt8), at : Int32, count : Int32) : String
+  def self.text(src: Array(UInt8), at: Int32, count: Int32) -> String
     String.build(count) { |w| count.times { |i| w.push(src[at + i]) } }
   end
 
-  def self.hex(v : UInt32) : String
+  def self.hex(v: UInt32) -> String
     "0x" + v.to_s(16).rjust(8, '0')
   end
 
   # Latin-1, which tEXt and zTXt hold, as UTF-8.
-  def self.latin1(s : String) : String
+  def self.latin1(s: String) -> String
     p = s
     io = String::Builder.new(s.bytesize + 8)
     i = 0
@@ -392,7 +392,7 @@ struct PngBytes
   end
 
   # A UTF-8 string as Latin-1, or nil when a character is past U+00FF.
-  def self.to_latin1(s : String) : String?
+  def self.to_latin1(s: String) -> String?
     io = String::Builder.new(s.bytesize)
     fits = true
     s.each_char do |c|
@@ -406,7 +406,7 @@ struct PngBytes
   end
 
   # Where the first NUL at or after *from* is, before *limit*; -1 if none.
-  def self.nul(p : String, from : Int32, limit : Int32) : Int32
+  def self.nul(p: String, from: Int32, limit: Int32) -> Int32
     i = from
     while i < limit
       return i if p[i] == 0_u8
@@ -421,7 +421,7 @@ struct PngFilter
   # Paeth's predictor: whichever of the left, upper and upper-left bytes
   # is nearest to left + upper - upper-left, the left first of equals, then
   # the upper.
-  def self.paeth(a : Int32, b : Int32, c : Int32) : Int32
+  def self.paeth(a: Int32, b: Int32, c: Int32) -> Int32
     pp = a + b - c
     pa = (pp - a).abs
     pb = (pp - b).abs
@@ -438,7 +438,7 @@ struct PngFilter
   # The prediction filter *f* makes for byte *i* of a row, given the row
   # itself (unfiltered), the row above (zeros for the first) and the
   # bytes per pixel.
-  def self.predict(f : Int32, cur : Array(UInt8), prev : Array(UInt8), i : Int32, bpp : Int32) : Int32
+  def self.predict(f: Int32, cur: Array(UInt8), prev: Array(UInt8), i: Int32, bpp: Int32) -> Int32
     a = i >= bpp ? cur[i - bpp].to_i32 : 0
     b = prev[i].to_i32
     case f
@@ -453,36 +453,36 @@ end
 
 # The decoding of one file, once its chunks are read.
 class PngDecode
-  @width : Int32
-  @height : Int32
-  @depth : Int32
-  @ctype : Int32
-  @interlace : Bool
-  @plte : String
-  @trns : String
+  @width: Int32
+  @height: Int32
+  @depth: Int32
+  @ctype: Int32
+  @interlace: Bool
+  @plte: String
+  @trns: String
 
-  def initialize(@width : Int32, @height : Int32, @depth : Int32, @ctype : Int32, @interlace : Bool, @plte : String, @trns : String)
+  def initialize(@width: Int32, @height: Int32, @depth: Int32, @ctype: Int32, @interlace: Bool, @plte: String, @trns: String)
   end
 
-  def width : Int32
+  def width -> Int32
     @width
   end
 
-  def height : Int32
+  def height -> Int32
     @height
   end
 
-  def palette_entries : Int32
+  def palette_entries -> Int32
     @plte.bytesize // 3
   end
 
   # The image as a refusal names it: "64x64 RGB image at 8 bits".
-  def layout_desc : String
+  def layout_desc -> String
     "#{@width}x#{@height}#{@interlace ? " interlaced" : ""} image of color type #{@ctype} at #{@depth} bits"
   end
 
   # Samples a pixel has in the file: a palette index is one.
-  def file_channels : Int32
+  def file_channels -> Int32
     case @ctype
     when 0 then 1
     when 2 then 3
@@ -492,29 +492,29 @@ class PngDecode
     end
   end
 
-  def bits_per_pixel : Int32
+  def bits_per_pixel -> Int32
     file_channels * @depth
   end
 
-  def row_bytes(cols : Int32) : Int64
+  def row_bytes(cols: Int32) -> Int64
     (cols.to_i64 * bits_per_pixel.to_i64 + 7_i64) // 8_i64
   end
 
-  def passes : Int32
+  def passes -> Int32
     @interlace ? 7 : 1
   end
 
-  def pass_cols(pass : Int32) : Int32
+  def pass_cols(pass: Int32) -> Int32
     @interlace ? Adam7.span(@width, Adam7::X0[pass], Adam7::DX[pass]) : @width
   end
 
-  def pass_rows(pass : Int32) : Int32
+  def pass_rows(pass: Int32) -> Int32
     @interlace ? Adam7.span(@height, Adam7::Y0[pass], Adam7::DY[pass]) : @height
   end
 
   # The bytes the zlib stream inflates to: per pass with pixels, each row
   # its filter byte and its bytes.
-  def raw_size : Int64
+  def raw_size -> Int64
     total = 0_i64
     pass = 0
     while pass < passes
@@ -526,7 +526,7 @@ class PngDecode
     total
   end
 
-  def layout : Layout
+  def layout -> Layout
     case @ctype
     when 0 then Layout::Gray
     when 2 then Layout::RGB
@@ -536,17 +536,17 @@ class PngDecode
     end
   end
 
-  def out_depth : Int32
+  def out_depth -> Int32
     @depth == 16 ? 16 : 8
   end
 
-  def out_size : Int64
+  def out_size -> Int64
     @width.to_i64 * @height.to_i64 * Image.channels_of(layout).to_i64 * (out_depth // 8).to_i64
   end
 
   # The filters undone in place, pass by pass: nil, or the error for a row
   # whose filter type is not one of the five.
-  def unfilter(raw : Array(UInt8)) : PngError?
+  def unfilter(raw: Array(UInt8)) -> PngError?
     bpp = bits_per_pixel // 8
     bpp = 1 if bpp < 1
     at = 0
@@ -578,7 +578,7 @@ class PngDecode
   end
 
   # Row *cur* of *raw* unfiltered against row *prev* (-1: zeros).
-  def self.unfilter_row(f : Int32, raw : Array(UInt8), cur : Int32, prev : Int32, n : Int32, bpp : Int32) : Nil
+  def self.unfilter_row(f: Int32, raw: Array(UInt8), cur: Int32, prev: Int32, n: Int32, bpp: Int32) -> Nil
     i = 0
     case f
     when 0
@@ -615,7 +615,7 @@ class PngDecode
 
   # The unfiltered rows written into the image's samples *dst*: -1, or
   # the first palette index past the palette.
-  def unpack(raw : Array(UInt8), dst : Array(UInt8)) : Int32
+  def unpack(raw: Array(UInt8), dst: Array(UInt8)) -> Int32
     bad = -1
     fch = file_channels
     och = Image.channels_of(layout)
@@ -700,7 +700,7 @@ class PngDecode
   # tRNS for a gray or RGB image as the `Image`'s transparent color, in
   # its depth: nil without one, or where a sample is past what the bit
   # depth holds, which no pixel can match.
-  def key : Array(Int32)?
+  def key -> Array(Int32)?
     return nil if @trns.empty? || @ctype == 3
     p = @trns
     mask = (1 << @depth) - 1
@@ -720,19 +720,19 @@ end
 # The encoding of one image: the rows of each pass, packed, filtered and
 # deflated.
 class PngEncode
-  @width : Int32
-  @height : Int32
-  @depth : Int32
-  @ctype : Int32
-  @interlace : Bool
-  @src : String
+  @width: Int32
+  @height: Int32
+  @depth: Int32
+  @ctype: Int32
+  @interlace: Bool
+  @src: String
   # Bytes per pixel in *src*: whole bytes, or one palette index a byte.
-  @px : Int32
+  @px: Int32
 
-  def initialize(@width : Int32, @height : Int32, @depth : Int32, @ctype : Int32, @interlace : Bool, @src : String, @px : Int32)
+  def initialize(@width: Int32, @height: Int32, @depth: Int32, @ctype: Int32, @interlace: Bool, @src: String, @px: Int32)
   end
 
-  def channels : Int32
+  def channels -> Int32
     case @ctype
     when 0 then 1
     when 2 then 3
@@ -742,12 +742,12 @@ class PngEncode
     end
   end
 
-  def row_bytes(cols : Int32) : Int32
+  def row_bytes(cols: Int32) -> Int32
     ((cols.to_i64 * (channels * @depth).to_i64 + 7_i64) // 8_i64).to_i32
   end
 
   # The filtered image data: the bytes the zlib stream holds.
-  def filtered : String
+  def filtered -> String
     passes = @interlace ? 7 : 1
     total = 0_i64
     pass = 0
@@ -803,7 +803,7 @@ class PngEncode
   end
 
   # One row of a pass, as the file holds it before filtering.
-  def pack(row : Array(UInt8), y : Int32, x0 : Int32, dx : Int32, cols : Int32, n : Int32) : Nil
+  def pack(row: Array(UInt8), y: Int32, x0: Int32, dx: Int32, cols: Int32, n: Int32) -> Nil
     base = y * @width
     if @ctype != 3 || @depth == 8
       x = 0
@@ -835,7 +835,7 @@ class PngEncode
 
   # The filter whose output has the least sum of absolute values, its
   # bytes read as signed (section 12.8); the first of equals.
-  def self.choose(cur : Array(UInt8), prev : Array(UInt8), n : Int32, bpp : Int32, trial : Array(UInt8)) : Int32
+  def self.choose(cur: Array(UInt8), prev: Array(UInt8), n: Int32, bpp: Int32, trial: Array(UInt8)) -> Int32
     best = 0
     best_sum = 9223372036854775807_i64
     f = 0
@@ -857,7 +857,7 @@ class PngEncode
     best
   end
 
-  def self.apply(f : Int32, cur : Array(UInt8), prev : Array(UInt8), n : Int32, bpp : Int32, dst : Array(UInt8)) : Nil
+  def self.apply(f: Int32, cur: Array(UInt8), prev: Array(UInt8), n: Int32, bpp: Int32, dst: Array(UInt8)) -> Nil
     i = 0
     while i < n
       dst[i] = cur[i] &- (PngFilter.predict(f, cur, prev, i, bpp) & 255).to_u8
@@ -869,9 +869,9 @@ end
 # A decode constructs its retained chunks in the caller's scope.
 @[OnTape]
 struct RisPngRead
-  getter result : PngFile | PngError = PngError.new("png: incomplete file")
+  getter result: PngFile | PngError = PngError.new("png: incomplete file")
 
-  def initialize(data : String, max_pixels : Int64)
+  def initialize(data: String, max_pixels: Int64)
     kept = String::Builder.new(data.bytesize)
     p = data
     n = data.bytesize
@@ -1155,22 +1155,22 @@ pub struct Png
   # The file in *data*, decoded; or what is wrong with it. A file whose
   # IHDR claims more than *max_pixels* pixels is refused before anything
   # is allocated for them.
-  def self.decode(data : String, max_pixels : Int64 = MAX_PIXELS) : PngFile | PngError
+  def self.decode(data: String, max_pixels: Int64 = MAX_PIXELS) -> PngFile | PngError
     Png.result(RisPngRead.new(data, max_pixels))
   end
 
-  def self.result(read : RisPngRead) : PngFile | PngError
+  def self.result(read: RisPngRead) -> PngFile | PngError
     read.result
   end
 
-  def self.keep(value : String, into : String::Builder) : String
+  def self.keep(value: String, into: String::Builder) -> String
     at = into.bytesize
     into << value
     into.finish[at, value.bytesize]
   end
 
   # tEXt, zTXt or iTXt (sections 11.3.3.2-4).
-  def self.read_text(name : String, p : String, body : Int32, len : Int32, kept : String::Builder) : PngText | PngError
+  def self.read_text(name: String, p: String, body: Int32, len: Int32, kept: String::Builder) -> PngText | PngError
     limit = body + len
     z = PngBytes.nul(p, body, limit)
     return PngError.new(Png.keep("png: a #{name} keyword is not ended by a NUL", kept)) if z < 0
@@ -1206,7 +1206,7 @@ pub struct Png
   end
 
   # A zlib stream in a metadata chunk, inflated to at most MAX_METADATA.
-  def self.inflate_metadata(stream : String, name : String) : String | PngError
+  def self.inflate_metadata(stream: String, name: String) -> String | PngError
     inf = Inflater.new(Envelope::Zlib, nil, stream)
     io = String::Builder.new
     while true
@@ -1221,17 +1221,17 @@ pub struct Png
 
   # The image data inflated into exactly the bytes IHDR promised, the
   # filters undone, and the pixels laid out.
-  def self.pixels(d : PngDecode, data : String, idats : Array({Int32, Int32})) : Image | PngError
+  def self.pixels(d: PngDecode, data: String, idats: Array({Int32, Int32})) -> Image | PngError
     Png.image(Image.new(d, data, idats))
   end
 
-  def self.image(image : Image) : Image | PngError
+  def self.image(image: Image) -> Image | PngError
     image.error || image
   end
 
   # *image* as a PNG file. *texts* are written as tEXt chunks, keyword
   # and text, or as iTXt where the text is not Latin-1.
-  def self.encode(image : Image, interlace : Bool = false, texts : Array({String, String}) = [] of {String, String}) : String
+  def self.encode(image: Image, interlace: Bool = false, texts: Array({String, String}) = [] of {String, String}) -> String
     ctype = case image.layout
             when Layout::Gray      then 0
             when Layout::GrayAlpha then 4
@@ -1256,8 +1256,8 @@ pub struct Png
   # entry of *palette*, whose entries are red, green, blue and alpha. The
   # bit depth is the smallest of 1, 2, 4 and 8 the palette fits; tRNS is
   # written up to the last entry that is not opaque.
-  def self.encode_indexed(width : Int32, height : Int32, indices : String, palette : Array({Int32, Int32, Int32, Int32}),
-                          interlace : Bool = false, texts : Array({String, String}) = [] of {String, String}) : String
+  def self.encode_indexed(width: Int32, height: Int32, indices: String, palette: Array({Int32, Int32, Int32, Int32}),
+                          interlace: Bool = false, texts: Array({String, String}) = [] of {String, String}) -> String
     raise "Png: a width and height are at least 1, not #{width}x#{height}" if width < 1 || height < 1
     raise "Png: a palette has 1 to 256 entries, not #{palette.size}" if palette.empty? || palette.size > 256
     if indices.bytesize.to_i64 != width.to_i64 * height.to_i64
@@ -1291,8 +1291,8 @@ pub struct Png
     Png.assemble(width, height, depth, 3, interlace, plte.to_s, alpha.to_s, texts, enc.filtered)
   end
 
-  def self.assemble(width : Int32, height : Int32, depth : Int32, ctype : Int32, interlace : Bool, plte : String,
-                    trns : String, texts : Array({String, String}), filtered : String) : String
+  def self.assemble(width: Int32, height: Int32, depth: Int32, ctype: Int32, interlace: Bool, plte: String,
+                    trns: String, texts: Array({String, String}), filtered: String) -> String
     chunks = texts.map { |t| Png.text_chunk(t[0], t[1]) }
     d = Deflater.new(Envelope::Zlib)
     stream = d.compress(filtered) + d.finish
@@ -1322,7 +1322,7 @@ pub struct Png
 
   # A keyword is 1 to 79 Latin-1 printable bytes, no space at either end
   # and no two together (section 11.3.3.2): anything else is a panic.
-  def self.text_chunk(keyword : String, text : String) : {String, String}
+  def self.text_chunk(keyword: String, text: String) -> {String, String}
     kw = PngBytes.to_latin1(keyword)
     ok = keyword.bytesize > 0 && !keyword.starts_with?(" ") && !keyword.ends_with?(" ") && !keyword.includes?("  ")
     if kw
@@ -1344,7 +1344,7 @@ pub struct Png
     end
   end
 
-  def self.chunk(io : String::Builder, name : String, data : String) : Nil
+  def self.chunk(io: String::Builder, name: String, data: String) -> Nil
     PngBytes.put32(io, data.bytesize.to_u32)
     io << name
     io << data

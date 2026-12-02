@@ -9,7 +9,7 @@
 module std/derives
 
 pub trait Show
-  abstract def show : String
+  abstract def show -> String
 end
 
 # A type this module exports, implementing a trait this module exports. A derive
@@ -17,14 +17,14 @@ end
 # `.rimod` when its source is gone.
 @[OnTape]
 pub struct Name
-  @text : String
+  @text: String
 
-  def initialize(@text : String)
+  def initialize(@text: String)
   end
 end
 
 impl Show for Name
-  def show : String
+  def show -> String
     "<" + @text + ">"
   end
 end
@@ -32,7 +32,7 @@ end
 # Renders a value as its type name and its fields. One macro, any declaration:
 # the fields come from whichever type the derive is written in.
 pub macro described(declaration)
-  def described : String
+  def described -> String
     result = {{declaration[:name]}} + "("
     {% for field in declaration[:fields] %}
       result = result + {{field[:name]}} + "=" + {{field[:name].id}}.to_s + " "
@@ -45,7 +45,7 @@ end
 # the fields that answer yes are rendered, and each one is rendered by calling
 # the trait's method. A field whose type this macro cannot see answers `nil`.
 pub macro shown(declaration)
-  def shown : String
+  def shown -> String
     result = ""
     {% for field in declaration[:fields] %}
       {% if field[:type] && field[:type] <= Show %}

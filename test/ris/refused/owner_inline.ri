@@ -1,6 +1,6 @@
 class Workspace
-  getter left : Array(Int32)
-  getter right : Array(Int32)
+  getter left: Array(Int32)
+  getter right: Array(Int32)
 
   def initialize
     @left = Array(Int32).new
@@ -8,7 +8,7 @@ class Workspace
   end
 end
 
-def use(w : Workspace)
+def use(w: Workspace)
   w.left.size
 end
 

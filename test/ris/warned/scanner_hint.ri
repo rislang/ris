@@ -2,14 +2,14 @@
 # String::Scanner named as the way to keep text and offset together.
 @[OnTape]
 struct Words
-  @text : String
-  @pos : Int32
+  @text: String
+  @pos: Int32
 
-  def initialize(@text : String)
+  def initialize(@text: String)
     @pos = 0
   end
 
-  def count : Int32
+  def count -> Int32
     n = 0
     while @pos < @text.bytesize
       n += 1 if @text[@pos] == 32

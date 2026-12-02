@@ -4,7 +4,7 @@ import std/dns::{SvcbStore}
 # into the store, not left viewing the message they were read from, which
 # goes with the def (or the lookup) that read it.
 
-def parse_into(store : SvcbStore) : Nil
+def parse_into(store: SvcbStore) -> Nil
   data = String::Builder.new(16)
   # Priority 1, target ".", SvcParam port (key 3), 2 bytes: 443.
   data.write_byte(0_u8)

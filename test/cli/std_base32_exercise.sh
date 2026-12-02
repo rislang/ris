@@ -101,7 +101,7 @@ fi
 
 # The oracles below write an iyi program of their cases, run it, and read
 # what it printed against Python's answers.
-HELPERS='def b(hex : String) : Array(UInt8)
+HELPERS='def b(hex: String) -> Array(UInt8)
   p = hex.to_unsafe
   Array(UInt8).new(hex.bytesize // 2) do |i|
     hi = p[i * 2].to_i32
@@ -112,7 +112,7 @@ HELPERS='def b(hex : String) : Array(UInt8)
   end
 end
 
-def hex(answer : Array(UInt8) | Base32Error) : String
+def hex(answer: Array(UInt8) | Base32Error) -> String
   return "refused" if answer.is_a?(Base32Error)
   digits = "0123456789abcdef"
   text = "ok "

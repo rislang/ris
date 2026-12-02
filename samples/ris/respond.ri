@@ -19,7 +19,7 @@ import std/int
 
 N = 1600000_i64 # BENCH_N
 
-def xs_next(x : UInt64) : UInt64
+def xs_next(x: UInt64) -> UInt64
   v = x
   v = v ^ (v << 13)
   v = v ^ (v >> 7)
@@ -27,33 +27,33 @@ def xs_next(x : UInt64) : UInt64
   v
 end
 
-def xs_mod(x : UInt64, k : Int64) : Int64
+def xs_mod(x: UInt64, k: Int64) -> Int64
   (x % k.to_u64).to_i64
 end
 
 @[OnTape]
 struct Item
-  getter sku : String
-  getter qty : Int64
-  getter price : Int64
+  getter sku: String
+  getter qty: Int64
+  getter price: Int64
 
-  def initialize(@sku : String, @qty : Int64, @price : Int64)
+  def initialize(@sku: String, @qty: Int64, @price: Int64)
   end
 end
 
 @[OnTape]
 struct Resp
-  getter id : Int64
-  getter user : String
-  getter items : Array(Item)
+  getter id: Int64
+  getter user: String
+  getter items: Array(Item)
 
-  def initialize(@id : Int64, @user : String, @items : Array(Item))
+  def initialize(@id: Int64, @user: String, @items: Array(Item))
   end
 end
 
 # A user name of 3..10 letters; one in eight carries a quote or a backslash
 # so the escaping path in the renderer is real.
-def name_of(seed : UInt64) : String
+def name_of(seed: UInt64) -> String
   r = xs_next(seed)
   n = 3_i64 + xs_mod(r, 8_i64)
   odd = xs_mod(r >> 8, 8_i64) == 0_i64
@@ -73,7 +73,7 @@ end
 
 # A stock keeping unit: two letters and four digits, written onto the
 # end of *into*: a view of it.
-def sku_of(seed : UInt64, into : String::Builder) : String
+def sku_of(seed: UInt64, into: String::Builder) -> String
   from = into.bytesize
   r = xs_next(seed)
   into.push((65_i64 + xs_mod(r, 26_i64)).to_u8)
@@ -89,14 +89,14 @@ end
 
 # One call, so the items are made in the caller's scope; each one's SKU
 # goes into the caller's *skus*, which it views.
-def make_items(seed : UInt64, n : Int64, skus : String::Builder) : Array(Item)
+def make_items(seed: UInt64, n: Int64, skus: String::Builder) -> Array(Item)
   Array(Item).new(n.to_i32) do
     seed = xs_next(seed)
     Item.new(sku_of(seed, skus), 1_i64 + xs_mod(seed >> 8, 5_i64), 100_i64 + xs_mod(seed >> 16, 99900_i64))
   end
 end
 
-def emit_str(buf : String::Builder, s : String) : Nil
+def emit_str(buf: String::Builder, s: String) -> Nil
   buf.push(34_u8)
   s.each_byte do |c|
     buf.push(92_u8) if c == 34_u8 || c == 92_u8
@@ -105,7 +105,7 @@ def emit_str(buf : String::Builder, s : String) : Nil
   buf.push(34_u8)
 end
 
-def render(r : Resp) : String
+def render(r: Resp) -> String
   String.build(256) do |buf|
     buf.append("{\"id\":")
     buf.append_int(r.id)
@@ -132,7 +132,7 @@ def render(r : Resp) : String
   end
 end
 
-def fnv(s : String) : UInt64
+def fnv(s: String) -> UInt64
   h = 14695981039346656037_u64
   s.each_byte { |c| h = (h ^ c.to_u64) &* 1099511628211_u64 }
   h

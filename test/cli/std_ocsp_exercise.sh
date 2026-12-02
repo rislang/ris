@@ -688,7 +688,7 @@ prove_broken "a delegated responder's time unchecked" "a delegated responder out
 prove_broken "a delegated responder's keyUsage unchecked" "a delegated responder not allowed digitalSignature: expected" \
   '    return "the responder #{name} is not allowed digitalSignature" if usage && (usage >> Certificate::KEY_DIGITAL_SIGNATURE) & 1 == 0' ''
 prove_broken "the responder matched by any name" "a delegated responder without id-kp-OCSPSigning: expected" \
-  '  private def names?(candidate : Certificate) : Bool' '  private def names?(candidate : Certificate) : Bool
+  '  private def names?(candidate: Certificate) -> Bool' '  private def names?(candidate: Certificate) -> Bool
     return true'
 prove_broken "the responder's key hash under another hash" "a good response from the issuer, by key hash: expected" \
   '      return SHA1.hash_bytes(candidate.public_key_bits) == hash' '      return SHA256.hash_bytes(candidate.public_key_bits)[0, 20] == hash'

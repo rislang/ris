@@ -4,16 +4,16 @@
 # compile time (SPEC 3.3), not left to the bounds check.
 @[OnTape]
 struct Shrinker
-  def initialize(@a : Array(Int32))
+  def initialize(@a: Array(Int32))
   end
 
-  def clear : Bool
+  def clear -> Bool
     @a.clear
     true
   end
 end
 
-def held(a : Array(Int32), holder : Shrinker)
+def held(a: Array(Int32), holder: Shrinker)
   i = 0
   while i < a.size
     holder.clear

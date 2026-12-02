@@ -9,6 +9,6 @@ module boot/config
 # and source order inside it is already total.
 puts "1. boot/config"
 
-pub def name : String
+pub def name -> String
   "iyi"
 end

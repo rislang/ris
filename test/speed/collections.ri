@@ -1,7 +1,7 @@
 # Measurements only: former collection gate workloads, with no budget.
 module main
 
-def oldest(table : Hash(Int32, Int32)) : Int32
+def oldest(table: Hash(Int32, Int32)) -> Int32
   table.each { |key, value| return key }
   -1
 end

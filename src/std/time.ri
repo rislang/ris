@@ -47,9 +47,9 @@ import std/list::{List}
 import std/tuple
 
 pub struct DayOfWeek
-  getter value : Int32
+  getter value: Int32
 
-  def initialize(@value : Int32)
+  def initialize(@value: Int32)
     # `DayOfWeek.new(7)` is Sunday; `DayOfWeek.new(-1)` and `new(8)` were
     # Sunday too, because `to_s` answered "Sunday" for everything it did
     # not recognise. A day is one of seven.
@@ -66,50 +66,50 @@ pub struct DayOfWeek
   Saturday  = DayOfWeek.new(6)
   Sunday    = DayOfWeek.new(7)
 
-  def ==(other : DayOfWeek) : Bool
+  def ==(other: DayOfWeek) -> Bool
     @value == other.value
   end
 
-  def ===(other : DayOfWeek) : Bool
+  def ===(other: DayOfWeek) -> Bool
     @value == other.value
   end
 
   # Hashing follows `==`. Without it a day hashed to its type, `Object#hash`'s
   # default: `Monday.hash == Sunday.hash`, and every day a table held went to
   # one slot.
-  def hash : Int32
+  def hash -> Int32
     @value
   end
 
-  def monday? : Bool
+  def monday? -> Bool
     @value == 1
   end
 
-  def tuesday? : Bool
+  def tuesday? -> Bool
     @value == 2
   end
 
-  def wednesday? : Bool
+  def wednesday? -> Bool
     @value == 3
   end
 
-  def thursday? : Bool
+  def thursday? -> Bool
     @value == 4
   end
 
-  def friday? : Bool
+  def friday? -> Bool
     @value == 5
   end
 
-  def saturday? : Bool
+  def saturday? -> Bool
     @value == 6
   end
 
-  def sunday? : Bool
+  def sunday? -> Bool
     @value == 7
   end
 
-  def to_s : String
+  def to_s -> String
     case @value
     when 1 then "Monday"
     when 2 then "Tuesday"
@@ -129,29 +129,29 @@ end
 # stood at and the text; `position` is that byte, counted from 0.
 @[OnTape]
 pub struct TimeParseError
-  getter message : String
-  getter input : String
-  getter position : Int32
+  getter message: String
+  getter input: String
+  getter position: Int32
 
-  def initialize(@message : String, @input : String, @position : Int32)
+  def initialize(@message: String, @input: String, @position: Int32)
   end
 
-  def to_s : String
+  def to_s -> String
     @message
   end
 end
 
 impl Error for TimeParseError
-  def message : String
+  def message -> String
     @message
   end
 end
 
 pub struct Span
-  @seconds : Int64
-  getter nanoseconds : Int32
+  @seconds: Int64
+  getter nanoseconds: Int32
 
-  def initialize(seconds : Int64 = 0_i64, nanoseconds : Int32 = 0)
+  def initialize(seconds: Int64 = 0_i64, nanoseconds: Int32 = 0)
     sec = Span.add_seconds(seconds, nanoseconds.to_i64 // 1000000000_i64)
     nsec = (nanoseconds.to_i64 % 1000000000_i64).to_i32
     if sec > 0 && nsec < 0
@@ -165,7 +165,7 @@ pub struct Span
     @nanoseconds = nsec
   end
 
-  def self.new(*, days : Int64 = 0_i64, hours : Int64 = 0_i64, minutes : Int64 = 0_i64, seconds : Int64 = 0_i64, milliseconds : Int64 = 0_i64, nanoseconds : Int64 = 0_i64) : Span
+  def self.new(*, days: Int64 = 0_i64, hours: Int64 = 0_i64, minutes: Int64 = 0_i64, seconds: Int64 = 0_i64, milliseconds: Int64 = 0_i64, nanoseconds: Int64 = 0_i64) -> Span
     total_sec = mul_seconds(days, 86400_i64)
     total_sec = add_seconds(total_sec, mul_seconds(hours, 3600_i64))
     total_sec = add_seconds(total_sec, mul_seconds(minutes, 60_i64))
@@ -181,7 +181,7 @@ pub struct Span
   # prelude's "arithmetic overflow", a sentence that named no span. The
   # wrapping sum is compared with an addend to see whether it wrapped; the
   # product is bounded before it is taken.
-  def self.add_seconds(a : Int64, b : Int64) : Int64
+  def self.add_seconds(a: Int64, b: Int64) -> Int64
     sum = a &+ b
     if (b > 0_i64 && sum < a) || (b < 0_i64 && sum > a)
       raise "Span overflows: #{a} + #{b} seconds"
@@ -189,7 +189,7 @@ pub struct Span
     sum
   end
 
-  def self.sub_seconds(a : Int64, b : Int64) : Int64
+  def self.sub_seconds(a: Int64, b: Int64) -> Int64
     diff = a &- b
     if (b > 0_i64 && diff > a) || (b < 0_i64 && diff < a)
       raise "Span overflows: #{a} - #{b} seconds"
@@ -197,34 +197,34 @@ pub struct Span
     diff
   end
 
-  def self.mul_seconds(n : Int64, unit : Int64) : Int64
+  def self.mul_seconds(n: Int64, unit: Int64) -> Int64
     if n > 9223372036854775807_i64 // unit || n < -9223372036854775808_i64 // unit
       raise "Span overflows: #{n} * #{unit} seconds"
     end
     n * unit
   end
 
-  def self.zero : Span
+  def self.zero -> Span
     new(0_i64, 0)
   end
 
-  def self.days(n : Int64) : Span
+  def self.days(n: Int64) -> Span
     new(mul_seconds(n, 86400_i64), 0)
   end
 
-  def self.hours(n : Int64) : Span
+  def self.hours(n: Int64) -> Span
     new(mul_seconds(n, 3600_i64), 0)
   end
 
-  def self.minutes(n : Int64) : Span
+  def self.minutes(n: Int64) -> Span
     new(mul_seconds(n, 60_i64), 0)
   end
 
-  def self.seconds(n : Int64) : Span
+  def self.seconds(n: Int64) -> Span
     new(n, 0)
   end
 
-  def self.milliseconds(n : Int64) : Span
+  def self.milliseconds(n: Int64) -> Span
     sec = n // 1000_i64
     rem = (n % 1000_i64).to_i32
     if rem < 0
@@ -234,7 +234,7 @@ pub struct Span
     new(sec, rem * 1000000)
   end
 
-  def self.nanoseconds(n : Int64) : Span
+  def self.nanoseconds(n: Int64) -> Span
     sec = n // 1000000000_i64
     rem = (n % 1000000000_i64).to_i32
     if rem < 0
@@ -244,83 +244,83 @@ pub struct Span
     new(sec, rem)
   end
 
-  def to_i : Int64
+  def to_i -> Int64
     @seconds
   end
 
-  def total_seconds_i64 : Int64
+  def total_seconds_i64 -> Int64
     @seconds
   end
 
-  def days : Int64
+  def days -> Int64
     @seconds // 86400_i64
   end
 
-  def hours : Int32
+  def hours -> Int32
     ((@seconds % 86400_i64) // 3600_i64).to_i32
   end
 
-  def minutes : Int32
+  def minutes -> Int32
     ((@seconds % 3600_i64) // 60_i64).to_i32
   end
 
-  def seconds : Int32
+  def seconds -> Int32
     (@seconds % 60_i64).to_i32
   end
 
-  def milliseconds : Int32
+  def milliseconds -> Int32
     @nanoseconds // 1000000
   end
 
-  def millisecond : Int32
+  def millisecond -> Int32
     @nanoseconds // 1000000
   end
 
-  def nanoseconds : Int32
+  def nanoseconds -> Int32
     @nanoseconds
   end
 
-  def nanosecond : Int32
+  def nanosecond -> Int32
     @nanoseconds
   end
 
-  def total_seconds : Float64
+  def total_seconds -> Float64
     @seconds.to_f + (@nanoseconds.to_f / 1000000000.0)
   end
 
-  def total_milliseconds : Float64
+  def total_milliseconds -> Float64
     @seconds.to_f * 1000.0 + (@nanoseconds.to_f / 1000000.0)
   end
 
-  def total_nanoseconds : Float64
+  def total_nanoseconds -> Float64
     @seconds.to_f * 1000000000.0 + @nanoseconds.to_f
   end
 
-  def total_days : Float64
+  def total_days -> Float64
     total_seconds / 86400.0
   end
 
-  def total_hours : Float64
+  def total_hours -> Float64
     total_seconds / 3600.0
   end
 
-  def total_minutes : Float64
+  def total_minutes -> Float64
     total_seconds / 60.0
   end
 
-  def +(other : Span) : Span
+  def +(other: Span) -> Span
     Span.new(Span.add_seconds(@seconds, other.@seconds), @nanoseconds + other.@nanoseconds)
   end
 
-  def -(other : Span) : Span
+  def -(other: Span) -> Span
     Span.new(Span.sub_seconds(@seconds, other.@seconds), @nanoseconds - other.@nanoseconds)
   end
 
-  def - : Span
+  def - -> Span
     Span.new(Span.sub_seconds(0_i64, @seconds), -@nanoseconds)
   end
 
-  def <=>(other : Span) : Int32
+  def <=>(other: Span) -> Int32
     if @seconds != other.@seconds
       @seconds < other.@seconds ? -1 : 1
     elsif @nanoseconds != other.@nanoseconds
@@ -330,23 +330,23 @@ pub struct Span
     end
   end
 
-  def <(other : Span) : Bool
+  def <(other: Span) -> Bool
     (self <=> other) < 0
   end
 
-  def >(other : Span) : Bool
+  def >(other: Span) -> Bool
     (self <=> other) > 0
   end
 
-  def <=(other : Span) : Bool
+  def <=(other: Span) -> Bool
     (self <=> other) <= 0
   end
 
-  def >=(other : Span) : Bool
+  def >=(other: Span) -> Bool
     (self <=> other) >= 0
   end
 
-  def ==(other : Span) : Bool
+  def ==(other: Span) -> Bool
     @seconds == other.@seconds && @nanoseconds == other.@nanoseconds
   end
 
@@ -354,11 +354,11 @@ pub struct Span
   # it every span hashed to its type: `Span.seconds(1).hash ==
   # Span.days(9).hash`, and a table of 16,000 spans took 0.95 s to fill where
   # the same pairs as tuples took 1 ms.
-  def hash : Int32
+  def hash -> Int32
     {@seconds, @nanoseconds}.hash
   end
 
-  def to_s : String
+  def to_s -> String
     # The parts are taken signed, as the accessors take them, and each is
     # made positive: negating the seconds first overflowed for the
     # smallest span, and `Span.seconds(Int64::MIN).to_s` panicked
@@ -391,7 +391,7 @@ pub struct Span
 end
 
 impl Comparable for Span
-  def <=>(other : self) : Int32
+  def <=>(other: self) -> Int32
     self <=> other
   end
 end
@@ -402,18 +402,18 @@ end
 # value and not a panic.
 @[OnTape]
 pub struct LocationError
-  getter message : String
+  getter message: String
 
-  def initialize(@message : String)
+  def initialize(@message: String)
   end
 
-  def to_s : String
+  def to_s -> String
     @message
   end
 end
 
 impl Error for LocationError
-  def message : String
+  def message -> String
     @message
   end
 end
@@ -424,21 +424,21 @@ end
 # to 365 with it counted. *time* is the local time of day the change is
 # made at, in seconds, which RFC 8536 lets run from -167 to 167 hours.
 struct TzDate
-  getter kind : Int32
-  getter month : Int32
-  getter week : Int32
-  getter day : Int32
-  getter time : Int32
+  getter kind: Int32
+  getter month: Int32
+  getter week: Int32
+  getter day: Int32
+  getter time: Int32
 
-  def initialize(@kind : Int32, @month : Int32, @week : Int32, @day : Int32, @time : Int32)
+  def initialize(@kind: Int32, @month: Int32, @week: Int32, @day: Int32, @time: Int32)
   end
 
-  def ==(other : TzDate) : Bool
+  def ==(other: TzDate) -> Bool
     @kind == other.kind && @month == other.month && @week == other.week && @day == other.day && @time == other.time
   end
 
   # The day this names in *year*, in days since 1970-01-01.
-  def days_in(year : Int64) : Int64
+  def days_in(year: Int64) -> Int64
     jan1 = Time.days_from_civil(year, 1, 1)
     leap = (year % 4_i64 == 0_i64 && year % 100_i64 != 0_i64) || year % 400_i64 == 0_i64
     case @kind
@@ -474,28 +474,28 @@ struct TzRule
   MIN_SECOND = -9223372036854775807_i64 - 1_i64
   MAX_SECOND = 9223372036854775807_i64
 
-  getter std_name : String
-  getter std_offset : Int32
-  getter dst_name : String
-  getter dst_offset : Int32
-  getter start : TzDate
-  getter finish : TzDate
-  @summer : Bool
+  getter std_name: String
+  getter std_offset: Int32
+  getter dst_name: String
+  getter dst_offset: Int32
+  getter start: TzDate
+  getter finish: TzDate
+  @summer: Bool
 
-  def initialize(@std_name : String, @std_offset : Int32, @dst_name : String, @dst_offset : Int32, @start : TzDate, @finish : TzDate, @summer : Bool)
+  def initialize(@std_name: String, @std_offset: Int32, @dst_name: String, @dst_offset: Int32, @start: TzDate, @finish: TzDate, @summer: Bool)
   end
 
-  def self.fixed(name : String, offset : Int32) : TzRule
+  def self.fixed(name: String, offset: Int32) -> TzRule
     none = TzDate.new(0, 1, 1, 0, 0)
     TzRule.new(name, offset, "", offset, none, none, false)
   end
 
-  def summer? : Bool
+  def summer? -> Bool
     @summer
   end
 
   # The rule *text* writes, or nil when it is not one.
-  def self.parse(text : String) : TzRule?
+  def self.parse(text: String) -> TzRule?
     t = TzText.new(text)
     std_from = t.position
     return nil unless t.name
@@ -531,7 +531,7 @@ struct TzRule
   # name, summer?, from, until}`. The changes of the year before, the year
   # and the year after are each worked out, so a zone whose summer spans
   # New Year, as the southern hemisphere's does, reads the same.
-  def lookup(unix : Int64) : {Int32, String, Bool, Int64, Int64}
+  def lookup(unix: Int64) -> {Int32, String, Bool, Int64, Int64}
     return {@std_offset, @std_name, false, MIN_SECOND, MAX_SECOND} unless @summer
     year = Time.civil_from_days(Time.floor_div(unix + @std_offset.to_i64, 86400_i64))[0].to_i64
     before = MIN_SECOND
@@ -566,13 +566,13 @@ struct TzRule
     summer ? {@dst_offset, @dst_name, true, before, after} : {@std_offset, @std_name, false, before, after}
   end
 
-  def ==(other : TzRule) : Bool
+  def ==(other: TzRule) -> Bool
     @std_name == other.std_name && @std_offset == other.std_offset && @dst_name == other.dst_name &&
       @dst_offset == other.dst_offset && @summer == other.summer? && @start == other.start && @finish == other.finish
   end
 
   # The name tzdata gives a zone it has no letters for: `+03`, `-0330`.
-  def self.offset_name(offset : Int32) : String
+  def self.offset_name(offset: Int32) -> String
     text = Time::Format.offset_text(offset, false, 1)
     text.ends_with?("00") && text.bytesize == 5 ? text[0, 3] : text
   end
@@ -582,36 +582,36 @@ end
 # when the text is not what it asks for.
 @[OnTape]
 class TzText
-  @bytes : String
-  @len : Int32
-  @pos : Int32
+  @bytes: String
+  @len: Int32
+  @pos: Int32
 
-  def initialize(text : String)
+  def initialize(text: String)
     @bytes = text
     @len = text.bytesize
     @pos = 0
   end
 
-  def position : Int32
+  def position -> Int32
     @pos
   end
 
-  def at_end? : Bool
+  def at_end? -> Bool
     @pos >= @len
   end
 
-  def peek : UInt8
+  def peek -> UInt8
     @pos < @len ? @bytes[@pos] : 0_u8
   end
 
-  def accept(byte : UInt8) : Bool
+  def accept(byte: UInt8) -> Bool
     return false unless peek == byte && !at_end?
     @pos = @pos + 1
     true
   end
 
   # Three or more letters, or anything between `<` and `>`.
-  def name : String?
+  def name -> String?
     if accept(60_u8)
       start = @pos
       while !at_end? && peek != 62_u8
@@ -630,7 +630,7 @@ class TzText
   end
 
   # `[+-]h[h][h][:mm[:ss]]`, in seconds, the hours at most *max_hours*.
-  def clock(max_hours : Int32) : Int32?
+  def clock(max_hours: Int32) -> Int32?
     sign = 1
     if accept(45_u8)
       sign = -1
@@ -654,7 +654,7 @@ class TzText
   end
 
   # `Mm.w.d`, `Jn` or `n`, then `/time`, 02:00 when there is none.
-  def date : TzDate?
+  def date -> TzDate?
     kind = 2
     month = 0
     week = 0
@@ -689,7 +689,7 @@ class TzText
     TzDate.new(kind, month, week, day, time)
   end
 
-  private def number(max_digits : Int32) : Int32?
+  private def number(max_digits: Int32) -> Int32?
     start = @pos
     value = 0
     while !at_end? && peek >= 48_u8 && peek <= 57_u8 && @pos - start < max_digits
@@ -699,7 +699,7 @@ class TzText
     @pos > start ? value : nil
   end
 
-  private def slice(start : Int32, stop : Int32) : String
+  private def slice(start: Int32, stop: Int32) -> String
     @bytes[start, stop - start]
   end
 end
@@ -737,36 +737,36 @@ pub struct Location
   # seconds east of UTC, and whether it is summer time.
   @[OnTape]
   struct Zone
-    getter name : String
-    getter offset : Int32
-    @dst : Bool
+    getter name: String
+    getter offset: Int32
+    @dst: Bool
 
-    def initialize(@name : String, @offset : Int32, @dst : Bool)
+    def initialize(@name: String, @offset: Int32, @dst: Bool)
     end
 
-    def dst? : Bool
+    def dst? -> Bool
       @dst
     end
 
-    def ==(other : Zone) : Bool
+    def ==(other: Zone) -> Bool
       @name == other.name && @offset == other.offset && @dst == other.dst?
     end
 
-    def to_s : String
+    def to_s -> String
       @name
     end
   end
 
   # Preserve local-location identity while the immutable zone is a value.
   @@next_identity = Atomic(UInt64).new(0_u64)
-  @identity : UInt64
-  getter name : String
-  @zones : List(Zone) | ::Tuple(Zone)
-  @transitions : List(Int64)?
-  @transition_zones : List(Int32)?
-  @rule : TzRule?
+  @identity: UInt64
+  getter name: String
+  @zones: List(Zone) | ::Tuple(Zone)
+  @transitions: List(Int64)?
+  @transition_zones: List(Int32)?
+  @rule: TzRule?
 
-  protected def initialize(@name : String, zones : Array(Zone), transitions : Array(Int64), transition_zones : Array(Int32), @rule : TzRule?)
+  protected def initialize(@name: String, zones: Array(Zone), transitions: Array(Int64), transition_zones: Array(Int32), @rule: TzRule?)
     @identity = @@next_identity.add(1_u64) + 1_u64
     @zones = List(Zone).new(zones)
     @transitions = List(Int64).new(transitions)
@@ -775,7 +775,7 @@ pub struct Location
 
   # A fixed offset's one zone is inline, as UTC's is: built in the
   # caller's destination (SPEC 1.5).
-  protected def initialize(name : String, offset : Int32)
+  protected def initialize(name: String, offset: Int32)
     Time::Format.check_offset(offset)
     @identity = @@next_identity.add(1_u64) + 1_u64
     @name = name
@@ -797,15 +797,15 @@ pub struct Location
 
   UTC = Location.new.copy_to(Program.tape)
 
-  @@local : Location? = nil
+  @@local: Location? = nil
 
   # An offset of *offset* seconds east of UTC and nothing else, named as
   # the offset is written: `+05:30`. Less than a day either way.
-  def self.fixed(offset : Int32) : Location
+  def self.fixed(offset: Int32) -> Location
     fixed(Time::Format.offset_text(offset, true, 1), offset)
   end
 
-  def self.fixed(name : String, offset : Int32) : Location
+  def self.fixed(name: String, offset: Int32) -> Location
     Location.new(name, offset)
   end
 
@@ -813,7 +813,7 @@ pub struct Location
   # `America/New_York`. `UTC` and the empty name are UTC and `Local` is
   # `Location.local`, without a file. A name that climbs out of the database
   # (`..`, a leading `/`, a `\`) is refused, and so is one no directory has.
-  def self.load(name : String) : Location | LocationError
+  def self.load(name: String) -> Location | LocationError
     return UTC if name == "UTC" || name.empty?
     return local if name == "Local"
     if name.starts_with?("/") || name.includes?("\\") || name.includes?("\u0000") || name.split('/').includes?("..")
@@ -832,7 +832,7 @@ pub struct Location
 
   # A location from the bytes of a TZif file, RFC 8536, named *name*.
   # Anything that is not one is refused with what was wrong and where.
-  def self.read_zoneinfo(name : String, data : String) : Location | LocationError
+  def self.read_zoneinfo(name: String, data: String) -> Location | LocationError
     p = data
     size = data.bytesize
     return LocationError.new("#{name}: not a TZif file: #{size} bytes is shorter than its header") if size < 44
@@ -914,7 +914,7 @@ pub struct Location
   end
 
   # The machine's zone; see the type's comment for where it comes from.
-  def self.local : Location
+  def self.local -> Location
     if cached = @@local
       return cached
     end
@@ -924,7 +924,7 @@ pub struct Location
     kept
   end
 
-  private def self.read_local : Location
+  private def self.read_local -> Location
     if tz = ENV["TZ"]?
       return UTC if tz.empty?
       tz = tz[1, tz.bytesize - 1] if tz.starts_with?(":")
@@ -959,7 +959,7 @@ pub struct Location
       fun GetTimeZoneInformation(information : UInt8*) : UInt32
     end
 
-    private def self.windows_local : Location
+    private def self.windows_local -> Location
       info_room = uninitialized UInt8[172]
       info = pointerof(info_room).as(Pointer(UInt8))
       return UTC if LibKernel32.GetTimeZoneInformation(info) == 0xFFFFFFFF_u32
@@ -987,7 +987,7 @@ pub struct Location
   # or `-05`, as tzdata writes a zone it has no letters for: the struct's
   # own are Windows' long names, "Turkey Standard Time", which are not
   # abbreviations and are localised.
-  def self.read_windows_zone(name : String, data : String) : Location | LocationError
+  def self.read_windows_zone(name: String, data: String) -> Location | LocationError
     size = data.bytesize
     return LocationError.new("#{name}: not a TIME_ZONE_INFORMATION: #{size} bytes, not 172") if size != 172
     info = data
@@ -1017,7 +1017,7 @@ pub struct Location
   # The SYSTEMTIME at *at*: wYear, wMonth, wDayOfWeek, wDay, wHour,
   # wMinute, wSecond, wMilliseconds, each an unsigned WORD. Nil is no rule;
   # an error is fields no day has.
-  private def self.windows_date(info : String, at : Int32) : TzDate | LocationError | Nil
+  private def self.windows_date(info: String, at: Int32) -> TzDate | LocationError | Nil
     year = u16_le(info, at)
     month = u16_le(info, at + 2)
     return nil if year != 0 || month == 0
@@ -1032,17 +1032,17 @@ pub struct Location
     TzDate.new(0, month, week, weekday, hour * 3600 + minute * 60 + second)
   end
 
-  private def self.u16_le(p : String, at : Int32) : Int32
+  private def self.u16_le(p: String, at: Int32) -> Int32
     p[at].to_i32 | (p[at + 1].to_i32 << 8)
   end
 
   # A signed little-endian LONG, from the 32 bits' two's complement.
-  private def self.s32_le(p : String, at : Int32) : Int64
+  private def self.s32_le(p: String, at: Int32) -> Int64
     value = p[at].to_i64 | (p[at + 1].to_i64 << 8) | (p[at + 2].to_i64 << 16) | (p[at + 3].to_i64 << 24)
     value >= 2147483648_i64 ? value - 4294967296_i64 : value
   end
 
-  private def self.zone_directories : Array(String)
+  private def self.zone_directories -> Array(String)
     directories = [] of String
     if own = ENV["ZONEINFO"]?
       directories << own unless own.empty?
@@ -1059,7 +1059,7 @@ pub struct Location
   # such file, a directory, or a read that failed. Nothing here panics,
   # because the answer to a name the database lacks is an error value.
   @[TapeUnsafe("passes the terminated path to the file system call")]
-  private def self.read_file(path : String) : String?
+  private def self.read_file(path: String) -> String?
     {% if flag?(:wasm32) %}
       nil
     {% else %}
@@ -1081,14 +1081,14 @@ pub struct Location
     {% end %}
   end
 
-  private def self.tzif_magic?(p : String) : Bool
+  private def self.tzif_magic?(p: String) -> Bool
     p[0] == 84_u8 && p[1] == 90_u8 && p[2] == 105_u8 && p[3] == 102_u8
   end
 
   # The bytes of the data block after the header at *at*, with times of
   # *width* bytes, or nil when a count is past what any zone holds: a
   # header is not trusted into an allocation or an overflow.
-  private def self.block_size(p : String, at : Int32, width : Int32) : Int32?
+  private def self.block_size(p: String, at: Int32, width: Int32) -> Int32?
     isut = u32(p, at + 20)
     isstd = u32(p, at + 24)
     leap = u32(p, at + 28)
@@ -1100,45 +1100,45 @@ pub struct Location
   end
 
   # A 32-bit big-endian word, unsigned and signed.
-  private def self.u32(p : String, at : Int32) : Int64
+  private def self.u32(p: String, at: Int32) -> Int64
     (p[at].to_i64 << 24) | (p[at + 1].to_i64 << 16) | (p[at + 2].to_i64 << 8) | p[at + 3].to_i64
   end
 
-  private def self.s32(p : String, at : Int32) : Int64
+  private def self.s32(p: String, at: Int32) -> Int64
     value = u32(p, at)
     value >= 2147483648_i64 ? value - 4294967296_i64 : value
   end
 
-  private def self.bytes_at(p : String, at : Int32, count : Int32) : String
+  private def self.bytes_at(p: String, at: Int32, count: Int32) -> String
     p[at, count]
   end
 
-  def utc? : Bool
+  def utc? -> Bool
     @name == "UTC" && fixed? && @zones[0].offset == 0
   end
 
   # The machine's own zone, the one `Location.local` answers.
-  def local? : Bool
+  def local? -> Bool
     @identity == Location.local.@identity
   end
 
   # One offset, never changing.
-  def fixed? : Bool
+  def fixed? -> Bool
     transitions = @transitions
     (transitions.nil? || transitions.empty?) && @rule.nil? && @zones.size == 1
   end
 
   # The zone *time* is in here.
-  def lookup(time : Time) : Zone
+  def lookup(time: Time) -> Zone
     lookup(time.seconds)
   end
 
-  def lookup(unix_seconds : Int64) : Zone
+  def lookup(unix_seconds: Int64) -> Zone
     lookup_range(unix_seconds)[0]
   end
 
   # The zone at *unix*, and the instants it holds from and until.
-  private def lookup_range(unix : Int64) : {Zone, Int64, Int64}
+  private def lookup_range(unix: Int64) -> {Zone, Int64, Int64}
     transitions = @transitions
     count = transitions ? transitions.size : 0
     if count == 0
@@ -1171,7 +1171,7 @@ pub struct Location
     {zone, from, MAX_SECOND}
   end
 
-  private def rule_zone(rule : TzRule, unix : Int64) : {Zone, Int64, Int64}
+  private def rule_zone(rule: TzRule, unix: Int64) -> {Zone, Int64, Int64}
     offset, abbreviation, summer, begins, ends = rule.lookup(unix)
     {Zone.new(abbreviation, offset, summer), begins, ends}
   end
@@ -1183,7 +1183,7 @@ pub struct Location
   # morning summer starts in Berlin is 03:30 CEST. Python's `fold=0` and
   # Go read them the same way. `Time.local` and a parse at a location ask
   # this.
-  def resolve(wall : Int64) : Int64
+  def resolve(wall: Int64) -> Int64
     return wall - @zones[0].offset.to_i64 if fixed?
     best = MAX_SECOND
     latest = MIN_SECOND
@@ -1200,7 +1200,7 @@ pub struct Location
     best == MAX_SECOND ? latest : best
   end
 
-  def ==(other : Location) : Bool
+  def ==(other: Location) -> Bool
     return true if @identity == other.@identity
     if fixed? && other.fixed?
       return @name == other.name && @zones[0] == other.@zones[0]
@@ -1215,29 +1215,29 @@ pub struct Location
     end
   end
 
-  def hash : Int32
+  def hash -> Int32
     @name.hash
   end
 
-  def to_s : String
+  def to_s -> String
     @name
   end
 
-  def inspect : String
+  def inspect -> String
     "#<Time::Location #{@name}>"
   end
 end
 
 @[OnTape]
 pub struct Time
-  getter seconds : Int64
-  getter nanoseconds : Int32
+  getter seconds: Int64
+  getter nanoseconds: Int32
   # The zone the date and clock are read in, and its offset from UTC at
   # this instant in seconds east. `==`, `<=>` and `hash` are the instant's
   # and do not look at either: noon in London and 13:00 in Paris are the
   # same time.
-  getter location : Location
-  getter offset : Int32
+  getter location: Location
+  getter offset: Int32
 
   alias Span = Std::Time::Span
   alias DayOfWeek = Std::Time::DayOfWeek
@@ -1253,7 +1253,7 @@ pub struct Time
   MIN_SECONDS = -67768100567971200_i64
   MAX_SECONDS =  67767976233532799_i64
 
-  def initialize(@seconds : Int64, nanoseconds : Int32 = 0, location : Location = Location::UTC)
+  def initialize(@seconds: Int64, nanoseconds: Int32 = 0, location: Location = Location::UTC)
     carry = nanoseconds.to_i64 // 1000000000_i64
     nsec = (nanoseconds.to_i64 % 1000000000_i64).to_i32
     if nsec < 0
@@ -1285,7 +1285,7 @@ pub struct Time
 
   # The seconds since 1970 a UTC clock would show for this time's wall
   # clock: what the date and the time of day are read from.
-  private def wall : Int64
+  private def wall -> Int64
     @seconds + @offset.to_i64
   end
 
@@ -1298,24 +1298,24 @@ pub struct Time
       fun clock_gettime_nsec_np(clock_id : Int32) : UInt64
     end
 
-    def self.wall_clock_nanoseconds : UInt64
+    def self.wall_clock_nanoseconds -> UInt64
       # CLOCK_REALTIME = 0 on Darwin
       LibSystem.clock_gettime_nsec_np(0)
     end
 
-    def self.monotonic_nanoseconds : UInt64
+    def self.monotonic_nanoseconds -> UInt64
       # CLOCK_MONOTONIC = 6 on Darwin
       LibSystem.clock_gettime_nsec_np(6)
     end
   {% elsif flag?(:linux) && (flag?(:x86_64) || flag?(:aarch64)) %}
     struct KernelTimeSpec
-      property tv_sec : Int64
-      property tv_nsec : Int64
-      def initialize(@tv_sec : Int64, @tv_nsec : Int64)
+      property tv_sec: Int64
+      property tv_nsec: Int64
+      def initialize(@tv_sec: Int64, @tv_nsec: Int64)
       end
     end
 
-    def self.kernel_clock_gettime(clock_id : Int64) : {Int64, Int64}
+    def self.kernel_clock_gettime(clock_id: Int64) -> {Int64, Int64}
       ts = uninitialized KernelTimeSpec
       result = uninitialized Int64
       {% if flag?(:x86_64) %}
@@ -1332,13 +1332,13 @@ pub struct Time
       {ts.tv_sec, ts.tv_nsec}
     end
 
-    def self.wall_clock_nanoseconds : UInt64
+    def self.wall_clock_nanoseconds -> UInt64
       # CLOCK_REALTIME = 0 on Linux
       sec, nsec = clock_gettime(0_i64)
       sec.to_u64 * 1000000000_u64 + nsec.to_u64
     end
 
-    def self.monotonic_nanoseconds : UInt64
+    def self.monotonic_nanoseconds -> UInt64
       # CLOCK_MONOTONIC = 1 on Linux
       sec, nsec = clock_gettime(1_i64)
       sec.to_u64 * 1000000000_u64 + nsec.to_u64
@@ -1355,7 +1355,7 @@ pub struct Time
       # looked for, 1 when it is not there and the system call answers.
       @@vdso_clock = 0_u64
 
-      def self.clock_gettime(clock_id : Int64) : {Int64, Int64}
+      def self.clock_gettime(clock_id: Int64) -> {Int64, Int64}
         fn = @@vdso_clock
         if fn == 0_u64
           fn = find_vdso_clock
@@ -1382,7 +1382,7 @@ pub struct Time
         {ts.tv_sec, ts.tv_nsec}
       end
 
-      def self.raw_syscall(number : Int64, a : Int64, b : Int64, c : Int64) : Int64
+      def self.raw_syscall(number: Int64, a: Int64, b: Int64, c: Int64) -> Int64
         result = uninitialized Int64
         asm("syscall" : "={rax}"(result)
                       : "{rax}"(number), "{rdi}"(a), "{rsi}"(b), "{rdx}"(c)
@@ -1392,7 +1392,7 @@ pub struct Time
       end
 
       # `__vdso_clock_gettime`'s address, or 1 when there is none to find.
-      def self.find_vdso_clock : UInt64
+      def self.find_vdso_clock -> UInt64
         base = vdso_base
         return 1_u64 if base == 0_u64
         found = vdso_symbol(base, "__vdso_clock_gettime")
@@ -1402,7 +1402,7 @@ pub struct Time
       # AT_SYSINFO_EHDR (33) from /proc/self/auxv: where the vDSO's ELF
       # header is mapped. 0 when the file cannot be read.
       @[TapeUnsafe("opens the auxv path for the vDSO lookup")]
-      def self.vdso_base : UInt64
+      def self.vdso_base -> UInt64
         path = "/proc/self/auxv"
         fd = raw_syscall(2_i64, path.to_unsafe.address.to_i64, 0_i64, 0_i64) # open, O_RDONLY
         return 0_u64 if fd < 0_i64
@@ -1422,7 +1422,7 @@ pub struct Time
 
       # The address of the function *name* in the ELF image at *base*, read
       # from its dynamic symbol table; 0 when it has none of that name.
-      def self.vdso_symbol(base : UInt64, name : String) : UInt64
+      def self.vdso_symbol(base: UInt64, name: String) -> UInt64
         phoff = read_u64(base + 32_u64)
         phentsize = read_u16(base + 54_u64)
         phnum = read_u16(base + 56_u64)
@@ -1478,7 +1478,7 @@ pub struct Time
 
       # How many symbols a GNU hash table covers: one past the last index
       # of the longest bucket's chain.
-      def self.gnu_symbol_count(table : UInt64) : UInt64
+      def self.gnu_symbol_count(table: UInt64) -> UInt64
         nbuckets = read_u32(table).to_u64
         symoffset = read_u32(table + 4_u64).to_u64
         bloom = read_u32(table + 8_u64).to_u64
@@ -1498,7 +1498,7 @@ pub struct Time
         last + 1_u64
       end
 
-      def self.c_name?(at : UInt64, name : String) : Bool
+      def self.c_name?(at: UInt64, name: String) -> Bool
         n = name
         i = 0
         while i < name.bytesize
@@ -1508,23 +1508,23 @@ pub struct Time
         read_u8(at + name.bytesize.to_u64) == 0_u8
       end
 
-      def self.read_u64(at : UInt64) : UInt64
+      def self.read_u64(at: UInt64) -> UInt64
         Pointer(UInt64).new(at).value
       end
 
-      def self.read_u32(at : UInt64) : UInt32
+      def self.read_u32(at: UInt64) -> UInt32
         Pointer(UInt32).new(at).value
       end
 
-      def self.read_u16(at : UInt64) : UInt64
+      def self.read_u16(at: UInt64) -> UInt64
         Pointer(UInt8).new(at).value.to_u64 + Pointer(UInt8).new(at + 1_u64).value.to_u64 * 256_u64
       end
 
-      def self.read_u8(at : UInt64) : UInt8
+      def self.read_u8(at: UInt64) -> UInt8
         Pointer(UInt8).new(at).value
       end
     {% else %}
-      def self.clock_gettime(clock_id : Int64) : {Int64, Int64}
+      def self.clock_gettime(clock_id: Int64) -> {Int64, Int64}
         kernel_clock_gettime(clock_id)
       end
     {% end %}
@@ -1536,7 +1536,7 @@ pub struct Time
       fun QueryPerformanceFrequency(freq : Int64*) : Int32
     end
 
-    def self.wall_clock_nanoseconds : UInt64
+    def self.wall_clock_nanoseconds -> UInt64
       filetime = uninitialized Int64
       # The precise one, as Crystal reads: `GetSystemTimeAsFileTime` moves
       # once per timer tick, measured at 0.7 ms to 15.6 ms, so two readings
@@ -1548,7 +1548,7 @@ pub struct Time
       unix_100ns.to_u64 * 100_u64
     end
 
-    def self.monotonic_nanoseconds : UInt64
+    def self.monotonic_nanoseconds -> UInt64
       count = uninitialized Int64
       freq = uninitialized Int64
       LibKernel32.QueryPerformanceCounter(pointerof(count))
@@ -1568,23 +1568,23 @@ pub struct Time
       fun clock_time_get = __wasi_clock_time_get(id : Int32, precision : UInt64, time : UInt64*) : Int32
     end
 
-    def self.wall_clock_nanoseconds : UInt64
+    def self.wall_clock_nanoseconds -> UInt64
       ns = uninitialized UInt64
       LibWasi.clock_time_get(0, 1000_u64, pointerof(ns))
       ns
     end
 
-    def self.monotonic_nanoseconds : UInt64
+    def self.monotonic_nanoseconds -> UInt64
       ns = uninitialized UInt64
       LibWasi.clock_time_get(1, 1000_u64, pointerof(ns))
       ns
     end
   {% else %}
-    def self.wall_clock_nanoseconds : UInt64
+    def self.wall_clock_nanoseconds -> UInt64
       0_u64
     end
 
-    def self.monotonic_nanoseconds : UInt64
+    def self.monotonic_nanoseconds -> UInt64
       0_u64
     end
   {% end %}
@@ -1593,7 +1593,7 @@ pub struct Time
   # Constructors
   # ---------------------------------------------------------------------------
 
-  def self.utc : Time
+  def self.utc -> Time
     total_ns = wall_clock_nanoseconds
     sec = (total_ns // 1000000000_u64).to_i64
     nano = (total_ns % 1000000000_u64).to_i32
@@ -1601,23 +1601,23 @@ pub struct Time
   end
 
   # Now, in the machine's own zone (`Location.local`).
-  def self.local : Time
+  def self.local -> Time
     utc.in(Location.local)
   end
 
   # Now, read in *location*.
-  def self.local(location : Location) : Time
+  def self.local(location: Location) -> Time
     utc.in(location)
   end
 
-  def self.monotonic : Span
+  def self.monotonic -> Span
     total_ns = monotonic_nanoseconds
     sec = (total_ns // 1000000000_u64).to_i64
     nano = (total_ns % 1000000000_u64).to_i32
     Span.new(sec, nano)
   end
 
-  def self.utc(year : Int32, month : Int32, day : Int32, hour : Int32 = 0, minute : Int32 = 0, second : Int32 = 0, millisecond : Int32 = 0, nanosecond : Int32 = 0) : Time
+  def self.utc(year: Int32, month: Int32, day: Int32, hour: Int32 = 0, minute: Int32 = 0, second: Int32 = 0, millisecond: Int32 = 0, nanosecond: Int32 = 0) -> Time
     wall, fraction = wall_clock(year, month, day, hour, minute, second, millisecond, nanosecond)
     new(wall, fraction)
   end
@@ -1627,14 +1627,14 @@ pub struct Time
   # them. A wall time a change of offset repeats, the hour after summer
   # ends, is the earlier of the two; one a change skips, the hour summer
   # begins with, is read past the gap (see `Location#resolve`).
-  def self.local(year : Int32, month : Int32, day : Int32, hour : Int32 = 0, minute : Int32 = 0, second : Int32 = 0, millisecond : Int32 = 0, nanosecond : Int32 = 0, location : Location = Location.local) : Time
+  def self.local(year: Int32, month: Int32, day: Int32, hour: Int32 = 0, minute: Int32 = 0, second: Int32 = 0, millisecond: Int32 = 0, nanosecond: Int32 = 0, location: Location = Location.local) -> Time
     wall, fraction = wall_clock(year, month, day, hour, minute, second, millisecond, nanosecond)
     new(location.resolve(wall), fraction, location)
   end
 
   # The fields checked, as the seconds a UTC clock showing them counts
   # since 1970, and the fraction of the second.
-  private def self.wall_clock(year : Int32, month : Int32, day : Int32, hour : Int32, minute : Int32, second : Int32, millisecond : Int32, nanosecond : Int32) : {Int64, Int32}
+  private def self.wall_clock(year: Int32, month: Int32, day: Int32, hour: Int32, minute: Int32, second: Int32, millisecond: Int32, nanosecond: Int32) -> {Int64, Int32}
     if month < 1 || month > 12
       raise "invalid month: #{month}"
     end
@@ -1670,19 +1670,19 @@ pub struct Time
     {days * 86400_i64 + hour.to_i64 * 3600_i64 + minute.to_i64 * 60_i64 + second.to_i64, total_ns.to_i32}
   end
 
-  def self.new(year : Int32, month : Int32, day : Int32, hour : Int32 = 0, minute : Int32 = 0, second : Int32 = 0, millisecond : Int32 = 0, nanosecond : Int32 = 0) : Time
+  def self.new(year: Int32, month: Int32, day: Int32, hour: Int32 = 0, minute: Int32 = 0, second: Int32 = 0, millisecond: Int32 = 0, nanosecond: Int32 = 0) -> Time
     utc(year, month, day, hour, minute, second, millisecond, nanosecond)
   end
 
-  def self.from_unix(seconds : Int64, nanoseconds : Int32 = 0) : Time
+  def self.from_unix(seconds: Int64, nanoseconds: Int32 = 0) -> Time
     new(seconds, nanoseconds)
   end
 
-  def self.unix(seconds : Int64, nanoseconds : Int32 = 0) : Time
+  def self.unix(seconds: Int64, nanoseconds: Int32 = 0) -> Time
     new(seconds, nanoseconds)
   end
 
-  def self.from_unix_ms(milliseconds : Int64) : Time
+  def self.from_unix_ms(milliseconds: Int64) -> Time
     sec = milliseconds // 1000_i64
     rem = (milliseconds % 1000_i64).to_i32
     if rem < 0
@@ -1692,7 +1692,7 @@ pub struct Time
     new(sec, rem * 1000000)
   end
 
-  def self.unix_ms(milliseconds : Int64) : Time
+  def self.unix_ms(milliseconds: Int64) -> Time
     from_unix_ms(milliseconds)
   end
 
@@ -1700,11 +1700,11 @@ pub struct Time
   # Calendar arithmetic
   # ---------------------------------------------------------------------------
 
-  def self.leap_year?(year : Int32) : Bool
+  def self.leap_year?(year: Int32) -> Bool
     (year % 4 == 0 && year % 100 != 0) || (year % 400 == 0)
   end
 
-  def self.days_in_month(year : Int32, month : Int32) : Int32
+  def self.days_in_month(year: Int32, month: Int32) -> Int32
     case month
     when 1, 3, 5, 7, 8, 10, 12
       31
@@ -1717,14 +1717,14 @@ pub struct Time
     end
   end
 
-  def self.days_in_year(year : Int32) : Int32
+  def self.days_in_year(year: Int32) -> Int32
     leap_year?(year) ? 366 : 365
   end
 
   # A year has 53 ISO 8601 weeks when it starts on a Thursday, or on a
   # Wednesday in a leap year: either way it has 53 Thursdays, and a week
   # belongs to the year that holds its Thursday.
-  def self.weeks_in_year(year : Int32) : Int32
+  def self.weeks_in_year(year: Int32) -> Int32
     jan1 = floor_mod(days_from_civil(year.to_i64, 1, 1) + 3_i64, 7_i64) + 1_i64
     (jan1 == 4_i64 || (jan1 == 3_i64 && leap_year?(year))) ? 53 : 52
   end
@@ -1735,7 +1735,7 @@ pub struct Time
   # and the first days of January or the last of December can belong to a
   # week of the year next to it. The year is an Int64 because the first days
   # of the smallest Int32 year belong to the year before it.
-  def self.iso_week(year : Int64, day : Int32, day_of_year : Int32, day_of_week : Int32) : {Int64, Int32}
+  def self.iso_week(year: Int64, day: Int32, day_of_year: Int32, day_of_week: Int32) -> {Int64, Int32}
     week = (day_of_year - day_of_week + 10) // 7
     if week == 0
       year = year - 1_i64
@@ -1753,7 +1753,7 @@ pub struct Time
 
   # Days since 1970-01-01 of a day of an ISO 8601 week. Week 1 is the week
   # holding January 4th, so its Monday is the Monday on or before that day.
-  def self.week_date_days(year : Int32, week : Int32, day_of_week : Int32) : Int64
+  def self.week_date_days(year: Int32, week: Int32, day_of_week: Int32) -> Int64
     jan4 = days_from_civil(year.to_i64, 1, 4)
     jan4_day_of_week = floor_mod(jan4 + 3_i64, 7_i64) + 1_i64
     jan4 - (jan4_day_of_week - 1_i64) + (week - 1).to_i64 * 7_i64 + (day_of_week - 1).to_i64
@@ -1763,7 +1763,7 @@ pub struct Time
   # it: `Time.week_date(2016, 1, 1)` is Monday 2016-01-04. A week the year
   # does not have and a day past Sunday are refused, where the other library answered
   # a day of some other week.
-  def self.week_date(year : Int32, week : Int32, day_of_week : Int32, hour : Int32 = 0, minute : Int32 = 0, second : Int32 = 0, nanosecond : Int32 = 0) : Time
+  def self.week_date(year: Int32, week: Int32, day_of_week: Int32, hour: Int32 = 0, minute: Int32 = 0, second: Int32 = 0, nanosecond: Int32 = 0) -> Time
     weeks = weeks_in_year(year)
     if week < 1 || week > weeks
       raise "invalid week: #{year} has weeks 1 to #{weeks}, not #{week}"
@@ -1780,18 +1780,18 @@ pub struct Time
 
   # Number of days between 1970-01-01 and the given civil date.
   # Follows Howard Hinnant's Gregorian calendar algorithm.
-  def self.floor_div(a : Int64, b : Int64) : Int64
+  def self.floor_div(a: Int64, b: Int64) -> Int64
     q = a // b
     r = a % b
     (r != 0_i64 && a < 0_i64) ? q - 1_i64 : q
   end
 
-  def self.floor_mod(a : Int64, b : Int64) : Int64
+  def self.floor_mod(a: Int64, b: Int64) -> Int64
     r = a % b
     (r != 0_i64 && a < 0_i64) ? r + b : r
   end
 
-  def self.days_from_civil(y : Int64, m : Int32, d : Int32) : Int64
+  def self.days_from_civil(y: Int64, m: Int32, d: Int32) -> Int64
     y = y - 1_i64 if m <= 2
     # `//` truncates, and the `- 399` is the algorithm's own way of making
     # a truncating division floor for a negative year. `floor_div` on top
@@ -1806,7 +1806,7 @@ pub struct Time
   end
 
   # Converts days since 1970-01-01 into {year, month, day}.
-  def self.civil_from_days(z : Int64) : {Int32, Int32, Int32}
+  def self.civil_from_days(z: Int64) -> {Int32, Int32, Int32}
     z = z + 719468_i64
     era = (z >= 0_i64 ? z : z - 146096_i64) // 146097_i64
     doe = z - era * 146097_i64
@@ -1825,55 +1825,55 @@ pub struct Time
   # ---------------------------------------------------------------------------
 
   # The date and clock are the wall clock's, read in the time's location.
-  private def civil_parts : {Int32, Int32, Int32}
+  private def civil_parts -> {Int32, Int32, Int32}
     days = Time.floor_div(wall, 86400_i64)
     Time.civil_from_days(days)
   end
 
-  def year : Int32
+  def year -> Int32
     civil_parts[0]
   end
 
-  def month : Int32
+  def month -> Int32
     civil_parts[1]
   end
 
-  def day : Int32
+  def day -> Int32
     civil_parts[2]
   end
 
-  def hour : Int32
+  def hour -> Int32
     sec_in_day = Time.floor_mod(wall, 86400_i64)
     (sec_in_day // 3600_i64).to_i32
   end
 
-  def minute : Int32
+  def minute -> Int32
     sec_in_day = Time.floor_mod(wall, 86400_i64)
     ((sec_in_day % 3600_i64) // 60_i64).to_i32
   end
 
-  def second : Int32
+  def second -> Int32
     sec_in_day = Time.floor_mod(wall, 86400_i64)
     (sec_in_day % 60_i64).to_i32
   end
 
-  def millisecond : Int32
+  def millisecond -> Int32
     @nanoseconds // 1000000
   end
 
-  def milliseconds : Int32
+  def milliseconds -> Int32
     @nanoseconds // 1000000
   end
 
-  def nanosecond : Int32
+  def nanosecond -> Int32
     @nanoseconds
   end
 
-  def nanoseconds : Int32
+  def nanoseconds -> Int32
     @nanoseconds
   end
 
-  def day_of_week : DayOfWeek
+  def day_of_week -> DayOfWeek
     days = Time.floor_div(wall, 86400_i64)
     # 1970-01-01 was Thursday (day 4). Monday is 1, Sunday is 7.
     w = Time.floor_mod(days + 3_i64, 7_i64) + 1_i64
@@ -1888,7 +1888,7 @@ pub struct Time
     end
   end
 
-  def day_of_year : Int32
+  def day_of_year -> Int32
     y, m, d = civil_parts
     d_today = Time.days_from_civil(y.to_i64, m, d)
     d_jan1 = Time.days_from_civil(y.to_i64, 1, 1)
@@ -1897,7 +1897,7 @@ pub struct Time
 
   # The ISO 8601 week-numbering year and week this day falls in, as
   # Crystal's `calendar_week` answers: 2021-01-01 is in week 53 of 2020.
-  def calendar_week : {Int32, Int32}
+  def calendar_week -> {Int32, Int32}
     parts = civil_parts
     week_year, week = Time.iso_week(parts[0].to_i64, parts[2], day_of_year, day_of_week.value)
     if week_year < -2147483648_i64 || week_year > 2147483647_i64
@@ -1906,35 +1906,35 @@ pub struct Time
     {week_year.to_i32, week}
   end
 
-  def to_unix : Int64
+  def to_unix -> Int64
     @seconds
   end
 
   # The same instant read in *location*: `Time.utc(2024, 7, 1, 12).in(berlin)`
   # is 14:00 CEST.
-  def in(location : Location) : Time
+  def in(location: Location) -> Time
     Time.new(@seconds, @nanoseconds, location)
   end
 
-  def to_utc : Time
+  def to_utc -> Time
     self.in(Location::UTC)
   end
 
-  def to_local : Time
+  def to_local -> Time
     self.in(Location.local)
   end
 
-  def utc? : Bool
+  def utc? -> Bool
     @location.utc?
   end
 
-  def local? : Bool
+  def local? -> Bool
     @location.local?
   end
 
   # The zone this instant is in at its location: its abbreviation, offset
   # and whether it is summer time.
-  def zone : Location::Zone
+  def zone -> Location::Zone
     @location.lookup(@seconds)
   end
 
@@ -1946,7 +1946,7 @@ pub struct Time
   # `Time.unix_ms(Int64::MIN).to_unix_ms` panicked. A negative second is
   # taken one up and its milliseconds from 1000 down, so the product fits
   # too.
-  def to_unix_ms : Int64
+  def to_unix_ms -> Int64
     ms = (@nanoseconds // 1000000).to_i64
     if @seconds > 9223372036854775_i64 || @seconds < -9223372036854776_i64 || (@seconds == 9223372036854775_i64 && ms > 807_i64) || (@seconds == -9223372036854776_i64 && ms < 192_i64)
       raise "time out of range: #{@seconds} seconds from the epoch is past the milliseconds an Int64 holds"
@@ -1954,7 +1954,7 @@ pub struct Time
     @seconds < 0_i64 ? (@seconds + 1_i64) * 1000_i64 + (ms - 1000_i64) : @seconds * 1000_i64 + ms
   end
 
-  def to_unix_f : Float64
+  def to_unix_f -> Float64
     @seconds.to_f + (@nanoseconds.to_f / 1000000000.0)
   end
 
@@ -1967,15 +1967,15 @@ pub struct Time
   # Int32 names is refused by the constructor. A span is exact: a day
   # added across the night summer begins is 24 hours, and the clock reads
   # an hour later than it did.
-  def +(span : Span) : Time
+  def +(span: Span) -> Time
     Time.new(Span.add_seconds(@seconds, span.total_seconds_i64), @nanoseconds + span.nanoseconds, @location)
   end
 
-  def -(span : Span) : Time
+  def -(span: Span) -> Time
     Time.new(Span.sub_seconds(@seconds, span.total_seconds_i64), @nanoseconds - span.nanoseconds, @location)
   end
 
-  def -(other : Time) : Span
+  def -(other: Time) -> Span
     Span.new(@seconds - other.seconds, @nanoseconds - other.nanoseconds)
   end
 
@@ -1989,19 +1989,19 @@ pub struct Time
   # nanoseconds are exact. A year past an Int32 is refused with the
   # constructor's sentence, and a span the Int64 seconds do not hold with
   # `Span`'s.
-  def shift(*, years : Int32 = 0, months : Int32 = 0, weeks : Int64 = 0_i64, days : Int64 = 0_i64, hours : Int64 = 0_i64, minutes : Int64 = 0_i64, seconds : Int64 = 0_i64, nanoseconds : Int64 = 0_i64) : Time
+  def shift(*, years: Int32 = 0, months: Int32 = 0, weeks: Int64 = 0_i64, days: Int64 = 0_i64, hours: Int64 = 0_i64, minutes: Int64 = 0_i64, seconds: Int64 = 0_i64, nanoseconds: Int64 = 0_i64) -> Time
     shifted(shift_date(years, months, weeks, days),
       Span.new(hours: hours, minutes: minutes, seconds: seconds,
         nanoseconds: nanoseconds))
   end
 
-  private def shifted(seconds : Int64, span : Span) : Time
+  private def shifted(seconds: Int64, span: Span) -> Time
     Time.new(Span.add_seconds(seconds, span.total_seconds_i64),
       @nanoseconds + span.nanoseconds, @location)
   end
 
-  private def shift_date(years : Int32, months : Int32,
-                         weeks : Int64, days : Int64) : Int64
+  private def shift_date(years: Int32, months: Int32,
+                         weeks: Int64, days: Int64) -> Int64
     moved = @seconds
     if years != 0 || months != 0 || weeks != 0_i64 || days != 0_i64
       date = wall
@@ -2027,7 +2027,7 @@ pub struct Time
   # Comparison
   # ---------------------------------------------------------------------------
 
-  def <=>(other : Time) : Int32
+  def <=>(other: Time) -> Int32
     if @seconds != other.seconds
       @seconds < other.seconds ? -1 : 1
     elsif @nanoseconds != other.nanoseconds
@@ -2037,30 +2037,30 @@ pub struct Time
     end
   end
 
-  def <(other : Time) : Bool
+  def <(other: Time) -> Bool
     (self <=> other) < 0
   end
 
-  def >(other : Time) : Bool
+  def >(other: Time) -> Bool
     (self <=> other) > 0
   end
 
-  def <=(other : Time) : Bool
+  def <=(other: Time) -> Bool
     (self <=> other) <= 0
   end
 
-  def >=(other : Time) : Bool
+  def >=(other: Time) -> Bool
     (self <=> other) >= 0
   end
 
-  def ==(other : Time) : Bool
+  def ==(other: Time) -> Bool
     @seconds == other.seconds && @nanoseconds == other.nanoseconds
   end
 
   # Hashing follows `==`, as `Span`'s does. Without it every time hashed to its
   # type: `Time.unix(1).hash == Time.unix(1000000, 5).hash`, and a table of
   # 16,000 times took 1.2 s to fill where the same pairs as tuples took 1 ms.
-  def hash : Int32
+  def hash -> Int32
     {@seconds, @nanoseconds}.hash
   end
 
@@ -2071,7 +2071,7 @@ pub struct Time
   # RFC 3339 at the time's own offset: `Z` at UTC, `+02:00` in CEST. An
   # offset RFC 3339 cannot write, one with seconds in it as local mean time
   # before standard time had, is written as the same instant in UTC.
-  def to_rfc3339(fraction_digits : Int32 = 0) : String
+  def to_rfc3339(fraction_digits: Int32 = 0) -> String
     # Match the prelude: portable targets and collectors have no tape.
     {% if !flag?(:gc_none) && !flag?(:gc_boehm) &&
             ((flag?(:linux) && (flag?(:x86_64) || flag?(:aarch64))) ||
@@ -2108,7 +2108,7 @@ pub struct Time
 
   # The same written into the caller's *writer* on the tape: no string
   # per field, nothing on the heap.
-  def to_rfc3339(fraction_digits : Int32, writer : String::Builder) : Nil
+  def to_rfc3339(fraction_digits: Int32, writer: String::Builder) -> Nil
     if @offset % 60 != 0
       Time.unix(@seconds, @nanoseconds).to_rfc3339(fraction_digits, writer)
       return
@@ -2151,7 +2151,7 @@ pub struct Time
 
   # *value* in decimal, zero-padded to *width* digits, as `pad4` and its
   # kin pad it: a value of more digits is written whole.
-  def self.put_digits(writer : String::Builder, value : Int64, width : Int32) : Nil
+  def self.put_digits(writer: String::Builder, value: Int64, width: Int32) -> Nil
     if value < 0
       writer.push(45_u8)
       value = -value
@@ -2171,31 +2171,31 @@ pub struct Time
 
   # The time written by *format*'s directives (see `Time::Format`) as its
   # own location reads it; `%Z` is the zone's abbreviation, `CEST`.
-  def to_s(format : String) : String
+  def to_s(format: String) -> String
     Format.new(format).format(self)
   end
 
   # The instant written as it reads at *offset* seconds east of UTC:
   # `to_s("%F %T %:z", 19800)` is the wall clock in India.
-  def to_s(format : String, offset : Int32) : String
+  def to_s(format: String, offset: Int32) -> String
     Format.new(format).format(self, offset)
   end
 
   # RFC 2822's date, `Mon, 15 Feb 2016 04:35:50 +0000`, at *offset*, or at
   # the time's own offset when none is given.
-  def to_rfc2822(offset : Int32? = nil) : String
+  def to_rfc2822(offset: Int32? = nil) -> String
     Format::RFC_2822.format(self, offset)
   end
 
   # RFC 1123's date as HTTP writes it, RFC 9110's IMF-fixdate, always in GMT:
   # `Sun, 06 Nov 1994 08:49:37 GMT`.
-  def to_rfc1123 : String
+  def to_rfc1123 -> String
     Format::HTTP_DATE.format(self)
   end
 
   # `2016-02-15 10:20:30 UTC`, and in any other location the offset in
   # place of `UTC`: `2016-02-15 11:20:30 +01:00`.
-  def to_s : String
+  def to_s -> String
     utc? ? "#{date_and_clock} UTC" : "#{date_and_clock} #{Format.offset_text(@offset, true, 1)}"
   end
 
@@ -2206,14 +2206,14 @@ pub struct Time
   # `==` tells apart from it. Out of UTC the offset follows, and the
   # location's name when it is more than an offset:
   # `2016-02-15 11:20:30 +01:00 Europe/Berlin`.
-  def inspect : String
+  def inspect -> String
     base = @nanoseconds == 0 ? date_and_clock : "#{date_and_clock}.#{Time.pad9(@nanoseconds)}"
     return "#{base}Z" if utc?
     zoned = "#{base} #{Format.offset_text(@offset, true, 1)}"
     @location.fixed? ? zoned : "#{zoned} #{@location.name}"
   end
 
-  private def date_and_clock : String
+  private def date_and_clock -> String
     y, m, d = civil_parts
     "#{Time.pad4(y)}-#{Time.pad2(m)}-#{Time.pad2(d)} #{Time.pad2(hour)}:#{Time.pad2(minute)}:#{Time.pad2(second)}"
   end
@@ -2229,7 +2229,7 @@ pub struct Time
   #   -0001-01-01T00:00:00Z and 12345-06-07T08:09:10Z, as `to_rfc3339` writes them
   # `Time::Format::RFC_3339.parse` reads the same grammar and answers a
   # `TimeParseError` instead, for text the program did not write itself.
-  def self.parse_rfc3339(str : String | String) : Time
+  def self.parse_rfc3339(str: String | String) -> Time
     Format::RFC_3339.parse(str).or_panic
   end
 
@@ -2237,18 +2237,18 @@ pub struct Time
   # that names no zone is read at *offset* seconds east of UTC, as Crystal's
   # `Time.parse` reads one at the location it is given.
   def self.parse(
-    string : String | String,
-    pattern : String,
-    offset : Int32,
-  ) : Time | TimeParseError
+    string: String | String,
+    pattern: String,
+    offset: Int32,
+  ) -> Time | TimeParseError
     Format.new(pattern, offset).parse(string)
   end
 
   # `parse` at UTC when the text names no zone.
   def self.parse_utc(
-    string : String | String,
-    pattern : String,
-  ) : Time | TimeParseError
+    string: String | String,
+    pattern: String,
+  ) -> Time | TimeParseError
     Format.new(pattern, 0).parse(string)
   end
 
@@ -2258,31 +2258,31 @@ pub struct Time
   # it), and the time answered is in *location* whether the text named a
   # zone or not.
   def self.parse(
-    string : String | String,
-    pattern : String,
-    location : Location,
-  ) : Time | TimeParseError
+    string: String | String,
+    pattern: String,
+    location: Location,
+  ) -> Time | TimeParseError
     Format.new(pattern, location).parse(string)
   end
 
   # `parse` in the machine's own zone.
   def self.parse_local(
-    string : String | String,
-    pattern : String,
-  ) : Time | TimeParseError
+    string: String | String,
+    pattern: String,
+  ) -> Time | TimeParseError
     Format.new(pattern, Location.local).parse(string)
   end
 
-  def self.parse_rfc2822(string : String | String) : Time | TimeParseError
+  def self.parse_rfc2822(string: String | String) -> Time | TimeParseError
     Format::RFC_2822.parse(string)
   end
 
   # Any of RFC 9110's three HTTP date forms; see `Time::Format::HTTP_DATE`.
-  def self.parse_rfc1123(string : String | String) : Time | TimeParseError
+  def self.parse_rfc1123(string: String | String) -> Time | TimeParseError
     Format::HTTP_DATE.parse(string)
   end
 
-  def self.parse_iso8601(string : String | String) : Time | TimeParseError
+  def self.parse_iso8601(string: String | String) -> Time | TimeParseError
     Format::ISO_8601_DATE_TIME.parse(string)
   end
 
@@ -2290,7 +2290,7 @@ pub struct Time
   # Private formatting helpers
   # ---------------------------------------------------------------------------
 
-  def self.pad2(n : Int32) : String
+  def self.pad2(n: Int32) -> String
     if n < 10
       "0" + n.to_s
     else
@@ -2298,7 +2298,7 @@ pub struct Time
     end
   end
 
-  def self.pad3(n : Int32) : String
+  def self.pad3(n: Int32) -> String
     if n < 10
       "00" + n.to_s
     elsif n < 100
@@ -2313,7 +2313,7 @@ pub struct Time
   # `000-1-01-01`, which is neither a year nor a date. ISO 8601 spells it
   # `-0001`, and the conversions themselves were right all along - the epoch
   # round-trips through it.
-  def self.pad4(n : Int32) : String
+  def self.pad4(n: Int32) -> String
     # The smallest year has no positive twin of its own width, so a
     # negative year's magnitude is taken in Int64; past 999 it needs no
     # padding.
@@ -2330,7 +2330,7 @@ pub struct Time
     end
   end
 
-  def self.pad6(n : Int32) : String
+  def self.pad6(n: Int32) -> String
     s = n.to_s
     zeros = 6 - s.bytesize
     if zeros <= 0
@@ -2348,7 +2348,7 @@ pub struct Time
     end
   end
 
-  def self.pad9(n : Int32) : String
+  def self.pad9(n: Int32) -> String
     s = n.to_s
     zeros = 9 - s.bytesize
     if zeros <= 0
@@ -2422,15 +2422,15 @@ pub struct Time
       "Saturday",
     }.copy_to(Program.tape)
 
-    getter pattern : String
-    getter offset : Int32?
-    getter location : Location?
+    getter pattern: String
+    getter offset: Int32?
+    getter location: Location?
 
     # *offset*, seconds east of UTC, is the one a parse reads a text at when
     # the text names no zone, and the one `format` writes at. Nil, as for
     # Crystal's `Format.new(pattern)`, makes a text without a zone an error,
     # and `format` writes a time in its own location.
-    def initialize(@pattern : String, @offset : Int32? = nil)
+    def initialize(@pattern: String, @offset: Int32? = nil)
       @location = nil
       if offset = @offset
         Format.check_offset(offset)
@@ -2439,12 +2439,12 @@ pub struct Time
 
     # A text that names no zone is read on *location*'s wall clock, and
     # every time is read and written in *location*.
-    def initialize(@pattern : String, location : Location)
+    def initialize(@pattern: String, location: Location)
       @offset = nil
       @location = location
     end
 
-    def format(time : Time) : String
+    def format(time: Time) -> String
       if offset = @offset
         return format(time, offset)
       end
@@ -2454,28 +2454,28 @@ pub struct Time
       write(Fields.new(time, time.offset, time.zone.name))
     end
 
-    def format(time : Time, offset : Int32) : String
+    def format(time: Time, offset: Int32) -> String
       write(Fields.new(time, offset, nil))
     end
 
-    private def write(fields : Fields) : String
+    private def write(fields: Fields) -> String
       String.build(@pattern.bytesize + 16) do |io|
         Format.write(io, @pattern, fields)
       end
     end
 
-    def parse(string : String | String) : Time | TimeParseError
+    def parse(string: String | String) -> Time | TimeParseError
       Parser.new(string).pattern_answer(@pattern, @offset, @location)
     end
 
-    def parse(string : String | String, offset : Int32?) : Time | TimeParseError
+    def parse(string: String | String, offset: Int32?) -> Time | TimeParseError
       Parser.new(string).pattern_answer(@pattern, offset, nil)
     end
 
     # An offset is less than a day either side of UTC: the widest RFC 3339
     # and RFC 2822 write is 23:59, and a day or more is a date, not a zone.
     # An offset is the program's own, so a wrong one is a panic.
-    def self.check_offset(offset : Int32) : Nil
+    def self.check_offset(offset: Int32) -> Nil
       if offset <= -86400 || offset >= 86400
         raise "offset out of range: #{offset} seconds is a day or more from UTC"
       end
@@ -2487,20 +2487,20 @@ pub struct Time
     # offset 0 and the offset at any other.
     @[OnTape]
     struct Fields
-      getter year : Int32
-      getter month : Int32
-      getter day : Int32
-      getter hour : Int32
-      getter minute : Int32
-      getter second : Int32
-      getter nanosecond : Int32
-      getter day_of_week : Int32
-      getter day_of_year : Int32
-      getter offset : Int32
-      getter unix : Int64
-      getter zone : String?
+      getter year: Int32
+      getter month: Int32
+      getter day: Int32
+      getter hour: Int32
+      getter minute: Int32
+      getter second: Int32
+      getter nanosecond: Int32
+      getter day_of_week: Int32
+      getter day_of_year: Int32
+      getter offset: Int32
+      getter unix: Int64
+      getter zone: String?
 
-      def initialize(time : Time, @offset : Int32, @zone : String?)
+      def initialize(time: Time, @offset: Int32, @zone: String?)
         Format.check_offset(@offset)
         @unix = time.seconds
         local = time.seconds + @offset.to_i64
@@ -2523,12 +2523,12 @@ pub struct Time
         @day_of_year = (days - Time.days_from_civil(y.to_i64, 1, 1) + 1_i64).to_i32
       end
 
-      def week : {Int64, Int32}
+      def week -> {Int64, Int32}
         Time.iso_week(@year.to_i64, @day, @day_of_year, @day_of_week)
       end
     end
 
-    def self.numeric?(letter : Char) : Bool
+    def self.numeric?(letter: Char) -> Bool
       case letter
       when 'Y', 'C', 'y', 'G', 'g', 'V', 'm', 'd', 'e', 'j', 'H', 'k', 'I', 'l', 'M', 'S', 'u', 'w', 's'
         true
@@ -2537,7 +2537,7 @@ pub struct Time
       end
     end
 
-    def self.textual?(letter : Char) : Bool
+    def self.textual?(letter: Char) -> Bool
       case letter
       when 'a', 'A', 'b', 'h', 'B', 'p', 'P', 'Z'
         true
@@ -2546,7 +2546,7 @@ pub struct Time
       end
     end
 
-    def self.plain?(letter : Char) : Bool
+    def self.plain?(letter: Char) -> Bool
       case letter
       when 'L', 'N', 'z', 'F', 'T', 'X', 'R', 'D', 'x', 'r', 'c', 'n', 't', '%'
         true
@@ -2560,7 +2560,7 @@ pub struct Time
     # `%3N`. A `%` that starts no directive answers the letter '\0' and the
     # byte after the `%`: it is text, and so is what follows it, as Crystal
     # writes `%Q` back out as `%Q`.
-    def self.lex(pattern : String, i : Int32) : {Int32, Char, Char, Int32, Int32}
+    def self.lex(pattern: String, i: Int32) -> {Int32, Char, Char, Int32, Int32}
       bytes = pattern
       len = pattern.bytesize
       j = i + 1
@@ -2601,7 +2601,7 @@ pub struct Time
       known ? {j + 1, letter, flag, colons, digits} : {i + 1, '\0', '\0', 0, 0}
     end
 
-    def self.write(io : String::Builder, pattern : String, f : Fields) : Nil
+    def self.write(io: String::Builder, pattern: String, f: Fields) -> Nil
       bytes = pattern
       len = pattern.bytesize
       i = 0
@@ -2621,7 +2621,7 @@ pub struct Time
       end
     end
 
-    def self.write_directive(io : String::Builder, letter : Char, flag : Char, colons : Int32, digits : Int32, f : Fields) : Nil
+    def self.write_directive(io: String::Builder, letter: Char, flag: Char, colons: Int32, digits: Int32, f: Fields) -> Nil
       case letter
       when 'Y'      then number(io, f.year.to_i64, 4, '0', flag)
       when 'C'      then number(io, Time.floor_div(f.year.to_i64, 100_i64), 2, '\0', flag)
@@ -2674,7 +2674,7 @@ pub struct Time
     # A number padded to *width* with *pad*, '\0' for none, unless a flag
     # says otherwise. The sign of a negative year goes in front of the
     # padding, as `-0001`, the way `to_rfc3339` writes it.
-    def self.number(io : String::Builder, value : Int64, width : Int32, pad : Char, flag : Char) : Nil
+    def self.number(io: String::Builder, value: Int64, width: Int32, pad: Char, flag: Char) -> Nil
       fill = case flag
              when '-' then '\0'
              when '_' then ' '
@@ -2696,18 +2696,18 @@ pub struct Time
       io << text
     end
 
-    def self.name(io : String::Builder, text : String, flag : Char) : Nil
+    def self.name(io: String::Builder, text: String, flag: Char) -> Nil
       io << (flag == '^' ? text.upcase : text)
     end
 
-    def self.twelve(hour : Int32) : Int64
+    def self.twelve(hour: Int32) -> Int64
       h = hour % 12
       h == 0 ? 12_i64 : h.to_i64
     end
 
     # `+hh:mm` or `+hhmm`, and the seconds never (0), when there are any (1)
     # or always (2), the way Crystal's `Zone#format` writes an offset.
-    def self.offset_text(offset : Int32, colon : Bool, seconds : Int32) : String
+    def self.offset_text(offset: Int32, colon: Bool, seconds: Int32) -> String
       magnitude = offset < 0 ? -offset : offset
       io = ""
       io << (offset < 0 ? '-' : '+')
@@ -2727,59 +2727,59 @@ pub struct Time
     # ends it in a panic.
     @[OnTape]
     struct Parser
-      @input : String
-      @bytes : String
-      @len : Int32
-      @pos : Int32 = 0
-      @failed : Int32 = -1
+      @input: String
+      @bytes: String
+      @len: Int32
+      @pos: Int32 = 0
+      @failed: Int32 = -1
       # The error's sentence, written here so it lives as long as the parser.
-      @why : String::Builder = String::Builder.new(128)
-      @year : Int64 = 1_i64
-      @century : Int32? = nil
-      @year_in_century : Int32? = nil
-      @month : Int32 = 1
-      @day : Int32 = 1
-      @day_of_year : Int32? = nil
-      @hour : Int32 = 0
-      @minute : Int32 = 0
-      @second : Int32 = 0
-      @nanosecond : Int32 = 0
-      @nanosecond_offset : Int64 = 0_i64
-      @pm : Bool = false
-      @hour_is_12 : Bool = false
-      @unix : Int64? = nil
-      @offset : Int32? = nil
-      @week_year : Int64? = nil
-      @week_year_in_century : Int32? = nil
-      @week : Int32? = nil
-      @day_of_week : Int32? = nil
+      @why: String::Builder = String::Builder.new(128)
+      @year: Int64 = 1_i64
+      @century: Int32? = nil
+      @year_in_century: Int32? = nil
+      @month: Int32 = 1
+      @day: Int32 = 1
+      @day_of_year: Int32? = nil
+      @hour: Int32 = 0
+      @minute: Int32 = 0
+      @second: Int32 = 0
+      @nanosecond: Int32 = 0
+      @nanosecond_offset: Int64 = 0_i64
+      @pm: Bool = false
+      @hour_is_12: Bool = false
+      @unix: Int64? = nil
+      @offset: Int32? = nil
+      @week_year: Int64? = nil
+      @week_year_in_century: Int32? = nil
+      @week: Int32? = nil
+      @day_of_week: Int32? = nil
 
-      def initialize(input : String | String)
+      def initialize(input: String | String)
         @input = input.as_tape
         @bytes = @input
         @len = @input.bytesize
       end
 
-      def self.digit?(b : UInt8) : Bool
+      def self.digit?(b: UInt8) -> Bool
         b >= 48_u8 && b <= 57_u8
       end
 
-      def self.letter?(b : UInt8) : Bool
+      def self.letter?(b: UInt8) -> Bool
         lower = b | 0x20_u8
         lower >= 97_u8 && lower <= 122_u8
       end
 
-      def self.space?(b : UInt8) : Bool
+      def self.space?(b: UInt8) -> Bool
         b == 32_u8 || (b >= 9_u8 && b <= 13_u8)
       end
 
       # The byte *ahead* of the current one, or 0 past the end, as Crystal's
       # reader answers '\0' there.
-      def peek(ahead : Int32 = 0) : UInt8
+      def peek(ahead: Int32 = 0) -> UInt8
         @pos + ahead < @len ? @bytes[@pos + ahead] : 0_u8
       end
 
-      def fail(what : String) : Bool
+      def bail(what: String) -> Bool
         if @failed < 0
           @why << what << " at byte " << @pos << " of " << @input.inspect
           @failed = @pos
@@ -2789,13 +2789,13 @@ pub struct Time
 
       # A sentence about fields that were all read, where no one byte is to
       # blame.
-      def refuse(what : String) : TimeParseError
+      def refuse(what: String) -> TimeParseError
         @why.clear
         @why << what << " in " << @input.inspect
         TimeParseError.new(@why.to_s, @input, @pos)
       end
 
-      def text(start : Int32, stop : Int32) : String
+      def text(start: Int32, stop: Int32) -> String
         String.build(stop - start) do |io|
           k = start
           while k < stop
@@ -2805,7 +2805,7 @@ pub struct Time
         end
       end
 
-      def skip_spaces : Bool
+      def skip_spaces -> Bool
         start = @pos
         while @pos < @len && Parser.space?(@bytes[@pos])
           @pos += 1
@@ -2814,13 +2814,13 @@ pub struct Time
       end
 
       # One whitespace byte, as the HTTP grammars put between their parts.
-      def whitespace : Bool
-        return fail("expected a space") unless @pos < @len && Parser.space?(@bytes[@pos])
+      def whitespace -> Bool
+        return bail("expected a space") unless @pos < @len && Parser.space?(@bytes[@pos])
         @pos += 1
         true
       end
 
-      def accept(char : Char) : Bool
+      def accept(char: Char) -> Bool
         if @pos < @len && @bytes[@pos] == char.ord
           @pos += 1
           true
@@ -2829,55 +2829,55 @@ pub struct Time
         end
       end
 
-      def expect(char : Char) : Bool
+      def expect(char: Char) -> Bool
         return true if accept(char)
-        fail(@pos < @len ? "expected #{char.inspect}" : "expected #{char.inspect} but the text ended")
+        bail(@pos < @len ? "expected #{char.inspect}" : "expected #{char.inspect} but the text ended")
       end
 
-      def literal(b : UInt8) : Bool
+      def literal(b: UInt8) -> Bool
         if @pos < @len && @bytes[@pos] == b
           @pos += 1
           return true
         end
         expected = b < 128_u8 ? b.unsafe_chr.inspect : "the pattern's text"
-        fail(@pos < @len ? "expected #{expected}" : "expected #{expected} but the text ended")
+        bail(@pos < @len ? "expected #{expected}" : "expected #{expected} but the text ended")
       end
 
-      def at_end : Bool
+      def at_end -> Bool
         return true if @pos >= @len
-        fail("unexpected text after the time")
+        bail("unexpected text after the time")
       end
 
       # Up to *max* digits and at least one. Nil, with the sentence, when
       # there are none, or when they are past what an Int64 holds.
-      def digits(max : Int32, what : String) : Int64?
+      def digits(max: Int32, what: String) -> Int64?
         start = @pos
         value = 0_i64
         while @pos - start < max && @pos < @len && Parser.digit?(@bytes[@pos])
           digit = (@bytes[@pos] - 48_u8).to_i64
           if value > (9223372036854775807_i64 - digit) // 10_i64
             @pos = start
-            fail("#{what} is past what an Int64 holds")
+            bail("#{what} is past what an Int64 holds")
             return nil
           end
           value = value * 10_i64 + digit
           @pos += 1
         end
         if @pos == start
-          fail("expected #{what}")
+          bail("expected #{what}")
           return nil
         end
         value
       end
 
-      def number(max : Int32, what : String) : Int32?
+      def number(max: Int32, what: String) -> Int32?
         value = digits(max, what)
         value ? value.to_i32 : nil
       end
 
       # A number blank padded, as `%e` writes " 5": one space stands for a
       # digit.
-      def padded_number(max : Int32, what : String) : Int32?
+      def padded_number(max: Int32, what: String) -> Int32?
         if @pos < @len && @bytes[@pos] == 32_u8
           @pos += 1
           max -= 1
@@ -2886,7 +2886,7 @@ pub struct Time
       end
 
       # A numeric directive's field, read as its flag and its padding say.
-      def field(width : Int32, pad : Char, flag : Char, what : String) : Int32?
+      def field(width: Int32, pad: Char, flag: Char, what: String) -> Int32?
         if flag == '_' || (pad == ' ' && flag != '-' && flag != '0')
           padded_number(width, what)
         else
@@ -2896,7 +2896,7 @@ pub struct Time
 
       # Exactly *count* digits, or nil, reading nothing and saying nothing:
       # the caller names what was missing.
-      def exact(count : Int32) : Int32?
+      def exact(count: Int32) -> Int32?
         value = 0
         k = 0
         while k < count
@@ -2911,7 +2911,7 @@ pub struct Time
 
       # `%Y`: four digits when a directive follows it, and an optional `-`
       # and up to ten when text does, which is every year an Int32 holds.
-      def year(wide : Bool) : Int64?
+      def year(wide: Bool) -> Int64?
         negative = accept('-')
         value = digits(wide ? 10 : 4, "a year")
         return nil unless value
@@ -2919,14 +2919,14 @@ pub struct Time
       end
 
       # Exactly four digits, as the HTTP and ISO 8601 grammars write a year.
-      def year4 : Bool
+      def year4 -> Bool
         value = exact(4)
-        return fail("expected a year of four digits") unless value
+        return bail("expected a year of four digits") unless value
         @year = value.to_i64
         true
       end
 
-      def same_letters?(start : Int32, name : String, size : Int32) : Bool
+      def same_letters?(start: Int32, name: String, size: Int32) -> Bool
         k = 0
         while k < size
           return false if (@bytes[start + k] | 0x20_u8) != (name[k] | 0x20_u8)
@@ -2939,14 +2939,14 @@ pub struct Time
       # spells, in any case: for *short*, the first three letters of a name
       # and no more; otherwise the start of a name, three letters or longer,
       # as Crystal reads `%B` and `%A`.
-      def name(names, short : Bool, what : String) : Int32?
+      def name(names, short: Bool, what: String) -> Int32?
         start = @pos
         while @pos < @len && Parser.letter?(@bytes[@pos])
           @pos += 1
         end
         size = @pos - start
         if size == 0
-          fail("expected #{what}")
+          bail("expected #{what}")
           return nil
         end
         if short ? size == 3 : size >= 3
@@ -2958,25 +2958,25 @@ pub struct Time
         end
         found = text(start, @pos)
         @pos = start
-        fail("#{found.inspect} is not #{what}")
+        bail("#{found.inspect} is not #{what}")
         nil
       end
 
-      def month_name(short : Bool) : Bool
+      def month_name(short: Bool) -> Bool
         index = name(MONTH_NAMES, short, short ? "a month's three-letter name" : "a month name")
         return false unless index
         @month = index + 1
         true
       end
 
-      def day_name : Bool
+      def day_name -> Bool
         index = name(DAY_NAMES, false, "a day name")
         return false unless index
         @day_of_week = index == 0 ? 7 : index
         true
       end
 
-      def am_pm : Bool
+      def am_pm -> Bool
         start = @pos
         while @pos < @len && Parser.letter?(@bytes[@pos])
           @pos += 1
@@ -2989,12 +2989,12 @@ pub struct Time
           end
         end
         @pos = start
-        fail("expected am or pm")
+        bail("expected am or pm")
       end
 
       # `%z`, `%:z` and `%::z` alike, as Crystal reads them: `Z`, `UTC`, or
       # an offset with or without its colons.
-      def zone : Bool
+      def zone -> Bool
         b = peek
         if b == 'Z'.ord || b == 'z'.ord
           @pos += 1
@@ -3007,12 +3007,12 @@ pub struct Time
         elsif b == '+'.ord || b == '-'.ord
           offset_number(true, false, true)
         else
-          fail("expected a time zone: Z, UTC or an offset such as +05:30")
+          bail("expected a time zone: Z, UTC or an offset such as +05:30")
         end
       end
 
       # ISO 8601's zone: `Z` or an offset.
-      def zone_z_or_offset : Bool
+      def zone_z_or_offset -> Bool
         b = peek
         if b == 'Z'.ord || b == 'z'.ord
           @pos += 1
@@ -3021,7 +3021,7 @@ pub struct Time
         elsif b == '+'.ord || b == '-'.ord
           offset_number(true, false, true)
         else
-          fail("expected Z or an offset such as +05:30")
+          bail("expected Z or an offset such as +05:30")
         end
       end
 
@@ -3030,7 +3030,7 @@ pub struct Time
       # (CST is three of them), so any other is refused by name rather than
       # read as UTC or guessed at. A text whose zone is known is read at
       # that `Location` instead.
-      def zone_name : Bool
+      def zone_name -> Bool
         b = peek
         return offset_number(true, false, true) if b == '+'.ord || b == '-'.ord
         start = @pos
@@ -3043,8 +3043,8 @@ pub struct Time
           return true
         end
         @pos = start
-        return fail("expected a time zone") if found.empty?
-        fail("the time zone #{found.inspect} is not one %Z reads: it reads UTC, GMT, UT, Z and offsets, since an abbreviation names no single zone; a text in a known zone is read at its Location")
+        return bail("expected a time zone") if found.empty?
+        bail("the time zone #{found.inspect} is not one %Z reads: it reads UTC, GMT, UT, Z and offsets, since an abbreviation names no single zone; a text in a known zone is read at its Location")
       end
 
       # RFC 5322's zone (section 3.3, and 4.3 for the obsolete names): an
@@ -3053,7 +3053,7 @@ pub struct Time
       # 4.3 says to; a name the RFC does not give is refused, where Crystal
       # read it as UTC in silence. `UTC` is not the RFC's, and is read as
       # Crystal reads it.
-      def zone_rfc2822 : Bool
+      def zone_rfc2822 -> Bool
         b = peek
         return offset_number(false, false, false) if b == '+'.ord || b == '-'.ord
         start = @pos
@@ -3076,38 +3076,38 @@ pub struct Time
         offset = 0 if offset.nil? && found.bytesize == 1 && found != "J"
         if offset.nil?
           @pos = start
-          return fail(found.empty? ? "expected a time zone such as +0000 or GMT" : "#{text(start, start + found.bytesize).inspect} is not a time zone RFC 2822 names")
+          return bail(found.empty? ? "expected a time zone such as +0000 or GMT" : "#{text(start, start + found.bytesize).inspect} is not a time zone RFC 2822 names")
         end
         @offset = offset
         true
       end
 
-      def offset_number(allow_colon : Bool, force_colon : Bool, allow_seconds : Bool) : Bool
+      def offset_number(allow_colon: Bool, force_colon: Bool, allow_seconds: Bool) -> Bool
         start = @pos
         negative = peek == '-'.ord
         @pos += 1
         hours = exact(2)
-        return fail("expected the offset's hours as two digits") unless hours
+        return bail("expected the offset's hours as two digits") unless hours
         colon = accept(':')
         if colon && !allow_colon
           @pos -= 1
-          return fail("expected an offset without a colon, such as +0530")
+          return bail("expected an offset without a colon, such as +0530")
         end
-        return fail("expected ':' between the offset's hours and minutes") if force_colon && !colon
+        return bail("expected ':' between the offset's hours and minutes") if force_colon && !colon
         minutes = exact(2)
-        return fail("expected the offset's minutes as two digits") unless minutes
+        return bail("expected the offset's minutes as two digits") unless minutes
         seconds = 0
         if allow_seconds && ((colon && peek == ':'.ord && Parser.digit?(peek(1))) || (!colon && Parser.digit?(peek)))
           @pos += 1 if colon
           more = exact(2)
-          return fail("expected the offset's seconds as two digits") unless more
+          return bail("expected the offset's seconds as two digits") unless more
           seconds = more
         end
         # An offset is an hour of 00..23 and a minute and second of 00..59:
         # `+99:99` is not four days and change.
         if hours > 23 || minutes > 59 || seconds > 59
           @pos = start
-          return fail("an offset runs to 23:59:59, and #{Time.pad2(hours)}:#{Time.pad2(minutes)}:#{Time.pad2(seconds)} is past it")
+          return bail("an offset runs to 23:59:59, and #{Time.pad2(hours)}:#{Time.pad2(minutes)}:#{Time.pad2(seconds)} is past it")
         end
         total = hours * 3600 + minutes * 60 + seconds
         @offset = negative ? -total : total
@@ -3116,7 +3116,7 @@ pub struct Time
 
       # A fraction of a second: up to *max* digits, scaled to nanoseconds,
       # and for `%N` any digits past the ninth read and dropped.
-      def fraction(max : Int32, rest : Bool) : Bool
+      def fraction(max: Int32, rest: Bool) -> Bool
         start = @pos
         value = 0
         while @pos - start < max && @pos < @len && Parser.digit?(@bytes[@pos])
@@ -3124,7 +3124,7 @@ pub struct Time
           @pos += 1
         end
         count = @pos - start
-        return fail("expected the digits of a fraction of a second") if count == 0
+        return bail("expected the digits of a fraction of a second") if count == 0
         while rest && @pos < @len && Parser.digit?(@bytes[@pos])
           @pos += 1
         end
@@ -3136,7 +3136,7 @@ pub struct Time
         true
       end
 
-      def pattern(pattern : String) : Bool
+      def pattern(pattern: String) -> Bool
         bytes = pattern
         len = pattern.bytesize
         i = 0
@@ -3164,7 +3164,7 @@ pub struct Time
         true
       end
 
-      def directive(letter : Char, flag : Char, digits : Int32, wide : Bool) : Bool
+      def directive(letter: Char, flag: Char, digits: Int32, wide: Bool) -> Bool
         case letter
         when 'Y', 'G'
           value = year(wide)
@@ -3232,7 +3232,7 @@ pub struct Time
           low = letter == 'u' ? 1 : 0
           if value < low || value > low + 6
             @pos = start
-            return fail(letter == 'u' ? "a day of the week runs 1 (Monday) to 7 (Sunday), not #{value}" : "a day of the week runs 0 (Sunday) to 6 (Saturday), not #{value}")
+            return bail(letter == 'u' ? "a day of the week runs 1 (Monday) to 7 (Sunday), not #{value}" : "a day of the week runs 0 (Sunday) to 6 (Saturday), not #{value}")
           end
           @day_of_week = value == 0 ? 7 : value
           true
@@ -3266,7 +3266,7 @@ pub struct Time
       end
 
       # HH:MM:SS, as both HTTP and RFC 850 write the time of day.
-      def time_of_day : Bool
+      def time_of_day -> Bool
         hour = number(2, "an hour")
         return false unless hour
         @hour = hour
@@ -3287,7 +3287,7 @@ pub struct Time
       # century and moved a century to land in the 100 years ending 50 years
       # from now, so the rule holds in 2090 too. The other library read 00..49 as 20xx
       # and the rest as 19xx, whatever the year it was read in.
-      def self.recent_year(two_digits : Int64) : Int64
+      def self.recent_year(two_digits: Int64) -> Int64
         now = Time.utc.year.to_i64
         year = now - Time.floor_mod(now, 100_i64) + two_digits
         year = year + 100_i64 if year + 100_i64 <= now + 50_i64
@@ -3297,33 +3297,33 @@ pub struct Time
       # The `_answer` defs run one grammar and end with `finish`, so each
       # `parse` ends with one call and answers what it answers (SPEC 1.9):
       # a parser in `parse`'s own scratch is not returned from.
-      def pattern_answer(pattern : String, offset : Int32?,
-                         location : Location?) : Time | TimeParseError
+      def pattern_answer(pattern: String, offset: Int32?,
+                         location: Location?) -> Time | TimeParseError
         pattern(pattern) && at_end
         finish(offset, location)
       end
 
-      def http_date_answer : Time | TimeParseError
+      def http_date_answer -> Time | TimeParseError
         http_date
         finish(0)
       end
 
-      def rfc_2822_answer : Time | TimeParseError
+      def rfc_2822_answer -> Time | TimeParseError
         rfc_2822
         finish(0)
       end
 
-      def iso_date_answer(offset : Int32) : Time | TimeParseError
+      def iso_date_answer(offset: Int32) -> Time | TimeParseError
         iso_date && at_end
         finish(offset)
       end
 
-      def iso_date_time_answer : Time | TimeParseError
+      def iso_date_time_answer -> Time | TimeParseError
         iso_date_time
         finish(nil)
       end
 
-      def iso_time_answer : Time | TimeParseError
+      def iso_time_answer -> Time | TimeParseError
         iso_time && zone_z_or_offset && at_end
         finish(nil)
       end
@@ -3335,7 +3335,7 @@ pub struct Time
       # short or long, in any of the three; the four-digit year IIS writes
       # in the RFC 850 shape; and the zones RFC 2822 names where RFC 9110
       # writes GMT.
-      def http_date : Bool
+      def http_date -> Bool
         return false unless day_name
         if accept(',')
           return false unless whitespace
@@ -3353,7 +3353,7 @@ pub struct Time
               @year = year
             else
               @pos = start
-              return fail("expected a year of two or four digits")
+              return bail("expected a year of two or four digits")
             end
           else
             return false unless whitespace && month_name(true) && whitespace && year4
@@ -3372,7 +3372,7 @@ pub struct Time
       # RFC 5322's CFWS: whitespace and parenthesised comments, which nest
       # and in which `\` quotes the next byte. Answers whether there was any;
       # a comment left open is the error, and the parse fails on it.
-      def cfws : Bool
+      def cfws -> Bool
         start = @pos
         while @pos < @len
           b = @bytes[@pos]
@@ -3394,7 +3394,7 @@ pub struct Time
             end
             if depth > 0
               @pos = opened
-              fail("a comment is not closed")
+              bail("a comment is not closed")
               @pos = @len
             end
           else
@@ -3405,15 +3405,15 @@ pub struct Time
         @pos > start
       end
 
-      def need_cfws : Bool
-        cfws || fail("expected a space")
+      def need_cfws -> Bool
+        cfws || bail("expected a space")
       end
 
       # RFC 5322 section 3.3's date-time, with section 4.3's obsolete
       # two- and three-digit years and zone names, as Crystal's `RFC_2822`
       # reads it: `Mon, 15 Feb 2016 04:35:50 +0000`, the day name and the
       # seconds optional, comments anywhere whitespace goes.
-      def rfc_2822 : Bool
+      def rfc_2822 -> Bool
         cfws
         if @pos < @len && Parser.letter?(@bytes[@pos])
           return false unless day_name
@@ -3440,7 +3440,7 @@ pub struct Time
           @year = year
         else
           @pos = start
-          return fail("expected a year of two to four digits")
+          return bail("expected a year of two to four digits")
         end
         return false unless need_cfws
         hour = number(2, "an hour")
@@ -3460,7 +3460,7 @@ pub struct Time
           @second = second
           spaced = cfws
         end
-        return fail("expected a space") unless spaced
+        return bail("expected a space") unless spaced
         return false unless zone_rfc2822
         cfws
         at_end
@@ -3469,18 +3469,18 @@ pub struct Time
       # ISO 8601's dates, extended or basic: 2016-02-15 and 20160215, the
       # ordinal 2016-046 and 2016046, and the week date 2016-W07-1 and
       # 2016W071.
-      def iso_date : Bool
+      def iso_date -> Bool
         return false unless year4
         extended = accept('-')
         if accept('W')
           week = exact(2)
-          return fail("expected a week of two digits") unless week
+          return bail("expected a week of two digits") unless week
           return false unless extended ? expect('-') : (accept('-') || true)
           day = exact(1)
-          return fail("expected a day of the week") unless day
+          return bail("expected a day of the week") unless day
           if day < 1 || day > 7
             @pos -= 1
-            return fail("a day of the week runs 1 (Monday) to 7 (Sunday), not #{day}")
+            return bail("a day of the week runs 1 (Monday) to 7 (Sunday), not #{day}")
           end
           @week_year = @year
           @week = week
@@ -3498,7 +3498,7 @@ pub struct Time
           return false unless month && expect('-')
           @month = month
           day = exact(2)
-          return fail("expected a day of the month of two digits") unless day
+          return bail("expected a day of the month of two digits") unless day
           @day = day
         elsif !extended && run == 4
           month = exact(2)
@@ -3507,7 +3507,7 @@ pub struct Time
           @month = month
           @day = day
         else
-          return fail("expected a month and day, or a day of the year")
+          return bail("expected a month and day, or a day of the year")
         end
         true
       end
@@ -3515,29 +3515,29 @@ pub struct Time
       # ISO 8601's time of day, extended or basic: 04:35:50 and 043550, a
       # fraction of the second after `.` or `,`, or the minutes or the hour
       # alone with a fraction of their own (04:35.5 is 04:35:30).
-      def iso_time : Bool
+      def iso_time -> Bool
         hour = exact(2)
-        return fail("expected an hour of two digits") unless hour
+        return bail("expected an hour of two digits") unless hour
         @hour = hour
         extended = accept(':')
         unit = 3600_i64
         if Parser.digit?(peek)
           minute = exact(2)
-          return fail("expected a minute of two digits") unless minute
+          return bail("expected a minute of two digits") unless minute
           @minute = minute
           unit = 60_i64
           colon = accept(':')
           if Parser.digit?(peek)
-            return fail("expected ':' between the minutes and the seconds") if extended && !colon
+            return bail("expected ':' between the minutes and the seconds") if extended && !colon
             second = exact(2)
-            return fail("expected a second of two digits") unless second
+            return bail("expected a second of two digits") unless second
             @second = second
             return fraction(9, true) if accept('.') || accept(',')
             return true
           end
-          return fail("expected the seconds") if colon
+          return bail("expected the seconds") if colon
         elsif extended
-          return fail("expected a minute of two digits")
+          return bail("expected a minute of two digits")
         end
         if accept('.') || accept(',')
           start = @pos
@@ -3557,7 +3557,7 @@ pub struct Time
         true
       end
 
-      def iso_date_time : Bool
+      def iso_date_time -> Bool
         return false unless iso_date
         accept('T') || accept('t')
         iso_time && zone_z_or_offset && at_end
@@ -3569,7 +3569,7 @@ pub struct Time
       # the instant it names on every clock that has none. A text that
       # names no zone is read at *default_offset*, or failing that on
       # *location*'s wall clock; with a location the time answered is in it.
-      def finish(default_offset : Int32?, location : Location? = nil) : Time | TimeParseError
+      def finish(default_offset: Int32?, location: Location? = nil) -> Time | TimeParseError
         if @failed >= 0
           return TimeParseError.new(@why.to_s, @input, @failed)
         end
@@ -3655,7 +3655,7 @@ pub struct Time
       # The time, in *location* when there is one. A location's offset can
       # carry the first or last second past the years an Int32 holds, and
       # that is a sentence here, not the constructor's panic.
-      private def located(seconds : Int64, nanosecond : Int32, location : Location?) : Time | TimeParseError
+      private def located(seconds: Int64, nanosecond: Int32, location: Location?) -> Time | TimeParseError
         return Time.new(seconds, nanosecond) unless location
         wall = seconds + location.lookup(seconds).offset.to_i64
         if wall < Time::MIN_SECONDS || wall > Time::MAX_SECONDS
@@ -3671,11 +3671,11 @@ pub struct Time
     # obsolete RFC 850 `Sunday, 06-Nov-94 08:49:37 GMT`, and asctime's
     # `Sun Nov  6 08:49:37 1994`.
     module HTTP_DATE
-      def self.format(time : Time) : String
+      def self.format(time: Time) -> String
         Format.new("%a, %d %b %Y %H:%M:%S GMT").format(time, 0)
       end
 
-      def self.parse(string : String | String) : Time | TimeParseError
+      def self.parse(string: String | String) -> Time | TimeParseError
         Parser.new(string).http_date_answer
       end
     end
@@ -3686,7 +3686,7 @@ pub struct Time
     # in whole minutes, so an offset with seconds is refused rather than
     # written as some other instant.
     module RFC_2822
-      def self.format(time : Time, offset : Int32? = nil) : String
+      def self.format(time: Time, offset: Int32? = nil) -> String
         at = offset || time.offset
         if at % 60 != 0
           raise "an RFC 2822 offset is whole minutes, not #{at} seconds"
@@ -3694,7 +3694,7 @@ pub struct Time
         Format.new("%a, %-d %b %Y %H:%M:%S %z").format(time, at)
       end
 
-      def self.parse(string : String | String) : Time | TimeParseError
+      def self.parse(string: String | String) -> Time | TimeParseError
         Parser.new(string).rfc_2822_answer
       end
     end
@@ -3703,14 +3703,14 @@ pub struct Time
     # *offset* or in the time's own location; read extended or basic, and
     # as an ordinal or a week date, at *offset* since a date names no zone.
     module ISO_8601_DATE
-      def self.format(time : Time, offset : Int32? = nil) : String
+      def self.format(time: Time, offset: Int32? = nil) -> String
         Format.new("%F").format(time, offset || time.offset)
       end
 
       def self.parse(
-        string : String | String,
-        offset : Int32 = 0,
-      ) : Time | TimeParseError
+        string: String | String,
+        offset: Int32 = 0,
+      ) -> Time | TimeParseError
         Parser.new(string).iso_date_answer(offset)
       end
     end
@@ -3719,11 +3719,11 @@ pub struct Time
     # every form of `ISO_8601_DATE` and `ISO_8601_TIME` joined by an
     # optional `T`. The zone is required, as Crystal requires it.
     module ISO_8601_DATE_TIME
-      def self.format(time : Time, offset : Int32? = nil) : String
+      def self.format(time: Time, offset: Int32? = nil) -> String
         RFC_3339.format(time, 0, offset)
       end
 
-      def self.parse(string : String | String) : Time | TimeParseError
+      def self.parse(string: String | String) -> Time | TimeParseError
         Parser.new(string).iso_date_time_answer
       end
     end
@@ -3731,12 +3731,12 @@ pub struct Time
     # ISO 8601's time of day and its zone, `04:35:50Z`; read as on
     # 0001-01-01, the day Crystal reads it on.
     module ISO_8601_TIME
-      def self.format(time : Time, offset : Int32? = nil) : String
+      def self.format(time: Time, offset: Int32? = nil) -> String
         at = offset || time.offset
         Format.new(at == 0 ? "%TZ" : "%T%:z").format(time, at)
       end
 
-      def self.parse(string : String | String) : Time | TimeParseError
+      def self.parse(string: String | String) -> Time | TimeParseError
         Parser.new(string).iso_time_answer
       end
     end
@@ -3747,7 +3747,7 @@ pub struct Time
     # *offset*, or at the time's own when it is whole minutes and in UTC
     # when it is not.
     module RFC_3339
-      def self.format(time : Time, fraction_digits : Int32 = 0, offset : Int32? = nil) : String
+      def self.format(time: Time, fraction_digits: Int32 = 0, offset: Int32? = nil) -> String
         at = offset || (time.offset % 60 == 0 ? time.offset : 0)
         return time.to_utc.to_rfc3339(fraction_digits) if at == 0
         # RFC 3339's offset is hours and minutes; one with seconds would be
@@ -3766,13 +3766,13 @@ pub struct Time
         Format.new("%FT%T#{fraction}%:z").format(time, at)
       end
 
-      def self.parse(str : String | String) : Time | TimeParseError
+      def self.parse(str: String | String) -> Time | TimeParseError
         answer(str, read(str))
       end
 
       # What `read` answered: the time, or a refusal of *str* whose
       # message and position view the refusal's text.
-      def self.answer(str : String, read : Time | String) : Time | TimeParseError
+      def self.answer(str: String, read: Time | String) -> Time | TimeParseError
         if read.is_a?(String)
           at = read.byte_at(0).to_i32 | (read.byte_at(1).to_i32 << 8) |
                (read.byte_at(2).to_i32 << 16) | (read.byte_at(3).to_i32 << 24)
@@ -3783,7 +3783,7 @@ pub struct Time
 
       # A refusal as `read` answers it: the position (4 bytes, little end
       # first), then the message; flat, so it moves down (SPEC 1.5).
-      private def self.refusal(message : String, input : String, position : Int32) : String
+      private def self.refusal(message: String, input: String, position: Int32) -> String
         w = String::Builder.new(message.bytesize + 4)
         4.times { |k| w.push(((position >> (8 * k)) & 255).to_u8) }
         w << message
@@ -3791,7 +3791,7 @@ pub struct Time
       end
 
       # *str* read as RFC 3339, or the refusal `refusal` wrote.
-      def self.read(str : String | String) : Time | String
+      def self.read(str: String | String) -> Time | String
         len = str.bytesize
         if len < 20
           return refusal(
@@ -4032,10 +4032,10 @@ pub struct Time
 
       # Two digits at *start*, or -1 when either is not a digit.
       private def self.parse_int(
-        str : String | String,
-        start : Int32,
-        count : Int32,
-      ) : Int32
+        str: String | String,
+        start: Int32,
+        count: Int32,
+      ) -> Int32
         val = 0
         i = 0
         while i < count
@@ -4051,7 +4051,7 @@ pub struct Time
 end
 
 impl Comparable for Time
-  def <=>(other : self) : Int32
+  def <=>(other: self) -> Int32
     self <=> other
   end
 end

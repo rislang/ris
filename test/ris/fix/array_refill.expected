@@ -1,8 +1,8 @@
 # Crystal-style refill: a new Array per call. `ris check types --fix` writes `clear`.
 @[OnTape]
 struct Queue
-  @items : Array(Int32)
-  @next : Int32
+  @items: Array(Int32)
+  @next: Int32
 
   def initialize
     @items = Array(Int32).new

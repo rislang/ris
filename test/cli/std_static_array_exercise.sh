@@ -118,10 +118,10 @@ else
   "$PY" - <<PY
 from pathlib import Path
 src = Path("$REPO/src/std/static_array.ri").read_text()
-old = '  def size : Int32\n    N\n  end'
+old = '  def size -> Int32\n    N\n  end'
 if old not in src:
     raise SystemExit("patch site missing")
-Path("$WORK/patched/std/static_array.ri").write_text(src.replace(old, '  def size : Int32\n    0\n  end', 1))
+Path("$WORK/patched/std/static_array.ri").write_text(src.replace(old, '  def size -> Int32\n    0\n  end', 1))
 PY
   if [ $? -ne 0 ]; then
     echo "  the patch did not apply"
@@ -181,7 +181,7 @@ prove_fails "fill ending at s + c again" broken_fill_end "arithmetic overflow" \
 # The method renamed out of the way is the module as it was: no `hash` of
 # its own, so `Object#hash`, the type's id, for every value.
 prove_fails "hash answering the type's id again" broken_hash "ASSERTION FAILED: hash spread" \
-  '  def hash : Int32' '  def hash_unused : Int32'
+  '  def hash -> Int32' '  def hash_unused -> Int32'
 
 # The early return put back ahead of the refusals: the negative count's
 # probe then runs to the end, the array untouched, and is not refused.
@@ -214,16 +214,16 @@ fi
 # Equality as it was, restricted to `StaticArray(T, N)`: an array of a wider
 # element type is not taken, and `==(other : Object)` answers false.
 prove_fails "equality restricted to its own element type again" broken_eq_type "ASSERTION FAILED: == of a wider element type" \
-  '  def ==(other : StaticArray(U, M)) : Bool forall U, M
-    return false unless {{ T <= U || U <= T }} && N == M' '  def ==(other : StaticArray(T, N)) : Bool'
+  '  def ==(other: StaticArray(U, M)) -> Bool forall U, M
+    return false unless {{ T <= U || U <= T }} && N == M' '  def ==(other: StaticArray(T, N)) -> Bool'
 prove_fails "equality across element types one way only" broken_eq_one_way "ASSERTION FAILED: == of a narrower element type" \
   '{{ T <= U || U <= T }}' '{{ T <= U }}'
 
 # Into an IO as the array's own text rather than this type's: the check of
 # `to_s(io)` and `inspect(io)` sees the name missing.
 prove_fails "to_s into an IO written as the array's" broken_to_s_io "ASSERTION FAILED: to_s and inspect into an IO" \
-  '  def to_s(io : IO) : Nil
-    io.write(to_s)' '  def to_s(io : IO) : Nil
+  '  def to_s(io: IO) -> Nil
+    io.write(to_s)' '  def to_s(io: IO) -> Nil
     io.write(to_a.to_s)'
 
 echo

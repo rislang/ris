@@ -73,21 +73,21 @@ import std/unicode::{Unicode}
 class RxRuns
   # One 256-byte table per atom, the atoms in a row; the bytes some run
   # starts with. Arrays on the tape, sized from the pattern up front.
-  @tables : Array(UInt8)
-  @starts : Array(Int32)
-  @lengths : Array(Int32)
-  @first : Array(UInt8)
+  @tables: Array(UInt8)
+  @starts: Array(Int32)
+  @lengths: Array(Int32)
+  @first: Array(UInt8)
   # The automaton, when the shape allows it: a mask of atoms per byte, the
   # runs' first atoms, their last atoms, and the common length; zero length
   # when it does not.
-  @masks : Array(UInt64)
-  @heads : UInt64
-  @tails : UInt64
-  @width : Int32
+  @masks: Array(UInt64)
+  @heads: UInt64
+  @tails: UInt64
+  @width: Int32
 
-  getter valid : Bool = false
+  getter valid: Bool = false
 
-  def initialize(size : Int32)
+  def initialize(size: Int32)
     @starts = Array(Int32).new(size)
     @lengths = Array(Int32).new(size)
     @masks = Array(UInt64).new(256)
@@ -98,7 +98,7 @@ class RxRuns
     @first = Array(UInt8).new(256, 0_u8)
   end
 
-  def compile(pattern : String) : Nil
+  def compile(pattern: String) -> Nil
     n = pattern.bytesize
     p = pattern
     tables = @tables
@@ -171,7 +171,7 @@ class RxRuns
     build_masks
   end
 
-  private def build_masks : Nil
+  private def build_masks -> Nil
     width = @lengths[0]
     return if @lengths.any? { |length| length != width }
     atoms = width * @lengths.size
@@ -198,7 +198,7 @@ class RxRuns
   end
 
   # Whether run *a* matches *src* at *i*.
-  private def run_at?(src : String, i : Int32, a : Int32) : Bool
+  private def run_at?(src: String, i: Int32, a: Int32) -> Bool
     length = @lengths[a]
     return false if i + length > src.bytesize
     table = @starts[a]
@@ -212,7 +212,7 @@ class RxRuns
   end
 
   # The first match at or after *from*, as byte offsets.
-  def search(text : String, from : Int32) : {Int32, Int32}?
+  def search(text: String, from: Int32) -> {Int32, Int32}?
     return shift_and(text, from) if @width > 0
     n = text.bytesize
     alts = @starts.size
@@ -230,7 +230,7 @@ class RxRuns
     nil
   end
 
-  private def shift_and(text : String, from : Int32) : {Int32, Int32}?
+  private def shift_and(text: String, from: Int32) -> {Int32, Int32}?
     n = text.bytesize
     heads = @heads
     tails = @tails
@@ -245,7 +245,7 @@ class RxRuns
   end
 
   # Whether some run spans the whole of *text*, as `match?` asks.
-  def whole?(text : String) : Bool
+  def whole?(text: String) -> Bool
     a = 0
     while a < @starts.size
       return true if @lengths[a] == text.bytesize && run_at?(text, 0, a)
@@ -287,65 +287,65 @@ pub struct Regex
   # of `(a)|(b)` when `a` matched, `(x)?` when `x` did not - has no span,
   # and `[]?` answers nil for it.
   pub class MatchData
-    @regex : Regex
-    @string : String
+    @regex: Regex
+    @string: String
     # Two per group, group 0 first: byte offsets, -1 for a group that did
     # not take part.
-    @slots : Array(Int32)
+    @slots: Array(Int32)
 
-    def initialize(@regex : Regex, @string : String, @slots : Array(Int32))
+    def initialize(@regex: Regex, @string: String, @slots: Array(Int32))
     end
 
     # The pattern that matched.
-    def regex : Regex
+    def regex -> Regex
       @regex
     end
 
     # Two offsets per group, group 0 first; -1 for one that took no part.
-    def slots : Array(Int32)
+    def slots -> Array(Int32)
       @slots
     end
 
     # The text the match was found in.
-    def string : String
+    def string -> String
       @string
     end
 
     # How many groups there are, the whole match counted: `(a)(b)` is 3.
-    def size : Int32
+    def size -> Int32
       @slots.size // 2
     end
 
     # How many capture groups the pattern has, the whole match not counted.
-    def group_size : Int32
+    def group_size -> Int32
       size - 1
     end
 
     # Where group *n* begins, in bytes: what `String#[]` and `index` count
     # in. A negative *n* counts from the last group.
-    def byte_begin(n : Int32 = 0) : Int32
+    def byte_begin(n: Int32 = 0) -> Int32
       @slots[2 * matched_group(n)]
     end
 
     # Where group *n* ends, in bytes.
-    def byte_end(n : Int32 = 0) : Int32
+    def byte_end(n: Int32 = 0) -> Int32
       @slots[2 * matched_group(n) + 1]
     end
 
     # Where group *n* begins, in characters, as the other library counts:
     # `"クリスタル".match(/リ(ス)/).begin(0)` is 1 where `byte_begin` is 3.
-    def begin(n : Int32 = 0) : Int32
+    def begin(n: Int32 = 0) -> Int32
       @string[0, byte_begin(n)].size
     end
 
     # Where group *n* ends, in characters.
-    def end(n : Int32 = 0) : Int32
+    def end(n: Int32 = 0) -> Int32
       @string[0, byte_end(n)].size
     end
 
     # The text group *n* matched, or nil for a group that took no part or
     # that the pattern does not have.
-    def []?(n : Int32) : String?
+    def []?(n: Int32) -> String?
       return nil if n < -size || n >= size
       n = n + size if n < 0
       at = @slots[2 * n]
@@ -356,21 +356,21 @@ pub struct Regex
     # The text group *n* matched. A group the pattern does not have, or one
     # that took no part in this match, is a mistake the program made, and
     # it panics with the reason.
-    def [](n : Int32) : String
+    def [](n: Int32) -> String
       at = @slots[2 * matched_group(n)]
       @string[at, @slots[2 * matched_group(n) + 1] - at]
     end
 
     # The text the group called *name* matched, or nil for a group that
     # took no part or a name the pattern does not have.
-    def []?(name : String) : String?
+    def []?(name: String) -> String?
       index = @regex.group_index(name)
       index ? self[index]? : nil
     end
 
     # The text the group called *name* matched; a name the pattern does not
     # have, or a group that took no part, panics with the reason.
-    def [](name : String) : String
+    def [](name: String) -> String
       index = @regex.group_index(name)
       raise "regex: no group named '#{name}' in /#{@regex.source}/" unless index
       raise "regex: group '#{name}' took no part in the match of /#{@regex.source}/" if @slots[2 * index] < 0
@@ -378,18 +378,18 @@ pub struct Regex
     end
 
     # The text before the match.
-    def pre_match : String
+    def pre_match -> String
       @string[0, @slots[0]]
     end
 
     # The text after the match.
-    def post_match : String
+    def post_match -> String
       @string[@slots[1], @string.bytesize - @slots[1]]
     end
 
     # What each unnamed group matched, in order, nil for one that took no
     # part; the named ones are `named_captures`, as in the other library.
-    def captures : Array(String?)
+    def captures -> Array(String?)
       found = [] of String?
       n = 1
       while n < size
@@ -401,7 +401,7 @@ pub struct Regex
 
     # What each named group matched, nil for one that took no part, into
     # the caller's *found*.
-    def named_captures(found : Hash(String, String?)) : Nil
+    def named_captures(found: Hash(String, String?)) -> Nil
       n = 1
       while n < size
         if name = @regex.group_name(n)
@@ -412,7 +412,7 @@ pub struct Regex
     end
 
     # Every group, the whole match first.
-    def to_a : Array(String?)
+    def to_a -> Array(String?)
       found = [] of String?
       n = 0
       while n < size
@@ -423,12 +423,12 @@ pub struct Regex
     end
 
     # The text the whole pattern matched.
-    def to_s : String
+    def to_s -> String
       self[0]
     end
 
     # `Regex::MatchData("ab" 1:"a" name:"b")`, as the other library writes it.
-    def inspect : String
+    def inspect -> String
       io = ""
       io << "Regex::MatchData("
       n = 0
@@ -458,12 +458,12 @@ pub struct Regex
     # other `\` is itself - how the other library reads the replacement
     # `String#sub` and `gsub` are given. A group that took no part is
     # empty; a name the pattern does not have panics.
-    def expand(replacement : String) : String
+    def expand(replacement: String) -> String
       String.build(replacement.bytesize) { |io| expand(replacement, io) }
     end
 
     # *replacement* expanded, written into *io*.
-    def expand(replacement : String, io : String::Builder) : Nil
+    def expand(replacement: String, io: String::Builder) -> Nil
       src = replacement
       n = replacement.bytesize
       i = 0
@@ -497,7 +497,7 @@ pub struct Regex
       end
     end
 
-    private def matched_group(n : Int32) : Int32
+    private def matched_group(n: Int32) -> Int32
       raise "regex: no group #{n} in /#{@regex.source}/ (it has #{size - 1})" if n < -size || n >= size
       n = n + size if n < 0
       raise "regex: group #{n} took no part in the match of /#{@regex.source}/" if @slots[2 * n] < 0
@@ -505,24 +505,24 @@ pub struct Regex
     end
   end
 
-  @nfa : RxNfa
+  @nfa: RxNfa
   # The pattern's own text when it holds no operator at all - `B`, `ggt`,
   # `tHa` - found by comparing bytes, the way a string is searched, rather
   # than by stepping the machine a byte at a time. Eleven one-letter
   # replacements over 60 MB took 8.5 s through the machine.
-  @literal : String?
+  @literal: String?
   # Alternatives of fixed-length runs of byte classes - `agggtaaa|tttaccct`,
   # `[cgt]gggtaaa|tttaccc[acg]` - tried at each position in order behind a
   # filter on the first byte, instead of stepping the machine. The nine
   # patterns regexdna counts over 60 MB took 6 s through the machine.
-  @runs : RxRuns?
-  @source : String
-  @options : Options
+  @runs: RxRuns?
+  @source: String
+  @options: Options
   # Each group's name, nil for an unnamed one; group 0, the whole match,
   # is first and has none.
-  @names : Array::View(String?)
+  @names: Array::View(String?)
 
-  def initialize(@nfa : RxNfa, @literal : String?, @runs : RxRuns?, @source : String, @options : Options, @names : Array::View(String?))
+  def initialize(@nfa: RxNfa, @literal: String?, @runs: RxRuns?, @source: String, @options: Options, @names: Array::View(String?))
   end
 
   # The machine is compiled first either way: it is what refuses a pattern
@@ -531,11 +531,11 @@ pub struct Regex
   # change what that text means, is the machine's alone. So is one holding
   # U+FFFD: the machine reads a byte that begins no character as that
   # character, and comparing bytes would find only its three-byte spelling.
-  def self.compile(pattern : String, options : Options = Options::None) : Regex
+  def self.compile(pattern: String, options: Options = Options::None) -> Regex
     new(pattern, options)
   end
 
-  def initialize(pattern : String, options : Options = Options::None)
+  def initialize(pattern: String, options: Options = Options::None)
     compiler = RxCompiler.new(pattern, options)
     @nfa = compiler.compile
     plain = options.value == 0 && !pattern.includes?("\u{FFFD}")
@@ -551,12 +551,12 @@ pub struct Regex
   # *text* with every character a pattern would read as an operator
   # escaped, so `Regex.compile(Regex.escape(text))` matches *text* and
   # nothing else - with `x` too, whose whitespace and `#` are escaped.
-  def self.escape(text : String) : String
+  def self.escape(text: String) -> String
     String.build(text.bytesize) { |io| escape(text, io) }
   end
 
   # *text* escaped, written into *io*.
-  def self.escape(text : String, io : String::Builder) : Nil
+  def self.escape(text: String, io: String::Builder) -> Nil
     special = " .\\+*?[^]$(){}=!<>|:-#/\t\n\v\f\r"
     i = 0
     while i < text.bytesize
@@ -578,7 +578,7 @@ pub struct Regex
   # `Regex` with its flags kept to itself (`(?i-msx:...)`, its `to_s`).
   # The groups of every pattern after the first are numbered after the
   # groups before them.
-  def self.union(patterns : Array(T)) : Regex forall T
+  def self.union(patterns: Array(T)) -> Regex forall T
     compile(String.build do |io|
       patterns.each_with_index do |pattern, i|
         io << '|' if i > 0
@@ -587,7 +587,7 @@ pub struct Regex
     end)
   end
 
-  def self.union(*patterns : String | Regex) : Regex
+  def self.union(*patterns: String | Regex) -> Regex
     compile(String.build do |io|
       i = 0
       while i < patterns.size
@@ -598,33 +598,33 @@ pub struct Regex
     end)
   end
 
-  private def self.union_part(pattern : Regex, io : String::Builder) : Nil
+  private def self.union_part(pattern: Regex, io: String::Builder) -> Nil
     io << pattern.to_s
   end
 
-  private def self.union_part(pattern : String, io : String::Builder) : Nil
+  private def self.union_part(pattern: String, io: String::Builder) -> Nil
     escape(pattern, io)
   end
 
   # The pattern as written, the other library's `Regex#source`: what a
   # literal was compiled from, for a program that prints its patterns.
-  def source : String
+  def source -> String
     @source
   end
 
   # The flags the pattern was compiled with; inline ones are the
   # pattern's own text and are not here.
-  def options : Options
+  def options -> Options
     @options
   end
 
   # How many capture groups the pattern has.
-  def capture_count : Int32
+  def capture_count -> Int32
     @names.size - 1
   end
 
   # Each named group's number and name, into the caller's *table*.
-  def name_table(table : Hash(Int32, String)) : Nil
+  def name_table(table: Hash(Int32, String)) -> Nil
     n = 1
     while n < @names.size
       if name = @names[n]
@@ -636,12 +636,12 @@ pub struct Regex
 
   # The name of group *n*, or nil for an unnamed group or one the pattern
   # does not have.
-  def group_name(n : Int32) : String?
+  def group_name(n: Int32) -> String?
     n > 0 && n < @names.size ? @names[n] : nil
   end
 
   # The number of the group called *name*, or nil.
-  def group_index(name : String) : Int32?
+  def group_index(name: String) -> Int32?
     n = 1
     while n < @names.size
       return n if @names[n] == name
@@ -652,7 +652,7 @@ pub struct Regex
 
   # The pattern with its flags inside it, `(?i-msx:a+)`, which compiles to
   # a pattern that matches as this one does: what `union` joins.
-  def to_s : String
+  def to_s -> String
     on = ""
     on << "i" if @options.includes?(Options::IGNORE_CASE)
     on << "m" if @options.includes?(Options::MULTILINE_ONLY)
@@ -667,7 +667,7 @@ pub struct Regex
   end
 
   # The pattern as a literal would write it, `/a\/b/ix`.
-  def inspect : String
+  def inspect -> String
     String.build do |io|
       io << "/"
       i = 0
@@ -691,13 +691,13 @@ pub struct Regex
   end
 
   # The same pattern with the same flags.
-  def ==(other : Regex) : Bool
+  def ==(other: Regex) -> Bool
     @source == other.source && @options == other.options
   end
 
   # Nil for an empty pattern, which matches between every two bytes, and
   # for any pattern with a byte the compiler reads as an operator.
-  def self.literal_of(pattern : String) : String?
+  def self.literal_of(pattern: String) -> String?
     return nil if pattern.empty?
     operators = "\\^$.|?*+()[]{}"
     i = 0
@@ -716,7 +716,7 @@ pub struct Regex
   # Whether the pattern spans the whole of *text*. The other library's
   # `match?` asks whether it occurs anywhere, which is `===` and
   # `String#matches?` here.
-  def match?(text : String) : Bool
+  def match?(text: String) -> Bool
     if literal = @literal
       return text == literal
     end
@@ -726,7 +726,7 @@ pub struct Regex
     !@nfa.full(text).nil?
   end
 
-  def find(text : String) : String?
+  def find(text: String) -> String?
     span = search(text, 0)
     return nil unless span
     text[span[0], span[1] - span[0]]
@@ -735,11 +735,11 @@ pub struct Regex
   # The first match at or after byte *pos*, with its groups; a negative
   # *pos* counts from the end. `^` and `\A` still mean the start of the
   # text, not *pos*.
-  def match(text : String, pos : Int32 = 0) : MatchData?
+  def match(text: String, pos: Int32 = 0) -> MatchData?
     Regex.captured(self, text, match_slots(text, pos))
   end
 
-  private def match_slots(text : String, pos : Int32) : Array(Int32)?
+  private def match_slots(text: String, pos: Int32) -> Array(Int32)?
     pos = text.bytesize + pos if pos < 0
     return nil if pos < 0 || pos > text.bytesize
     if @names.size == 1
@@ -751,7 +751,7 @@ pub struct Regex
 
   # Where the first match at or after byte *offset* begins, in bytes, as
   # `String#byte_index` answers for a string.
-  def byte_index(text : String, offset : Int32 = 0) : Int32?
+  def byte_index(text: String, offset: Int32 = 0) -> Int32?
     offset = text.bytesize + offset if offset < 0
     return nil if offset < 0 || offset > text.bytesize
     span = search(text, offset)
@@ -764,11 +764,11 @@ pub struct Regex
   # offset. As there, the text before *pos* is still the text: `^` and
   # `\A` mean its start, not *pos*, and `\b` sees the byte before *pos*.
   # A negative *pos* counts from the end, as `match`'s does.
-  def match_at(text : String, pos : Int32) : MatchData?
+  def match_at(text: String, pos: Int32) -> MatchData?
     matched_at(text, pos < 0 ? text.bytesize + pos : pos)
   end
 
-  private def matched_at(text : String, pos : Int32) : MatchData?
+  private def matched_at(text: String, pos: Int32) -> MatchData?
     if pos < 0 || pos > text.bytesize
       nil
     else
@@ -776,25 +776,25 @@ pub struct Regex
     end
   end
 
-  def self.captured(regex : Regex?, text : String, slots : Array(Int32)?) : MatchData?
+  def self.captured(regex: Regex?, text: String, slots: Array(Int32)?) -> MatchData?
     regex && slots ? MatchData.new(regex, text, slots) : nil
   end
 
   # Where the first match begins, in bytes, or nil. It sets nothing: the
   # other library's `=~` also fills `$~`, which iyi does not have, and a
   # program that wants the groups asks `match`.
-  def =~(text : String) : Int32?
+  def =~(text: String) -> Int32?
     byte_index(text)
   end
 
   # Whether the pattern occurs anywhere in *text*: what `case text when
   # /x/` asks.
-  def ===(text : String) : Bool
+  def ===(text: String) -> Bool
     !search(text, 0).nil?
   end
 
   # The first match at or after *from*, as byte offsets.
-  private def search(text : String, from : Int32) : {Int32, Int32}?
+  private def search(text: String, from: Int32) -> {Int32, Int32}?
     if literal = @literal
       found = literal_at(text, literal, from)
       return found ? {found, found + literal.bytesize} : nil
@@ -811,17 +811,17 @@ pub struct Regex
   # which stays linear on a text that keeps almost matching it: compared
   # from each position in turn, 1,000 `a` and a `b` against a megabyte of
   # `a` took 454 ms.
-  private def literal_at(text : String, literal : String, from : Int32) : Int32?
+  private def literal_at(text: String, literal: String, from: Int32) -> Int32?
     text.byte_index(literal, from)
   end
 
-  def scan(text : String) : Array(String)
+  def scan(text: String) -> Array(String)
     found = [] of String
     each_span(text) { |a, b| found << text[a, b - a] }
     found
   end
 
-  def split(text : String) : Array(String)
+  def split(text: String) -> Array(String)
     pieces = [] of String
     last = 0
     each_span(text) do |a, b|
@@ -836,14 +836,14 @@ pub struct Regex
   # the text so far at each match, and eleven substitutions over a 60 MB
   # sequence with a million matches each did not finish. The replacement
   # is taken as written; `String#gsub` is the one that reads `\1` in it.
-  def replace(text : String, replacement : String) : String
+  def replace(text: String, replacement: String) -> String
     replace(text) { |match| replacement }
   end
 
   # Every match replaced by what the block answers for it — the per-match
   # substitution (`gsub(pattern, hash)` in the other library) that a fixed
   # replacement cannot say.
-  def replace(text : String, & : String -> String) : String
+  def replace(text: String, & : String -> String) -> String
     last = 0
     io = ""
     each_span(text) do |a, b|
@@ -857,7 +857,7 @@ pub struct Regex
 
   # Every non-overlapping match with its groups, leftmost first, as `scan`
   # finds them.
-  def each_match(text : String, & : MatchData -> Nil) : Nil
+  def each_match(text: String, & : MatchData -> Nil) -> Nil
     if @names.size == 1
       each_span(text) { |a, b| yield MatchData.new(self, text, [a, b]) }
     else
@@ -866,7 +866,7 @@ pub struct Regex
   end
 
   # Every non-overlapping match, leftmost first, as byte spans.
-  private def each_span(text : String, & : Int32, Int32 -> Nil) : Nil
+  private def each_span(text: String, & : Int32, Int32 -> Nil) -> Nil
     if literal = @literal
       at = 0
       while (found = literal_at(text, literal, at))
@@ -890,7 +890,7 @@ pub struct Regex
   # search moves to its end; after an empty one it stays where it is but
   # may not answer empty there again, so a lazy pattern still gets to take
   # the character - Python's rule, and the character is never lost.
-  private def each_slots(text : String, slots : Int32, & : Array(Int32) -> Nil) : Nil
+  private def each_slots(text: String, slots: Int32, & : Array(Int32) -> Nil) -> Nil
     pos = 0
     forbid = -1
     n = text.bytesize
@@ -939,16 +939,16 @@ class RxNfa
   # `$` under `m`: the end of the text or just before a newline.
   LINE_END = 12
 
-  getter kind : Array(Int32)
-  getter arg : Array(Int32)
-  getter out1 : Array(Int32)
-  getter out2 : Array(Int32)
-  property start : Int32
-  getter count : Int32
-  @low : Array(UInt64)
-  @high : Array(UInt64)
-  @ranges : Array(Int32)
-  @range_spans : Array({Int32, Int32})
+  getter kind: Array(Int32)
+  getter arg: Array(Int32)
+  getter out1: Array(Int32)
+  getter out2: Array(Int32)
+  property start: Int32
+  getter count: Int32
+  @low: Array(UInt64)
+  @high: Array(UInt64)
+  @ranges: Array(Int32)
+  @range_spans: Array({Int32, Int32})
 
   def initialize
     @kind = [] of Int32
@@ -963,7 +963,7 @@ class RxNfa
     @range_spans = [] of {Int32, Int32}
   end
 
-  def add(kind : Int32, arg : Int32 = 0) : Int32
+  def add(kind: Int32, arg: Int32 = 0) -> Int32
     id = @count
     @kind << kind
     @arg << arg
@@ -974,7 +974,7 @@ class RxNfa
   end
 
   # A state matching any character of *set*.
-  def add_class(set : RxSet) : Int32
+  def add_class(set: RxSet) -> Int32
     low = 0_u64
     high = 0_u64
     past = [] of Int32
@@ -1005,7 +1005,7 @@ class RxNfa
     add(CLASS, @low.size - 1)
   end
 
-  def class_has?(id : Int32, cp : Int32) : Bool
+  def class_has?(id: Int32, cp: Int32) -> Bool
     if cp < 64
       return @low[id].unsafe_shr(cp.to_u64) & 1_u64 != 0_u64
     end
@@ -1028,31 +1028,31 @@ class RxNfa
     low < ranges.size // 2 && data[2 * low] <= cp
   end
 
-  def self.consumes?(kind : Int32) : Bool
+  def self.consumes?(kind: Int32) -> Bool
     kind == CHAR || kind == ANY_BUT_NEWLINE || kind == CLASS || kind == ANY
   end
 
-  def patch(id : Int32, out1 : Int32, out2 : Int32 = -1) : Nil
+  def patch(id: Int32, out1: Int32, out2: Int32 = -1) -> Nil
     @out1[id] = out1
     @out2[id] = out2
   end
 
   # The leftmost-first match at or after `from`; an empty match at
   # `forbid` does not count.
-  def search_from(text : String, from : Int32, forbid : Int32 = -1) : {Int32, Int32}?
+  def search_from(text: String, from: Int32, forbid: Int32 = -1) -> {Int32, Int32}?
     run = RxRun.new(self, text, 2)
     run.search(from, false, forbid) ? run.span : nil
   end
 
   # A match of the whole text, or nil.
-  def full(text : String) : {Int32, Int32}?
+  def full(text: String) -> {Int32, Int32}?
     run = RxRun.new(self, text, 2)
     run.search(0, true, -1) ? run.span : nil
   end
 
   # The leftmost-first match at or after `from` with the first *slots*
   # capture positions, two a group.
-  def capture(text : String, from : Int32, forbid : Int32, slots : Int32) : Array(Int32)?
+  def capture(text: String, from: Int32, forbid: Int32, slots: Int32) -> Array(Int32)?
     run = RxRun.new(self, text, slots)
     run.search(from, false, forbid) ? run.slots : nil
   end
@@ -1061,7 +1061,7 @@ class RxNfa
   # the first *slots* capture positions. No thread starts after `from`, so
   # the run ends as soon as the threads that did start have all died: the
   # cost is the match's length, not the rest of the text's.
-  def capture_at(text : String, from : Int32, slots : Int32) : Array(Int32)?
+  def capture_at(text: String, from: Int32, slots: Int32) -> Array(Int32)?
     run = RxRun.new(self, text, slots)
     run.search(from, false, -1, true) ? run.slots : nil
   end
@@ -1074,37 +1074,37 @@ end
 # the answer, groups included, leftmost-first. Each step reads one
 # character, so every thread moves by the same one to four bytes.
 class RxRun
-  @nfa : RxNfa
-  @src : String
-  @n : Int32
+  @nfa: RxNfa
+  @src: String
+  @n: Int32
   # Capture positions a thread carries: two per group the caller asked
   # for, and only those - a search that wants the span alone carries two
   # and passes over the other groups' saves.
-  @slots : Int32
+  @slots: Int32
   # The two thread lists side by side in one Array each, states and
   # their capture positions: list `@cur` (0 or 1) is the current one,
   # the other the next. Arrays on the tape, sized up front from the
   # machine's states.
-  @state : Array(Int32)
-  @caps : Array(Int32)
-  @cur : Int32
-  @cur_size : Int32
-  @nxt_size : Int32
-  @states : Int32
-  @seen : Array(Int32)
-  @gen : Int32
+  @state: Array(Int32)
+  @caps: Array(Int32)
+  @cur: Int32
+  @cur_size: Int32
+  @nxt_size: Int32
+  @states: Int32
+  @seen: Array(Int32)
+  @gen: Int32
   # The closure's own stack of the states it has still to visit, and the
   # capture positions to put back when it unwinds past a save.
-  @todo : Array(Int32)
-  @undo : Array(Int32)
+  @todo: Array(Int32)
+  @undo: Array(Int32)
   # The positions of the thread the closure is following.
-  @work : Array(Int32)
+  @work: Array(Int32)
   # The positions of the best match so far.
-  @best : Array(Int32)
+  @best: Array(Int32)
   # How many bytes the character `decode` read last took.
-  @width : Int32
+  @width: Int32
 
-  def initialize(@nfa : RxNfa, text : String, @slots : Int32)
+  def initialize(@nfa: RxNfa, text: String, @slots: Int32)
     @src = text
     @n = text.bytesize
     count = @nfa.count + 1
@@ -1126,11 +1126,11 @@ class RxRun
     @width = 1
   end
 
-  def span : {Int32, Int32}
+  def span -> {Int32, Int32}
     {@best[0], @best[1]}
   end
 
-  def slots : Array(Int32)
+  def slots -> Array(Int32)
     found = Array(Int32).new(@slots)
     i = 0
     while i < @slots
@@ -1145,7 +1145,7 @@ class RxRun
   # fresh thread starts at every character until some thread has matched,
   # after which only the threads ahead of it in priority may still change
   # the answer.
-  def search(from : Int32, whole : Bool, forbid : Int32, anchored : Bool = false) : Bool
+  def search(from: Int32, whole: Bool, forbid: Int32, anchored: Bool = false) -> Bool
     matched = false
     pos = from
     @gen = @gen + 1
@@ -1204,13 +1204,13 @@ class RxRun
 
   # The match a thread with its positions at *caps* in `@caps` reached
   # at *pos*.
-  private def keep(caps : Int32, pos : Int32) : Nil
+  private def keep(caps: Int32, pos: Int32) -> Nil
     @slots.times { |j| @best[j] = @caps[caps + j] }
     @best[1] = pos
   end
 
   # A new thread's positions: none set but where it begins.
-  private def fresh(pos : Int32) : Nil
+  private def fresh(pos: Int32) -> Nil
     i = 0
     while i < @slots
       @work[i] = -1
@@ -1223,7 +1223,7 @@ class RxRun
   # `String#each_char` does, so a byte that begins no character - a lead
   # without its continuations, an overlong form, a surrogate, past
   # U+10FFFF - is one U+FFFD one byte long.
-  private def decode(pos : Int32) : Int32
+  private def decode(pos: Int32) -> Int32
     lead = @src.byte_at(pos).to_i32
     @width = 1
     return lead if lead < 0x80
@@ -1253,7 +1253,7 @@ class RxRun
   # killed the process. A save writes the position into `@work` and pushes
   # the old value under its out, so the branches after it see the thread
   # as it was before the save.
-  private def add(nxt : Bool, s : Int32, pos : Int32) : Nil
+  private def add(nxt: Bool, s: Int32, pos: Int32) -> Nil
     todo = @todo
     undo = @undo
     work = @work
@@ -1317,7 +1317,7 @@ class RxRun
   end
 
   # Between an ASCII word character and anything else, as RE2's `\b` is.
-  private def boundary?(pos : Int32) : Bool
+  private def boundary?(pos: Int32) -> Bool
     before = pos > 0 && RxCompiler.word?(@src.byte_at(pos - 1))
     after = pos < @n && RxCompiler.word?(@src.byte_at(pos))
     before != after
@@ -1329,21 +1329,21 @@ end
 class RxSet
   MAX = 0x10FFFF
 
-  @pairs : Array(Int32)
-  @sorted : Bool
+  @pairs: Array(Int32)
+  @sorted: Bool
 
   def initialize
     @pairs = [] of Int32
     @sorted = true
   end
 
-  def add(lo : Int32, hi : Int32) : Nil
+  def add(lo: Int32, hi: Int32) -> Nil
     @pairs << lo
     @pairs << hi
     @sorted = false
   end
 
-  def merge(other : RxSet) : Nil
+  def merge(other: RxSet) -> Nil
     theirs = other.pairs
     i = 0
     while i < theirs.size
@@ -1352,12 +1352,12 @@ class RxSet
     end
   end
 
-  def pairs : Array(Int32)
+  def pairs -> Array(Int32)
     normalize
     @pairs
   end
 
-  def includes?(cp : Int32) : Bool
+  def includes?(cp: Int32) -> Bool
     data = pairs
     low = 0
     high = data.size // 2
@@ -1373,7 +1373,7 @@ class RxSet
   end
 
   # Every code point the set does not hold.
-  def negate : Nil
+  def negate -> Nil
     data = pairs
     flipped = [] of Int32
     next_lo = 0
@@ -1397,7 +1397,7 @@ class RxSet
 
   # Every character whose case orbit meets the set, added whole: `[a-c]`
   # takes `A-C`, and `[k]` the Kelvin sign too.
-  def fold : Nil
+  def fold -> Nil
     normalize
     added = [] of Int32
     Unicode.each_case_orbit do |orbit|
@@ -1408,7 +1408,7 @@ class RxSet
     added.each { |cp| add(cp, cp) }
   end
 
-  private def normalize : Nil
+  private def normalize -> Nil
     return if @sorted
     keys = [] of Int64
     i = 0
@@ -1437,37 +1437,37 @@ end
 class RxCompiler
   # The pattern as the program wrote it, for messages; `@pat` is what is
   # parsed, the same text with each `\Q..\E` written out as escapes.
-  @shown : String
-  @pat : String
-  @n : Int32
-  @i : Int32
-  @nfa : RxNfa
-  @depth : Int32
+  @shown: String
+  @pat: String
+  @n: Int32
+  @i: Int32
+  @nfa: RxNfa
+  @depth: Int32
   # How many times the counts enclosing the cursor copy what it parses.
-  @copies : Int32
-  @patch_states : Array(Int32)
-  @patch_next : Array(Int32)
+  @copies: Int32
+  @patch_states: Array(Int32)
+  @patch_next: Array(Int32)
   # Scratch for `nullable?`: the question a state was last walked for,
   # and last marked an open end for.
-  @stamp : Array(Int32)
-  @open : Array(Int32)
-  @asked : Int32
+  @stamp: Array(Int32)
+  @open: Array(Int32)
+  @asked: Int32
   # The flags in force at the cursor: `i`, `m`, `s`, `x` and `U`.
-  @fold : Bool
-  @lines : Bool
-  @dotall : Bool
-  @extended : Bool
-  @ungreedy : Bool
+  @fold: Bool
+  @lines: Bool
+  @dotall: Bool
+  @extended: Bool
+  @ungreedy: Bool
   # Whether the atom just parsed was a bare `(?i)`, which nothing may
   # repeat.
-  @bare : Bool
+  @bare: Bool
   # Each group's name, group 0 first, and how many groups the cursor has
   # opened: a count parses its atom once per copy, and each copy has to
   # number the atom's groups as the first did.
-  getter names : Array(String?)
-  @groups : Int32
+  getter names: Array(String?)
+  @groups: Int32
 
-  def initialize(pattern : String, options : Regex::Options)
+  def initialize(pattern: String, options: Regex::Options)
     @shown = pattern
     @pat = RxCompiler.unquote(pattern)
     @n = @pat.bytesize
@@ -1495,7 +1495,7 @@ class RxCompiler
   # out here as the escapes that say so, before anything is parsed, so a
   # quantifier after `\E` repeats the last character as in RE2, and `x`
   # does not drop the quoted spaces. A `\Q` with no `\E` runs to the end.
-  def self.unquote(pattern : String) : String
+  def self.unquote(pattern: String) -> String
     return pattern unless pattern.includes?("\\Q")
     src = pattern
     n = pattern.bytesize
@@ -1524,7 +1524,7 @@ class RxCompiler
     end
   end
 
-  def compile : RxNfa
+  def compile -> RxNfa
     raise "regex: /#{@shown}/ is not valid UTF-8, and a pattern is characters" unless Unicode.valid?(@pat)
     frag = parse_alt
     raise "regex: unmatched ')' in /#{@shown}/" if @i < @n && peek == 41_u8
@@ -1537,7 +1537,7 @@ class RxCompiler
 
   # A fragment: its first state, and the states whose next out is still
   # to be patched.
-  private def parse_alt : {Int32, Int32, Int32}
+  private def parse_alt -> {Int32, Int32, Int32}
     left = parse_concat
     while @i < @n && peek == 124_u8 # |
       @i = @i + 1
@@ -1550,7 +1550,7 @@ class RxCompiler
     left
   end
 
-  private def parse_concat : {Int32, Int32, Int32}
+  private def parse_concat -> {Int32, Int32, Int32}
     skip_space
     return empty_fragment if @i >= @n || peek == 124_u8 || peek == 41_u8
     left = parse_repeat
@@ -1567,7 +1567,7 @@ class RxCompiler
   # Under `x`, whitespace and `#` to the end of the line are skipped
   # wherever an atom or a quantifier may begin; inside a class they are
   # characters, as in PCRE and Python.
-  private def skip_space : Nil
+  private def skip_space -> Nil
     return unless @extended
     while @i < @n
       c = peek
@@ -1584,12 +1584,12 @@ class RxCompiler
   end
 
   # An empty alternative or group matches nothing at all, which is legal.
-  private def empty_fragment : {Int32, Int32, Int32}
+  private def empty_fragment -> {Int32, Int32, Int32}
     s = @nfa.add(RxNfa::SPLIT)
     fragment(s, s)
   end
 
-  private def parse_repeat : {Int32, Int32, Int32}
+  private def parse_repeat -> {Int32, Int32, Int32}
     skip_space
     atom_at = @i
     groups_at = @groups
@@ -1622,7 +1622,7 @@ class RxCompiler
 
   # `?` after a quantifier makes it lazy; `+` would make it possessive,
   # which is a backtracker's control and refused. Under `U` the two swap.
-  private def lazy_mark : Bool
+  private def lazy_mark -> Bool
     if @i < @n && peek == 63_u8
       @i = @i + 1
       !@ungreedy
@@ -1639,7 +1639,7 @@ class RxCompiler
   # so the empty branch lost its priority: `(|a)*` on `aa` answered `aa`,
   # where pcre2, Python and Go answer the empty match. Only then, since
   # `(x+)?` of any `x` reorders the threads of a loop around it.
-  private def star(atom : {Int32, Int32, Int32}, lazy : Bool) : {Int32, Int32, Int32}
+  private def star(atom: {Int32, Int32, Int32}, lazy: Bool) -> {Int32, Int32, Int32}
     return optional(plus(atom, lazy), lazy) if nullable?(atom)
     split = @nfa.add(RxNfa::SPLIT)
     if lazy
@@ -1654,7 +1654,7 @@ class RxCompiler
   # Whether *frag* can match empty: a path of splits, saves and assertions
   # from its start reaches one of its open ends. Stamped per question, so
   # each costs the states it walks, not the whole machine.
-  private def nullable?(frag : {Int32, Int32, Int32}) : Bool
+  private def nullable?(frag: {Int32, Int32, Int32}) -> Bool
     @asked = @asked + 1
     while @stamp.size < @nfa.count
       @stamp << 0
@@ -1679,7 +1679,7 @@ class RxCompiler
     false
   end
 
-  private def plus(atom : {Int32, Int32, Int32}, lazy : Bool) : {Int32, Int32, Int32}
+  private def plus(atom: {Int32, Int32, Int32}, lazy: Bool) -> {Int32, Int32, Int32}
     split = @nfa.add(RxNfa::SPLIT)
     if lazy
       @nfa.patch(split, -1, atom[0])
@@ -1690,7 +1690,7 @@ class RxCompiler
     fragment(atom[0], split)
   end
 
-  private def optional(atom : {Int32, Int32, Int32}, lazy : Bool) : {Int32, Int32, Int32}
+  private def optional(atom: {Int32, Int32, Int32}, lazy: Bool) -> {Int32, Int32, Int32}
     split = @nfa.add(RxNfa::SPLIT)
     if lazy
       @nfa.patch(split, -1, atom[0])
@@ -1707,7 +1707,7 @@ class RxCompiler
   # copy's were - `(a){2}` has one group, which the last copy sets. A `{`
   # that is not one of those three shapes is the literal character, as
   # RE2 and Python read it.
-  private def counted(atom : {Int32, Int32, Int32}, atom_at : Int32, atom_end : Int32, groups_at : Int32) : {Int32, Int32, Int32}
+  private def counted(atom: {Int32, Int32, Int32}, atom_at: Int32, atom_end: Int32, groups_at: Int32) -> {Int32, Int32, Int32}
     return atom unless count_ahead?
     @i = @i + 1
     lo = digits
@@ -1759,7 +1759,7 @@ class RxCompiler
 
   # Whether `{n}`, `{n,}` or `{n,m}` starts at the cursor, which stays
   # where it is.
-  private def count_ahead? : Bool
+  private def count_ahead? -> Bool
     return false unless @i < @n && peek == 123_u8
     save = @i
     @i = @i + 1
@@ -1773,7 +1773,7 @@ class RxCompiler
     shaped
   end
 
-  private def digits : Int32
+  private def digits -> Int32
     return -1 unless @i < @n && peek >= 48_u8 && peek <= 57_u8
     value = 0
     while @i < @n && peek >= 48_u8 && peek <= 57_u8
@@ -1784,7 +1784,7 @@ class RxCompiler
     value
   end
 
-  private def parse_atom : {Int32, Int32, Int32}
+  private def parse_atom -> {Int32, Int32, Int32}
     raise "regex: unexpected end of /#{@shown}/" if @i >= @n
     b = peek
     if b == 46_u8 # .
@@ -1817,7 +1817,7 @@ class RxCompiler
 
   # One character, or under `i` a class of every character in its case
   # orbit.
-  private def literal(cp : Int32) : {Int32, Int32, Int32}
+  private def literal(cp: Int32) -> {Int32, Int32, Int32}
     if @fold
       orbit = Unicode.case_orbit(cp.unsafe_chr)
       if orbit.size > 1
@@ -1829,7 +1829,7 @@ class RxCompiler
     single(@nfa.add(RxNfa::CHAR, cp))
   end
 
-  private def parse_group : {Int32, Int32, Int32}
+  private def parse_group -> {Int32, Int32, Int32}
     @i = @i + 1
     raise "regex: unmatched '(' in /#{@shown}/" if @i >= @n
     capture = true
@@ -1931,7 +1931,7 @@ class RxCompiler
   # cursor passes them, and whether a `:` (a scoped group) or a `)` (the
   # rest of the enclosing group) ended them. RE2's flags and `x`; a
   # letter it does not have, an empty list or an empty negation is refused.
-  private def flags_scoped? : Bool
+  private def flags_scoped? -> Bool
     negated = false
     any = false
     after_minus = false
@@ -1966,7 +1966,7 @@ class RxCompiler
     false
   end
 
-  private def parse_escape : {Int32, Int32, Int32}
+  private def parse_escape -> {Int32, Int32, Int32}
     @i = @i + 1
     raise "regex: trailing '\\' in /#{@shown}/" if @i >= @n
     b = peek
@@ -2003,7 +2003,7 @@ class RxCompiler
   # letter, as the set they stand for, folded under `i` before a negation
   # is applied, as RE2 does (`(?i)\W` does not take `K`); nil, the cursor
   # unmoved, for any other escape.
-  private def class_escape(set : RxSet) : Bool
+  private def class_escape(set: RxSet) -> Bool
     b = peek
     negated = b == 68_u8 || b == 87_u8 || b == 83_u8 || b == 80_u8
     if b == 100_u8 || b == 68_u8 # \d \D
@@ -2033,7 +2033,7 @@ class RxCompiler
 
   # The name after `\p` - one letter, or braces - read into *set*, the
   # cursor past it; whether it was negated inside, `\p{^Greek}`.
-  private def property(set : RxSet) : Bool
+  private def property(set: RxSet) -> Bool
     raise "regex: \\p needs a class name in /#{@shown}/" if @i >= @n
     negated = false
     if peek == 123_u8 # {
@@ -2072,7 +2072,7 @@ class RxCompiler
   # `\xHH` and `\x{H..}`, and any ASCII punctuation, `_` included, as
   # itself. A letter or digit with no meaning, or a character past ASCII,
   # is refused rather than read as itself.
-  private def escaped(b : UInt8) : Int32
+  private def escaped(b: UInt8) -> Int32
     return 10 if b == 110_u8 # \n
     return 9 if b == 116_u8  # \t
     return 13 if b == 114_u8 # \r
@@ -2116,7 +2116,7 @@ class RxCompiler
     b.to_i32
   end
 
-  private def hex_digit : Int32
+  private def hex_digit -> Int32
     raise "regex: \\x needs two hex digits in /#{@shown}/" if @i >= @n
     c = peek
     @i = @i + 1
@@ -2129,7 +2129,7 @@ class RxCompiler
   # Members, ranges and the named classes, then under `i` every case orbit
   # the set meets, then the negation: folded first, as RE2 does, so
   # `(?i)[^k]` refuses `K` as well as `k`.
-  private def parse_class : {Int32, Int32, Int32}
+  private def parse_class -> {Int32, Int32, Int32}
     @i = @i + 1
     raise "regex: unterminated class in /#{@shown}/" if @i >= @n
     neg = false
@@ -2164,7 +2164,7 @@ class RxCompiler
   # One member of a class: a character, answered as its code point; or
   # `\d` `\w` `\s`, their negations, `\p{..}` and the `[:alpha:]` kind,
   # merged into *set* and answered as -1, so a range cannot be made of them.
-  private def class_atom(set : RxSet) : Int32
+  private def class_atom(set: RxSet) -> Int32
     return -1 if posix_class(set)
     if peek == 92_u8
       @i = @i + 1
@@ -2188,7 +2188,7 @@ class RxCompiler
   # character outside one. Read as bytes, `[[:digit:]]+` found ":]]" in
   # "[[:digit:]]x 5", where RE2 finds "5". As in RE2, a `[:` with no `:]`
   # after it is the character `[`, and a name RE2 does not have is refused.
-  private def posix_class(set : RxSet) : Bool
+  private def posix_class(set: RxSet) -> Bool
     return false unless @i + 1 < @n && peek == 91_u8 && byte(@i + 1) == 58_u8
     close = @i + 2
     while close + 1 < @n && !(byte(close) == 58_u8 && byte(close + 1) == 93_u8)
@@ -2216,7 +2216,7 @@ class RxCompiler
 
   # The character at the cursor, which moves past its bytes; the pattern
   # is already known to be well-formed UTF-8.
-  private def next_char : Int32
+  private def next_char -> Int32
     lead = peek.to_i32
     width = lead < 0x80 ? 1 : lead < 0xE0 ? 2 : lead < 0xF0 ? 3 : 4
     point = width == 1 ? lead : lead & (0x7F >> width)
@@ -2230,32 +2230,32 @@ class RxCompiler
   end
 
   # Patch lists use indices in the compiler's scratch, also in recursion.
-  private def fragment(start : Int32, state : Int32) : {Int32, Int32, Int32}
+  private def fragment(start: Int32, state: Int32) -> {Int32, Int32, Int32}
     at = @patch_states.size
     @patch_states << state
     @patch_next << -1
     {start, at, at}
   end
 
-  private def single(s : Int32) : {Int32, Int32, Int32}
+  private def single(s: Int32) -> {Int32, Int32, Int32}
     fragment(s, s)
   end
 
-  def self.digit?(c : UInt8) : Bool
+  def self.digit?(c: UInt8) -> Bool
     c >= 48_u8 && c <= 57_u8
   end
 
-  def self.word?(c : UInt8) : Bool
+  def self.word?(c: UInt8) -> Bool
     (c >= 48_u8 && c <= 57_u8) || (c >= 65_u8 && c <= 90_u8) || (c >= 97_u8 && c <= 122_u8) || c == 95_u8
   end
 
-  def self.space?(c : UInt8) : Bool
+  def self.space?(c: UInt8) -> Bool
     c == 32_u8 || c == 9_u8 || c == 10_u8 || c == 13_u8 || c == 12_u8 || c == 11_u8
   end
 
   # Whether *c* is in the ASCII class RE2 calls *name*; nil for a name it
   # does not have.
-  def self.posix?(name : String, c : UInt8) : Bool?
+  def self.posix?(name: String, c: UInt8) -> Bool?
     case name
     when "alnum"  then digit?(c) || alpha?(c)
     when "alpha"  then alpha?(c)
@@ -2275,21 +2275,21 @@ class RxCompiler
     end
   end
 
-  def self.alpha?(c : UInt8) : Bool
+  def self.alpha?(c: UInt8) -> Bool
     (c >= 65_u8 && c <= 90_u8) || (c >= 97_u8 && c <= 122_u8)
   end
 
-  private def peek : UInt8
+  private def peek -> UInt8
     byte(@i)
   end
 
   # The pattern's byte at *k*; 0 past its end, where the parser's
   # lookahead reads.
-  private def byte(k : Int32) : UInt8
+  private def byte(k: Int32) -> UInt8
     k < @n ? @pat.byte_at(k) : 0_u8
   end
 
-  private def patch_outs(frag : {Int32, Int32, Int32}, target : Int32) : Nil
+  private def patch_outs(frag: {Int32, Int32, Int32}, target: Int32) -> Nil
     at = frag[1]
     while at >= 0
       s = @patch_states[at]
@@ -2314,23 +2314,23 @@ end
 # does - `Regex#match?` asks whether it spans the whole text, and is a
 # different question. Positions are bytes, as every iyi `index` is.
 struct ::String
-  def match(pattern : Std::Regex::Regex, pos : Int32 = 0) : Std::Regex::Regex::MatchData?
+  def match(pattern: Std::Regex::Regex, pos: Int32 = 0) -> Std::Regex::Regex::MatchData?
     pattern.match(self, pos)
   end
 
-  def =~(pattern : Std::Regex::Regex) : Int32?
+  def =~(pattern: Std::Regex::Regex) -> Int32?
     pattern.byte_index(self)
   end
 
-  def index(pattern : Std::Regex::Regex, offset : Int32 = 0) : Int32?
+  def index(pattern: Std::Regex::Regex, offset: Int32 = 0) -> Int32?
     pattern.byte_index(self, offset)
   end
 
-  def sub(pattern : Std::Regex::Regex, replacement : String) : String
+  def sub(pattern: Std::Regex::Regex, replacement: String) -> String
     sub(pattern) { |text, match| match.expand(replacement) }
   end
 
-  def sub(pattern : Std::Regex::Regex, & : String, Std::Regex::Regex::MatchData -> String) : String
+  def sub(pattern: Std::Regex::Regex, & : String, Std::Regex::Regex::MatchData -> String) -> String
     match = pattern.match(self)
     return self unless match
     head = match.byte_begin(0)
@@ -2342,7 +2342,7 @@ struct ::String
     io
   end
 
-  def gsub(pattern : Std::Regex::Regex, replacement : String) : String
+  def gsub(pattern: Std::Regex::Regex, replacement: String) -> String
     return pattern.replace(self, replacement) unless replacement.includes?("\\")
     last = 0
     io = ""
@@ -2355,7 +2355,7 @@ struct ::String
     io
   end
 
-  def gsub(pattern : Std::Regex::Regex, & : String, Std::Regex::Regex::MatchData -> String) : String
+  def gsub(pattern: Std::Regex::Regex, & : String, Std::Regex::Regex::MatchData -> String) -> String
     last = 0
     io = ""
     pattern.each_match(self) do |match|
@@ -2371,16 +2371,16 @@ struct ::String
 
   # Each match replaced by its entry in *table*; a match the table has no
   # entry for is dropped, as the other library drops it.
-  def gsub(pattern : Std::Regex::Regex, table : Hash(String, String)) : String
+  def gsub(pattern: Std::Regex::Regex, table: Hash(String, String)) -> String
     pattern.replace(self) { |match| table[match]? || "" }
   end
 
-  def scan(pattern : Std::Regex::Regex, & : Std::Regex::Regex::MatchData -> Nil) : String
+  def scan(pattern: Std::Regex::Regex, & : Std::Regex::Regex::MatchData -> Nil) -> String
     pattern.each_match(self) { |match| yield match; nil }
     self
   end
 
-  def matches?(pattern : Std::Regex::Regex) : Bool
+  def matches?(pattern: Std::Regex::Regex) -> Bool
     !pattern.find(self).nil?
   end
 end

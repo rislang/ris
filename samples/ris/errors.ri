@@ -10,39 +10,39 @@
 module samples/errors
 
 pub struct IOError
-  getter path : String
+  getter path: String
 
-  def initialize(@path : String)
+  def initialize(@path: String)
   end
 end
 
 # `Error` is not declared here. It is the compiler's, so that `!` can ask
 # whether a member implements it without a name in scope deciding the answer.
 impl Error for IOError
-  def message : String
+  def message -> String
     "no such file: #{path}"
   end
 end
 
 pub struct ParseError
-  getter text : String
+  getter text: String
 
-  def initialize(@text : String)
+  def initialize(@text: String)
   end
 end
 
 impl Error for ParseError
-  def message : String
+  def message -> String
     "not a number: #{text}"
   end
 end
 
-pub def read(path : String) : String | IOError
+pub def read(path: String) -> String | IOError
   return IOError.new(path) if path == "missing"
   path == "bad" ? "twelve" : "12"
 end
 
-pub def to_number(text : String) : Int32 | ParseError
+pub def to_number(text: String) -> Int32 | ParseError
   return ParseError.new(text) unless text == "12"
   12
 end
@@ -52,7 +52,7 @@ end
 # error member it is returned from here, which is why `load` has to admit both
 # errors in its own return type. Nothing enforces that separately: it is the
 # ordinary return-type check on the return the operator writes.
-pub def load(path : String) : Int32 | IOError | ParseError
+pub def load(path: String) -> Int32 | IOError | ParseError
   text = read(path)!
   to_number(text)!
 end
@@ -108,7 +108,7 @@ puts "panic: #{load("config").or_panic}"
 # acquisition instead. It expands to that same `ensure`, so it runs on a normal
 # exit, on a `!` propagation, and on an unwind — no new runtime machinery, only
 # a different shape.
-pub def session(path : String) : Int32 | IOError | ParseError
+pub def session(path: String) -> Int32 | IOError | ParseError
   puts "  open outer"
   defer puts "  close outer"
 
@@ -144,7 +144,7 @@ end
 #
 # * Dropping the `in ParseError` branch — `case is not exhaustive`.
 #
-# * `def go : String` with `read(p)!` in it — the error names the return type
+# * `def go -> String` with `read(p)!` in it — the error names the return type
 #   and the error being propagated into it.
 #
 # * `!` on something with no error member, such as an `Int32?`. Rejected rather

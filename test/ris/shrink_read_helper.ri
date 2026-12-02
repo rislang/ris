@@ -1,8 +1,8 @@
-def read_length(b : String::Builder)
+def read_length(b: String::Builder)
   b.length
 end
 
-def refill(b : String::Builder) : String
+def refill(b: String::Builder) -> String
   b.clear
   b << "def"
   b.finish

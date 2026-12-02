@@ -2,7 +2,7 @@
 class Tally
   @@total = [] of Int32
 
-  def self.add(n) : Nil
+  def self.add(n) -> Nil
     @@total << n
   end
 end

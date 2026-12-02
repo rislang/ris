@@ -7,16 +7,16 @@ module bench/std_aead_exercise
 
 import std/aead::{AES, AesGcm, ChaCha20, Poly1305, ChaCha20Poly1305, AeadError}
 
-def assert_true(cond : Bool, msg : String) : Nil
+def assert_true(cond: Bool, msg: String) -> Nil
   raise "ASSERTION FAILED: #{msg}" unless cond
 end
 
-def assert_str(expected : String, actual : String, msg : String) : Nil
+def assert_str(expected: String, actual: String, msg: String) -> Nil
   raise "ASSERTION FAILED: #{msg}\n  expected #{expected.inspect}\n  got      #{actual.inspect}" unless expected == actual
 end
 
 # The bytes a hex string spells.
-def b(hex : String) : String
+def b(hex: String) -> String
   out = String::Builder.new
   i = 0
   while i < hex.bytesize // 2
@@ -30,7 +30,7 @@ def b(hex : String) : String
   out.finish
 end
 
-def hex(bytes : String) : String
+def hex(bytes: String) -> String
   digits = "0123456789abcdef"
   out = ""
   i = 0
@@ -42,12 +42,12 @@ def hex(bytes : String) : String
   out
 end
 
-def array_of(bytes : String) : Array(UInt8)
+def array_of(bytes: String) -> Array(UInt8)
   Array(UInt8).new(bytes.bytesize) { |i| bytes[i] }
 end
 
 # *bytes* with bit *bit* of byte *at* turned.
-def flip(bytes : String, at : Int32, bit : Int32) : String
+def flip(bytes: String, at: Int32, bit: Int32) -> String
   out = String::Builder.new
   i = 0
   while i < bytes.bytesize
@@ -58,11 +58,11 @@ def flip(bytes : String, at : Int32, bit : Int32) : String
 end
 
 # What `open` answered, as hex, or the error's sentence.
-def opened(result : String | AeadError) : String
+def opened(result: String | AeadError) -> String
   result.is_a?(String) ? hex(result) : "refused: #{result.message}"
 end
 
-def refused?(result : String | AeadError) : Bool
+def refused?(result: String | AeadError) -> Bool
   result.is_a?(AeadError)
 end
 
@@ -276,7 +276,7 @@ puts "  a flipped tag, ciphertext, additional data or nonce, another key, a leng
 
 # An AeadError is an `Error`, so `!` hands it up a function that answers
 # one, as any error value goes.
-def open_twice(box : ChaCha20Poly1305, nonce : String, outer : String, aad : String) : String | AeadError
+def open_twice(box: ChaCha20Poly1305, nonce: String, outer: String, aad: String) -> String | AeadError
   inner = box.open(nonce, outer, aad)!
   box.open(nonce, inner, aad)
 end

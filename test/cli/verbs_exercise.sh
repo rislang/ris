@@ -72,7 +72,7 @@ printf 'module main\n\nmodule second\n\nputs "two"\n' > twoheaders.ri
 # Bytes that are not UTF-8 at all, rather than a random draw that might be.
 printf '\377\376\377\376' > binary.ri
 mkdir -p app mods
-printf 'module app/lib\n\npub def value : Int32\n  7\nend\n' > app/lib.ri
+printf 'module app/lib\n\npub def value -> Int32\n  7\nend\n' > app/lib.ri
 printf 'module main\n\nimport app/lib::{value}\n\nputs value\n' > user.ri
 printf '# A comment, and then nothing that declares a module.\nputs "hi"\n' > nomodule.ri
 mkdir -p tree
@@ -93,7 +93,7 @@ cp mods/app/lib.rimod lib.good
 # source. It was carried as a header the consumer typed `Nil`, and the
 # link asked for `n=<Int32>:Nil` where the module had emitted `:Int32`.
 mkdir -p "$WORK/setter/app"
-printf 'module app/s\n\npub class Box\n  @n : Int32\n\n  def initialize(@n : Int32)\n  end\n\n  def n=(v : Int32)\n    @n = v\n  end\n\n  def n : Int32\n    @n\n  end\nend\n' > "$WORK/setter/app/s.ri"
+printf 'module app/s\n\npub class Box\n  @n : Int32\n\n  def initialize(@n: Int32)\n  end\n\n  def n=(v: Int32)\n    @n = v\n  end\n\n  def n -> Int32\n    @n\n  end\nend\n' > "$WORK/setter/app/s.ri"
 printf 'import app/s::{Box}\n\nb = Box.new(1)\nb.n = 5\nputs b.n\n' > "$WORK/setter/m.ri"
 (cd "$WORK/setter" && "$RIS" build --emit-rimod mods -o from-source m.ri && mv app/s.ri s.source &&
   "$RIS" build --use-rimod mods -o from-artifact m.ri) > "$WORK/setter.log" 2>&1
@@ -109,8 +109,8 @@ fi
 # propagate", and a program without the `!` built from source and failed
 # to link through the artifact, on `never_fails:(Int32 | ...LibErr)`.
 mkdir -p "$WORK/declared/app"
-printf 'module app/e\n\npub class LibErr\n  def initialize\n  end\nend\n\nimpl Error for LibErr\n  def message : String\n    "liberr"\n  end\nend\n\npub def never_fails : Int32 | LibErr\n  1\nend\n' > "$WORK/declared/app/e.ri"
-printf 'import app/e::*\n\ndef g : Int32 | LibErr\n  never_fails()! + 1\nend\n\nputs typeof(never_fails)\ncase g\nin Int32 then puts it\nin LibErr then puts it.message\nend\n' > "$WORK/declared/m.ri"
+printf 'module app/e\n\npub class LibErr\n  def initialize\n  end\nend\n\nimpl Error for LibErr\n  def message -> String\n    "liberr"\n  end\nend\n\npub def never_fails -> Int32 | LibErr\n  1\nend\n' > "$WORK/declared/app/e.ri"
+printf 'import app/e::*\n\ndef g -> Int32 | LibErr\n  never_fails()! + 1\nend\n\nputs typeof(never_fails)\ncase g\nin Int32 then puts it\nin LibErr then puts it.message\nend\n' > "$WORK/declared/m.ri"
 (cd "$WORK/declared" && "$RIS" build --emit-rimod mods -o from-source m.ri && mv app/e.ri e.source &&
   "$RIS" build --use-rimod mods -o from-artifact m.ri) > "$WORK/declared.log" 2>&1
 declared_expected="$(printf '(App::E::LibErr | Int32)\n2')"
@@ -126,9 +126,9 @@ fi
 # `unreachable`: from source it was "iyi: out of memory", a memory fault or
 # a breakpoint, by build, while `App::Ov.show(v)` answered.
 mkdir -p "$WORK/ovl/app"
-printf 'module app/ov\n\npub def show(x : Int32) : String\n  "int"\nend\n\npub def show(x : String) : String\n  "str"\nend\n' > "$WORK/ovl/app/ov.ri"
-printf 'module app/relay\n\nimport app/ov::*\n\npub def relay(v : Int32 | String) : String\n  show(v)\nend\n\npub class C\n  def go(v : Int32 | String) : String\n    show(v)\n  end\nend\n' > "$WORK/ovl/app/relay.ri"
-printf 'module main\n\nimport app/ov::{show}\nimport app/relay::*\n\ndef own(x : Int32) : String\n  "own int"\nend\n\ndef own(x : String) : String\n  "own str"\nend\n\nclass D\n  def go(v : Int32 | String) : String\n    own(v)\n  end\nend\n\nv : Int32 | String = "abc".size > 0 ? "s" : 1\nw : Int32 | String = "abc".size > 0 ? 1 : "s"\nputs show(v), show(w), relay(v), C.new.go(w), D.new.go(v)\n' > "$WORK/ovl/m.ri"
+printf 'module app/ov\n\npub def show(x: Int32) -> String\n  "int"\nend\n\npub def show(x: String) -> String\n  "str"\nend\n' > "$WORK/ovl/app/ov.ri"
+printf 'module app/relay\n\nimport app/ov::*\n\npub def relay(v: Int32 | String) -> String\n  show(v)\nend\n\npub class C\n  def go(v: Int32 | String) -> String\n    show(v)\n  end\nend\n' > "$WORK/ovl/app/relay.ri"
+printf 'module main\n\nimport app/ov::{show}\nimport app/relay::*\n\ndef own(x: Int32) -> String\n  "own int"\nend\n\ndef own(x: String) -> String\n  "own str"\nend\n\nclass D\n  def go(v: Int32 | String) -> String\n    own(v)\n  end\nend\n\nv : Int32 | String = "abc".size > 0 ? "s" : 1\nw : Int32 | String = "abc".size > 0 ? 1 : "s"\nputs show(v), show(w), relay(v), C.new.go(w), D.new.go(v)\n' > "$WORK/ovl/m.ri"
 for mode in plain release; do
   flag=""; [ "$mode" = release ] && flag="--release"
   (cd "$WORK/ovl" && "$RIS" build $flag -o "ovl-$mode" m.ri && "./ovl-$mode") > "$WORK/ovl-$mode.out" 2>&1
@@ -152,7 +152,7 @@ done
 # for ...`, which does not parse.
 mkdir -p "$WORK/shadow/app"
 for sibling in tuple std reference; do
-  printf 'module app/%s\n\npub def %s_here : Int32\n  1\nend\n' "$sibling" "$sibling" > "$WORK/shadow/app/$sibling.ri"
+  printf 'module app/%s\n\npub def %s_here -> Int32\n  1\nend\n' "$sibling" "$sibling" > "$WORK/shadow/app/$sibling.ri"
 done
 cat > "$WORK/shadow/app/lib.ri" << 'RIS'
 module app/lib
@@ -163,38 +163,38 @@ import app/reference
 import std/traits
 
 pub trait Show
-  abstract def show : String
+  abstract def show -> String
 end
 
 impl Show for ::Tuple(*T) forall T
-  def show : String
+  def show -> String
     "a tuple"
   end
 end
 
 pub trait Keyed : ::Std::Traits::Hashable
-  abstract def key : Int32
+  abstract def key -> Int32
 end
 
 pub trait Into(T)
-  abstract def into : T
+  abstract def into -> T
 end
 
 pub class Oops < ::Reference
-  pub def note : String
+  pub def note -> String
     "oops"
   end
 end
 
 pub class Item
-  @pair : ::Tuple(Int32, Int32)
-  @@last : ::Tuple(Int32, Int32)?
+  @pair: ::Tuple(Int32, Int32)
+  @@last: ::Tuple(Int32, Int32)?
 
-  pub def initialize(@pair : ::Tuple(Int32, Int32))
+  pub def initialize(@pair: ::Tuple(Int32, Int32))
     @@last = @pair
   end
 
-  pub def self.last_sum : Int32
+  pub def self.last_sum -> Int32
     if last = @@last
       last[0] + last[1]
     else
@@ -204,19 +204,19 @@ pub class Item
 end
 
 impl ::Std::Traits::Hashable for Item
-  def hash_key : Int32
+  def hash_key -> Int32
     @pair[0] + @pair[1]
   end
 end
 
 impl Keyed for Item
-  def key : Int32
+  def key -> Int32
     hash_key * 10
   end
 end
 
 impl Into(String) for Item
-  def into : String
+  def into -> String
     "item"
   end
 end
@@ -319,7 +319,7 @@ refuses "two module headers in one file" "a file declares one module" -- "$RIS" 
 # An impl for a module that is not a trait gave every type including the
 # module the trait, with no impl of its own for R-3 to check: `struct Y;
 # include M` answered `is_a?(Show)` true and ran M's `show`.
-printf 'trait Show\n  abstract def show : String\nend\n\nmodule M\nend\n\nimpl Show for M\n  def show : String\n    "via M"\n  end\nend\n\nstruct Y\n  include M\nend\n\nputs Y.new.show\n' > implmodule.ri
+printf 'trait Show\n  abstract def show -> String\nend\n\nmodule M\nend\n\nimpl Show for M\n  def show -> String\n    "via M"\n  end\nend\n\nstruct Y\n  include M\nend\n\nputs Y.new.show\n' > implmodule.ri
 refuses "an impl for a module" "can't implement Show for M, it's a module" -- \
   "$RIS" check types implmodule.ri
 # A header after an `import` is the file's only header in the wrong place.
@@ -331,20 +331,20 @@ refuses "a module header after an import" 'the `module` header comes first in a 
 # A file imported without a module header. The refusal was "`bare` is not
 # imported here: ... write `import bare::{name}`", under the very import
 # it described.
-printf 'pub def twice(x : Int32) : Int32\n  x * 2\nend\n' > bare.ri
+printf 'pub def twice(x: Int32) -> Int32\n  x * 2\nend\n' > bare.ri
 printf 'import bare::{twice}\n\nputs twice(3)\n' > usesbare.ri
 refuses "an import of a file with no module header" 'has no `module bare` header' -- \
   "$RIS" run usesbare.ri
 # A splat generic is bound the way it was declared. `impl Show for
 # Proc(Int32)` was told to write `Proc(T) forall T`, which was refused for
 # its arity, and `Tuple(*T) forall T` as if T were not a `forall` name.
-printf 'trait Show\n  abstract def show : String\nend\n\nimpl Show for Proc(Int32)\n  def show : String\n    "proc"\n  end\nend\n' > implproc.ri
+printf 'trait Show\n  abstract def show -> String\nend\n\nimpl Show for Proc(Int32)\n  def show -> String\n    "proc"\n  end\nend\n' > implproc.ri
 refuses "a specialised impl of a splat generic" 'Write `impl Show for Proc(*T, R) forall T, R`' -- \
   "$RIS" check types implproc.ri
-printf 'trait Show\n  abstract def show : String\nend\n\nimpl Show for Proc(*T, R) forall T, R\n  def show : String\n    "proc"\n  end\nend\n\nimpl Show for Tuple(*T) forall T\n  def show : String\n    "tuple of #{size}"\n  end\nend\n\nputs(->{ 1 }.show)\nputs({1, "a"}.show)\n' > implsplat.ri
+printf 'trait Show\n  abstract def show -> String\nend\n\nimpl Show for Proc(*T, R) forall T, R\n  def show -> String\n    "proc"\n  end\nend\n\nimpl Show for Tuple(*T) forall T\n  def show -> String\n    "tuple of #{size}"\n  end\nend\n\nputs(->{ 1 }.show)\nputs({1, "a"}.show)\n' > implsplat.ri
 splat_out=$("$RIS" run implsplat.ri 2>&1 | tr -d '\r')
 if [ "$splat_out" = "$(printf 'proc\ntuple of 2')" ]; then
-  echo "  the spelling it suggests, and Tuple(*T) forall T: both bind and run"
+  echo "  the spelling it suggests, and Tuple(*T) forall T : both bind and run"
 else
   echo "  impls for Proc(*T, R) and Tuple(*T): $(printf '%s' "$splat_out" | head -c 300)"; status=1
 fi
@@ -361,14 +361,14 @@ refuses "bytes that are not text" "not a valid ris source file" -- "$RIS" run bi
 # it on every stack). What the kernel still kills, `iyi run` explains in
 # iyi's words rather than relaying "Process terminated because of an
 # invalid memory access" about a language with no null to dereference.
-printf 'module deep\n\ndef down(n : Int32) : Int32\n  down(n + 1) + 1\nend\n\nputs down(0)\n' > deep.ri
+printf 'module deep\n\ndef down(n: Int32) -> Int32\n  down(n + 1) + 1\nend\n\nputs down(0)\n' > deep.ri
 refuses "a program that ran out of stack" "stack overflow" -- "$RIS" run deep.ri
 printf 'module wild\n\np = Pointer(Int32).new(16_u64)\nputs p.value\n' > wild.ri
 refuses "a program the kernel killed" "died of a memory fault" -- "$RIS" run wild.ri
 # A generic struct holding a trait it implements, `Box(Show)` beside `impl
 # Show for Box(T) forall T`: the recursive-struct check never met
 # `Box(Show)`, and the compiler overflowed its stack laying it out.
-printf 'trait Show\n  abstract def show : String\nend\n\nimpl Show for Int32\n  def show : String\n    "i"\n  end\nend\n\nstruct Box(T)\n  def initialize(@value : T)\n  end\nend\n\nimpl Show for Box(T) forall T\n  def show : String\n    "B"\n  end\nend\n\nputs Box(Show).new(1).show\n' > recbox.ri
+printf 'trait Show\n  abstract def show -> String\nend\n\nimpl Show for Int32\n  def show -> String\n    "i"\n  end\nend\n\nstruct Box(T)\n  def initialize(@value: T)\n  end\nend\n\nimpl Show for Box(T) forall T\n  def show -> String\n    "B"\n  end\nend\n\nputs Box(Show).new(1).show\n' > recbox.ri
 refuses "a generic struct holding a trait it implements" "recursive struct Box(Show) detected" -- "$RIS" run recbox.ri
 # `name!(1)`: the `!` is a propagation, and an argument list was told it
 # "takes no block".
@@ -379,16 +379,16 @@ refuses "a call spelled with ! and arguments" 'propagates an error, and takes no
 # `!`, naming it. It was the other library's "method Wrongerr.g must return
 # (Int32 | Wrongerr::ParseErr) but it is returning Wrongerr::IOErr", at the
 # signature.
-printf 'module wrongerr\n\nclass IOErr\n  def initialize\n  end\nend\n\nimpl Error for IOErr\n  def message : String\n    "io"\n  end\nend\n\nclass ParseErr\n  def initialize\n  end\nend\n\nimpl Error for ParseErr\n  def message : String\n    "parse"\n  end\nend\n\ndef read(s : String) : String | IOErr\n  return IOErr.new if s == "x"\n  s\nend\n\ndef g : Int32 | ParseErr\n  read("x")!.size\nend\n\nputs g\n' > wrongerr.ri
+printf 'module wrongerr\n\nclass IOErr\n  def initialize\n  end\nend\n\nimpl Error for IOErr\n  def message -> String\n    "io"\n  end\nend\n\nclass ParseErr\n  def initialize\n  end\nend\n\nimpl Error for ParseErr\n  def message -> String\n    "parse"\n  end\nend\n\ndef read(s: String) -> String | IOErr\n  return IOErr.new if s == "x"\n  s\nend\n\ndef g -> Int32 | ParseErr\n  read("x")!.size\nend\n\nputs g\n' > wrongerr.ri
 refuses "a ! whose error the signature does not list" 'wrongerr.ri:31:3' -- "$RIS" check types wrongerr.ri
 refuses "a ! whose error the signature does not list" 'which does not include it' -- "$RIS" check types wrongerr.ri
 # A detached `!` after a call: `v = g(-1) !` propagated, because the
 # argument list swallows the space after its `)`. Only `g(-1)!` does
 # (iyi SPEC III.1.2); `f !x` is still `f(!x)`.
-printf 'module detached\n\ndef g(x : Int32) : Int32\n  x\nend\n\nv = g(-1) !\nputs v\n' > detached.ri
+printf 'module detached\n\ndef g(x: Int32) -> Int32\n  x\nend\n\nv = g(-1) !\nputs v\n' > detached.ri
 refuses "a detached ! after a call" 'write it attached, `g(-1)!`' -- \
   "$RIS" check types detached.ri
-printf 'module unary\n\ndef f(b : Bool) : Bool\n  b\nend\n\nx = true\nputs f !x\n' > unary.ri
+printf 'module unary\n\ndef f(b: Bool) -> Bool\n  b\nend\n\nx = true\nputs f !x\n' > unary.ri
 if [ "$("$RIS" run unary.ri 2>&1 | tr -d '\r')" = "false" ]; then
   echo "  f !x is still f(!x)"
 else
@@ -398,14 +398,14 @@ fi
 # initialize dropped its error and left the fields after it unassigned:
 # `C.new("x").name.size` died of a memory fault. A `return` that leaves a
 # field unassigned did the same.
-printf 'module initbang\n\nclass ParseErr\n  def initialize\n  end\nend\n\nimpl Error for ParseErr\n  def message : String\n    "bad"\n  end\nend\n\ndef parse(s : String) : Int32 | ParseErr\n  return ParseErr.new if s == "x"\n  1\nend\n\nclass C\n  getter v : Int32\n  getter name : String\n\n  def initialize(s : String)\n    @v = parse(s)!\n    @name = "named"\n  end\nend\n\nputs C.new("x").name.size\n' > initbang.ri
+printf 'module initbang\n\nclass ParseErr\n  def initialize\n  end\nend\n\nimpl Error for ParseErr\n  def message -> String\n    "bad"\n  end\nend\n\ndef parse(s: String) -> Int32 | ParseErr\n  return ParseErr.new if s == "x"\n  1\nend\n\nclass C\n  getter v : Int32\n  getter name : String\n\n  def initialize(s: String)\n    @v = parse(s)!\n    @name = "named"\n  end\nend\n\nputs C.new("x").name.size\n' > initbang.ri
 refuses "a ! in initialize" "can't propagate out of \`initialize\`" -- "$RIS" check types initbang.ri
-printf 'module initreturn\n\nclass C\n  getter v : Int32\n  getter name : String\n\n  def initialize(early : Bool)\n    @v = 1\n    return if early\n    @name = "named"\n  end\nend\n\nputs C.new(true).name.size\n' > initreturn.ri
+printf 'module initreturn\n\nclass C\n  getter v : Int32\n  getter name : String\n\n  def initialize(early: Bool)\n    @v = 1\n    return if early\n    @name = "named"\n  end\nend\n\nputs C.new(true).name.size\n' > initreturn.ri
 refuses "a return in initialize before a field is assigned" "can't leave \`initialize\` before @name is assigned" -- \
   "$RIS" check types initreturn.ri
 # A parameterised trait as a bound, `forall T : Into(String)`, lost its
 # arguments: a type with only `impl Into(Int32)` met it and printed 2.
-printf 'trait Into(T)\n  abstract def into : T\nend\n\nstruct B\nend\n\nimpl Into(Int32) for B\n  def into : Int32\n    2\n  end\nend\n\ndef as_s(x : T) : String forall T : Into(String)\n  x.into.to_s\nend\n\nputs as_s(B.new)\n' > intobound.ri
+printf 'trait Into(T)\n  abstract def into -> T\nend\n\nstruct B\nend\n\nimpl Into(Int32) for B\n  def into -> Int32\n    2\n  end\nend\n\ndef as_s(x: T) -> String forall T : Into(String)\n  x.into.to_s\nend\n\nputs as_s(B.new)\n' > intobound.ri
 refuses "a parameterised bound its argument does not meet" 'B does not implement Into(String), required by `T` in `as_s`' -- \
   "$RIS" check types intobound.ri
 # A program's own exit status is `iyi run`'s, a negative one too. On
@@ -443,7 +443,7 @@ refuses "an output directory that is not there" "there is no" -- \
   "$RIS" build -o "$WORK/nodir/prog" good.ri
 # A block whose return type nothing says was sent to the other language's
 # reference: "See: https://crystal-lang.org/reference/...".
-printf 'module recblock\n\ndef rec(n : Int32)\n  capture { rec(n - 1) }\nend\n\ndef capture(&block : -> T) forall T\n  block.call\nend\n\nputs rec(3)\n' > recblock.ri
+printf 'module recblock\n\ndef rec(n: Int32)\n  capture { rec(n - 1) }\nend\n\ndef capture(&block: -> T) forall T\n  block.call\nend\n\nputs rec(3)\n' > recblock.ri
 refuses "a block whose return type nothing says" \
   'cast the block body with `as`: `{ value.as(Int32) }` writes down the type' -- \
   "$RIS" check types recblock.ri
@@ -454,10 +454,10 @@ refuses "an --x86-asm-syntax that is neither" "Invalid value \`x\` for x86-asm-s
 # A requirement answered with other parameters was reported by the other
 # library's abstract-def pass at the struct, naming no impl, and `self`
 # answered with the implementing type was refused the same way.
-printf 'trait Show\n  abstract def show(n : Int32) : String\nend\n\nstruct X\nend\n\nimpl Show for X\n  def show(n : String) : String\n    n\n  end\nend\n\nputs 1\n' > implparams.ri
+printf 'trait Show\n  abstract def show(n: Int32) -> String\nend\n\nstruct X\nend\n\nimpl Show for X\n  def show(n: String) -> String\n    n\n  end\nend\n\nputs 1\n' > implparams.ri
 refuses "an impl method of the required name with other parameters" 'impl Show for X does not answer Show#show(n : Int32)' -- \
   "$RIS" check types implparams.ri
-printf 'import std/traits::{Comparable}\n\nstruct V\n  getter v : Int32\n\n  def initialize(@v : Int32)\n  end\nend\n\nimpl Comparable for V\n  def <=>(other : V) : Int32\n    v <=> other.v\n  end\nend\n\nputs V.new(2) > V.new(1)\n' > implself.ri
+printf 'import std/traits::{Comparable}\n\nstruct V\n  getter v : Int32\n\n  def initialize(@v: Int32)\n  end\nend\n\nimpl Comparable for V\n  def <=>(other: V) -> Int32\n    v <=> other.v\n  end\nend\n\nputs V.new(2) > V.new(1)\n' > implself.ri
 self_out=$("$RIS" run implself.ri 2>&1 | tr -d '\r')
 if [ "$self_out" = "true" ]; then
   echo "  an impl answering a requirement's self with its own type: runs"
@@ -468,7 +468,7 @@ fi
 # implements the trait: the union was laid out with the generic `Gen(T)`
 # among its members, and the build ended in "BUG: called create_llvm_type
 # for T".
-printf 'trait Show\n  abstract def show : String\nend\n\nimpl Show for Int32\n  def show : String\n    "i"\n  end\nend\n\nstruct Gen(T)\n  def initialize(@v : T)\n  end\nend\n\nimpl Show for Gen(T) forall T\n  def show : String\n    "G"\n  end\nend\n\nclass Holder\n  def initialize(@s : Show?)\n  end\n\n  def s : Show?\n    @s\n  end\nend\n\nputs Holder.new(nil).s.nil?\na = [nil, 1, Gen.new(2)] of Show?\na.each { |e| puts e.show if e }\n' > traitunion.ri
+printf 'trait Show\n  abstract def show -> String\nend\n\nimpl Show for Int32\n  def show -> String\n    "i"\n  end\nend\n\nstruct Gen(T)\n  def initialize(@v: T)\n  end\nend\n\nimpl Show for Gen(T) forall T\n  def show -> String\n    "G"\n  end\nend\n\nclass Holder\n  def initialize(@s: Show?)\n  end\n\n  def s -> Show?\n    @s\n  end\nend\n\nputs Holder.new(nil).s.nil?\na = [nil, 1, Gen.new(2)] of Show?\na.each { |e| puts e.show if e }\n' > traitunion.ri
 union_out=$("$RIS" run traitunion.ri 2>&1 | tr -d '\r')
 if [ "$union_out" = "$(printf 'true\ni\nG')" ]; then
   echo "  a nilable trait in a field and an array, a generic type implementing it: runs"
@@ -502,7 +502,7 @@ grep -qx a twin_a.out || { echo "  the first of two same-named runs did not fini
 # was guarded, and the rest answered `Error: while importing "app/lib"` and
 # `Unexpected byte 0xff at position 39`, naming no file and no line.
 mkdir -p badbyte/app
-printf 'module app/lib\n\npub def hi : String\n  "\377"\nend\n' > badbyte/app/lib.ri
+printf 'module app/lib\n\npub def hi -> String\n  "\377"\nend\n' > badbyte/app/lib.ri
 printf 'module app/main\n\nimport app/lib::*\nputs hi\n' > badbyte/app/main.ri
 refuses "a module with a byte that is not text on line 4" \
   "main.ri:3:1" -- "$RIS" check types badbyte/app/main.ri
@@ -520,19 +520,19 @@ refuses "and the refusal is at the macro" "macrobyte.ri:1:6" -- "$RIS" check typ
 # the second impl's method replaced the first one's, so a call through the
 # first trait ran it - in one file, and across two libraries whose impls
 # R-3 allows one at a time.
-printf 'trait A\n  abstract def name : String\nend\n\ntrait B\n  abstract def name : String\nend\n\nstruct Y\nend\n\nimpl A for Y\n  def name : String\n    "from A"\n  end\nend\n\nimpl B for Y\n  def name : String\n    "from B"\n  end\nend\n\ndef via_a(x : A) : String\n  x.name\nend\n\nputs via_a(Y.new)\n' > implclash.ri
+printf 'trait A\n  abstract def name -> String\nend\n\ntrait B\n  abstract def name -> String\nend\n\nstruct Y\nend\n\nimpl A for Y\n  def name -> String\n    "from A"\n  end\nend\n\nimpl B for Y\n  def name -> String\n    "from B"\n  end\nend\n\ndef via_a(x: A) -> String\n  x.name\nend\n\nputs via_a(Y.new)\n' > implclash.ri
 refuses "two traits' impls answering one method" 'Y#name is what impl A for Y answers' -- \
   "$RIS" check types implclash.ri
 mkdir -p clash/lib
-printf 'module lib/tx\n\npub trait Tagged\n  abstract def tag : String\nend\n\nimpl Tagged for String\n  def tag : String\n    "tx"\n  end\nend\n\npub def show(x : Tagged) : String\n  "tx sees " + x.tag\nend\n' > clash/lib/tx.ri
-printf 'module lib/ty\n\npub trait Marked\n  abstract def tag : String\nend\n\nimpl Marked for String\n  def tag : String\n    "ty"\n  end\nend\n\npub def mark(x : Marked) : String\n  "ty sees " + x.tag\nend\n' > clash/lib/ty.ri
+printf 'module lib/tx\n\npub trait Tagged\n  abstract def tag -> String\nend\n\nimpl Tagged for String\n  def tag -> String\n    "tx"\n  end\nend\n\npub def show(x: Tagged) -> String\n  "tx sees " + x.tag\nend\n' > clash/lib/tx.ri
+printf 'module lib/ty\n\npub trait Marked\n  abstract def tag -> String\nend\n\nimpl Marked for String\n  def tag -> String\n    "ty"\n  end\nend\n\npub def mark(x: Marked) -> String\n  "ty sees " + x.tag\nend\n' > clash/lib/ty.ri
 printf 'module main\n\nimport lib/tx::{show}\nimport lib/ty::{mark}\n\nputs show("s")\nputs mark("s")\n' > clash/main.ri
 refuses "two libraries' impls answering one method" 'String#tag is what impl Lib::Tx::Tagged for String answers' -- \
   "$RIS" check types clash/main.ri
 # And met through default methods, which reach the type by the impl's
 # include: `Named` and `Column` each defaulting `label` had a call through
 # `Named` print Column's.
-printf 'trait Named\n  def label : String\n    "named"\n  end\nend\n\ntrait Column\n  def label : String\n    "column"\n  end\nend\n\nstruct User\nend\n\nimpl Named for User\nend\n\nimpl Column for User\nend\n\ndef via_named(x : Named) : String\n  x.label\nend\n\nputs via_named(User.new)\n' > defaultclash.ri
+printf 'trait Named\n  def label -> String\n    "named"\n  end\nend\n\ntrait Column\n  def label -> String\n    "column"\n  end\nend\n\nstruct User\nend\n\nimpl Named for User\nend\n\nimpl Column for User\nend\n\ndef via_named(x: Named) -> String\n  x.label\nend\n\nputs via_named(User.new)\n' > defaultclash.ri
 refuses "two traits' defaults answering one method" "and impl Column for User answers it again with Column's default" -- \
   "$RIS" check types defaultclash.ri
 # A `def initialize` in a trait, or in an impl for a lib struct, is in a
@@ -540,7 +540,7 @@ refuses "two traits' defaults answering one method" "and impl Column for User an
 # "Missing hash key: Wt (KeyError)" and a stack trace. A trait's
 # `initialize` is a default method like any other now, and an implementer
 # is made with it.
-printf 'pub trait Wt\n  def initialize(x : Int32)\n  end\nend\n\nstruct B\n  getter v : Int32 = 3\nend\n\nimpl Wt for B\nend\n\nlib LibQ\n  struct CS\n    a : Int32\n  end\nend\n\npub trait Tq\nend\n\nimpl Tq for LibQ::CS\n  def initialize\n  end\nend\n\nputs B.new(1).v\nputs LibQ::CS.new.a\n' > traitinit.ri
+printf 'pub trait Wt\n  def initialize(x: Int32)\n  end\nend\n\nstruct B\n  getter v : Int32 = 3\nend\n\nimpl Wt for B\nend\n\nlib LibQ\n  struct CS\n    a : Int32\n  end\nend\n\npub trait Tq\nend\n\nimpl Tq for LibQ::CS\n  def initialize\n  end\nend\n\nputs B.new(1).v\nputs LibQ::CS.new.a\n' > traitinit.ri
 if "$RIS" run traitinit.ri > traitinit.out 2>&1 && [ "$(tr -d '\r' < traitinit.out)" = "$(printf '3\n0')" ]; then
   echo "  an initialize in a trait and in an impl for a lib struct makes the value"
 else
@@ -563,7 +563,7 @@ else
   echo "  an old runner's leftover is taken, a fresh one kept"
 fi
 mkdir -p hdr/app
-printf 'module app/util\n\npub def answer : Int32\n  42\nend\n' > hdr/app/util.ri
+printf 'module app/util\n\npub def answer -> Int32\n  42\nend\n' > hdr/app/util.ri
 printf 'module app/main\n\nimport app/util::{answer}\n\nputs answer\n' > hdr/app/main.ri
 if [ HDR/APP/MAIN.IYI -ef hdr/app/main.ri ]; then
   if "$RIS" run HDR/APP/MAIN.IYI > hdr_case.out 2>&1 && grep -qx 42 hdr_case.out; then
@@ -588,7 +588,7 @@ else
 fi
 # A requirement whose return names its own `forall` variable was "can't
 # resolve return type Array(U)", however the impl answered it.
-printf 'trait Ident\n  abstract def ident(x : U) : Array(U) forall U\nend\n\nstruct A\nend\n\nimpl Ident for A\n  def ident(x : V) : Array(V) forall V\n    [x]\n  end\nend\n\nputs A.new.ident(3)\n' > forallret.ri
+printf 'trait Ident\n  abstract def ident(x: U) -> Array(U) forall U\nend\n\nstruct A\nend\n\nimpl Ident for A\n  def ident(x: V) -> Array(V) forall V\n    [x]\n  end\nend\n\nputs A.new.ident(3)\n' > forallret.ri
 ret_out=$("$RIS" run forallret.ri 2>&1 | tr -d '\r')
 if [ "$ret_out" = "[3]" ]; then
   echo "  a requirement returning its own forall variable, answered by the impl's: runs"
@@ -599,7 +599,7 @@ fi
 # case is the file its directory stores, and a module that writes `!` - a
 # token in iyi and part of a name in the other language - ran on iyi's
 # prelude and was lexed as the other language: `unexpected token: "!"`.
-printf 'module app/bang\n\nstruct Neg\nend\n\nimpl Error for Neg\n  def message : String\n    "neg"\n  end\nend\n\ndef g(x : Int32) : Int32 | Neg\n  return Neg.new if x < 0\n  x\nend\n\ndef h : Int32 | Neg\n  v = g(1)!\n  v + 1\nend\n\nputs h.or(0)\n' > hdr/app/bang.ri
+printf 'module app/bang\n\nstruct Neg\nend\n\nimpl Error for Neg\n  def message -> String\n    "neg"\n  end\nend\n\ndef g(x: Int32) -> Int32 | Neg\n  return Neg.new if x < 0\n  x\nend\n\ndef h -> Int32 | Neg\n  v = g(1)!\n  v + 1\nend\n\nputs h.or(0)\n' > hdr/app/bang.ri
 if [ HDR/APP/BANG.IYI -ef hdr/app/bang.ri ]; then
   if "$RIS" run HDR/APP/BANG.IYI > hdr_bang.out 2>&1 && grep -qx 2 hdr_bang.out; then
     echo "  a module with \`!\` run by its path in another case: lexed as iyi"
@@ -622,21 +622,21 @@ refuses "a file stored as .IYI, formatted" 'a ris file ends in .ri; rename it' -
 refuses "a directory holding a _test.IYI, tested" 'a ris file ends in .ri; rename it' -- "$RIS" test upcase/tests
 # `where` on an `abstract def` bounds nothing - every impl answers a
 # requirement - and was dropped: `Elem = Float64` met `where Elem : Show`.
-printf 'trait Show\n  abstract def show : String\nend\n\ntrait Bag\n  type Elem\n  abstract def first : Elem where Elem : Show\nend\n' > wherereq.ri
+printf 'trait Show\n  abstract def show -> String\nend\n\ntrait Bag\n  type Elem\n  abstract def first -> Elem where Elem : Show\nend\n' > wherereq.ri
 refuses "a where bound on a requirement" "\`where\` can't bound a requirement" -- "$RIS" check types wherereq.ri
 # A reopen replacing a method another module wrote: two modules each
 # reopening `::String` with a `tag` had the first one's code run the
 # second's.
 mkdir -p reopen/lib
-printf 'module lib/x\n\nstruct ::String\n  def tag : String\n    "x"\n  end\nend\n\npub def via_x(s : String) : String\n  s.tag\nend\n' > reopen/lib/x.ri
-printf 'module lib/y\n\nstruct ::String\n  def tag : String\n    "y"\n  end\nend\n' > reopen/lib/y.ri
+printf 'module lib/x\n\nstruct ::String\n  def tag -> String\n    "x"\n  end\nend\n\npub def via_x(s: String) -> String\n  s.tag\nend\n' > reopen/lib/x.ri
+printf 'module lib/y\n\nstruct ::String\n  def tag -> String\n    "y"\n  end\nend\n' > reopen/lib/y.ri
 printf 'module main\n\nimport lib/x\nimport lib/y\n\nputs Lib::X.via_x("s")\n' > reopen/main.ri
 refuses "a reopen replacing another module's method" "String#tag is lib/x's method, and this replaces it" -- \
   "$RIS" check types reopen/main.ri
 # A parameterised supertrait, `trait Ord(T) : Cmp(T)`, was "expecting any
 # of these tokens: ;, NEWLINE, SPACE (not '(')"; it is read at each impl's
 # arguments, and `impl Cmp(String)` does not give `impl Ord(N)` its `Cmp(N)`.
-printf 'trait Cmp(T)\n  abstract def cmp(other : T) : Int32\nend\n\ntrait Ord(T) : Cmp(T)\n  def gt(other : T) : Bool\n    cmp(other) > 0\n  end\nend\n\nstruct N\nend\n\nimpl Cmp(String) for N\n  def cmp(other : String) : Int32\n    1\n  end\nend\n\nimpl Ord(N) for N\nend\n' > supargs.ri
+printf 'trait Cmp(T)\n  abstract def cmp(other: T) -> Int32\nend\n\ntrait Ord(T) : Cmp(T)\n  def gt(other: T) -> Bool\n    cmp(other) > 0\n  end\nend\n\nstruct N\nend\n\nimpl Cmp(String) for N\n  def cmp(other: String) -> Int32\n    1\n  end\nend\n\nimpl Ord(N) for N\nend\n' > supargs.ri
 refuses "a parameterised supertrait not implemented at the impl's arguments" 'needs an impl of Cmp(N) for N first' -- \
   "$RIS" check types supargs.ri
 # A byte order mark, which a Windows editor may put at the front of a
@@ -646,7 +646,7 @@ refuses "a parameterised supertrait not implemented at the impl's arguments" 'ne
 # `fmt` wrote the file back without the mark and `--check` called a
 # formatted file unformatted.
 mkdir -p bom/app
-printf '\357\273\277module app/util\n\npub def answer : Int32\n  42\nend\n' > bom/app/util.ri
+printf '\357\273\277module app/util\n\npub def answer -> Int32\n  42\nend\n' > bom/app/util.ri
 printf '\357\273\277module app/main\n\nimport app/util::{answer}\n\nputs answer\n' > bom/app/main.ri
 cp bom/app/util.ri bom/util.keep
 if "$RIS" run bom/app/main.ri > bom_run.out 2>&1 && grep -qx 42 bom_run.out; then
@@ -684,7 +684,7 @@ fi
 # A subtrait's default naming its supertrait's associated type, `def
 # smallest : Elem` in `trait Sorted : Bag`, was "undefined constant Elem",
 # though its body could call `Bag`'s `items`.
-printf 'trait Bag\n  type Elem\n  abstract def items : Array(Elem)\nend\n\ntrait Sorted : Bag\n  def smallest : Elem\n    items.first.as(Elem)\n  end\nend\n\nstruct S\nend\n\nimpl Bag for S\n  type Elem = Int32\n\n  def items : Array(Int32)\n    [3, 1]\n  end\nend\n\nimpl Sorted for S\nend\n\nputs S.new.smallest\n' > subassoc.ri
+printf 'trait Bag\n  type Elem\n  abstract def items -> Array(Elem)\nend\n\ntrait Sorted : Bag\n  def smallest -> Elem\n    items.first.as(Elem)\n  end\nend\n\nstruct S\nend\n\nimpl Bag for S\n  type Elem = Int32\n\n  def items -> Array(Int32)\n    [3, 1]\n  end\nend\n\nimpl Sorted for S\nend\n\nputs S.new.smallest\n' > subassoc.ri
 sub_out=$("$RIS" run subassoc.ri 2>&1 | tr -d '\r')
 if [ "$sub_out" = "3" ]; then
   echo "  a subtrait's default naming its supertrait's associated type: runs"
@@ -722,7 +722,7 @@ esac
 mkdir -p crlf
 printf 'module m\r\n\r\ns = "one\ntwo"\r\nputs s.bytesize\r\n' > crlf/lit.ri
 printf 'module h\r\n\r\ntext = <<-EOS\r\n  hello\r\n  world\r\n  EOS\r\nputs text.bytesize\r\n' > crlf/here.ri
-printf 'module p\r\n\r\ndef f(x : Int32) : Int32\r\n  x + 1\r\nend\r\n\r\nputs "a#{f(1)}b\r\nc"\r\n' > crlf/interp.ri
+printf 'module p\r\n\r\ndef f(x: Int32) -> Int32\r\n  x + 1\r\nend\r\n\r\nputs "a#{f(1)}b\r\nc"\r\n' > crlf/interp.ri
 printf 'module q\r\n\r\nmacro m\r\n  puts "a\nb".bytesize\r\nend\r\n\r\nm\r\n{%% if true %%}\r\n  puts "c\nd".bytesize\r\n{%% end %%}\r\n' > crlf/macro.ri
 for f in lit here interp macro; do
   cp "crlf/$f.ri" "crlf/$f.keep"
@@ -794,15 +794,15 @@ fmt_gives "takes .or and .or_panic on the line under their value" \
 # `.or` is recognised by name at the call site, so `def or` compiled and
 # every call to it was refused as a recovery with "no member of
 # App::Main::A implements `Error`". The def is refused now.
-printf 'module ordef\n\nclass A\n  def or(x : Int32) : Int32\n    x\n  end\nend\n\nputs A.new.or(5)\n' > ordef.ri
+printf 'module ordef\n\nclass A\n  def or(x: Int32) -> Int32\n    x\n  end\nend\n\nputs A.new.or(5)\n' > ordef.ri
 refuses "a method named or" '`or` is a reserved name in ris' -- "$RIS" check types ordef.ri
-printf 'module orpanicdef\n\nclass A\n  def self.or_panic : Int32\n    1\n  end\nend\n' > orpanicdef.ri
+printf 'module orpanicdef\n\nclass A\n  def self.or_panic -> Int32\n    1\n  end\nend\n' > orpanicdef.ri
 refuses "a class method named or_panic" '`or_panic` is a reserved name in ris' -- \
   "$RIS" check types orpanicdef.ri
 # `group do ... end` is the task group by name (iyi SPEC III.4.9), so a
 # class's own `def group` compiled and its call was lowered as a group:
 # "undefined method 'join' for Spawner". The def is refused now.
-printf 'module groupdef\n\nclass Pool\n  def group(& : Int32 -> Int32) : Int32\n    yield 1\n  end\nend\n' > groupdef.ri
+printf 'module groupdef\n\nclass Pool\n  def group(& : Int32 -> Int32) -> Int32\n    yield 1\n  end\nend\n' > groupdef.ri
 refuses "a method named group" '`group` is a reserved name in ris' -- "$RIS" check types groupdef.ri
 # Under a comment on an `if` or `while` line, `/=` was read as a regex.
 fmt_gives "takes x /= y and x //= y under a comment on an if or while line" \
@@ -825,7 +825,7 @@ fmt_gives "sets traits and impls apart by a blank line, as classes are" \
   $'trait A\nend\nimpl A for B\nend\n' $'trait A\nend\n\nimpl A for B\nend\n'
 # The parser's spacing warning named `crystal tool format`, and `iyi fmt`
 # printed it while rewriting exactly that spacing.
-printf 'module colon\n\ndef f(x : Int32): Int32\n  x\nend\n\nputs f(1)\n' > colon.ri
+printf 'module colon\n\ndef f(x: Int32): Int32\n  x\nend\n\nputs f(1)\n' > colon.ri
 cp colon.ri colonfmt.ri
 "$RIS" check types colon.ri > colon.out 2>&1
 "$RIS" check format --fix colonfmt.ri > colonfmt.out 2>&1
@@ -833,7 +833,7 @@ if ! grep -qF 'space required before colon in return type restriction (run `ris 
   grep -qi crystal colon.out; then
   echo "  a spacing warning from check does not name iyi fmt:"; sed -n '1,6p' colon.out
   status=1
-elif grep -q 'Warning' colonfmt.out || ! grep -qF 'def f(x : Int32) : Int32' colonfmt.ri; then
+elif grep -q 'Warning' colonfmt.out || ! grep -qF 'def f(x: Int32) -> Int32' colonfmt.ri; then
   echo "  fmt on a spacing warning warned about it, or did not fix it:"; sed -n '1,6p' colonfmt.out
   status=1
 else
@@ -847,7 +847,7 @@ case "$(uname -s)" in
     # `check` and `test` of it said "can't find module
     # 'applications_dir/util'".
     mkdir -p short/applications_dir
-    printf 'module applications_dir/util\n\npub def answer : Int32\n  42\nend\n' > short/applications_dir/util.ri
+    printf 'module applications_dir/util\n\npub def answer -> Int32\n  42\nend\n' > short/applications_dir/util.ri
     printf 'module applications_dir/main\n\nimport applications_dir/util::{answer}\n\nputs answer\n' > short/applications_dir/main.ri
     spelled="$(cygpath -d "$WORK/short/applications_dir/main.ri")"
     if [ "$spelled" = "$(cygpath -w "$WORK/short/applications_dir/main.ri")" ]; then
@@ -1135,8 +1135,8 @@ fi
 # any file compiles, because `a` compiles the module it imports - and the
 # second run changes nothing.
 mkdir -p "$WORK/mig/app"
-printf 'module app/dep\n\npub def value : Int32\n  2\nend\n' > "$WORK/mig/app/dep.ri"
-printf 'module app/mid\n\nimport app/dep\nusing app/dep::{value}\n\npub def twice : Int32\n  value * 2\nend\n' > "$WORK/mig/app/mid.ri"
+printf 'module app/dep\n\npub def value -> Int32\n  2\nend\n' > "$WORK/mig/app/dep.ri"
+printf 'module app/mid\n\nimport app/dep\nusing app/dep::{value}\n\npub def twice -> Int32\n  value * 2\nend\n' > "$WORK/mig/app/mid.ri"
 printf 'using app/mid\n\nputs twice\n' > "$WORK/mig/main.ri"
 if ! (cd "$WORK/mig" && "$RIS" check types --fix .) > "$WORK/mig.txt" 2>&1 ||
    ! grep -q "3 files: 2 rewritten, every one clean" "$WORK/mig.txt" ||
@@ -1155,7 +1155,7 @@ fi
 # where the LF file is left one - only `\n` was a blank line's ending - and
 # `fmt --check` then refused the file the rewrite had written.
 mkdir -p "$WORK/crlfusing/app"
-printf 'module app/greeter\n\npub def polite : String\n  "hi"\nend\n' > "$WORK/crlfusing/app/greeter.ri"
+printf 'module app/greeter\n\npub def polite -> String\n  "hi"\nend\n' > "$WORK/crlfusing/app/greeter.ri"
 printf 'module app/main\r\n\r\nimport app/greeter\r\n\r\nusing app/greeter::{polite}\r\n\r\nputs polite\r\n' > "$WORK/crlfusing/app/main.ri"
 printf 'module app/main\r\n\r\nimport app/greeter::{polite}\r\n\r\nputs polite\r\n' > "$WORK/crlfusing/main.want"
 (cd "$WORK/crlfusing" && "$RIS" check types --fix app/main.ri && "$RIS" check format app/main.ri) > "$WORK/crlfusing.txt" 2>&1; crlf_code=$?
@@ -1169,7 +1169,7 @@ fi
 # `-5abss`, which does not parse, and a `using` there lost its mark and
 # became `import app/greeter::{polite}}`.
 mkdir -p "$WORK/marked/app"
-printf 'module app/greeter\n\npub def polite : String\n  "hi"\nend\n' > "$WORK/marked/app/greeter.ri"
+printf 'module app/greeter\n\npub def polite -> String\n  "hi"\nend\n' > "$WORK/marked/app/greeter.ri"
 printf '\357\273\277x = -5.abss\nputs x\n' > "$WORK/marked/typo.ri"
 printf '\357\273\277using app/greeter::{polite}\n\nputs polite\n' > "$WORK/marked/using.ri"
 printf '\357\273\277x = -5.abs\nputs x\n' > "$WORK/marked/typo.want"
@@ -1186,7 +1186,7 @@ fi
 # split.ri:4:14: '" "' -> '' ''`, which reads as two empty strings.
 # String's own methods take a String too now, so a def taking a Char only.
 mkdir -p "$WORK/splitfix"
-printf 'module t\n\ndef sep(c : Char) : Char\n  c\nend\n\nputs sep(" ")\n' > "$WORK/splitfix/split.ri"
+printf 'module t\n\ndef sep(c: Char) -> Char\n  c\nend\n\nputs sep(" ")\n' > "$WORK/splitfix/split.ri"
 (cd "$WORK/splitfix" && "$RIS" check types --fix split.ri) > "$WORK/splitfix.txt" 2>&1
 if grep -qF "fixed split.ri:7:10: \`\" \"\` -> \`' '\`" "$WORK/splitfix.txt"; then
   echo "  fix prints a string-to-char edit as \`\" \"\` -> \`' '\`"
@@ -1304,7 +1304,7 @@ echo "== what an artifact keeps to a type"
 # called". And `mod dump` writes a method's visibility, which it left off
 # `private def hidden` too.
 mkdir -p "$WORK/vis/app"
-printf 'module app/vis\n\npub class Box\n  @n : Int32\n\n  def initialize(@n : Int32)\n  end\n\n  def value : Int32\n    @n\n  end\n\n  protected def secret : Int32\n    @n * 2\n  end\n\n  private def hidden : Int32\n    @n * 3\n  end\nend\n' > "$WORK/vis/app/vis.ri"
+printf 'module app/vis\n\npub class Box\n  @n : Int32\n\n  def initialize(@n: Int32)\n  end\n\n  def value -> Int32\n    @n\n  end\n\n  protected def secret -> Int32\n    @n * 2\n  end\n\n  private def hidden -> Int32\n    @n * 3\n  end\nend\n' > "$WORK/vis/app/vis.ri"
 printf 'import app/vis::{Box}\n\nputs Box.new(4).value\n' > "$WORK/vis/ok.ri"
 printf 'import app/vis::{Box}\n\nputs Box.new(4).secret\n' > "$WORK/vis/secret.ri"
 (cd "$WORK/vis" && "$RIS" build --emit-rimod mods -o ok ok.ri && mv app/vis.ri vis.source) > "$WORK/vis.log" 2>&1 ||
@@ -1312,7 +1312,7 @@ printf 'import app/vis::{Box}\n\nputs Box.new(4).secret\n' > "$WORK/vis/secret.r
 refuses "a protected method, through its artifact" "protected method 'secret' called" -- \
   "$RIS" build --use-rimod "$WORK/vis/mods" -o "$WORK/vis/u" "$WORK/vis/secret.ri"
 "$RIS" mod dump "$WORK/vis/mods/app/vis.rimod" > "$WORK/visdump.log" 2>&1
-if grep -qF "protected def secret : Int32" "$WORK/visdump.log" && grep -qF "private def hidden : Int32" "$WORK/visdump.log"; then
+if grep -qF "protected def secret -> Int32" "$WORK/visdump.log" && grep -qF "private def hidden -> Int32" "$WORK/visdump.log"; then
   echo "  mod dump writes protected and private as the module did"
 else
   echo "  mod dump dropped a visibility:"; grep -E "def (secret|hidden)" "$WORK/visdump.log"; status=1
@@ -1353,7 +1353,7 @@ fi
 # `check --affected` refused the switch every other verb takes, as "takes
 # only changed files; unexpected '--no-color'".
 mkdir -p affcolor/app
-printf 'module app/lib\n\npub def value : Int32\n  7\nend\n' > affcolor/app/lib.ri
+printf 'module app/lib\n\npub def value -> Int32\n  7\nend\n' > affcolor/app/lib.ri
 printf 'module app/user\n\nimport app/lib::{value}\n\nputs value\n' > affcolor/app/user.ri
 (cd affcolor && "$RIS" check types --affected app/lib.ri --no-color) > affcolor.out 2>&1
 if [ $? -eq 0 ] && grep -qF "2 consumer(s) checked, all compile" affcolor.out; then
@@ -1540,7 +1540,7 @@ refuses "tool format, removed" "unknown tool" -- "$RIS" tool format -
 # is in the language of the file it expands in, so the rule reaches it.
 cat > "$WORK/macro_name.ri" <<'RIS'
 macro declare
-  def value! : Int32
+  def value! -> Int32
     1
   end
 end
@@ -1554,11 +1554,11 @@ refuses "a macro that declares a name ending in !" "part of a name in iyi" -- \
 # finished` ran after it, and an escaped `all_subclasses` in one answered
 # `A,B` beside a `B` declared below the derived struct; its `run` ran the
 # script and the method answered what the script printed.
-printf 'class Base\nend\n\nclass A < Base\nend\n\nmacro fin_in(declaration)\n  macro finished\n    def all_subs : String\n      \\{{ Base.all_subclasses.map(&.name.stringify).join(",") }}\n    end\n  end\nend\n\nstruct X\n  def initialize\n  end\n\n  derive fin_in\nend\n\nclass B < Base\nend\n\nputs X.new.all_subs\n' > "$WORK/derivehook.ri"
+printf 'class Base\nend\n\nclass A < Base\nend\n\nmacro fin_in(declaration)\n  macro finished\n    def all_subs -> String\n      \\{{ Base.all_subclasses.map(&.name.stringify).join(",") }}\n    end\n  end\nend\n\nstruct X\n  def initialize\n  end\n\n  derive fin_in\nend\n\nclass B < Base\nend\n\nputs X.new.all_subs\n' > "$WORK/derivehook.ri"
 refuses "a macro finished inside a derive" '`macro finished` is not available to a derive' -- \
   "$RIS" run "$WORK/derivehook.ri"
 printf 'puts "\\"generated\\""\n' > "$WORK/gen.cr"
-printf 'macro r(declaration)\n  def got : String\n    {{ run("./gen.cr").stringify }}\n  end\nend\n\nstruct X\n  def initialize\n  end\n\n  derive r\nend\n\nputs X.new.got\n' > "$WORK/deriverun.ri"
+printf 'macro r(declaration)\n  def got -> String\n    {{ run("./gen.cr").stringify }}\n  end\nend\n\nstruct X\n  def initialize\n  end\n\n  derive r\nend\n\nputs X.new.got\n' > "$WORK/deriverun.ri"
 refuses "a run inside a derive" '`run` is not available to a derive' -- \
   "$RIS" run "$WORK/deriverun.ri"
 
@@ -1572,19 +1572,19 @@ refuses "a run inside a derive" '`run` is not available to a derive' -- \
 cat > "$WORK/macro_bang.ri" <<'RIS'
 @[OnTape]
 struct ParseError
-  getter text : String
+  getter text: String
 
-  def initialize(@text : String)
+  def initialize(@text: String)
   end
 end
 
 impl Error for ParseError
-  def message : String
+  def message -> String
     "not a number: #{text}"
   end
 end
 
-def to_number(text : String) : Int32 | ParseError
+def to_number(text: String) -> Int32 | ParseError
   return ParseError.new(text) unless text == "12"
   12
 end
@@ -1593,7 +1593,7 @@ macro doubled(text)
   to_number({{ text }})! * 2
 end
 
-def doubled_number(text : String) : Int32 | ParseError
+def doubled_number(text: String) -> Int32 | ParseError
   doubled(text)
 end
 
@@ -1716,11 +1716,11 @@ refuses "an unmarked macro, through its artifact" "does not export 'inner'" -- \
 
 echo "== what the other verbs refuse, and what one of them prints"
 mkdir -p deep/inner
-printf 'module deep/inner/thing\n\n# A thing.\npub def thing_value : Int32\n  5\nend\n' \
+printf 'module deep/inner/thing\n\n# A thing.\npub def thing_value -> Int32\n  5\nend\n' \
   > deep/inner/thing.ri
 printf 'module deep/inner/two\n\nmodule second\n\nputs "two"\n' > deep/inner/two.ri
 if [ "$("$RIS" doc deep/inner/thing.ri | head -1)" = "module deep/inner/thing" ] &&
-   "$RIS" doc deep/inner/thing.ri | grep -q 'pub def thing_value : Int32'; then
+   "$RIS" doc deep/inner/thing.ri | grep -q 'pub def thing_value -> Int32'; then
   echo "  a module below the root documents itself, by the name it declares"
 else
   echo "  doc answered with the wrong module, or with nothing:"
@@ -1827,7 +1827,7 @@ printf 'struct S(T)\n  @x : S(Array(T))?\nend\n' > genivar.ri
 refuses "a generic holding itself one level deeper" "generic type too nested: S(Array(Array(" -- \
   "$RIS" check types genivar.ri
 refuses "and the refusal is at the generic" "genivar.ri:1:1" -- "$RIS" check types genivar.ri
-printf 'pub trait C\n  type Elem\n  abstract def first : Elem\nend\n\npub struct Box(T)\n  def initialize(@v : T)\n  end\nend\n\nimpl C for Box(T) forall T\n  type Elem = Box(Array(T))\n\n  def first : Box(Array(T))\n    Box.new([@v])\n  end\nend\n\nputs Box.new(1).first\n' > genassoc.ri
+printf 'pub trait C\n  type Elem\n  abstract def first -> Elem\nend\n\npub struct Box(T)\n  def initialize(@v: T)\n  end\nend\n\nimpl C for Box(T) forall T\n  type Elem = Box(Array(T))\n\n  def first -> Box(Array(T))\n    Box.new([@v])\n  end\nend\n\nputs Box.new(1).first\n' > genassoc.ri
 refuses "an associated type wrapping its receiver" "generic type too nested: Box(Array(Array(" -- \
   "$RIS" check types genassoc.ri
 refuses "doc on bytes that are not text" "not a valid ris source file" -- \

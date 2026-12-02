@@ -1,5 +1,5 @@
 struct Holder
-  getter text : String
+  getter text: String
 
   def initialize(@text)
   end

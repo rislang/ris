@@ -1,12 +1,12 @@
 module p18
 class A
-  def to_s : String
+  def to_s -> String
     "A as String"
   end
 end
 
 class B
-  def to_s(io : String::Builder) : Nil
+  def to_s(io: String::Builder) -> Nil
     io << "B into a builder"
   end
 end

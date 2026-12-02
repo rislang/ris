@@ -125,18 +125,18 @@ import std/dir::{Dir}
 # which says which entry where there is one.
 @[OnTape]
 pub struct ZipError
-  getter message : String
+  getter message: String
 
-  def initialize(@message : String)
+  def initialize(@message: String)
   end
 
-  def to_s : String
+  def to_s -> String
     @message
   end
 end
 
 impl Error for ZipError
-  def message : String
+  def message -> String
     @message
   end
 end
@@ -153,56 +153,56 @@ end
 @[OnTape]
 pub struct ZipEntry
   # The name as the archive's directory holds it, decoded to UTF-8.
-  getter name : String
+  getter name: String
   # The name's bytes as written, before decoding.
-  getter raw_name : String
+  getter raw_name: String
   # The uncompressed size.
-  getter size : Int64
-  getter compressed_size : Int64
-  getter crc32 : UInt32
+  getter size: Int64
+  getter compressed_size: Int64
+  getter crc32: UInt32
   # The method number: 0 stored, 8 deflate, 12 bzip2, 14 LZMA, 93
   # Zstandard, 95 xz; any other is listed and refused when the entry is
   # opened.
-  getter method : Int32
+  getter method: Int32
   # The general purpose bit flags.
-  getter flags : Int32
-  getter modified : Time
+  getter flags: Int32
+  getter modified: Time
   # Where the entry's local header is, from the start of the archive.
-  getter offset : Int64
-  getter comment : String
-  @zip64 : Bool
+  getter offset: Int64
+  getter comment: String
+  @zip64: Bool
 
-  def initialize(@name : String, @raw_name : String, @size : Int64, @compressed_size : Int64, @crc32 : UInt32, @method : Int32,
-                 @flags : Int32, @modified : Time, @offset : Int64, @comment : String, @zip64 : Bool)
+  def initialize(@name: String, @raw_name: String, @size: Int64, @compressed_size: Int64, @crc32: UInt32, @method: Int32,
+                 @flags: Int32, @modified: Time, @offset: Int64, @comment: String, @zip64: Bool)
   end
 
-  def directory? : Bool
+  def directory? -> Bool
     @name.ends_with?("/")
   end
 
   # Bit 0: the data is encrypted, which this module does not read.
-  def encrypted? : Bool
+  def encrypted? -> Bool
     @flags & 1 != 0
   end
 
   # Bit 3: the CRC-32 and sizes follow the data, in a data descriptor.
-  def descriptor? : Bool
+  def descriptor? -> Bool
     @flags & 8 != 0
   end
 
   # Bit 11: the name is UTF-8 rather than code page 437.
-  def utf8? : Bool
+  def utf8? -> Bool
     @flags & 0x800 != 0
   end
 
   # Whether the central directory carried this entry's sizes or offset
   # in a ZIP64 extended information field.
-  def zip64? : Bool
+  def zip64? -> Bool
     @zip64
   end
 
   # The method's name, for a sentence about it.
-  def method_name : String
+  def method_name -> String
     ZipBytes.method_name(@method)
   end
 end
@@ -231,37 +231,37 @@ struct ZipBytes
     0x2261, 0xb1, 0x2265, 0x2264, 0x2320, 0x2321, 0xf7, 0x2248, 0xb0, 0x2219, 0xb7, 0x221a, 0x207f, 0xb2, 0x25a0, 0xa0,
   ]
 
-  def self.u16(p : String, at : Int32) : Int32
+  def self.u16(p: String, at: Int32) -> Int32
     p[at].to_i32 | (p[at + 1].to_i32 << 8)
   end
 
-  def self.u32(p : String, at : Int32) : UInt32
+  def self.u32(p: String, at: Int32) -> UInt32
     p[at].to_u32 | (p[at + 1].to_u32 << 8) | (p[at + 2].to_u32 << 16) | (p[at + 3].to_u32 << 24)
   end
 
-  def self.u64(p : String, at : Int32) : UInt64
+  def self.u64(p: String, at: Int32) -> UInt64
     u32(p, at).to_u64 | (u32(p, at + 4).to_u64 << 32)
   end
 
-  def self.put16(dst : Array(UInt8), at : Int32, v : Int32) : Nil
+  def self.put16(dst: Array(UInt8), at: Int32, v: Int32) -> Nil
     dst[at] = (v & 0xff).to_u8
     dst[at + 1] = ((v >> 8) & 0xff).to_u8
   end
 
-  def self.put32(dst : Array(UInt8), at : Int32, v : UInt32) : Nil
+  def self.put32(dst: Array(UInt8), at: Int32, v: UInt32) -> Nil
     dst[at] = (v & 0xff_u32).to_u8
     dst[at + 1] = ((v >> 8) & 0xff_u32).to_u8
     dst[at + 2] = ((v >> 16) & 0xff_u32).to_u8
     dst[at + 3] = ((v >> 24) & 0xff_u32).to_u8
   end
 
-  def self.put64(dst : Array(UInt8), at : Int32, v : UInt64) : Nil
+  def self.put64(dst: Array(UInt8), at: Int32, v: UInt64) -> Nil
     put32(dst, at, (v & 0xffffffff_u64).to_u32)
     put32(dst, at + 4, (v >> 32).to_u32)
   end
 
   # *s*'s bytes into *dst* from *at*.
-  def self.put_str(dst : Array(UInt8), at : Int32, s : String) : Nil
+  def self.put_str(dst: Array(UInt8), at: Int32, s: String) -> Nil
     i = 0
     while i < s.bytesize
       dst[at + i] = s.byte_at(i)
@@ -270,7 +270,7 @@ struct ZipBytes
   end
 
   # A record of *n* bytes, zeros until *fill* writes it, as a String.
-  def self.build(n : Int32, & : Array(UInt8) -> _) : String
+  def self.build(n: Int32, & : Array(UInt8) -> _) -> String
     dst = Array(UInt8).new(n, 0_u8)
     yield dst
     String.build(n) { |w| dst.each { |b| w.push(b) } }
@@ -278,16 +278,16 @@ struct ZipBytes
 
   # A 32-bit field of a size or offset: the value, or the maximum that
   # sends the reader to the ZIP64 field.
-  def self.field32(v : Int64, wide : Bool) : UInt32
+  def self.field32(v: Int64, wide: Bool) -> UInt32
     wide || v >= MAX32 ? 0xffffffff_u32 : v.to_u32
   end
 
-  def self.hex(v : UInt32) : String
+  def self.hex(v: UInt32) -> String
     v.to_u64.to_s(16).rjust(8, '0')
   end
 
   # The names APPNOTE 4.4.5 gives the methods a reader meets.
-  def self.method_name(m : Int32) : String
+  def self.method_name(m: Int32) -> String
     case m
     when  0 then "stored"
     when  1 then "shrink"
@@ -305,13 +305,13 @@ struct ZipBytes
   end
 
   # Whether `ZipEntryReader` reads method *m*.
-  def self.readable?(m : Int32) : Bool
+  def self.readable?(m: Int32) -> Bool
     m == 0 || m == 8 || m == 12 || m == 14 || m == 93 || m == 95
   end
 
   # Code page 437 to UTF-8: ASCII as it is, the upper half through the
   # table. A name that is ASCII is itself.
-  def self.cp437(raw : String) : String
+  def self.cp437(raw: String) -> String
     p = raw
     n = raw.bytesize
     high = false
@@ -339,7 +339,7 @@ struct ZipBytes
   # wall clock is what was written. Fields no calendar has - month 0, a
   # 30th of February, second 60 - are 1980-01-01 00:00:00, the format's
   # first moment, rather than a panic over bytes from outside.
-  def self.dos_time(date : Int32, time : Int32) : Time
+  def self.dos_time(date: Int32, time: Int32) -> Time
     year = 1980 + (date >> 9)
     month = (date >> 5) & 15
     day = date & 31
@@ -357,7 +357,7 @@ struct ZipBytes
   # holds 1980 to 2107 in two-second steps: an earlier time is written as
   # 1980-01-01 00:00:00 and a later one as the last moment there is, as
   # Go writes them; an odd second is the one before.
-  def self.dos_stamp(t : Time) : {Int32, Int32}
+  def self.dos_stamp(t: Time) -> {Int32, Int32}
     y = t.year
     return {(1 << 5) | 1, 0} if y < 1980
     return {(127 << 9) | (12 << 5) | 31, (23 << 11) | (59 << 5) | 29} if y > 2107
@@ -367,16 +367,16 @@ end
 
 # Where an archive's bytes are: a string, or a file read where asked.
 class ZipSource
-  @data : String
-  @io : IyiIO | Nil
-  getter size : Int64
+  @data: String
+  @io: IyiIO | Nil
+  getter size: Int64
 
-  def initialize(@data : String)
+  def initialize(@data: String)
     @io = nil
     @size = @data.bytesize.to_i64
   end
 
-  def initialize(io : IyiIO)
+  def initialize(io: IyiIO)
     @data = ""
     @io = io
     @size = io.seek(0_i64, IyiIO::Seek::End)
@@ -384,7 +384,7 @@ class ZipSource
 
   # *count* bytes at *offset*. A range past the end is the archive's
   # fault, not the caller's: an offset in it said so.
-  def read_at(offset : Int64, count : Int32) : String | ZipError
+  def read_at(offset: Int64, count: Int32) -> String | ZipError
     if offset < 0_i64 || count < 0 || offset > @size - count.to_i64
       return ZipError.new("zip: the archive is cut short: #{count} bytes wanted at offset #{offset}, and it ends at #{@size}")
     end
@@ -413,20 +413,20 @@ pub class ZipReader
   # `open` without a limit.
   NO_LIMIT = 9223372036854775807_i64
 
-  getter entries : Array(ZipEntry)
+  getter entries: Array(ZipEntry)
   # The archive's comment, its bytes as written.
-  getter comment : String
-  @source : ZipSource
+  getter comment: String
+  @source: ZipSource
   # Each entry's local header offset, to where its data must end: the
   # next entry's header, or the central directory.
-  @slots : Hash(Int64, Int64)
+  @slots: Hash(Int64, Int64)
 
-  getter source : ZipSource
-  getter slots : Hash(Int64, Int64)
-  getter texts : String::Builder
-  @limit : Int64
+  getter source: ZipSource
+  getter slots: Hash(Int64, Int64)
+  getter texts: String::Builder
+  @limit: Int64
 
-  def initialize(data : String | IyiIO, @limit : Int64 = NO_LIMIT)
+  def initialize(data: String | IyiIO, @limit: Int64 = NO_LIMIT)
     @source = ZipSource.new(data)
     @entries = Array(ZipEntry).new
     @slots = {} of Int64 => Int64
@@ -434,23 +434,23 @@ pub class ZipReader
     @texts = String::Builder.new(4096)
   end
 
-  def load : ZipReader | ZipError
+  def load -> ZipReader | ZipError
     ZipReader.load_into(self, @source, @limit)
   end
 
-  def keep_comment(text : String) : Nil
+  def keep_comment(text: String) -> Nil
     @comment = ZipReader.keep(text, @texts)
     nil
   end
 
-  def self.keep(text : String, into : String::Builder) : String
+  def self.keep(text: String, into: String::Builder) -> String
     at = into.bytesize
     into << text
     into.finish[at, text.bytesize]
   end
 
   # The entry named *name*, or nil.
-  def find(name : String) : ZipEntry?
+  def find(name: String) -> ZipEntry?
     @entries.each { |e| return e if e.name == name }
     nil
   end
@@ -470,7 +470,7 @@ pub class ZipReader
   # purpose bit 1 says an end marker ends it; then it is "unknown" and
   # the marker must be there, and the size is held to as it is for
   # every method, by what `read` hands out.
-  def lzma_header(entry : ZipEntry, data_start : Int64) : String | ZipError
+  def lzma_header(entry: ZipEntry, data_start: Int64) -> String | ZipError
     name = entry.name.inspect
     return ZipError.new("zip: #{name}'s LZMA data is #{entry.compressed_size} bytes, shorter than its 9-byte header") if entry.compressed_size < 9_i64
     head = @source.read_at(data_start, 9)!
@@ -485,7 +485,7 @@ pub class ZipReader
   end
 
   # *entry*'s whole content, checked as ZipEntryReader checks its stream.
-  def read(entry : ZipEntry) : String | ZipError
+  def read(entry: ZipEntry) -> String | ZipError
     if entry.size > 2147483647_i64
       return ZipError.new("zip: #{entry.name.inspect} holds #{entry.size} bytes, more than a string holds; read it with open")
     end
@@ -509,7 +509,7 @@ pub class ZipReader
   # a `\` or a `:` (a separator and a drive on Windows) would land outside
   # *dir*, and the archive is refused whole. A file whose content fails
   # its check is deleted and the error answered.
-  def extract(dir : String) : Nil | ZipError
+  def extract(dir: String) -> Nil | ZipError
     @entries.each do |e|
       reason = ZipReader.unsafe_name(e.name)
       return ZipError.new("zip: #{e.name.inspect} would be extracted outside the directory (zip slip): #{reason}") if reason
@@ -548,7 +548,7 @@ pub class ZipReader
   end
 
   # Why *name* may not be written under a directory, or nil when it may.
-  def self.unsafe_name(name : String) : String?
+  def self.unsafe_name(name: String) -> String?
     return "the name is empty" if name.empty?
     return "the name is absolute" if name.starts_with?("/")
     return "the name holds a \\, a separator on Windows" if name.includes?("\\")
@@ -558,7 +558,7 @@ pub class ZipReader
     nil
   end
 
-  def self.load_into(reader : ZipReader, source : ZipSource, limit : Int64) : ZipReader | ZipError
+  def self.load_into(reader: ZipReader, source: ZipSource, limit: Int64) -> ZipReader | ZipError
     size = source.size
     tail_len = size < 65557_i64 ? size : 65557_i64
     tail_start = size - tail_len
@@ -622,7 +622,7 @@ pub class ZipReader
 
   # The end record's place in *p*: the last whose comment reaches the end
   # exactly, else the last that fits, else -1.
-  private def self.find_end(p : String, n : Int32) : Int32
+  private def self.find_end(p: String, n: Int32) -> Int32
     fits = -1
     at = n - 22
     while at >= 0
@@ -636,7 +636,7 @@ pub class ZipReader
     fits
   end
 
-  private def self.parse_directory(cd : String, limit : Int64, entries : Array(ZipEntry), texts : String::Builder) : Nil | ZipError
+  private def self.parse_directory(cd: String, limit: Int64, entries: Array(ZipEntry), texts: String::Builder) -> Nil | ZipError
     p = cd
     n = cd.bytesize
     at = 0
@@ -735,7 +735,7 @@ pub class ZipReader
   # before the next entry's header, and the last entry's before the
   # central directory. Two entries at one offset, or one whose data runs
   # over the next one's header, overlap.
-  private def self.check_spans(entries : Array(ZipEntry), cd_offset : Int64, slots : Hash(Int64, Int64)) : Nil | ZipError
+  private def self.check_spans(entries: Array(ZipEntry), cd_offset: Int64, slots: Hash(Int64, Int64)) -> Nil | ZipError
     order = entries.sorted_by { |e| e.offset }
     i = 0
     while i < order.size
@@ -762,19 +762,19 @@ end
 # time. An archive that cannot be read is kept as the error and ends the
 # stream; the entry reader answers it in place of the decoder's.
 class ZipFeed < Reader
-  getter error : ZipError | Nil
+  getter error: ZipError | Nil
 
-  def initialize(@source : ZipSource, @at : Int64, @left : Int64)
+  def initialize(@source: ZipSource, @at: Int64, @left: Int64)
     super()
     @error = nil
   end
 
   # The decoders read 64 KiB at a time; each read answers the next piece.
-  def read_bytes(count : Int32) : String
+  def read_bytes(count: Int32) -> String
     self.next || ""
   end
 
-  def read_str(count : Int32, into : String::Builder) : Int32
+  def read_str(count: Int32, into: String::Builder) -> Int32
     got = take(count)
     return 0 unless got
     into << got
@@ -783,15 +783,15 @@ class ZipFeed < Reader
 
   # The decoders read with `read_bytes` only; a byte at a time would
   # read the archive's IO from inside a read of it.
-  def read_byte : UInt8?
+  def read_byte -> UInt8?
     nil
   end
 
-  def next : String?
+  def next -> String?
     take(65536)
   end
 
-  private def take(count : Int32) : String?
+  private def take(count: Int32) -> String?
     return nil if count <= 0
     return nil if @left <= 0_i64 || @error
     n = @left < count.to_i64 ? @left.to_i32 : count
@@ -824,7 +824,7 @@ end
 # limit bounds - so the memory an entry costs is its own size at most,
 # and an entry another tool wrote with a large window is read.
 pub class ZipEntryReader
-  def initialize(archive : ZipReader, entry : ZipEntry)
+  def initialize(archive: ZipReader, entry: ZipEntry)
     @source = archive.source
     @entry = entry
     @at = 0_i64
@@ -889,34 +889,34 @@ pub class ZipEntryReader
     initialize(@source, entry, data_start, slot_end, lzma_head)
   end
 
-  def open : ZipEntryReader | ZipError
+  def open -> ZipEntryReader | ZipError
     @failed || self
   end
 
-  def failure : ZipError?
+  def failure -> ZipError?
     @failed
   end
 
   # The largest window `ZstdReader` agrees to.
   ZSTD_WINDOW = 536870912
 
-  @source : ZipSource
-  @entry : ZipEntry
-  @at : Int64
-  @left : Int64
-  @data_end : Int64
-  @slot_end : Int64
-  @crc : UInt32
-  @got : Int64
-  @feed : ZipFeed | Nil
-  @decoder : Inflater | Bzip2Reader | ZstdReader | XzReader | Nil
-  @failed : ZipError | Nil
+  @source: ZipSource
+  @entry: ZipEntry
+  @at: Int64
+  @left: Int64
+  @data_end: Int64
+  @slot_end: Int64
+  @crc: UInt32
+  @got: Int64
+  @feed: ZipFeed | Nil
+  @decoder: Inflater | Bzip2Reader | ZstdReader | XzReader | Nil
+  @failed: ZipError | Nil
   @errors = String::Builder.new(512)
-  @done : Bool
+  @done: Bool
 
   # *lzma_head* is the .lzma header `ZipReader#open` made of an LZMA
   # entry's own, which the decoder is given before the data after it.
-  def initialize(@source : ZipSource, @entry : ZipEntry, data_start : Int64, @slot_end : Int64, lzma_head : String)
+  def initialize(@source: ZipSource, @entry: ZipEntry, data_start: Int64, @slot_end: Int64, lzma_head: String)
     @at = data_start
     @left = @entry.compressed_size
     @data_end = data_start + @entry.compressed_size
@@ -945,7 +945,7 @@ pub class ZipEntryReader
   # Up to *max* bytes of the content, "" at its end; or what is wrong
   # with it, after which every read answers the same. A *max* below 1 is
   # a panic.
-  def read(max : Int32 = 65536) : String | ZipError
+  def read(max: Int32 = 65536) -> String | ZipError
     raise "ZipEntryReader: read wants at least one byte, not #{max}" if max < 1
     if failed = @failed
       return failed
@@ -961,7 +961,7 @@ pub class ZipEntryReader
     end
     name = @entry.name.inspect
     if piece.bytesize.to_i64 > @entry.size - @got
-      return fail("zip: #{name} inflates past the #{@entry.size} bytes the central directory declares")
+      return bail("zip: #{name} inflates past the #{@entry.size} bytes the central directory declares")
     end
     @crc = CRC32.update(@crc, piece, piece.bytesize)
     @got = @got + piece.bytesize.to_i64
@@ -978,11 +978,11 @@ pub class ZipEntryReader
   end
 
   # Whether every byte has been read and checked.
-  def finished? : Bool
+  def finished? -> Bool
     @done
   end
 
-  private def ended? : Bool
+  private def ended? -> Bool
     if decoder = @decoder
       decoder.finished?
     else
@@ -990,7 +990,7 @@ pub class ZipEntryReader
     end
   end
 
-  private def next_piece(max : Int32) : String | ZipError
+  private def next_piece(max: Int32) -> String | ZipError
     if decoder = @decoder
       got = decoder.read(max)
       return got if got.is_a?(String)
@@ -1008,7 +1008,7 @@ pub class ZipEntryReader
     end
   end
 
-  private def fail(message : String) : ZipError
+  private def bail(message: String) -> ZipError
     fault = kept_error(message)
     @failed = fault
     fault
@@ -1016,14 +1016,14 @@ pub class ZipEntryReader
 
   # *message* copied into the reader's own `@errors`: the error views
   # only that, never a decoder's message, which its next error regrows.
-  private def kept_error(message : String) : ZipError
+  private def kept_error(message: String) -> ZipError
     at = @errors.bytesize
     n = message.bytesize
     @errors << message
     ZipError.new(@errors.finish[at, n])
   end
 
-  private def check_end : ZipError | Nil
+  private def check_end -> ZipError | Nil
     name = @entry.name.inspect
     return ZipError.new("zip: #{name} holds #{@got} bytes, and the central directory says #{@entry.size}") unless @got == @entry.size
     unless @crc == @entry.crc32
@@ -1073,19 +1073,19 @@ pub class ZipWriter
   FILE_MODE = 0o100644_u32 << 16
   DIR_MODE  = (0o40755_u32 << 16) | 0x10_u32
 
-  @io : IyiIO
-  @at : Int64
-  @central : Array(String)
+  @io: IyiIO
+  @at: Int64
+  @central: Array(String)
   @central_text = String::Builder.new(4096)
   @names_text = String::Builder.new(1024)
-  @names : Hash(String, Bool)
-  @zip64 : Bool
-  @finished : Bool
+  @names: Hash(String, Bool)
+  @zip64: Bool
+  @finished: Bool
 
   # *zip64* writes every entry with the ZIP64 extended field and the end
   # with the ZIP64 records, needed or not. Offsets count from where *io*
   # is when the writer starts.
-  def initialize(@io : IyiIO, zip64 : Bool = false)
+  def initialize(@io: IyiIO, zip64: Bool = false)
     @zip64 = zip64
     @at = 0_i64
     @central = [] of String
@@ -1097,7 +1097,7 @@ pub class ZipWriter
   # bzip2 (blocks of 900,000 bytes, bzip2's -9, as Python's `zipfile`
   # writes it), Zstandard, or stored as it is - and modified at
   # *modified*'s wall clock.
-  def add(name : String, data : String, method : ZipMethod = ZipMethod::Deflated, modified : Time = Time.local) : Nil
+  def add(name: String, data: String, method: ZipMethod = ZipMethod::Deflated, modified: Time = Time.local) -> Nil
     check(name)
     body = case method
            when ZipMethod::Deflated  then Deflate.compress(data)
@@ -1121,7 +1121,7 @@ pub class ZipWriter
   # data descriptor after the data with them. *source* is not closed.
   # Deflated or stored only: the bzip2 and Zstandard compressors take
   # their input whole, and an entry for them is added from a `String`.
-  def add(name : String, source : IyiIO, method : ZipMethod = ZipMethod::Deflated, modified : Time = Time.local) : Nil
+  def add(name: String, source: IyiIO, method: ZipMethod = ZipMethod::Deflated, modified: Time = Time.local) -> Nil
     unless method == ZipMethod::Deflated || method == ZipMethod::Stored
       raise "ZipWriter: #{name.inspect} is streamed, and #{ZipBytes.method_name(method.value)} is written from a String, whole"
     end
@@ -1165,7 +1165,7 @@ pub class ZipWriter
 
   # A directory entry: *name* with a `/` after it if it has none, stored
   # and empty.
-  def add_directory(name : String, modified : Time = Time.local) : Nil
+  def add_directory(name: String, modified: Time = Time.local) -> Nil
     name = name + "/" unless name.ends_with?("/")
     check(name)
     date, time = ZipBytes.dos_stamp(modified)
@@ -1177,7 +1177,7 @@ pub class ZipWriter
 
   # The central directory and the end, with *comment*; then *io* is
   # flushed. Once only.
-  def finish(comment : String = "") : Nil
+  def finish(comment: String = "") -> Nil
     raise "ZipWriter: finish was called twice" if @finished
     raise "ZipWriter: the comment is #{comment.bytesize} bytes, and the format holds 65535" if comment.bytesize > 65535
     @finished = true
@@ -1222,7 +1222,7 @@ pub class ZipWriter
   end
 
   # Bit 11 for a name that is not ASCII, which is then UTF-8.
-  private def name_flags(name : String) : Int32
+  private def name_flags(name: String) -> Int32
     p = name
     i = 0
     while i < name.bytesize
@@ -1232,7 +1232,7 @@ pub class ZipWriter
     0
   end
 
-  private def check(name : String) : Nil
+  private def check(name: String) -> Nil
     raise "ZipWriter: add after finish" if @finished
     raise "ZipWriter: an entry needs a name" if name.empty?
     raise "ZipWriter: the name is #{name.bytesize} bytes, and the format holds 65535" if name.bytesize > 65535
@@ -1242,7 +1242,7 @@ pub class ZipWriter
     @names[ZipReader.keep(name, @names_text)] = true
   end
 
-  private def emit(bytes : String) : Nil
+  private def emit(bytes: String) -> Nil
     @io.write(bytes)
     @at = @at + bytes.bytesize.to_i64
   end
@@ -1251,7 +1251,7 @@ pub class ZipWriter
   # Zstandard (which 4.4.3.2 does not list; 6.3 is what Python writes),
   # 4.5 for ZIP64, 2.0 for deflate and directories, 1.0 for the rest;
   # the highest that applies, as Python writes it.
-  private def needed(method : Int32, name : String, wide : Bool) : Int32
+  private def needed(method: Int32, name: String, wide: Bool) -> Int32
     return 63 if method == 93
     return 46 if method == 12
     return 45 if wide
@@ -1262,7 +1262,7 @@ pub class ZipWriter
   # zero, its data descriptor after the data has them. With *wide* both
   # sizes are in the ZIP64 field (APPNOTE 4.5.3 asks for both there), the
   # fixed fields at their maximum, as Python writes a forced ZIP64 entry.
-  private def local_header(name : String, flags : Int32, method : Int32, date : Int32, time : Int32, crc : UInt32, csize : Int64, size : Int64, wide : Bool) : String
+  private def local_header(name: String, flags: Int32, method: Int32, date: Int32, time: Int32, crc: UInt32, csize: Int64, size: Int64, wide: Bool) -> String
     n = name.bytesize
     version = needed(method, name, wide)
     ZipBytes.build(30 + n + (wide ? 20 : 0)) do |dst|
@@ -1290,7 +1290,7 @@ pub class ZipWriter
   # The central directory record. The ZIP64 field holds the values whose
   # fixed field is at its maximum, in the format's order - size,
   # compressed size, offset - and only those.
-  private def central(name : String, flags : Int32, method : Int32, date : Int32, time : Int32, crc : UInt32, csize : Int64, size : Int64, offset : Int64, mode : UInt32) : String
+  private def central(name: String, flags: Int32, method: Int32, date: Int32, time: Int32, crc: UInt32, csize: Int64, size: Int64, offset: Int64, mode: UInt32) -> String
     n = name.bytesize
     wide_size = @zip64 || size >= ZipBytes::MAX32
     wide_csize = @zip64 || csize >= ZipBytes::MAX32

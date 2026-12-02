@@ -82,14 +82,14 @@ pub enum Signal
   {% end %}
 
   # Parks until one of *signals* arrives; answers it.
-  def self.wait(*signals : Signal) : Signal | Cancelled
+  def self.wait(*signals: Signal) -> Signal | Cancelled
     SignalWaiter.wait(SignalWaiter.listed(signals))
   end
 
   # Runs the block for each arrival of one of *signals*, in this task,
   # until the task is cancelled, and answers `Cancelled` then. Arrivals
   # while the block runs are kept, each signal once.
-  def self.each(*signals : Signal, &block : Signal -> _) : Cancelled
+  def self.each(*signals: Signal, &block: Signal -> _) -> Cancelled
     list = SignalWaiter.listed(signals)
     while true
       got = SignalWaiter.wait(list)
@@ -101,13 +101,13 @@ pub enum Signal
   # Sets each of *signals* to be ignored by the process: its arrivals are
   # dropped, and one that was pending is forgotten. Windows can ignore
   # Ctrl-C (`INT`) alone; anything else is refused there.
-  def self.ignore(*signals : Signal) : Nil
+  def self.ignore(*signals: Signal) -> Nil
     SignalWaiter.listed(signals).each { |signal| SignalWaiter.set_action(signal, true) }
   end
 
   # Gives each of *signals* its default action back: INT and TERM end the
   # process again, WINCH is ignored again. Windows: `INT` alone.
-  def self.reset(*signals : Signal) : Nil
+  def self.reset(*signals: Signal) -> Nil
     SignalWaiter.listed(signals).each { |signal| SignalWaiter.set_action(signal, false) }
   end
 end
@@ -118,7 +118,7 @@ class SignalWaiter
   # The signals whose handler is installed, one bit each.
   @@installed = 0_u64
 
-  def self.listed(signals : Tuple) : Array(Signal)
+  def self.listed(signals: Tuple) -> Array(Signal)
     list = Array(Signal).new(signals.size)
     index = 0
     while index < signals.size
@@ -132,7 +132,7 @@ class SignalWaiter
   # installed for it is no longer installed, so a `wait` naming it after
   # installs it again, and an arrival kept for it is dropped - after the
   # action has changed, so none can land behind the drop.
-  def self.set_action(signal : Signal, ignored : ::Bool) : Nil
+  def self.set_action(signal: Signal, ignored: ::Bool) -> Nil
     bit = 1_u64.unsafe_shl(signal.value.to_u64)
     {% if flag?(:win32) %}
       what = ignored ? "ignore" : "reset"
@@ -177,7 +177,7 @@ class SignalWaiter
     @@write_fd = -1
   {% end %}
 
-  def self.wait(signals : Array(Signal)) : Signal | Cancelled
+  def self.wait(signals: Array(Signal)) -> Signal | Cancelled
     raise "Signal.wait: name at least one signal" if signals.empty?
     wanted = 0_u64
     signals.each do |signal|
@@ -201,7 +201,7 @@ class SignalWaiter
   end
 
   # The first of *signals* that has arrived, taken off the pending bits.
-  private def self.take(signals : Array(Signal)) : Signal?
+  private def self.take(signals: Array(Signal)) -> Signal?
     signals.each do |signal|
       bit = 1_u64.unsafe_shl(signal.value.to_u64)
       if @@pending & bit != 0_u64
@@ -213,7 +213,7 @@ class SignalWaiter
   end
 
   {% if flag?(:win32) %}
-    private def self.install(wanted : UInt64) : Nil
+    private def self.install(wanted: UInt64) -> Nil
       @@named.set(@@named.get | wanted)
       # One ignored by `Signal.ignore` is taken again by a wait naming it.
       @@ignored.set(@@ignored.get & (0xFFFFFFFFFFFFFFFF_u64 ^ wanted))
@@ -251,7 +251,7 @@ class SignalWaiter
     # An arrival is a bit set, not a number added: two Ctrl-Breaks before a
     # `wait` took the first added the INT bit to itself and carried it into
     # the next one, 4 + 4 = 8, and the wait that followed never answered.
-    def self.console_event(event : Int32) : Int32
+    def self.console_event(event: Int32) -> Int32
       signal = event <= 1 ? 2 : 15
       bit = 1_u64.unsafe_shl(signal.to_u64)
       return 1 if @@ignored.get & bit != 0_u64
@@ -270,7 +270,7 @@ class SignalWaiter
       1
     end
 
-    private def self.park : Nil | Cancelled
+    private def self.park -> Nil | Cancelled
       fiber = IyiScheduler.current
       return Cancelled.new if fiber.cancelled
       ov = fiber.wait_overlapped
@@ -306,7 +306,7 @@ class SignalWaiter
       result
     end
   {% else %}
-    private def self.install(wanted : UInt64) : Nil
+    private def self.install(wanted: UInt64) -> Nil
       open_pipe if @@read_fd < 0
       signal = 1
       while signal < 32
@@ -322,7 +322,7 @@ class SignalWaiter
     # The pipe, both ends non-blocking and closed on exec: the handler's
     # write must never block, and the read end is waited on through the
     # poller.
-    private def self.open_pipe : Nil
+    private def self.open_pipe -> Nil
       storage = uninitialized Int32[2]
       fds = pointerof(storage).as(Pointer(Int32))
       {% if flag?(:darwin) %}
@@ -349,7 +349,7 @@ class SignalWaiter
     # guard's does, SA_RESTART so a call the signal interrupts is resumed
     # rather than failed, and on x86_64 Linux the restorer the kernel
     # needs to return.
-    private def self.handle(signal : Int32) : Nil
+    private def self.handle(signal: Int32) -> Nil
       entry = IyiStackGuard.address_of_handler(->(number : Int32, info : Void*, context : Void*) { SignalWaiter.arrived(number) })
       {% if flag?(:darwin) %}
         storage = uninitialized UInt64[2]
@@ -378,7 +378,7 @@ class SignalWaiter
     end
 
     # *signal*'s action set to SIG_IGN (1) or SIG_DFL (0).
-    def self.disposition(signal : Int32, handler : UInt64) : Nil
+    def self.disposition(signal: Int32, handler: UInt64) -> Nil
       {% if flag?(:darwin) %}
         storage = uninitialized UInt64[2]
         action = pointerof(storage).as(Pointer(UInt64))
@@ -397,7 +397,7 @@ class SignalWaiter
 
     # Only record flags and wake the poller. A full pipe loses no signal:
     # arrivals live in the atomic word, not in the notification bytes.
-    def self.arrived(number : Int32) : Nil
+    def self.arrived(number: Int32) -> Nil
       bit = 1_u64.unsafe_shl(number.to_u64)
       while true
         seen = @@arrivals.get
@@ -410,7 +410,7 @@ class SignalWaiter
 
     # Waits for the pipe, then reads every byte it holds into the pending
     # bits.
-    private def self.park : Nil | Cancelled
+    private def self.park -> Nil | Cancelled
       waited = IyiScheduler.wait_readable_current(@@read_fd)
       return waited if waited.is_a?(Cancelled)
       drain
@@ -418,7 +418,7 @@ class SignalWaiter
     end
 
     # Drain notifications in normal code, then collect arrival flags.
-    private def self.drain : Nil
+    private def self.drain -> Nil
       storage = uninitialized UInt8[64]
       buffer = pointerof(storage).as(UInt8*)
       while __iyi_read(@@read_fd, buffer.as(Void*), 64_u64) > 0_i64

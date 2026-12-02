@@ -14,7 +14,7 @@ import std/log::{Log, RisMemoryBackend, Severity}
 import std/random::{Random}
 
 # Every byte until the peer closes, into the caller's *writer*.
-def read_to_close(socket : IyiSocket, writer : String::Builder) : Nil
+def read_to_close(socket: IyiSocket, writer: String::Builder) -> Nil
   while true
     got = socket.read(writer, 65536).or_panic
     break if got == 0
@@ -28,28 +28,28 @@ struct Ready
 end
 
 struct Handler
-  def initialize(config : Int32)
+  def initialize(config: Int32)
   end
 
-  def listening(port : Int32) : Nil
+  def listening(port: Int32) -> Nil
     RisBoard.post(Ready.new)
   end
 
-  def call(req : Incoming, res : Outgoing) : Nil
+  def call(req: Incoming, res: Outgoing) -> Nil
     FileServer.serve(ROOT, req, res, max: 1000_i64)
   end
 end
 
 # One request, into *q*.
-def ask(q : String::Builder, method : String, path : String,
-        extra : String = "") : Nil
+def ask(q: String::Builder, method: String, path: String,
+        extra: String = "") -> Nil
   q << method << " " << path << " HTTP/1.1\r\nHost: h\r\n" << extra << "\r\n"
 end
 
 # One expected answer, into *w*: a 304 has no Content-Length, a HEAD
 # states *length* and sends no body.
-def answer(w : String::Builder, status : String, lines : String,
-           body : String, length : Int32 = -1, close : Bool = false) : Nil
+def answer(w: String::Builder, status: String, lines: String,
+           body: String, length: Int32 = -1, close: Bool = false) -> Nil
   w << "HTTP/1.1 " << status << "\r\n" << lines
   unless status.starts_with?("304")
     w << "Content-Length: " << (length < 0 ? body.bytesize : length) << "\r\n"
@@ -59,7 +59,7 @@ def answer(w : String::Builder, status : String, lines : String,
 end
 
 # The ETag of *path*, as serve makes it.
-def tag(path : String) : String
+def tag(path: String) -> String
   info = File.info?(ROOT + path)
   raise "no #{path}" unless info
   "\"" + HTTP.hex_text(info.modification_time) + "-" +
@@ -67,7 +67,7 @@ def tag(path : String) : String
 end
 
 # The validators of *path*, as serve writes them.
-def validators(path : String) : String
+def validators(path: String) -> String
   info = File.info?(ROOT + path)
   raise "no #{path}" unless info
   "Last-Modified: " + Time.unix(info.modification_time).to_rfc1123 +

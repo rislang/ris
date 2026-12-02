@@ -2,7 +2,7 @@
 import std/yaml::{YAML}
 import std/toml::{TOML}
 
-def check_maps : Nil
+def check_maps -> Nil
   yaml = YAML.parse("a: 1\nb: 2\n")
   numbers = Hash(String, Int32).new
   YAML.read_into(yaml, numbers)

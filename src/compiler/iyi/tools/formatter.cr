@@ -4170,6 +4170,9 @@ module Iyi
 
     def visit(node : TypeDeclaration)
       accept node.var
+      # ris: a field's `x: T` (SPEC 7.7) stays as written; `x : T` is the
+      # old form, which `ris check --fix` rewrites, not format.
+      spaced = !(@token.type.op_colon? && node.var.is_a?(Var | InstanceVar | ClassVar))
       skip_space_or_newline
 
       # This is for a case like `x, y : Int32`
@@ -4182,7 +4185,7 @@ module Iyi
 
       check :OP_COLON
       next_token_skip_space_or_newline
-      write " : "
+      write spaced ? " : " : ": "
       accept node.declared_type
       if value = node.value
         skip_space

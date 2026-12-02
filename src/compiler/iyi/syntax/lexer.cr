@@ -490,7 +490,11 @@ module Iyi
         end
       when ']' then next_char :OP_RSQUARE
       when ',' then next_char :OP_COMMA
-      when '?' then next_char :OP_QUESTION
+      when '?'
+        # iyi: as for `!`, the parser reads the byte before an attached `?`;
+        # left unset, it read the start of an earlier `-> R` (SPEC 7.7).
+        @token.start = start
+        next_char :OP_QUESTION
       when ';'
         reset_regex_flags = false
         next_char :OP_SEMICOLON

@@ -11,11 +11,11 @@ import std/base64::{Base64}
 # deflate, bzip2, LZMA, Zstandard - with Python's CRC-32s; an archive
 # written here and read back; a damaged one refused. No heap.
 
-def hex(v : UInt32) : String
+def hex(v: UInt32) -> String
   v.to_s(16).rjust(8, '0')
 end
 
-def list(data : String) : Nil
+def list(data: String) -> Nil
   archive = ZipReader.new(data)
   zip = archive.load
   if zip.is_a?(ZipError)

@@ -259,8 +259,8 @@ module refuse_$name
 import std/toml::{TOML, Any, TOMLDateTime, toml_serializable}
 
 struct Spot
-  getter x : Float64
-  getter name : String
+  getter x: Float64
+  getter name: String
 
   derive toml_serializable
 end

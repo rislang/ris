@@ -21,7 +21,7 @@ import std/regex::{Regex}
 import std/tuple
 
 # A TCP port on 127.0.0.1 that was free when asked.
-pub def free_port : Int32
+pub def free_port -> Int32
   probe = IyiSocket.listen("127.0.0.1", 0)
   port = probe.local_port
   probe.close
@@ -32,7 +32,7 @@ end
 pub class RisTmp
   @@count = 0
 
-  getter path : String
+  getter path: String
   @processes = [] of RisProcess
 
   def initialize
@@ -42,29 +42,29 @@ pub class RisTmp
   end
 
   # Writes *text* to *name* under the directory, parents made.
-  def file(name : String, text : String) : Nil
+  def file(name: String, text: String) -> Nil
     full = @path + "/" + name
     slash = full.rindex('/')
     Dir.mkdir_p(full[0, slash]) if slash
     File.write(full, text)
   end
 
-  def read(name : String) : String
+  def read(name: String) -> String
     File.read(@path + "/" + name)
   end
 
   # The names in a directory under it, sorted.
-  def children(name : String = ".") : Array(String)
+  def children(name: String = ".") -> Array(String)
     Dir.children(name == "." ? @path : @path + "/" + name).sort
   end
 
-  def started(process : RisProcess) : RisProcess
+  def started(process: RisProcess) -> RisProcess
     @processes << process
     process
   end
 
   # The block's end: every process stopped, the directory removed.
-  def close : Nil
+  def close -> Nil
     @processes.each(&.remove)
     FileUtils.rm_rf(@path) if Dir.exists?(@path)
   end
@@ -73,22 +73,22 @@ end
 # One run of a program to its end (D17), on the block's tape.
 @[OnTape]
 pub struct RisRun
-  getter stdout : String
-  getter stderr : String
-  getter status : Int32
+  getter stdout: String
+  getter stderr: String
+  getter status: Int32
 
-  def initialize(@stdout : String, @stderr : String, @status : Int32)
+  def initialize(@stdout: String, @stderr: String, @status: Int32)
   end
 
-  def ==(text : String) : Bool
+  def ==(text: String) -> Bool
     @stdout == text
   end
 
-  def =~(pattern : Regex) : Int32?
+  def =~(pattern: Regex) -> Int32?
     @stdout =~ pattern
   end
 
-  def inspect : String
+  def inspect -> String
     "RisRun(status: " + @status.to_s + ", stdout: " + @stdout.inspect +
       ", stderr: " + @stderr.inspect + ")"
   end
@@ -96,10 +96,10 @@ end
 
 # The program file's plain binary: what a package helper starts (5.7).
 pub class RisProgram
-  getter name : String
-  getter path : String
+  getter name: String
+  getter path: String
 
-  def initialize(@name : String, @tmp : RisTmp)
+  def initialize(@name: String, @tmp: RisTmp)
     binary = Program.env("RIS_SPEC_PROGRAM")
     unless binary
       raise "#{@name}: RIS_SPEC_PROGRAM is not set; run the block with `ris test`"
@@ -109,8 +109,8 @@ pub class RisProgram
 
   # The test program's own environment, less its `RIS_SPEC_*` variables,
   # with HOME and TMPDIR the block's `tmp` and *env* added.
-  def self.environment(dir : String, env : Hash(String, String),
-                       values : Hash(String, String?)) : Nil
+  def self.environment(dir: String, env: Hash(String, String),
+                       values: Hash(String, String?)) -> Nil
     values["RIS_SPEC_JSON"] = nil
     values["RIS_SPEC_PROGRAM"] = nil
     values["HOME"] = dir
@@ -119,14 +119,14 @@ pub class RisProgram
   end
 
   # The generated `demo(*args)` passes its splat here.
-  def run(args : ::Tuple, stdin : String, env : Hash(String, String)) : RisRun
+  def run(args: ::Tuple, stdin: String, env: Hash(String, String)) -> RisRun
     list = [] of String
     args.each { |arg| list << arg }
     run(list, stdin, env)
   end
 
   # Runs it to its end in `tmp`.
-  def run(args : Array(String), stdin : String, env : Hash(String, String)) : RisRun
+  def run(args: Array(String), stdin: String, env: Hash(String, String)) -> RisRun
     values = {} of String => String?
     RisProgram.environment(@tmp.path, env, values)
     done = Process.run(@path, args, input: stdin, chdir: @tmp.path,
@@ -138,8 +138,8 @@ pub class RisProgram
   # lowered to `tmp.started(...)`, so the block's end stops it; a helper
   # hands its process to `tmp.started` in the block the same way (the
   # process must be made in the block's scope to outlive the helper).
-  def start(args : Array(String) = [] of String,
-            env : Hash(String, String) = {} of String => String) : RisProcess
+  def start(args: Array(String) = [] of String,
+            env: Hash(String, String) = {} of String => String) -> RisProcess
     RisProcess.new(@name, @path, args, @tmp.path, env)
   end
 end
@@ -147,12 +147,12 @@ end
 # A program running in the background (D17).
 pub class RisProcess
   @@count = 0
-  @child : ChildProcess
-  @logs : String
-  @status : Int32? = nil
+  @child: ChildProcess
+  @logs: String
+  @status: Int32? = nil
 
-  def initialize(@name : String, binary : String, args : Array(String),
-                 dir : String, changes : Hash(String, String))
+  def initialize(@name: String, binary: String, args: Array(String),
+                 dir: String, changes: Hash(String, String))
     env = {} of String => String?
     RisProgram.environment(dir, changes, env)
     @@count = @@count + 1
@@ -163,17 +163,17 @@ pub class RisProcess
       input: Redirect::Pipe, chdir: dir, env: env).or_panic
   end
 
-  def stdout : String
+  def stdout -> String
     File.exists?(@logs + ".out") ? File.read(@logs + ".out") : ""
   end
 
-  def stderr : String
+  def stderr -> String
     File.exists?(@logs + ".err") ? File.read(@logs + ".err") : ""
   end
 
   # True once stdout matches; false after *timeout* seconds or when the
   # process ended first.
-  def wait_for(pattern : Regex, timeout : Int32 = 10) : Bool
+  def wait_for(pattern: Regex, timeout: Int32 = 10) -> Bool
     waited = 0
     while waited < timeout * 1000
       return true unless (stdout =~ pattern).nil?
@@ -184,13 +184,13 @@ pub class RisProcess
     false
   end
 
-  def write(text : String) : Nil
+  def write(text: String) -> Nil
     @child.stdin.write(text)
     nil
   end
 
   # nil while it runs.
-  def status : Int32?
+  def status -> Int32?
     if done = @status
       return done
     end
@@ -201,7 +201,7 @@ pub class RisProcess
   end
 
   # SIGTERM, 2 s, SIGKILL; the status.
-  def stop : Int32
+  def stop -> Int32
     if done = @status
       return done
     end
@@ -220,13 +220,13 @@ pub class RisProcess
   end
 
   # Stopped, its output files removed: the block's end.
-  def remove : Nil
+  def remove -> Nil
     stop
     File.delete(@logs + ".out") if File.exists?(@logs + ".out")
     File.delete(@logs + ".err") if File.exists?(@logs + ".err")
   end
 
-  def inspect : String
+  def inspect -> String
     "RisProcess(" + @name + ", status: " + status.inspect + ", stdout: " +
       stdout.inspect + ", stderr: " + stderr.inspect + ")"
   end

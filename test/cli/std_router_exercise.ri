@@ -19,40 +19,40 @@ module RisExerciseServer
 
   @[OnTape]
   struct RisConfig(C, H)
-    getter value : C
+    getter value: C
 
     def initialize(@value)
     end
   end
 
-  def self.port : Int32
+  def self.port -> Int32
     probe = IyiSocket.listen("127.0.0.1", 0)
     port = probe.local_port
     probe.close
     port
   end
 
-  def self.ready(handler : H.class) : Nil forall H
+  def self.ready(handler: H.class) -> Nil forall H
     raise "ready queue full" unless RisBoard.post(RisReady(H).new)
   end
 
-  def self.wait(handler : H.class) : Nil forall H
+  def self.wait(handler: H.class) -> Nil forall H
     ready = RisBoard.take(RisReady(H), 10000_i64)
     raise "cancelled before listening" if ready.is_a?(Cancelled)
     raise "server did not listen within 10 s" unless ready[1]
   end
 
-  def self.stop(handler : H.class) : Nil forall H
+  def self.stop(handler: H.class) -> Nil forall H
     raise "stop queue full" unless RisBoard.post(RisStop(H).new)
   end
 
-  def self.answer(port : Int32, config : C, handler : H.class,
-                  stream_bodies : Bool = false, compress : Bool = false,
-                  timeout_ms : Int32 = 60000,
-                  request_timeout_ms : Int32 = Server::REQUEST_TIMEOUT,
-                  max_connections : Int32 = 64,
-                  print_port : Bool = false,
-                  port_file : String? = nil) : Nil forall C, H
+  def self.answer(port: Int32, config: C, handler: H.class,
+                  stream_bodies: Bool = false, compress: Bool = false,
+                  timeout_ms: Int32 = 60000,
+                  request_timeout_ms: Int32 = Server::REQUEST_TIMEOUT,
+                  max_connections: Int32 = 64,
+                  print_port: Bool = false,
+                  port_file: String? = nil) -> Nil forall C, H
     raise "config queue full" unless RisBoard.post(RisConfig(C, H).new(config))
     group do |pool|
       pool.spawn do
@@ -83,7 +83,7 @@ module RisExerciseServer
 end
 
 class RisRouter1Handler
-  @router : Router
+  @router: Router
 
   def initialize(config)
     router = Router.new
@@ -98,17 +98,17 @@ class RisRouter1Handler
     end
   end
 
-  def listening(port : Int32) : Nil
+  def listening(port: Int32) -> Nil
     RisExerciseServer.ready(RisRouter1Handler)
   end
 
-  def call(req : Incoming, res : Outgoing) : Nil
+  def call(req: Incoming, res: Outgoing) -> Nil
     @router.call(req, res)
   end
 end
 
 class RisRouter2Handler
-  @router : Router
+  @router: Router
 
   def initialize(config)
     router = Router.new
@@ -121,20 +121,20 @@ class RisRouter2Handler
     end
   end
 
-  def listening(port : Int32) : Nil
+  def listening(port: Int32) -> Nil
     RisExerciseServer.ready(RisRouter2Handler)
   end
 
-  def call(req : Incoming, res : Outgoing) : Nil
+  def call(req: Incoming, res: Outgoing) -> Nil
     @router.call(req, res)
   end
 end
 
-def assert_true(cond : Bool, msg : String) : Nil
+def assert_true(cond: Bool, msg: String) -> Nil
   raise "ASSERTION FAILED: #{msg}" unless cond
 end
 
-def assert_str(expected : String, actual : String, msg : String) : Nil
+def assert_str(expected: String, actual: String, msg: String) -> Nil
   raise "ASSERTION FAILED: #{msg}\n  expected #{expected.inspect}\n  got      #{actual.inspect}" unless expected == actual
 end
 
@@ -144,7 +144,7 @@ import std/socket::{IyiSocket}
 
 # What `work` answers, or "refused: <why>" when it panics: run as a task,
 # whose value catches the panic.
-def answer(&work : -> String) : String
+def answer(&work: -> String) -> String
   said = "no answer"
   group do |g|
     task = g.spawn { work.call }
@@ -163,7 +163,7 @@ end
 # sorted by name: `GET /users/{id}|id=42`.
 # The handler outlives *add* and may not capture the pattern's String: it
 # writes the pattern's index, which `describe` turns back into its text.
-def add(router : Router, pattern : String) : Nil
+def add(router: Router, pattern: String) -> Nil
   at = router.patterns.size
   router.handle(pattern) do |_, res, params|
     names = params.keys.sorted
@@ -171,12 +171,12 @@ def add(router : Router, pattern : String) : Nil
   end
 end
 
-def router_of(router : Router, patterns : Array(String)) : Nil
+def router_of(router: Router, patterns: Array(String)) -> Nil
   patterns.each { |pattern| add(router, pattern) }
 end
 
 # *requests* routed by a router of *patterns*: how many there were.
-def run_routes(patterns : Array(String), requests : Array({String, String, String, String})) : Int32
+def run_routes(patterns: Array(String), requests: Array({String, String, String, String})) -> Int32
   router = Router.new
   router_of(router, patterns)
   run_table(router, requests)
@@ -184,7 +184,7 @@ end
 
 # *body* with the pattern index `add`'s handler wrote put back as the
 # pattern's text.
-def handled(router : Router, body : String) : String
+def handled(router: Router, body: String) -> String
   bar = body.index('|')
   return body unless bar
   router.patterns[body[0, bar].to_i].to_s + body[bar, body.bytesize - bar]
@@ -194,7 +194,7 @@ end
 # redirect's status and `Location`, the `Allow` of a 405, the status
 # otherwise. The gate's Go program writes Go's `ServeMux`'s answers the
 # same way.
-def describe(router : Router, method : String, host : String, target : String) : String
+def describe(router: Router, method: String, host: String, target: String) -> String
   path = target
   query = nil.as(String?)
   if q = target.index('?')
@@ -406,7 +406,7 @@ parses = [
 ]
 DEPARTURES = 4
 
-def run_table(router : Router, requests : Array({String, String, String, String})) : Int32
+def run_table(router: Router, requests: Array({String, String, String, String})) -> Int32
   requests.each do |row|
     got = describe(router, row[0], row[1], row[2])
     assert_str row[3], got, "routed #{row[0]} #{row[1]} #{row[2]}"
@@ -414,7 +414,7 @@ def run_table(router : Router, requests : Array({String, String, String, String}
   requests.size
 end
 
-def show_table(name : String, patterns : Array(String), requests : Array({String, String, String, String})) : Nil
+def show_table(name: String, patterns: Array(String), requests: Array({String, String, String, String})) -> Nil
   puts "T #{name}"
   patterns.each { |pattern| puts "P #{pattern}" }
   router = Router.new

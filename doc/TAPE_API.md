@@ -36,7 +36,7 @@ an `@[Ffi]` module.
 ```crystal
 @[OnTape]
 struct Row
-  getter name : String
+  getter name: String
   def initialize(@name); end
 end
 
@@ -63,17 +63,17 @@ declaration's scope.
 ```crystal
 class Workspace
   getter rows = Array(Int32).new
-  def add(n : Int32) : Nil
+  def add(n: Int32) -> Nil
     @rows << n
   end
 end
 
 class Holder
-  getter work : Workspace
-  def initialize(@work : Workspace); end
+  getter work: Workspace
+  def initialize(@work: Workspace); end
 end
 
-def fill(work : Workspace) : Workspace
+def fill(work: Workspace) -> Workspace
   work.add 1
   work                                      # a parameter's owner may return
 end
@@ -185,7 +185,7 @@ Reallocation refuses elements containing `Array::Link`; allocate and free
 such runs without relocation. `run.copy_to(owner)` deeply copies the
 viewed elements to the destination tape.
 
-`SlicePool::List(T).new(pool : SlicePool(T?))` is a mutable row backed
+`SlicePool::List(T).new(pool: SlicePool(T?))` is a mutable row backed
 by shared pool runs. It provides `size`, `empty?`, `[]`, `[]=`, `<<` and
 `each`. Copies share one run handle; growth updates that handle for all
 aliases. Multiple lists share the pool's backing reservation. Elements
@@ -232,19 +232,19 @@ context and backend setup still allocate; their ownership is TODO 5b/9.
 `ParsedHead | HeadError | Nil`.
 Head fields view the input; `HeadError.message` is a `String` diagnostic on
 that same caller tape.
-`Incoming.params` and `Params.parse(text : String)` return a `Query` with
+`Incoming.params` and `Params.parse(text: String)` return a `Query` with
 decoded fields on the tape.
 
 `Query.to_s(writer)` and legacy `Params.to_s(writer)` append form data to
 the caller's builder, preserving duplicate keys and order. Parsing a
 malformed query escape keeps the literal percent byte; serialization
-escapes it. `URI.encode_www_form(text : String, writer)` writes each encoded
+escapes it. `URI.encode_www_form(text: String, writer)` writes each encoded
 byte directly. Reserve up to three output bytes per input byte when
 sizing a builder. `Params.to_s` is a String wrapper around the writer.
 
 ## URI references
 
-`URI.parse(text : String)` returns an `@[OnTape] ParsedURI`. Its scheme,
+`URI.parse(text: String)` returns an `@[OnTape] ParsedURI`. Its scheme,
 host, path, query, fragment, user and password view the input bytes;
 user and password preserve their written escapes. `URI.parse?` returns
 nil for invalid references; `parse` panics with a tape diagnostic.
@@ -257,7 +257,7 @@ Relative paths retain leading `..` segments until resolution.
 
 `URI.encode`, `encode_path`, `encode_path_segment`, `encode_userinfo`
 and `encode_www_form` take `String` and a caller builder. Allow three output
-bytes per input byte. `URI.decode?(text : String, writer, plus_to_space)`
+bytes per input byte. `URI.decode?(text: String, writer, plus_to_space)`
 returns Bool, validating all escapes before appending any bytes; failure
 leaves existing output intact. Without a writer it returns `String?`;
 `decode` returns `String` or panics. Form decoding defaults to translating

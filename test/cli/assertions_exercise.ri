@@ -20,14 +20,14 @@
 # status, so both belong to the driver.
 module main
 
-def check(ok : Bool, label : String) : Nil
+def check(ok: Bool, label: String) -> Nil
   return if ok
   puts "check failed: " + label
   __iyi_exit(1)
 end
 
 # The panic the block ended with, or "" when it ended without one.
-def panic_of(&block : -> _) : String
+def panic_of(&block: -> _) -> String
   group do |g|
     task = g.spawn do
       block.call
@@ -39,20 +39,20 @@ def panic_of(&block : -> _) : String
 end
 
 # Every line of *want* is in *said*, so a check reads like the output.
-def says(said : String, want : Array(String)) : Bool
+def says(said: String, want: Array(String)) -> Bool
   want.all? { |line| said.includes?(line) }
 end
 
 @[OnTape]
 struct NotFound
-  getter name : String
+  getter name: String
 
-  def initialize(@name : String)
+  def initialize(@name: String)
   end
 end
 
 impl Error for NotFound
-  def message : String
+  def message -> String
     "no " + name + " here"
   end
 end
@@ -63,12 +63,12 @@ struct Refused
 end
 
 impl Error for Refused
-  def message : String
+  def message -> String
     "refused"
   end
 end
 
-def look(name : String) : Int32 | NotFound | Refused
+def look(name: String) -> Int32 | NotFound | Refused
   return Refused.new if name == "secret"
   name == "x" ? 42 : NotFound.new(name)
 end

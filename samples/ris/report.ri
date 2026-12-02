@@ -17,17 +17,17 @@ module samples/report
 # The method and path are views into the line, not copies.
 @[OnTape]
 struct Hit
-  getter method : String
-  getter path : String
-  getter status : Int32
-  getter ms : Int32
+  getter method: String
+  getter path: String
+  getter status: Int32
+  getter ms: Int32
 
   def initialize(@method, @path, @status, @ms)
   end
 end
 
 # The line cut at its spaces into a Hit; every part is a view.
-def parse(line : String) : Hit
+def parse(line: String) -> Hit
   parts = line.split(' ')
   Hit.new(parts[0], parts[1], parts[2].to_i, parts[3].to_i)
 end

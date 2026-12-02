@@ -6,18 +6,18 @@ module test/ris/refused/kept_struct_returned
 # RIS_TAPE_POISON=1 in std/acme (an error's subproblems).
 @[OnTape]
 struct Problem
-  getter subs : Array(String)
+  getter subs: Array(String)
 
-  def initialize(@subs : Array(String))
+  def initialize(@subs: Array(String))
   end
 end
 
-def problem : Problem
+def problem -> Problem
   subs = ["sub"]
   Problem.new(subs).copy_to(RisCurrentTape.new)
 end
 
-def outer(n : Int32) : Problem | String
+def outer(n: Int32) -> Problem | String
   got = problem
   return "none" if n < 0
   got

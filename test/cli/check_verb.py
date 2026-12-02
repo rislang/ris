@@ -85,15 +85,15 @@ def main():
         os.mkdir(os.path.join(bare, "build"))
         src = os.path.join(bare, "build", "unused_spec.ri")
         write(src, "module build/unused_spec\n\n"
-              "pub def answer : Int32\n  42\nend\n\n"
+              "pub def answer -> Int32\n  42\nend\n\n"
               "spec 1.1\n  answer == 42\nend\n")
         proc = run("check", "unused", "build/unused_spec.ri", cwd=bare)
         step("unused counts a spec block as a caller",
              proc.returncode == 0, proc.stdout + proc.stderr)
 
         write(src, "module build/unused_spec\n\n"
-              "pub def answer : Int32\n  42\nend\n\n"
-              "pub def unused_answer : Int32\n  7\nend\n\n"
+              "pub def answer -> Int32\n  42\nend\n\n"
+              "pub def unused_answer -> Int32\n  7\nend\n\n"
               "spec 1.1\n  answer == 42\nend\n")
         proc = run("check", "unused", "build/unused_spec.ri", cwd=bare)
         step("unused still reports an export with no caller",
@@ -111,13 +111,13 @@ def main():
               "puts layout\n\nspec 1.1\n  answer == 42\nend\n")
         site = os.path.join(bare, "site.ri")
         write(site, "module site\n\n"
-              "pub def layout : Int32\n  7\nend\n\n"
-              "pub def answer : Int32\n  42\nend\n")
+              "pub def layout -> Int32\n  7\nend\n\n"
+              "pub def answer -> Int32\n  42\nend\n")
         proc = run("check", "unused", "blog.ri", cwd=bare)
         step("unused keeps plain and spec callers across modules",
              proc.returncode == 0, proc.stdout + proc.stderr)
 
-        write(site, "\npub def unused_page : Int32\n  0\nend\n", "a")
+        write(site, "\npub def unused_page -> Int32\n  0\nend\n", "a")
         proc = run("check", "unused", "blog.ri", cwd=bare)
         findings = [ln for ln in proc.stdout.splitlines()
                     if re.search(r"\.ri:\d+:\d+\t", ln)]
@@ -133,8 +133,8 @@ def main():
               "# Spec\n\n## 1. Answer\n\n* 1.1 The answer is 42.\n")
         write(os.path.join(lib, "ris.mod"), "module example.com/me/lib\n")
         write(os.path.join(lib, "lib.ri"), "module lib\n\n"
-              "pub def answer : Int32\n  42\nend\n\n"
-              "pub def untested : Int32\n  7\nend\n")
+              "pub def answer -> Int32\n  42\nend\n\n"
+              "pub def untested -> Int32\n  7\nend\n")
         os.mkdir(os.path.join(lib, "lib"))
         write(os.path.join(lib, "lib", "proofs.ri"),
               "module lib/proofs\n\nimport lib::{answer}\n\n"
@@ -154,10 +154,10 @@ def main():
         write(os.path.join(lib, "ris.mod"), "module repro\n")
         write(os.path.join(lib, "repro.ri"), "module repro\n\n"
               "pub struct Names\n"
-              "  def self.greet(name : String) : String\n"
+              "  def self.greet(name: String) -> String\n"
               "    \"hi #{name}\"\n  end\nend\n\n"
               "pub struct Kept\n  def initialize\n  end\nend\n\n"
-              "pub def unwritten_caller : Int32\n  7\nend\n\n"
+              "pub def unwritten_caller -> Int32\n  7\nend\n\n"
               "spec 1.1\n  Names.greet(\"x\") == \"hi x\"\nend\n")
         proc = run("check", "unused", cwd=lib)
         findings = [ln for ln in proc.stdout.splitlines()
@@ -236,7 +236,7 @@ def main():
     # types --fix applies a suggested edit.
     typo = new_project("typo")
     src = os.path.join(typo, "typo.ri")
-    write(src, "module typo\n\nprivate def greet : String\n  \"hi\"\nend\n\n"
+    write(src, "module typo\n\nprivate def greet -> String\n  \"hi\"\nend\n\n"
                "puts gret\n\nspec 1.1\n  todo \"prints hello\"\nend\n")
     proc = run("check", "--json", cwd=typo)
     verdict = json.loads(proc.stdout or "{}")

@@ -16,10 +16,10 @@ module kemal/router
 
 @[OnTape]
 pub struct Context
-  getter method : String
-  getter path : String
+  getter method: String
+  getter path: String
 
-  def initialize(@method : String, @path : String)
+  def initialize(@method: String, @path: String)
   end
 end
 
@@ -34,23 +34,23 @@ end
 # from every request to compile time, and a user can now make their own type
 # returnable by implementing the trait, which Kemal cannot offer.
 pub trait IntoBody
-  abstract def into_body : String
+  abstract def into_body -> String
 end
 
 impl IntoBody for String
-  def into_body : String
+  def into_body -> String
     self
   end
 end
 
 impl IntoBody for Nil
-  def into_body : String
+  def into_body -> String
     ""
   end
 end
 
 impl IntoBody for Int32
-  def into_body : String
+  def into_body -> String
     to_s
   end
 end
@@ -79,13 +79,13 @@ pub class Router
     path : String,
     router : Router
 
-  getter prefix : String
+  getter prefix: String
 
-  @routes : Array(RouteDefinition)
-  @filters : Array(FilterDefinition)
-  @sub_routers : Array(SubRouter)
+  @routes: Array(RouteDefinition)
+  @filters: Array(FilterDefinition)
+  @sub_routers: Array(SubRouter)
 
-  def initialize(@prefix : String = "")
+  def initialize(@prefix: String = "")
     @routes = [] of RouteDefinition
     @filters = [] of FilterDefinition
     @sub_routers = [] of SubRouter
@@ -95,25 +95,25 @@ pub class Router
   # emits declarations into its own module, which is legal under R-5. The one
   # addition is `forall B : IntoBody` on each generated signature.
   {% for method in HTTP_METHODS %}
-    pub def {{ method.id }}(path : String, &block : Context -> B) : Nil forall B : IntoBody
+    pub def {{ method.id }}(path: String, &block: Context -> B) -> Nil forall B : IntoBody
       add_route({{ method.upcase }}, path, &block)
     end
   {% end %}
 
-  pub def before(path : String = "*", &block : Context -> B) : Nil forall B : IntoBody
+  pub def before(path: String = "*", &block: Context -> B) -> Nil forall B : IntoBody
     add_filter(:before, "ALL", path, &block)
   end
 
-  pub def after(path : String = "*", &block : Context -> B) : Nil forall B : IntoBody
+  pub def after(path: String = "*", &block: Context -> B) -> Nil forall B : IntoBody
     add_filter(:after, "ALL", path, &block)
   end
 
   {% for method in FILTER_METHODS %}
-    pub def before_{{ method.id }}(path : String = "*", &block : Context -> B) : Nil forall B : IntoBody
+    pub def before_{{ method.id }}(path: String = "*", &block: Context -> B) -> Nil forall B : IntoBody
       add_filter(:before, {{ method.upcase }}, path, &block)
     end
 
-    pub def after_{{ method.id }}(path : String = "*", &block : Context -> B) : Nil forall B : IntoBody
+    pub def after_{{ method.id }}(path: String = "*", &block: Context -> B) -> Nil forall B : IntoBody
       add_filter(:after, {{ method.upcase }}, path, &block)
     end
   {% end %}
@@ -134,19 +134,19 @@ pub class Router
   # which is a worse trade for a DSL than one extra `|r|`. Giving `with … yield`
   # a notation is open (iyi SPEC IV.2); until it has one, this is what an
   # exported block-taking method looks like.
-  pub def namespace(path : String, & : Router -> Nil) : Nil
+  pub def namespace(path: String, & : Router -> Nil) -> Nil
     sub_router = Router.new
     yield sub_router
     @sub_routers << SubRouter.new(path: path, router: sub_router)
   end
 
-  pub def mount(path : String, router : Router) : Nil
+  pub def mount(path: String, router: Router) -> Nil
     @sub_routers << SubRouter.new(path: path, router: router)
   end
 
   # Kemal's `register_routes` pushed into global singletons. This returns the
   # flattened table instead, which is the same walk without the globals.
-  pub def routes(base_prefix : String = "") : Array(Tuple(String, String))
+  pub def routes(base_prefix: String = "") -> Array(Tuple(String, String))
     full_prefix = join_paths(base_prefix, @prefix)
     collected = [] of Tuple(String, String)
 
@@ -164,7 +164,7 @@ pub class Router
   # Ported from `register_filters`, which is the densest code in the file:
   # `case` on a symbol, `select` destructuring a tuple, `in?` over a splat,
   # and `starts_with?`.
-  pub def filters_for(method : String, path : String) : Array(Symbol)
+  pub def filters_for(method: String, path: String) -> Array(Symbol)
     applicable = [] of Symbol
 
     @filters.each do |filter|
@@ -188,7 +188,7 @@ pub class Router
     applicable
   end
 
-  pub def dispatch(ctx : Context) : String
+  pub def dispatch(ctx: Context) -> String
     before = 0
     after = 0
     filters_for(ctx.method, ctx.path).each do |kind|
@@ -212,17 +212,17 @@ pub class Router
     "#{before}|#{body}|#{after}"
   end
 
-  private def add_route(method : String, path : String, &block : Context -> B) : Nil forall B : IntoBody
+  private def add_route(method: String, path: String, &block: Context -> B) -> Nil forall B : IntoBody
     handler = ->(ctx : Context) { block.call(ctx).into_body }
     @routes << RouteDefinition.new(method: method, path: path, handler: handler)
   end
 
-  private def add_filter(kind : Symbol, method : String, path : String, &block : Context -> B) : Nil forall B : IntoBody
+  private def add_filter(kind: Symbol, method: String, path: String, &block: Context -> B) -> Nil forall B : IntoBody
     handler = ->(ctx : Context) { block.call(ctx).into_body }
     @filters << FilterDefinition.new(kind: kind, method: method, path: path, handler: handler)
   end
 
-  private def join_paths(a : String, b : String) : String
+  private def join_paths(a: String, b: String) -> String
     a = a.chomp('/')
     b = b.lchop('/') if b.starts_with?('/')
     return "/#{b}" if a.empty?

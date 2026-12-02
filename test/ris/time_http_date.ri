@@ -4,12 +4,12 @@
 import std/time::{Time, TimeParseError}
 import std/int
 
-def unix(got : Time | TimeParseError) : Int64
+def unix(got: Time | TimeParseError) -> Int64
   got.is_a?(Time) ? got.to_unix : -1_i64
 end
 
 # Scratch text written after a parse, where a dangling message would be.
-def scribble(n : Int32) : Int32
+def scribble(n: Int32) -> Int32
   total = 0
   i = 0
   while i < 4
@@ -21,7 +21,7 @@ def scribble(n : Int32) : Int32
   total
 end
 
-def message(text : String, wanted : String) : Nil
+def message(text: String, wanted: String) -> Nil
   got = Time::Format::HTTP_DATE.parse(text)
   scribble(3)
   raise "not refused: #{text}" unless got.is_a?(TimeParseError)

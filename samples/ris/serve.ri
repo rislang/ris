@@ -45,7 +45,7 @@ def choose_port -> Int32
 end
 
 struct Settings
-  getter port : Int32
+  getter port: Int32
 
   def initialize(@port)
   end

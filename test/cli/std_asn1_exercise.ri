@@ -14,11 +14,11 @@ import std/asn1::{Der, DerValue, DerClass, DerTag, Asn1Error}
 import std/file::{File}
 import std/time::{Time}
 
-def check(cond : Bool, label : String) : Nil
+def check(cond: Bool, label: String) -> Nil
   raise "ASSERTION FAILED: #{label}" unless cond
 end
 
-def b(hex : String) : Array(UInt8)
+def b(hex: String) -> Array(UInt8)
   clean = hex.split(' ').join("")
   p = clean
   Array(UInt8).new(clean.bytesize // 2) do |i|
@@ -30,7 +30,7 @@ def b(hex : String) : Array(UInt8)
   end
 end
 
-def hex(bytes : Array(UInt8)) : String
+def hex(bytes: Array(UInt8)) -> String
   digits = "0123456789abcdef"
   begin
     io = ""
@@ -41,19 +41,19 @@ def hex(bytes : Array(UInt8)) : String
   end
 end
 
-def ascii(text : String) : String
+def ascii(text: String) -> String
   hex(Array(UInt8).new(text.bytesize) { |i| text.byte_at(i) })
 end
 
 # A value read from *hex*, which must be one.
-def one(hex : String) : DerValue
+def one(hex: String) -> DerValue
   answer = Der.parse(b(hex))
   raise "ASSERTION FAILED: #{hex} was refused: #{answer.message}" if answer.is_a?(Asn1Error)
   answer
 end
 
 # *answer* must be an Asn1Error whose sentence holds *phrase*.
-def refused(answer : T, phrase : String, label : String) : Nil forall T
+def refused(answer: T, phrase: String, label: String) -> Nil forall T
   unless answer.is_a?(Asn1Error)
     raise "ASSERTION FAILED: #{label}: accepted"
   end
@@ -61,7 +61,7 @@ def refused(answer : T, phrase : String, label : String) : Nil forall T
 end
 
 # DER's length octets for *size*.
-def length_of(size : Int32) : Array(UInt8)
+def length_of(size: Int32) -> Array(UInt8)
   return [size.to_u8] if size < 128
   bytes = [] of UInt8
   n = size
@@ -73,7 +73,7 @@ def length_of(size : Int32) : Array(UInt8)
 end
 
 # *depth* SEQUENCEs, one inside the next, the innermost empty.
-def nested(depth : Int32) : Array(UInt8)
+def nested(depth: Int32) -> Array(UInt8)
   sizes = Array(Int32).new(depth + 1) { 0 }
   i = depth - 1
   while i >= 0
@@ -90,12 +90,12 @@ def nested(depth : Int32) : Array(UInt8)
   out
 end
 
-def read_file(path : String) : Array(UInt8)
+def read_file(path: String) -> Array(UInt8)
   data = File.read(path)
   Array(UInt8).new(data.bytesize) { |i| data.byte_at(i) }
 end
 
-def tag_line(v : DerValue) : String
+def tag_line(v: DerValue) -> String
   kind = case v.tag_class
          when DerClass::Universal       then "u"
          when DerClass::ContextSpecific then "c"
@@ -105,7 +105,7 @@ def tag_line(v : DerValue) : String
   "#{v.offset} #{v.header_size} #{v.content_size} #{v.constructed? ? "cons" : "prim"} #{kind}#{v.tag}"
 end
 
-def names(value : DerValue) : String
+def names(value: DerValue) -> String
   String.build do |parts|
     value.sequence.or_panic.each do |rdn|
       rdn.set.or_panic.each do |atv|

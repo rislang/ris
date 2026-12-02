@@ -8,7 +8,7 @@ import std/slice::{Slice, SliceIterator}
 
 alias Bytes = Std::Slice::Bytes
 
-def fill_buffer(bytes : Bytes) : Nil
+def fill_buffer(bytes: Bytes) -> Nil
   i = 0
   while i < bytes.size
     bytes[i] = (i + 17).to_u8
@@ -17,7 +17,7 @@ def fill_buffer(bytes : Bytes) : Nil
 end
 
 @[PointerUnsafe("the exercise checks raw Slice APIs on retained slices")]
-def main : Nil
+def main -> Nil
   puts "== slice constructors and basic properties"
   s_empty = Slice(Int32).empty
   puts "empty: size=#{s_empty.size} empty?=#{s_empty.empty?}"

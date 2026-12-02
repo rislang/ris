@@ -270,7 +270,7 @@ step "a deadlock found in a task's park is named once, and every cleanup runs"
 cat > taskdeadlock.ri <<'RIS'
 module taskdeadlock
 
-def compute(n : Int32) : Int32
+def compute(n: Int32) -> Int32
   [1, 2, 3][n]
 end
 
@@ -280,7 +280,7 @@ record Pong, n : Int32
 
 # The owner waits on the board (`panicked`, `finished`) or on the
 # worker's value (`value`) when the deadlock is found.
-def waits(how : String) : Nil
+def waits(how: String) -> Nil
   defer puts("cleanup: owner")
   group do |g|
     worker = g.spawn do
@@ -298,7 +298,7 @@ def waits(how : String) : Nil
 end
 
 # Two tasks wait on each other while the owner waits in the group's join.
-def crossed : Nil
+def crossed -> Nil
   defer puts("cleanup: owner")
   group do |g|
     g.spawn do
@@ -441,12 +441,12 @@ struct Missing
 end
 
 impl Error for Missing
-  def message : String
+  def message -> String
     "missing"
   end
 end
 
-def lookup(k : String) : Int32 | Missing
+def lookup(k: String) -> Int32 | Missing
   k.size > 1 ? k.size : Missing.new
 end
 
@@ -474,7 +474,7 @@ step "an \`end!\` on a group that answers its own expression is refused as itsel
 cat > bang_tail.ri <<'RIS'
 module bang_tail
 
-def pair : Tuple(Int32, Int32) | Cancelled | Panicked
+def pair -> Tuple(Int32, Int32) | Cancelled | Panicked
   group do |g|
     x = g.spawn { 1 }
     y = g.spawn { 2 }
@@ -539,7 +539,7 @@ step "a group's join re-raises the first task that panicked"
 cat > two_panics.ri <<'RIS'
 module two_panics
 
-def bomb(m : String) : Int32
+def bomb(m: String) -> Int32
   raise m
 end
 

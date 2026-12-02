@@ -250,7 +250,7 @@ prove_fails "render's buffer under a fixed name" patched_nested "render of the t
 # Named `io`, the parameter is what the part template's own `|io|` hides, and
 # the template prints to its string.
 prove_fails "def_to_s's parameter named io" patched_io "undefined method 'print' for String" \
-  "content.replace('def to_s(__io__) : Nil\n      ::Std::Eiy::Eiy.embed({{filename}}, __io__)', 'def to_s(io) : Nil\n      ::Std::Eiy::Eiy.embed({{filename}}, io)')"
+  "content.replace('def to_s(__io__) -> Nil\n      ::Std::Eiy::Eiy.embed({{filename}}, __io__)', 'def to_s(io) -> Nil\n      ::Std::Eiy::Eiy.embed({{filename}}, io)')"
 prove_fails "a Buffer that writes to its target" patched_buffer "undefined method 'write' for Std::Eiy::Eiy::Buffer" \
   "content.replace('io.print(to_s)', 'io.write(to_s)')"
 

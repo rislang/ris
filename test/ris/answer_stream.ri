@@ -13,14 +13,14 @@ struct Ready
 end
 
 class Handler
-  def initialize(@file : String)
+  def initialize(@file: String)
   end
 
-  def listening(port : Int32) : Nil
+  def listening(port: Int32) -> Nil
     RisBoard.post(Ready.new)
   end
 
-  def call(req : Incoming, res : Outgoing) : Nil
+  def call(req: Incoming, res: Outgoing) -> Nil
     res.header("Content-Type", "text/plain")
     case req.path
     when "/chunked"
@@ -57,21 +57,21 @@ class Handler
 end
 
 # Every byte until the peer closes.
-def read_to_close(socket : IyiSocket, writer : String::Builder) : Nil
+def read_to_close(socket: IyiSocket, writer: String::Builder) -> Nil
   while true
     got = socket.read(writer, 65536)
     break unless got.is_a?(Int32) && got > 0
   end
 end
 
-def exchange(port : Int32, text : String, received : String::Builder) : Nil
+def exchange(port: Int32, text: String, received: String::Builder) -> Nil
   client = IyiSocket.connect("127.0.0.1", port).or_panic
   client.write(text).or_panic
   read_to_close(client, received)
   client.close
 end
 
-def free_port : Int32
+def free_port -> Int32
   probe = IyiSocket.listen(0)
   port = probe.local_port
   probe.close

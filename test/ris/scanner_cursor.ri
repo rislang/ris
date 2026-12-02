@@ -4,27 +4,27 @@
 # the offset as moved so far and may move it itself.
 @[OnTape]
 struct Lexer
-  @lim : Int32
+  @lim: Int32
   @seen = 0
 
-  def initialize(text : String)
+  def initialize(text: String)
     @sc = String::Scanner.new(text)
     @lim = text.bytesize
   end
 
-  def offset : Int32
+  def offset -> Int32
     @sc.offset
   end
 
   # Skips one byte itself, and notes where it was called.
-  def skip_one : Int32
+  def skip_one -> Int32
     @seen = @seen * 100 + @sc.offset
     @sc.advance
     1
   end
 
   # A word: up to a space, a `#` skipped by a call, a `;` ends it all.
-  def word : Int32
+  def word -> Int32
     start = @sc.offset
     while @sc.offset < @lim
       c = @sc.string[@sc.offset]
@@ -42,7 +42,7 @@ struct Lexer
     @sc.offset - start
   end
 
-  def seen : Int32
+  def seen -> Int32
     @seen
   end
 end

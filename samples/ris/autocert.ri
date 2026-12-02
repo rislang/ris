@@ -10,22 +10,22 @@ import std/signal::{Signal}
 
 @[OnTape]
 class HttpHandler
-  @view : AutocertView
+  @view: AutocertView
 
-  def initialize(config : AutocertConfig)
+  def initialize(config: AutocertConfig)
     @view = AutocertView.new(config)
   end
 
-  def call(req : Incoming, res : Outgoing) : Nil
+  def call(req: Incoming, res: Outgoing) -> Nil
     res.body << "hello from ris\n" unless @view.answer(req, res)
   end
 end
 
 @[OnTape]
 class TlsHandler < HttpHandler
-  getter tls_config : TlsServerConfig
+  getter tls_config: TlsServerConfig
 
-  def initialize(config : AutocertConfig)
+  def initialize(config: AutocertConfig)
     super(config)
     server = TlsServerConfig.new(@view.placeholder)
     @view.tls_config(server)

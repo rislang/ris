@@ -5,16 +5,16 @@ USERS = {42 => "alice"}
 NESTED = [{name: "nested"}]
 
 class LiteralUser
-  getter name : String
-  @@title : String = "Class"
-  @title : String = "Welcome"
-  @optional : String? = "static"
+  getter name: String
+  @@title: String = "Class"
+  @title: String = "Welcome"
+  @optional: String? = "static"
 
-  def initialize(@name : String)
+  def initialize(@name: String)
     @title = "Hello"
   end
 
-  def title=(text : String)
+  def title=(text: String)
     @title = text
   end
 
@@ -24,15 +24,15 @@ class LiteralUser
   end
 end
 
-def retained(text : String) : String
+def retained(text: String) -> String
   text
 end
 
-def choose(text : String, n : Int64 = 0_i64) : Int32
+def choose(text: String, n: Int64 = 0_i64) -> Int32
   1
 end
 
-def choose(text : String, n : Int64 = 0_i64) : String
+def choose(text: String, n: Int64 = 0_i64) -> String
   text
 end
 

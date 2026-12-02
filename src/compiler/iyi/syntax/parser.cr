@@ -99,6 +99,9 @@ module Iyi
       # `fail`).
       @ris_old_restrictions = [] of ASTNode
       @ris_fail_type = nil.as(ASTNode?)
+      # ris: the arguments of a field macro (`getter`, `property`, ...) are
+      # being read, where `x: T` declares a field (SPEC 7.7).
+      @ris_field_call = false
     end
 
     # iyi: how deep the parser reads, so that a deep source is refused with a
@@ -784,8 +787,8 @@ module Iyi
         kept.insert_all(header ? header + 1 : 0, imported)
       end
       if program
-        runner_text = "private def #{program}(tmp : RisTmp, *args, stdin : String = \"\", " \
-                      "env : Hash(String, String) = {} of String => String) : RisRun\n" \
+        runner_text = "private def #{program}(tmp: RisTmp, *args, stdin: String = \"\", " \
+                      "env: Hash(String, String) = {} of String => String) -> RisRun\n" \
                       "  RisProgram.new(#{program.inspect}, tmp).run(args, stdin, env)\nend\n"
         runner_parser = Parser.new(runner_text)
         runner_parser.filename = @filename
@@ -900,7 +903,7 @@ module Iyi
     private def ris_spec_check_def(name : String, where : String,
                                    lines : Array(Int32), needs_bool : Bool) : ASTNode
       text = String.build do |io|
-        io << "private def " << name << "(t : T.class) forall T\n"
+        io << "private def " << name << "(t: T.class) forall T\n"
         lines.each_with_index do |line, index|
           io << "  {% if T.type_vars[" << index << "].union? && T.type_vars[" << index
           io << "].union_types.includes?(Bool) %}{% raise \"" << where << ": line " << line
@@ -962,7 +965,7 @@ module Iyi
         case @token.value
         when Keyword::END
           if lookalike = @iyi_def_lookalike
-            raise "unexpected 'end': nothing is open for it to close - `#{lookalike[0]}` at line #{lookalike[1].try(&.line_number)} is a call here, not a keyword, and a function is `def name(args) : Type`", @token
+            raise "unexpected 'end': nothing is open for it to close - `#{lookalike[0]}` at line #{lookalike[1].try(&.line_number)} is a call here, not a keyword, and a function is `def name(args) -> Type`", @token
           end
           raise "unexpected 'end': nothing is open for it to close", @token
         when Keyword::ELSE, Keyword::ELSIF
@@ -2647,7 +2650,8 @@ module Iyi
       skip_space
 
       if @no_type_declaration == 0 && @token.type.op_colon?
-        unless space_after_name
+        # ris: `@x: T` is the field's form (SPEC 7.7).
+        unless space_after_name || iyi?
           warnings.add_warning_at(@token.location, "space required before colon in type declaration (run `ris check format --fix` to fix this)")
         end
         parse_type_declaration(var)
@@ -2677,6 +2681,11 @@ module Iyi
         parse_custom_literal type
       end
     end
+
+    # ris: the macros whose arguments declare fields, `getter x: T` (SPEC 7.7).
+    RIS_FIELD_MACROS = %w(getter getter? getter! property property? property! setter
+      class_getter class_getter? class_getter! class_property class_property?
+      class_property! class_setter)
 
     # iyi: the Rust wrappers, and what is written in their place.
     IYI_RUST_WRAPPERS = {
@@ -3953,7 +3962,7 @@ module Iyi
       return unless iyi?
       message =
         case where
-        when "def"   then "a method's own type parameter is introduced with `forall` after its signature: `def first(xs : Array(T)) : T forall T`"
+        when "def"   then "a method's own type parameter is introduced with `forall` after its signature: `def first(xs: Array(T)) -> T forall T`"
         when "impl"  then "a generic impl names its type parameter with `forall` after the type: `impl Greet for Array(T) forall T`"
         when "trait" then "a trait's type parameters are written in parentheses: `trait Into(T)`"
         else              "type arguments are written in parentheses: `Array(Int32)`, `Hash(String, Int32)`"
@@ -3983,8 +3992,16 @@ module Iyi
       return unless bodiless.is_a?(Def)
       signature = String.build do |str|
         str << "def " << bodiless.name
-        str << '(' << bodiless.args.join(", ") << ')' unless bodiless.args.empty?
-        str << " : " << bodiless.return_type if bodiless.return_type
+        # ris: SPEC 7.7's form, `x: T` and `-> R`.
+        unless bodiless.args.empty?
+          str << '('
+          bodiless.args.join(str, ", ") do |arg, io|
+            io << arg.name
+            arg.restriction.try { |r| io << ": " << r }
+          end
+          str << ')'
+        end
+        str << " -> " << bodiless.return_type if bodiless.return_type
       end
       fix = what == "trait" ? "A method a trait requires has no body and says so: `abstract #{signature}` (iyi SPEC II.6)." : "A method in an impl has a body, and its own `end`."
       raise "`#{signature}` has no `end` of its own: it took the #{what}'s `end`, so the #{what} is still open at the end of the file. #{fix}", bodiless.location || @token.location
@@ -6099,7 +6116,7 @@ module Iyi
         raise "a space is mandatory between ':' and return type", @token
       when .op_minus_gt?
         # Read below, with the arrow after a `)`.
-        unexpected_token unless iyi?
+        unexpected_token unless ris_arrow_allowed?
       when .op_bang?
         ris_bang_error if iyi?
         unexpected_token
@@ -6114,7 +6131,7 @@ module Iyi
 
       # ris: `-> T` (SPEC 7.7). The arrow comes after the `)` or the name;
       # T is the whole union a caller gets, errors included.
-      if iyi? && @token.type.op_minus_gt?
+      if ris_arrow_allowed? && @token.type.op_minus_gt?
         arrow_type = iyi_return_arrow
         end_location = arrow_type.end_location
         skip_space
@@ -6204,6 +6221,7 @@ module Iyi
       node.where_bounds = where_bounds
       node.ris_arrow_type = arrow_type
       node.ris_old_signature = old_signature
+      node.ris_source = iyi?
       node.name_location = name_location
       set_visibility node
       node.end_location = end_location
@@ -6225,8 +6243,16 @@ module Iyi
     # ris: the arrow is the signature form (SPEC 7.7): `def f(a: Int32) ->
     # Int32`. The type after it is read as any type, so `A -> B` there is a
     # proc type.
+    # ris: a def's `-> R` (SPEC 7.7) is read in a `.ri` file, and in a macro
+    # expansion of any file: a std macro written in ris (`getter x: T`)
+    # expands to `def x -> T`, and a `.cr` caller reads its expansion in the
+    # other language, which has no `def f -> ...` of its own to confuse.
+    private def ris_arrow_allowed? : Bool
+      iyi? || @filename.is_a?(VirtualFile)
+    end
+
     private def iyi_return_arrow : ASTNode
-      unexpected_token unless iyi?
+      unexpected_token unless ris_arrow_allowed?
       next_token_skip_space
       parse_bare_proc_type
     end
@@ -6305,7 +6331,7 @@ module Iyi
         can't define def inside def: the `def` above it has no `end`
 
         A method a trait requires of its implementers has no body and says
-        so - `abstract def name : Type` (iyi SPEC II.6). A `def` with a body
+        so - `abstract def name -> Type` (iyi SPEC II.6). A `def` with a body
         ends with `end`.
         MSG
     end
@@ -7104,7 +7130,10 @@ module Iyi
         @iyi_match_lookalike = name_location
       end
 
+      outer_field_call = @ris_field_call
+      @ris_field_call = iyi? && !is_var && name_followed_by_space && RIS_FIELD_MACROS.includes?(name)
       call_args = preserve_stop_on_do(@stop_on_do) { parse_call_args stop_on_do_after_space: @stop_on_do }
+      @ris_field_call = outer_field_call
 
       if call_args
         args = call_args.args
@@ -7153,7 +7182,7 @@ module Iyi
         if iyi? && !is_var && !has_parentheses && args && args.size == 1 && (inner = args.first).is_a?(Call) && inner.obj.nil?
           if name.in?("fn", "func", "function") && inner.block
             main = inner.name == "main" ? ", and a program needs no `main`: its top-level code is what runs" : ""
-            raise "there is no `#{name}`: a function is `def #{inner.name}(args) : Type`, " \
+            raise "there is no `#{name}`: a function is `def #{inner.name}(args) -> Type`, " \
                   "and its body runs to `end`, not braces#{main}", name_location
           end
           if name == "package" && inner.args.empty? && !inner.has_parentheses? && !inner.block
@@ -7168,7 +7197,7 @@ module Iyi
         # return-type mismatch on a top-level `def area`.
         if iyi? && !is_var && !has_parentheses && name.in?("interface", "protocol") && args && args.size == 1 && (required = args.first).is_a?(Path)
           raise "there is no `#{name}`: a set of required methods is a `trait` (`trait #{required}` with " \
-                "`abstract def name : Type` lines), implemented by `impl #{required} for T` (iyi SPEC II.6)", name_location
+                "`abstract def name -> Type` lines), implemented by `impl #{required} for T` (iyi SPEC II.6)", name_location
         end
 
         # iyi: `export def f` and `async def f`: a call whose argument is a
@@ -7177,7 +7206,7 @@ module Iyi
         if iyi? && !is_var && !has_parentheses && args && args.size == 1 && args.first.is_a?(Def)
           case name
           when "export"
-            raise "there is no `export`: `pub def f : Int32` marks a def as part of the module's surface (iyi SPEC R-2)", name_location
+            raise "there is no `export`: `pub def f -> Int32` marks a def as part of the module's surface (iyi SPEC R-2)", name_location
           when "async"
             raise "there is no `async`: concurrency is a group - `group do |g|`, a line `t = g.spawn { fetch }`, then `end` - " \
                   "and `t.value` waits for a task's answer (iyi SPEC III.4)", name_location
@@ -7626,7 +7655,15 @@ module Iyi
           return parse_call_block_arg(args, false)
         end
 
-        if @token.type.ident? && current_char == ':'
+        if @ris_field_call && @token.type.ident? && current_char == ':' && peek_next_char.in?(' ', '\t')
+          # ris: `getter x: T` declares the field, as `getter x : T` did
+          # (SPEC 7.7); it is not a named argument.
+          var = Var.new(@token.value.to_s).at(@token.location).at_end(token_end_location)
+          next_token
+          arg = parse_type_declaration(var)
+          args << arg
+          end_location = arg.end_location
+        elsif @token.type.ident? && current_char == ':'
           return parse_call_args_named_args(@token.location, args, first_name: nil, allow_newline: false)
         else
           arg = parse_call_arg(found_double_splat)
@@ -7881,11 +7918,14 @@ module Iyi
       when .ident?
         case @token.value
         when Keyword::SELF
+          # ris: the end too, so an old `def f : self` is found (SPEC 7.7).
+          end_location = token_end_location
           next_token_skip_space
-          Self.new.at(location)
+          Self.new.at(location).at_end(end_location)
         when "self?"
+          end_location = token_end_location
           next_token_skip_space
-          make_nilable_type Self.new.at(location)
+          make_nilable_type Self.new.at(location).at_end(end_location)
         when Keyword::TYPEOF
           parse_typeof
         else
@@ -9417,7 +9457,7 @@ module Iyi
         raise "unexpected token: #{token_str}: #{iyi_no_match(match)}", @token
       end
       if (lookalike = @iyi_def_lookalike) && lookalike[1].try(&.line_number) == token.line_number
-        raise "unexpected token: #{token_str}: `#{lookalike[0]}` is a call here, not a keyword - a function is `def name(args) : Type`", @token
+        raise "unexpected token: #{token_str}: `#{lookalike[0]}` is a call here, not a keyword - a function is `def name(args) -> Type`", @token
       end
       raise "unexpected token: #{token_str}", @token
     end

@@ -20,15 +20,15 @@ module bench/std_term_exercise
 import std/term::{Term, TermError}
 import std/process::{Process}
 
-def assert_true(cond : Bool, msg : String) : Nil
+def assert_true(cond: Bool, msg: String) -> Nil
   raise "ASSERTION FAILED: #{msg}" unless cond
 end
 
-def assert_str(expected : String?, actual : String?, msg : String) : Nil
+def assert_str(expected: String?, actual: String?, msg: String) -> Nil
   raise "ASSERTION FAILED: #{msg}\n  expected #{expected.inspect}\n  got      #{actual.inspect}" unless expected == actual
 end
 
-def show(size : {Int32, Int32}?) : String
+def show(size: {Int32, Int32}?) -> String
   if size
     "#{size[0]} #{size[1]}"
   else
@@ -36,7 +36,7 @@ def show(size : {Int32, Int32}?) : String
   end
 end
 
-def say(text : String) : Nil
+def say(text: String) -> Nil
   # `\r\n` by hand: in raw mode the terminal no longer turns `\n` into it,
   # and the driver reads lines either way.
   STDOUT.write(text + "\r\n")

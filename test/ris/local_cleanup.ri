@@ -1,7 +1,7 @@
 module test/ris/local_cleanup
 import std/int
 
-def check(ok : Bool) : Nil
+def check(ok: Bool) -> Nil
   raise "local cleanup check failed" unless ok
 end
 
@@ -9,11 +9,11 @@ end
 # task posts them on the board; the spawner takes them after the group.
 record CleanupEvent, code : Int32
 
-def note(code : Int32, ok : Bool) : Nil
+def note(code: Int32, ok: Bool) -> Nil
   check(RisBoard.post(CleanupEvent.new(ok ? code : -code)))
 end
 
-def fail_local : Int32
+def fail_local -> Int32
   defer note(4, RisRegion.tape != 0_u64)
   tape do
     outer = RisRegion.tape
@@ -30,7 +30,7 @@ def fail_local : Int32
   0
 end
 
-def interleave(tag : UInt8) : Nil
+def interleave(tag: UInt8) -> Nil
   tape do
     outer = String.build { |w| w.push(tag) }
     saved = RisRegion.tape

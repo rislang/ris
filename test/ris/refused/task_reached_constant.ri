@@ -1,7 +1,7 @@
 # A task reaches a constant's Array through a call and grows it (5.1).
 TOTAL = [] of Int32
 
-def add(n) : Nil
+def add(n) -> Nil
   TOTAL << n
 end
 

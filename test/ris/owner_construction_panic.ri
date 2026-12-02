@@ -2,10 +2,10 @@
 # enclosing tape. Repeated task scopes must not retain their mappings.
 # Both growing fields reserve stable storage before initialize fails.
 class BrokenOwner
-  getter left : Array(Int32)
-  getter right : Array(Int32)
+  getter left: Array(Int32)
+  getter right: Array(Int32)
 
-  def initialize(fail : Bool)
+  def initialize(fail: Bool)
     left = Array(Int32).new(10_000_000)
     right = Array(Int32).new(10_000_000)
     left << 17

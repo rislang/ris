@@ -1,10 +1,10 @@
 import std/time::{Time}
 
 class State
-  property value : String | Cancelled | Nil = "old"
+  property value: String | Cancelled | Nil = "old"
 end
 
-def fill(state : State, plain : Bool) : Nil
+def fill(state: State, plain: Bool) -> Nil
   if plain
     state.value = Cancelled.new
   else

@@ -17,15 +17,15 @@ import std/text
 import std/mail::{Mail, MailAddresses, MailError}
 import std/digest::{SHA256}
 
-def assert_true(cond : Bool, msg : String) : Nil
+def assert_true(cond: Bool, msg: String) -> Nil
   raise "ASSERTION FAILED: #{msg}" unless cond
 end
 
-def assert_str(expected : String, actual : String, msg : String) : Nil
+def assert_str(expected: String, actual: String, msg: String) -> Nil
   raise "ASSERTION FAILED: #{msg}\n  expected #{expected.inspect}\n  got      #{actual.inspect}" unless expected == actual
 end
 
-def hex(text : String) : String
+def hex(text: String) -> String
   digits = "0123456789abcdef"
   io = ""
   io << "x"
@@ -40,7 +40,7 @@ def hex(text : String) : String
 end
 
 # The bytes `x` and hex digits stand for.
-def unhex(text : String) : String
+def unhex(text: String) -> String
   p = text
   n = (text.bytesize - 1) // 2
   String.from_bytes(n) do |dst|
@@ -56,7 +56,7 @@ def unhex(text : String) : String
   end
 end
 
-def bytes(list : Array(Int32)) : String
+def bytes(list: Array(Int32)) -> String
   String.from_bytes(list.size) do |p|
     list.each_with_index { |b, i| p[i] = b.to_u8 }
   end
@@ -68,7 +68,7 @@ macro parsed(text)
   parsed_part(%parser.parse, {{text}})
 end
 
-def parsed_part(got : Mail::TapePart | MailError, text : String) : Mail::TapePart
+def parsed_part(got: Mail::TapePart | MailError, text: String) -> Mail::TapePart
   raise "ASSERTION FAILED: #{text[0, text.bytesize > 60 ? 60 : text.bytesize].inspect} did not parse: #{got.message}" if got.is_a?(MailError)
   got
 end
@@ -78,7 +78,7 @@ macro refused(text)
   refusal(%parser.parse)
 end
 
-def refusal(got : Mail::TapePart | MailError) : String
+def refusal(got: Mail::TapePart | MailError) -> String
   return got.message if got.is_a?(MailError)
   "parsed"
 end
@@ -89,32 +89,32 @@ macro address_list(text)
   %parser.list
 end
 
-def text_of(part : Mail::TapePart?) : String
+def text_of(part: Mail::TapePart?) -> String
   raise "ASSERTION FAILED: no such part" unless part
   got = part.text
   raise "ASSERTION FAILED: #{got.message}" if got.is_a?(MailError)
   got
 end
 
-def body_of(part : Mail::TapePart) : String
+def body_of(part: Mail::TapePart) -> String
   got = part.body
   raise "ASSERTION FAILED: #{got.message}" if got.is_a?(MailError)
   got
 end
 
-def addrs(list : Array(Mail::Address) | MailError) : String
+def addrs(list: Array(Mail::Address) | MailError) -> String
   return "error: " + list.message if list.is_a?(MailError)
   list.map { |a| "#{a.name}|#{a.address}" }.join(", ")
 end
 
 # The longest line of *text*, CRLF not counted.
-def widest(text : String) : Int32
+def widest(text: String) -> Int32
   most = 0
   text.split("\r\n").each { |line| most = line.bytesize if line.bytesize > most }
   most
 end
 
-def lone_breaks?(text : String) : Bool
+def lone_breaks?(text: String) -> Bool
   p = text
   i = 0
   while i < text.bytesize
@@ -128,7 +128,7 @@ def lone_breaks?(text : String) : Bool
   false
 end
 
-def ascii?(text : String) : Bool
+def ascii?(text: String) -> Bool
   p = text
   i = 0
   while i < text.bytesize
@@ -140,7 +140,7 @@ end
 
 # Whether a quoted-printable line, its soft break set aside, ends inside
 # an escape.
-def cut_escape?(line : String) : Bool
+def cut_escape?(line: String) -> Bool
   body = line.ends_with?("=") ? line[0, line.bytesize - 1] : line
   n = body.bytesize
   (n >= 1 && body[n - 1] == 61_u8) || (n >= 2 && body[n - 2] == 61_u8)
@@ -148,7 +148,7 @@ end
 
 # --- What test/cli/std_mail_exercise.sh asks of it ---
 
-def build(spec : String, dir : String) : Nil
+def build(spec: String, dir: String) -> Nil
   count = 0
   lines = File.read(spec).split('\n')
   start = 0
@@ -163,7 +163,7 @@ end
 
 # One message of the spec, *lines* from *start* before *stop*, written as
 # *count*.eml.
-def write_message(lines : Array(String), start : Int32, stop : Int32, dir : String, count : Int32) : Nil
+def write_message(lines: Array(String), start: Int32, stop: Int32, dir: String, count: Int32) -> Nil
   msg = Mail::Message.new
   (start...stop).each do |k|
     line = lines[k]
@@ -202,7 +202,7 @@ def write_message(lines : Array(String), start : Int32, stop : Int32, dir : Stri
   puts "#{count} #{recipients.map { |r| hex(r) }.join(",")} #{msg.utf8?}"
 end
 
-def describe(dir : String, count : Int32) : Nil
+def describe(dir: String, count: Int32) -> Nil
   i = 0
   while i < count
     puts "message #{i}"
@@ -235,7 +235,7 @@ def describe(dir : String, count : Int32) : Nil
   end
 end
 
-def codec(cases : String) : Nil
+def codec(cases: String) -> Nil
   File.read(cases).split('\n').each do |line|
     f = line.split(' ')
     next if f.size < 2

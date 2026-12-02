@@ -1,7 +1,7 @@
 # A tape that outgrows its first 64 MiB mapping: a 100 MiB string written a
 # byte at a time grows onto new mappings, the arrays made before and after
 # it keep their elements where they were, and a second scope starts clean.
-def run_scope(round : Int64) : Nil
+def run_scope(round: Int64) -> Nil
   tape do
     before = Array(Int64).new(4)
     i = 0_i64

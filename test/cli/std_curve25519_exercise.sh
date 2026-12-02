@@ -122,7 +122,7 @@ module oracle
 import std/curve25519::{X25519, Ed25519, CurveError}
 import std/int
 
-def b(hex : String) : String
+def b(hex: String) -> String
   return "" if hex == "-"
   String.from_bytes(hex.bytesize // 2) do |bytes|
     i = 0
@@ -137,7 +137,7 @@ def b(hex : String) : String
   end
 end
 
-def hex(s : String) : String
+def hex(s: String) -> String
   digits = "0123456789abcdef"
   out = ""
   s.each_byte do |x|
@@ -392,7 +392,7 @@ module cost
 
 import std/curve25519::{X25519, Ed25519}
 
-def best_of(& : -> Nil) : Int64
+def best_of(& : -> Nil) -> Int64
   best = 0_i64
   5.times do |k|
     t0 = __iyi_monotonic_ns

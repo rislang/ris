@@ -4,10 +4,10 @@
 # only the new one. Silent on success.
 
 class RefillClient
-  @text : String::Builder = String::Builder.new(16)
+  @text: String::Builder = String::Builder.new(16)
   @names = [] of String
 
-  def refill : Int32
+  def refill -> Int32
     @text.clear
     @names.clear
     @text << "ab"
@@ -15,7 +15,7 @@ class RefillClient
     @names.size
   end
 
-  def count : Int32
+  def count -> Int32
     @names.size
   end
 end

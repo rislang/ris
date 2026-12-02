@@ -1,5 +1,5 @@
 class Growing
-  getter rows : Array(Int32)
+  getter rows: Array(Int32)
 
   def initialize
     @rows = [1, 2]
@@ -7,7 +7,7 @@ class Growing
   end
 end
 
-def empty(target : Growing) : Nil
+def empty(target: Growing) -> Nil
   target.rows.clear
 end
 

@@ -1,7 +1,7 @@
 # spec: 1.1@fdc7907b
 # A `break` out of a block or loop frees its scratch on the way out, as
 # its normal end does (SPEC 1.1: every exit releases).
-def cur : UInt64
+def cur -> UInt64
   IyiHeap.read64(RisRegion.tape &+ RisRegion::OFF_CURSOR)
 end
 

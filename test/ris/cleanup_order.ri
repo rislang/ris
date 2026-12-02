@@ -2,12 +2,12 @@
 module test/ris/cleanup_order
 import std/int
 
-def observe(label : String, active : Bool) : Nil
+def observe(label: String, active: Bool) -> Nil
   raise "wrong tape lifetime at #{label}" unless (RisRegion.tape != 0_u64) == active
   puts label
 end
 
-def early : Int32
+def early -> Int32
   defer observe("outer return", true)
   tape do
     defer observe("inner return", true)
@@ -16,7 +16,7 @@ def early : Int32
   0
 end
 
-def leave : Nil
+def leave -> Nil
   defer observe("outer break", true)
   tape do
     defer observe("inner break", true)

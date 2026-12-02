@@ -1,4 +1,4 @@
-def consume(view : String, ignored : Nil)
+def consume(view: String, ignored: Nil)
   puts view
 end
 

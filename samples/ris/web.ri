@@ -19,9 +19,9 @@ import std/http::{Server, Incoming, Outgoing}
 
 @[OnTape]
 pub struct User
-  getter id : Int32
-  getter name : String
-  getter status : String
+  getter id: Int32
+  getter name: String
+  getter status: String
 
   def initialize(@id, @name, @status)
   end
@@ -71,7 +71,7 @@ end
 
 @[OnTape]
 struct Handler
-  @users : Array(User)
+  @users: Array(User)
 
   def initialize(@users)
   end
@@ -100,7 +100,7 @@ def choose_port(port: Int32) -> Int32
 end
 
 struct Settings
-  getter port : Int32
+  getter port: Int32
 
   def initialize(@port)
   end

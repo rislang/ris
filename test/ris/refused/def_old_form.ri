@@ -1,0 +1,7 @@
+# spec: 7.7@357b3709
+# The old signature form is refused; the error names the new one.
+def twice(x : Int32) : Int32
+  x + x
+end
+
+puts twice(2)

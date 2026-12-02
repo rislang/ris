@@ -75,25 +75,25 @@ import std/time::{Time}
 # bytes `Der.parse` was given where the trouble is.
 @[OnTape]
 pub struct Asn1Error
-  getter message : String
-  getter offset : Int32
+  getter message: String
+  getter offset: Int32
 
-  def initialize(message : String, @offset : Int32)
+  def initialize(message: String, @offset: Int32)
     @message = "asn1: #{message} at offset #{@offset}"
   end
 
-  def initialize(other : Asn1Error)
+  def initialize(other: Asn1Error)
     @message = other.message
     @offset = other.offset
   end
 
-  def to_s : String
+  def to_s -> String
     @message
   end
 end
 
 impl Error for Asn1Error
-  def message : String
+  def message -> String
     @message
   end
 end
@@ -135,7 +135,7 @@ pub struct Der
   MAX_DEPTH = 64
 
   # The one value *bytes* hold, and nothing after it.
-  def self.parse(bytes : Array::View(UInt8)) : DerValue | Asn1Error
+  def self.parse(bytes: Array::View(UInt8)) -> DerValue | Asn1Error
     value = DerValue.read(bytes, 0, bytes.size)!
     if value.end_offset != bytes.size
       return Asn1Error.new("#{bytes.size - value.end_offset} bytes after the value", value.end_offset)
@@ -147,7 +147,7 @@ pub struct Der
   # written, each with its depth below it: the whole tree read and every
   # length and tag checked. Primitive contents are not decoded; that is
   # the typed readers' job, asked of the values a schema names.
-  def self.walk(value : DerValue, & : DerValue, Int32 -> Nil) : Nil | Asn1Error
+  def self.walk(value: DerValue, & : DerValue, Int32 -> Nil) -> Nil | Asn1Error
     # A stack of its own rather than the call stack, so a value nested a
     # million deep is a refusal at depth 65 and not an overflow, and in
     # the order written: each value's children pushed last first.
@@ -179,71 +179,71 @@ end
 # bytes it was read from.
 @[OnTape]
 pub struct DerValue
-  getter tag_class : DerClass
-  getter tag : Int32
-  getter offset : Int32
-  getter header_size : Int32
-  getter content_size : Int32
-  @constructed : Bool
-  getter data : Array::View(UInt8)
+  getter tag_class: DerClass
+  getter tag: Int32
+  getter offset: Int32
+  getter header_size: Int32
+  getter content_size: Int32
+  @constructed: Bool
+  getter data: Array::View(UInt8)
 
-  def initialize(@data : Array::View(UInt8), @tag_class : DerClass, @constructed : Bool, @tag : Int32,
-                 @offset : Int32, @header_size : Int32, @content_size : Int32)
+  def initialize(@data: Array::View(UInt8), @tag_class: DerClass, @constructed: Bool, @tag: Int32,
+                 @offset: Int32, @header_size: Int32, @content_size: Int32)
   end
 
-  def constructed? : Bool
+  def constructed? -> Bool
     @constructed
   end
 
   # The offset of the first content byte, and of the byte after the value.
-  def content_offset : Int32
+  def content_offset -> Int32
     @offset + @header_size
   end
 
-  def end_offset : Int32
+  def end_offset -> Int32
     content_offset + @content_size
   end
 
-  def universal?(tag : Int32) : Bool
+  def universal?(tag: Int32) -> Bool
     @tag_class == DerClass::Universal && @tag == tag
   end
 
-  def context?(tag : Int32) : Bool
+  def context?(tag: Int32) -> Bool
     @tag_class == DerClass::ContextSpecific && @tag == tag
   end
 
   # The content bytes, copied.
-  def content : Array(UInt8)
+  def content -> Array(UInt8)
     Array(UInt8).new(@content_size) { |i| @data[content_offset + i] }
   end
 
   # A byte view into the original DER, without a scratch copy.
-  def content_view : Array::View(UInt8)
+  def content_view -> Array::View(UInt8)
     @data[content_offset, @content_size]
   end
 
   # The whole value as it was written, header included: what a signature
   # over a certificate's `tbsCertificate` is computed on.
-  def raw : Array(UInt8)
+  def raw -> Array(UInt8)
     Array(UInt8).new(@header_size + @content_size) { |i| @data[@offset + i] }
   end
 
   # The values a constructed value holds, read one level down.
-  def children : Array(DerValue) | Asn1Error
+  def children -> Array(DerValue) | Asn1Error
     RisDerChildren.new(self).result
   end
 
-  def tape_children : Array(DerValue) | Asn1Error
+  def tape_children -> Array(DerValue) | Asn1Error
     children
   end
 
-  def tape_sequence : Array(DerValue) | Asn1Error
+  def tape_sequence -> Array(DerValue) | Asn1Error
     sequence
   end
 
   # Whether *other* is written with the same bytes, header included: `raw
   # == other.raw` with neither copied.
-  def same_raw?(other : DerValue) : Bool
+  def same_raw?(other: DerValue) -> Bool
     size = @header_size + @content_size
     return false unless size == other.header_size + other.content_size
     index = 0
@@ -255,12 +255,12 @@ pub struct DerValue
     true
   end
 
-  protected def raw_byte(index : Int32) : UInt8
+  protected def raw_byte(index: Int32) -> UInt8
     @data[@offset + index]
   end
 
   # A SEQUENCE's elements: `children`, after checking it is one.
-  def sequence : Array(DerValue) | Asn1Error
+  def sequence -> Array(DerValue) | Asn1Error
     if why = expect_constructed(DerTag::SEQUENCE, "a SEQUENCE")
       Asn1Error.new(why)
     else
@@ -269,7 +269,7 @@ pub struct DerValue
   end
 
   # A SET's elements.
-  def set : Array(DerValue) | Asn1Error
+  def set -> Array(DerValue) | Asn1Error
     if why = expect_constructed(DerTag::SET, "a SET")
       Asn1Error.new(why)
     else
@@ -279,11 +279,11 @@ pub struct DerValue
 
   # The one value inside an explicit context tag `[n]`, as X.509 writes a
   # certificate's version and extensions.
-  def explicit(tag : Int32) : DerValue | Asn1Error
+  def explicit(tag: Int32) -> DerValue | Asn1Error
     RisDerExplicit.new(self, tag).result
   end
 
-  def boolean : Bool | Asn1Error
+  def boolean -> Bool | Asn1Error
     expect_primitive(DerTag::BOOLEAN, "a BOOLEAN")!
     return Asn1Error.new("a BOOLEAN of #{@content_size} bytes, where DER writes one", @offset) unless @content_size == 1
     byte = @data[content_offset]
@@ -292,14 +292,14 @@ pub struct DerValue
     Asn1Error.new("a BOOLEAN of 0x#{byte.to_s(16)}, where DER writes 0x00 or 0xFF", content_offset)
   end
 
-  def null : Nil | Asn1Error
+  def null -> Nil | Asn1Error
     expect_primitive(DerTag::NULL, "a NULL")!
     return Asn1Error.new("a NULL with #{@content_size} bytes of content", @offset) unless @content_size == 0
     nil
   end
 
   # An INTEGER that fits an Int64.
-  def integer : Int64 | Asn1Error
+  def integer -> Int64 | Asn1Error
     int64(integer_bytes!, "an INTEGER")
   end
 
@@ -307,24 +307,24 @@ pub struct DerValue
   # fewest that hold it. Only an INTEGER: an ENUMERATED is written the same
   # way under another tag, and reading one here took an Ecdsa-Sig-Value
   # whose r or s was tagged ENUMERATED - a signature no DER reader accepts.
-  def integer_bytes : Array(UInt8) | Asn1Error
+  def integer_bytes -> Array(UInt8) | Asn1Error
     return Asn1Error.new("expected an INTEGER, found #{describe}", @offset) unless universal?(DerTag::INTEGER)
     fewest_bytes("an INTEGER")
   end
 
   # An ENUMERATED that fits an Int64: a CRL entry's reason code, an
   # OCSP response's status.
-  def enumerated : Int64 | Asn1Error
+  def enumerated -> Int64 | Asn1Error
     int64(enumerated_bytes!, "an ENUMERATED")
   end
 
   # An ENUMERATED's two's-complement bytes, held to INTEGER's rules.
-  def enumerated_bytes : Array(UInt8) | Asn1Error
+  def enumerated_bytes -> Array(UInt8) | Asn1Error
     return Asn1Error.new("expected an ENUMERATED, found #{describe}", @offset) unless universal?(DerTag::ENUMERATED)
     fewest_bytes("an ENUMERATED")
   end
 
-  private def fewest_bytes(what : String) : Array(UInt8) | Asn1Error
+  private def fewest_bytes(what: String) -> Array(UInt8) | Asn1Error
     return Asn1Error.new("#{what} written constructed", @offset) if @constructed
     return Asn1Error.new("#{what} with no bytes", @offset) if @content_size == 0
     if @content_size > 1
@@ -337,7 +337,7 @@ pub struct DerValue
     content
   end
 
-  private def int64(bytes : Array::View(UInt8), what : String) : Int64 | Asn1Error
+  private def int64(bytes: Array::View(UInt8), what: String) -> Int64 | Asn1Error
     return Asn1Error.new("#{what} of #{bytes.size} bytes, past an Int64", @offset) if bytes.size > 8
     value = bytes[0] >= 0x80_u8 ? -1_i64 : 0_i64
     bytes.each { |b| value = (value << 8) | b.to_i64 }
@@ -347,7 +347,7 @@ pub struct DerValue
   # A non-negative INTEGER's magnitude, big-endian, without the 0x00 a
   # high bit makes DER write: an RSA modulus, a serial number. A negative
   # one is refused.
-  def unsigned_integer : Array(UInt8) | Asn1Error
+  def unsigned_integer -> Array(UInt8) | Asn1Error
     bytes = integer_bytes!
     return Asn1Error.new("a negative INTEGER where a non-negative one is expected", @offset) if bytes[0] >= 0x80_u8
     bytes.size > 1 && bytes[0] == 0_u8 ? bytes[1, bytes.size - 1].to_a : bytes
@@ -355,7 +355,7 @@ pub struct DerValue
 
   # An OBJECT IDENTIFIER in dotted form, `"2.5.4.3"`. A subidentifier past
   # an Int64 is refused: no algorithm or attribute is one.
-  def oid : String | Asn1Error
+  def oid -> String | Asn1Error
     expect_primitive(DerTag::OBJECT_IDENTIFIER, "an OBJECT IDENTIFIER")!
     return Asn1Error.new("an OBJECT IDENTIFIER with no bytes", @offset) if @content_size == 0
     parts = [] of Int64
@@ -390,7 +390,7 @@ pub struct DerValue
   end
 
   # A BIT STRING whose bits fill whole bytes: a key, a signature.
-  def bit_string : Array(UInt8) | Asn1Error
+  def bit_string -> Array(UInt8) | Asn1Error
     bits = bit_string_bits!
     unless bits[1] == 0
       return Asn1Error.new("a BIT STRING with #{bits[1]} unused bits where whole bytes are expected", @offset)
@@ -400,17 +400,17 @@ pub struct DerValue
 
   # A BIT STRING's bytes and how many bits at the end of the last are not
   # part of it, which DER sets to zero: a flags field such as keyUsage.
-  def bit_string_bits : {Array(UInt8), Int32} | Asn1Error
+  def bit_string_bits -> {Array(UInt8), Int32} | Asn1Error
     RisDerBits.new(self).result
   end
 
-  def octet_string : Array(UInt8) | Asn1Error
+  def octet_string -> Array(UInt8) | Asn1Error
     expect_primitive(DerTag::OCTET_STRING, "an OCTET STRING")!
     content
   end
 
   # Any of the string types X.509 names are written in, as UTF-8.
-  def string : String | Asn1Error
+  def string -> String | Asn1Error
     return Asn1Error.new("expected a string, found #{describe}", @offset) unless @tag_class == DerClass::Universal
     return Asn1Error.new("#{describe} written constructed", @offset) if @constructed
     case @tag
@@ -453,13 +453,13 @@ pub struct DerValue
   end
 
   # A UTCTime or a GeneralizedTime, in the one form DER writes each.
-  def time : Time | Asn1Error
+  def time -> Time | Asn1Error
     RisDerTime.new(self).result
   end
 
   # The identifier, said the way an error names it: `INTEGER`,
   # `[0] constructed`, `APPLICATION 3`.
-  def describe : String
+  def describe -> String
     name = case @tag_class
            when DerClass::Universal       then DerValue.universal_name(@tag)
            when DerClass::ContextSpecific then "[#{@tag}]"
@@ -469,7 +469,7 @@ pub struct DerValue
     @constructed ? "#{name} constructed" : name
   end
 
-  def self.universal_name(tag : Int32) : String
+  def self.universal_name(tag: Int32) -> String
     case tag
     when DerTag::BOOLEAN           then "BOOLEAN"
     when DerTag::INTEGER           then "INTEGER"
@@ -495,7 +495,7 @@ pub struct DerValue
   end
 
   # One value's header at *at*, its content within *stop*.
-  def self.read(data : Array::View(UInt8), at : Int32, stop : Int32) : DerValue | Asn1Error
+  def self.read(data: Array::View(UInt8), at: Int32, stop: Int32) -> DerValue | Asn1Error
     start = at
     return Asn1Error.new("a value expected and the bytes ended", at) if at >= stop
     first = data[at]
@@ -560,18 +560,18 @@ pub struct DerValue
     value
   end
 
-  def expect_primitive(tag : Int32, what : String) : Nil | Asn1Error
+  def expect_primitive(tag: Int32, what: String) -> Nil | Asn1Error
     return Asn1Error.new("expected #{what}, found #{describe}", @offset) unless universal?(tag)
     return Asn1Error.new("#{what} written constructed", @offset) if @constructed
     nil
   end
 
-  private def expect_constructed(tag : Int32, what : String) : Nil | Asn1Error
+  private def expect_constructed(tag: Int32, what: String) -> Nil | Asn1Error
     return Asn1Error.new("expected #{what}, found #{describe}", @offset) unless universal?(tag) && @constructed
     nil
   end
 
-  private def ascii_text : String
+  private def ascii_text -> String
     String.build(@content_size) do |writer|
       @content_size.times { |i| writer.push(@data[content_offset + i]) }
     end
@@ -582,7 +582,7 @@ pub struct DerValue
   # shifted into the sign bit, U+FFFFFFFF came out as -1, under the bound
   # below, and `chr` panicked on it (`1c04ffffffff`, found by
   # test/cli/std_fuzz_exercise.sh).
-  private def wide(width : Int32) : String | Asn1Error
+  private def wide(width: Int32) -> String | Asn1Error
     built = ""
     i = content_offset
     while i < end_offset
@@ -598,7 +598,7 @@ pub struct DerValue
   end
 
   # *count* ASCII digits at *at*, as a number.
-  def digits(at : Int32, count : Int32) : Int32 | Asn1Error
+  def digits(at: Int32, count: Int32) -> Int32 | Asn1Error
     value = 0
     count.times do |k|
       byte = @data[at + k]
@@ -609,7 +609,7 @@ pub struct DerValue
   end
 
   # MMDDHHMMSS at *at*, checked to be a moment that is there.
-  def clock(year : Int32, at : Int32, nanos : Int32) : Time | Asn1Error
+  def clock(year: Int32, at: Int32, nanos: Int32) -> Time | Asn1Error
     month = digits(at, 2)!
     day = digits(at + 2, 2)!
     hour = digits(at + 4, 2)!
@@ -627,14 +627,14 @@ end
 
 # The byte rules of the string types.
 struct DerText
-  def self.printable?(b : UInt8) : Bool
+  def self.printable?(b: UInt8) -> Bool
     return true if (b >= 0x41_u8 && b <= 0x5A_u8) || (b >= 0x61_u8 && b <= 0x7A_u8) || (b >= 0x30_u8 && b <= 0x39_u8)
     b == 0x20_u8 || b == 0x27_u8 || b == 0x28_u8 || b == 0x29_u8 || b == 0x2B_u8 || b == 0x2C_u8 ||
       b == 0x2D_u8 || b == 0x2E_u8 || b == 0x2F_u8 || b == 0x3A_u8 || b == 0x3D_u8 || b == 0x3F_u8
   end
 
   # The first offset in [*from*, *stop*) whose byte the block refuses, or -1.
-  def self.first_outside(data : Array::View(UInt8), from : Int32, stop : Int32, & : UInt8 -> Bool) : Int32
+  def self.first_outside(data: Array::View(UInt8), from: Int32, stop: Int32, & : UInt8 -> Bool) -> Int32
     i = from
     while i < stop
       return i unless yield data[i]
@@ -645,7 +645,7 @@ struct DerText
 
   # Well-formed UTF-8 (RFC 3629): no overlong form, no surrogate, nothing
   # past U+10FFFF, no sequence cut short.
-  def self.utf8?(data : Array::View(UInt8), from : Int32, stop : Int32) : Bool
+  def self.utf8?(data: Array::View(UInt8), from: Int32, stop: Int32) -> Bool
     i = from
     while i < stop
       b = data[i]
@@ -688,9 +688,9 @@ end
 # caller's tape. Errors retain their original text and input offset.
 @[OnTape]
 struct RisDerChildren
-  getter result : Array(DerValue) | Asn1Error
+  getter result: Array(DerValue) | Asn1Error
 
-  def initialize(value : DerValue)
+  def initialize(value: DerValue)
     @result = [] of DerValue
     unless value.constructed?
       @result = Asn1Error.new(
@@ -715,9 +715,9 @@ end
 
 @[OnTape]
 struct RisDerBits
-  getter result : {Array(UInt8), Int32} | Asn1Error
+  getter result: {Array(UInt8), Int32} | Asn1Error
 
-  private def keep_result(value : {Array(UInt8), Int32} | Asn1Error) : Nil
+  private def keep_result(value: {Array(UInt8), Int32} | Asn1Error) -> Nil
     @result = value
   end
 
@@ -732,7 +732,7 @@ struct RisDerBits
     end
   end
 
-  def initialize(value : DerValue)
+  def initialize(value: DerValue)
     @result = {[] of UInt8, 0}
     answer = begin
       read_value(value.expect_primitive(DerTag::BIT_STRING, "a BIT STRING"))
@@ -755,9 +755,9 @@ end
 
 @[OnTape]
 struct RisDerTime
-  getter result : Time | Asn1Error
+  getter result: Time | Asn1Error
 
-  private def keep_result(value : Time | Asn1Error) : Nil
+  private def keep_result(value: Time | Asn1Error) -> Nil
     @result = value
   end
 
@@ -772,7 +772,7 @@ struct RisDerTime
     end
   end
 
-  def initialize(value : DerValue)
+  def initialize(value: DerValue)
     @result = Asn1Error.new("a time was not read", value.offset)
     answer = begin
       return keep_result(Asn1Error.new("expected a time, found #{value.describe}", value.offset)) unless value.tag_class == DerClass::Universal
@@ -810,9 +810,9 @@ end
 
 @[OnTape]
 struct RisDerExplicit
-  getter result : DerValue | Asn1Error
+  getter result: DerValue | Asn1Error
 
-  def initialize(value : DerValue, tag : Int32)
+  def initialize(value: DerValue, tag: Int32)
     @result = value
     unless value.context?(tag) && value.constructed?
       @result = Asn1Error.new(

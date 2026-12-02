@@ -6,13 +6,13 @@
 module samples/generics
 
 pub trait Show
-  abstract def show : String
+  abstract def show -> String
 end
 
 pub struct Box(T)
-  getter value : T
+  getter value: T
 
-  def initialize(@value : T)
+  def initialize(@value: T)
   end
 end
 
@@ -21,16 +21,16 @@ end
 # happens to be imported — so a library could change what this impl means by
 # adding an export. Rust requires the same binder for the same reason.
 impl Show for Box(T) forall T
-  def show : String
+  def show -> String
     "Box(#{value})"
   end
 end
 
 pub struct Pair(A, B)
-  getter first : A
-  getter second : B
+  getter first: A
+  getter second: B
 
-  def initialize(@first : A, @second : B)
+  def initialize(@first: A, @second: B)
   end
 end
 
@@ -40,15 +40,15 @@ end
 # Crystal requires a reopened generic to repeat the declared names; that leaks
 # the declaration's naming into every impl of it.
 impl Show for Pair(X, Y) forall X, Y
-  def show : String
+  def show -> String
     "#{label(first)}, #{label(second)}"
   end
 
-  def label(v : X) : String
+  def label(v: X) -> String
     "first=#{v}"
   end
 
-  def label(v : Y) : String
+  def label(v: Y) -> String
     "second=#{v}"
   end
 end
@@ -75,11 +75,11 @@ shown.each { |s| puts s.show }
 pub trait Container
   type Elem
 
-  abstract def first : Elem
+  abstract def first -> Elem
 
   # A default method. `Elem` resolves to whatever the impl answered, so this
   # one body serves every implementer without being written per type.
-  def pair : Array(Elem)
+  def pair -> Array(Elem)
     [first, first]
   end
 end
@@ -92,7 +92,7 @@ end
 impl Container for Names
   type Elem = String
 
-  def first : String
+  def first -> String
     "ada"
   end
 end
@@ -105,7 +105,7 @@ end
 impl Container for Counts
   type Elem = Int32
 
-  def first : Int32
+  def first -> Int32
     42
   end
 end
@@ -123,7 +123,7 @@ puts Counts.new.pair.sum
 # the bound nor the element type.
 
 pub trait Comparable
-  abstract def <=>(other : self) : Int32
+  abstract def <=>(other: self) -> Int32
 end
 
 # `Ord : Comparable` requires an implementer to implement `Comparable` too.
@@ -135,42 +135,42 @@ end
 pub trait Ord : Comparable
   type Item
 
-  abstract def item : Item
+  abstract def item -> Item
 
   # `Ord` never declares `<=>`; the requirement is what guarantees it is there.
-  def beats(other : self) : Bool
+  def beats(other: self) -> Bool
     (self <=> other) > 0
   end
 
   # Valid only when the item type is comparable. `Ranked` answers `Item` with
   # `Score`, which implements `Comparable`, so this one is callable there.
-  def best : Item where Item : Comparable
+  def best -> Item where Item : Comparable
     item
   end
 end
 
 pub struct Score
-  getter n : Int32
+  getter n: Int32
 
-  def initialize(@n : Int32)
+  def initialize(@n: Int32)
   end
 end
 
 impl Comparable for Score
-  def <=>(other : self) : Int32
+  def <=>(other: self) -> Int32
     n - other.n
   end
 end
 
 pub struct Ranked
-  getter n : Int32
+  getter n: Int32
 
-  def initialize(@n : Int32)
+  def initialize(@n: Int32)
   end
 end
 
 impl Comparable for Ranked
-  def <=>(other : self) : Int32
+  def <=>(other: self) -> Int32
     n - other.n
   end
 end
@@ -178,7 +178,7 @@ end
 impl Ord for Ranked
   type Item = Score
 
-  def item : Score
+  def item -> Score
     Score.new(n)
   end
 end

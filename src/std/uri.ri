@@ -33,28 +33,28 @@ import std/idna::{IDNA, IdnaError}
 # or application/x-www-form-urlencoded form data.
 @[OnTape]
 pub struct Params
-  @keys : Array(String)
-  @values : Array(String)
+  @keys: Array(String)
+  @values: Array(String)
 
   def initialize
     @keys = [] of String
     @values = [] of String
   end
 
-  def initialize(keys : Array(String), values : Array(String))
+  def initialize(keys: Array(String), values: Array(String))
     @keys = keys
     @values = values
   end
 
-  def empty? : Bool
+  def empty? -> Bool
     @keys.empty?
   end
 
-  def size : Int32
+  def size -> Int32
     @keys.size
   end
 
-  def has_key?(key : String | String) : Bool
+  def has_key?(key: String | String) -> Bool
     i = 0
     while i < @keys.size
       return true if @keys[i] == key
@@ -64,7 +64,7 @@ pub struct Params
   end
 
   # Returns the first value for *key*, or raises if not found.
-  def [](key : String | String) : String
+  def [](key: String | String) -> String
     val = self[key]?
     if val
       val
@@ -74,7 +74,7 @@ pub struct Params
   end
 
   # Returns the first value for *key*, or nil if not found.
-  def []?(key : String | String) : String?
+  def []?(key: String | String) -> String?
     i = 0
     while i < @keys.size
       return @values[i] if @keys[i] == key
@@ -84,7 +84,7 @@ pub struct Params
   end
 
   # Returns all values associated with *key*.
-  def fetch_all(key : String | String) : Array(String)
+  def fetch_all(key: String | String) -> Array(String)
     result = [] of String
     i = 0
     while i < @keys.size
@@ -97,13 +97,13 @@ pub struct Params
   end
 
   # Appends a key-value pair, preserving duplicate keys.
-  def add(key : String, value : String) : Nil
+  def add(key: String, value: String) -> Nil
     @keys << key
     @values << value
   end
 
   # Sets the value for *key*, replacing all previous occurrences.
-  def []=(key : String, value : String) : Nil
+  def []=(key: String, value: String) -> Nil
     new_keys = [] of String
     new_values = [] of String
     replaced = false
@@ -130,7 +130,7 @@ pub struct Params
   end
 
   # Deletes all entries for *key*, returning the removed values or nil.
-  def delete(key : String) : Array(String)?
+  def delete(key: String) -> Array(String)?
     new_keys = [] of String
     new_values = [] of String
     removed = [] of String
@@ -150,7 +150,7 @@ pub struct Params
   end
 
   # Iterates through each key-value pair.
-  def each(& : (String, String) -> Nil) : Nil
+  def each(& : (String, String) -> Nil) -> Nil
     i = 0
     while i < @keys.size
       yield @keys[i], @values[i]
@@ -169,13 +169,13 @@ pub struct Params
   # is what browsers send for "100%". `URI.decode` stays strict: it is
   # asked of text a program made.
   # Tape input returns the tape collection, with views where possible.
-  def self.parse(query : String) : Params
+  def self.parse(query: String) -> Params
     new(query)
   end
 
   # *query*'s pairs, built by the constructor in its caller's scope: the
   # names and values view the Query's decoded text, which lives as long.
-  def initialize(query : String)
+  def initialize(query: String)
     keys = [] of String
     values = [] of String
     Query.parse(query).each do |key, value|
@@ -188,7 +188,7 @@ pub struct Params
   end
 
   # Encodes parameters to application/x-www-form-urlencoded string.
-  def to_s : String
+  def to_s -> String
     capacity = 0
     each do |key, value|
       capacity += (key.bytesize + value.bytesize) * 3 + 2
@@ -196,7 +196,7 @@ pub struct Params
     String.build(capacity) { |w| to_s(w) }
   end
 
-  def to_s(writer : String::Builder) : Nil
+  def to_s(writer: String::Builder) -> Nil
     i = 0
     each do |key, value|
       writer << "&" if i > 0
@@ -216,14 +216,14 @@ pub alias QueryPair = Std::Query::QueryPair
 # User and password are stored as written, including percent escapes.
 @[OnTape]
 pub struct ParsedURI
-  property scheme : String?
-  property user : String?
-  property password : String?
-  property host : String?
-  property port : Int32?
-  property path : String
-  property query : String?
-  property fragment : String?
+  property scheme: String?
+  property user: String?
+  property password: String?
+  property host: String?
+  property port: Int32?
+  property path: String
+  property query: String?
+  property fragment: String?
 
   def initialize
     @scheme = nil
@@ -236,22 +236,22 @@ pub struct ParsedURI
     @fragment = nil
   end
 
-  def written_userinfo(@user : String?, @password : String?) : Nil
+  def written_userinfo(@user: String?, @password: String?) -> Nil
   end
 
   # IPv6 brackets belong to the URI, not the socket address.
-  def hostname : String?
+  def hostname -> String?
     h = @host
     h ? URI.unwrap_ipv6(h) : nil
   end
 
   # RFC 3986 section 5.2. Fields continue to view their source texts;
   # only a merged path needs new bytes on the caller's tape.
-  def resolve(ref : ParsedURI | String) : ParsedURI
+  def resolve(ref: ParsedURI | String) -> ParsedURI
     resolve(ref, String::Builder.new(@path.bytesize + 128))
   end
 
-  def resolve(ref : ParsedURI | String, texts : String::Builder) : ParsedURI
+  def resolve(ref: ParsedURI | String, texts: String::Builder) -> ParsedURI
     r = ref.is_a?(ParsedURI) ? ref : URI.parse(ref)
     t = r
     if r.scheme
@@ -286,16 +286,16 @@ pub struct ParsedURI
   end
 
   # Append the complete resolved reference to the caller's builder.
-  def resolve_to(ref : ParsedURI | String, writer : String::Builder) : Nil
+  def resolve_to(ref: ParsedURI | String, writer: String::Builder) -> Nil
     resolve(ref).to_s(writer)
   end
 
   # A `new`, so the URI is built in the caller's destination (SPEC 1.5).
-  def to_uri : URI
+  def to_uri -> URI
     URI.new(self)
   end
 
-  def to_s(w : String::Builder) : Nil
+  def to_s(w: String::Builder) -> Nil
     if scheme = @scheme
       w << scheme << ":"
     end
@@ -337,20 +337,20 @@ pub struct ParsedURI
     end
   end
 
-  def to_s : String
+  def to_s -> String
     String.build { |writer| to_s(writer) }
   end
 
   # The scheme and host lowercased, a default port dropped and dot
   # segments removed. A `new`, so it builds in the caller's destination
   # (SPEC 1.5); the new texts view one flat String read first.
-  def normalize : ParsedURI
+  def normalize -> ParsedURI
     ParsedURI.new(self, normal_text)
   end
 
   # The scheme, a 0 byte, the host, a 0 byte, then the path, normalized:
   # one flat String, which moves down to the caller (SPEC 1.5).
-  def normal_text : String
+  def normal_text -> String
     w = String::Builder.new(@path.bytesize + 32)
     if scheme = @scheme
       lower(w, scheme, false)
@@ -369,7 +369,7 @@ pub struct ParsedURI
 
   # The port a scheme (lowercased, ended by a 0 byte) answers on unless
   # told; nil for none known.
-  protected def default_port(text : String) : Int32?
+  protected def default_port(text: String) -> Int32?
     cut = text.index('\0') || text.bytesize
     case text[0, cut]
     when "http", "ws"   then 80
@@ -382,7 +382,7 @@ pub struct ParsedURI
   end
 
   # *base* with what `normal_text` wrote of it, as views of *normal*.
-  def self.new(base : ParsedURI, normal : String) : ParsedURI
+  def self.new(base: ParsedURI, normal: String) -> ParsedURI
     uri = base
     a = normal.index('\0') || 0
     b = normal.index('\0', a + 1) || a
@@ -394,7 +394,7 @@ pub struct ParsedURI
     uri
   end
 
-  private def lower(w : String::Builder, text : String, escapes : Bool) : Nil
+  private def lower(w: String::Builder, text: String, escapes: Bool) -> Nil
     i = 0
     while i < text.bytesize
       b = text[i]
@@ -414,36 +414,36 @@ pub struct ParsedURI
     end
   end
 
-  private def hex?(b : UInt8) : Bool
+  private def hex?(b: UInt8) -> Bool
     (b >= 48_u8 && b <= 57_u8) || (b >= 65_u8 && b <= 70_u8) || (b >= 97_u8 && b <= 102_u8)
   end
 end
 
 @[OnTape]
 pub class URI
-  @scheme : String?
-  @user : String?
-  @password : String?
-  @host : String?
-  @port : Int32?
-  @path : String
-  @query : String?
-  @fragment : String?
-  property scheme : String?
-  property port : Int32?
-  property path : String
-  property query : String?
-  property fragment : String?
+  @scheme: String?
+  @user: String?
+  @password: String?
+  @host: String?
+  @port: Int32?
+  @path: String
+  @query: String?
+  @fragment: String?
+  property scheme: String?
+  property port: Int32?
+  property path: String
+  property query: String?
+  property fragment: String?
 
   def initialize(
-    scheme : String? = nil,
-    host : String? = nil,
-    port : Int32? = nil,
-    path : String = "",
-    query : String? = nil,
-    user : String? = nil,
-    password : String? = nil,
-    fragment : String? = nil,
+    scheme: String? = nil,
+    host: String? = nil,
+    port: Int32? = nil,
+    path: String = "",
+    query: String? = nil,
+    user: String? = nil,
+    password: String? = nil,
+    fragment: String? = nil,
   )
     @scheme = scheme
     @port = port
@@ -456,7 +456,7 @@ pub class URI
   end
 
   # *parsed*'s fields, its user and password as written.
-  def self.new(parsed : ParsedURI) : URI
+  def self.new(parsed: ParsedURI) -> URI
     result = new(scheme: parsed.scheme, host: parsed.host,
       port: parsed.port, path: parsed.path, query: parsed.query,
       fragment: parsed.fragment)
@@ -464,23 +464,23 @@ pub class URI
     result
   end
 
-  def host : String?
+  def host -> String?
     @host
   end
 
   # Stored as given: an IPv6 address is written with its brackets,
   # `"[::1]"`, the way it appears in a URI, and `hostname` takes them off.
-  def host=(h : String?) : Nil
+  def host=(h: String?) -> Nil
     @host = h
   end
 
   # The host without the brackets an IPv6 address carries.
-  def hostname : String?
+  def hostname -> String?
     h = @host
     h ? URI.unwrap_ipv6(h) : nil
   end
 
-  def self.unwrap_ipv6(h : String) : String
+  def self.unwrap_ipv6(h: String) -> String
     if h.starts_with?("[") && h.ends_with?("]") && h.bytesize >= 2
       h[1, h.bytesize - 2]
     else
@@ -496,7 +496,7 @@ pub class URI
   # (`file:///x`) are answered as they are. What `IDNA.to_ascii` refuses
   # is its `IdnaError`, and so is a malformed escape. `hostname` is not
   # this: it answers what the reference wrote.
-  def self.ascii_host(host : String) : String | IdnaError
+  def self.ascii_host(host: String) -> String | IdnaError
     return host if host.empty? || (host.starts_with?("[") && host.ends_with?("]"))
     name = host.index('%') ? URI.decode?(host) : host
     return IdnaError.new("IDNA: #{host.inspect} has a malformed percent escape") unless name
@@ -509,38 +509,38 @@ pub class URI
   # section 2.2 counts a different URI, and `é` came back `%C3%A9`. The
   # getters decode; the setters and the constructor encode what they are
   # given with `encode_userinfo`.
-  def user : String?
+  def user -> String?
     u = @user
     u ? URI.decode(u) : nil
   end
 
-  def user=(user : String?) : Nil
+  def user=(user: String?) -> Nil
     @user = user ? URI.encode_userinfo(user) : nil
   end
 
-  def password : String?
+  def password -> String?
     p = @password
     p ? URI.decode(p) : nil
   end
 
-  def password=(password : String?) : Nil
+  def password=(password: String?) -> Nil
     @password = password ? URI.encode_userinfo(password) : nil
   end
 
   # The user and the password as written, taken as they are.
-  def written_userinfo(user : String?, password : String?) : Nil
+  def written_userinfo(user: String?, password: String?) -> Nil
     @user = user
     @password = password
   end
 
-  def userinfo : String?
+  def userinfo -> String?
     u = user
     return nil unless u
     p = password
     p ? (u + ":" + p) : u
   end
 
-  def userinfo=(info : String?) : Nil
+  def userinfo=(info: String?) -> Nil
     if info
       colon = info.index(':')
       if colon
@@ -555,28 +555,28 @@ pub class URI
     end
   end
 
-  def absolute? : Bool
+  def absolute? -> Bool
     !@scheme.nil?
   end
 
-  def relative? : Bool
+  def relative? -> Bool
     @scheme.nil?
   end
 
-  def opaque? : Bool
+  def opaque? -> Bool
     !@scheme.nil? && @host.nil? && !@path.starts_with?("/")
   end
 
-  def query_params : Params
+  def query_params -> Params
     Params.parse(@query || "")
   end
 
-  def query_params=(params : Params) : Nil
+  def query_params=(params: Params) -> Nil
     @query = params.empty? ? nil : params.to_s
   end
 
   # Borrow legacy fields for tape operations; only retention copies them.
-  def as_tape : ParsedURI
+  def as_tape -> ParsedURI
     parsed = ParsedURI.new
     parsed.scheme = @scheme ? @scheme.as(String).as_tape : nil
     parsed.host = @host ? @host.as(String).as_tape : nil
@@ -590,7 +590,7 @@ pub class URI
   end
 
   # `userinfo@host:port`, the userinfo and host written as stored.
-  def authority(w : String::Builder) : Nil
+  def authority(w: String::Builder) -> Nil
     if user = @user
       w << user
       if password = @password
@@ -606,12 +606,12 @@ pub class URI
     end
   end
 
-  def authority : String?
+  def authority -> String?
     return nil unless @host || @user || @port
     String.build { |w| authority(w) }
   end
 
-  def to_s(w : String::Builder) : Nil
+  def to_s(w: String::Builder) -> Nil
     if scheme = @scheme
       w << scheme << ":"
     end
@@ -653,7 +653,7 @@ pub class URI
     end
   end
 
-  def to_s : String
+  def to_s -> String
     String.build { |w| to_s(w) }
   end
 
@@ -661,11 +661,11 @@ pub class URI
   # are. Without it every URI hashed to its type, so `http://a/` and
   # `https://b:8/x?y#z` hashed alike and a table of 16,000 URI keys took
   # 11.3 s to fill where the same texts as strings took 4 ms.
-  def hash : Int32
+  def hash -> Int32
     {@scheme, @host, @port, @path, @query, @user, @password, @fragment}.hash
   end
 
-  def dup : URI
+  def dup -> URI
     copy = URI.new(
       scheme: @scheme,
       host: @host,
@@ -680,7 +680,7 @@ pub class URI
 
   # The userinfo is compared as written, as the path is: `u%3Btype%3Da` and
   # `u;type=a` are two URIs (RFC 3986 section 2.2).
-  def ==(other : URI) : Bool
+  def ==(other: URI) -> Bool
     @scheme == other.scheme &&
       @host == other.host &&
       @port == other.port &&
@@ -696,7 +696,7 @@ pub class URI
   # =========================================================================
 
   # Unreserved characters: ALPHA / DIGIT / "-" / "." / "_" / "~"
-  def self.unreserved?(byte : UInt8) : Bool
+  def self.unreserved?(byte: UInt8) -> Bool
     (byte >= 97_u8 && byte <= 122_u8) ||  # a-z
       (byte >= 65_u8 && byte <= 90_u8) || # A-Z
       (byte >= 48_u8 && byte <= 57_u8) || # 0-9
@@ -707,7 +707,7 @@ pub class URI
   end
 
   # Gen-delims: ":" / "/" / "?" / "#" / "[" / "]" / "@"
-  def self.gen_delim?(byte : UInt8) : Bool
+  def self.gen_delim?(byte: UInt8) -> Bool
     byte == 58_u8 ||   # :
       byte == 47_u8 || # /
       byte == 63_u8 || # ?
@@ -718,7 +718,7 @@ pub class URI
   end
 
   # Sub-delims: "!" / "$" / "&" / "'" / "(" / ")" / "*" / "+" / "," / ";" / "="
-  def self.sub_delim?(byte : UInt8) : Bool
+  def self.sub_delim?(byte: UInt8) -> Bool
     byte == 33_u8 ||   # !
       byte == 36_u8 || # $
       byte == 38_u8 || # &
@@ -732,11 +732,11 @@ pub class URI
       byte == 61_u8    # =
   end
 
-  def self.reserved?(byte : UInt8) : Bool
+  def self.reserved?(byte: UInt8) -> Bool
     gen_delim?(byte) || sub_delim?(byte)
   end
 
-  private def self.hex_value(byte : UInt8) : Int32
+  private def self.hex_value(byte: UInt8) -> Int32
     if byte >= 48_u8 && byte <= 57_u8
       (byte - 48_u8).to_i
     elsif byte >= 65_u8 && byte <= 70_u8
@@ -748,14 +748,14 @@ pub class URI
     end
   end
 
-  private def self.hex_char(nibble : Int32) : UInt8
+  private def self.hex_char(nibble: Int32) -> UInt8
     nibble < 10 ? (48 + nibble).to_u8 : (65 + nibble - 10).to_u8
   end
 
   # Which bytes an encoder writes as themselves; everything else,
   # `%` included, becomes `%XX`, so every encoder here is injective and
   # `decode(encode(s)) == s` for any `s`.
-  private def self.keep?(b : UInt8, level : Int32) : Bool
+  private def self.keep?(b: UInt8, level: Int32) -> Bool
     return true if unreserved?(b)
     case level
     when 0 then reserved?(b)  # encode: RFC 3986 reserved characters pass
@@ -765,14 +765,14 @@ pub class URI
     end
   end
 
-  private def self.percent_encode(str : String, level : Int32, space_to_plus : Bool) : String
+  private def self.percent_encode(str: String, level: Int32, space_to_plus: Bool) -> String
     String.build(str.bytesize * 3) do |w|
       percent_encode(str, w, level, space_to_plus)
     end
   end
 
-  private def self.percent_encode(str : String, writer : String::Builder,
-                                  level : Int32, space_to_plus : Bool) : Nil
+  private def self.percent_encode(str: String, writer: String::Builder,
+                                  level: Int32, space_to_plus: Bool) -> Nil
     str.each_byte do |b|
       if b == 32_u8 && space_to_plus
         writer.push(43_u8)
@@ -786,25 +786,25 @@ pub class URI
     end
   end
 
-  def self.encode_www_form(str : String, writer : String::Builder,
-                           space_to_plus : Bool = true) : Nil
+  def self.encode_www_form(str: String, writer: String::Builder,
+                           space_to_plus: Bool = true) -> Nil
     percent_encode(str, writer, 2, space_to_plus)
   end
 
-  def self.encode(str : String, writer : String::Builder,
-                  space_to_plus : Bool = false) : Nil
+  def self.encode(str: String, writer: String::Builder,
+                  space_to_plus: Bool = false) -> Nil
     percent_encode(str, writer, 0, space_to_plus)
   end
 
-  def self.encode_path(str : String, writer : String::Builder) : Nil
+  def self.encode_path(str: String, writer: String::Builder) -> Nil
     percent_encode(str, writer, 1, false)
   end
 
-  def self.encode_userinfo(str : String, writer : String::Builder) : Nil
+  def self.encode_userinfo(str: String, writer: String::Builder) -> Nil
     percent_encode(str, writer, 3, false)
   end
 
-  def self.encode_path_segment(str : String, writer : String::Builder) : Nil
+  def self.encode_path_segment(str: String, writer: String::Builder) -> Nil
     percent_encode(str, writer, 2, false)
   end
 
@@ -813,31 +813,31 @@ pub class URI
   # `"+"` when *space_to_plus*, which then writes a `+` as `"%2B"`). Bytes
   # above ASCII are encoded one by one, so UTF-8 text round-trips through
   # `decode`.
-  def self.encode(str : String, space_to_plus : Bool = false) : String
+  def self.encode(str: String, space_to_plus: Bool = false) -> String
     percent_encode(str, 0, space_to_plus)
   end
 
   # Encodes a path, keeping `/` between its segments.
-  def self.encode_path(str : String) : String
+  def self.encode_path(str: String) -> String
     percent_encode(str, 1, false)
   end
 
   # Encodes a user or a password for the authority: unreserved bytes and
   # the sub-delims, which RFC 3986 section 3.2.1 lets userinfo hold, pass;
   # `:`, which separates the two, and `@`, which ends them, do not.
-  def self.encode_userinfo(str : String) : String
+  def self.encode_userinfo(str: String) -> String
     percent_encode(str, 3, false)
   end
 
   # Encodes one path segment: only unreserved bytes pass.
-  def self.encode_path_segment(str : String) : String
+  def self.encode_path_segment(str: String) -> String
     percent_encode(str, 2, false)
   end
 
   # Encodes a form field the application/x-www-form-urlencoded way: a
   # space is `+` unless *space_to_plus* is false, and only unreserved
   # bytes pass.
-  def self.encode_www_form(str : String, space_to_plus : Bool = true) : String
+  def self.encode_www_form(str: String, space_to_plus: Bool = true) -> String
     percent_encode(str, 2, space_to_plus)
   end
 
@@ -845,7 +845,7 @@ pub class URI
   # `decode?` answers nil and `decode` panics for a `%` not followed by
   # two hex digits; a multi-byte UTF-8 character encoded byte by byte
   # comes back as the character.
-  private def self.valid_escapes?(str : String) : Bool
+  private def self.valid_escapes?(str: String) -> Bool
     i = 0
     while i < str.bytesize
       if str[i] == 37_u8
@@ -859,8 +859,8 @@ pub class URI
     true
   end
 
-  def self.decode?(str : String, writer : String::Builder,
-                   plus_to_space : Bool = false) : Bool
+  def self.decode?(str: String, writer: String::Builder,
+                   plus_to_space: Bool = false) -> Bool
     return false unless valid_escapes?(str)
     i = 0
     while i < str.bytesize
@@ -876,21 +876,21 @@ pub class URI
     true
   end
 
-  def self.decode?(str : String, plus_to_space : Bool = false) : String?
+  def self.decode?(str: String, plus_to_space: Bool = false) -> String?
     return str if !str.index('%') && (!plus_to_space || !str.index('+'))
     writer = String::Builder.new(str.bytesize)
     decode?(str, writer, plus_to_space) ? writer.finish : nil
   end
 
-  def self.decode(str : String, plus_to_space : Bool = false) : String
+  def self.decode(str: String, plus_to_space: Bool = false) -> String
     decode?(str, plus_to_space) || raise "malformed percent escape"
   end
 
-  def self.decode_www_form?(str : String, plus_to_space : Bool = true) : String?
+  def self.decode_www_form?(str: String, plus_to_space: Bool = true) -> String?
     decode?(str, plus_to_space)
   end
 
-  def self.decode_www_form(str : String, plus_to_space : Bool = true) : String
+  def self.decode_www_form(str: String, plus_to_space: Bool = true) -> String
     decode(str, plus_to_space)
   end
 
@@ -905,25 +905,25 @@ pub class URI
   # in ...`), a `[` in the host with no `]`, a host with a byte a host
   # cannot hold, and a port that is not decimal digits or is above 65535.
   # Percent escapes are not checked here; `decode` does that.
-  def self.parse?(raw_url : String) : ParsedURI?
+  def self.parse?(raw_url: String) -> ParsedURI?
     result = scan(raw_url)
     result.is_a?(ParsedURI) ? result : nil
   end
 
-  def self.parse(raw_url : String) : ParsedURI
+  def self.parse(raw_url: String) -> ParsedURI
     result = scan(raw_url)
     return result if result.is_a?(ParsedURI)
     raise result
   end
 
-  private def self.scheme_byte?(c : UInt8, first : Bool) : Bool
+  private def self.scheme_byte?(c: UInt8, first: Bool) -> Bool
     return true if (c >= 97_u8 && c <= 122_u8) || (c >= 65_u8 && c <= 90_u8)
     return false if first
     (c >= 48_u8 && c <= 57_u8) || c == 43_u8 || c == 45_u8 || c == 46_u8
   end
 
   # Input views on success, or a diagnostic on the caller's tape.
-  private def self.scan(s : String) : ParsedURI | String
+  private def self.scan(s: String) -> ParsedURI | String
     uri = ParsedURI.new
     raw = s
     len = s.bytesize
@@ -1124,17 +1124,17 @@ pub class URI
   # time in the square of the path's length: 132 KB of `/a/./b/../c` took
   # 12.8 s in a release build, where splitting it at its slashes took 3 ms.
 
-  def self.resolved_path(path : String, texts : String::Builder) : String
+  def self.resolved_path(path: String, texts: String::Builder) -> String
     at = texts.bytesize
     remove_dot_segments(path, texts)
     texts.finish[at, texts.bytesize - at]
   end
 
-  def self.remove_dot_segments(path : String) : String
+  def self.remove_dot_segments(path: String) -> String
     String.build(path.bytesize) { |w| remove_dot_segments(path, w) }
   end
 
-  def self.remove_dot_segments(path : String, w : String::Builder) : Nil
+  def self.remove_dot_segments(path: String, w: String::Builder) -> Nil
     raw = path
     len = path.bytesize
     capacity = 1
@@ -1199,7 +1199,7 @@ pub class URI
   # climbs out of, and a path that ends in a dot segment names a
   # directory, so `a/..` is `./`.
 
-  def self.remove_relative_dot_segments(path : String) : String
+  def self.remove_relative_dot_segments(path: String) -> String
     return path if path.empty?
     segments = path.split('/')
     kept = Array(String).new(segments.size)
@@ -1237,7 +1237,7 @@ pub class URI
   # =========================================================================
 
   # Resolves *ref* against this URI as Base URI according to RFC 3986 section 5.2.
-  def resolve(ref : URI | String) : URI
+  def resolve(ref: URI | String) -> URI
     r = ref.is_a?(URI) ? ref : URI.parse(ref).to_uri
 
     # 5.2.2. Transform References
@@ -1287,13 +1287,13 @@ pub class URI
     t
   end
 
-  def resolve_to(ref : URI | String, writer : String::Builder) : Nil
+  def resolve_to(ref: URI | String, writer: String::Builder) -> Nil
     reference = ref.is_a?(URI) ? ref.as_tape : URI.parse(ref)
     as_tape.resolve_to(reference, writer)
   end
 
   # RFC 3986 Section 5.2.3: Merge Paths
-  private def merge_paths(base_path : String, ref_path : String) : String
+  private def merge_paths(base_path: String, ref_path: String) -> String
     has_auth = !@host.nil? || !@user.nil? || !@port.nil?
     if has_auth && base_path.empty?
       "/" + ref_path
@@ -1311,7 +1311,7 @@ pub class URI
   # Normalization
   # =========================================================================
 
-  def self.default_port(scheme : String) : Int32?
+  def self.default_port(scheme: String) -> Int32?
     s = scheme.downcase
     if s == "http" || s == "ws"
       80
@@ -1328,7 +1328,7 @@ pub class URI
     end
   end
 
-  def normalize : URI
+  def normalize -> URI
     as_tape.normalize.to_uri
   end
 end

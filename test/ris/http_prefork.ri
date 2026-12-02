@@ -11,16 +11,16 @@ end
 
 @[OnTape]
 struct Handler
-  @calls : Array(Int32)
+  @calls: Array(Int32)
 
   def initialize(@calls)
   end
 
-  def listening(port : Int32) : Nil
+  def listening(port: Int32) -> Nil
     RisBoard.post(Ready.new)
   end
 
-  def call(req : Incoming, res : Outgoing) : Nil
+  def call(req: Incoming, res: Outgoing) -> Nil
     raise "request panic mentioning socket" if req.path == "/panic"
     if req.path == "/cancel"
       IyiScheduler.cancel(IyiScheduler.current)

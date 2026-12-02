@@ -10,7 +10,7 @@
 # Like `Enumerable`, `Iterator` uses an associated type `type Elem`. The core
 # requirement is a single method:
 #
-#     abstract def next : Elem | Stop
+#     abstract def next -> Elem | Stop
 #
 # Answering `Stop` signals exhaustion. It is no value of any element type,
 # so a nil element is an element: with `next : Elem?` the end was nil, and
@@ -31,7 +31,7 @@
 #
 # Passing `Elem` explicitly as a type parameter `T` solves this completely:
 #
-#     def map(&func : Elem -> U) : MapIterator(self, Elem, U) forall U
+#     def map(&func: Elem -> U) -> MapIterator(self, Elem, U) forall U
 #       MapIterator(self, Elem, U).new(self, func)
 #     end
 #
@@ -42,7 +42,7 @@
 #
 # ## Why Enumerable does not have #lazy
 #
-# `Enumerable` defines `abstract def each(& : Elem -> Nil) : Nil`. A push-based
+# `Enumerable` defines `abstract def each(& : Elem -> Nil) -> Nil`. A push-based
 # interface cannot be converted to a pull-based iterator without either:
 # 1. Buffering the entire sequence into an array, which destroys laziness and
 #    hangs on infinite sequences, or
@@ -80,14 +80,14 @@ end
 pub trait Iterator
   type Elem
 
-  abstract def next : Elem | Stop
+  abstract def next -> Elem | Stop
 
   # Convenience constructor for arrays.
-  def self.of(array : Array(T)) : ArrayIterator(T) forall T
+  def self.of(array: Array(T)) -> ArrayIterator(T) forall T
     ArrayIterator(T).new(array)
   end
 
-  def self.of(range : Range(B, E)) : RangeIterator(B, E) forall B, E
+  def self.of(range: Range(B, E)) -> RangeIterator(B, E) forall B, E
     RangeIterator(B, E).new(range)
   end
 
@@ -96,60 +96,60 @@ pub trait Iterator
   # and then refused from inside `RangeIterator#next`, "expected argument
   # #1 to 'Int32#<' to be ... not Nil", a line of this file. A beginless
   # range has no first element to count from, and is refused at the call.
-  def self.of(range : Range(B, Nil)) : EndlessRangeIterator(B) forall B
+  def self.of(range: Range(B, Nil)) -> EndlessRangeIterator(B) forall B
     EndlessRangeIterator(B).new(range.begin)
   end
 
-  def self.of(range : Range(Nil, E)) : Nil forall E
+  def self.of(range: Range(Nil, E)) -> Nil forall E
     {% raise "Iterator.of takes a range with a beginning: a beginless range has no first element to count up from" %}
   end
 
-  def self.of_keys(hash : Hash(K, V)) : KeyIterator(K, V) forall K, V
+  def self.of_keys(hash: Hash(K, V)) -> KeyIterator(K, V) forall K, V
     KeyIterator(K, V).new(hash)
   end
 
-  def self.of_values(hash : Hash(K, V)) : ValueIterator(K, V) forall K, V
+  def self.of_values(hash: Hash(K, V)) -> ValueIterator(K, V) forall K, V
     ValueIterator(K, V).new(hash)
   end
 
-  def self.of_entries(hash : Hash(K, V)) : EntryIterator(K, V) forall K, V
+  def self.of_entries(hash: Hash(K, V)) -> EntryIterator(K, V) forall K, V
     EntryIterator(K, V).new(hash)
   end
 
   # ---- lazy adaptors -------------------------------------------------------
 
-  def map(&func : Elem -> U) : MapIterator(self, Elem, U) forall U
+  def map(&func: Elem -> U) -> MapIterator(self, Elem, U) forall U
     MapIterator(self, Elem, U).new(self, func)
   end
 
-  def select(&func : Elem -> Bool) : SelectIterator(self, Elem)
+  def select(&func: Elem -> Bool) -> SelectIterator(self, Elem)
     SelectIterator(self, Elem).new(self, func)
   end
 
-  def reject(&func : Elem -> Bool) : RejectIterator(self, Elem)
+  def reject(&func: Elem -> Bool) -> RejectIterator(self, Elem)
     RejectIterator(self, Elem).new(self, func)
   end
 
-  def take(n : Int32) : TakeIterator(self, Elem)
+  def take(n: Int32) -> TakeIterator(self, Elem)
     # Refused at the door, where the caller can see it: a negative prefix is
     # not a prefix, and `Enumerable#take` refuses it in the same words.
     # Zero still yields nothing, which is what an empty prefix is.
     TakeIterator(self, Elem).new(self, n)
   end
 
-  def first(n : Int32) : TakeIterator(self, Elem)
+  def first(n: Int32) -> TakeIterator(self, Elem)
     take(n)
   end
 
-  def take_while(&func : Elem -> Bool) : TakeWhileIterator(self, Elem)
+  def take_while(&func: Elem -> Bool) -> TakeWhileIterator(self, Elem)
     TakeWhileIterator(self, Elem).new(self, func)
   end
 
-  def skip(n : Int32) : SkipIterator(self, Elem)
+  def skip(n: Int32) -> SkipIterator(self, Elem)
     SkipIterator(self, Elem).new(self, n)
   end
 
-  def skip_while(&func : Elem -> Bool) : SkipWhileIterator(self, Elem)
+  def skip_while(&func: Elem -> Bool) -> SkipWhileIterator(self, Elem)
     SkipWhileIterator(self, Elem).new(self, func)
   end
 
@@ -160,34 +160,34 @@ pub trait Iterator
   # caller's line, the argument's type and `O`. A chain of two element
   # types yields either, as the other library's does: it was a return-type
   # error inside `ChainIterator`.
-  def zip(other : O) : ZipIterator(self, Elem, O, O::Elem) forall O : Iterator
+  def zip(other: O) -> ZipIterator(self, Elem, O, O::Elem) forall O : Iterator
     ZipIterator(self, Elem, O, O::Elem).new(self, other)
   end
 
-  def chain(other : O) : ChainIterator(self, O, Elem | O::Elem) forall O : Iterator
+  def chain(other: O) -> ChainIterator(self, O, Elem | O::Elem) forall O : Iterator
     ChainIterator(self, O, Elem | O::Elem).new(self, other)
   end
 
-  def flat_map(&func : Elem -> Array(U)) : FlatMapIterator(self, Elem, U) forall U
+  def flat_map(&func: Elem -> Array(U)) -> FlatMapIterator(self, Elem, U) forall U
     FlatMapIterator(self, Elem, U).new(self, func)
   end
 
-  def each_slice(n : Int32) : SliceIterator(self, Elem)
+  def each_slice(n: Int32) -> SliceIterator(self, Elem)
     # Refused at the door, the way `Indexable` and `Enumerable` refuse it:
     # an adaptor built with a window of zero yielded nothing from one tower
     # and shifted an empty array in this one.
     SliceIterator(self, Elem).new(self, n)
   end
 
-  def each_cons(n : Int32) : ConsIterator(self, Elem)
+  def each_cons(n: Int32) -> ConsIterator(self, Elem)
     ConsIterator(self, Elem).new(self, n)
   end
 
-  def with_index(offset : Int32 = 0) : WithIndexIterator(self, Elem)
+  def with_index(offset: Int32 = 0) -> WithIndexIterator(self, Elem)
     WithIndexIterator(self, Elem).new(self, offset)
   end
 
-  def with_index(offset : Int32 = 0, & : Elem, Int32 -> Nil) : Nil
+  def with_index(offset: Int32 = 0, & : Elem, Int32 -> Nil) -> Nil
     i = offset
     until (item = self.next).is_a?(Stop)
       yield item, i
@@ -195,15 +195,15 @@ pub trait Iterator
     end
   end
 
-  def cycle : CycleIterator(self, Elem)
+  def cycle -> CycleIterator(self, Elem)
     CycleIterator(self, Elem).new(self)
   end
 
-  def cycle(n : Int32) : CycleNIterator(self, Elem)
+  def cycle(n: Int32) -> CycleNIterator(self, Elem)
     CycleNIterator(self, Elem).new(self, n)
   end
 
-  def step(n : Int32) : StepIterator(self, Elem)
+  def step(n: Int32) -> StepIterator(self, Elem)
     # Refused at the door, the way `each_slice` and `each_cons` above refuse
     # it, and in the sentence `Enumerable#each_step` uses. `StepIterator` also
     # refused a zero step, but from a struct the caller never named and with
@@ -211,13 +211,13 @@ pub trait Iterator
     StepIterator(self, Elem).new(self, n)
   end
 
-  def compact_map(&func : Elem -> U?) : CompactMapIterator(self, Elem, U) forall U
+  def compact_map(&func: Elem -> U?) -> CompactMapIterator(self, Elem, U) forall U
     CompactMapIterator(self, Elem, U).new(self, func)
   end
 
   # ---- terminals -----------------------------------------------------------
 
-  def each(& : Elem -> Nil) : Nil
+  def each(& : Elem -> Nil) -> Nil
     until (item = self.next).is_a?(Stop)
       yield item
     end
@@ -225,7 +225,7 @@ pub trait Iterator
 
   # A loop of its own, not `each` with a block: the checker cannot see
   # what a block handed to `each` keeps (checker-open-questions Q6).
-  def to_a : Array(Elem)
+  def to_a -> Array(Elem)
     result = [] of Elem
     until (item = self.next).is_a?(Stop)
       result << item
@@ -233,13 +233,13 @@ pub trait Iterator
     result
   end
 
-  def reduce(initial : U, & : U, Elem -> U) : U forall U
+  def reduce(initial: U, & : U, Elem -> U) -> U forall U
     acc = initial
     each { |e| acc = yield acc, e }
     acc
   end
 
-  def reduce?(& : Elem, Elem -> Elem) : Elem?
+  def reduce?(& : Elem, Elem -> Elem) -> Elem?
     acc = nil
     each do |e|
       current = acc
@@ -248,19 +248,19 @@ pub trait Iterator
     acc
   end
 
-  def count : Int32
+  def count -> Int32
     n = 0
     each { |e| n = n + 1 }
     n
   end
 
-  def count(& : Elem -> Bool) : Int32
+  def count(& : Elem -> Bool) -> Int32
     n = 0
     each { |e| n = n + 1 if yield e }
     n
   end
 
-  def size : Int32
+  def size -> Int32
     count
   end
 
@@ -273,22 +273,22 @@ pub trait Iterator
   # and no more. Said here because a method spelled like a question that
   # quietly takes elements is the kind of thing a caller finds out from the
   # answer to the *next* question.
-  def any? : Bool
+  def any? -> Bool
     each { |e| return true if e }
     false
   end
 
-  def any?(& : Elem -> Bool) : Bool
+  def any?(& : Elem -> Bool) -> Bool
     each { |e| return true if yield e }
     false
   end
 
-  def all?(& : Elem -> Bool) : Bool
+  def all?(& : Elem -> Bool) -> Bool
     each { |e| return false unless yield e }
     true
   end
 
-  def none?(& : Elem -> Bool) : Bool
+  def none?(& : Elem -> Bool) -> Bool
     each { |e| return false if yield e }
     true
   end
@@ -298,23 +298,23 @@ pub trait Iterator
   # wants the panic writes `|| raise` as the prelude does. `first?`/`first`
   # below keeps its pair — an exhausted iterator has no first element, which
   # is a question with no answer.
-  def find(& : Elem -> Bool) : Elem?
+  def find(& : Elem -> Bool) -> Elem?
     each { |e| return e if yield e }
     nil
   end
 
-  def first? : Elem?
+  def first? -> Elem?
     item = self.next
     item.is_a?(Stop) ? nil : item
   end
 
-  def first : Elem
+  def first -> Elem
     item = self.next
     return item unless item.is_a?(Stop)
     raise "first of an empty collection"
   end
 
-  def max : Elem where Elem : Comparable
+  def max -> Elem where Elem : Comparable
     best = nil
     each do |e|
       current = best
@@ -329,7 +329,7 @@ pub trait Iterator
   # an empty source has no largest element, so the plain name raising is
   # the common case. This file keeps the same pair for `first?`/`first`,
   # and answers `find` with nil, where not finding is the ordinary outcome.
-  def max? : Elem? where Elem : Comparable
+  def max? -> Elem? where Elem : Comparable
     best = nil
     each do |e|
       current = best
@@ -338,7 +338,7 @@ pub trait Iterator
     best
   end
 
-  def min : Elem where Elem : Comparable
+  def min -> Elem where Elem : Comparable
     best = nil
     each do |e|
       current = best
@@ -350,7 +350,7 @@ pub trait Iterator
   end
 
   # And the same pair at the other end.
-  def min? : Elem? where Elem : Comparable
+  def min? -> Elem? where Elem : Comparable
     best = nil
     each do |e|
       current = best
@@ -359,13 +359,13 @@ pub trait Iterator
     best
   end
 
-  def sum : Elem where Elem : Num
+  def sum -> Elem where Elem : Num
     acc = Elem.zero
     each { |e| acc = acc.add(e) }
     acc
   end
 
-  def product : Elem where Elem : Num
+  def product -> Elem where Elem : Num
     acc = Elem.one
     each { |e| acc = acc.mul(e) }
     acc
@@ -376,10 +376,10 @@ end
 # with no end, as an endless range does in the other library.
 @[OnTape]
 pub class EndlessRangeIterator(B)
-  def initialize(@current : B)
+  def initialize(@current: B)
   end
 
-  def next : B
+  def next -> B
     val = @current
     @current = val + 1
     val
@@ -412,11 +412,11 @@ end
 # `next` twice, once on the type and once in the `impl`.
 @[OnTape]
 pub class ArrayIterator(T)
-  def initialize(@array : Array(T))
+  def initialize(@array: Array(T))
     @index = 0
   end
 
-  def next : T | Stop
+  def next -> T | Stop
     if @index < @array.size
       item = @array[@index]
       @index = @index + 1
@@ -437,16 +437,16 @@ end
 # after the last element would overflow.
 @[OnTape]
 pub class RangeIterator(B, E)
-  @range : Range(B, E)
-  @current : B
-  @done : Bool
+  @range: Range(B, E)
+  @current: B
+  @done: Bool
 
-  def initialize(@range : Range(B, E))
+  def initialize(@range: Range(B, E))
     @current = @range.begin
     @done = false
   end
 
-  def next : B | Stop
+  def next -> B | Stop
     return Stop.new if @done
     val = @current
     if val < @range.end
@@ -473,15 +473,15 @@ end
 # does not change what it yields.
 @[OnTape]
 pub struct KeyIterator(K, V)
-  @keys : Array(K)
-  @index : Int32
+  @keys: Array(K)
+  @index: Int32
 
-  def initialize(hash : Hash(K, V))
+  def initialize(hash: Hash(K, V))
     @keys = hash.keys
     @index = 0
   end
 
-  def next : K | Stop
+  def next -> K | Stop
     return Stop.new if @index >= @keys.size
     key = @keys[@index]
     @index = @index + 1
@@ -496,15 +496,15 @@ end
 @[OnTape]
 
 pub struct ValueIterator(K, V)
-  @values : Array(V)
-  @index : Int32
+  @values: Array(V)
+  @index: Int32
 
-  def initialize(hash : Hash(K, V))
+  def initialize(hash: Hash(K, V))
     @values = hash.values
     @index = 0
   end
 
-  def next : V | Stop
+  def next -> V | Stop
     return Stop.new if @index >= @values.size
     val = @values[@index]
     @index = @index + 1
@@ -519,17 +519,17 @@ end
 @[OnTape]
 
 pub struct EntryIterator(K, V)
-  @keys : Array(K)
-  @values : Array(V)
-  @index : Int32
+  @keys: Array(K)
+  @values: Array(V)
+  @index: Int32
 
-  def initialize(hash : Hash(K, V))
+  def initialize(hash: Hash(K, V))
     @keys = hash.keys
     @values = hash.values
     @index = 0
   end
 
-  def next : Tuple(K, V) | Stop
+  def next -> Tuple(K, V) | Stop
     return Stop.new if @index >= @keys.size
     entry = {@keys[@index], @values[@index]}
     @index = @index + 1
@@ -543,10 +543,10 @@ end
 
 @[OnTape]
 pub struct MapIterator(I, T, U)
-  def initialize(@iter : I, @func : T -> U)
+  def initialize(@iter: I, @func: T -> U)
   end
 
-  def next : U | Stop
+  def next -> U | Stop
     item = @iter.next
     if item.is_a?(Stop)
       Stop.new
@@ -562,10 +562,10 @@ end
 
 @[OnTape]
 pub struct SelectIterator(I, T)
-  def initialize(@iter : I, @func : T -> Bool)
+  def initialize(@iter: I, @func: T -> Bool)
   end
 
-  def next : T | Stop
+  def next -> T | Stop
     until (item = @iter.next).is_a?(Stop)
       if @func.call(item)
         return item
@@ -581,10 +581,10 @@ end
 
 @[OnTape]
 pub struct RejectIterator(I, T)
-  def initialize(@iter : I, @func : T -> Bool)
+  def initialize(@iter: I, @func: T -> Bool)
   end
 
-  def next : T | Stop
+  def next -> T | Stop
     until (item = @iter.next).is_a?(Stop)
       unless @func.call(item)
         return item
@@ -601,12 +601,12 @@ end
 @[OnTape]
 
 pub class TakeIterator(I, T)
-  def initialize(@iter : I, @n : Int32)
+  def initialize(@iter: I, @n: Int32)
     raise "negative count: #{@n}" if @n < 0
     @count = 0
   end
 
-  def next : T | Stop
+  def next -> T | Stop
     # Every pull counts, an empty one too, as in the other library: a pull
     # that came back empty was not counted, so the next call pulled the
     # exhausted source again and ran its blocks once more.
@@ -626,11 +626,11 @@ end
 @[OnTape]
 
 pub class TakeWhileIterator(I, T)
-  def initialize(@iter : I, @func : T -> Bool)
+  def initialize(@iter: I, @func: T -> Bool)
     @done = false
   end
 
-  def next : T | Stop
+  def next -> T | Stop
     if @done
       Stop.new
     else
@@ -652,12 +652,12 @@ end
 @[OnTape]
 
 pub class SkipIterator(I, T)
-  def initialize(@iter : I, @n : Int32)
+  def initialize(@iter: I, @n: Int32)
     raise "negative count: #{@n}" if @n < 0
     @skipped = 0
   end
 
-  def next : T | Stop
+  def next -> T | Stop
     while @skipped < @n
       item = @iter.next
       if item.is_a?(Stop)
@@ -676,11 +676,11 @@ end
 @[OnTape]
 
 pub class SkipWhileIterator(I, T)
-  def initialize(@iter : I, @func : T -> Bool)
+  def initialize(@iter: I, @func: T -> Bool)
     @skipping = true
   end
 
-  def next : T | Stop
+  def next -> T | Stop
     while @skipping
       item = @iter.next
       if item.is_a?(Stop)
@@ -703,14 +703,14 @@ end
 
 @[OnTape]
 pub struct ZipIterator(I1, T1, I2, T2)
-  def initialize(@iter1 : I1, @iter2 : I2)
+  def initialize(@iter1: I1, @iter2: I2)
   end
 
   # Asks the second source only when the first has an element. Asking both
   # took one from the second each time the first had run out: after
   # `a.zip(b).to_a` with `a` = [1] and `b` = [10, 20, 30], `b.next`
   # answered 30 where the other library and Python's `zip` answer 20.
-  def next : Tuple(T1, T2) | Stop
+  def next -> Tuple(T1, T2) | Stop
     item1 = @iter1.next
     return Stop.new if item1.is_a?(Stop)
     item2 = @iter2.next
@@ -726,11 +726,11 @@ end
 @[OnTape]
 
 pub class ChainIterator(I1, I2, T)
-  def initialize(@iter1 : I1, @iter2 : I2)
+  def initialize(@iter1: I1, @iter2: I2)
     @first_done = false
   end
 
-  def next : T | Stop
+  def next -> T | Stop
     if !@first_done
       item = @iter1.next
       if !item.is_a?(Stop)
@@ -748,12 +748,12 @@ end
 
 @[OnTape]
 pub struct FlatMapIterator(I, T, U)
-  def initialize(@iter : I, @func : T -> Array(U))
+  def initialize(@iter: I, @func: T -> Array(U))
     @current_sub = [] of U
     @current_idx = 0
   end
 
-  def next : U | Stop
+  def next -> U | Stop
     loop do
       if @current_idx < @current_sub.size
         val = @current_sub[@current_idx]
@@ -776,11 +776,11 @@ end
 
 @[OnTape]
 pub struct SliceIterator(I, T)
-  def initialize(@iter : I, @n : Int32)
+  def initialize(@iter: I, @n: Int32)
     raise "slice size must be positive" if @n <= 0
   end
 
-  def next : Array(T) | Stop
+  def next -> Array(T) | Stop
     slice = [] of T
     while slice.size < @n
       item = @iter.next
@@ -804,13 +804,13 @@ end
 @[OnTape]
 
 pub struct ConsIterator(I, T)
-  def initialize(@iter : I, @n : Int32)
+  def initialize(@iter: I, @n: Int32)
     raise "cons size must be positive" if @n <= 0
     @window = [] of T
     @started = false
   end
 
-  def next : Array(T) | Stop
+  def next -> Array(T) | Stop
     if !@started
       @started = true
       while @window.size < @n
@@ -840,11 +840,11 @@ end
 @[OnTape]
 
 pub class WithIndexIterator(I, T)
-  def initialize(@iter : I, @offset : Int32)
+  def initialize(@iter: I, @offset: Int32)
     @index = @offset
   end
 
-  def next : Tuple(T, Int32) | Stop
+  def next -> Tuple(T, Int32) | Stop
     item = @iter.next
     if item.is_a?(Stop)
       Stop.new
@@ -863,13 +863,13 @@ end
 @[OnTape]
 
 pub struct CycleIterator(I, T)
-  def initialize(@iter : I)
+  def initialize(@iter: I)
     @cache = [] of T
     @cached = false
     @idx = 0
   end
 
-  def next : T | Stop
+  def next -> T | Stop
     if @cached
       return Stop.new if @cache.empty?
       if @idx >= @cache.size
@@ -900,14 +900,14 @@ end
 @[OnTape]
 
 pub struct CycleNIterator(I, T)
-  def initialize(@iter : I, @n : Int32)
+  def initialize(@iter: I, @n: Int32)
     @cache = [] of T
     @cached = false
     @idx = 0
     @cycles_left = @n
   end
 
-  def next : T | Stop
+  def next -> T | Stop
     return Stop.new if @cycles_left <= 0
     if @cached
       return Stop.new if @cache.empty?
@@ -942,12 +942,12 @@ end
 @[OnTape]
 
 pub class StepIterator(I, T)
-  def initialize(@iter : I, @by : Int32)
+  def initialize(@iter: I, @by: Int32)
     raise "step size must be positive" if @by <= 0
     @first = true
   end
 
-  def next : T | Stop
+  def next -> T | Stop
     if @first
       @first = false
       @iter.next
@@ -971,10 +971,10 @@ end
 
 @[OnTape]
 pub struct CompactMapIterator(I, T, U)
-  def initialize(@iter : I, @func : T -> U?)
+  def initialize(@iter: I, @func: T -> U?)
   end
 
-  def next : U | Stop
+  def next -> U | Stop
     until (item = @iter.next).is_a?(Stop)
       res = @func.call(item)
       unless res.nil?

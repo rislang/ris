@@ -10,14 +10,14 @@ import std/file::{File}
 import std/text
 
 # Minor faults so far, the tenth field of `/proc/self/stat` after the name.
-def minor_faults : Int64
+def minor_faults -> Int64
   stat = String.build(4096) { |writer| File.read("/proc/self/stat", writer) }
   tail = stat.split(')')[-1]
   fields = tail[1, tail.bytesize - 1].split(' ')
   fields[7].to_i64? || raise "invalid proc stat"
 end
 
-def hold : Int64
+def hold -> Int64
   sum = 0_i64
   tape do
     text = String.build(512 * 1024) do |w|
@@ -33,11 +33,11 @@ def hold : Int64
   sum
 end
 
-def start(g : IyiGroup) : IyiTask(Int64)
+def start(g: IyiGroup) -> IyiTask(Int64)
   g.spawn { hold }
 end
 
-def round : Int64
+def round -> Int64
   total = 0_i64
   group do |g|
     tasks = Array(IyiTask(Int64)).new(8)
@@ -51,7 +51,7 @@ def round : Int64
   total
 end
 
-def resident_kb : Int64
+def resident_kb -> Int64
   text = String.build(4096) { |writer| File.read("/proc/self/status", writer) }
   text.split('\n').each do |line|
     if line.starts_with?("RssAnon:")

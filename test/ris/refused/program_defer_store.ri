@@ -2,12 +2,12 @@
 class State
   @@log = Array(String).new
 
-  def self.keep(text : String)
+  def self.keep(text: String)
     @@log << text
   end
 end
 
-def run : Nil
+def run -> Nil
   text = String.new("request")
   defer State.keep(text)
 end

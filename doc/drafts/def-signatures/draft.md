@@ -110,3 +110,18 @@ test/cli/def_signature.sh runs `ris run` on a new-form file and
 * Drop `fail` (review: `return err` already type-checks): kept by user
   decision; it narrows the check to the Error members, which `return`
   does not.
+
+## Addendum 2026-12-02: the old form is refused
+
+The user decided (2026-12-02) to move everything to the new form at
+once: ris has no users, so there is no transition period. The old form
+`def f(x : T) : R` is an error in every file, the library's included;
+the error names the new form and carries the edit, so `ris check --fix`
+still rewrites it (needed when an iyi merge brings old-form code).
+`ris check types --fix` rewrites every old signature of a file in one
+pass ahead of its compile loop (`SignatureRewrite`); `--rewrite-only`
+makes only that rewrite. Fields take the same colon: `getter x: T`,
+`property x: T`, `@x: T`; `--fix` rewrites them and the formatter keeps
+either as written; the old field form is not refused. Private methods
+named `fail` in std/ became `bail`, since `fail` is a keyword in a `->`
+def. std/, src/ris/, samples/, test/ and the docs moved in one change.

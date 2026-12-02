@@ -10,7 +10,7 @@ import std/base64::{Base64}
 # and through Bzip2Reader over an IO, sizes and CRC-32s Python's; text
 # compressed and read back; what a reader refuses. No heap.
 
-def hex(v : UInt32) : String
+def hex(v: UInt32) -> String
   v.to_s(16).rjust(8, '0')
 end
 

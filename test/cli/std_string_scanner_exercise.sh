@@ -329,9 +329,9 @@ prove_broken "a count of bytes" "a count is characters" \
     width ='
 # A miss must be the last match: `[]?` after one is nil, not the old match.
 prove_broken "a miss that leaves no mark" "and the failure is the last match" \
-  '  def []?(n : Int32) : String?
+  '  def []?(n: Int32) -> String?
     return nil unless matched?
-' '  def []?(n : Int32) : String?
+' '  def []?(n: Int32) -> String?
 '
 prove_broken "an offset past the end accepted" "an offset past the end panics" \
   '    raise "string_scanner: offset #{position} is past the end of a string of #{@string.bytesize} bytes" if position > @string.bytesize

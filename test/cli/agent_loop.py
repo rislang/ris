@@ -95,17 +95,17 @@ def main():
     write("calc/add.ri", (
         "module calc/add\n\n"
         "# Adds two integers.\n"
-        "pub def add(a : Int32, b : Int32) : Int32\n  a + b\nend\n"
+        "pub def add(a: Int32, b: Int32) -> Int32\n  a + b\nend\n"
     ))
     write("calc/mul.ri", (
         "module calc/mul\n\n"
         "# Multiplies two integers.\n"
-        "pub def mul(a : Int32, b : Int32) : Int32\n  a * b\nend\n"
+        "pub def mul(a: Int32, b: Int32) -> Int32\n  a * b\nend\n"
     ))
     write("app.ri", (
         "module app\n\n"
-        "pub def shout(n : Int32) : Int32\n  n * 2\nend\n\n"
-        "pub def go() : Int32\n  shoutt(3)\nend\n\n"
+        "pub def shout(n: Int32) -> Int32\n  n * 2\nend\n\n"
+        "pub def go() -> Int32\n  shoutt(3)\nend\n\n"
         "go()\n"
     ))
     # A test asserts by exiting non-zero, and `assert` is the one word the
@@ -163,7 +163,7 @@ def main():
     # `C:\\work\\calc/deep.ri`, the module path's `/` inside a
     # backslashed root, which no tool matching paths matches to the file.
     os.makedirs(os.path.join(work, "calc", "deep"), exist_ok=True)
-    write("calc/deep/wrong.ri", "module calc/deep/wrong\n\npub def answer : Int32\n  \"no\"\nend\n")
+    write("calc/deep/wrong.ri", "module calc/deep/wrong\n\npub def answer -> Int32\n  \"no\"\nend\n")
     write("deep_user.ri", "module deep_user\n\nimport calc/deep/wrong::{answer}\n\nputs answer\n")
     proc = check_json("deep_user.ri", cwd=work)
     files = sorted({e["file"] for e in proc.frames if "wrong" in e.get("file", "")})
@@ -229,8 +229,8 @@ def main():
     # on now, in prose and in data, and pointing there converges.
     write("calc/typo.ri", (
         "module calc/typo\n\n"
-        "def helper(n : Int32) : Int32\n  n + 1\nend\n\n"
-        "pub def bump(n : Int32) : Int32\n  helperr(n)\nend\n"
+        "def helper(n: Int32) -> Int32\n  n + 1\nend\n\n"
+        "pub def bump(n: Int32) -> Int32\n  helperr(n)\nend\n"
     ))
     write("bumps.ri", (
         "module bumps\n\n"
@@ -260,7 +260,7 @@ def main():
     # `remaining` was "\n(in ...abss.ri:4)", and for `[Foo.new].sorted`
     # the `instantiating` frame and nothing under it, while check printed
     # the error each time.
-    write("calc/abss.ri", "module calc/abss\n\npub def answer : Int32\n  42.abss\nend\n")
+    write("calc/abss.ri", "module calc/abss\n\npub def answer -> Int32\n  42.abss\nend\n")
     write("answers.ri", "module answers\n\nimport calc/abss::{answer}\n\nputs answer\n")
     write("sorts.ri", "module sorts\n\nclass Foo\nend\n\nputs [Foo.new, Foo.new].sorted.size\n")
     far = fix_json("answers.ri", cwd=work).fixed.get("remaining", "")
@@ -282,10 +282,10 @@ def main():
     # def list). Each is one edit away and `fix` applies it.
     write("typos.ri", (
         "module typos\n\n"
-        "pub trait Loud\n  abstract def loud : String\nend\n\n"
-        "@[OnTape]\npub struct Word\n  getter text : String\n\n  def initialize(@text : String)\n  end\nend\n\n"
-        "impl Loud for Word\n  def loud : String\n    shut(text)\n  end\nend\n\n"
-        "def shout(text : String) : String\n  text.upcase\nend\n\n"
+        "pub trait Loud\n  abstract def loud -> String\nend\n\n"
+        "@[OnTape]\npub struct Word\n  getter text : String\n\n  def initialize(@text: String)\n  end\nend\n\n"
+        "impl Loud for Word\n  def loud -> String\n    shut(text)\n  end\nend\n\n"
+        "def shout(text: String) -> String\n  text.upcase\nend\n\n"
         "puts Word.new(\"ab\").loud.ljuts(5)\n"
         "x = 1 || \"a\"\nputs x.i_a?(Int32)\n"
     ))
@@ -302,9 +302,9 @@ def main():
     # to a trait parameter the message said "Write `impl Show for (Int32 |
     # Nil)`", which is refused as a union impl (iyi SPEC II.1).
     write("advice.ri", (
-        "trait Show\n  abstract def show : String\nend\n\n"
-        "impl Show for Int32\n  def show : String\n    \"i\"\n  end\nend\n\n"
-        "def f(x : Show) : String\n  x.show\nend\n\n"
+        "trait Show\n  abstract def show -> String\nend\n\n"
+        "impl Show for Int32\n  def show -> String\n    \"i\"\n  end\nend\n\n"
+        "def f(x: Show) -> String\n  x.show\nend\n\n"
         "v = Program.args.size > 10 ? 1 : nil\nputs f(v)\n"
     ))
     said = run("check", "types", "advice.ri", cwd=work).stderr
@@ -411,7 +411,7 @@ def main():
     # module - where `impl Comparable` is told the import.
     write("advice_enum.ri", (
         "struct Nums\nend\n\n"
-        "impl Enumerable for Nums\n  def each(& : Int32 -> Nil) : Nil\n  end\nend\n"
+        "impl Enumerable for Nums\n  def each(& : Int32 -> Nil) -> Nil\n  end\nend\n"
     ))
     said = run("check", "types", "advice_enum.ri", cwd=work).stderr
     step("`impl Enumerable` without its import names the import",
@@ -424,8 +424,8 @@ def main():
     # the same verdict
     write("uncalled.ri", (
         "module app\n\n"
-        "pub def go() : Int32\n  shoutt(3)\nend\n\n"
-        "pub def shout(n : Int32) : Int32\n  n * 2\nend\n"
+        "pub def go() -> Int32\n  shoutt(3)\nend\n\n"
+        "pub def shout(n: Int32) -> Int32\n  n * 2\nend\n"
     ))
     proc = run("check", "types", "uncalled.ri", cwd=work)
     step("check types the body nobody calls", proc.returncode == 1,
@@ -435,14 +435,14 @@ def main():
          proc.returncode == 1, "")
 
     # And a def nobody exports. R-2c's probe used to call from outside the
-    # module, so it could only reach what outside reaches: `def f : Int32`
+    # module, so it could only reach what outside reaches: `def f -> Int32`
     # with a body answering `"s"` passed `check` and `build` whenever
     # nothing called it, and `pub` was what decided whether the rule
     # applied. The probe is the definition asking about itself now.
     write("unexported.ri", (
         "module app3\n\n"
-        "def f : Int32\n  \"s\"\nend\n\n"
-        "pub struct P\n  private def g : Int32\n    \"s\"\n  end\nend\n"
+        "def f -> Int32\n  \"s\"\nend\n\n"
+        "pub struct P\n  private def g -> Int32\n    \"s\"\n  end\nend\n"
     ))
     proc = run("check", "types", "unexported.ri", cwd=work)
     step("an unexported def is typed at its definition too",
@@ -450,23 +450,23 @@ def main():
          "R-2c is not `pub`'s")
     write("unexported.ri", (
         "module app3\n\n"
-        "def f : Int32\n  1\nend\n\n"
-        "pub struct P\n  private def g : Int32\n    2\n  end\nend\n"
+        "def f -> Int32\n  1\nend\n\n"
+        "pub struct P\n  private def g -> Int32\n    2\n  end\nend\n"
     ))
     step("and the honest unexported def is clean",
          run("check", "types", "unexported.ri", cwd=work).returncode == 0, "")
 
     # And a script, which has no module header: its top-level defs are
     # the program's, and the program is a module to the compiler, so the
-    # rule took it for a mixin and typed none of them. `def g(x : Int32) :
+    # rule took it for a mixin and typed none of them. `def g(x: Int32) :
     # String` with `x` for a body passed `check` while nothing called it,
     # and the same def below a `module` header was refused.
-    write("script.ri", "def g(x : Int32) : String\n  x\nend\n")
+    write("script.ri", "def g(x: Int32) -> String\n  x\nend\n")
     proc = run("check", "types", "script.ri", cwd=work)
     step("a script's uncalled top-level def is typed at its definition",
          proc.returncode == 1 and "must return String but it is returning Int32" in (proc.stdout + proc.stderr),
          " ".join((proc.stdout + proc.stderr).strip().splitlines()[-1:]))
-    write("script.ri", "def g(x : Int32) : String\n  x.to_s\nend\n")
+    write("script.ri", "def g(x: Int32) -> String\n  x.to_s\nend\n")
     step("and the honest script is clean",
          run("check", "types", "script.ri", cwd=work).returncode == 0, "")
 
@@ -477,14 +477,14 @@ def main():
     # reported now, each at its own line.
     shapes = (
         "module app7\n\n"
-        "abstract class Animal\n  abstract def name : String\nend\n\n"
-        "class Dog < Animal\n  def name : String\n    \"d\"\n  end\nend\n\n"
-        "class C\n  def self.make : Int32\n    \"not an int\"\n  end\nend\n\n"
-        "def a(x : Animal) : Int32\n  x.name\nend\n\n"
-        "def b(x : Int32 = 1) : Int32\n  \"default\"\nend\n\n"
-        "def c(to x : Int32) : Int32\n  \"external\"\nend\n\n"
-        "def d(*xs : Int32) : Int32\n  \"splat\"\nend\n\n"
-        "def e(x : Int32, *, y : Int32) : Int32\n  \"named only\"\nend\n"
+        "abstract class Animal\n  abstract def name -> String\nend\n\n"
+        "class Dog < Animal\n  def name -> String\n    \"d\"\n  end\nend\n\n"
+        "class C\n  def self.make -> Int32\n    \"not an int\"\n  end\nend\n\n"
+        "def a(x: Animal) -> Int32\n  x.name\nend\n\n"
+        "def b(x: Int32 = 1) -> Int32\n  \"default\"\nend\n\n"
+        "def c(to x: Int32) -> Int32\n  \"external\"\nend\n\n"
+        "def d(*xs: Int32) -> Int32\n  \"splat\"\nend\n\n"
+        "def e(x: Int32, *, y: Int32) -> Int32\n  \"named only\"\nend\n"
     )
     write("shapes.ri", shapes)
     proc = check_json("shapes.ri", cwd=work)
@@ -509,12 +509,12 @@ def main():
     # std/dir's `remove_directory`, so a program importing every std
     # module did not compile.
     os.makedirs(os.path.join(work, "kit"), exist_ok=True)
-    write("kit/bool.ri", "module kit/bool\n\npub def yes : ::Bool\n  true\nend\n")
+    write("kit/bool.ri", "module kit/bool\n\npub def yes -> ::Bool\n  true\nend\n")
     write("kit/flag.ri", (
         "module kit/flag\n\n"
         "pub class Flag\n"
-        "  {% if true %}\n    def self.on(given : Bool) : Bool\n      given\n    end\n  {% end %}\n\n"
-        "  {% if true %}\n    def self.off : Bool\n      false\n    end\n  {% end %}\n"
+        "  {% if true %}\n    def self.on(given: Bool) -> Bool\n      given\n    end\n  {% end %}\n\n"
+        "  {% if true %}\n    def self.off -> Bool\n      false\n    end\n  {% end %}\n"
         "end\n"
     ))
     write("flags.ri", "import kit/bool\nimport kit/flag::{Flag}\n\nputs Flag.on(true)\n")
@@ -530,10 +530,10 @@ def main():
     # named in one run rather than the first.
     write("unbuilt.ri", (
         "module app4\n\n"
-        "trait B\n  abstract def name : String\nend\n\n"
+        "trait B\n  abstract def name -> String\nend\n\n"
         "class X\n  def initialize\n  end\n\n"
-        "  def helper : Int32\n    \"nope\"\n  end\nend\n\n"
-        "impl B for X\n  def name : String\n    bogus_method_call(1)\n  end\nend\n"
+        "  def helper -> Int32\n    \"nope\"\n  end\nend\n\n"
+        "impl B for X\n  def name -> String\n    bogus_method_call(1)\n  end\nend\n"
     ))
     proc = run("check", "types", "unbuilt.ri", cwd=work)
     said = proc.stdout + proc.stderr
@@ -548,23 +548,23 @@ def main():
     step("and --json carries both, each at its own line", lines == [11, 18], f"lines {lines}")
     write("unbuilt.ri", (
         "module app4\n\n"
-        "trait B\n  abstract def name : String\nend\n\n"
+        "trait B\n  abstract def name -> String\nend\n\n"
         "class X\n  def initialize\n  end\n\n"
-        "  def helper : Int32\n    1\n  end\nend\n\n"
-        "impl B for X\n  def name : String\n    \"x\"\n  end\nend\n"
+        "  def helper -> Int32\n    1\n  end\nend\n\n"
+        "impl B for X\n  def name -> String\n    \"x\"\n  end\nend\n"
     ))
     step("and the honest ones are clean",
          run("check", "types", "unbuilt.ri", cwd=work).returncode == 0, "")
 
     # A module-private type behind a generic argument is as private as it
-    # is bare: `def g : Array(P)` was refused with "does not export P" while
-    # `def f(p : P) : P` beside it was fine — the probe wrote the first and
+    # is bare: `def g -> Array(P)` was refused with "does not export P" while
+    # `def f(p: P) -> P` beside it was fine — the probe wrote the first and
     # skipped the second, and neither said anything about the program.
     write("private_generic.ri", (
         "module app5\n\n"
         "struct P\n  def initialize\n  end\nend\n\n"
-        "def f(p : P) : P\n  p\nend\n\n"
-        "def g(n : Int32) : Array(P)\n  [] of P\nend\n"
+        "def f(p: P) -> P\n  p\nend\n\n"
+        "def g(n: Int32) -> Array(P)\n  [] of P\nend\n"
     ))
     proc = run("check", "types", "private_generic.ri", cwd=work)
     step("a private type is private the same way bare and as a type argument",
@@ -577,8 +577,8 @@ def main():
     # definition. duck-typed generics never check this.
     write("bounded.ri", (
         "module app2\n\n"
-        "pub trait Sized\n  abstract def size() : Int32\nend\n\n"
-        "pub def total(s : Sized) : Int32\n  s.size() + s.length()\nend\n"
+        "pub trait Sized\n  abstract def size() -> Int32\nend\n\n"
+        "pub def total(s: Sized) -> Int32\n  s.size() + s.length()\nend\n"
     ))
     proc = run("check", "types", "bounded.ri", cwd=work)
     step("a generic body cannot leave its bound",
@@ -586,8 +586,8 @@ def main():
          "typed against the trait's witness")
     write("bounded.ri", (
         "module app2\n\n"
-        "pub trait Sized\n  abstract def size() : Int32\nend\n\n"
-        "pub def total(s : Sized) : Int32\n  s.size() * 2\nend\n"
+        "pub trait Sized\n  abstract def size() -> Int32\nend\n\n"
+        "pub def total(s: Sized) -> Int32\n  s.size() * 2\nend\n"
     ))
     step("and the honest generic body is clean",
          run("check", "types", "bounded.ri", cwd=work).returncode == 0, "")
@@ -599,10 +599,10 @@ def main():
     # says so: the dependency is written in the file that has it. A
     # qualified name says nothing, and is refused.
     os.makedirs(os.path.join(work, "lib"), exist_ok=True)
-    write("lib/inner.ri", "module lib/inner\n\npub def shine() : Int32\n  7\nend\n")
+    write("lib/inner.ri", "module lib/inner\n\npub def shine() -> Int32\n  7\nend\n")
     write("lib/facade.ri", (
         "module lib/facade\nimport lib/inner\n\n"
-        "pub def front() : Int32\n  1\nend\n"
+        "pub def front() -> Int32\n  1\nend\n"
     ))
     write("declared.ri", "import lib/facade\nimport lib/inner::*\n\nputs shine()\n")
     step("an import declares the dependency it reaches",
@@ -611,7 +611,7 @@ def main():
     write("qualified.ri", "import lib/facade\n\nputs Lib::Inner.shine()\n")
     write("lib/facade.ri", (
         "module lib/facade\nimport lib/inner\n\n"
-        "pub def front() : Int32\n  1\nend\n"
+        "pub def front() -> Int32\n  1\nend\n"
     ))
     proc = run("check", "types", "qualified.ri", cwd=work)
     step("the wall holds for qualified names too",
@@ -619,7 +619,7 @@ def main():
          "Lib::Inner.shine() without an import")
     write("lib/facade.ri", (
         "module lib/facade\npub import lib/inner\n\n"
-        "pub def front() : Int32\n  1\nend\n"
+        "pub def front() -> Int32\n  1\nend\n"
     ))
     step("and pub import opens it",
          run("check", "types", "qualified.ri", cwd=work).returncode == 0, "")
@@ -659,10 +659,10 @@ def main():
         with open(os.path.join(rx, rel), newline="") as f:
             return f.read()
 
-    rx_write("app/lib.ri", 'module app/lib\n\ndef helper : String\n  "a"\nend\n\npub def hi : String\n  helper\nend\n')
+    rx_write("app/lib.ri", 'module app/lib\n\ndef helper -> String\n  "a"\nend\n\npub def hi -> String\n  helper\nend\n')
     unreachable = {
         "nonpub.ri": "module nonpub\n\nimport app/lib\n\nputs App::Lib.helpr\n",
-        "privy.ri": "module privy\n\nclass A\n  private def helper : Int32\n    1\n  end\nend\n\nputs A.new.helpr\n",
+        "privy.ri": "module privy\n\nclass A\n  private def helper -> Int32\n    1\n  end\nend\n\nputs A.new.helpr\n",
         "app/qualified.ri": "module app/qualified\n\nstruct Point\nend\n\nputs App::Qualified::Pont.new\n",
     }
     offered = {}
@@ -678,7 +678,7 @@ def main():
     # And the refusal says where the code is: `App::Main::Point` written in
     # app/main itself was told "Only what a module marks `pub` is reachable
     # from outside it", about code that is inside it.
-    rx_write("app/inside.ri", 'module app/inside\n\nstruct Point\nend\n\ndef hi : String\n  "x"\nend\n\nputs App::Inside::Point.new\nputs App::Inside.hi\n')
+    rx_write("app/inside.ri", 'module app/inside\n\nstruct Point\nend\n\ndef hi -> String\n  "x"\nend\n\nputs App::Inside::Point.new\nputs App::Inside.hi\n')
     inside = [f["message"] for f in check_json("app/inside.ri", cwd=rx).frames]
     rx_write("outside.ri", "module outside\n\nimport app/lib\n\nputs App::Lib.helper\n")
     outside = [f["message"] for f in check_json("outside.ri", cwd=rx).frames]
@@ -688,7 +688,7 @@ def main():
          and any("App::Lib does not export 'helper'. Only what a module marks `pub` is reachable from outside it" in m
                  for m in outside),
          f"inside {[m[:90] for m in inside]}, outside {[m[:60] for m in outside]}")
-    rx_write("app/inside.ri", 'module app/inside\n\ndef hi : String\n  "x"\nend\n\nputs App::Inside.hi\n')
+    rx_write("app/inside.ri", 'module app/inside\n\ndef hi -> String\n  "x"\nend\n\nputs App::Inside.hi\n')
     inside = [f["message"] for f in check_json("app/inside.ri", cwd=rx).frames]
     step("and so is a call",
          any("App::Inside does not export 'hi'" in m and "write `hi` here" in m for m in inside),
@@ -734,7 +734,7 @@ def main():
     write("calc/add.ri", (
         "module calc/add\n\n"
         "# Adds three integers now.\n"
-        "pub def add(a : Int32, b : Int32, c : Int32) : Int32\n  a + b + c\nend\n"
+        "pub def add(a: Int32, b: Int32, c: Int32) -> Int32\n  a + b + c\nend\n"
     ))
     proc = run("check", "types", "--affected", "calc/add.ri", cwd=work)
     step("a surface break names its consumers",
@@ -745,7 +745,7 @@ def main():
     # One whose break is in the module's own body, reached through a call:
     # the error sits under an `instantiating` frame, which is what was
     # printed, or nothing.
-    write("calc/sub.ri", "module calc/sub\n\npub def sub : Int32\n  1.nope\nend\n")
+    write("calc/sub.ri", "module calc/sub\n\npub def sub -> Int32\n  1.nope\nend\n")
     write("sub_user.ri", "module sub_user\n\nimport calc/sub::{sub}\n\nputs sub\n")
     deep = run("check", "types", "--affected", "calc/sub.ri", cwd=work)
     named += [line for line in deep.stdout.splitlines() if line.startswith("sub_user.ri:")]
@@ -758,7 +758,7 @@ def main():
     write("calc/add.ri", (
         "module calc/add\n\n"
         "# Adds two integers.\n"
-        "pub def add(a : Int32, b : Int32) : Int32\n  a + b\nend\n"
+        "pub def add(a: Int32, b: Int32) -> Int32\n  a + b\nend\n"
     ))
     step("and the repair closes it",
          run("check", "types", "--affected", "calc/add.ri", cwd=work).returncode == 0, "")
@@ -793,7 +793,7 @@ def main():
         with open(os.path.join(jx, rel), "wb") as f:
             f.write(data)
 
-    jx_write("app/lib.ri", b'module app/lib\n\npub def hi : String\n  "\xff"\nend\n')
+    jx_write("app/lib.ri", b'module app/lib\n\npub def hi -> String\n  "\xff"\nend\n')
     jx_write("app/main.ri", b"module app/main\n\nimport app/lib::*\nputs hi\n")
     jx_write("bytes.ri", b"module bytes\n\nputs \"\xff\"\n")
     refusals = {}
@@ -813,10 +813,10 @@ def main():
          and "is not a valid ris source file" in refusals["bytes.ri"][1][0]["message"]
          and refusals["missing.ri"][1][0]["message"] == "no such file: missing.ri",
          f"{ {k: v[1] if isinstance(v[1], str) else [f['message'][:50] for f in v[1]] for k, v in refusals.items()} }")
-    jx_write("colon.ri", b"module colon\n\ndef f(x : Int32): Int32\n  x\nend\n\nputs f(1)\n")
+    jx_write("colon.ri", b"module colon\n\ndef f(x: Int32): Int32\n  x\nend\n\nputs f(1)\n")
     proc = check_json("colon.ri", cwd=jx)
     warned = proc.frames if proc.frames is not None else proc.stderr[:60]
-    jx_write("colonbad.ri", b"module colonbad\n\ndef f(x : Int32): Int32\n  x\nend\n\nputs f(1).nope\n")
+    jx_write("colonbad.ri", b"module colonbad\n\ndef f(x: Int32): Int32\n  x\nend\n\nputs f(1).nope\n")
     proc_bad = check_json("colonbad.ri", cwd=jx)
     both = proc_bad.frames if proc_bad.frames is not None else proc_bad.stderr[:60]
     step("a warning is a frame marked as one, beside an error in the same array",
@@ -831,7 +831,7 @@ def main():
     # 5c. the loop is around a language that can do work now: a pure-iyi
     write("nameplate.ri", (
         "module nameplate\n\n"
-        "pub def run() : Nil\n"
+        "pub def run() -> Nil\n"
         "  args = Program.args\n"
         "  puts \"args: #{args.size}\"\n"
         "  home = Program.env(\"HOME\")\n"
@@ -891,7 +891,7 @@ def main():
     reply = rpc("tools/call", {"name": "doc", "arguments": {"target": "String"}}, 5)
     text = reply["result"]["content"][0]["text"]
     step("mcp doc answers a prelude type's surface",
-         text.startswith("#") and "struct String" in text and "  def to_i : Int32" in text, text[:80])
+         text.startswith("#") and "struct String" in text and "  def to_i -> Int32" in text, text[:80])
 
     # The flag an agent branches on. It was the constant `false`, so a tool
     # that could not answer said it had: a missing file came back as a
@@ -904,7 +904,7 @@ def main():
     step("mcp says isError when it could not answer",
          refusal["isError"] is True and "no such file" in refusal["content"][0]["text"],
          repr(refusal)[:90])
-    write("broken.ri", 'module broken\n\npub def x : Int32\n  "not a number"\nend\n')
+    write("broken.ri", 'module broken\n\npub def x -> Int32\n  "not a number"\nend\n')
     reply = rpc("tools/call", {"name": "check", "arguments": {"part": "types", "file": "broken.ri"}}, 7)
     verdict = reply["result"]
     step("mcp keeps isError false for a verdict it did answer",

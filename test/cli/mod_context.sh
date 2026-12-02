@@ -146,7 +146,7 @@ cd "$WORK/artifact-only" || exit 1
 cat > app/base.ri <<'EOF'
 module app/base
 
-pub def value : Int32
+pub def value -> Int32
   42
 end
 EOF
@@ -155,7 +155,7 @@ module main
 
 import app/base::{value}
 
-def run : Int32
+def run -> Int32
   n = value
   n
 end
@@ -201,7 +201,7 @@ module uses_library_test
 
 import std/text
 
-def test_join : Nil
+def test_join -> Nil
   raise "wrong" unless [1, 2].join('-') == "1-2"
 end
 
@@ -235,7 +235,7 @@ cd "$WORK/mixed" || exit 1
 cat > app/base.ri <<'EOF'
 module app/base
 
-pub def value : Int32
+pub def value -> Int32
   42
 end
 EOF
@@ -244,7 +244,7 @@ module app/mid
 
 import app/base::{value}
 
-pub def doubled : Int32
+pub def doubled -> Int32
   value * 2
 end
 EOF
@@ -290,7 +290,7 @@ cd "$WORK/stale" || exit 1
 cat > app/base.ri <<'EOF'
 module app/base
 
-pub def value : Int32
+pub def value -> Int32
   1
 end
 EOF
@@ -311,7 +311,7 @@ else
   cat > app/base.ri <<'EOF'
 module app/base
 
-pub def value : Int32
+pub def value -> Int32
   2
 end
 EOF
@@ -422,12 +422,12 @@ mkdir -p "$WORK/names"
 cd "$WORK/names" || exit 1
 cat > shape.ri <<'EOF'
 struct Point
-  getter x : Int32
+  getter x: Int32
 
-  def initialize(@x : Int32)
+  def initialize(@x: Int32)
   end
 
-  def double : Int32
+  def double -> Int32
     x * 2
   end
 end
@@ -467,19 +467,19 @@ cat > geo/shape.ri <<'EOF'
 module geo/shape
 
 pub trait Shape
-  abstract def area : Int32
+  abstract def area -> Int32
 end
 
 pub struct Box
-  getter side : Int32
+  getter side: Int32
 
-  def initialize(@side : Int32)
+  def initialize(@side: Int32)
   end
 end
 
 impl Shape for Box
   # The area of a box.
-  def area : Int32
+  def area -> Int32
     side * side
   end
 end
@@ -496,7 +496,7 @@ if ! grep -q '^impl Shape for Box$' surface.txt; then
   echo "FAIL: the caller's view does not write the impl in iyi's own names"
   grep -n 'impl ' surface.txt | sed 's/^/  /' | head -3
   status=1
-elif ! grep -q '^  def area : Int32$' surface.txt; then
+elif ! grep -q '^  def area -> Int32$' surface.txt; then
   echo "FAIL: the caller's view names no method for an impl the caller calls"
   sed -n '/^impl /,$p' surface.txt | sed 's/^/  /' | head -4
   status=1
@@ -518,7 +518,7 @@ cd "$WORK/broken" || exit 1
 cat > kit/all.ri <<'EOF'
 module kit/all
 
-pub def make : Int32
+pub def make -> Int32
   nonesuch_helper(1)
 end
 EOF
@@ -567,7 +567,7 @@ cd "$WORK/facade" || exit 1
 cat > deep/core.ri <<'EOF'
 module deep/core
 
-pub def core_value : Int32
+pub def core_value -> Int32
   7
 end
 EOF
@@ -576,7 +576,7 @@ module facade
 
 pub import deep/core
 
-pub def facade_value : Int32
+pub def facade_value -> Int32
   1
 end
 EOF
@@ -595,7 +595,7 @@ if ! "$RIS" run main.ri > facade_run.txt 2>&1 || [ "$(tail -1 facade_run.txt)" !
   status=1
 else
   "$RIS" mod context main.ri > facade_pack.txt 2>&1
-  if ! grep -q 'pub def core_value : Int32' facade_pack.txt; then
+  if ! grep -q 'pub def core_value -> Int32' facade_pack.txt; then
     echo "FAIL: the pack does not carry what the facade re-exports"
     grep '^── import' facade_pack.txt | sed 's/^/  /'
     status=1
@@ -630,7 +630,7 @@ pub class Box
     fun abs(x : Int32) : Int32
   end
 
-  def self.c(x : Int32) : Int32
+  def self.c(x: Int32) -> Int32
     LibMathy.abs(x)
   end
 end
@@ -655,11 +655,11 @@ cd "$WORK" || exit 1
 # build resolves it, and not reported as not resolving, exit 0.
 mkdir -p "$WORK/headed/app"
 cd "$WORK/headed" || exit 1
-printf 'module app/util\n\npub def answer : Int32\n  42\nend\n' > app/util.ri
+printf 'module app/util\n\npub def answer -> Int32\n  42\nend\n' > app/util.ri
 printf 'module app/main\n\nimport app/util::{answer}\n\nputs answer\n' > app/main.ri
 unset RIS_PATH
 "$RIS" mod context app/main.ri > headed.txt 2>&1
-if grep -q "does not resolve" headed.txt || ! grep -q "pub def answer : Int32" headed.txt; then
+if grep -q "does not resolve" headed.txt || ! grep -q "pub def answer -> Int32" headed.txt; then
   echo "FAIL: an entry below its root did not ground its import by the header's root"
   sed -n '1,4p' headed.txt | sed 's/^/  /'
   status=1
@@ -678,11 +678,11 @@ case "$(uname -s)" in
 esac
 mkdir -p "$listed/app"
 cd "$listed" || exit 1
-printf 'module app/lib\n\npub def value : Int32\n  7\nend\n' > app/lib.ri
+printf 'module app/lib\n\npub def value -> Int32\n  7\nend\n' > app/lib.ri
 printf 'import app/lib::{value}\n\nputs value\n' > user.ri
 "$RIS" doc app/lib > listed_doc.txt 2>&1
 "$RIS" mod context user.ri > listed_ctx.txt 2>&1
-if grep -q "pub def value : Int32" listed_doc.txt && grep -q "pub def value : Int32" listed_ctx.txt; then
+if grep -q "pub def value -> Int32" listed_doc.txt && grep -q "pub def value -> Int32" listed_ctx.txt; then
   echo "a project in $(basename "$listed") is documented and grounded"
 else
   echo "FAIL: a project in $(basename "$listed"): doc and mod context answered"
@@ -697,14 +697,14 @@ cd "$WORK" || exit 1
 # doc line is `#`: `iyi doc String` ended six lines in `# `.
 mkdir -p "$WORK/spelled/app"
 cd "$WORK/spelled" || exit 1
-printf 'module app/nest\n\npub def value : Int32\n  7\nend\n' > app/nest.ri
+printf 'module app/nest\n\npub def value -> Int32\n  7\nend\n' > app/nest.ri
 "$RIS" doc app/nest > spelled_doc.txt 2>&1
 "$RIS" doc String > string_doc.txt 2>&1
 if "$RIS" doc app/Nest > other_case.txt 2>&1 || grep -q '^module app/nest' other_case.txt; then
   echo "FAIL: \`ris doc app/Nest\` answered for app/nest"
   sed -n '1,2p' other_case.txt | sed 's/^/  /'
   status=1
-elif ! grep -q '^pub def value : Int32' spelled_doc.txt || grep -q ' $' string_doc.txt; then
+elif ! grep -q '^pub def value -> Int32' spelled_doc.txt || grep -q ' $' string_doc.txt; then
   echo "FAIL: app/nest or String was documented wrongly"
   sed -n '1,3p' spelled_doc.txt | sed 's/^/  /'
   grep -n ' $' string_doc.txt | head -3 | sed 's/^/  /'
@@ -721,7 +721,7 @@ cd "$WORK" || exit 1
 # differed on a Windows checkout.
 mkdir -p "$WORK/endings/lf" "$WORK/endings/crlf"
 cd "$WORK/endings" || exit 1
-printf 'module lib\n\n# Doubles *x*.\n#\n# Second paragraph.\npub def twice(x : Int32) : Int32\n  x * 2\nend\n' > lf/lib.ri
+printf 'module lib\n\n# Doubles *x*.\n#\n# Second paragraph.\npub def twice(x: Int32) -> Int32\n  x * 2\nend\n' > lf/lib.ri
 awk '{ printf "%s\r\n", $0 }' lf/lib.ri > crlf/lib.ri
 for ending in lf crlf; do
   printf 'module use\n\nimport lib::{twice}\n\nputs twice(1)\n' > "$ending/use.ri"
@@ -761,7 +761,7 @@ end
 # Doubles *x*.
 #
 # Second paragraph.
-pub def double(x : Int32) : Int32
+pub def double(x: Int32) -> Int32
   x * 2
 end
 
@@ -775,7 +775,7 @@ pub struct Outer
 
   # Inner.
   pub struct Inner
-    def val : Int32
+    def val -> Int32
       1
     end
   end
@@ -784,7 +784,7 @@ end
 pub trait Container
   type Elem
 
-  abstract def first_elem : Elem
+  abstract def first_elem -> Elem
 end
 
 pub alias Num = Int32 | Float64
@@ -797,7 +797,7 @@ hint='import app/surf::{double, twice, LIMIT, Container, Num, Outer, Size}'
 printf '%s\n\nputs twice(LIMIT) + Outer::WIDTH + Size::Big.value + Outer::Inner.new.val\n' "$hint" > hint.ri
 absent=""
 for line in 'pub LIMIT = 5' 'pub macro twice(x)' '  Small = 1' '  Big = 10' '  WIDTH = 3' \
-  '  # Inner.' '  struct Inner' '    def val : Int32' '  type Elem' 'pub alias Num = Int32 | Float64'; do
+  '  # Inner.' '  struct Inner' '    def val -> Int32' '  type Elem' 'pub alias Num = Int32 | Float64'; do
   grep -qxF -- "$line" whole_doc.txt || absent="$absent [$line]"
 done
 after_alias="$(grep -A1 -xF 'pub alias Num = Int32 | Float64' whole_doc.txt | sed -n '2p')"

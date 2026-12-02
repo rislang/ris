@@ -1,10 +1,10 @@
 # A view taken before a clear, ten blocks deep, is read in the next
 # round after the clear: refused.
-def step(x : Int32, &block : Int32 -> Nil) : Nil
+def step(x: Int32, &block: Int32 -> Nil) -> Nil
   yield x + 1
 end
 
-def run(acc : Array(Int32)) : Nil
+def run(acc: Array(Int32)) -> Nil
   b = String::Builder.new
   v = ""
   step(0) do |v1|

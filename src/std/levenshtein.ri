@@ -8,13 +8,13 @@ module std/levenshtein
 import std/text
 
 module ::Levenshtein
-  private def self.ascii?(text : String) : Bool
+  private def self.ascii?(text: String) -> Bool
     text.each_byte { |byte| return false if byte >= 128_u8 }
     true
   end
 
   # Computes the Levenshtein distance between two strings.
-  def self.distance(string1 : String, string2 : String) : Int32
+  def self.distance(string1: String, string2: String) -> Int32
     return 0 if string1 == string2
 
     if ascii?(string1) && ascii?(string2)
@@ -67,7 +67,7 @@ module ::Levenshtein
   # is two by `size` and one character, and `distance("\xC3Aé", "éx")`
   # panicked with an index out of range, where a lone `"\x80"` (`size` 0)
   # was distance 0 from `""`.
-  private def self.char_distance(chars1 : Array(Char), chars2 : Array(Char)) : Int32
+  private def self.char_distance(chars1: Array(Char), chars2: Array(Char)) -> Int32
     s_size = chars1.size
     t_size = chars2.size
 
@@ -108,7 +108,7 @@ module ::Levenshtein
 
   # Optimal string alignment: Levenshtein plus an adjacent transposition as
   # one edit. `cuont` for `count` is two edits by `distance` and one here.
-  def self.osa_distance(string1 : String, string2 : String) : Int32
+  def self.osa_distance(string1: String, string2: String) -> Int32
     return 0 if string1 == string2
 
     a = string1.chars
@@ -155,26 +155,26 @@ module ::Levenshtein
 
   @[OnTape]
   struct Entry
-    getter value : String
-    getter distance : Int32
+    getter value: String
+    getter distance: Int32
 
-    def initialize(@value : String, @distance : Int32)
+    def initialize(@value: String, @distance: Int32)
     end
   end
 
   # Finds the closest string to a given string amongst candidates.
   @[OnTape]
   class Finder
-    getter target : String
-    getter tolerance : Int32
-    @best_value : String? = nil
-    @best_distance : Int32 = 0
+    getter target: String
+    getter tolerance: Int32
+    @best_value: String? = nil
+    @best_distance: Int32 = 0
 
-    def initialize(@target : String, tolerance : Int32? = nil)
+    def initialize(@target: String, tolerance: Int32? = nil)
       @tolerance = tolerance || ((@target.chars.size + 4) // 5)
     end
 
-    def test(name : String, value : String = name) : Nil
+    def test(name: String, value: String = name) -> Nil
       dist = Levenshtein.osa_distance(@target, name)
       if dist <= @tolerance && (@best_value.nil? || dist < @best_distance)
         @best_value = value
@@ -182,17 +182,17 @@ module ::Levenshtein
       end
     end
 
-    def best_match : String?
+    def best_match -> String?
       @best_value
     end
 
-    def self.find(name : String, tolerance : Int32? = nil, &block : Finder -> Nil) : String?
+    def self.find(name: String, tolerance: Int32? = nil, &block: Finder -> Nil) -> String?
       finder = new(name, tolerance)
       yield finder
       finder.best_match
     end
 
-    def self.find(name : String, all_names, tolerance : Int32? = nil) : String?
+    def self.find(name: String, all_names, tolerance: Int32? = nil) -> String?
       find(name, tolerance) do |similar|
         all_names.each do |a_name|
           similar.test(a_name)
@@ -201,13 +201,13 @@ module ::Levenshtein
     end
   end
 
-  def self.find(name : String, tolerance : Int32? = nil, &block : Finder -> Nil) : String?
+  def self.find(name: String, tolerance: Int32? = nil, &block: Finder -> Nil) -> String?
     Finder.find(name, tolerance) do |finder|
       yield finder
     end
   end
 
-  def self.find(name : String, all_names, tolerance : Int32? = nil) : String?
+  def self.find(name: String, all_names, tolerance: Int32? = nil) -> String?
     Finder.find(name, all_names, tolerance)
   end
 end

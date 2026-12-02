@@ -4,7 +4,7 @@
 
 @[NoSpec("compiler runtime predates spec-required; proofs follow")]
 struct String
-  def split(separator : String) : Array(String)
+  def split(separator: String) -> Array(String)
     pieces = Array(String).new
     if separator.bytesize == 0
       i = 0
@@ -25,7 +25,7 @@ struct String
   end
 
   # Word boundaries decode UTF-8; each word still views the input bytes.
-  def split : Array(String)
+  def split -> Array(String)
     pieces = Array(String).new
     start = -1
     each_point do |point, at|
@@ -40,23 +40,23 @@ struct String
     pieces
   end
 
-  def self.space?(byte : UInt8) : Bool
+  def self.space?(byte: UInt8) -> Bool
     byte == 32_u8 || (byte >= 9_u8 && byte <= 13_u8)
   end
 
-  def upcase : String
+  def upcase -> String
     String.build(bytesize) do |w|
       each_byte { |b| w.push(b >= 97_u8 && b <= 122_u8 ? b - 32_u8 : b) }
     end
   end
 
-  def downcase : String
+  def downcase -> String
     String.build(bytesize) do |w|
       each_byte { |b| w.push(b >= 65_u8 && b <= 90_u8 ? b + 32_u8 : b) }
     end
   end
 
-  def capitalize : String
+  def capitalize -> String
     String.build(bytesize) do |w|
       i = 0
       each_byte do |b|
@@ -70,34 +70,34 @@ struct String
     end
   end
 
-  def lstrip : String
+  def lstrip -> String
     first = space_end
     self[first, bytesize - first]
   end
 
-  def rstrip : String
+  def rstrip -> String
     self[0, space_start(0)]
   end
 
-  def strip : String
+  def strip -> String
     lstrip.rstrip
   end
 
-  def chomp : String
+  def chomp -> String
     return self[0, bytesize - 2] if bytesize >= 2 && self[bytesize - 2] == 13_u8 && self[bytesize - 1] == 10_u8
     return self[0, bytesize - 1] if bytesize >= 1 && self[bytesize - 1] == 10_u8
     self
   end
 
-  def includes?(search : String) : Bool
+  def includes?(search: String) -> Bool
     !byte_index(search).nil?
   end
 
-  def index(search : String, offset : Int32 = 0) : Int32?
+  def index(search: String, offset: Int32 = 0) -> Int32?
     byte_index(search, offset)
   end
 
-  def count(search : String) : Int32
+  def count(search: String) -> Int32
     return 0 if search.bytesize == 0
     n = 0
     at = 0
@@ -109,7 +109,7 @@ struct String
   end
 
   # Every *search* replaced by *replacement*.
-  def gsub(search : String, replacement : String) : String
+  def gsub(search: String, replacement: String) -> String
     return self if search.bytesize == 0
     String.build(bytesize) do |w|
       start = 0
@@ -123,7 +123,7 @@ struct String
   end
 
   # The first *search* replaced by *replacement*.
-  def sub(search : String, replacement : String) : String
+  def sub(search: String, replacement: String) -> String
     at = byte_index(search)
     return self unless at
     String.build(bytesize) do |w|
@@ -133,7 +133,7 @@ struct String
     end
   end
 
-  def reverse : String
+  def reverse -> String
     String.build(bytesize) do |writer|
       stop = bytesize
       while stop > 0
@@ -145,19 +145,19 @@ struct String
     end
   end
 
-  def lines : Array(String)
+  def lines -> Array(String)
     result = Array(String).new
     each_line { |line| result << line }
     result
   end
 
-  def chars : Array(Char)
+  def chars -> Array(Char)
     result = Array(Char).new(bytesize < 4 ? 4 : bytesize)
     each_char { |c| result << c }
     result
   end
 
-  def each_char(& : Char -> Nil) : Nil
+  def each_char(& : Char -> Nil) -> Nil
     i = 0
     while i < bytesize
       lead = self[i].to_i32
@@ -192,7 +192,7 @@ struct String
     end
   end
 
-  def ljust(width : Int32, pad : Char = ' ') : String
+  def ljust(width: Int32, pad: Char = ' ') -> String
     return self if bytesize >= width
     String.build(width) do |w|
       w.append(self)
@@ -200,7 +200,7 @@ struct String
     end
   end
 
-  def rjust(width : Int32, pad : Char = ' ') : String
+  def rjust(width: Int32, pad: Char = ' ') -> String
     return self if bytesize >= width
     String.build(width) do |w|
       (width - bytesize).times { w << pad }
@@ -213,7 +213,7 @@ struct Array(T)
   # Element by element, as Array#== compares; a View too: without it an
   # Array asked of a View fell to Object#== and answered false
   # (test/ris/array_equals_view.ri).
-  def ==(other : Array | Array::View) : Bool
+  def ==(other: Array | Array::View) -> Bool
     return false unless size == other.size
     i = 0
     while i < size
@@ -223,51 +223,51 @@ struct Array(T)
     true
   end
 
-  def sort : self
+  def sort -> self
     sorted
   end
 
-  def sort(& : T, T -> Int32) : self
+  def sort(& : T, T -> Int32) -> self
     sorted { |a, b| yield a, b }
   end
 
-  def sort_by(& : T -> U) : self forall U
+  def sort_by(& : T -> U) -> self forall U
     sorted_by { |v| yield v }
   end
 
-  def reverse : self
+  def reverse -> self
     reversed
   end
 
-  def last : T
+  def last -> T
     raise "Array#last: empty" if size == 0
     self[size - 1]
   end
 
-  def []?(index : Int32) : T?
+  def []?(index: Int32) -> T?
     index += size if index < 0
     index >= 0 && index < size ? self[index] : nil
   end
 
-  def reject(& : T -> Bool) : self
+  def reject(& : T -> Bool) -> self
     self.select { |v| !(yield v) }
   end
 
-  def min : T
+  def min -> T
     raise "Array#min: empty" if size == 0
     best = self[0]
     each { |v| best = v if v < best }
     best
   end
 
-  def max : T
+  def max -> T
     raise "Array#max: empty" if size == 0
     best = self[0]
     each { |v| best = v if best < v }
     best
   end
 
-  def each_slice(n : Int32, & : Array(T) -> Nil) : Nil
+  def each_slice(n: Int32, & : Array(T) -> Nil) -> Nil
     raise "slice size must be positive" if n <= 0
     i = 0
     while i < size
@@ -282,18 +282,18 @@ struct Array(T)
     end
   end
 
-  def find(& : T -> Bool) : T?
+  def find(& : T -> Bool) -> T?
     each { |v| return v if yield v }
     nil
   end
 
-  def reduce(initial : U, & : U, T -> U) : U forall U
+  def reduce(initial: U, & : U, T -> U) -> U forall U
     acc = initial
     each { |v| acc = yield acc, v }
     acc
   end
 
-  def compact_map(& : T -> U?) : Array(U) forall U
+  def compact_map(& : T -> U?) -> Array(U) forall U
     result = Array(U).new(size < 4 ? 4 : size)
     each do |v|
       got = yield v
@@ -302,13 +302,13 @@ struct Array(T)
     result
   end
 
-  def flat_map(& : T -> Array(U)) : Array(U) forall U
+  def flat_map(& : T -> Array(U)) -> Array(U) forall U
     result = Array(U).new(size < 4 ? 4 : size)
     each { |v| (yield v).each { |u| result << u } }
     result
   end
 
-  def tally : Hash(T, Int32)
+  def tally -> Hash(T, Int32)
     counts = Hash(T, Int32).new
     each { |v| counts[v] = counts.fetch(v, 0) + 1 }
     counts
@@ -316,46 +316,46 @@ struct Array(T)
 end
 
 struct Hash(K, V)
-  def map(& : K, V -> U) : Array(U) forall U
+  def map(& : K, V -> U) -> Array(U) forall U
     result = Array(U).new(size < 4 ? 4 : size)
     each { |k, v| result << (yield k, v) }
     result
   end
 
-  def select(& : K, V -> Bool) : Hash(K, V)
+  def select(& : K, V -> Bool) -> Hash(K, V)
     result = Hash(K, V).new(size)
     each { |k, v| result[k] = v if yield k, v }
     result
   end
 
-  def reject(& : K, V -> Bool) : Hash(K, V)
+  def reject(& : K, V -> Bool) -> Hash(K, V)
     self.select { |k, v| !(yield k, v) }
   end
 
-  def transform_values(& : V, K -> U) : Hash(K, U) forall U
+  def transform_values(& : V, K -> U) -> Hash(K, U) forall U
     result = Hash(K, U).new(size)
     each { |k, v| result[k] = yield v, k }
     result
   end
 
-  def any?(& : K, V -> Bool) : Bool
+  def any?(& : K, V -> Bool) -> Bool
     each { |k, v| return true if yield k, v }
     false
   end
 
-  def count(& : K, V -> Bool) : Int32
+  def count(& : K, V -> Bool) -> Int32
     n = 0
     each { |k, v| n += 1 if yield k, v }
     n
   end
 
-  def sum(& : K, V -> U) : U forall U
+  def sum(& : K, V -> U) -> U forall U
     n = U.zero
     each { |k, v| n += yield k, v }
     n
   end
 
-  def to_a : Array(Tuple(K, V))
+  def to_a -> Array(Tuple(K, V))
     result = Array(Tuple(K, V)).new(size < 4 ? 4 : size)
     each { |k, v| result << {k, v} }
     result
@@ -363,15 +363,15 @@ struct Hash(K, V)
 end
 
 struct String::Builder
-  def append_value(value : Bool) : Nil
+  def append_value(value: Bool) -> Nil
     append(value ? "true" : "false")
   end
 
-  def append_value(value : Symbol) : Nil
+  def append_value(value: Symbol) -> Nil
     append(value.to_s)
   end
 
-  def append_value(value : Array | Array::View) : Nil
+  def append_value(value: Array | Array::View) -> Nil
     push(91_u8)
     first = true
     value.each do |item|
@@ -382,7 +382,7 @@ struct String::Builder
     push(93_u8)
   end
 
-  def append_value(value : Hash) : Nil
+  def append_value(value: Hash) -> Nil
     push(123_u8)
     first = true
     padded = false
@@ -401,7 +401,7 @@ struct String::Builder
     push(125_u8)
   end
 
-  def append_value(value : Tuple(*T)) : Nil forall T
+  def append_value(value: Tuple(*T)) -> Nil forall T
     push(123_u8)
     padded = {% if T.size > 0 %}
                value[0].is_a?(Tuple) || value[0].is_a?(NamedTuple) || value[0].is_a?(Hash)
@@ -418,7 +418,7 @@ struct String::Builder
   end
 
   # A value as `inspect` shows it inside a collection: text quoted.
-  def append_inspect(value) : Nil
+  def append_inspect(value) -> Nil
     if value.is_a?(String)
       value.inspect(self)
     elsif value.is_a?(Char)
@@ -435,16 +435,16 @@ end
 
 struct String
   # Byte slices borrow their source; no builder or byte copy is involved.
-  def byte_slice(start : Int32, count : Int32) : String
+  def byte_slice(start: Int32, count: Int32) -> String
     self[start, count]
   end
 
-  def byte_slice(start : Int32) : String
+  def byte_slice(start: Int32) -> String
     start += bytesize if start < 0
     self[start, bytesize - start]
   end
 
-  def to_i(base : Int32) : Int32
+  def to_i(base: Int32) -> Int32
     value = to_i64?(base)
     raise "invalid Int32 text" unless value
     raise "Int32 text out of range" if value < -2147483648_i64 ||
@@ -452,29 +452,29 @@ struct String
     value.to_i32
   end
 
-  def to_i64(base : Int32 = 10) : Int64
+  def to_i64(base: Int32 = 10) -> Int64
     to_i64?(base) || raise "invalid Int64 text"
   end
 end
 
 struct Hash(K, V)
-  def fetch(key : K) : V
+  def fetch(key: K) -> V
     self[key]
   end
 
-  def fetch(key : K, & : K -> U) : V | U forall U
+  def fetch(key: K, & : K -> U) -> V | U forall U
     index = find(key)
     index < 0 ? yield(key) : @values[index]
   end
 end
 
 struct Char
-  def bytesize : Int32
+  def bytesize -> Int32
     point = ord
     point < 0x80 ? 1 : point < 0x800 ? 2 : point < 0x10000 ? 3 : 4
   end
 
-  def to_s : String
+  def to_s -> String
     String.build(bytesize) { |writer| writer.append_value(self) }
   end
 end
@@ -482,7 +482,7 @@ end
 struct String
   # The old view keeps its original length. Extend only at the exact end
   # of the current mapping's live bytes, so no existing bytes change.
-  def __ris_append(other : String) : String
+  def __ris_append(other: String) -> String
     region = RisRegion.tape
     start = @ptr.address
     stop = RisRegion.size_add(start, bytesize.to_u64)
@@ -501,13 +501,13 @@ struct String
     self + other
   end
 
-  def __ris_append(other) : String
+  def __ris_append(other) -> String
     String.build { |writer| writer << self << other }
   end
 end
 
 struct String
-  def <=>(other : String) : Int32
+  def <=>(other: String) -> Int32
     i = 0
     while i < bytesize && i < other.bytesize
       difference = self[i].to_i32 - other[i].to_i32
@@ -519,24 +519,24 @@ struct String
 end
 
 struct String::Builder
-  def bytesize : Int32
+  def bytesize -> Int32
     length
   end
 
-  def write_byte(byte : UInt8) : Nil
+  def write_byte(byte: UInt8) -> Nil
     push(byte)
   end
 end
 
 struct Array(T)
   # Internal FFI borrow; consumers keep the Array as the owning value.
-  def to_unsafe : Pointer(T)
+  def to_unsafe -> Pointer(T)
     Pointer(T).new(@state.value)
   end
 end
 
 struct Char
-  def each_byte(& : UInt8 -> _) : Nil
+  def each_byte(& : UInt8 -> _) -> Nil
     point = ord
     if point < 0x80
       yield point.to_u8
@@ -557,20 +557,20 @@ struct Char
 end
 
 struct Array(T)
-  def [](start : Int32, count : Int32) : Array::View(T)
+  def [](start: Int32, count: Int32) -> Array::View(T)
     start += size if start < 0
     Array::View(T).new(self, start, count)
   end
 end
 
 struct Array(T)
-  def join(separator : Char) : String
+  def join(separator: Char) -> String
     join(separator.to_s)
   end
 end
 
 struct SlicePool(T)
-  def store(text : String) : Run(UInt8)
+  def store(text: String) -> Run(UInt8)
     {% unless T == UInt8 %}
       {% raise "store(String) needs SlicePool(UInt8)" %}
     {% end %}
@@ -585,14 +585,14 @@ struct SlicePool(T)
 
   # The run of *size* elements at *offset*, as `alloc_slice` answered it:
   # kept as two numbers, a run is a flat value of its holder.
-  def run_at(offset : Int32, size : Int32) : Run(T)
+  def run_at(offset: Int32, size: Int32) -> Run(T)
     run(offset, size)
   end
 end
 
 struct SlicePool::Run(T)
   # A view, valid until the owning run is freed or relocated.
-  def string : String
+  def string -> String
     {% unless T == UInt8 %}
       {% raise "string needs a SlicePool(UInt8) run" %}
     {% end %}
@@ -605,7 +605,7 @@ struct StaticArray(T, N)
   # Creates a new StaticArray filled by invoking the block for each index.
   # In the runtime, so the loop keeps each element the block makes on the
   # caller's tape, as Array.new's does (a std loop round frees its own).
-  def self.new(& : Int32 -> T) : self
+  def self.new(& : Int32 -> T) -> self
     array = uninitialized self
     i = 0
     while i < N
@@ -615,7 +615,7 @@ struct StaticArray(T, N)
     array
   end
 
-  def __iyi_copy_into(target : Pointer(self), work : RisCopyWork) : Nil
+  def __iyi_copy_into(target: Pointer(self), work: RisCopyWork) -> Nil
     target.value = self
     i = 0
     while i < N
@@ -629,7 +629,7 @@ end
 
 struct Array(T)
   # Reorder fixed-size slots without changing their backing owner or size.
-  def __rotate_slots(steps : Int32) : Nil
+  def __rotate_slots(steps: Int32) -> Nil
     return if size < 2
     shift = steps % size
     shift += size if shift < 0
@@ -639,7 +639,7 @@ struct Array(T)
     __reverse_slots(0, size - 1)
   end
 
-  private def __reverse_slots(left : Int32, right : Int32) : Nil
+  private def __reverse_slots(left: Int32, right: Int32) -> Nil
     while left < right
       value = unsafe_at(left)
       Pointer(T).new(@state.value + left.to_u64 * sizeof(T).to_u64).value =
@@ -653,11 +653,11 @@ struct Array(T)
 end
 
 struct Array(T)
-  def view : Array::View(T)
+  def view -> Array::View(T)
     self[0, size]
   end
 
-  def truncate(count : Int32) : Nil
+  def truncate(count: Int32) -> Nil
     raise "array truncate out of bounds" if count < 0 || count > size
     i = count
     while i < size
@@ -669,11 +669,11 @@ struct Array(T)
 end
 
 struct Array::View(T)
-  def view : self
+  def view -> self
     self
   end
 
-  def [](start : Int32, count : Int32) : self
+  def [](start: Int32, count: Int32) -> self
     raise "array view out of bounds" if start < 0 || count < 0 ||
                                         start > size - count
     if at = @at
@@ -684,41 +684,41 @@ struct Array::View(T)
     end
   end
 
-  def slice_from(start : Int32) : self
+  def slice_from(start: Int32) -> self
     self[start, size - start]
   end
 
-  def empty? : Bool
+  def empty? -> Bool
     size == 0
   end
 
-  def last : T
+  def last -> T
     self[size - 1]
   end
 
-  def dup : Array(T)
+  def dup -> Array(T)
     to_a
   end
 end
 
 struct Array(T)
-  def concat(values : Array::View(T)) : self
+  def concat(values: Array::View(T)) -> self
     values.each { |value| self << value }
     self
   end
 end
 
 struct Array(T)
-  def shift : T
+  def shift -> T
     raise "shift of an empty array" if empty?
     __remove_slot(0)
   end
 
-  def shift? : T?
+  def shift? -> T?
     empty? ? nil : shift
   end
 
-  def unshift(value : T) : self
+  def unshift(value: T) -> self
     push(value)
     last = unsafe_at(size - 1)
     i = size - 1
@@ -743,7 +743,7 @@ struct Array(T)
     result
   end
 
-  def +(other : Array::View(T)) : self
+  def +(other: Array::View(T)) -> self
     result = self.class.new(size + other.size)
     each { |value| result << value }
     other.each { |value| result << value }
@@ -752,17 +752,17 @@ struct Array(T)
 end
 
 struct Array::View(T)
-  def map(& : T -> U) : Array(U) forall U
+  def map(& : T -> U) -> Array(U) forall U
     Array(U).new(size) { |i| yield self[i] }
   end
 end
 
 struct Hash(K, V)
-  def dup : self
+  def dup -> self
     Tape.owner_copy(self, RisCurrentTape.new)
   end
 
-  def reject_in_place(& : K, V -> Bool) : self
+  def reject_in_place(& : K, V -> Bool) -> self
     removed = Array(K).new(size)
     each { |key, value| removed << key if yield key, value }
     removed.each { |key| delete(key) }
@@ -771,7 +771,7 @@ struct Hash(K, V)
 end
 
 struct String
-  def starts_with?(char : Char) : Bool
+  def starts_with?(char: Char) -> Bool
     return false if bytesize < char.bytesize
     i = 0
     char.each_byte do |byte|
@@ -781,7 +781,7 @@ struct String
     true
   end
 
-  def ends_with?(char : Char) : Bool
+  def ends_with?(char: Char) -> Bool
     return false if bytesize < char.bytesize
     i = bytesize - char.bytesize
     char.each_byte do |byte|
@@ -793,13 +793,13 @@ struct String
 end
 
 struct String::Builder
-  def write(text : String) : Nil
+  def write(text: String) -> Nil
     append(text)
   end
 end
 
 struct Array::View(T)
-  def join(writer : String::Builder, separator : String = "") : Nil
+  def join(writer: String::Builder, separator: String = "") -> Nil
     i = 0
     while i < size
       writer << separator if i > 0
@@ -808,17 +808,17 @@ struct Array::View(T)
     end
   end
 
-  def join(separator : String = "") : String
+  def join(separator: String = "") -> String
     String.build { |writer| join(writer, separator) }
   end
 
-  def join(separator : Char) : String
+  def join(separator: Char) -> String
     join(separator.to_s)
   end
 end
 
 struct Array::View(T)
-  def ==(other : Array(U) | Array::View(U)) : Bool forall U
+  def ==(other: Array(U) | Array::View(U)) -> Bool forall U
     return false unless size == other.size
     i = 0
     while i < size
@@ -830,7 +830,7 @@ struct Array::View(T)
 end
 
 struct Array::View(T)
-  def each_with_index(& : T, Int32 -> _) : Nil
+  def each_with_index(& : T, Int32 -> _) -> Nil
     i = 0
     while i < size
       yield self[i], i
@@ -838,16 +838,16 @@ struct Array::View(T)
     end
   end
 
-  def includes?(value : T) : Bool
+  def includes?(value: T) -> Bool
     each { |item| return true if item == value }
     false
   end
 
-  def empty? : Bool
+  def empty? -> Bool
     size == 0
   end
 
-  def +(other : Array::View(T)) : Array(T)
+  def +(other: Array::View(T)) -> Array(T)
     result = Array(T).new(size + other.size)
     each { |value| result << value }
     other.each { |value| result << value }
@@ -858,7 +858,7 @@ end
 struct Array::View(T)
   # A contiguous byte view borrows its source. Gathered bytes are built
   # on the caller's tape because their indexes need not be consecutive.
-  def bytes : String
+  def bytes -> String
     {% unless T == UInt8 %}
       {% raise "byte views require UInt8 elements" %}
     {% end %}
@@ -871,19 +871,19 @@ struct Array::View(T)
 end
 
 struct String
-  def as_view : self
+  def as_view -> self
     self
   end
 end
 
 struct Array(T)
-  def as_view : Array::View(T)
+  def as_view -> Array::View(T)
     view
   end
 end
 
 struct RisTree(T)
-  def view : RisTree::View(T)
+  def view -> RisTree::View(T)
     RisTree::View(T).new(self)
   end
 end
@@ -891,28 +891,28 @@ end
 # A read-only tree handle. It cannot add, close or remove nodes.
 @[OnTape]
 struct RisTree::View(T)
-  @target : RisTree(T)
-  @count : Int32
+  @target: RisTree(T)
+  @count: Int32
 
-  def initialize(@target : RisTree(T))
+  def initialize(@target: RisTree(T))
     @count = @target.size
   end
 
-  def size : Int32
+  def size -> Int32
     @count
   end
 
-  def [](index : Int32) : T
+  def [](index: Int32) -> T
     raise "tree view out of bounds" if index < 0 || index >= @count
     @target[index]
   end
 
-  def stop(index : Int32) : Int32
+  def stop(index: Int32) -> Int32
     raise "tree view out of bounds" if index < 0 || index >= @count
     @target.stop(index)
   end
 
-  def each_child(index : Int32, & : Int32 -> _) : Nil
+  def each_child(index: Int32, & : Int32 -> _) -> Nil
     child = index + 1
     last = stop(index)
     while child < last
@@ -924,7 +924,7 @@ end
 
 struct Array(T)
   # Consume a prefix without replacing the array's reservation.
-  def drop_prefix(count : Int32) : Nil
+  def drop_prefix(count: Int32) -> Nil
     raise "array prefix out of bounds" if count < 0 || count > size
     left = size - count
     i = 0
@@ -937,14 +937,14 @@ struct Array(T)
 end
 
 struct Array::View(T)
-  def all?(& : T -> Bool) : Bool
+  def all?(& : T -> Bool) -> Bool
     each { |item| return false unless yield item }
     true
   end
 end
 
 struct Array::View(T)
-  def hash : Int32
+  def hash -> Int32
     value = 0x9E3779B97F4A7C15_u64 ^ size.to_i64.unsafe_to_u64
     each do |element|
       value = (value ^ element.hash.to_i64.unsafe_to_u64) &* 0x100000001B3_u64
@@ -955,14 +955,14 @@ struct Array::View(T)
 end
 
 struct Array::View(T)
-  def as_view : self
+  def as_view -> self
     self
   end
 end
 
 struct Array(T)
   # Identity of the reservation, independent of its current contents.
-  def same_storage?(other : self) : Bool
+  def same_storage?(other: self) -> Bool
     @state == other.@state
   end
 end
@@ -973,12 +973,12 @@ end
 # initializers.
 @[OnTape]
 struct RisTextGrowth
-  @writer : String::Builder? = nil
-  @home : UInt64 = 0_u64
+  @writer: String::Builder? = nil
+  @home: UInt64 = 0_u64
   # The home's newest side region when this slot was made: a reservation
   # first taken later, in a shorter scope, is linked behind it, so that
   # scope's end does not release it (SPEC 1.1).
-  @side : UInt64 = 0_u64
+  @side: UInt64 = 0_u64
 
   def initialize
     @home = RisRegion.tape
@@ -987,11 +987,11 @@ struct RisTextGrowth
 
   # A copied object starts lazily in its destination owner. The String
   # field is copied independently; it becomes this slot's first input.
-  def __iyi_copy_into(target : Pointer(self), work : RisCopyWork) : Nil
+  def __iyi_copy_into(target: Pointer(self), work: RisCopyWork) -> Nil
     target.value = self.class.new
   end
 
-  def __ris_text_reset(text : String) : String
+  def __ris_text_reset(text: String) -> String
     if writer = @writer
       writer.clear
       writer.append(text)
@@ -1006,7 +1006,7 @@ struct RisTextGrowth
     text
   end
 
-  def append(text : String, value) : String
+  def append(text: String, value) -> String
     writer = @writer
     if writer
       previous = writer.finish
@@ -1027,7 +1027,7 @@ struct RisTextGrowth
 
   # `greet(text)` with `def greet(io : String::Builder)`: the callee gets
   # this local's writer, holding its text, and appends in place.
-  def __ris_lend(text : String) : String::Builder
+  def __ris_lend(text: String) -> String::Builder
     if writer = @writer
       previous = writer.finish
       unless previous.to_unsafe.address == text.to_unsafe.address &&
@@ -1045,7 +1045,7 @@ struct RisTextGrowth
 
   # After the call the local reads what its writer holds: the callee's
   # appends, or its unchanged text when nothing was lent.
-  def self.__ris_take_back(slot : RisTextGrowth, text : String) : String
+  def self.__ris_take_back(slot: RisTextGrowth, text: String) -> String
     if writer = slot.@writer
       writer.finish
     else
@@ -1061,7 +1061,7 @@ end
 struct String::Builder
   # State and bytes share a side reservation linked directly to *home*.
   # No allocation on a temporary caller tape can escape through a field.
-  def self.__ris_text_home(home : UInt64, after : UInt64, capacity : Int32) : self
+  def self.__ris_text_home(home: UInt64, after: UInt64, capacity: Int32) -> self
     made = uninitialized self
     pointerof(made.@state).value = RisRegion.text_state(home, capacity.to_u64, after)
     made
@@ -1084,7 +1084,7 @@ struct String
 end
 
 struct Array::View(T)
-  def to_s : String
+  def to_s -> String
     String.build(16 * (size + 1)) { |writer| writer.append_value(self) }
   end
 end

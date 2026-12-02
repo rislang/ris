@@ -1,4 +1,4 @@
-# spec: 7.7@b7864842
+# spec: 7.7@357b3709
 require "../../support/syntax"
 
 private def regex(string, options = RegexOptions::None)
@@ -433,7 +433,7 @@ module Iyi
     assert_syntax_error "macro 1\nend", "expecting a name after 'macro', not '1'"
     assert_syntax_error "x = 1\nputs x.", "expecting a method name after '.', not the end of the file"
     assert_syntax_error "if x == 1 and y\nend", %(unexpected token: "and": `&&` is the spelling here)
-    assert_syntax_error "fn f(x : Int32) : Int32\n  x\nend", %(unexpected token: ":": `fn` is a call here, not a keyword - a function is `def name(args) : Type`)
+    assert_syntax_error "fn f(x : Int32) : Int32\n  x\nend", %(unexpected token: ":": `fn` is a call here, not a keyword - a function is `def name(args) -> Type`)
     assert_syntax_error "func f(x : Int32)\n  x\nend", "unexpected 'end': nothing is open for it to close - `func` at line 1 is a call here, not a keyword"
     # iyi: the word somebody brought with them, met where it introduces a
     # constant everywhere else. `const LIMIT = 10` parsed as a call and
@@ -4768,10 +4768,10 @@ end").as(ClassDef)
         {
           "// say hi\nputs 1\n"                                    => "`//` opens no comment here: a comment starts with `#`",
           "/* say hi */\nputs 1\n"                                 => "`/*` opens no comment here",
-          "trait G\n  def g : String\nend\nputs 1\n"               => "`def g : String` has no `end` of its own: it took the trait's `end`",
-          "impl G for U {\n  def g : String\n    \"\"\n  end\n}\n" => "`{` opens no body here",
-          "def f : Int32 | E\n  x = g()?\n  x\nend\n"              => "an error propagates with an attached `!`: `g()!`",
-          "fn main() {\n  puts 1\n}\n"                             => "there is no `fn`: a function is `def main(args) : Type`",
+          "trait G\n  def g -> String\nend\nputs 1\n"              => "`def g -> String` has no `end` of its own: it took the trait's `end`",
+          "impl G for U {\n  def g -> String\n    \"\"\n  end\n}\n" => "`{` opens no body here",
+          "def f -> Int32 | E\n  x = g()?\n  x\nend\n"             => "an error propagates with an attached `!`: `g()!`",
+          "fn main() {\n  puts 1\n}\n"                             => "there is no `fn`: a function is `def main(args) -> Type`",
           "package main\nputs 1\n"                                 => "there is no `package`",
           "println!(\"{}\", 1)\n"                                  => "`println!` is Rust's macro",
           "v = vec![1, 2]\n"                                       => "`vec!` is Rust's macro",
@@ -4781,15 +4781,15 @@ end").as(ClassDef)
           "case 3\nin 1 then puts 1\nend\n"                        => "`in 1` matches a value, and `in` matches types: a value is matched with `when 1 then ...`",
           "x = 3\nmatch x\nin 1 then puts 1\nend\n"                => "`match` at line 2 is a call here",
           "x := 5\n"                                               => "there is no `:=`",
-          "interface Greet\n  abstract def g : String\nend\n"      => "there is no `interface`: a set of required methods is a `trait`",
+          "interface Greet\n  abstract def g -> String\nend\n"     => "there is no `interface`: a set of required methods is a `trait`",
           "xs = Array<Int32>.new\n"                                => "type arguments are written in parentheses: `Array(Int32)`",
-          "def first<T>(xs : Array(T)) : T\n  xs[0]\nend\n"        => "`def first(xs : Array(T)) : T forall T`",
+          "def first<T>(xs: Array(T)) -> T\n  xs[0]\nend\n"         => "`def first(xs: Array(T)) -> T forall T`",
           "x = Some(1)\n"                                          => "there is no `Some(...)`",
           "x = 5\ny = x as Int64\n"                                => "`as` is a method call here, not an operator: `x.as(Int64)`",
           "puts f\"hi {x}\"\n"                                     => "there is no `f\"...\"` prefix",
           "Puts \"x\"\n"                                           => "`Puts` is a constant, and the name of a call is lower-case: `puts \"...\"`",
-          "export def f : Int32\n  1\nend\n"                       => "there is no `export`: `pub def f : Int32`",
-          "def f(a : i32) : Int32\n  a\nend\n"                     => "Rust's `i32` is `Int32` here",
+          "export def f -> Int32\n  1\nend\n"                      => "there is no `export`: `pub def f -> Int32`",
+          "def f(a: i32) -> Int32\n  a\nend\n"                     => "Rust's `i32` is `Int32` here",
         }.each do |code, message|
           expect_raises(SyntaxException, message) { parse(code, filename: "x.ri") }
         end

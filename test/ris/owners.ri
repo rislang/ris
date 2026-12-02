@@ -1,6 +1,6 @@
 # initialize publishes a field built in place.
 class Filled
-  getter items : Array(Int32)
+  getter items: Array(Int32)
 
   def initialize
     @items = [5]
@@ -8,13 +8,13 @@ class Filled
 end
 
 class Workspace
-  getter left : Array(Int32)
-  getter right : Array(Int32)
+  getter left: Array(Int32)
+  getter right: Array(Int32)
   property ticks = 0
-  getter initial_header : UInt64
+  getter initial_header: UInt64
 
   @[PointerUnsafe("inspect final field header address")]
-  def header_address : UInt64
+  def header_address -> UInt64
     pointerof(@left).address
   end
 
@@ -24,7 +24,7 @@ class Workspace
     nil
   end
 
-  def accept_view(view : Array(Int32))
+  def accept_view(view: Array(Int32))
     nil
   end
 
@@ -53,7 +53,7 @@ class LargeWorkspace
   getter f = Array(Int32).new
 end
 
-def grow_large(w : LargeWorkspace)
+def grow_large(w: LargeWorkspace)
   w.ticks += 1
   100.times do |i|
     w.a << i
@@ -64,19 +64,19 @@ end
 
 ROOT = Workspace.new
 
-def left_view(w : Workspace) : Array(Int32)
+def left_view(w: Workspace) -> Array(Int32)
   w.left
 end
 
-def explicit_view(w : Workspace) : Array(Int32)
+def explicit_view(w: Workspace) -> Array(Int32)
   return w.left
 end
 
-def count(w : Workspace) : Int32
+def count(w: Workspace) -> Int32
   w.left.size + w.right.size
 end
 
-def grow(w : Workspace, ignored : Int32 = 0)
+def grow(w: Workspace, ignored: Int32 = 0)
   w.ticks += 1
   100.times do |i|
     w.left << i
@@ -85,15 +85,15 @@ def grow(w : Workspace, ignored : Int32 = 0)
   nil
 end
 
-def middle(w : Workspace)
+def middle(w: Workspace)
   grow(w)
 end
 
-def outer(w : Workspace)
+def outer(w: Workspace)
   middle(w)
 end
 
-def effect : Int32
+def effect -> Int32
   1
 end
 

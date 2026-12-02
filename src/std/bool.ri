@@ -16,35 +16,35 @@ module std/bool
 
 struct ::Bool
   # `self` or `other`, both evaluated.
-  def |(other : Bool) : Bool
+  def |(other: Bool) -> Bool
     self ? true : other
   end
 
   # `self` and `other`, both evaluated.
-  def &(other : Bool) : Bool
+  def &(other: Bool) -> Bool
     self ? other : false
   end
 
   # Exactly one of the two.
-  def ^(other : Bool) : Bool
+  def ^(other: Bool) -> Bool
     self != other
   end
 
   # 1 for true, 0 for false.
-  def to_unsafe : Int32
+  def to_unsafe -> Int32
     self ? 1 : 0
   end
 
-  def to_s(io : IyiIO) : Nil
+  def to_s(io: IyiIO) -> Nil
     io.print(to_s)
   end
 
-  def clone : Bool
+  def clone -> Bool
     self
   end
 
   # Two different numbers, so `{true => .., false => ..}` has two keys.
-  def hash : Int32
+  def hash -> Int32
     self ? 1231 : 1237
   end
 end

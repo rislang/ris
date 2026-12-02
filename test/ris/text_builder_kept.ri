@@ -1,6 +1,6 @@
 # Builders that do more than append stay: bytes, a call argument, an
 # unused reservation.
-def fill(io : String::Builder)
+def fill(io: String::Builder)
   io << "filled"
   nil
 end

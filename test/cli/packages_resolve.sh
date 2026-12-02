@@ -47,11 +47,11 @@ mkrepo() { git init -q "$1" && git -C "$1" config user.email t@t && git -C "$1" 
 # ── The fixture: two packages, three versions, one raise ─────────────────
 mkrepo work/liba
 printf 'module example.test/user/liba\n' > work/liba/ris.mod
-printf 'module liba\n\npub def greeting : String\n  "hello from liba v1.0.0"\nend\n' > work/liba/liba.ri
+printf 'module liba\n\npub def greeting -> String\n  "hello from liba v1.0.0"\nend\n' > work/liba/liba.ri
 # A package module that uses the standard library: `std/file` is iyi's,
 # found where every program finds it, and never the consuming project's
 # module of the same name (the app below has one that panics).
-printf 'module colors\n\nimport std/file\n\npub def favourite : String\n  File.basename("/paint/green.txt", ".txt")\nend\n' > work/liba/colors.ri
+printf 'module colors\n\nimport std/file\n\npub def favourite -> String\n  File.basename("/paint/green.txt", ".txt")\nend\n' > work/liba/colors.ri
 git -C work/liba add -A && git -C work/liba commit -qm one && git -C work/liba tag v1.0.0
 # `-i.bak` + rm: BSD sed demands the suffix GNU makes optional, and the bare
 # form silently mangled this edit on darwin — no tag, and the gate lied red.
@@ -60,7 +60,7 @@ git -C work/liba commit -qam two && git -C work/liba tag v1.1.0
 
 mkrepo work/libb
 printf 'module example.test/user/libb\nrequire example.test/user/liba v1.1.0\n' > work/libb/ris.mod
-printf 'module libb\n\nimport example.test/user/liba::{greeting}\n\npub def doubled : String\n  greeting + " / " + greeting\nend\n' > work/libb/libb.ri
+printf 'module libb\n\nimport example.test/user/liba::{greeting}\n\npub def doubled -> String\n  greeting + " / " + greeting\nend\n' > work/libb/libb.ri
 git -C work/libb add -A && git -C work/libb commit -qm one && git -C work/libb tag v1.0.0
 
 mkdir -p mirror/example.test/user
@@ -230,7 +230,7 @@ printf 'module example.test/user/linked
 ' > work/linked/ris.mod
 printf 'module linked
 
-pub def linked_greeting : String
+pub def linked_greeting -> String
   "hello from linked"
 end
 ' > work/linked/linked.ri
@@ -288,7 +288,7 @@ fi
 step "--emit-rimod writes this workspace's modules, not its packages'"
 printf 'module helper
 
-pub def shout(s : String) : String
+pub def shout(s: String) -> String
   s + "!"
 end
 ' > app/helper.ri
@@ -351,7 +351,7 @@ grep -q 'every module is a consumer' affected_check.log || {
 }
 # And the discount is still a discount: an ordinary file that exists and
 # that no test imports selects nothing.
-printf 'module untouched\n\npub def unused : Int32\n  1\nend\n' > app/untouched.ri
+printf 'module untouched\n\npub def unused -> Int32\n  1\nend\n' > app/untouched.ri
 (cd app && "$RIS" test --affected untouched.ri .) > affected_file.log 2>&1
 grep -q "no test's imports reach the change" affected_file.log || {
   echo "an ordinary changed file no longer narrows the run:"; tail -3 affected_file.log; exit 1;
@@ -370,7 +370,7 @@ rm -f app/pkg_test.ri app/untouched.ri
 step "a package's module is one name in its own build and a consumer's"
 mkdir -p onename/lib onename/app
 printf 'module example.test/user/iyi-web\n' > onename/lib/ris.mod
-printf 'module codec\n\npub def shout(s : String) : String\n  s.upcase\nend\n' > onename/lib/codec.ri
+printf 'module codec\n\npub def shout(s: String) -> String\n  s.upcase\nend\n' > onename/lib/codec.ri
 loud() { printf 'module dsl\n\npub import codec\n\npub macro loud(x)\n  %s.shout({{ x }})\nend\n' "$1" > onename/lib/dsl.ri; }
 loud ::IyiWeb::Codec
 printf 'module inside\n\nimport dsl::*\n\nputs loud("inside")\n' > onename/lib/inside.ri
@@ -403,19 +403,19 @@ echo "  ::IyiWeb::Codec in both builds and from artifacts; ::Codec warns in the 
 # ── 6. The context pack: surfaces, no bodies ──────────────────────────────
 step "mod context prints every import's exact surface"
 (cd app && "$RIS" mod context main.ri) > context.txt 2>&1 || { cat context.txt; exit 1; }
-grep -q 'pub def greeting : String' context.txt || { echo "liba's surface is missing:"; cat context.txt; exit 1; }
-grep -q 'pub def favourite : String' context.txt || { echo "colors' surface is missing:"; cat context.txt; exit 1; }
-grep -q 'pub def doubled : String' context.txt || { echo "libb's surface is missing:"; cat context.txt; exit 1; }
+grep -q 'pub def greeting -> String' context.txt || { echo "liba's surface is missing:"; cat context.txt; exit 1; }
+grep -q 'pub def favourite -> String' context.txt || { echo "colors' surface is missing:"; cat context.txt; exit 1; }
+grep -q 'pub def doubled -> String' context.txt || { echo "libb's surface is missing:"; cat context.txt; exit 1; }
 grep -q 'hello from liba' context.txt && { echo "a body leaked into the pack"; exit 1; }
 
 step "mod context --json carries hashes and rendered signatures"
 (cd app && "$RIS" mod context --json main.ri) > context.json 2>&1 || { cat context.json; exit 1; }
 grep -q '"interface_hash"' context.json || { echo "no interface hash:"; head -20 context.json; exit 1; }
-grep -Eq '"rendered": ?"def doubled : String' context.json || { echo "no rendered signature:"; head -40 context.json; exit 1; }
+grep -Eq '"rendered": ?"def doubled -> String' context.json || { echo "no rendered signature:"; head -40 context.json; exit 1; }
 
 # ── 7. Errors as data: `-f json` carries the SPEC sections it cites ──────
 step "a json error cites its SPEC sections as data"
-printf 'def f : Int32\n  3\nend\nf!\n' > refs.ri
+printf 'def f -> Int32\n  3\nend\nf!\n' > refs.ri
 "$RIS" build -f json refs.ri -o refs > refs.log 2>&1
 grep -q '"spec":\["III.1"\]' refs.log || { echo "no spec reference in the json error:"; cat refs.log; exit 1; }
 
@@ -427,7 +427,7 @@ grep -q '"spec":\["III.1"\]' refs.log || { echo "no spec reference in the json e
 # must not move the interface hash a dependent's validity hangs on.
 step "a doc comment reaches the context pack"
 mkdir -p docs
-printf 'module docd\n\n# Answers the one question.\npub def answer : Int32\n  42\nend\n' > docs/docd.ri
+printf 'module docd\n\n# Answers the one question.\npub def answer -> Int32\n  42\nend\n' > docs/docd.ri
 printf 'import docd::{answer}\nputs answer\n' > docs/main.ri
 (cd docs && "$RIS" mod context --json main.ri) > docs.json 2>&1 || { cat docs.json; exit 1; }
 grep -Eq '"doc": ?"Answers the one question."' docs.json || { echo "the doc did not travel:"; cat docs.json; exit 1; }
@@ -447,7 +447,7 @@ grep -Eq '"doc": ?"Answers the only question."' docs2.json || { echo "the edited
 # edit — signature to Int64, body still the Int32 literal — was a
 # dormant type lie this gate carried for a release. The rule's first
 # catch was its own harness.
-sed -i.bak 's/pub def answer : Int32/pub def answer : Int64/; s/^  42$/  42_i64/' docs/docd.ri && rm -f docs/docd.ri.bak
+sed -i.bak 's/pub def answer -> Int32/pub def answer -> Int64/; s/^  42$/  42_i64/' docs/docd.ri && rm -f docs/docd.ri.bak
 (cd docs && "$RIS" mod context --json main.ri) > docs3.json 2>&1 || { cat docs3.json; exit 1; }
 hash_signature=$(grep -oE '"interface_hash": ?"[a-f0-9]*"' docs3.json | head -1)
 if [ "$hash_before" = "$hash_signature" ]; then
@@ -459,15 +459,15 @@ fi
 step "iyi doc prints the surface from source and from the artifact"
 "$RIS" doc docs/docd.ri > doc.txt 2>&1 || { cat doc.txt; exit 1; }
 grep -q '# Answers the only question.' doc.txt || { echo "the doc comment is missing:"; cat doc.txt; exit 1; }
-grep -q 'pub def answer : Int64' doc.txt || { echo "the signature is missing:"; cat doc.txt; exit 1; }
+grep -q 'pub def answer -> Int64' doc.txt || { echo "the signature is missing:"; cat doc.txt; exit 1; }
 grep -q '42' doc.txt && { echo "a body leaked into the doc"; exit 1; }
 
 # ── 10. `iyi doc String`: a type of the prelude, the same way ─────────────
 step "iyi doc prints a prelude type's surface"
 "$RIS" doc String > prelude-doc.txt 2>&1 || { cat prelude-doc.txt; exit 1; }
 grep -q '^class String' prelude-doc.txt || { echo "the type header is missing:"; head -5 prelude-doc.txt; exit 1; }
-grep -q '  def to_i : Int32' prelude-doc.txt || { echo "a method is missing:"; cat prelude-doc.txt; exit 1; }
-grep -q '  def size : Int32' prelude-doc.txt || { echo "size is missing"; exit 1; }
+grep -q '  def to_i -> Int32' prelude-doc.txt || { echo "a method is missing:"; cat prelude-doc.txt; exit 1; }
+grep -q '  def size -> Int32' prelude-doc.txt || { echo "size is missing"; exit 1; }
 # A generic type's header carries its parameters once, as it is declared:
 # the list was printed after a name that already held it, `class
 # Array(T)(T)` and `tuple Tuple(*T)(T) < Value`.
@@ -483,16 +483,16 @@ grep -q '^  def \(allocate\|crystal_type_id\|crystal_instance_type_id\)' prelude
 # Int32` answered with `abs` and `times` and no `+`, no `<`, no `to_i64`,
 # because every primitive was filtered as if it were `allocate`.
 "$RIS" doc Int32 > int-doc.txt 2>&1 || { cat int-doc.txt; exit 1; }
-grep -q '  def +(other : Int32) : self' int-doc.txt || { echo "Int32's + is missing:"; head -20 int-doc.txt; exit 1; }
-grep -q '  def <(other : Int32) : Bool' int-doc.txt || { echo "Int32's < is missing"; exit 1; }
-grep -q '  def to_i64 : Int64' int-doc.txt || { echo "Int32's to_i64 is missing"; exit 1; }
+grep -q '  def +(other: Int32) -> self' int-doc.txt || { echo "Int32's + is missing:"; head -20 int-doc.txt; exit 1; }
+grep -q '  def <(other: Int32) -> Bool' int-doc.txt || { echo "Int32's < is missing"; exit 1; }
+grep -q '  def to_i64 -> Int64' int-doc.txt || { echo "Int32's to_i64 is missing"; exit 1; }
 grep -q '^  def \(allocate\|crystal_type_id\|crystal_instance_type_id\)' int-doc.txt && { echo "the compiler's own method leaked into Int32's doc"; exit 1; }
 # An integer the prelude lists little of names the module that gives it the
 # rest: `iyi doc UInt32` was an empty struct, read as "no arithmetic".
 "$RIS" doc UInt32 > u32-doc.txt 2>&1 || { cat u32-doc.txt; exit 1; }
 grep -q 'import std/int. gives UInt32' u32-doc.txt || { echo "UInt32's doc does not name std/int:"; cat u32-doc.txt; exit 1; }
 "$RIS" doc Proc > proc-doc.txt 2>&1 || { cat proc-doc.txt; exit 1; }
-grep -q '  def call(\*args : \*T) : R' proc-doc.txt || { echo "Proc's call is missing:"; cat proc-doc.txt; exit 1; }
+grep -q '  def call(\*args: \*T) -> R' proc-doc.txt || { echo "Proc's call is missing:"; cat proc-doc.txt; exit 1; }
 "$RIS" doc Nope > nope.txt 2>&1 && { echo "an unknown type was documented"; exit 1; }
 grep -q 'the prelude has no type Nope' nope.txt || { echo "the unknown type was not named:"; cat nope.txt; exit 1; }
 "$RIS" doc prelude > index.txt 2>&1 || { cat index.txt; exit 1; }
@@ -535,7 +535,7 @@ grep -q "'extra' is a second" extra-doc.txt || {
 # reads it: with only `mods/app/twice.rimod`, `iyi doc app/twice` was told
 # to give "a module path".
 mkdir -p docmods/app
-printf 'module app/twice\n\n# Doubles it.\npub def twice(n : Int32) : Int32\n  n * 2\nend\n' > docmods/app/twice.ri
+printf 'module app/twice\n\n# Doubles it.\npub def twice(n: Int32) -> Int32\n  n * 2\nend\n' > docmods/app/twice.ri
 printf 'import app/twice\n' > docmods/main.ri
 (cd docmods && "$RIS" doc app/twice) > twice-doc.txt 2>&1 || { cat twice-doc.txt; exit 1; }
 (cd docmods && "$RIS" build --no-codegen --emit-rimod mods main.ri) > emit-mods.txt 2>&1 || { cat emit-mods.txt; exit 1; }

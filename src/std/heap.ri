@@ -12,31 +12,31 @@ import std/traits::{Comparable}
 
 @[OnTape]
 pub class Heap(T)
-  @items : Array(T)
+  @items: Array(T)
 
   def initialize
     @items = [] of T
   end
 
-  def size : Int32
+  def size -> Int32
     @items.size
   end
 
-  def empty? : Bool
+  def empty? -> Bool
     @items.empty?
   end
 
-  def push(value : T) : Nil where T : Comparable
+  def push(value: T) -> Nil where T : Comparable
     @items << value
     sift_up(@items.size - 1)
   end
 
-  def peek : T where T : Comparable
+  def peek -> T where T : Comparable
     raise "peek of an empty heap" if empty?
     @items[0]
   end
 
-  def pop : T where T : Comparable
+  def pop -> T where T : Comparable
     raise "pop of an empty heap" if empty?
     n = @items.size
     top = @items[0]
@@ -49,7 +49,7 @@ pub class Heap(T)
     top
   end
 
-  private def sift_up(i : Int32) : Nil
+  private def sift_up(i: Int32) -> Nil
     while i > 0
       p = (i - 1) // 2
       break unless (@items[i] <=> @items[p]) < 0
@@ -60,7 +60,7 @@ pub class Heap(T)
     end
   end
 
-  private def sift_down(i : Int32) : Nil
+  private def sift_down(i: Int32) -> Nil
     n = @items.size
     while true
       left = i * 2 + 1

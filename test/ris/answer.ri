@@ -12,7 +12,7 @@ import std/socket::{IyiSocket}
 import std/http::{Server, Incoming, Outgoing}
 
 # Every byte until the peer closes, into the caller's *writer*.
-def read_to_close(socket : IyiSocket, writer : String::Builder) : Nil
+def read_to_close(socket: IyiSocket, writer: String::Builder) -> Nil
   while true
     got = socket.read(writer, 65536).or_panic
     break if got == 0
@@ -27,7 +27,7 @@ REQUESTS = ("GET /echo?x=1 HTTP/1.1\r\nHost: h\r\nX-Name: mari\r\n\r\n" +
             "GET /none HTTP/1.1\r\nHost: h\r\n\r\n" +
             "GET /last HTTP/1.1\r\nHost: h\r\nConnection: close\r\n\r\n")
 
-def answer(req : Incoming, res : Outgoing) : Nil
+def answer(req: Incoming, res: Outgoing) -> Nil
   if req.path == "/none"
     res.status = 204
     return
@@ -65,14 +65,14 @@ struct Ready
 end
 
 struct Handler
-  def initialize(config : Int32)
+  def initialize(config: Int32)
   end
 
-  def listening(port : Int32) : Nil
+  def listening(port: Int32) -> Nil
     RisBoard.post(Ready.new)
   end
 
-  def call(req : Incoming, res : Outgoing) : Nil
+  def call(req: Incoming, res: Outgoing) -> Nil
     answer(req, res)
   end
 end
@@ -97,7 +97,7 @@ group do |g|
   g.cancel_children
 end
 
-def reply(body : String, close : Bool = false) : String
+def reply(body: String, close: Bool = false) -> String
   ("HTTP/1.1 200 OK\r\nX-Seen: yes\r\n" +
     "Content-Length: #{body.bytesize}\r\n" +
     "Connection: #{close ? "close" : "keep-alive"}\r\n\r\n") +

@@ -12,36 +12,36 @@ import std/iterator::{Iterator, Stop}
 # User-defined type implementing Steppable trait.
 # Requires +, -, <=>, >, < for NumericStepIterator's contract.
 pub struct StepInt
-  getter val : Int32
+  getter val: Int32
 
-  def initialize(@val : Int32)
+  def initialize(@val: Int32)
   end
 
-  def +(other : StepInt) : StepInt
+  def +(other: StepInt) -> StepInt
     StepInt.new(@val + other.val)
   end
 
-  def -(other : StepInt) : StepInt
+  def -(other: StepInt) -> StepInt
     StepInt.new(@val - other.val)
   end
 
-  def <=>(other : StepInt) : Int32
+  def <=>(other: StepInt) -> Int32
     @val < other.val ? -1 : (@val > other.val ? 1 : 0)
   end
 
-  def >(other : Int32) : Bool
+  def >(other: Int32) -> Bool
     @val > other
   end
 
-  def <(other : Int32) : Bool
+  def <(other: Int32) -> Bool
     @val < other
   end
 
-  def ==(other : StepInt) : Bool
+  def ==(other: StepInt) -> Bool
     @val == other.val
   end
 
-  def to_s : String
+  def to_s -> String
     @val.to_s
   end
 end
@@ -49,19 +49,19 @@ end
 impl Steppable for StepInt
 end
 
-def assert_true(msg : String, cond : Bool) : Nil
+def assert_true(msg: String, cond: Bool) -> Nil
   raise "ASSERTION FAILED: #{msg}" unless cond
 end
 
-def assert_int(msg : String, expected : Int32, actual : Int32) : Nil
+def assert_int(msg: String, expected: Int32, actual: Int32) -> Nil
   raise "ASSERTION FAILED: #{msg}\n  expected #{expected}\n  got      #{actual}" unless expected == actual
 end
 
-def assert_equal(msg : String, expected : String, actual : String) : Nil
+def assert_equal(msg: String, expected: String, actual: String) -> Nil
   raise "ASSERTION FAILED: #{msg}\n  expected #{expected.inspect}\n  got      #{actual.inspect}" unless expected == actual
 end
 
-def collect_vals(iter : NumericStepIterator(StepInt)) : Array(Int32)
+def collect_vals(iter: NumericStepIterator(StepInt)) -> Array(Int32)
   res = [] of Int32
   until (x = iter.next).is_a?(Stop)
     res << x.val
@@ -70,7 +70,7 @@ def collect_vals(iter : NumericStepIterator(StepInt)) : Array(Int32)
 end
 
 # What the block panicked with, or what it answered when it did not.
-def say_outcome(outcome, into : String::Builder) : Nil
+def say_outcome(outcome, into: String::Builder) -> Nil
   if outcome.is_a?(Panicked)
     into << outcome.message
   else
@@ -78,7 +78,7 @@ def say_outcome(outcome, into : String::Builder) : Nil
   end
 end
 
-def refusal(&block : -> String) : String
+def refusal(&block: -> String) -> String
   said = ""
   group do |g|
     attempt = g.spawn { block.call }

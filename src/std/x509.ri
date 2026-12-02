@@ -105,19 +105,19 @@ import std/idna::{IDNA, IdnaError}
 # What reading a certificate, or checking a chain, answers when it fails.
 @[OnTape]
 pub struct X509Error
-  getter message : String
+  getter message: String
 
-  def initialize(message : String)
+  def initialize(message: String)
     @message = "x509: #{message}"
   end
 
-  def to_s : String
+  def to_s -> String
     @message
   end
 end
 
 impl Error for X509Error
-  def message : String
+  def message -> String
     @message
   end
 end
@@ -126,7 +126,7 @@ end
 # flat slots; byte and limb slices use the owner's stable buffers.
 pub class RisCertificateStore
   module Storage
-    getter kept_certificates : Array(Certificate) = Array(Certificate).new
+    getter kept_certificates: Array(Certificate) = Array(Certificate).new
     @certificate_bytes = Array(UInt8).new(4096)
     @certificate_words = Array(UInt64).new(1024)
     @certificate_texts = String::Builder.new(4096)
@@ -134,7 +134,7 @@ pub class RisCertificateStore
     @certificate_addresses = Array(Array::View(UInt8)).new
     @certificate_numbers = Array(Int32).new
 
-    def clear_certificates : Nil
+    def clear_certificates -> Nil
       @kept_certificates.clear
       @certificate_names.clear
       @certificate_addresses.clear
@@ -145,7 +145,7 @@ pub class RisCertificateStore
       nil
     end
 
-    def append_certificate(der : Array::View(UInt8)) : X509Error?
+    def append_certificate(der: Array::View(UInt8)) -> X509Error?
       why = Certificate.check(der)
       return X509Error.new(why) if why
       # Certificate.new(source, store) copies every field into this store.
@@ -153,11 +153,11 @@ pub class RisCertificateStore
       nil
     end
 
-    private def keep_certificate(source : Certificate) : Nil
+    private def keep_certificate(source: Certificate) -> Nil
       @kept_certificates << Certificate.new(source, self)
     end
 
-    def read_pem(text : String) : X509Error?
+    def read_pem(text: String) -> X509Error?
       clear_certificates
       blocks = Certificate.pem_blocks(text)
       return blocks if blocks.is_a?(X509Error)
@@ -171,29 +171,29 @@ pub class RisCertificateStore
       nil
     end
 
-    def certificate_bytes(value : Array::View(UInt8)) : Array::View(UInt8)
+    def certificate_bytes(value: Array::View(UInt8)) -> Array::View(UInt8)
       at = @certificate_bytes.size
       value.each { |byte| @certificate_bytes << byte }
       @certificate_bytes[at, value.size]
     end
 
-    def certificate_number(value : BigInt) : BigInt
+    def certificate_number(value: BigInt) -> BigInt
       BigInt.new(value.sign, certificate_words(value.limbs))
     end
 
-    def certificate_words(value : Array::View(UInt64)) : Array::View(UInt64)
+    def certificate_words(value: Array::View(UInt64)) -> Array::View(UInt64)
       at = @certificate_words.size
       value.each { |word| @certificate_words << word }
       @certificate_words[at, value.size]
     end
 
-    def certificate_text(value : String) : String
+    def certificate_text(value: String) -> String
       at = @certificate_texts.bytesize
       @certificate_texts << value
       @certificate_texts.finish[at, value.bytesize]
     end
 
-    def certificate_names(values : Array::View(String)) : Array::View(String)
+    def certificate_names(values: Array::View(String)) -> Array::View(String)
       at = @certificate_names.size
       values.each do |value|
         @certificate_names << certificate_text(value)
@@ -202,7 +202,7 @@ pub class RisCertificateStore
       @certificate_names[at, values.size]
     end
 
-    def certificate_addresses(values : Array::View(Array::View(UInt8))) : Array::View(Array::View(UInt8))
+    def certificate_addresses(values: Array::View(Array::View(UInt8))) -> Array::View(Array::View(UInt8))
       at = @certificate_addresses.size
       values.each do |value|
         @certificate_addresses << certificate_bytes(value)
@@ -211,24 +211,24 @@ pub class RisCertificateStore
       @certificate_addresses[at, values.size]
     end
 
-    def certificate_numbers(values : Array::View(Int32)) : Array::View(Int32)
+    def certificate_numbers(values: Array::View(Int32)) -> Array::View(Int32)
       at = @certificate_numbers.size
       values.each { |number| @certificate_numbers << number }
       @certificate_numbers[at, values.size]
     end
 
-    def certificate_der(value : DerValue) : DerValue
+    def certificate_der(value: DerValue) -> DerValue
       DerValue.new(certificate_bytes(value.data), value.tag_class,
         value.constructed?, value.tag, value.offset, value.header_size,
         value.content_size)
     end
 
-    def certificate_key(value : RsaPublicKey) : RsaPublicKey
+    def certificate_key(value: RsaPublicKey) -> RsaPublicKey
       RsaPublicKey.new(certificate_number(value.modulus),
         certificate_number(value.exponent), value.bits)
     end
 
-    def certificate_key(value : EcdsaPublicKey) : EcdsaPublicKey
+    def certificate_key(value: EcdsaPublicKey) -> EcdsaPublicKey
       value.copy_into_certificate(self)
     end
   end
@@ -244,24 +244,24 @@ end
 @[OnTape]
 pub struct Certificate
   # The whole certificate as it was read, and its signed part.
-  getter raw : Array::View(UInt8)
-  getter tbs : Array::View(UInt8)
-  getter version : Int32
+  getter raw: Array::View(UInt8)
+  getter tbs: Array::View(UInt8)
+  getter version: Int32
   # The serial number's two's-complement bytes, as written.
-  getter serial : Array::View(UInt8)
+  getter serial: Array::View(UInt8)
   # Issuer and subject as their DER: two names are the same name when
   # these are the same bytes.
-  getter issuer : Array::View(UInt8)
-  getter subject : Array::View(UInt8)
+  getter issuer: Array::View(UInt8)
+  getter subject: Array::View(UInt8)
   # The subject and issuer written out for a person, `CN=..., O=...`.
-  getter subject_name : String
-  getter issuer_name : String
-  getter not_before : Time
-  getter not_after : Time
-  @retained_key : RsaPublicKey | EcdsaPublicKey | Nil
-  @ed25519_bytes : Array::View(UInt8)
+  getter subject_name: String
+  getter issuer_name: String
+  getter not_before: Time
+  getter not_after: Time
+  @retained_key: RsaPublicKey | EcdsaPublicKey | Nil
+  @ed25519_bytes: Array::View(UInt8)
 
-  def public_key : RsaPublicKey | EcdsaPublicKey | Ed25519PublicKey
+  def public_key -> RsaPublicKey | EcdsaPublicKey | Ed25519PublicKey
     if @ed25519_bytes.empty?
       Certificate.retained_key(@retained_key)
     else
@@ -269,61 +269,61 @@ pub struct Certificate
     end
   end
 
-  def self.retained_key(key : RsaPublicKey | EcdsaPublicKey | Nil) : RsaPublicKey | EcdsaPublicKey
+  def self.retained_key(key: RsaPublicKey | EcdsaPublicKey | Nil) -> RsaPublicKey | EcdsaPublicKey
     key.as(RsaPublicKey | EcdsaPublicKey)
   end
 
   # The signature algorithm's OID, and the signature.
-  getter signature_algorithm : String
-  getter signature : Array::View(UInt8)
+  getter signature_algorithm: String
+  getter signature: Array::View(UInt8)
   # basicConstraints: whether it was present, cA, and pathLenConstraint.
-  getter basic_constraints : Bool
-  getter ca : Bool
-  getter path_length : Int32?
+  getter basic_constraints: Bool
+  getter ca: Bool
+  getter path_length: Int32?
   # keyUsage's bits, bit 0 digitalSignature to bit 8 decipherOnly; nil
   # when the extension is absent.
-  getter key_usage : Int32?
+  getter key_usage: Int32?
   # extKeyUsage's OIDs; nil when the extension is absent.
-  getter extended_key_usage : Array::View(String)?
+  getter extended_key_usage: Array::View(String)?
   # subjectAltName's dNSName and iPAddress entries.
-  getter dns_names : Array::View(String)
-  getter ip_addresses : Array::View(Array::View(UInt8))
+  getter dns_names: Array::View(String)
+  getter ip_addresses: Array::View(Array::View(UInt8))
   # nameConstraints: DNS names and IP ranges (address and mask), and
   # whether a constraint of any other kind is there.
-  getter permitted_dns : Array::View(String)
-  getter excluded_dns : Array::View(String)
-  getter permitted_ips : Array::View(Array::View(UInt8))
-  getter excluded_ips : Array::View(Array::View(UInt8))
-  getter other_constraints : Bool
-  getter subject_key_id : Array::View(UInt8)?
-  getter authority_key_id : Array::View(UInt8)?
+  getter permitted_dns: Array::View(String)
+  getter excluded_dns: Array::View(String)
+  getter permitted_ips: Array::View(Array::View(UInt8))
+  getter excluded_ips: Array::View(Array::View(UInt8))
+  getter other_constraints: Bool
+  getter subject_key_id: Array::View(UInt8)?
+  getter authority_key_id: Array::View(UInt8)?
   # The subjectPublicKey BIT STRING's bytes, as written: what an OCSP
   # CertID's issuerKeyHash and a responder's byKey are hashes of (RFC
   # 6960 section 4.1.1).
-  getter public_key_bits : Array::View(UInt8)
+  getter public_key_bits: Array::View(UInt8)
   # The TLS Feature extension's features (RFC 7633), nil when absent:
   # 5, status_request, is "must staple".
-  getter tls_features : Array::View(Int32)?
+  getter tls_features: Array::View(Int32)?
   # Whether id-pkix-ocsp-nocheck is here (RFC 6960 section 4.2.2.2.1): an
   # OCSP responder's certificate saying its own status is not asked.
-  getter ocsp_nocheck : Bool
+  getter ocsp_nocheck: Bool
   # Critical extensions this does not understand, by OID.
-  getter unhandled_critical : Array::View(String)
+  getter unhandled_critical: Array::View(String)
   # The store this certificate was copied into (its object_id), 0 for
   # none: the same bytes parsed into another store are another root to
   # std/tls (`TlsMadeUnder#same?`).
-  getter store_id : UInt64 = 0_u64
-  @signature_parameters : DerValue?
+  getter store_id: UInt64 = 0_u64
+  @signature_parameters: DerValue?
 
   # keyUsage bits (RFC 5280 section 4.2.1.3), counted from the first.
   KEY_DIGITAL_SIGNATURE = 0
   KEY_CERT_SIGN         = 5
 
-  def initialize(raw : Array(UInt8), tbs : Array(UInt8), @version : Int32, serial : Array(UInt8),
-                 issuer : Array(UInt8), subject : Array(UInt8), @subject_name : String, @issuer_name : String,
-                 @not_before : Time, @not_after : Time, public_key : RsaPublicKey | EcdsaPublicKey | Ed25519PublicKey,
-                 @signature_algorithm : String, @signature_parameters : DerValue?, signature : Array(UInt8),
-                 public_key_bits : Array(UInt8), extensions : X509Extensions)
+  def initialize(raw: Array(UInt8), tbs: Array(UInt8), @version: Int32, serial: Array(UInt8),
+                 issuer: Array(UInt8), subject: Array(UInt8), @subject_name: String, @issuer_name: String,
+                 @not_before: Time, @not_after: Time, public_key: RsaPublicKey | EcdsaPublicKey | Ed25519PublicKey,
+                 @signature_algorithm: String, @signature_parameters: DerValue?, signature: Array(UInt8),
+                 public_key_bits: Array(UInt8), extensions: X509Extensions)
     @raw = raw.view
     @tbs = tbs.view
     @serial = serial.view
@@ -373,7 +373,7 @@ pub struct Certificate
     @ocsp_nocheck = extensions.ocsp_nocheck
   end
 
-  def initialize(source : Certificate, store : S) forall S
+  def initialize(source: Certificate, store: S) forall S
     @version = source.@version
     # Rebuilt: a Time's location is not the store's to keep.
     @not_before = Time.unix(source.@not_before.to_unix)
@@ -436,16 +436,16 @@ pub struct Certificate
   end
 
   # The same certificate: the same DER, from which every field is read.
-  def ==(other : Certificate) : Bool
+  def ==(other: Certificate) -> Bool
     @raw == other.raw
   end
 
-  def hash : Int32
+  def hash -> Int32
     @raw.hash
   end
 
   # Validate with scratch only, then construct on the caller's tape.
-  def self.parse(der : Array::View(UInt8)) : Certificate | X509Error
+  def self.parse(der: Array::View(UInt8)) -> Certificate | X509Error
     if why = check(der)
       X509Error.new(why)
     else
@@ -472,7 +472,7 @@ pub struct Certificate
     end
   end
 
-  protected def self.check(der : Array::View(UInt8)) : String?
+  protected def self.check(der: Array::View(UInt8)) -> String?
     outer = check_value(X509Asn1.tape_values(check_value(X509Asn1.value(Der.parse(der))).tape_sequence))
     return "a Certificate of #{outer.size} values, not 3" unless outer.size == 3
     tbs = check_value(X509Asn1.tape_values(outer[0].tape_sequence))
@@ -534,7 +534,7 @@ pub struct Certificate
     nil
   end
 
-  def initialize(source : Array::View(UInt8))
+  def initialize(source: Array::View(UInt8))
     der = source.to_a
     outer = read_value(X509Asn1.tape_values(read_value(X509Asn1.value(Der.parse(der))).tape_sequence))
     raise("a Certificate of #{outer.size} values, not 3") unless outer.size == 3
@@ -608,34 +608,34 @@ pub struct Certificate
 
   # The DER of every CERTIFICATE block in a PEM text, unread: a store
   # can keep what it can read and count the rest.
-  def self.pem_blocks(text : String) : Array(Array::View(UInt8)) | X509Error
+  def self.pem_blocks(text: String) -> Array(Array::View(UInt8)) | X509Error
     X509Pem.blocks(text)
   end
 
-  def valid_at?(time : Time) : Bool
+  def valid_at?(time: Time) -> Bool
     @not_before <= time && time <= @not_after
   end
 
   # Whether *issuer*'s key made this certificate's signature.
-  def signed_by?(issuer : Certificate) : Bool
+  def signed_by?(issuer: Certificate) -> Bool
     signature_error(issuer).nil?
   end
 
   # Why *issuer*'s key did not make this certificate's signature, or nil.
-  def signature_error(issuer : Certificate) : String?
+  def signature_error(issuer: Certificate) -> String?
     X509.signature_error(issuer.public_key, @signature_algorithm, @signature_parameters, @tbs, @signature, @subject_name, issuer.subject_name)
   end
 
   # Whether the TLS Feature extension (RFC 7633) asks for status_request:
   # a certificate that must be shown with a stapled OCSP response.
-  def must_staple? : Bool
+  def must_staple? -> Bool
     features = @tls_features
     !features.nil? && features.includes?(5)
   end
 
   # Whether *host* is a name this certificate is for: a DNS name or an IP
   # address in its subjectAltName (see the module's header).
-  def matches_host?(host : String) : Bool
+  def matches_host?(host: String) -> Bool
     name = host
     name = name[1, name.size - 2] if name.starts_with?("[") && name.ends_with?("]")
     address = X509Names.ip(name)
@@ -674,8 +674,8 @@ pub struct X509
   # *algorithm* (an OID) and its *parameters*, or nil; *what* names what
   # was signed, for the sentence. A certificate's signature is checked
   # here, and an OCSP response's (std/ocsp).
-  def self.signature_error(key : RsaPublicKey | EcdsaPublicKey | Ed25519PublicKey, algorithm : String, parameters : DerValue?,
-                           signed : Array::View(UInt8), signature : Array::View(UInt8), what : String, signer : String) : String?
+  def self.signature_error(key: RsaPublicKey | EcdsaPublicKey | Ed25519PublicKey, algorithm: String, parameters: DerValue?,
+                           signed: Array::View(UInt8), signature: Array::View(UInt8), what: String, signer: String) -> String?
     case algorithm
     when X509Oids::SHA256_RSA, X509Oids::SHA384_RSA, X509Oids::SHA512_RSA
       return "#{algorithm} with parameters that are not NULL" unless X509Keys.null_or_absent?(parameters)
@@ -714,13 +714,13 @@ pub struct X509
   end
 
   # Why *certificate*'s RSA key is under `MIN_RSA_BITS`, or nil.
-  def self.weak_key_error(certificate : Certificate) : String?
+  def self.weak_key_error(certificate: Certificate) -> String?
     weak_key(certificate)
   end
 
   # The DER of every block labelled *label* in a PEM text - `"CERTIFICATE"`
   # or `"PRIVATE KEY"` - each checked to be base64 before it is decoded.
-  def self.pem(text : String, label : String) : Array(Array::View(UInt8)) | X509Error
+  def self.pem(text: String, label: String) -> Array(Array::View(UInt8)) | X509Error
     X509Pem.blocks(text, label)
   end
 
@@ -730,16 +730,16 @@ pub struct X509
   # (serverAuth, the default) or a client's (clientAuth), each certificate
   # that carries extKeyUsage allowing it. See the module's header for what
   # else is checked.
-  def self.verify(leaf : Certificate, intermediates : Array::View(Certificate), roots : Array::View(Certificate),
-                  host : String? = nil, now : Time = Time.utc, purpose : X509Purpose = X509Purpose::Server) : Array(Certificate) | X509Error
+  def self.verify(leaf: Certificate, intermediates: Array::View(Certificate), roots: Array::View(Certificate),
+                  host: String? = nil, now: Time = Time.utc, purpose: X509Purpose = X509Purpose::Server) -> Array(Certificate) | X509Error
     verify_chain(leaf, intermediates, roots, host, now, purpose,
       Array(Certificate).new(MAX_CHAIN, leaf))
   end
 
-  private def self.verify_chain(leaf : Certificate,
-                                intermediates : Array::View(Certificate),
-                                roots : Array::View(Certificate), host : String?, now : Time,
-                                purpose : X509Purpose, chain : Array(Certificate)) : Array(Certificate) | X509Error
+  private def self.verify_chain(leaf: Certificate,
+                                intermediates: Array::View(Certificate),
+                                roots: Array::View(Certificate), host: String?, now: Time,
+                                purpose: X509Purpose, chain: Array(Certificate)) -> Array(Certificate) | X509Error
     problem = leaf_error(leaf, host, now, purpose)
     return X509Error.new(problem) if problem
     failures = String::Builder.new
@@ -781,8 +781,8 @@ pub struct X509
   # past `MAX_SERIAL_OCTETS` (section 4.1.2.2). The sixteen bytes drawn
   # when it is nil write 17 octets at most and are drawn again in the
   # 2^-128 chance they are all zero.
-  def self.self_signed(key : SigningKey, names : Array(String), not_before : Time, not_after : Time,
-                       serial : Array(UInt8)? = nil, extensions : Array(X509Extension) = [] of X509Extension) : Array(UInt8) | X509Error
+  def self.self_signed(key: SigningKey, names: Array(String), not_before: Time, not_after: Time,
+                       serial: Array(UInt8)? = nil, extensions: Array(X509Extension) = [] of X509Extension) -> Array(UInt8) | X509Error
     alt = X509Der.alt_names(names)!
     return X509Error.new("a certificate valid until #{not_after}, before it is valid from #{not_before}") if not_after < not_before
     if names[0].bytesize > MAX_COMMON_NAME
@@ -821,7 +821,7 @@ pub struct X509
   # extensionRequest attribute (RFC 2985 section 5.4.2) asking for
   # subjectAltName with *names* as dNSNames - which is what an ACME server
   # issues for (RFC 8555 section 7.4).
-  def self.request(key : SigningKey, names : Array(String)) : Array(UInt8) | X509Error
+  def self.request(key: SigningKey, names: Array(String)) -> Array(UInt8) | X509Error
     alt = X509Der.alt_names(names)!
     subject = names[0].bytesize <= MAX_COMMON_NAME ? X509Der.name(names[0]) : X509Der.sequence([] of Array(UInt8))
     requested = X509Der.sequence([X509Der.extension(X509Oids::SUBJECT_ALT_NAME, false, alt)])
@@ -835,7 +835,7 @@ pub struct X509
     X509Der.sequence([info, key.algorithm_identifier, X509Der.bit_string(key.sign(info))])
   end
 
-  private def self.leaf_error(leaf : Certificate, host : String?, now : Time, purpose : X509Purpose) : String?
+  private def self.leaf_error(leaf: Certificate, host: String?, now: Time, purpose: X509Purpose) -> String?
     return "#{leaf.subject_name} is not valid at #{now}: from #{leaf.not_before} to #{leaf.not_after}" unless leaf.valid_at?(now)
     weak = weak_key(leaf)
     return weak if weak
@@ -848,14 +848,14 @@ pub struct X509
     nil
   end
 
-  private def self.allowed?(certificate : Certificate, purpose : X509Purpose) : Bool
+  private def self.allowed?(certificate: Certificate, purpose: X509Purpose) -> Bool
     usages = certificate.extended_key_usage
     return true unless usages
     usages.includes?(purpose.oid) || usages.includes?(X509Oids::ANY_EXTENDED_KEY_USAGE)
   end
 
   # Why *certificate*'s key is too weak to be in a chain, or nil.
-  private def self.weak_key(certificate : Certificate) : String?
+  private def self.weak_key(certificate: Certificate) -> String?
     key = certificate.public_key
     return nil unless key.is_a?(RsaPublicKey) && key.bits < MIN_RSA_BITS
     "#{certificate.subject_name}'s RSA key is #{key.bits} bits, under the #{MIN_RSA_BITS} a chain is held to"
@@ -865,8 +865,8 @@ pub struct X509
   # The slots are caller-owned; candidate failures go to *failures*. Each
   # candidate weighed counts in *checks*, and past `MAX_SIGNATURE_CHECKS`
   # the search gives up.
-  private def self.grow(chain : Array(Certificate), intermediates : Array::View(Certificate), roots : Array::View(Certificate),
-                        now : Time, failures : String::Builder, purpose : X509Purpose, checks : Array(Int32), depth : Int32) : Int32
+  private def self.grow(chain: Array(Certificate), intermediates: Array::View(Certificate), roots: Array::View(Certificate),
+                        now: Time, failures: String::Builder, purpose: X509Purpose, checks: Array(Int32), depth: Int32) -> Int32
     child = chain[depth - 1]
     roots.each do |root|
       next unless root.subject == child.issuer
@@ -903,7 +903,7 @@ pub struct X509
 
   # Why *issuer* cannot be the next certificate above *child*, the last of
   # *chain*, or nil.
-  private def self.issuer_error(child : Certificate, issuer : Certificate, chain : Array::View(Certificate), now : Time, purpose : X509Purpose) : String?
+  private def self.issuer_error(child: Certificate, issuer: Certificate, chain: Array::View(Certificate), now: Time, purpose: X509Purpose) -> String?
     name = issuer.subject_name
     return "#{name} is not valid at #{now}: from #{issuer.not_before} to #{issuer.not_after}" unless issuer.valid_at?(now)
     weak = weak_key(issuer)
@@ -924,7 +924,7 @@ pub struct X509
     child.signature_error(issuer)
   end
 
-  private def self.constraint_error(leaf : Certificate, issuer : Certificate) : String?
+  private def self.constraint_error(leaf: Certificate, issuer: Certificate) -> String?
     name = issuer.subject_name
     return "#{name} constrains names of a kind this does not check" if issuer.other_constraints
     unless issuer.permitted_dns.empty? && issuer.excluded_dns.empty?
@@ -1009,50 +1009,50 @@ pub enum X509Purpose
   Server
   Client
 
-  def oid : String
+  def oid -> String
     self == X509Purpose::Server ? X509Oids::SERVER_AUTH : X509Oids::CLIENT_AUTH
   end
 
   # The usage's name, as a sentence says it.
-  def usage : String
+  def usage -> String
     self == X509Purpose::Server ? "serverAuth" : "clientAuth"
   end
 
-  def holder : String
+  def holder -> String
     self == X509Purpose::Server ? "server" : "client"
   end
 end
 
 # The extensions of one certificate, read (RFC 5280 section 4.2).
 class X509Extensions
-  property basic_constraints : Bool = false
-  property ca : Bool = false
-  property path_length : Int32? = nil
-  property key_usage : Int32? = nil
-  property extended_key_usage : Array(String)? = nil
-  property dns_names : Array(String) = [] of String
-  property ip_addresses : Array(Array::View(UInt8)) = [] of Array::View(UInt8)
-  property permitted_dns : Array(String) = [] of String
-  property excluded_dns : Array(String) = [] of String
-  property permitted_ips : Array(Array::View(UInt8)) = [] of Array::View(UInt8)
-  property excluded_ips : Array(Array::View(UInt8)) = [] of Array::View(UInt8)
-  property other_constraints : Bool = false
-  property subject_key_id : Array(UInt8)? = nil
-  property authority_key_id : Array(UInt8)? = nil
-  property unhandled_critical : Array(String) = [] of String
-  property tls_features : Array(Int32)? = nil
-  property ocsp_nocheck : Bool = false
+  property basic_constraints: Bool = false
+  property ca: Bool = false
+  property path_length: Int32? = nil
+  property key_usage: Int32? = nil
+  property extended_key_usage: Array(String)? = nil
+  property dns_names: Array(String) = [] of String
+  property ip_addresses: Array(Array::View(UInt8)) = [] of Array::View(UInt8)
+  property permitted_dns: Array(String) = [] of String
+  property excluded_dns: Array(String) = [] of String
+  property permitted_ips: Array(Array::View(UInt8)) = [] of Array::View(UInt8)
+  property excluded_ips: Array(Array::View(UInt8)) = [] of Array::View(UInt8)
+  property other_constraints: Bool = false
+  property subject_key_id: Array(UInt8)? = nil
+  property authority_key_id: Array(UInt8)? = nil
+  property unhandled_critical: Array(String) = [] of String
+  property tls_features: Array(Int32)? = nil
+  property ocsp_nocheck: Bool = false
 
-  @source : Array(UInt8)
-  @extension_base : Int32 = 0
-  @texts : String::Builder
-  @seen : Array(String)
-  @usages : Array(String)
-  @features : Array(Int32)
-  @subject_id : Array(UInt8)
-  @authority_id : Array(UInt8)
+  @source: Array(UInt8)
+  @extension_base: Int32 = 0
+  @texts: String::Builder
+  @seen: Array(String)
+  @usages: Array(String)
+  @features: Array(Int32)
+  @subject_id: Array(UInt8)
+  @authority_id: Array(UInt8)
 
-  def initialize(@source : Array(UInt8))
+  def initialize(@source: Array(UInt8))
     @texts = String::Builder.new(256)
     @seen = Array(String).new
     @usages = Array(String).new
@@ -1061,7 +1061,7 @@ class X509Extensions
     @authority_id = Array(UInt8).new
   end
 
-  private def save_text(text : String) : String
+  private def save_text(text: String) -> String
     start = @texts.length
     @texts << text
     @texts.finish[start, text.bytesize]
@@ -1084,7 +1084,7 @@ class X509Extensions
     end
   end
 
-  def read(value : DerValue) : String?
+  def read(value: DerValue) -> String?
     @seen.clear
     check_value(X509Asn1.values(value.sequence)).each do |extension|
       fields = check_value(X509Asn1.values(extension.sequence))
@@ -1152,7 +1152,7 @@ class X509Extensions
     nil
   end
 
-  private def read_basic_constraints(inner : DerValue) : String?
+  private def read_basic_constraints(inner: DerValue) -> String?
     fields = check_value(X509Asn1.values(inner.sequence))
     at = 0
     @basic_constraints = true
@@ -1170,7 +1170,7 @@ class X509Extensions
     nil
   end
 
-  private def read_key_usage(inner : DerValue) : String?
+  private def read_key_usage(inner: DerValue) -> String?
     bits = check_value(X509Asn1.bits(inner.bit_string_bits))
     usage = 0
     bits[0].each_with_index do |byte, i|
@@ -1182,7 +1182,7 @@ class X509Extensions
     nil
   end
 
-  private def read_alt_names(inner : DerValue) : String?
+  private def read_alt_names(inner: DerValue) -> String?
     check_value(X509Asn1.values(inner.sequence)).each do |name|
       if name.context?(2) && !name.constructed?
         @dns_names << save_text(X509Names.ascii(name.content).downcase)
@@ -1196,7 +1196,7 @@ class X509Extensions
     nil
   end
 
-  private def read_name_constraints(inner : DerValue) : String?
+  private def read_name_constraints(inner: DerValue) -> String?
     check_value(X509Asn1.values(inner.sequence)).each do |subtrees|
       permitted = subtrees.context?(0)
       return "nameConstraints holding #{subtrees.describe}" unless permitted || subtrees.context?(1)
@@ -1234,12 +1234,12 @@ end
 
 # Keys from a SubjectPublicKeyInfo, and RSASSA-PSS's parameters.
 struct X509Keys
-  def self.read(spki : DerValue) : RsaPublicKey | EcdsaPublicKey | Ed25519PublicKey | X509Error
+  def self.read(spki: DerValue) -> RsaPublicKey | EcdsaPublicKey | Ed25519PublicKey | X509Error
     RisX509Key.new(spki).result
   end
 
   # A key's kind, for a sentence.
-  def self.kind(key : RsaPublicKey | EcdsaPublicKey | Ed25519PublicKey) : String
+  def self.kind(key: RsaPublicKey | EcdsaPublicKey | Ed25519PublicKey) -> String
     case key
     when RsaPublicKey   then "RSA"
     when EcdsaPublicKey then "ECDSA"
@@ -1247,7 +1247,7 @@ struct X509Keys
     end
   end
 
-  def self.null_or_absent?(parameters : DerValue?) : Bool
+  def self.null_or_absent?(parameters: DerValue?) -> Bool
     return true if parameters.nil?
     parameters.universal?(DerTag::NULL) && !parameters.null.is_a?(Asn1Error)
   end
@@ -1255,7 +1255,7 @@ struct X509Keys
   # RSASSA-PSS-params (RFC 4055 section 3.1): the hash, MGF1 over the same
   # hash, the salt's length and a trailer of 1. SHA-1, the default, is
   # refused.
-  def self.pss(parameters : DerValue) : {RsaHash, Int32} | String
+  def self.pss(parameters: DerValue) -> {RsaHash, Int32} | String
     fields = parameters.sequence
     return "RSASSA-PSS parameters that are not a SEQUENCE" if fields.is_a?(Asn1Error)
     hash = nil
@@ -1286,7 +1286,7 @@ struct X509Keys
     {hash, salt}
   end
 
-  private def self.digest_named(algorithm : DerValue) : RsaHash?
+  private def self.digest_named(algorithm: DerValue) -> RsaHash?
     fields = algorithm.sequence
     return nil if fields.is_a?(Asn1Error) || fields.empty?
     return nil if fields.size > 1 && !null_or_absent?(fields[1])
@@ -1302,7 +1302,7 @@ end
 # Names: a Name written for a person, host names and IP addresses matched.
 struct X509Names
   # `CN=..., O=...`, the attributes in the order written.
-  def self.describe(name : DerValue) : String | X509Error
+  def self.describe(name: DerValue) -> String | X509Error
     parts = String::Builder.new(name.content_size)
     X509Asn1.values(name.sequence)!.each do |rdn|
       attributes = X509Asn1.values(rdn.set)!
@@ -1323,7 +1323,7 @@ struct X509Names
     parts.finish
   end
 
-  def self.short_name(oid : String) : String
+  def self.short_name(oid: String) -> String
     case oid
     when "2.5.4.3"  then "CN"
     when "2.5.4.6"  then "C"
@@ -1336,7 +1336,7 @@ struct X509Names
   end
 
   # Whether *mask* is ones, then zeros, as a CIDR prefix is.
-  def self.prefix_mask?(mask : Array::View(UInt8)) : Bool
+  def self.prefix_mask?(mask: Array::View(UInt8)) -> Bool
     zeros = false
     mask.each do |b|
       8.times do |k|
@@ -1350,7 +1350,7 @@ struct X509Names
 
   # The bytes as text where every one is ASCII, else a text that matches
   # no host: a dNSName is IA5String.
-  def self.ascii(bytes : Array(UInt8)) : String
+  def self.ascii(bytes: Array(UInt8)) -> String
     return "\u{FFFD}" if bytes.any? { |b| b >= 0x80_u8 }
     io = ""
     bytes.each { |b| io << b.to_i32.chr }
@@ -1358,7 +1358,7 @@ struct X509Names
   end
 
   # *host*, lowercase and in ASCII, against one dNSName.
-  def self.dns_matches?(pattern : String, host : String) : Bool
+  def self.dns_matches?(pattern: String, host: String) -> Bool
     pattern = unrooted(pattern)
     if pattern.starts_with?("*.")
       rest = pattern[2, pattern.size - 2]
@@ -1372,14 +1372,14 @@ struct X509Names
   end
 
   # A dNSName as `dns_matches?` reads it: its one final dot dropped.
-  def self.unrooted(name : String) : String
+  def self.unrooted(name: String) -> String
     name.ends_with?(".") ? name[0, name.size - 1] : name
   end
 
   # Whether *name* is labels joined by dots, none of them empty - after a
   # leading dot, where *leading_dot* allows one (a constraint's way of
   # naming what is under a domain and not the domain).
-  def self.labels?(name : String, leading_dot : Bool = false) : Bool
+  def self.labels?(name: String, leading_dot: Bool = false) -> Bool
     name = name[1, name.size - 1] if leading_dot && name.starts_with?(".")
     !name.empty? && !name.starts_with?(".") && !name.ends_with?(".") && !name.includes?("..")
   end
@@ -1387,7 +1387,7 @@ struct X509Names
   # Whether a DNS name falls under a dNSName constraint: the name itself
   # or one with labels added on the left; a constraint written with a
   # leading dot only the latter.
-  def self.within?(name : String, constraint : String) : Bool
+  def self.within?(name: String, constraint: String) -> Bool
     return true if constraint.empty?
     return name.ends_with?(constraint) && name.size > constraint.size if constraint.starts_with?(".")
     name == constraint || name.ends_with?("." + constraint)
@@ -1395,7 +1395,7 @@ struct X509Names
 
   # Whether an address falls in an address-and-mask constraint of its own
   # length.
-  def self.ip_within?(address : Array(UInt8) | Array::View(UInt8), range : Array(UInt8) | Array::View(UInt8)) : Bool
+  def self.ip_within?(address: Array(UInt8) | Array::View(UInt8), range: Array(UInt8) | Array::View(UInt8)) -> Bool
     return false unless range.size == address.size * 2
     address.each_with_index do |byte, i|
       mask = range[address.size + i]
@@ -1404,7 +1404,7 @@ struct X509Names
     true
   end
 
-  def self.ip_text(address : Array(UInt8) | Array::View(UInt8)) : String
+  def self.ip_text(address: Array(UInt8) | Array::View(UInt8)) -> String
     text = String::Builder.new(40)
     at = 0
     while at < address.size
@@ -1424,13 +1424,13 @@ struct X509Names
   # *text* as an IPv4 address in dotted decimal or an IPv6 address
   # (RFC 4291 section 2.2, `::` and a final dotted quad included), or nil
   # for anything else.
-  def self.ip(text : String) : Array(UInt8)?
+  def self.ip(text: String) -> Array(UInt8)?
     return nil unless text.bytesize == text.size
     return ipv6(text) if text.includes?(":")
     ipv4(text)
   end
 
-  def self.ipv4(text : String) : Array(UInt8)?
+  def self.ipv4(text: String) -> Array(UInt8)?
     parts = text.split('.')
     return nil unless parts.size == 4
     found = [] of UInt8
@@ -1443,7 +1443,7 @@ struct X509Names
     found
   end
 
-  def self.ipv6(text : String) : Array(UInt8)?
+  def self.ipv6(text: String) -> Array(UInt8)?
     gap = -1
     i = 0
     while i + 1 < text.bytesize
@@ -1467,7 +1467,7 @@ struct X509Names
 
   # The bytes of colon-separated hex groups, the last of which may be a
   # dotted IPv4 address.
-  private def self.groups(text : String) : Array(UInt8)?
+  private def self.groups(text: String) -> Array(UInt8)?
     found = [] of UInt8
     return found if text.empty?
     parts = text.split(':')
@@ -1488,7 +1488,7 @@ struct X509Names
 
   # *text* as a number of at most *width* digits in *base* (10 or 16), or
   # nil.
-  private def self.number(text : String, base : Int32, width : Int32) : Int32?
+  private def self.number(text: String, base: Int32, width: Int32) -> Int32?
     return nil if text.empty? || text.bytesize > width
     value = 0
     i = 0
@@ -1517,19 +1517,19 @@ end
 # bundle's comments are.
 @[OnTape]
 struct X509Pem
-  getter blocks : Array(Array::View(UInt8))
-  @why : String = ""
-  @notes : String::Builder = String::Builder.new(128)
+  getter blocks: Array(Array::View(UInt8))
+  @why: String = ""
+  @notes: String::Builder = String::Builder.new(128)
 
-  def error : X509Error?
+  def error -> X509Error?
     @why.empty? ? nil : X509Error.new(@why)
   end
 
-  def self.blocks(text : String, label : String = "CERTIFICATE") : Array(Array::View(UInt8)) | X509Error
+  def self.blocks(text: String, label: String = "CERTIFICATE") -> Array(Array::View(UInt8)) | X509Error
     X509Pem.result(X509Pem.new(text, label))
   end
 
-  def self.result(value : X509Pem) : Array(Array::View(UInt8)) | X509Error
+  def self.result(value: X509Pem) -> Array(Array::View(UInt8)) | X509Error
     if value.@why.empty?
       borrow(value.blocks)
     else
@@ -1537,11 +1537,11 @@ struct X509Pem
     end
   end
 
-  private def self.borrow(blocks : Array(Array::View(UInt8))) : Array(Array::View(UInt8))
+  private def self.borrow(blocks: Array(Array::View(UInt8))) -> Array(Array::View(UInt8))
     blocks
   end
 
-  def initialize(text : String, label : String)
+  def initialize(text: String, label: String)
     blocks = Array(Array::View(UInt8)).new(4)
     notes = String::Builder.new(128)
     bytes = Array(UInt8).new(text.bytesize)
@@ -1582,7 +1582,7 @@ struct X509Pem
     @notes = notes
   end
 
-  def self.decode(text : String, label : String) : Array(UInt8) | X509Error
+  def self.decode(text: String, label: String) -> Array(UInt8) | X509Error
     return X509Error.new("a #{label} block whose base64 is #{text.bytesize} bytes, not a multiple of 4") unless text.bytesize % 4 == 0 && text.bytesize > 0
     padding = 0
     padding = 1 if text.ends_with?("=")
@@ -1602,43 +1602,43 @@ end
 
 # std/asn1's errors as this one's, one helper a type.
 struct X509Asn1
-  private def self.borrow(value : T) : T forall T
+  private def self.borrow(value: T) -> T forall T
     value
   end
 
-  def self.value(answer : DerValue | Asn1Error) : DerValue | X509Error
+  def self.value(answer: DerValue | Asn1Error) -> DerValue | X509Error
     answer.is_a?(Asn1Error) ? X509Error.new(answer.message) : borrow(answer)
   end
 
-  def self.tape_values(answer : Array(DerValue) | Asn1Error) : Array(DerValue) | X509Error
+  def self.tape_values(answer: Array(DerValue) | Asn1Error) -> Array(DerValue) | X509Error
     answer.is_a?(Asn1Error) ? X509Error.new(answer.message) : borrow(answer)
   end
 
-  def self.values(answer : Array(DerValue) | Asn1Error) : Array(DerValue) | X509Error
+  def self.values(answer: Array(DerValue) | Asn1Error) -> Array(DerValue) | X509Error
     answer.is_a?(Asn1Error) ? X509Error.new(answer.message) : borrow(answer)
   end
 
-  def self.bytes(answer : Array(UInt8) | Asn1Error) : Array(UInt8) | X509Error
+  def self.bytes(answer: Array(UInt8) | Asn1Error) -> Array(UInt8) | X509Error
     answer.is_a?(Asn1Error) ? X509Error.new(answer.message) : borrow(answer)
   end
 
-  def self.bits(answer : {Array(UInt8), Int32} | Asn1Error) : {Array(UInt8), Int32} | X509Error
+  def self.bits(answer: {Array(UInt8), Int32} | Asn1Error) -> {Array(UInt8), Int32} | X509Error
     answer.is_a?(Asn1Error) ? X509Error.new(answer.message) : borrow(answer)
   end
 
-  def self.text(answer : String | Asn1Error) : String | X509Error
+  def self.text(answer: String | Asn1Error) -> String | X509Error
     answer.is_a?(Asn1Error) ? X509Error.new(answer.message) : borrow(answer)
   end
 
-  def self.time(answer : Time | Asn1Error) : Time | X509Error
+  def self.time(answer: Time | Asn1Error) -> Time | X509Error
     answer.is_a?(Asn1Error) ? X509Error.new(answer.message) : borrow(answer)
   end
 
-  def self.bool(answer : Bool | Asn1Error) : Bool | X509Error
+  def self.bool(answer: Bool | Asn1Error) -> Bool | X509Error
     answer.is_a?(Asn1Error) ? X509Error.new(answer.message) : borrow(answer)
   end
 
-  def self.int(answer : Int64 | Asn1Error) : Int64 | X509Error
+  def self.int(answer: Int64 | Asn1Error) -> Int64 | X509Error
     answer.is_a?(Asn1Error) ? X509Error.new(answer.message) : borrow(answer)
   end
 end
@@ -1648,11 +1648,11 @@ end
 # that extnValue's OCTET STRING holds.
 @[OnTape]
 pub struct X509Extension
-  getter oid : String
-  getter critical : Bool
-  getter value : Array::View(UInt8)
+  getter oid: String
+  getter critical: Bool
+  getter value: Array::View(UInt8)
 
-  def initialize(@oid : String, @critical : Bool, @value : Array::View(UInt8))
+  def initialize(@oid: String, @critical: Bool, @value: Array::View(UInt8))
   end
 end
 
@@ -1665,28 +1665,28 @@ end
 # #1 v1.5 under SHA-256, Ed25519's its 64 bytes.
 @[OnTape]
 pub struct SigningKey
-  getter p256 : P256PrivateKey?
-  getter p384 : P384PrivateKey?
-  getter rsa : RsaPrivateKey?
-  @seed : Array(UInt8)?
+  getter p256: P256PrivateKey?
+  getter p384: P384PrivateKey?
+  getter rsa: RsaPrivateKey?
+  @seed: Array(UInt8)?
 
-  def initialize(@p256 : P256PrivateKey?, @p384 : P384PrivateKey?, @rsa : RsaPrivateKey?, @seed : Array(UInt8)?)
+  def initialize(@p256: P256PrivateKey?, @p384: P384PrivateKey?, @rsa: RsaPrivateKey?, @seed: Array(UInt8)?)
   end
 
-  def self.new(key : P256PrivateKey) : SigningKey
+  def self.new(key: P256PrivateKey) -> SigningKey
     SigningKey.new(key, nil, nil, nil)
   end
 
-  def self.new(key : P384PrivateKey) : SigningKey
+  def self.new(key: P384PrivateKey) -> SigningKey
     SigningKey.new(nil, key, nil, nil)
   end
 
-  def self.new(key : RsaPrivateKey) : SigningKey
+  def self.new(key: RsaPrivateKey) -> SigningKey
     SigningKey.new(nil, nil, key, nil)
   end
 
   # The Ed25519 key whose 32-byte seed (RFC 8032's private key) is *seed*.
-  def self.ed25519(seed : Array(UInt8)) : SigningKey | X509Error
+  def self.ed25519(seed: Array(UInt8)) -> SigningKey | X509Error
     return X509Error.new("an Ed25519 private key is 32 bytes, not #{seed.size}") unless seed.size == 32
     SigningKey.new(nil, nil, nil, seed)
   end
@@ -1695,18 +1695,18 @@ pub struct SigningKey
   # The 32 bytes it is made from are drawn again in the 2^-32 chance that
   # they are not below the group's order. The key is made in one call,
   # on the caller's tape: made in a loop round, it would be freed with it.
-  def self.p256 : SigningKey
+  def self.p256 -> SigningKey
     SigningKey.new(P256PrivateKey.from_bytes(scalar(32, false)).or_panic)
   end
 
   # A new P-384 key, as `p256` makes one.
-  def self.p384 : SigningKey
+  def self.p384 -> SigningKey
     SigningKey.new(P384PrivateKey.from_bytes(scalar(48, true)).or_panic)
   end
 
   # *size* bytes from the system's entropy that P-256 (or P-384, when
   # *wide*) takes as a private key, drawn again until it does.
-  private def self.scalar(size : Int32, wide : Bool) : Array(UInt8)
+  private def self.scalar(size: Int32, wide: Bool) -> Array(UInt8)
     bytes = Array(UInt8).new(size, 0_u8)
     while true
       drawn = Random::Secure.random_bytes(size)
@@ -1720,11 +1720,11 @@ pub struct SigningKey
   # The key in *text*'s one PRIVATE KEY block (PKCS #8: P-256, P-384, RSA
   # or Ed25519), EC PRIVATE KEY block (SEC 1, P-256 or P-384) or RSA
   # PRIVATE KEY block (PKCS #1).
-  def self.from_pem(text : String) : SigningKey | X509Error
+  def self.from_pem(text: String) -> SigningKey | X509Error
     read_pem(text).copy_to(RisCurrentTape.new)
   end
 
-  private def self.read_pem(text : String) : SigningKey | X509Error
+  private def self.read_pem(text: String) -> SigningKey | X509Error
     pkcs8 = X509Pem.blocks(text, "PRIVATE KEY")!
     sec1 = X509Pem.blocks(text, "EC PRIVATE KEY")!
     pkcs1 = X509Pem.blocks(text, "RSA PRIVATE KEY")!
@@ -1775,13 +1775,13 @@ pub struct SigningKey
     end
   end
 
-  private def self.ed25519_pkcs8(field : DerValue) : SigningKey | X509Error
+  private def self.ed25519_pkcs8(field: DerValue) -> SigningKey | X509Error
     inner = X509Asn1.bytes(field.octet_string)!
     seed = X509Asn1.bytes(X509Asn1.value(Der.parse(inner))!.octet_string)!
     SigningKey.ed25519(seed).copy_to(RisCurrentTape.new)
   end
 
-  def public_key : RsaPublicKey | EcdsaPublicKey | Ed25519PublicKey
+  def public_key -> RsaPublicKey | EcdsaPublicKey | Ed25519PublicKey
     if @p256
       @p256.as(P256PrivateKey).public_key
     elsif @p384
@@ -1793,19 +1793,19 @@ pub struct SigningKey
     end
   end
 
-  private def ed25519_public_key : Ed25519PublicKey
+  private def ed25519_public_key -> Ed25519PublicKey
     Ed25519PublicKey.new(X509Der.bytes(Ed25519.public_key(ed25519_seed)))
   end
 
   # The Ed25519 seed; the key is Ed25519 when none of the others is.
-  private def ed25519_seed : Array(UInt8)
+  private def ed25519_seed -> Array(UInt8)
     seed = @seed
     raise "x509: a SigningKey with no key" unless seed
     seed
   end
 
   # What the key is, for a person: `P-256`, `P-384`, `RSA-2048`, `Ed25519`.
-  def kind : String
+  def kind -> String
     return "P-256" if @p256
     return "P-384" if @p384
     if key = @rsa
@@ -1817,7 +1817,7 @@ pub struct SigningKey
   # The key's SubjectPublicKeyInfo (RFC 5280 section 4.1.2.7): RFC 5480's
   # for P-256 and P-384, RFC 8017's rsaEncryption with its NULL, RFC 8410's
   # for Ed25519.
-  def public_key_info : Array(UInt8)
+  def public_key_info -> Array(UInt8)
     key = public_key
     case key
     when EcdsaPublicKey
@@ -1838,7 +1838,7 @@ pub struct SigningKey
   # The AlgorithmIdentifier of what `sign` makes: ecdsa-with-SHA256 or
   # -SHA384 without parameters (RFC 5758), sha256WithRSAEncryption with
   # its NULL (RFC 4055), id-Ed25519 without parameters (RFC 8410).
-  def algorithm_identifier : Array(UInt8)
+  def algorithm_identifier -> Array(UInt8)
     return X509Der.sequence([X509Der.oid(X509Oids::ECDSA_SHA256)]) if @p256
     return X509Der.sequence([X509Der.oid(X509Oids::ECDSA_SHA384)]) if @p384
     return X509Der.sequence([X509Der.oid(X509Oids::SHA256_RSA), X509Der.null]) if @rsa
@@ -1846,7 +1846,7 @@ pub struct SigningKey
   end
 
   # *data* signed as `algorithm_identifier` says.
-  def sign(data : Array(UInt8)) : Array(UInt8)
+  def sign(data: Array(UInt8)) -> Array(UInt8)
     if key = @p256
       return key.sign(EcdsaHash::SHA256, data)
     end
@@ -1864,7 +1864,7 @@ end
 # made of. Each value is written whole, its length in the shortest form,
 # so what comes out is the one encoding std/asn1 reads back.
 struct X509Der
-  def self.tlv(tag : UInt8, content : Array::View(UInt8)) : Array(UInt8)
+  def self.tlv(tag: UInt8, content: Array::View(UInt8)) -> Array(UInt8)
     out = [tag]
     n = content.size
     if n < 128
@@ -1882,32 +1882,32 @@ struct X509Der
     out
   end
 
-  def self.join(parts : Array(Array(UInt8))) : Array(UInt8)
+  def self.join(parts: Array(Array(UInt8))) -> Array(UInt8)
     out = [] of UInt8
     parts.each { |part| out.concat(part) }
     out
   end
 
-  def self.sequence(parts : Array(Array(UInt8))) : Array(UInt8)
+  def self.sequence(parts: Array(Array(UInt8))) -> Array(UInt8)
     tlv(0x30_u8, join(parts))
   end
 
-  def self.set(parts : Array(Array(UInt8))) : Array(UInt8)
+  def self.set(parts: Array(Array(UInt8))) -> Array(UInt8)
     tlv(0x31_u8, join(parts))
   end
 
-  def self.explicit(number : Int32, content : Array::View(UInt8)) : Array(UInt8)
+  def self.explicit(number: Int32, content: Array::View(UInt8)) -> Array(UInt8)
     tlv((0xA0 | number).to_u8, content)
   end
 
   # A non-negative INTEGER from its big-endian bytes: leading zeros taken
   # off, and one put back where the top bit would read as a sign.
-  def self.integer(magnitude : Array::View(UInt8)) : Array(UInt8)
+  def self.integer(magnitude: Array::View(UInt8)) -> Array(UInt8)
     tlv(0x02_u8, integer_content(magnitude))
   end
 
   # What `integer` writes inside its tag and length.
-  def self.integer_content(magnitude : Array::View(UInt8)) : Array(UInt8)
+  def self.integer_content(magnitude: Array::View(UInt8)) -> Array(UInt8)
     at = 0
     while at < magnitude.size - 1 && magnitude[at] == 0_u8
       at = at + 1
@@ -1918,7 +1918,7 @@ struct X509Der
 
   # Sixteen bytes of the system's entropy, not all zero: a serial that
   # `integer` writes in 17 octets at most, positive.
-  def self.random_serial : Array(UInt8)
+  def self.random_serial -> Array(UInt8)
     while true
       drawn = Random::Secure.random_bytes(16)
       return drawn if drawn.any? { |b| b != 0_u8 }
@@ -1926,7 +1926,7 @@ struct X509Der
     raise "unreachable"
   end
 
-  def self.unsigned(value : BigInt) : Array(UInt8)
+  def self.unsigned(value: BigInt) -> Array(UInt8)
     size = 1
     while true
       bytes = value.to_bytes(size)
@@ -1936,7 +1936,7 @@ struct X509Der
     raise "unreachable"
   end
 
-  def self.oid(text : String) : Array(UInt8)
+  def self.oid(text: String) -> Array(UInt8)
     arcs = text.split('.').map { |arc| arc.to_i.to_i64 }
     body = encode_arc(arcs[0] * 40 + arcs[1])
     i = 2
@@ -1947,7 +1947,7 @@ struct X509Der
     tlv(0x06_u8, body)
   end
 
-  private def self.encode_arc(value : Int64) : Array(UInt8)
+  private def self.encode_arc(value: Int64) -> Array(UInt8)
     out = [(value & 0x7F).to_u8]
     value = value >> 7
     while value > 0
@@ -1957,25 +1957,25 @@ struct X509Der
     out
   end
 
-  def self.bit_string(bytes : Array::View(UInt8)) : Array(UInt8)
+  def self.bit_string(bytes: Array::View(UInt8)) -> Array(UInt8)
     tlv(0x03_u8, [0_u8] + bytes)
   end
 
-  def self.octet_string(bytes : Array::View(UInt8)) : Array(UInt8)
+  def self.octet_string(bytes: Array::View(UInt8)) -> Array(UInt8)
     tlv(0x04_u8, bytes)
   end
 
-  def self.null : Array(UInt8)
+  def self.null -> Array(UInt8)
     [0x05_u8, 0_u8]
   end
 
-  def self.boolean(value : Bool) : Array(UInt8)
+  def self.boolean(value: Bool) -> Array(UInt8)
     [0x01_u8, 1_u8, value ? 0xFF_u8 : 0_u8]
   end
 
   # RFC 5280 section 4.1.2.5: UTCTime through 2049, GeneralizedTime from
   # 2050, both in whole seconds and Z.
-  def self.time(at : Time) : Array(UInt8)
+  def self.time(at: Time) -> Array(UInt8)
     t = at.to_utc
     clock = "#{two(t.month)}#{two(t.day)}#{two(t.hour)}#{two(t.minute)}#{two(t.second)}Z"
     if t.year >= 1950 && t.year < 2050
@@ -1985,19 +1985,19 @@ struct X509Der
     end
   end
 
-  private def self.two(n : Int32) : String
+  private def self.two(n: Int32) -> String
     n < 10 ? "0#{n}" : n.to_s
   end
 
   # CN=*common_name*, as a Name of one RDN.
-  def self.name(common_name : String) : Array(UInt8)
+  def self.name(common_name: String) -> Array(UInt8)
     cn = sequence([oid(X509Oids::COMMON_NAME), tlv(0x0C_u8, bytes(common_name))])
     sequence([set([cn])])
   end
 
   # An Extension: its OID, critical when it is (DER leaves out the
   # default FALSE), and *value* inside extnValue's OCTET STRING.
-  def self.extension(id : String, critical : Bool, value : Array::View(UInt8)) : Array(UInt8)
+  def self.extension(id: String, critical: Bool, value: Array::View(UInt8)) -> Array(UInt8)
     parts = [oid(id)]
     parts << boolean(true) if critical
     parts << octet_string(value)
@@ -2008,7 +2008,7 @@ struct X509Der
   # IA5String), or why one is not a host name this writes - ASCII letters,
   # digits and hyphens in labels of 1 to 63, 253 in all, a `*.` before the
   # rest for a wildcard (std/idna's `to_ascii` writes a Unicode name so).
-  def self.alt_names(names : Array(String)) : Array(UInt8) | X509Error
+  def self.alt_names(names: Array(String)) -> Array(UInt8) | X509Error
     return X509Error.new("a certificate for no names") if names.empty?
     entries = [] of UInt8
     names.each do |name|
@@ -2019,7 +2019,7 @@ struct X509Der
     tlv(0x30_u8, entries)
   end
 
-  def self.host?(name : String) : Bool
+  def self.host?(name: String) -> Bool
     rest = name.starts_with?("*.") ? name[2, name.bytesize - 2] : name
     return false if rest.empty? || rest.bytesize > 253
     rest.split('.').all? do |label|
@@ -2034,16 +2034,16 @@ struct X509Der
     end
   end
 
-  def self.bytes(text : String) : Array(UInt8)
+  def self.bytes(text: String) -> Array(UInt8)
     Array(UInt8).new(text.bytesize) { |i| text.byte_at(i) }
   end
 end
 
 @[OnTape]
 struct RisX509Key
-  getter result : RsaPublicKey | EcdsaPublicKey | Ed25519PublicKey | X509Error
+  getter result: RsaPublicKey | EcdsaPublicKey | Ed25519PublicKey | X509Error
 
-  private def keep_result(value : RsaPublicKey | EcdsaPublicKey | Ed25519PublicKey | X509Error) : Nil
+  private def keep_result(value: RsaPublicKey | EcdsaPublicKey | Ed25519PublicKey | X509Error) -> Nil
     @result = value
   end
 
@@ -2058,7 +2058,7 @@ struct RisX509Key
     end
   end
 
-  def initialize(spki : DerValue)
+  def initialize(spki: DerValue)
     @result = X509Error.new("a key was not read")
     answer = begin
       fields = read_value(X509Asn1.values(spki.sequence))

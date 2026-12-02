@@ -5,27 +5,27 @@ import std/int
 
 @[OnTape]
 struct Resp
-  getter id : Int64
-  getter user : String
+  getter id: Int64
+  getter user: String
 
-  def initialize(@id : Int64, @user : String)
+  def initialize(@id: Int64, @user: String)
   end
 end
 
-def make : Resp
+def make -> Resp
   Resp.new(1_i64, String.build { |s| s.push(97_u8) })
 end
 
 # Everything here stays inside the scope, and compiles.
 @[OnTape]
 struct Page
-  getter items : Array(Resp)
+  getter items: Array(Resp)
 
-  def initialize(@items : Array(Resp))
+  def initialize(@items: Array(Resp))
   end
 end
 
-def total(p : Page) : Int64
+def total(p: Page) -> Int64
   sum = 0_i64
   p.items.each { |r| sum += r.id }
   sum
@@ -52,11 +52,11 @@ pub class Workspace
     accept_items(@items)
   end
 
-  def accept(other : Workspace)
+  def accept(other: Workspace)
     nil
   end
 
-  def accept_items(items : Array(Int32))
+  def accept_items(items: Array(Int32))
     nil
   end
 
@@ -67,22 +67,22 @@ end
 
 @[OnTape]
 struct OwnerHolder
-  getter owner : Workspace
+  getter owner: Workspace
 
   def initialize(@owner); end
 end
 
 class OwnerClassHolder
-  getter owner : Workspace
+  getter owner: Workspace
 
   def initialize(@owner); end
 end
 
-def owner_identity(w : Workspace)
+def owner_identity(w: Workspace)
   w
 end
 
-def owner_explicit_identity(w : Workspace)
+def owner_explicit_identity(w: Workspace)
   return w
 end
 
@@ -126,7 +126,7 @@ tape do
   raise "owner deep copy" unless duplicate.items.size == 2
 end
 
-def copy_owner_from_local : Workspace
+def copy_owner_from_local -> Workspace
   owner = Workspace.new
   owner.items << 42
   owner.copy_to(Program.tape)
@@ -137,7 +137,7 @@ raise "retained owner copy" unless retained_owner.items[0] == 42
 
 # Borrowed growing handles and fixed-size views do not make an owner.
 class BorrowedArrayHolder
-  getter items : Array(Int32)
+  getter items: Array(Int32)
 
   def initialize(@items); end
 end
@@ -146,7 +146,7 @@ class BorrowedArrayChild < BorrowedArrayHolder
 end
 
 class FixedArrayHolder
-  getter items : Array::View(Int32)
+  getter items: Array::View(Int32)
 
   def initialize
     @items = Array(Int32).new(2, 3).view
@@ -160,9 +160,9 @@ raise "borrowed Array holder" unless BorrowedArrayChild.new([7]).items[0] == 7
 raise "fixed view holder" unless FixedArrayChild.new.items[0] == 3
 
 class ConstructorOwnerHolder
-  getter child : Workspace
+  getter child: Workspace
 
-  def initialize(named : Bool = false)
+  def initialize(named: Bool = false)
     child = Workspace.new
     @child = child
   end
@@ -172,7 +172,7 @@ holder_with_named_arg = ConstructorOwnerHolder.new(named: true)
 holder_with_named_arg.child.items << 11
 raise "constructor owner" unless holder_with_named_arg.child.items[0] == 11
 
-def fresh_owner_text : String
+def fresh_owner_text -> String
   owner = Workspace.new
   owner.items << 17
   "#{owner.items[0]}"
@@ -181,9 +181,9 @@ end
 raise "copied owner text" unless fresh_owner_text == "17"
 
 class BorrowedGetterHolder
-  getter items : Array(Int32)
+  getter items: Array(Int32)
 
-  def initialize(source : Workspace)
+  def initialize(source: Workspace)
     @items = source.items
   end
 end

@@ -30,19 +30,19 @@ import std/enumerable::{Enumerable}
 
 struct ::Set(T)
   # Adds value and answers the set, for chaining: `set << 1 << 2`.
-  def <<(value : T) : Set(T)
+  def <<(value: T) -> Set(T)
     add(value)
     self
   end
 
   # Adds every element of other; answers the set.
-  def concat(other : Set(T)) : Set(T)
+  def concat(other: Set(T)) -> Set(T)
     other.each { |v| add(v) }
     self
   end
 
   # A copy with the same elements in the same order.
-  def dup : Set(T)
+  def dup -> Set(T)
     Set(T).new(self, self, SET_COPY)
   end
 
@@ -55,7 +55,7 @@ struct ::Set(T)
   # intersection (in *a*'s order) or symmetric difference. A `new`, so it
   # builds in its caller's destination (SPEC 1.5), which each operator
   # hands on.
-  def self.new(a : Set(A), b : Set(B), kind : Int32) : Set(T) forall A, B
+  def self.new(a: Set(A), b: Set(B), kind: Int32) -> Set(T) forall A, B
     result = new
     # `&` makes a Set(T) of a wider *b*: its kinds never add b's members,
     # but each branch compiles for it, so b's are cast to T, which a
@@ -83,66 +83,66 @@ struct ::Set(T)
   # about a member of the wider type it failed to compile inside this file:
   # `Set(Int32?) == Set(Int32)`, `&`, `^`, `subset_of?` and the rest, while
   # `Set(Int32) == Set(Int32?)` answered false for the same members.
-  def |(other : Set(U)) : Set(T | U) forall U
+  def |(other: Set(U)) -> Set(T | U) forall U
     Set(T | U).new(self, other, SET_UNION)
   end
 
   # `+` is union: two sets added are one set.
-  def +(other : Set(U)) : Set(T | U) forall U
+  def +(other: Set(U)) -> Set(T | U) forall U
     self | other
   end
 
   # Intersection: what is in both, in this set's order.
-  def &(other : Set(U)) : Set(T) forall U
+  def &(other: Set(U)) -> Set(T) forall U
     Set(T).new(self, other, SET_BOTH)
   end
 
   # Symmetric difference: what is in exactly one of the two.
-  def ^(other : Set(U)) : Set(T | U) forall U
+  def ^(other: Set(U)) -> Set(T | U) forall U
     Set(T | U).new(self, other, SET_ONE)
   end
 
   # Every element of this set is in other. The empty set is a subset of
   # every set, itself included.
-  def subset_of?(other : Set(U)) : Bool forall U
+  def subset_of?(other: Set(U)) -> Bool forall U
     return false if size > other.size
     each { |v| return false unless other.has_member?(v) }
     true
   end
 
   # A subset that is not the same set.
-  def proper_subset_of?(other : Set(U)) : Bool forall U
+  def proper_subset_of?(other: Set(U)) -> Bool forall U
     size < other.size && subset_of?(other)
   end
 
-  def superset_of?(other : Set(U)) : Bool forall U
+  def superset_of?(other: Set(U)) -> Bool forall U
     other.subset_of?(self)
   end
 
-  def proper_superset_of?(other : Set(U)) : Bool forall U
+  def proper_superset_of?(other: Set(U)) -> Bool forall U
     other.proper_subset_of?(self)
   end
 
   # No element in common; two empty sets are disjoint.
-  def disjoint?(other : Set(U)) : Bool forall U
+  def disjoint?(other: Set(U)) -> Bool forall U
     each { |v| return false if other.has_member?(v) }
     true
   end
 
   # At least one element in common.
-  def intersects?(other : Set(U)) : Bool forall U
+  def intersects?(other: Set(U)) -> Bool forall U
     !disjoint?(other)
   end
 
   # The same members, in any order, where one element type holds the
   # other, as tuples compare (src/ris/object.ri).
-  def ==(other : Set(U)) : Bool forall U
+  def ==(other: Set(U)) -> Bool forall U
     {{ T <= U || U <= T }} && size == other.size && subset_of?(other)
   end
 
   # Whether value, of any type, is a member: one this set's type cannot
   # hold is not.
-  protected def has_member?(value) : Bool
+  protected def has_member?(value) -> Bool
     value.is_a?(T) && includes?(value)
   end
 
@@ -154,7 +154,7 @@ struct ::Set(T)
   # value: {1, 4} and {2, 3} were one key, the 11,175 sets {i, j} with
   # i < j < 150 had 297 hashes between them, and a table of such keys grew
   # quadratically.
-  def hash : Int32
+  def hash -> Int32
     sum = 0_u64
     each do |v|
       x = v.hash.to_i64.unsafe_to_u64

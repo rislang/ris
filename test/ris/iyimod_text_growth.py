@@ -21,7 +21,7 @@ pub class Collector
   def initialize
     @text = ""
   end
-  def add(x : String) : Nil
+  def add(x: String) -> Nil
     @text << x << "."
     nil
   end
@@ -30,12 +30,12 @@ pub class Stack(T)
   @items : Array(T) = [] of T
   def initialize
   end
-  def push(item : T) : Int32
+  def push(item: T) -> Int32
     @items << item << item
     @items.size
   end
 end
-pub def joined(a : String, b : String) : String
+pub def joined(a: String, b: String) -> String
   s = ""
   s << a << "-"
   s << b
@@ -101,7 +101,7 @@ pub class Stack(T)
   def initialize
   end
 
-  def push(item : T) : Int32
+  def push(item: T) -> Int32
     @items << item
     @items.size
   end
@@ -131,12 +131,12 @@ import std/int
 pub struct KitError
   getter message : String
 
-  def initialize(@message : String)
+  def initialize(@message: String)
   end
 end
 
 impl Error for KitError
-  def message : String
+  def message -> String
     @message
   end
 end
@@ -145,18 +145,18 @@ end
 pub struct Bag
   @items : Array(Int32)
 
-  def initialize(from : Array(Int32))
+  def initialize(from: Array(Int32))
     items = [0]
     from.each { |n| items << n; nil }
     @items = items
   end
 
-  def size : Int32
+  def size -> Int32
     @items.size
   end
 end
 
-pub def check(text : String) : KitError | Int32
+pub def check(text: String) -> KitError | Int32
   text.size > 3 ? KitError.new(text) : text.size
 end
 ''')
@@ -165,7 +165,7 @@ end
 import app/kit::*
 import std/int
 
-def size_of(text : String) : Int32
+def size_of(text: String) -> Int32
   v = check(text)
   raise "#{text.inspect} refused with #{v.message.inspect}" if v.is_a?(KitError)
   v

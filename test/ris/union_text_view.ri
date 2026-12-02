@@ -5,45 +5,45 @@
 # Silent on success.
 @[OnTape]
 struct ParseError
-  getter reason : String
+  getter reason: String
 
-  def initialize(@reason : String)
+  def initialize(@reason: String)
   end
 end
 
 impl Error for ParseError
-  def message : String
+  def message -> String
     @reason
   end
 end
 
 @[OnTape]
 struct Item
-  getter text : String
+  getter text: String
 
-  def initialize(@text : String)
+  def initialize(@text: String)
   end
 end
 
 class Parser
-  @texts : String::Builder = String::Builder.new(64)
+  @texts: String::Builder = String::Builder.new(64)
   @items = [] of Item
 
-  def initialize(@input : String)
+  def initialize(@input: String)
   end
 
-  private def word(at : Int32) : String | ParseError
+  private def word(at: Int32) -> String | ParseError
     return ParseError.new("bad #{at}") if at >= @input.size
     from = @texts.length
     @texts << @input[at, 1]
     @texts.finish[from, @texts.length - from]
   end
 
-  private def item(at : Int32) : Item | ParseError
+  private def item(at: Int32) -> Item | ParseError
     Item.new(word(at)!)
   end
 
-  def run : Int32
+  def run -> Int32
     @input.size.times do |i|
       found = item(i)
       return -1 if found.is_a?(ParseError)

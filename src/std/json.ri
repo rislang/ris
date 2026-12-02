@@ -42,38 +42,38 @@ module std/json
 # A growable byte buffer for the text a string or a document is assembled in.
 @[OnTape]
 class StringBuffer
-  @writer : String::Builder
+  @writer: String::Builder
 
-  def initialize(initial_capacity : Int32 = 64)
+  def initialize(initial_capacity: Int32 = 64)
     @writer = String::Builder.new(initial_capacity < 16 ? 16 : initial_capacity)
   end
 
-  def size : Int32
+  def size -> Int32
     @writer.length
   end
 
-  def clear : Nil
+  def clear -> Nil
     @writer.clear
   end
 
-  def append(byte : UInt8) : Nil
+  def append(byte: UInt8) -> Nil
     @writer.push(byte)
   end
 
   # What it holds, onto the end of *into*.
-  def write_to(into : String::Builder) : Nil
+  def write_to(into: String::Builder) -> Nil
     into << @writer.finish
   end
 
-  def append(str : String) : Nil
+  def append(str: String) -> Nil
     @writer.append(str.as_tape)
   end
 
-  def append(text : String) : Nil
+  def append(text: String) -> Nil
     @writer.append(text)
   end
 
-  def append_codepoint(codepoint : Int32) : Nil
+  def append_codepoint(codepoint: Int32) -> Nil
     if codepoint <= 0x7F
       append(codepoint.to_u8)
     elsif codepoint <= 0x7FF
@@ -93,16 +93,16 @@ class StringBuffer
 
   # The bytes so far, on the caller's tape: a copy, as the buffer is
   # cleared and refilled.
-  def to_s : String
+  def to_s -> String
     @writer.finish.dup
   end
 
   # A view of what it holds: valid until it is cleared.
-  def view(start : Int32, size : Int32) : String
+  def view(start: Int32, size: Int32) -> String
     @writer.finish[start, size]
   end
 
-  def slice_from(start : Int32) : String
+  def slice_from(start: Int32) -> String
     @writer.finish[start, size - start].dup
   end
 end
@@ -111,7 +111,7 @@ end
 # negated, the length of the maximal ill-formed subpart there: the bytes that
 # could still have begun a well-formed sequence, at least the one byte. An
 # overlong form, a surrogate and anything past U+10FFFF are ill-formed.
-def utf8_sequence_at(bytes : String, at : Int32) : Int32
+def utf8_sequence_at(bytes: String, at: Int32) -> Int32
   size = bytes.bytesize
   lead = bytes[at]
   return 1 if lead < 0x80_u8
@@ -154,7 +154,7 @@ end
 # A type that can write itself into a `Builder`. `JSON.to_json` accepts any
 # value whose type implements it, as a `derive serializable` type does.
 pub trait ToJSON
-  abstract def to_json(json : Builder) : Nil
+  abstract def to_json(json: Builder) -> Nil
 end
 
 # `derive serializable`, in a struct or class whose fields are written with
@@ -198,7 +198,7 @@ end
 # sense.
 pub macro serializable(declaration)
   impl ::Std::Json::ToJSON for {{ declaration[:name].id }}
-    def to_json(json : ::Std::Json::Builder) : Nil
+    def to_json(json: ::Std::Json::Builder) -> Nil
       \{% begin %}
         \{% json_seen = [] of StringLiteral %}
         {% for field in declaration[:fields] %}
@@ -263,7 +263,7 @@ pub macro serializable(declaration)
     end
   end
 
-  def to_json : String
+  def to_json -> String
     ::Std::Json::JSON.build { |json| to_json(json) }
   end
 
@@ -286,7 +286,7 @@ pub macro serializable(declaration)
   # Tells `JSON.read_value` and an outer derive that it reads itself.
   JSON_DERIVED = true
 
-  def initialize(json_doc : ::Std::Json::Document, json_at : Int32)
+  def initialize(json_doc: ::Std::Json::Document, json_at: Int32)
     # Each field's type is asked of the field itself (`typeof`): written
     # out, a type from this module arrives fully qualified, and a qualified
     # name reaches a type the way another module would. A field that may
@@ -394,37 +394,37 @@ end
 # is read, its keys and values the document's.
 @[OnTape]
 pub struct RisJsonFields
-  def initialize(@document : Document, @index : Int32)
+  def initialize(@document: Document, @index: Int32)
   end
 
-  def size : Int32
+  def size -> Int32
     @document.size(@index)
   end
 
-  def empty? : Bool
+  def empty? -> Bool
     size == 0
   end
 
-  def has_key?(key : String) : Bool
+  def has_key?(key: String) -> Bool
     @document.at(@index, key) >= 0
   end
 
-  def [](key : String) : Any
+  def [](key: String) -> Any
     child = @document.at(@index, key)
     raise "no such key #{key.inspect}" if child < 0
     Any.new(@document, child)
   end
 
-  def []?(key : String) : Any?
+  def []?(key: String) -> Any?
     child = @document.at(@index, key)
     child < 0 ? nil : Any.new(@document, child)
   end
 
-  def each(& : String, Any -> _) : Nil
+  def each(& : String, Any -> _) -> Nil
     @document.each(@index) { |child| yield @document.key(child), Any.new(@document, child) }
   end
 
-  def keys : Array(String)
+  def keys -> Array(String)
     result = Array(String).new(size)
     @document.each(@index) { |child| result << @document.key(child) }
     result
@@ -437,10 +437,10 @@ end
 pub struct Any
   alias Type = Nil | Bool | Int64 | Float64 | String | Array(Any) | Hash(String, Any)
 
-  getter document : Document
-  @index : Int32
+  getter document: Document
+  @index: Int32
 
-  def initialize(value : Type)
+  def initialize(value: Type)
     parser = DocumentParser.new(JSON.to_json(value))
     parser.parse
     failure = parser.error
@@ -449,10 +449,10 @@ pub struct Any
     @index = 0
   end
 
-  def initialize(@document : Document, @index : Int32 = 0)
+  def initialize(@document: Document, @index: Int32 = 0)
   end
 
-  def raw : Nil | Bool | Int64 | Float64 | String | Array(Any) | RisJsonFields
+  def raw -> Nil | Bool | Int64 | Float64 | String | Array(Any) | RisJsonFields
     if array?
       elements
     elsif object?
@@ -462,24 +462,24 @@ pub struct Any
     end
   end
 
-  protected def array? : Bool
+  protected def array? -> Bool
     @document.kind(@index) == Document::Kind::Array
   end
 
-  private def object? : Bool
+  private def object? -> Bool
     @document.kind(@index) == Document::Kind::Object
   end
 
-  protected def null? : Bool
+  protected def null? -> Bool
     @document.null?(@index)
   end
 
-  protected def bool? : Bool
+  protected def bool? -> Bool
     @document.kind(@index) == Document::Kind::Bool
   end
 
   # The value of a null, a bool, a number or a string; nil of a container.
-  private def scalar : Nil | Bool | Int64 | Float64 | String
+  private def scalar -> Nil | Bool | Int64 | Float64 | String
     case @document.kind(@index)
     when Document::Kind::Null   then nil
     when Document::Kind::Bool   then @document.bool(@index)
@@ -491,24 +491,24 @@ pub struct Any
   end
 
   # An array's values; the array is new, its elements view the document.
-  private def elements : Array(Any)
+  private def elements -> Array(Any)
     result = Array(Any).new(@document.size(@index))
     @document.each(@index) { |child| result << Any.new(@document, child) }
     result
   end
 
   # An object's fields: a view of the document, nothing is built.
-  private def fields : RisJsonFields
+  private def fields -> RisJsonFields
     RisJsonFields.new(@document, @index)
   end
 
-  def self.new(val : Int32) : Any
+  def self.new(val: Int32) -> Any
     new(val.to_i64)
   end
 
   # The kind of value this is, in the word a refusal uses: `null`, `bool`,
   # `integer`, `float`, `string`, `array` or `object`.
-  def kind : String
+  def kind -> String
     if null?
       "null"
     elsif bool?
@@ -526,21 +526,21 @@ pub struct Any
     end
   end
 
-  def as_nil : Nil
+  def as_nil -> Nil
     raise "as_nil of a JSON #{kind}" unless null?
     nil
   end
 
-  def as_bool : Bool
+  def as_bool -> Bool
     raise "as_bool of a JSON #{kind}" unless bool?
     @document.bool(@index)
   end
 
-  def as_bool? : Bool?
+  def as_bool? -> Bool?
     bool? ? @document.bool(@index) : nil
   end
 
-  def as_i : Int32
+  def as_i -> Int32
     r = as_i64? || raise "as_i of a JSON #{kind}"
     if r < -2147483648_i64 || r > 2147483647_i64
       raise "integer #{r} out of Int32 range"
@@ -548,17 +548,17 @@ pub struct Any
     r.to_i32
   end
 
-  def as_i? : Int32?
+  def as_i? -> Int32?
     r = as_i64?
     return nil if r.nil?
     r >= -2147483648_i64 && r <= 2147483647_i64 ? r.to_i32 : nil
   end
 
-  def as_i64 : Int64
+  def as_i64 -> Int64
     as_i64? || raise "as_i64 of a JSON #{kind}"
   end
 
-  def as_i64? : Int64?
+  def as_i64? -> Int64?
     case r = scalar
     when Int64 then r
     else            nil
@@ -566,11 +566,11 @@ pub struct Any
   end
 
   # A float, or an integer read as one.
-  def as_f : Float64
+  def as_f -> Float64
     as_f? || raise "as_f of a JSON #{kind}"
   end
 
-  def as_f? : Float64?
+  def as_f? -> Float64?
     case r = scalar
     when Float64 then r
     when Int64   then r.to_f64
@@ -578,47 +578,47 @@ pub struct Any
     end
   end
 
-  protected def float_value? : Float64?
+  protected def float_value? -> Float64?
     case r = scalar
     when Float64 then r
     else              nil
     end
   end
 
-  def as_s : String
+  def as_s -> String
     as_s? || raise "as_s of a JSON #{kind}"
   end
 
-  def as_s? : String?
+  def as_s? -> String?
     @document.kind(@index) == Document::Kind::String ? @document.string(@index) : nil
   end
 
-  def as_a : Array(Any)
+  def as_a -> Array(Any)
     array? ? elements : raise("as_a of a JSON #{kind}")
   end
 
-  def as_a? : Array(Any)?
+  def as_a? -> Array(Any)?
     array? ? elements : nil
   end
 
-  def as_h : RisJsonFields
+  def as_h -> RisJsonFields
     object? ? fields : raise("as_h of a JSON #{kind}")
   end
 
-  def as_h? : RisJsonFields?
+  def as_h? -> RisJsonFields?
     object? ? fields : nil
   end
 
   # How many elements an array or an object holds. A scalar has no size.
-  def size : Int32
+  def size -> Int32
     size? || raise "size of a JSON #{kind}"
   end
 
-  def size? : Int32?
+  def size? -> Int32?
     array? || object? ? @document.size(@index) : nil
   end
 
-  def [](index : Int32) : Any
+  def [](index: Int32) -> Any
     raise "index #{index} into a JSON #{kind}" unless array?
     count = @document.size(@index)
     child = @document.at(@index, index < 0 ? index + count : index)
@@ -626,47 +626,47 @@ pub struct Any
     Any.new(@document, child)
   end
 
-  def []?(index : Int32) : Any?
+  def []?(index: Int32) -> Any?
     return nil unless array?
     child = @document.at(@index, index < 0 ? index + @document.size(@index) : index)
     child < 0 ? nil : Any.new(@document, child)
   end
 
-  def [](key : String) : Any
+  def [](key: String) -> Any
     raise "key #{key.inspect} into a JSON #{kind}" unless object?
     child = @document.at(@index, key)
     raise "no such key #{key.inspect}" if child < 0
     Any.new(@document, child)
   end
 
-  def []?(key : String) : Any?
+  def []?(key: String) -> Any?
     return nil unless object?
     child = @document.at(@index, key)
     child < 0 ? nil : Any.new(@document, child)
   end
 
-  def dig?(key : String) : Any?
+  def dig?(key: String) -> Any?
     self[key]?
   end
 
-  def dig?(index : Int32) : Any?
+  def dig?(index: Int32) -> Any?
     self[index]?
   end
 
-  def dig?(k : String, *subkeys : String | Int32) : Any?
+  def dig?(k: String, *subkeys: String | Int32) -> Any?
     at = step?(@index, k)
     subkeys.size.times { |i| at = step?(at, subkeys[i]) }
     at < 0 ? nil : Any.new(@document, at)
   end
 
-  def dig?(idx : Int32, *subkeys : String | Int32) : Any?
+  def dig?(idx: Int32, *subkeys: String | Int32) -> Any?
     at = step?(@index, idx)
     subkeys.size.times { |i| at = step?(at, subkeys[i]) }
     at < 0 ? nil : Any.new(@document, at)
   end
 
   # The child of *at* under *key*, or -1 when there is none.
-  private def step?(at : Int32, key : String | Int32) : Int32
+  private def step?(at: Int32, key: String | Int32) -> Int32
     return -1 if at < 0
     kind = @document.kind(at)
     if key.is_a?(String)
@@ -678,19 +678,19 @@ pub struct Any
     end
   end
 
-  def dig(key : String) : Any
+  def dig(key: String) -> Any
     self[key]
   end
 
-  def dig(index : Int32) : Any
+  def dig(index: Int32) -> Any
     self[index]
   end
 
-  def dig(k : String, *subkeys : String | Int32) : Any
+  def dig(k: String, *subkeys: String | Int32) -> Any
     self[k].dig(*subkeys)
   end
 
-  def dig(idx : Int32, *subkeys : String | Int32) : Any
+  def dig(idx: Int32, *subkeys: String | Int32) -> Any
     self[idx].dig(*subkeys)
   end
 
@@ -700,7 +700,7 @@ pub struct Any
   # of a deep document costs only the container's frame. Inline, every
   # scalar's locals sat in each level's frame, and a 256-level document
   # compared in a task ran Windows' 256 KB stack out.
-  def ==(other : Any) : Bool
+  def ==(other: Any) -> Bool
     # Indices, not values: both sides stay in their own documents, and a
     # value built in one round is not kept past it.
     mine = @document
@@ -736,12 +736,12 @@ pub struct Any
     true
   end
 
-  protected def index : Int32
+  protected def index -> Int32
     @index
   end
 
   @[NoInline]
-  protected def scalar_equals?(other : Any) : Bool
+  protected def scalar_equals?(other: Any) -> Bool
     if null?
       other.null?
     elsif bool?
@@ -772,7 +772,7 @@ pub struct Any
 
   # Only a whole float in Int64's range can equal an integer, and then the
   # comparison is exact in the integer, not rounded through the float.
-  private def integer_equals_float?(i : Int64, f : Float64) : Bool
+  private def integer_equals_float?(i: Int64, f: Float64) -> Bool
     return false unless f >= -9223372036854775808.0 && f < 9223372036854775808.0
     t = f.to_i64
     t.to_f64 == f && t == i
@@ -782,7 +782,7 @@ pub struct Any
   # object's hash does not depend on the order its keys were written in.
   # The containers recurse; a scalar is hashed out of line, so a level of
   # a deep document costs only the container's frame (as `==`).
-  def hash : Int32
+  def hash -> Int32
     stop = @document.tree.stop(@index)
     hashes = Array(Int32).new(stop - @index, 0)
     index = stop - 1
@@ -818,7 +818,7 @@ pub struct Any
   end
 
   @[NoInline]
-  protected def scalar_hash : Int32
+  protected def scalar_hash -> Int32
     if null?
       0
     elsif bool?
@@ -839,20 +839,20 @@ pub struct Any
     end
   end
 
-  def to_json : String
+  def to_json -> String
     b = Builder.new
     to_json(b)
     b.to_s
   end
 
-  def to_pretty_json(indent : String = "  ") : String
+  def to_pretty_json(indent: String = "  ") -> String
     b = Builder.new
     b.indent = indent
     to_json(b)
     b.to_s
   end
 
-  def to_ascii_json : String
+  def to_ascii_json -> String
     b = Builder.new
     b.ascii_only = true
     to_json(b)
@@ -863,7 +863,7 @@ pub struct Any
   # other library answer them; a number, a boolean or a collection as its
   # JSON text. A string was its JSON text too, so `"hello #{doc["name"]}"`
   # printed `hello "Ada"`, and null printed `null`.
-  def to_s : String
+  def to_s -> String
     if s = as_s?
       s
     elsif null?
@@ -873,13 +873,13 @@ pub struct Any
     end
   end
 
-  def inspect : String
+  def inspect -> String
     to_json
   end
 end
 
 impl ToJSON for Any
-  def to_json(json : Builder) : Nil
+  def to_json(json: Builder) -> Nil
     @document.to_json(json, @index)
   end
 end
@@ -903,21 +903,21 @@ end
 
 @[OnTape]
 struct Token
-  property kind : TokenKind
+  property kind: TokenKind
   # A number's text, as the span of the input it was read from: made into
   # a string only when asked, which a reader of the number's value never
   # does - a substring a number was an allocation for every number read.
-  property raw_input : String
-  property raw_start : Int32
-  property raw_size : Int32
-  property string_value : String
-  property int_value : Int64
-  property float_value : Float64
+  property raw_input: String
+  property raw_start: Int32
+  property raw_size: Int32
+  property string_value: String
+  property int_value: Int64
+  property float_value: Float64
   # A string's text read as a span (`raw_start`, `raw_size`) of the input
   # by a lexer on the tape, and whether it holds an escape to decode.
-  property escaped : Bool
-  property line_number : Int32
-  property column_number : Int32
+  property escaped: Bool
+  property line_number: Int32
+  property column_number: Int32
 
   def initialize
     @kind = TokenKind::EOF
@@ -932,7 +932,7 @@ struct Token
     @column_number = 1
   end
 
-  def raw_value : String
+  def raw_value -> String
     @raw_input[@raw_start, @raw_size]
   end
 end
@@ -942,17 +942,17 @@ end
 # the sentence, so `JSON.parse?` can answer `nil` and `JSON.parse` can panic.
 @[OnTape]
 struct Lexer
-  @input : String
-  @pos : Int32
-  @line_number : Int32
-  @column_number : Int32
-  @token : Token
-  @string_buffer : StringBuffer?
-  @error : String?
+  @input: String
+  @pos: Int32
+  @line_number: Int32
+  @column_number: Int32
+  @token: Token
+  @string_buffer: StringBuffer?
+  @error: String?
   # Strings are spans of the input, not Strings: the tape reader's mode.
-  @spans : Bool
+  @spans: Bool
 
-  def initialize(@input : String)
+  def initialize(@input: String)
     @pos = 0
     @line_number = 1
     @column_number = 1
@@ -966,7 +966,7 @@ struct Lexer
   # A lexer over bytes on the tape (`JSON.parse(String)`): a string
   # token is its span, with `escaped` set when it must be decoded, and
   # nothing of it is copied. The input is handed to `next_token`.
-  def initialize(spans : Bool)
+  def initialize(spans: Bool)
     @input = ""
     @pos = 0
     @line_number = 1
@@ -978,25 +978,25 @@ struct Lexer
   end
 
   # The input's bytes from *start* as a String, in either mode.
-  private def slice(input : String, start : Int32, size : Int32) : String
+  private def slice(input: String, start: Int32, size: Int32) -> String
     return @input[start, size] unless @spans
     input[start, size]
   end
 
   # A token borrows the input instead of caching copies of short text.
-  private def text_at(input : String, start : Int32, size : Int32) : String
+  private def text_at(input: String, start: Int32, size: Int32) -> String
     input[start, size]
   end
 
-  def token : Token
+  def token -> Token
     @token
   end
 
-  def error : String?
+  def error -> String?
     @error
   end
 
-  private def fail(reason : String, line : Int32, col : Int32) : Nil
+  private def bail(reason: String, line: Int32, col: Int32) -> Nil
     if @error.nil?
       said = "#{reason} at line #{line}, column #{col}"
       # Kept in the lexer's own text: a def's text is freed when it ends.
@@ -1008,22 +1008,22 @@ struct Lexer
     nil
   end
 
-  @error_text : String::Builder = String::Builder.new(128)
+  @error_text: String::Builder = String::Builder.new(128)
 
   # Escaped strings read, which their tokens view.
-  @kept_text : String::Builder = String::Builder.new(256)
+  @kept_text: String::Builder = String::Builder.new(256)
 
-  private def keep_text(buffer : StringBuffer) : String
+  private def keep_text(buffer: StringBuffer) -> String
     from = @kept_text.bytesize
     buffer.write_to(@kept_text)
     @kept_text.finish[from, @kept_text.bytesize - from]
   end
 
-  private def current_byte(input : String) : UInt8
+  private def current_byte(input: String) -> UInt8
     @pos < input.bytesize ? input[@pos] : 0_u8
   end
 
-  private def advance(input : String) : UInt8
+  private def advance(input: String) -> UInt8
     b = current_byte(input)
     if @pos < input.bytesize
       if b == 10_u8 # '\n'
@@ -1038,7 +1038,7 @@ struct Lexer
     current_byte(input)
   end
 
-  private def skip_whitespace(input : String) : Nil
+  private def skip_whitespace(input: String) -> Nil
     while @pos < input.bytesize
       b = current_byte(input)
       if b == 32_u8 || b == 9_u8 || b == 10_u8 || b == 13_u8
@@ -1050,12 +1050,12 @@ struct Lexer
   end
 
   # The next token of the String the lexer was made with.
-  def next_token : Token
+  def next_token -> Token
     next_token(String.view(@input))
   end
 
   # The next token of *input*, the tape text a span lexer reads.
-  def next_token(input : String) : Token
+  def next_token(input: String) -> Token
     return @token unless @error.nil?
     skip_whitespace(input)
 
@@ -1101,37 +1101,37 @@ struct Lexer
       if identifier_byte?(b)
         consume_bare_identifier(input, tok_line, tok_col)
       elsif b >= 32_u8 && b < 127_u8
-        fail("unexpected character '#{b.unsafe_chr}'", tok_line, tok_col)
+        bail("unexpected character '#{b.unsafe_chr}'", tok_line, tok_col)
       elsif b == 0xEF_u8 && @pos + 2 < input.bytesize && input[@pos + 1] == 0xBB_u8 && input[@pos + 2] == 0xBF_u8
-        fail("unexpected UTF-8 byte order mark", tok_line, tok_col)
+        bail("unexpected UTF-8 byte order mark", tok_line, tok_col)
       else
-        fail("unexpected byte #{b}", tok_line, tok_col)
+        bail("unexpected byte #{b}", tok_line, tok_col)
       end
     end
 
     @token
   end
 
-  private def set_token(kind : TokenKind, line : Int32, col : Int32) : Nil
+  private def set_token(kind: TokenKind, line: Int32, col: Int32) -> Nil
     @token.kind = kind
     @token.line_number = line
     @token.column_number = col
   end
 
-  private def identifier_byte?(b : UInt8) : Bool
+  private def identifier_byte?(b: UInt8) -> Bool
     (b >= 97_u8 && b <= 122_u8) || (b >= 65_u8 && b <= 90_u8) || (b >= 48_u8 && b <= 57_u8) || b == 95_u8
   end
 
-  private def consume_bare_identifier(input : String, line : Int32, col : Int32) : Nil
+  private def consume_bare_identifier(input: String, line: Int32, col: Int32) -> Nil
     start = @pos
     while @pos < input.bytesize && identifier_byte?(current_byte(input))
       advance(input)
     end
-    fail("bare identifier '#{slice(input, start, @pos - start)}'", line, col)
+    bail("bare identifier '#{slice(input, start, @pos - start)}'", line, col)
   end
 
   # `true`, `false`, `null`: the whole word, and nothing joined to it.
-  private def consume_word(input : String, word : String, kind : TokenKind, line : Int32, col : Int32) : Nil
+  private def consume_word(input: String, word: String, kind: TokenKind, line: Int32, col: Int32) -> Nil
     start = @pos
     expected = word
     i = 0
@@ -1150,7 +1150,7 @@ struct Lexer
     set_token(kind, line, col)
   end
 
-  private def consume_string(input : String, line : Int32, col : Int32) : Nil
+  private def consume_string(input: String, line: Int32, col: Int32) -> Nil
     advance(input) # the opening quote
     start_pos = @pos
     has_escape = false
@@ -1163,7 +1163,7 @@ struct Lexer
         has_escape = true
         break
       elsif b < 32_u8
-        return fail("unescaped control character (ASCII #{b}) in string", @line_number, @column_number)
+        return bail("unescaped control character (ASCII #{b}) in string", @line_number, @column_number)
       elsif b >= 128_u8
         return unless take_utf8_sequence(input)
       else
@@ -1185,7 +1185,7 @@ struct Lexer
     end
 
     if @pos >= input.bytesize
-      return fail("unterminated string", line, col)
+      return bail("unterminated string", line, col)
     end
 
     buffer = @string_buffer || raise "span lexer has no string buffer"
@@ -1207,7 +1207,7 @@ struct Lexer
         esc_col = @column_number
         advance(input)
         if @pos >= input.bytesize
-          return fail("unterminated string after backslash", line, esc_col)
+          return bail("unterminated string after backslash", line, esc_col)
         end
         esc = current_byte(input)
         case esc
@@ -1245,11 +1245,11 @@ struct Lexer
           if hex1 >= 0xD800 && hex1 <= 0xDBFF
             # A high surrogate must be followed at once by `\u` and a low one.
             if current_byte(input) != 92_u8
-              return fail("lone high surrogate \\u#{hex1.to_s(16)} without low surrogate", u_line, u_col)
+              return bail("lone high surrogate \\u#{hex1.to_s(16)} without low surrogate", u_line, u_col)
             end
             advance(input)
             if current_byte(input) != 117_u8
-              return fail("lone high surrogate \\u#{hex1.to_s(16)} without following \\u escape", u_line, u_col)
+              return bail("lone high surrogate \\u#{hex1.to_s(16)} without following \\u escape", u_line, u_col)
             end
             u2_line = @line_number
             u2_col = @column_number - 1
@@ -1257,22 +1257,22 @@ struct Lexer
             hex2 = read_hex4(input, u2_line, u2_col)
             return if hex2 < 0
             if hex2 < 0xDC00 || hex2 > 0xDFFF
-              return fail("invalid surrogate pair: expected low surrogate (0xDC00..0xDFFF), got \\u#{hex2.to_s(16)}", u2_line, u2_col)
+              return bail("invalid surrogate pair: expected low surrogate (0xDC00..0xDFFF), got \\u#{hex2.to_s(16)}", u2_line, u2_col)
             end
             buffer.append_codepoint(0x10000 + ((hex1 - 0xD800) << 10) + (hex2 - 0xDC00))
           elsif hex1 >= 0xDC00 && hex1 <= 0xDFFF
-            return fail("lone low surrogate \\u#{hex1.to_s(16)} without preceding high surrogate", u_line, u_col)
+            return bail("lone low surrogate \\u#{hex1.to_s(16)} without preceding high surrogate", u_line, u_col)
           else
             buffer.append_codepoint(hex1)
           end
         else
           if esc >= 32_u8 && esc < 127_u8
-            return fail("invalid escape sequence '\\#{esc.unsafe_chr}'", line, esc_col)
+            return bail("invalid escape sequence '\\#{esc.unsafe_chr}'", line, esc_col)
           end
-          return fail("invalid escape sequence '\\' before byte #{esc}", line, esc_col)
+          return bail("invalid escape sequence '\\' before byte #{esc}", line, esc_col)
         end
       elsif b < 32_u8
-        return fail("unescaped control character (ASCII #{b}) in string", @line_number, @column_number)
+        return bail("unescaped control character (ASCII #{b}) in string", @line_number, @column_number)
       elsif b >= 128_u8
         from = @pos
         return unless take_utf8_sequence(input)
@@ -1283,12 +1283,12 @@ struct Lexer
       end
     end
 
-    fail("unterminated string", line, col)
+    bail("unterminated string", line, col)
   end
 
   # The rest of a string from the current byte, checked as `consume_string`
   # checks it, and taken as the span from *start* to the closing quote.
-  private def consume_span(input : String, start : Int32, has_escape : Bool, line : Int32, col : Int32) : Nil
+  private def consume_span(input: String, start: Int32, has_escape: Bool, line: Int32, col: Int32) -> Nil
     while @pos < input.bytesize
       b = current_byte(input)
       if b == 34_u8 # '"'
@@ -1302,7 +1302,7 @@ struct Lexer
         has_escape = true
         esc_col = @column_number
         advance(input)
-        return fail("unterminated string after backslash", line, esc_col) if @pos >= input.bytesize
+        return bail("unterminated string after backslash", line, esc_col) if @pos >= input.bytesize
         esc = current_byte(input)
         if esc == 117_u8 # 'u'
           u_line = @line_number
@@ -1312,11 +1312,11 @@ struct Lexer
           return if hex1 < 0
           if hex1 >= 0xD800 && hex1 <= 0xDBFF
             if current_byte(input) != 92_u8
-              return fail("lone high surrogate \\u#{hex1.to_s(16)} without low surrogate", u_line, u_col)
+              return bail("lone high surrogate \\u#{hex1.to_s(16)} without low surrogate", u_line, u_col)
             end
             advance(input)
             if current_byte(input) != 117_u8
-              return fail("lone high surrogate \\u#{hex1.to_s(16)} without following \\u escape", u_line, u_col)
+              return bail("lone high surrogate \\u#{hex1.to_s(16)} without following \\u escape", u_line, u_col)
             end
             u2_line = @line_number
             u2_col = @column_number - 1
@@ -1324,40 +1324,40 @@ struct Lexer
             hex2 = read_hex4(input, u2_line, u2_col)
             return if hex2 < 0
             if hex2 < 0xDC00 || hex2 > 0xDFFF
-              return fail("invalid surrogate pair: expected low surrogate (0xDC00..0xDFFF), got \\u#{hex2.to_s(16)}", u2_line, u2_col)
+              return bail("invalid surrogate pair: expected low surrogate (0xDC00..0xDFFF), got \\u#{hex2.to_s(16)}", u2_line, u2_col)
             end
           elsif hex1 >= 0xDC00 && hex1 <= 0xDFFF
-            return fail("lone low surrogate \\u#{hex1.to_s(16)} without preceding high surrogate", u_line, u_col)
+            return bail("lone low surrogate \\u#{hex1.to_s(16)} without preceding high surrogate", u_line, u_col)
           end
         elsif esc == 34_u8 || esc == 92_u8 || esc == 47_u8 || esc == 98_u8 || esc == 102_u8 || esc == 110_u8 || esc == 114_u8 || esc == 116_u8
           advance(input)
         elsif esc >= 32_u8 && esc < 127_u8
-          return fail("invalid escape sequence '\\#{esc.unsafe_chr}'", line, esc_col)
+          return bail("invalid escape sequence '\\#{esc.unsafe_chr}'", line, esc_col)
         else
-          return fail("invalid escape sequence '\\' before byte #{esc}", line, esc_col)
+          return bail("invalid escape sequence '\\' before byte #{esc}", line, esc_col)
         end
       elsif b < 32_u8
-        return fail("unescaped control character (ASCII #{b}) in string", @line_number, @column_number)
+        return bail("unescaped control character (ASCII #{b}) in string", @line_number, @column_number)
       elsif b >= 128_u8
         return unless take_utf8_sequence(input)
       else
         step_ascii
       end
     end
-    fail("unterminated string", line, col)
+    bail("unterminated string", line, col)
   end
 
   # Passes over the UTF-8 sequence at the current byte and answers true, or
   # records why the bytes there are not one (RFC 8259 §8.1: a document is
   # UTF-8) and answers false.
-  private def take_utf8_sequence(input : String) : Bool
+  private def take_utf8_sequence(input: String) -> Bool
     b = current_byte(input)
     length = utf8_sequence_at(input, @pos)
     if length < 0
       if b >= 0xC2_u8 && b <= 0xF4_u8
-        fail("malformed UTF-8 sequence starting with byte #{b} in string", @line_number, @column_number)
+        bail("malformed UTF-8 sequence starting with byte #{b} in string", @line_number, @column_number)
       else
-        fail("invalid UTF-8 byte #{b} in string", @line_number, @column_number)
+        bail("invalid UTF-8 byte #{b} in string", @line_number, @column_number)
       end
       return false
     end
@@ -1369,21 +1369,21 @@ struct Lexer
   end
 
   # Four hex digits, or -1 after recording why not.
-  private def read_hex4(input : String, line : Int32, col : Int32) : Int32
+  private def read_hex4(input: String, line: Int32, col: Int32) -> Int32
     val = 0
     i = 0
     while i < 4
       if @pos >= input.bytesize
-        fail("unterminated \\u escape sequence: expected 4 hexadecimal digits", line, col)
+        bail("unterminated \\u escape sequence: expected 4 hexadecimal digits", line, col)
         return -1
       end
       b = current_byte(input)
       d = hex_digit_value(b)
       if d < 0
         if b >= 32_u8 && b < 127_u8
-          fail("invalid hex digit '#{b.unsafe_chr}' in \\u escape sequence", @line_number, @column_number)
+          bail("invalid hex digit '#{b.unsafe_chr}' in \\u escape sequence", @line_number, @column_number)
         else
-          fail("invalid hex digit (byte #{b}) in \\u escape sequence", @line_number, @column_number)
+          bail("invalid hex digit (byte #{b}) in \\u escape sequence", @line_number, @column_number)
         end
         return -1
       end
@@ -1394,7 +1394,7 @@ struct Lexer
     val
   end
 
-  private def hex_digit_value(b : UInt8) : Int32
+  private def hex_digit_value(b: UInt8) -> Int32
     if b >= 48_u8 && b <= 57_u8 # '0'..'9'
       (b - 48_u8).to_i
     elsif b >= 97_u8 && b <= 102_u8 # 'a'..'f'
@@ -1406,11 +1406,11 @@ struct Lexer
     end
   end
 
-  private def digit?(b : UInt8) : Bool
+  private def digit?(b: UInt8) -> Bool
     b >= 48_u8 && b <= 57_u8
   end
 
-  private def consume_number(input : String, line : Int32, col : Int32) : Nil
+  private def consume_number(input: String, line: Int32, col: Int32) -> Nil
     start_pos = @pos
     has_fraction = false
     has_exponent = false
@@ -1426,17 +1426,17 @@ struct Lexer
       negative = true
       advance(input)
       if @pos >= input.bytesize
-        return fail("expected digit after minus sign in number", line, col)
+        return bail("expected digit after minus sign in number", line, col)
       end
       unless digit?(current_byte(input))
-        return fail("expected digit after minus sign in number", @line_number, @column_number)
+        return bail("expected digit after minus sign in number", @line_number, @column_number)
       end
     end
 
     if current_byte(input) == 48_u8 # '0'
       step_ascii
       if @pos < input.bytesize && digit?(current_byte(input))
-        return fail("leading zero not allowed in number", @line_number, @column_number)
+        return bail("leading zero not allowed in number", @line_number, @column_number)
       end
     else
       while @pos < input.bytesize && digit?(current_byte(input))
@@ -1454,10 +1454,10 @@ struct Lexer
       has_fraction = true
       step_ascii
       if @pos >= input.bytesize
-        return fail("expected at least one digit after decimal point", line, col)
+        return bail("expected at least one digit after decimal point", line, col)
       end
       unless digit?(current_byte(input))
-        return fail("expected at least one digit after decimal point", @line_number, @column_number)
+        return bail("expected at least one digit after decimal point", @line_number, @column_number)
       end
       while @pos < input.bytesize && digit?(current_byte(input))
         if digits < 19
@@ -1482,10 +1482,10 @@ struct Lexer
         step_ascii
       end
       if @pos >= input.bytesize
-        return fail("expected at least one digit in exponent", line, col)
+        return bail("expected at least one digit in exponent", line, col)
       end
       unless digit?(current_byte(input))
-        return fail("expected at least one digit in exponent", @line_number, @column_number)
+        return bail("expected at least one digit in exponent", @line_number, @column_number)
       end
       while @pos < input.bytesize && digit?(current_byte(input))
         exponent = exponent * 10 + (current_byte(input) - 48_u8).to_i32 if exponent < 100000
@@ -1499,7 +1499,7 @@ struct Lexer
     if @pos < input.bytesize
       tail_b = current_byte(input)
       if (tail_b >= 97_u8 && tail_b <= 122_u8) || (tail_b >= 65_u8 && tail_b <= 90_u8) || tail_b == 46_u8
-        return fail("unexpected character '#{tail_b.unsafe_chr}' in number", @line_number, @column_number)
+        return bail("unexpected character '#{tail_b.unsafe_chr}' in number", @line_number, @column_number)
       end
     end
 
@@ -1540,7 +1540,7 @@ struct Lexer
     else
       f = slice(input, start_pos, @pos - start_pos).to_f
       if f.abs > 1.7976931348623157e308
-        return fail("number #{slice(input, start_pos, @pos - start_pos)} out of range", line, col)
+        return bail("number #{slice(input, start_pos, @pos - start_pos)} out of range", line, col)
       end
     end
     @token.kind = TokenKind::Float
@@ -1548,14 +1548,14 @@ struct Lexer
   end
 
   # A byte known to be ASCII and not a line break: one column on.
-  private def step_ascii : Nil
+  private def step_ascii -> Nil
     @pos = @pos + 1
     @column_number = @column_number + 1
   end
 
   # The Int64 these digits spell, or nil when they do not fit. The negative
   # magnitude is accumulated so the smallest Int64 needs no negation.
-  private def parse_int64?(bytes : String) : Int64?
+  private def parse_int64?(bytes: String) -> Int64?
     len = bytes.bytesize
     i = 0
     negative = false
@@ -1602,17 +1602,17 @@ POW10 = {1.0, 1e1, 1e2, 1e3, 1e4, 1e5, 1e6, 1e7, 1e8, 1e9, 1e10, 1e11, 1e12, 1e1
 # do with it.
 @[OnTape]
 pub class Parser
-  @parser : DocumentParser
+  @parser: DocumentParser
 
-  def initialize(input : String)
+  def initialize(input: String)
     @parser = DocumentParser.new(input)
   end
 
-  def error : String?
+  def error -> String?
     @parser.error
   end
 
-  def parse : Any
+  def parse -> Any
     @parser.parse
     Any.new(@parser.document)
   end
@@ -1635,43 +1635,43 @@ pub class PullParser
     EndObject
     EOF
 
-    def null? : ::Bool
+    def null? -> ::Bool
       self == Kind::Null
     end
 
-    def bool? : ::Bool
+    def bool? -> ::Bool
       self == Kind::Bool
     end
 
-    def int? : ::Bool
+    def int? -> ::Bool
       self == Kind::Int
     end
 
-    def float? : ::Bool
+    def float? -> ::Bool
       self == Kind::Float
     end
 
-    def string? : ::Bool
+    def string? -> ::Bool
       self == Kind::String
     end
 
-    def begin_array? : ::Bool
+    def begin_array? -> ::Bool
       self == Kind::BeginArray
     end
 
-    def end_array? : ::Bool
+    def end_array? -> ::Bool
       self == Kind::EndArray
     end
 
-    def begin_object? : ::Bool
+    def begin_object? -> ::Bool
       self == Kind::BeginObject
     end
 
-    def end_object? : ::Bool
+    def end_object? -> ::Bool
       self == Kind::EndObject
     end
 
-    def eof? : ::Bool
+    def eof? -> ::Bool
       self == Kind::EOF
     end
   end
@@ -1689,52 +1689,52 @@ pub class PullParser
   ROOT         = 8 # the document's one value
   ROOT_DONE    = 9 # after it: the end of the input
 
-  @lexer : Lexer
-  @kind : Kind
-  @started : Bool = false
+  @lexer: Lexer
+  @kind: Kind
+  @started: Bool = false
 
-  def kind : Kind
+  def kind -> Kind
     read_next unless @started
     @kind
   end
 
-  @bool_value : Bool
+  @bool_value: Bool
 
-  def bool_value : Bool
+  def bool_value -> Bool
     kind
     @bool_value
   end
 
-  @int_value : Int64
+  @int_value: Int64
 
-  def int_value : Int64
+  def int_value -> Int64
     kind
     @int_value
   end
 
-  @float_value : Float64
+  @float_value: Float64
 
-  def float_value : Float64
+  def float_value -> Float64
     kind
     @float_value
   end
 
-  @string_value : String
+  @string_value: String
 
-  def string_value : String
+  def string_value -> String
     kind
     @string_value
   end
 
-  @raw_input : String
-  @raw_start : Int32
-  @raw_size : Int32
+  @raw_input: String
+  @raw_start: Int32
+  @raw_size: Int32
   # The keys of the objects open on the way down (`read_object_key`).
-  @keys : Array(String)
-  property max_nesting : Int32
-  @states : Array(Int32)
+  @keys: Array(String)
+  property max_nesting: Int32
+  @states: Array(Int32)
 
-  def initialize(input : String)
+  def initialize(input: String)
     @lexer = Lexer.new(input)
     @kind = Kind::EOF
     @bool_value = false
@@ -1750,38 +1750,38 @@ pub class PullParser
   end
 
   # The number the reader is on, as it was written.
-  def raw_value : String
+  def raw_value -> String
     kind
     @raw_input[@raw_start, @raw_size]
   end
 
-  private def keep_raw(tok : Token) : Nil
+  private def keep_raw(tok: Token) -> Nil
     @raw_input = tok.raw_input
     @raw_start = tok.raw_start
     @raw_size = tok.raw_size
   end
 
-  def line_number : Int32
+  def line_number -> Int32
     @lexer.token.line_number
   end
 
-  def column_number : Int32
+  def column_number -> Int32
     @lexer.token.column_number
   end
 
-  private def parse_error(reason : String) : NoReturn
+  private def parse_error(reason: String) -> NoReturn
     raise "#{reason} at line #{line_number}, column #{column_number}"
   end
 
-  private def state : Int32
+  private def state -> Int32
     @states.last
   end
 
-  private def set_state(s : Int32) : Nil
+  private def set_state(s: Int32) -> Nil
     @states[@states.size - 1] = s
   end
 
-  private def value_allowed : Nil
+  private def value_allowed -> Nil
     st = state
     return if st == ARRAY_FIRST || st == ARRAY_COMMA || st == OBJECT_COLON || st == ROOT
     parse_error("unexpected value") if st == ARRAY_VALUE || st == OBJECT_VALUE || st == ROOT_DONE
@@ -1789,7 +1789,7 @@ pub class PullParser
     parse_error("expected ':' after object key")
   end
 
-  private def after_value : Nil
+  private def after_value -> Nil
     st = state
     if st == ARRAY_FIRST || st == ARRAY_COMMA
       set_state(ARRAY_VALUE)
@@ -1800,7 +1800,7 @@ pub class PullParser
     end
   end
 
-  private def open(container_state : Int32) : Nil
+  private def open(container_state: Int32) -> Nil
     value_allowed
     after_value
     if @states.size > @max_nesting
@@ -1809,7 +1809,7 @@ pub class PullParser
     @states << container_state
   end
 
-  def read_next : Kind
+  def read_next -> Kind
     @started = true
     while true
       tok = @lexer.next_token
@@ -1899,47 +1899,47 @@ pub class PullParser
     end
   end
 
-  def read_begin_array : Nil
+  def read_begin_array -> Nil
     parse_error("expected begin of array, got #{kind}") unless kind == Kind::BeginArray
     read_next
   end
 
-  def read_end_array : Nil
+  def read_end_array -> Nil
     parse_error("expected end of array, got #{kind}") unless kind == Kind::EndArray
     read_next
   end
 
-  def read_begin_object : Nil
+  def read_begin_object -> Nil
     parse_error("expected begin of object, got #{kind}") unless kind == Kind::BeginObject
     read_next
   end
 
-  def read_end_object : Nil
+  def read_end_object -> Nil
     parse_error("expected end of object, got #{kind}") unless kind == Kind::EndObject
     read_next
   end
 
-  def read_object_key : String
+  def read_object_key -> String
     parse_error("expected object key string, got #{kind}") unless kind == Kind::String
     key = @string_value
     read_next
     key
   end
 
-  def read_null : Nil
+  def read_null -> Nil
     parse_error("expected null, got #{kind}") unless kind == Kind::Null
     read_next
     nil
   end
 
-  def read_bool : Bool
+  def read_bool -> Bool
     parse_error("expected bool, got #{kind}") unless kind == Kind::Bool
     val = @bool_value
     read_next
     val
   end
 
-  def read_int : Int64
+  def read_int -> Int64
     parse_error("expected int, got #{kind}") unless kind == Kind::Int
     val = @int_value
     read_next
@@ -1947,7 +1947,7 @@ pub class PullParser
   end
 
   # A float, or an integer read as one.
-  def read_float : Float64
+  def read_float -> Float64
     if kind == Kind::Float
       val = @float_value
       read_next
@@ -1962,18 +1962,18 @@ pub class PullParser
   end
 
   # Refuses anything after the root value.
-  def expect_end : Nil
+  def expect_end -> Nil
     raise "unexpected value after JSON root value at line #{line_number}, column #{column_number}" unless kind.eof?
   end
 
-  def read_string : String
+  def read_string -> String
     parse_error("expected string, got #{kind}") unless kind == Kind::String
     val = @string_value
     read_next
     val
   end
 
-  def read_array(& : -> Nil) : Nil
+  def read_array(& : -> Nil) -> Nil
     read_begin_array
     while kind != Kind::EndArray
       yield
@@ -1983,7 +1983,7 @@ pub class PullParser
 
   # Yields each key of the object the reader is on, with the reader at its
   # value. A key named twice is refused, as `JSON.parse` refuses it.
-  def read_object(& : String -> Nil) : Nil
+  def read_object(& : String -> Nil) -> Nil
     read_begin_object
     mark = @keys.size
     object = next_object
@@ -2004,7 +2004,7 @@ pub class PullParser
   # with thousands of keys is not a scan of all of them per key.
   KEYS_SCANNED = 32
 
-  private def read_object_key(mark : Int32, object : UInt64) : String
+  private def read_object_key(mark: Int32, object: UInt64) -> String
     parse_error("expected object key string, got #{kind}") unless kind == Kind::String
     key = @string_value
     if @keys.size - mark < KEYS_SCANNED
@@ -2027,7 +2027,7 @@ pub class PullParser
   end
 
   # Refuses *key* if the object from *mark* has it.
-  private def repeated_key(key : String, mark : Int32) : Nil
+  private def repeated_key(key: String, mark: Int32) -> Nil
     i = mark
     while i < @keys.size
       parse_error("duplicate key '#{key}'") if @keys[i] == key
@@ -2037,29 +2037,29 @@ pub class PullParser
 
   # FNV-1a of *key* in the object numbered *object*: a plain number, as a
   # hit is checked against the keys themselves.
-  private def key_hash(key : String, object : UInt64) : UInt64
+  private def key_hash(key: String, object: UInt64) -> UInt64
     h = 14695981039346656037_u64 ^ object
     key.each_byte { |byte| h = (h ^ byte.to_u64) &* 1099511628211_u64 }
     h
   end
 
   # A number for the object just opened.
-  private def next_object : UInt64
+  private def next_object -> UInt64
     @objects = @objects &+ 1_u64
     @objects
   end
 
-  @objects : UInt64 = 0_u64
-  @key_hashes : Hash(UInt64, Bool) = {} of UInt64 => Bool
+  @objects: UInt64 = 0_u64
+  @key_hashes: Hash(UInt64, Bool) = {} of UInt64 => Bool
 
-  private def drop_keys(mark : Int32) : Nil
+  private def drop_keys(mark: Int32) -> Nil
     while @keys.size > mark
       @keys.pop
     end
   end
 
   # Passes over the value the reader is on, whole.
-  def skip : Nil
+  def skip -> Nil
     if kind == Kind::BeginArray
       read_begin_array
       while kind != Kind::EndArray
@@ -2075,7 +2075,7 @@ pub class PullParser
     end
   end
 
-  def read_null? : Bool
+  def read_null? -> Bool
     if kind == Kind::Null
       read_next
       true
@@ -2085,7 +2085,7 @@ pub class PullParser
   end
 
   # Reads an object, yields once at the value of `key`, and skips the rest.
-  def on_key(key : String, & : -> Nil) : Nil
+  def on_key(key: String, & : -> Nil) -> Nil
     read_begin_object
     found = false
     mark = @keys.size
@@ -2105,7 +2105,7 @@ pub class PullParser
   end
 
   # The value the reader is on, as an `Any`.
-  def read_any : Any
+  def read_any -> Any
     Any.new(JSON.document(read_raw))
   end
 
@@ -2114,7 +2114,7 @@ pub class PullParser
   # Int64 or Float64 it parsed to, `12345678901234567890` came back as
   # `1.2345678901234567e+19` and `1E+2` as `100.0`, and a UInt64 id passed
   # through here did not read back as itself.
-  def read_raw(json : Builder) : Nil
+  def read_raw(json: Builder) -> Nil
     if kind == Kind::Null
       read_next
       json.null
@@ -2145,7 +2145,7 @@ pub class PullParser
   end
 
   # The value the reader is on, as JSON text.
-  def read_raw : String
+  def read_raw -> String
     json = Builder.new
     read_raw(json)
     json.to_s
@@ -2165,26 +2165,26 @@ pub class Builder
   OBJECT_VALUE = 5 # a value is due, after its key
   ROOT_DONE    = 6
 
-  @buffer : StringBuffer
-  @indent_str : String?
-  @level : Int32
-  @states : Array(Int32)
+  @buffer: StringBuffer
+  @indent_str: String?
+  @level: Int32
+  @states: Array(Int32)
   # The key texts of every object still open, innermost last, each with the
   # String it was written from.
   # Each open object's keys, one stack: where the key's text is in the buffer
   # and its size, where its name is in `@key_names` and its size.
-  @keys : Array(Int32)
+  @keys: Array(Int32)
   # Where each open object's keys begin, and its number.
-  @key_scopes : Array(Int32)
-  @scope_ids : Array(Int32)
-  @key_names : String::Builder
+  @key_scopes: Array(Int32)
+  @scope_ids: Array(Int32)
+  @key_names: String::Builder
   # Past KEYS_SCANNED keys an object's are hashed too: plain numbers, a hit
   # is checked against the keys.
-  @key_hashes : Hash(UInt64, Bool)
-  @next_scope : Int32
+  @key_hashes: Hash(UInt64, Bool)
+  @next_scope: Int32
 
-  property max_nesting : Int32
-  property ascii_only : Bool
+  property max_nesting: Int32
+  property ascii_only: Bool
 
   def initialize
     made_buffer = StringBuffer.new(64)
@@ -2202,7 +2202,7 @@ pub class Builder
     @ascii_only = false
   end
 
-  def indent=(spaces : Int32) : Nil
+  def indent=(spaces: Int32) -> Nil
     if spaces > 0
       from = @key_names.bytesize
       spaces.times { @key_names.push(32_u8) }
@@ -2212,19 +2212,19 @@ pub class Builder
     end
   end
 
-  def indent=(str : String) : Nil
+  def indent=(str: String) -> Nil
     @indent_str = str.empty? ? nil : str
   end
 
-  private def state : Int32
+  private def state -> Int32
     @states.last
   end
 
-  private def set_state(s : Int32) : Nil
+  private def set_state(s: Int32) -> Nil
     @states[@states.size - 1] = s
   end
 
-  private def write_indent : Nil
+  private def write_indent -> Nil
     if indent_str = @indent_str
       @buffer.append(10_u8) # '\n'
       i = 0
@@ -2235,7 +2235,7 @@ pub class Builder
     end
   end
 
-  private def before_value : Nil
+  private def before_value -> Nil
     st = state
     if st == ROOT
       set_state(ROOT_DONE)
@@ -2254,37 +2254,37 @@ pub class Builder
     end
   end
 
-  def null : Nil
+  def null -> Nil
     before_value
     @buffer.append("null")
   end
 
-  def bool(val : Bool) : Nil
+  def bool(val: Bool) -> Nil
     before_value
     @buffer.append(val ? "true" : "false")
   end
 
-  def number(val : Int32) : Nil
+  def number(val: Int32) -> Nil
     before_value
     @buffer.append(val.to_s)
   end
 
-  def number(val : Int64) : Nil
+  def number(val: Int64) -> Nil
     before_value
     @buffer.append(val.to_s)
   end
 
-  def number(val : UInt8) : Nil
+  def number(val: UInt8) -> Nil
     before_value
     @buffer.append(val.to_s)
   end
 
-  def number(val : UInt64) : Nil
+  def number(val: UInt64) -> Nil
     before_value
     @buffer.append(val.to_s)
   end
 
-  def number(val : Float64) : Nil
+  def number(val: Float64) -> Nil
     raise "NaN is not a JSON number" if val != val
     raise "#{val} is not a JSON number" if val.abs > 1.7976931348623157e308
     before_value
@@ -2292,21 +2292,21 @@ pub class Builder
   end
 
   # Text written as it is: the caller's own JSON.
-  def raw(str : String) : Nil
+  def raw(str: String) -> Nil
     before_value
     @buffer.append(str)
   end
 
-  def string(val : String) : Nil
+  def string(val: String) -> Nil
     before_value
     write_escaped_string(val)
   end
 
-  private def write_escaped_string(val : String) : Nil
+  private def write_escaped_string(val: String) -> Nil
     JSON.each_escaped_byte(val.as_tape, @ascii_only) { |b| @buffer.append(b) }
   end
 
-  def start_array : Nil
+  def start_array -> Nil
     before_value
     @buffer.append(91_u8) # '['
     @level = @level + 1
@@ -2314,7 +2314,7 @@ pub class Builder
     @states << ARRAY_FIRST
   end
 
-  def end_array : Nil
+  def end_array -> Nil
     st = state
     raise "end_array without start_array" unless st == ARRAY_FIRST || st == ARRAY_NEXT
     @states.pop
@@ -2323,13 +2323,13 @@ pub class Builder
     @buffer.append(93_u8) # ']'
   end
 
-  def array(& : -> Nil) : Nil
+  def array(& : -> Nil) -> Nil
     start_array
     yield
     end_array
   end
 
-  def start_object : Nil
+  def start_object -> Nil
     before_value
     @buffer.append(123_u8) # '{'
     @level = @level + 1
@@ -2340,7 +2340,7 @@ pub class Builder
     @next_scope += 1
   end
 
-  def end_object : Nil
+  def end_object -> Nil
     st = state
     raise "end_object with a field's value still due" if st == OBJECT_VALUE
     raise "end_object without start_object" unless st == OBJECT_FIRST || st == OBJECT_NEXT
@@ -2355,7 +2355,7 @@ pub class Builder
     @buffer.append(125_u8) # '}'
   end
 
-  def object(& : -> Nil) : Nil
+  def object(& : -> Nil) -> Nil
     start_object
     yield
     end_object
@@ -2367,7 +2367,7 @@ pub class Builder
   # given twice, or two Strings whose bytes are not UTF-8 and are both
   # written as U+FFFD (`{"a\xFF" => 1, "a\xFE" => 2}` was written
   # `{"a\uFFFD":1,"a\uFFFD":2}`, and `JSON.parse` refused it).
-  def field(name : String) : Nil
+  def field(name: String) -> Nil
     st = state
     raise "a field outside an object" unless st == OBJECT_FIRST || st == OBJECT_NEXT
     @buffer.append(44_u8) if st == OBJECT_NEXT # ','
@@ -2386,7 +2386,7 @@ pub class Builder
   end
 
   # Refuses the key just written at *from* if this object has its text.
-  private def check_repeat(name : String, from : Int32, size : Int32) : Nil
+  private def check_repeat(name: String, from: Int32, size: Int32) -> Nil
     mark = @key_scopes.last
     count = (@keys.size - mark) // 4
     if count >= KEY_SCAN
@@ -2417,60 +2417,60 @@ pub class Builder
   KEY_SCAN = 32
 
   # FNV-1a of a key's text in the buffer, in this object.
-  private def key_hash(from : Int32, size : Int32) : UInt64
+  private def key_hash(from: Int32, size: Int32) -> UInt64
     h = 14695981039346656037_u64 ^ @scope_ids.last.to_u64
     @buffer.view(from, size).each_byte { |byte| h = (h ^ byte.to_u64) &* 1099511628211_u64 }
     h
   end
 
-  def field(name : String, & : -> Nil) : Nil
+  def field(name: String, & : -> Nil) -> Nil
     field(name)
     yield
   end
 
-  def field(name : String, val : Any) : Nil
+  def field(name: String, val: Any) -> Nil
     field(name)
     val.to_json(self)
   end
 
-  def field(name : String, val : String) : Nil
+  def field(name: String, val: String) -> Nil
     field(name)
     string(val)
   end
 
-  def field(name : String, val : Int32) : Nil
+  def field(name: String, val: Int32) -> Nil
     field(name)
     number(val)
   end
 
-  def field(name : String, val : Int64) : Nil
+  def field(name: String, val: Int64) -> Nil
     field(name)
     number(val)
   end
 
-  def field(name : String, val : Float64) : Nil
+  def field(name: String, val: Float64) -> Nil
     field(name)
     number(val)
   end
 
-  def field(name : String, val : Bool) : Nil
+  def field(name: String, val: Bool) -> Nil
     field(name)
     bool(val)
   end
 
-  def field(name : String, val : Nil) : Nil
+  def field(name: String, val: Nil) -> Nil
     field(name)
     null
   end
 
   # Whether no value has been written yet.
-  def empty? : Bool
+  def empty? -> Bool
     state == ROOT
   end
 
   # The document's text. A container still open or no value written at all
   # is not a document, and is refused.
-  def to_s : String
+  def to_s -> String
     st = state
     raise "to_s with an array still open" if st == ARRAY_FIRST || st == ARRAY_NEXT
     raise "to_s with an object still open" if st == OBJECT_FIRST || st == OBJECT_NEXT || st == OBJECT_VALUE
@@ -2495,15 +2495,15 @@ TAPE_LINEAR = 32
 # on the heap. `JSON.write(writer) { |json| ... }` hands one.
 @[OnTape]
 pub struct Writer
-  @out : String::Builder
-  @slots : Pointer(Int32)
-  @keys : Array(Int32)
-  @table : Array(UInt64)
-  @indent : String?
-  @ascii_only : Bool
+  @out: String::Builder
+  @slots: Pointer(Int32)
+  @keys: Array(Int32)
+  @table: Array(UInt64)
+  @indent: String?
+  @ascii_only: Bool
 
-  def initialize(@out : String::Builder, @slots : Pointer(Int32),
-                 @indent : String?, @ascii_only : Bool)
+  def initialize(@out: String::Builder, @slots: Pointer(Int32),
+                 @indent: String?, @ascii_only: Bool)
     @keys = Array(Int32).new(2 * TAPE_KEYS)
     @table = Array(UInt64).new
     @slots[0] = 0
@@ -2514,23 +2514,23 @@ pub struct Writer
 
   # The id of the open object at *depth* in the hash table, 0 while its
   # keys are few enough to compare one by one.
-  private def table_id(depth : Int32) : Int32
+  private def table_id(depth: Int32) -> Int32
     @slots[2 + 2 * TAPE_STATES + depth]
   end
 
-  private def level : Int32
+  private def level -> Int32
     @slots[0]
   end
 
-  private def state : Int32
+  private def state -> Int32
     @slots[2 + level]
   end
 
-  private def set_state(s : Int32) : Nil
+  private def set_state(s: Int32) -> Nil
     @slots[2 + level] = s
   end
 
-  private def write_indent : Nil
+  private def write_indent -> Nil
     if indent = @indent
       @out.push(10_u8)
       i = 0
@@ -2541,7 +2541,7 @@ pub struct Writer
     end
   end
 
-  private def before_value : Nil
+  private def before_value -> Nil
     st = state
     if st == Builder::ROOT
       set_state(Builder::ROOT_DONE)
@@ -2560,32 +2560,32 @@ pub struct Writer
     end
   end
 
-  def null : Nil
+  def null -> Nil
     before_value
     @out << "null"
   end
 
-  def bool(val : Bool) : Nil
+  def bool(val: Bool) -> Nil
     before_value
     @out << (val ? "true" : "false")
   end
 
-  def number(val : Int32) : Nil
+  def number(val: Int32) -> Nil
     before_value
     @out.append_int(val)
   end
 
-  def number(val : Int64) : Nil
+  def number(val: Int64) -> Nil
     before_value
     @out.append_int(val)
   end
 
-  def number(val : UInt8) : Nil
+  def number(val: UInt8) -> Nil
     before_value
     @out.append_int(val.to_i64)
   end
 
-  def number(val : UInt64) : Nil
+  def number(val: UInt64) -> Nil
     before_value
     if val > 9223372036854775807_u64
       @out << val.to_s
@@ -2594,7 +2594,7 @@ pub struct Writer
     end
   end
 
-  def number(val : Float64) : Nil
+  def number(val: Float64) -> Nil
     raise "NaN is not a JSON number" if val != val
     raise "#{val} is not a JSON number" if val.abs > 1.7976931348623157e308
     before_value
@@ -2602,30 +2602,30 @@ pub struct Writer
   end
 
   # Text written as it is: the caller's own JSON.
-  def raw(str : String) : Nil
+  def raw(str: String) -> Nil
     before_value
     @out << str
   end
 
-  def raw(str : String) : Nil
+  def raw(str: String) -> Nil
     before_value
     @out << str
   end
 
-  def string(val : String) : Nil
+  def string(val: String) -> Nil
     string(String.view(val))
   end
 
-  def string(val : String) : Nil
+  def string(val: String) -> Nil
     before_value
     escaped(val)
   end
 
-  private def escaped(text : String) : Nil
+  private def escaped(text: String) -> Nil
     JSON.each_escaped_byte(text, @ascii_only) { |b| @out.push(b) }
   end
 
-  private def open(byte : UInt8, first : Int32) : Nil
+  private def open(byte: UInt8, first: Int32) -> Nil
     before_value
     @out.push(byte)
     depth = level + 1
@@ -2636,11 +2636,11 @@ pub struct Writer
     @slots[2 + 2 * TAPE_STATES + depth] = 0
   end
 
-  def start_array : Nil
+  def start_array -> Nil
     open(91_u8, Builder::ARRAY_FIRST)
   end
 
-  def end_array : Nil
+  def end_array -> Nil
     st = state
     raise "end_array without start_array" unless st == Builder::ARRAY_FIRST || st == Builder::ARRAY_NEXT
     @slots[0] = level - 1
@@ -2648,17 +2648,17 @@ pub struct Writer
     @out.push(93_u8)
   end
 
-  def array(& : -> Nil) : Nil
+  def array(& : -> Nil) -> Nil
     start_array
     yield
     end_array
   end
 
-  def start_object : Nil
+  def start_object -> Nil
     open(123_u8, Builder::OBJECT_FIRST)
   end
 
-  def end_object : Nil
+  def end_object -> Nil
     st = state
     raise "end_object with a field's value still due" if st == Builder::OBJECT_VALUE
     raise "end_object without start_object" unless st == Builder::OBJECT_FIRST || st == Builder::OBJECT_NEXT
@@ -2668,7 +2668,7 @@ pub struct Writer
     @out.push(125_u8)
   end
 
-  def object(& : -> Nil) : Nil
+  def object(& : -> Nil) -> Nil
     start_object
     yield
     end_object
@@ -2676,13 +2676,13 @@ pub struct Writer
 
   # A key, refused when this object already holds its text, as `Builder`
   # refuses it.
-  def field(name : String) : Nil
+  def field(name: String) -> Nil
     field(String.view(name))
   end
 
   # Checks the key just written for a repeat against the writer's text so
   # far, a view of it read before anything more is written.
-  def field(name : String) : Nil
+  def field(name: String) -> Nil
     st = state
     raise "a field outside an object" unless st == Builder::OBJECT_FIRST || st == Builder::OBJECT_NEXT
     @out.push(44_u8) if st == Builder::OBJECT_NEXT
@@ -2738,7 +2738,7 @@ pub struct Writer
     @out.push(32_u8) unless @indent.nil?
   end
 
-  private def repeated(name : String, written : String) : Nil
+  private def repeated(name: String, written: String) -> Nil
     quoted = String.build(name.bytesize + 2) { |writer| name.inspect(writer) }
     if JSON.utf8?(name)
       raise String.interpolate("the key ", quoted,
@@ -2749,7 +2749,7 @@ pub struct Writer
   end
 
   # FNV-1a of a key's written text, 32 bits and never 0.
-  private def hash(text : String) : UInt64
+  private def hash(text: String) -> UInt64
     h = 2166136261_u64
     text.each_byte { |b| h = (h ^ b.to_u64) &* 16777619_u64 }
     h = h & 0xFFFFFFFF_u64
@@ -2758,7 +2758,7 @@ pub struct Writer
 
   # Key *k* of the object *id* into the table: (id, hash) to *k*, open
   # addressing, doubled past half full.
-  private def index(id : Int32, text : String, keys : Array(Int32), k : Int32) : Nil
+  private def index(id: Int32, text: String, keys: Array(Int32), k: Int32) -> Nil
     table = @table
     if table.empty? || table[1] * 2 >= table[0]
       room = table.empty? ? 64 : table[0].to_i32 * 2
@@ -2781,7 +2781,7 @@ pub struct Writer
                hash(text[keys[2 * k], keys[2 * k + 1]]), k.to_u64)
   end
 
-  private def put(table : Array(UInt64), slot : UInt64, value : UInt64) : Nil
+  private def put(table: Array(UInt64), slot: UInt64, value: UInt64) -> Nil
     mask = table[0] - 1
     at = (slot & mask).to_i32
     while table[2 + 2 * at] != 0
@@ -2792,42 +2792,42 @@ pub struct Writer
     table[1] = table[1] + 1
   end
 
-  def field(name : String, & : -> Nil) : Nil
+  def field(name: String, & : -> Nil) -> Nil
     field(name)
     yield
   end
 
-  def field(name : String, val : String) : Nil
+  def field(name: String, val: String) -> Nil
     field(name)
     string(val)
   end
 
-  def field(name : String, val : String) : Nil
+  def field(name: String, val: String) -> Nil
     field(name)
     string(val)
   end
 
-  def field(name : String, val : Int32) : Nil
+  def field(name: String, val: Int32) -> Nil
     field(name)
     number(val)
   end
 
-  def field(name : String, val : Int64) : Nil
+  def field(name: String, val: Int64) -> Nil
     field(name)
     number(val)
   end
 
-  def field(name : String, val : Float64) : Nil
+  def field(name: String, val: Float64) -> Nil
     field(name)
     number(val)
   end
 
-  def field(name : String, val : Bool) : Nil
+  def field(name: String, val: Bool) -> Nil
     field(name)
     bool(val)
   end
 
-  def field(name : String, val : Nil) : Nil
+  def field(name: String, val: Nil) -> Nil
     field(name)
     null
   end
@@ -2836,13 +2836,13 @@ pub struct Writer
   # copy from one document into another puts nothing on the tape but what
   # it writes. A key with an escape is decoded already, so the check for a
   # repeat sees the key and not its spelling.
-  def field(doc : Document, index : Int32) : Nil
+  def field(doc: Document, index: Int32) -> Nil
     field(doc.key(index))
   end
 
   # The value at *index* of *doc*, and all it holds, as the calls that
   # would write it: an object's fields through `field(doc, index)`.
-  def value(doc : Document, index : Int32) : Nil
+  def value(doc: Document, index: Int32) -> Nil
     node = doc.tree[index]
     case node.kind
     when Document::Kind::Null
@@ -2870,12 +2870,12 @@ pub struct Writer
   end
 
   # Whether no value has been written yet.
-  def empty? : Bool
+  def empty? -> Bool
     level == 0 && state == Builder::ROOT
   end
 
   # Refuses a document left unfinished, as `Builder#to_s` does.
-  def finish : Nil
+  def finish -> Nil
     st = state
     raise "build with an array still open" if st == Builder::ARRAY_FIRST || st == Builder::ARRAY_NEXT
     raise "build with an object still open" if st == Builder::OBJECT_FIRST || st == Builder::OBJECT_NEXT || st == Builder::OBJECT_VALUE
@@ -2897,31 +2897,31 @@ pub struct Node
   # the UInt64's bits.
   UINT = 1024
 
-  @flags : Int32
-  @key_at : Int32
-  @key_size : Int32
-  @payload : Int64
+  @flags: Int32
+  @key_at: Int32
+  @key_size: Int32
+  @payload: Int64
 
-  def initialize(@flags : Int32, @key_at : Int32, @key_size : Int32, @payload : Int64)
+  def initialize(@flags: Int32, @key_at: Int32, @key_size: Int32, @payload: Int64)
   end
 
-  def kind : Document::Kind
+  def kind -> Document::Kind
     Document::Kind.new(@flags & 255)
   end
 
-  def flags : Int32
+  def flags -> Int32
     @flags
   end
 
-  def key_at : Int32
+  def key_at -> Int32
     @key_at
   end
 
-  def key_size : Int32
+  def key_size -> Int32
     @key_size
   end
 
-  def payload : Int64
+  def payload -> Int64
     @payload
   end
 end
@@ -2943,29 +2943,29 @@ pub struct Document
     Object
   end
 
-  getter tree : RisTree::View(Node)
-  getter input : String
+  getter tree: RisTree::View(Node)
+  getter input: String
   # The strings and keys that held an escape, decoded when read.
-  getter decoded : String
+  getter decoded: String
 
-  def initialize(@tree : RisTree::View(Node), @input : String,
-                 @decoded : String)
+  def initialize(@tree: RisTree::View(Node), @input: String,
+                 @decoded: String)
   end
 
-  def to_json : String
+  def to_json -> String
     builder = Builder.new
     to_json(builder)
     builder.to_s
   end
 
-  def to_pretty_json(indent : String = "  ") : String
+  def to_pretty_json(indent: String = "  ") -> String
     builder = Builder.new
     builder.indent = indent
     to_json(builder)
     builder.to_s
   end
 
-  def to_ascii_json : String
+  def to_ascii_json -> String
     builder = Builder.new
     builder.ascii_only = true
     to_json(builder)
@@ -2973,7 +2973,7 @@ pub struct Document
   end
 
   # Walk preorder nodes with a bounded stack of open container indices.
-  def to_json(builder : Builder, root : Int32 = 0) : Nil
+  def to_json(builder: Builder, root: Int32 = 0) -> Nil
     parents = Array(Int32).new(MAX_NESTING)
     index = root
     stop = @tree.stop(root)
@@ -3007,24 +3007,24 @@ pub struct Document
     end
   end
 
-  def root : Int32
+  def root -> Int32
     0
   end
 
-  def kind(index : Int32) : Kind
+  def kind(index: Int32) -> Kind
     @tree[index].kind
   end
 
-  def bool(index : Int32) : Bool
+  def bool(index: Int32) -> Bool
     expect(index, Kind::Bool).payload != 0
   end
 
-  def int(index : Int32) : Int64
+  def int(index: Int32) -> Int64
     expect(index, Kind::Int).payload
   end
 
   # A float, or an integer as one.
-  def float(index : Int32) : Float64
+  def float(index: Int32) -> Float64
     node = @tree[index]
     return node.payload.to_f64 if node.kind == Kind::Int
     return node.payload.unsafe_to_u64.to_f64 if (node.flags & Node::UINT) != 0
@@ -3032,29 +3032,29 @@ pub struct Document
     pointerof(bits).as(Pointer(Float64)).value
   end
 
-  def null?(index : Int32) : Bool
+  def null?(index: Int32) -> Bool
     @tree[index].kind == Kind::Null
   end
 
   # Whether the value at *index* is an integer past Int64 that UInt64 holds:
   # a float to every other reader.
-  def uint?(index : Int32) : Bool
+  def uint?(index: Int32) -> Bool
     (@tree[index].flags & Node::UINT) != 0
   end
 
-  def uint(index : Int32) : UInt64
+  def uint(index: Int32) -> UInt64
     @tree[index].payload.unsafe_to_u64
   end
 
   # Refuses a value of another kind.
-  def expect_kind(index : Int32, kind : Kind) : Nil
+  def expect_kind(index: Int32, kind: Kind) -> Nil
     expect(index, kind)
     nil
   end
 
   # The string at *index*, unchecked and making nothing: for a caller that
   # stores it from a block, after `expect_kind`.
-  def view(index : Int32) : String
+  def view(index: Int32) -> String
     node = @tree[index]
     at = (node.payload >> 32).to_i32
     size = (node.payload & 0xFFFFFFFF).to_i32
@@ -3063,33 +3063,33 @@ pub struct Document
 
   # The string at *index*, decoded: a view of the input, or of the document's
   # decoded text if it held an escape. It lives as long as the document.
-  def string(index : Int32) : String
+  def string(index: Int32) -> String
     expect(index, Kind::String)
     view(index)
   end
 
   # The key *index* has in its object, decoded as `string` is.
-  def key(index : Int32) : String
+  def key(index: Int32) -> String
     node = @tree[index]
     (node.flags & Node::ESCAPED_KEY) != 0 ? @decoded[node.key_at, node.key_size] : @input[node.key_at, node.key_size]
   end
 
   # The count of an array's values or an object's fields.
-  def size(index : Int32) : Int32
+  def size(index: Int32) -> Int32
     count = 0
     each(index) { count = count + 1 }
     count
   end
 
   # Each value of the array or object at *index*, by index.
-  def each(index : Int32, & : Int32 -> _) : Nil
+  def each(index: Int32, & : Int32 -> _) -> Nil
     kind = @tree[index].kind
     raise "#{kind} is not an array or an object" unless kind == Kind::Array || kind == Kind::Object
     @tree.each_child(index) { |child| yield child }
   end
 
   # The *nth* value of the array at *index*, or -1.
-  def at(index : Int32, nth : Int32) : Int32
+  def at(index: Int32, nth: Int32) -> Int32
     expect(index, Kind::Array)
     found = -1
     seen = 0
@@ -3101,7 +3101,7 @@ pub struct Document
   end
 
   # The value of the field *name* of the object at *index*, or -1.
-  def at(index : Int32, name : String) : Int32
+  def at(index: Int32, name: String) -> Int32
     expect(index, Kind::Object)
     found = -1
     @tree.each_child(index) do |child|
@@ -3112,7 +3112,7 @@ pub struct Document
     found
   end
 
-  private def expect(index : Int32, kind : Kind) : Node
+  private def expect(index: Int32, kind: Kind) -> Node
     node = @tree[index]
     raise "expected #{kind}, not #{node.kind}" unless node.kind == kind
     node
@@ -3124,15 +3124,15 @@ end
 # its span mode, so that only the stream of values goes on the tape.
 @[OnTape]
 pub struct DocumentParser
-  @lexer : Lexer
-  @input : String
-  @tree : RisTree(Node)
-  @nesting : Int32
-  @error : String?
+  @lexer: Lexer
+  @input: String
+  @tree: RisTree(Node)
+  @nesting: Int32
+  @error: String?
   # Escaped strings and keys, decoded: never longer than the input.
-  @decoded : String::Builder
+  @decoded: String::Builder
 
-  def initialize(@input : String)
+  def initialize(@input: String)
     decoded = String::Builder.new(@input.bytesize + 1)
     @decoded = decoded
     lexer = Lexer.new(true)
@@ -3143,19 +3143,19 @@ pub struct DocumentParser
     @error = nil
   end
 
-  def error : String?
+  def error -> String?
     @error
   end
 
-  def document : Document
+  def document -> Document
     Document.new(@tree.view, @input, @decoded.finish)
   end
 
-  private def token : Token
+  private def token -> Token
     @lexer.token
   end
 
-  private def fail(reason : String, line : Int32, col : Int32) : Nil
+  private def bail(reason: String, line: Int32, col: Int32) -> Nil
     if @error.nil?
       lexer_error = @lexer.error
       said = lexer_error.nil? ? "#{reason} at line #{line}, column #{col}" : lexer_error
@@ -3167,24 +3167,24 @@ pub struct DocumentParser
     nil
   end
 
-  @error_text : String::Builder = String::Builder.new(128)
+  @error_text: String::Builder = String::Builder.new(128)
 
-  private def fail(reason : String) : Nil
-    fail(reason, token.line_number, token.column_number)
+  private def bail(reason: String) -> Nil
+    bail(reason, token.line_number, token.column_number)
   end
 
-  private def text(at : Int32, size : Int32) : String
+  private def text(at: Int32, size: Int32) -> String
     @input[at, size]
   end
 
-  def parse : Nil
-    return fail("empty JSON input", 1, 1) if token.kind == TokenKind::EOF
+  def parse -> Nil
+    return bail("empty JSON input", 1, 1) if token.kind == TokenKind::EOF
     parse_values
     return unless @error.nil?
-    fail("unexpected #{token_text} after JSON root value") unless token.kind == TokenKind::EOF
+    bail("unexpected #{token_text} after JSON root value") unless token.kind == TokenKind::EOF
   end
 
-  private def token_text : String
+  private def token_text -> String
     case token.kind
     when TokenKind::BeginArray  then "'['"
     when TokenKind::BeginObject then "'{'"
@@ -3203,7 +3203,7 @@ pub struct DocumentParser
     end
   end
 
-  private def leaf(kind : Document::Kind, flags : Int32, key_at : Int32, key_size : Int32, payload : Int64) : Nil
+  private def leaf(kind: Document::Kind, flags: Int32, key_at: Int32, key_size: Int32, payload: Int64) -> Nil
     @tree.leaf(Node.new(kind.value | flags, key_at, key_size, payload))
     @lexer.next_token(@input)
   end
@@ -3212,7 +3212,7 @@ pub struct DocumentParser
   # `@open`, its tree node, and `@counts`, an object's keys so far or -1
   # for an array. A recursive reader took 3.5 KB of a plain build's stack
   # a level, and a task (256 KB) died of a stack overflow at 128 levels.
-  private def parse_values : Nil
+  private def parse_values -> Nil
     @open.clear
     @counts.clear
     flags = 0
@@ -3255,12 +3255,12 @@ pub struct DocumentParser
           comma_col = token.column_number
           @lexer.next_token(@input)
           if array
-            return fail("trailing comma in array", comma_line, comma_col) if token.kind == TokenKind::EndArray
+            return bail("trailing comma in array", comma_line, comma_col) if token.kind == TokenKind::EndArray
             flags = 0
             key_at = 0
             key_size = 0
           else
-            return fail("trailing comma in object", comma_line, comma_col) if token.kind == TokenKind::EndObject
+            return bail("trailing comma in object", comma_line, comma_col) if token.kind == TokenKind::EndObject
             return unless object_key
             flags = @key_flags
             key_at = @key_at
@@ -3271,21 +3271,21 @@ pub struct DocumentParser
           @lexer.next_token(@input)
           close_container
         else
-          return fail(array ? "expected ',' or ']' in array" : "expected ',' or '}' in object")
+          return bail(array ? "expected ',' or ']' in array" : "expected ',' or '}' in object")
         end
       end
     end
   end
 
   # The containers being read, innermost last; refilled by each parse.
-  @open : Array(Int32) = Array(Int32).new(MAX_NESTING + 1)
-  @counts : Array(Int32) = Array(Int32).new(MAX_NESTING + 1)
+  @open: Array(Int32) = Array(Int32).new(MAX_NESTING + 1)
+  @counts: Array(Int32) = Array(Int32).new(MAX_NESTING + 1)
   # The key `object_key` read, for the value after it.
-  @key_flags : Int32 = 0
-  @key_at : Int32 = 0
-  @key_size : Int32 = 0
+  @key_flags: Int32 = 0
+  @key_at: Int32 = 0
+  @key_size: Int32 = 0
 
-  private def close_container : Nil
+  private def close_container -> Nil
     @tree.close(@open.pop)
     @counts.pop
     @nesting = @nesting - 1
@@ -3293,8 +3293,8 @@ pub struct DocumentParser
 
   # The key at the current token in the innermost object, refused if the
   # object has it already, and the ':' after it; false when refused.
-  private def object_key : Bool
-    fail("expected string key in object") unless token.kind == TokenKind::String
+  private def object_key -> Bool
+    bail("expected string key in object") unless token.kind == TokenKind::String
     return false unless @error.nil?
     at = @open[@open.size - 1]
     count = @counts[@counts.size - 1]
@@ -3312,13 +3312,13 @@ pub struct DocumentParser
     if count >= 32
       h = key_hash(at, name_at, name_size, name_flags)
       if @key_hashes.has_key?(h) && duplicate?(at, name_at, name_size, name_flags)
-        fail("duplicate key '#{key_s(name_at, name_size, name_flags)}'")
+        bail("duplicate key '#{key_s(name_at, name_size, name_flags)}'")
         return false
       end
       @key_hashes[h] = true
     else
       if duplicate?(at, name_at, name_size, name_flags)
-        fail("duplicate key '#{key_s(name_at, name_size, name_flags)}'")
+        bail("duplicate key '#{key_s(name_at, name_size, name_flags)}'")
         return false
       end
       if count == 31
@@ -3333,7 +3333,7 @@ pub struct DocumentParser
     end
     @counts[@counts.size - 1] = count + 1
     @lexer.next_token(@input) # the key
-    fail("expected ':' after object key") unless token.kind == TokenKind::Colon
+    bail("expected ':' after object key") unless token.kind == TokenKind::Colon
     return false unless @error.nil?
     @lexer.next_token(@input) # ':'
     @key_flags = name_flags
@@ -3344,7 +3344,7 @@ pub struct DocumentParser
 
   # The scalar at the current token, in its object under the key at
   # *key_at* (*flags* saying whether it holds an escape).
-  private def parse_scalar(flags : Int32, key_at : Int32, key_size : Int32) : Nil
+  private def parse_scalar(flags: Int32, key_at: Int32, key_size: Int32) -> Nil
     case token.kind
     when TokenKind::Null
       leaf(Document::Kind::Null, flags, key_at, key_size, 0_i64)
@@ -3369,35 +3369,35 @@ pub struct DocumentParser
       end
       leaf(Document::Kind::String, flags, key_at, key_size, (at.to_i64 << 32) | size.to_i64)
     else
-      fail("unexpected #{token_text}")
+      bail("unexpected #{token_text}")
     end
   end
 
   # The escaped text at *at* onto the decoded text; its decoded size.
-  private def decode(at : Int32, size : Int32) : Int32
+  private def decode(at: Int32, size: Int32) -> Int32
     from = @decoded.bytesize
     JSON.each_decoded_byte(@input[at, size]) { |byte| @decoded.push(byte) }
     @decoded.bytesize - from
   end
 
-  private def nest : Bool
+  private def nest -> Bool
     @nesting = @nesting + 1
     return true if @nesting <= MAX_NESTING
-    fail("nesting depth of #{@nesting} exceeds maximum depth #{MAX_NESTING}")
+    bail("nesting depth of #{@nesting} exceeds maximum depth #{MAX_NESTING}")
     false
   end
 
   # The key at *at*, in the decoded text if it held an escape.
-  private def key_s(at : Int32, size : Int32, flags : Int32) : String
+  private def key_s(at: Int32, size: Int32, flags: Int32) -> String
     (flags & Node::ESCAPED_KEY) != 0 ? @decoded.finish[at, size] : text(at, size)
   end
 
   # The keys of large objects, by `key_hash`: plain numbers, so a round
   # may add to it.
-  @key_hashes : Hash(UInt64, Bool) = {} of UInt64 => Bool
+  @key_hashes: Hash(UInt64, Bool) = {} of UInt64 => Bool
 
   # FNV-1a of the decoded key at *key_at* in the object at *object*.
-  private def key_hash(object : Int32, key_at : Int32, key_size : Int32, flags : Int32) : UInt64
+  private def key_hash(object: Int32, key_at: Int32, key_size: Int32, flags: Int32) -> UInt64
     h = 14695981039346656037_u64 ^ object.to_u64
     key_s(key_at, key_size, flags).each_byte do |byte|
       h = (h ^ byte.to_u64) &* 1099511628211_u64
@@ -3406,7 +3406,7 @@ pub struct DocumentParser
   end
 
   # Whether the object opened at *at* already has a field with this key.
-  private def duplicate?(at : Int32, key_at : Int32, key_size : Int32, flags : Int32) : Bool
+  private def duplicate?(at: Int32, key_at: Int32, key_size: Int32, flags: Int32) -> Bool
     child = at + 1
     count = @tree.size
     while child < count
@@ -3446,7 +3446,7 @@ pub struct JSON
 
   # The document as an `Any`; panics with the line and column of the first
   # thing it refuses.
-  def self.parse(input : String) : Any
+  def self.parse(input: String) -> Any
     Any.new(JSON.document(input))
   end
 
@@ -3455,12 +3455,12 @@ pub struct JSON
   # refuses, as `parse(String)` does.
   # One call: the parser is made in the caller's scope, which the
   # document lives in.
-  def self.document(bytes : String) : Document
+  def self.document(bytes: String) -> Document
     JSON.parsed(DocumentParser.new(bytes))
   end
 
   # *parser*'s document; panics with what it refuses.
-  def self.parsed(parser : DocumentParser) : Document
+  def self.parsed(parser: DocumentParser) -> Document
     parser.parse
     failure = parser.error
     raise failure unless failure.nil?
@@ -3468,12 +3468,12 @@ pub struct JSON
   end
 
   # The document in *bytes* on the tape, or `nil` when it is not one.
-  def self.document?(bytes : String) : Document?
+  def self.document?(bytes: String) -> Document?
     JSON.parsed?(DocumentParser.new(bytes))
   end
 
   # *parser*'s document, or nil when it refuses the bytes.
-  def self.parsed?(parser : DocumentParser) : Document?
+  def self.parsed?(parser: DocumentParser) -> Document?
     parser.parse
     return nil unless parser.error.nil?
     parser.document
@@ -3483,7 +3483,7 @@ pub struct JSON
   # through a `Writer` the block is handed: `build` makes a String,
   # `write` adds to one. Per-level state is on this method's stack;
   # key spans and hash bins grow on the caller's tape.
-  def self.write(writer : String::Builder, indent : String | Int32 | Nil = nil, ascii_only : Bool = false, & : Writer -> Nil) : Nil
+  def self.write(writer: String::Builder, indent: String | Int32 | Nil = nil, ascii_only: Bool = false, & : Writer -> Nil) -> Nil
     slots = uninitialized Int32[784]
     text = case indent
            when Int32
@@ -3501,7 +3501,7 @@ pub struct JSON
 
   # The bytes of a string as the lexer found them, decoded: themselves
   # when they hold no escape, else a new string on the tape.
-  def self.decoded(text : String, escaped : Bool) : String
+  def self.decoded(text: String, escaped: Bool) -> String
     return text unless escaped
     String.build(text.bytesize) do |w|
       each_decoded_byte(text) { |b| w.push(b) }
@@ -3510,7 +3510,7 @@ pub struct JSON
 
   # Each byte of a string's text whose escapes the lexer has checked,
   # decoded: `\uXXXX` (a surrogate pair into one code point) as UTF-8.
-  def self.each_decoded_byte(bytes : String, & : UInt8 -> Nil) : Nil
+  def self.each_decoded_byte(bytes: String, & : UInt8 -> Nil) -> Nil
     size = bytes.bytesize
     i = 0
     while i < size
@@ -3561,7 +3561,7 @@ pub struct JSON
   end
 
   # Whether *bytes* are well-formed UTF-8.
-  def self.utf8?(bytes : String) : Bool
+  def self.utf8?(bytes: String) -> Bool
     size = bytes.bytesize
     i = 0
     while i < size
@@ -3572,7 +3572,7 @@ pub struct JSON
     true
   end
 
-  private def self.hex4(text : String, at : Int32) : Int32
+  private def self.hex4(text: String, at: Int32) -> Int32
     val = 0
     i = 0
     while i < 4
@@ -3590,7 +3590,7 @@ pub struct JSON
   # UTF-8 the reader takes back (RFC 8259 §8.1: a String holds any bytes,
   # a file name or a log line). Under *ascii_only* every code point past
   # ASCII is a `\uXXXX`, a surrogate pair past the basic plane.
-  def self.each_escaped_byte(bytes : String, ascii_only : Bool, & : UInt8 -> Nil) : Nil
+  def self.each_escaped_byte(bytes: String, ascii_only: Bool, & : UInt8 -> Nil) -> Nil
     len = bytes.bytesize
     yield 34_u8
     i = 0
@@ -3645,7 +3645,7 @@ pub struct JSON
     yield 34_u8
   end
 
-  private def self.hex_u4(val : Int32, & : UInt8 -> Nil) : Nil
+  private def self.hex_u4(val: Int32, & : UInt8 -> Nil) -> Nil
     hex = "0123456789abcdef"
     yield 92_u8
     yield 117_u8
@@ -3656,12 +3656,12 @@ pub struct JSON
   end
 
   # The document as an `Any`, or `nil` when it is not one.
-  def self.parse?(input : String) : Any?
+  def self.parse?(input: String) -> Any?
     JSON.parsed_any?(DocumentParser.new(input))
   end
 
   # *parser*'s document as an `Any`, or nil when it refuses the bytes.
-  def self.parsed_any?(parser : DocumentParser) : Any?
+  def self.parsed_any?(parser: DocumentParser) -> Any?
     parser.parse
     return nil unless parser.error.nil?
     Any.new(parser.document)
@@ -3670,7 +3670,7 @@ pub struct JSON
   # Text written through a `Builder` the block is handed. `indent` is a
   # count of spaces or the string one level is indented by. A block that
   # writes no value, or leaves a container open, is refused.
-  def self.build(indent : String | Int32 | Nil = nil, & : Builder -> Nil) : String
+  def self.build(indent: String | Int32 | Nil = nil, & : Builder -> Nil) -> String
     builder = Builder.new
     if indent.is_a?(Int32)
       builder.indent = indent.as(Int32)
@@ -3686,7 +3686,7 @@ pub struct JSON
   # `Float64`, a `String`, an `Any`, an enum, an `Array` or `Hash` of those,
   # or a type that implements `ToJSON`; a union of them, written as the
   # member it holds is.
-  def self.to_json(obj : T) : String forall T
+  def self.to_json(obj: T) -> String forall T
     build do |b|
       write_or_null(obj, b)
     end
@@ -3697,7 +3697,7 @@ pub struct JSON
   # overload as one type and refused at compile time, so
   # `JSON.to_json([1, nil] of Int32?)` and a `Hash(String, String?)` did not
   # build; with the nil taken out here the rest dispatches as it would alone.
-  private def self.write_or_null(val, b : Builder) : Nil
+  private def self.write_or_null(val, b: Builder) -> Nil
     if val.nil?
       b.null
     else
@@ -3705,50 +3705,50 @@ pub struct JSON
     end
   end
 
-  def self.write_value(val : Nil, b : Builder) : Nil
+  def self.write_value(val: Nil, b: Builder) -> Nil
     b.null
   end
 
-  def self.write_value(val : Bool, b : Builder) : Nil
+  def self.write_value(val: Bool, b: Builder) -> Nil
     b.bool(val)
   end
 
-  def self.write_value(val : Int32, b : Builder) : Nil
+  def self.write_value(val: Int32, b: Builder) -> Nil
     b.number(val)
   end
 
-  def self.write_value(val : Int64, b : Builder) : Nil
+  def self.write_value(val: Int64, b: Builder) -> Nil
     b.number(val)
   end
 
-  def self.write_value(val : UInt8, b : Builder) : Nil
+  def self.write_value(val: UInt8, b: Builder) -> Nil
     b.number(val)
   end
 
-  def self.write_value(val : UInt64, b : Builder) : Nil
+  def self.write_value(val: UInt64, b: Builder) -> Nil
     b.number(val)
   end
 
-  def self.write_value(val : Float64, b : Builder) : Nil
+  def self.write_value(val: Float64, b: Builder) -> Nil
     b.number(val)
   end
 
-  def self.write_value(val : String, b : Builder) : Nil
+  def self.write_value(val: String, b: Builder) -> Nil
     b.string(val)
   end
 
-  def self.write_value(val : Any, b : Builder) : Nil
+  def self.write_value(val: Any, b: Builder) -> Nil
     val.to_json(b)
   end
 
-  def self.write_value(val : Array(T), b : Builder) : Nil forall T
+  def self.write_value(val: Array(T), b: Builder) -> Nil forall T
     b.array do
       val.each { |e| write_or_null(e, b) }
     end
   end
 
   # A String key is written as it is, and two of them are never one text.
-  def self.write_value(val : Hash(String, V), b : Builder) : Nil forall V
+  def self.write_value(val: Hash(String, V), b: Builder) -> Nil forall V
     b.object do
       val.each do |k, v|
         b.field(k)
@@ -3766,7 +3766,7 @@ pub struct JSON
   # against the keys before it, its text made again, as a round's text
   # cannot outlive the round (SPEC 1.1). Keys of one other type have
   # distinct texts.
-  def self.write_value(val : Hash(K, V), b : Builder) : Nil forall K, V
+  def self.write_value(val: Hash(K, V), b: Builder) -> Nil forall K, V
     b.object do
       {% if K.union? || K == ::Nil %}
         seen = 0
@@ -3788,15 +3788,15 @@ pub struct JSON
     end
   end
 
-  private def self.key_text(key : Nil) : String
+  private def self.key_text(key: Nil) -> String
     "null"
   end
 
-  private def self.key_text(key : String) : String
+  private def self.key_text(key: String) -> String
     key
   end
 
-  private def self.key_text(key) : String
+  private def self.key_text(key) -> String
     key.to_s
   end
 
@@ -3815,7 +3815,7 @@ pub struct JSON
   # is still compiled for the whole union, and reached for the rest: an
   # enum, a `ToJSON` type. Each is written as it is alone, by
   # `Object#__json_write` below.
-  def self.write_value(val : T, b : Builder) : Nil forall T
+  def self.write_value(val: T, b: Builder) -> Nil forall T
     {% if T.union? %}
       val.__json_write(b)
     {% elsif T < ::Enum %}
@@ -3827,7 +3827,7 @@ pub struct JSON
 
   # The enum's own type as a free variable, which a bound cannot give: an
   # `Enum` is a struct, and a bound is a trait (iyi SPEC II.7).
-  private def self.write_enum(val, type : T.class, b : Builder) : Nil forall T
+  private def self.write_enum(val, type: T.class, b: Builder) -> Nil forall T
     {% if T.annotation(Flags) %}
       b.array do
         T.values.each { |member| b.string(underscore(member.to_s)) if val.includes?(member) }
@@ -3843,7 +3843,7 @@ pub struct JSON
 
   # `DarkRed` as `dark_red`, and `HTTPCode` as `http_code`: a capital starts
   # a word after a small letter or a digit, or before one.
-  private def self.underscore(name : String) : String
+  private def self.underscore(name: String) -> String
     bytes = name
     text = ""
     index = 0
@@ -3868,7 +3868,7 @@ pub struct JSON
 
   # A member's name as it is matched: small letters, no underscores, so
   # `"dark_red"`, `"DarkRed"` and `"DARK_RED"` are one name.
-  private def self.enum_key(name : String) : String
+  private def self.enum_key(name: String) -> String
     bytes = name
     text = ""
     index = 0
@@ -3887,7 +3887,7 @@ pub struct JSON
   # A member by its name, or by its number; a `@[Flags]` enum from the
   # array of its members' names. Anything else is refused, naming the
   # members there are.
-  private def self.read_enum(doc : Document, at : Int32, type : T.class) : T forall T
+  private def self.read_enum(doc: Document, at: Int32, type: T.class) -> T forall T
     {% if T.annotation(Flags) %}
       found = T.from_value?(0) || raise "#{T} has no member for no flags"
       doc.each(at) { |child| found = found | enum_member(doc.string(child), T) }
@@ -3901,7 +3901,7 @@ pub struct JSON
     {% end %}
   end
 
-  private def self.enum_member(text : String, type : T.class) : T forall T
+  private def self.enum_member(text: String, type: T.class) -> T forall T
     wanted = enum_key(text)
     T.values.each { |member| return member if enum_key(member.to_s) == wanted }
     raise "#{text.inspect} is no #{T} member (#{T.names.map { |name| underscore(name) }.join(", ")})"
@@ -3916,37 +3916,37 @@ pub struct JSON
   # and its strings live in. A type with `derive serializable` has its own
   # `Type.from_json(text)`: use that one, as no def answers what its
   # constructor made (SPEC 1.9).
-  def self.from_json(str : String, type : T.class) : T forall T
+  def self.from_json(str: String, type: T.class) -> T forall T
     read_value(JSON.document(str), 0, type)
   end
 
-  def self.read_value(doc : Document, at : Int32, type : Nil.class) : Nil
+  def self.read_value(doc: Document, at: Int32, type: Nil.class) -> Nil
     raise "expected Null, not #{doc.kind(at)}" unless doc.null?(at)
     nil
   end
 
-  def self.read_value(doc : Document, at : Int32, type : Bool.class) : Bool
+  def self.read_value(doc: Document, at: Int32, type: Bool.class) -> Bool
     doc.bool(at)
   end
 
-  def self.read_value(doc : Document, at : Int32, type : Int32.class) : Int32
+  def self.read_value(doc: Document, at: Int32, type: Int32.class) -> Int32
     v = doc.int(at)
     raise "integer #{v} out of Int32 range" if v < -2147483648_i64 || v > 2147483647_i64
     v.to_i32
   end
 
-  def self.read_value(doc : Document, at : Int32, type : Int64.class) : Int64
+  def self.read_value(doc: Document, at: Int32, type: Int64.class) -> Int64
     doc.int(at)
   end
 
-  def self.read_value(doc : Document, at : Int32, type : UInt8.class) : UInt8
+  def self.read_value(doc: Document, at: Int32, type: UInt8.class) -> UInt8
     v = doc.int(at)
     raise "integer #{v} out of UInt8 range" if v < 0_i64 || v > 255_i64
     v.to_u8
   end
 
   # An integer past Int64 is a float that still holds its UInt64 value.
-  def self.read_value(doc : Document, at : Int32, type : UInt64.class) : UInt64
+  def self.read_value(doc: Document, at: Int32, type: UInt64.class) -> UInt64
     if doc.uint?(at)
       return doc.uint(at)
     end
@@ -3956,7 +3956,7 @@ pub struct JSON
   end
 
   # The UInt64 a number's text spells, if it is an integer literal.
-  def self.big_integer?(raw : String) : UInt64?
+  def self.big_integer?(raw: String) -> UInt64?
     return nil if raw[0] == 45_u8
     val = 0_u64
     i = 0
@@ -3971,15 +3971,15 @@ pub struct JSON
     val
   end
 
-  def self.read_value(doc : Document, at : Int32, type : Float64.class) : Float64
+  def self.read_value(doc: Document, at: Int32, type: Float64.class) -> Float64
     doc.float(at)
   end
 
-  def self.read_value(doc : Document, at : Int32, type : String.class) : String
+  def self.read_value(doc: Document, at: Int32, type: String.class) -> String
     doc.string(at)
   end
 
-  def self.read_value(doc : Document, at : Int32, type : Any.class) : Any
+  def self.read_value(doc: Document, at: Int32, type: Any.class) -> Any
     Any.new(doc, at)
   end
 
@@ -3987,7 +3987,7 @@ pub struct JSON
   # a String is the document's view, a scalar has no storage. A derived
   # type's or a nested collection's element is refused (SPEC 1.9); walk
   # the document with `doc.each` into arrays the caller declares.
-  def self.read_value(doc : Document, at : Int32, type : Array(T).class) : Array(T) forall T
+  def self.read_value(doc: Document, at: Int32, type: Array(T).class) -> Array(T) forall T
     {% if !T.union? && (T < ::Array || T < ::Hash) %}
       {% raise "JSON cannot read " + T.stringify + " inside an Array: a round's collection is freed with the round (SPEC 1.9). Read JSON.parse(text) and walk it with as_a, or declare the outer arrays and copy_to(owner)" %}
     {% end %}
@@ -4006,12 +4006,12 @@ pub struct JSON
 
   # A Hash is a class instance, made where it is declared: no def answers
   # one it made (SPEC 1.9).
-  def self.read_value(doc : Document, at : Int32, type : Hash(String, V).class) : Hash(String, V) forall V
+  def self.read_value(doc: Document, at: Int32, type: Hash(String, V).class) -> Hash(String, V) forall V
     {% raise "JSON cannot answer a Hash: read JSON.parse(text).as_h, or declare h = Hash(String, V).new and call JSON.read_into(doc, at, h)" %}
   end
 
   # The object at *at* into *h*, which the caller declared.
-  def self.read_into(doc : Document, at : Int32, h : Hash(String, V)) : Nil forall V
+  def self.read_into(doc: Document, at: Int32, h: Hash(String, V)) -> Nil forall V
     doc.expect_kind(at, Document::Kind::Object)
     {% if V == ::String %}
       doc.each(at) do |child|
@@ -4028,7 +4028,7 @@ pub struct JSON
   # anything else as the other type. A union's Array or Hash member is read
   # here, by a tail call, so its strings stay views of the document; the
   # rest of a union is `read_union`'s.
-  def self.read_value(doc : Document, at : Int32, type : T.class) : T forall T
+  def self.read_value(doc: Document, at: Int32, type: T.class) -> T forall T
     {% if T.nilable? && T.union_types.reject { |m| m == ::Nil }.size == 1 %}
       return nil if doc.null?(at)
       read_value(doc, at, typeof(nil.as(T) || raise("")))
@@ -4084,7 +4084,7 @@ pub struct JSON
   # out: a name is looked up from here, where a type of a module this one
   # does not import is refused (iyi SPEC R-1) and a program's private type
   # is not found.
-  private def self.read_union(doc : Document, at : Int32, type : T.class) : T forall T
+  private def self.read_union(doc: Document, at: Int32, type: T.class) -> T forall T
     {% begin %}
       {% members = T.union_types %}
       {% has_bool = members.any? { |m| m == ::Bool } %}
@@ -4163,7 +4163,7 @@ end
 # this module, `Std::Time::Time` was refused as not imported here
 # (iyi SPEC R-1), and a program's private type was an undefined constant.
 class ::Object
-  def __json_write(json : ::Std::Json::Builder) : Nil
+  def __json_write(json: ::Std::Json::Builder) -> Nil
     ::Std::Json::JSON.write_value(self, json)
   end
 end
@@ -4172,11 +4172,11 @@ end
 # `w.json { |json| ... }` is `JSON.write(w) { |json| ... }`, with the
 # writer, and so the tape, first on the line.
 pub trait WritesJSON
-  abstract def json(indent : String | Int32 | Nil = nil, ascii_only : Bool = false, & : Writer -> Nil) : Nil
+  abstract def json(indent: String | Int32 | Nil = nil, ascii_only: Bool = false, & : Writer -> Nil) -> Nil
 end
 
 impl WritesJSON for String::Builder
-  def json(indent : String | Int32 | Nil = nil, ascii_only : Bool = false, & : Std::Json::Writer -> Nil) : Nil
+  def json(indent: String | Int32 | Nil = nil, ascii_only: Bool = false, & : Std::Json::Writer -> Nil) -> Nil
     Std::Json::JSON.write(self, indent, ascii_only) { |j| yield j }
   end
 end

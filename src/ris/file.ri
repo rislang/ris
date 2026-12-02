@@ -16,9 +16,9 @@ class File
   # a write in "r+" or "w+" move with `seek` (std/file), as C's stdio asks
   # of `fopen`'s "+" modes: a write after a read otherwise lands past the
   # read-ahead, and a read after a write misses what is still buffered.
-  def self.open(path : String, mode : String = "r",
-                buffer_size : Int32 = 4096, perm : Int32 = 0o644,
-                owner : Program::TapeOwner? = nil) : IyiIO
+  def self.open(path: String, mode: String = "r",
+                buffer_size: Int32 = 4096, perm: Int32 = 0o644,
+                owner: Program::TapeOwner? = nil) -> IyiIO
     flags = open_flags(mode)
     read = flags & 1 != 0
     write = flags & 2 != 0
@@ -30,9 +30,9 @@ class File
     owner ? IyiIO.on_program(fd, buffer_size) : IyiIO.new(fd, buffer_size, false)
   end
 
-  def self.open(path : String, mode : String = "r",
-                buffer_size : Int32 = 4096, perm : Int32 = 0o644,
-                & : IyiIO -> Nil) : Nil
+  def self.open(path: String, mode: String = "r",
+                buffer_size: Int32 = 4096, perm: Int32 = 0o644,
+                & : IyiIO -> Nil) -> Nil
     io = open(path, mode, buffer_size, perm)
     defer io.close
     yield io
@@ -41,7 +41,7 @@ class File
   # The mode as bits: 1 read, 2 write, 4 create, 8 truncate, 16 append.
   # "b" goes after the letter, before or after the "+", once, as Crystal
   # spells it.
-  private def self.open_flags(mode : String) : Int32
+  private def self.open_flags(mode: String) -> Int32
     case mode
     when "r", "rb"          then 1
     when "w", "wb"          then 2 | 4 | 8
@@ -55,7 +55,7 @@ class File
   end
 
   # Read into the caller's storage, including files with no stated size.
-  def self.read(path : String, writer : String::Builder) : Nil
+  def self.read(path: String, writer: String::Builder) -> Nil
     fd = __iyi_open_read(c_path(path))
     raise "cannot read #{path}" if fd < 0_i64
     defer __iyi_close(fd)
@@ -70,7 +70,7 @@ class File
     end
   end
 
-  def self.read(path : String) : String
+  def self.read(path: String) -> String
     read_with(path) { |io, size| io.read_all(size) }
   end
 
@@ -78,11 +78,11 @@ class File
   # file twice in memory. The compiler's rules for `copy_to` hold, by name:
   # the result lives on the owner and a thread rules out the program tape.
   # The reader stays on the caller's tape.
-  def self.copy_to(owner : Program::TapeOwner, path : String) : String
+  def self.copy_to(owner: Program::TapeOwner, path: String) -> String
     read_with(path) { |io, size| owner.run { io.read_all(size) } }
   end
 
-  private def self.read_with(path : String, & : IyiIO, Int64 -> String) : String
+  private def self.read_with(path: String, & : IyiIO, Int64 -> String) -> String
     fd = __iyi_open_read(c_path(path))
     if fd < 0_i64
       # POSIX opens a directory and fails at the read, which is where the
@@ -109,7 +109,7 @@ class File
     # `/proc` file - and the string grows with what comes instead. Here
     # `fstat`, 5 on x86_64 and 80 on aarch64: `st_size` is the seventh word
     # of the struct on both, which is 144 bytes at most.
-    private def self.size_of(fd : Int64) : Int64
+    private def self.size_of(fd: Int64) -> Int64
       stat = uninitialized Int64[18]
       result = uninitialized Int64
       {% if flag?(:x86_64) %}
@@ -124,19 +124,19 @@ class File
       fun GetFileSizeEx(handle : Void*, size : Int64*) : Int32
     end
 
-    private def self.size_of(fd : Int64) : Int64
+    private def self.size_of(fd: Int64) -> Int64
       size = 0_i64
       LibFile.GetFileSizeEx(Pointer(Void).new(fd.to_u64), pointerof(size)) == 0 ? -1_i64 : size
     end
   {% else %}
     # No answer, darwin's included: `lseek` or `fstat` there would be a
     # libSystem symbol the floor lists in `test/cli/` do not name.
-    private def self.size_of(fd : Int64) : Int64
+    private def self.size_of(fd: Int64) -> Int64
       -1_i64
     end
   {% end %}
 
-  def self.write(path : String, contents : String) : Nil
+  def self.write(path: String, contents: String) -> Nil
     fd = __iyi_open_write(c_path(path))
     raise "cannot write #{path}" if fd < 0_i64
     io = IyiIO.new(fd, 4096, false)
@@ -145,7 +145,7 @@ class File
     io.flush
   end
 
-  def self.exists?(path : String) : Bool
+  def self.exists?(path: String) -> Bool
     {% if flag?(:wasm32) %}
       raise "File.exists? is not available on wasm32-wasi: path_open needs a preopened directory fd"
     {% elsif flag?(:win32) %}
@@ -163,11 +163,11 @@ class File
     {% end %}
   end
 
-  def self.delete(path : String) : Nil
+  def self.delete(path: String) -> Nil
     raise "cannot delete #{path}" if __iyi_unlink(c_path(path)) < 0
   end
 
-  private def self.c_path(path : String) : UInt8*
+  private def self.c_path(path: String) -> UInt8*
     n = path.bytesize
     i = 0
     while i < n

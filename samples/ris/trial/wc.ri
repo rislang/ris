@@ -4,7 +4,7 @@ module samples/trial/wc
 
 import std/int
 
-pub def count_words(text : String, counts : Hash(String, Int32)) : Int32
+pub def count_words(text: String, counts: Hash(String, Int32)) -> Int32
   total = 0
   text.split.each do |word|
     key = word.downcase.copy_to(Program.tape)

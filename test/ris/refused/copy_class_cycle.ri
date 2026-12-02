@@ -1,8 +1,8 @@
 # spec: 1.7@1e464b38
 class Node
-  property next : Node?
+  property next: Node?
 
-  def initialize(@next : Node? = nil)
+  def initialize(@next: Node? = nil)
   end
 end
 

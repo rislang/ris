@@ -65,9 +65,9 @@ pub struct FileServer
   # `res.body` whole, so an answer of more than *max* bytes is a 500 and
   # a log warning; *max* is honoured up to `MAX_BODY`, and a file larger
   # than that is not served from memory.
-  def self.serve(root : String, req : Incoming, res : Outgoing,
-                 index : String = "index.html",
-                 max : Int64 = MAX_FILE) : Nil
+  def self.serve(root: String, req: Incoming, res: Outgoing,
+                 index: String = "index.html",
+                 max: Int64 = MAX_FILE) -> Nil
     get = HTTP.same_name?(req.method, "GET")
     unless get || HTTP.same_name?(req.method, "HEAD")
       res.status = 405
@@ -157,8 +157,8 @@ pub struct FileServer
   # Reads *count* bytes of *path* from *start* into `res.body`. A file
   # that shrank since its stat gives fewer: the body is dropped and the
   # answer is a 500, never a partial one under the old size's ETag.
-  private def self.read_into(res : Outgoing, path : String,
-                             start : Int64, count : Int64) : Bool
+  private def self.read_into(res: Outgoing, path: String,
+                             start: Int64, count: Int64) -> Bool
     want = count.to_i32
     body = res.body
     body.reserve(want)
@@ -180,8 +180,8 @@ pub struct FileServer
   end
 
   # The status and the lines a 304, a 200 and a 206 share.
-  private def self.validators(res : Outgoing, status : Int32,
-                              tag : String, stamp : String) : Nil
+  private def self.validators(res: Outgoing, status: Int32,
+                              tag: String, stamp: String) -> Nil
     res.status = status
     res.header("Last-Modified") { |w| w << stamp }
     res.header("ETag") { |w| w << tag }
@@ -189,18 +189,18 @@ pub struct FileServer
   end
 
   # A plain-text answer's type and its body.
-  private def self.text(res : Outgoing, body : String) : Nil
+  private def self.text(res: Outgoing, body: String) -> Nil
     res.header("Content-Type", "text/plain; charset=utf-8")
     res.body << body
   end
 
-  private def self.not_found(res : Outgoing) : Nil
+  private def self.not_found(res: Outgoing) -> Nil
     res.status = 404
     text(res, "not found\n")
   end
 
   # Whether an `If-None-Match` list names *tag*, weakly compared (§13.1.2).
-  protected def self.tag_listed?(list : String, tag : String) : Bool
+  protected def self.tag_listed?(list: String, tag: String) -> Bool
     list.split(',').each do |item|
       named = item.strip
       named = named[2, named.bytesize - 2] if named.starts_with?("W/")
@@ -211,7 +211,7 @@ pub struct FileServer
 
   # A `Range` is honoured on a GET, and under `If-Range` only when it
   # names this version - its tag, or its date exactly (§13.1.5).
-  protected def self.range_applies?(req : Incoming, tag : String, stamp : String) : Bool
+  protected def self.range_applies?(req: Incoming, tag: String, stamp: String) -> Bool
     return false unless HTTP.same_name?(req.method, "GET")
     if given = req.header("If-Range")
       named = given.strip
@@ -224,7 +224,7 @@ pub struct FileServer
   # `true` for one that starts past the end (416), nil for anything else
   # - another unit, several ranges, a range that is not one - which is
   # served as the whole file.
-  def self.byte_range(value : String, size : Int64) : {Int64, Int64} | Bool | Nil
+  def self.byte_range(value: String, size: Int64) -> {Int64, Int64} | Bool | Nil
     text = value.strip
     return nil unless text.starts_with?("bytes=")
     spec = text[6, text.bytesize - 6].strip

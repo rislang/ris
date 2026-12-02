@@ -1,12 +1,12 @@
 class Growing
-  getter rows : Array(Int32)
+  getter rows: Array(Int32)
 
   def initialize
     @rows = Array(Int32).new
   end
 end
 
-def fill(target : Growing) : Nil
+def fill(target: Growing) -> Nil
   alias_target = target
   alias_target.rows << 1
   nil
@@ -20,9 +20,9 @@ puts value.rows.size
 
 # Borrowing an existing array does not construct that array in this target.
 class Borrowed
-  getter rows : Array(Int32)
+  getter rows: Array(Int32)
 
-  def initialize(@rows : Array(Int32))
+  def initialize(@rows: Array(Int32))
     @rows << 3
   end
 end

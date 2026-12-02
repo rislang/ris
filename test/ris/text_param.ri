@@ -1,28 +1,28 @@
 # Appending through parameters: an Array parameter is a handle, so the
 # caller sees appends; a String::Builder parameter writes the caller's
 # text. Only a String parameter refuses << (refused/text_param_append).
-def collect(into : Array(Int32), count : Int32)
+def collect(into: Array(Int32), count: Int32)
   count.times { |i| into << i }
   nil
 end
 
-def greet(io : String::Builder, name : String)
+def greet(io: String::Builder, name: String)
   io << "hello, " << name
   nil
 end
 
-def shout(text : String) : String
+def shout(text: String) -> String
   text.upcase
 end
 
-def wrap(io : String::Builder, name : String)
+def wrap(io: String::Builder, name: String)
   io << "["
   greet(io, name)
   io << "]"
   nil
 end
 
-def growth_moves : UInt64
+def growth_moves -> UInt64
   RisRegion.text_copied_bytes
 end
 

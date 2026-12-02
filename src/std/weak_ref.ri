@@ -27,9 +27,9 @@
 module std/weak_ref
 
 pub class WeakRef(T)
-  @cell : Pointer(UInt64)
+  @cell: Pointer(UInt64)
 
-  def initialize(target : T)
+  def initialize(target: T)
     {% unless T < Reference %}
       {% raise "WeakRef(#{T}): a weak reference watches an object's lifetime, and #{T} is copied, not referred to: use a class" %}
     {% end %}
@@ -37,17 +37,17 @@ pub class WeakRef(T)
   end
 
   # The target, or nil once a collection has found nothing else holding it.
-  def value : T?
+  def value -> T?
     address = @cell.value
     return nil if address == 0_u64
     Pointer(Void).new(address).as(T)
   end
 
-  def to_s : String
+  def to_s -> String
     value.nil? ? "#<WeakRef(#{T}) cleared>" : "#<WeakRef(#{T})>"
   end
 
-  def inspect : String
+  def inspect -> String
     to_s
   end
 end

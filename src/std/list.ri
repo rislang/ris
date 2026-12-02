@@ -31,17 +31,17 @@ import std/iterator::{Iterator, Stop}
 @[Share]
 @[OnTape]
 pub struct List(T)
-  @items : Array::View(T)
+  @items: Array::View(T)
 
-  def initialize(items : Array(T))
+  def initialize(items: Array(T))
     @items = items.dup.view
   end
 
-  def size : Int32
+  def size -> Int32
     @items.size
   end
 
-  def empty? : Bool
+  def empty? -> Bool
     @items.empty?
   end
 
@@ -61,7 +61,7 @@ pub struct List(T)
   # nothing in it about an array the caller never handed over — but a message
   # this type promises is this file's, not one inherited by accident from a
   # field nobody can see.
-  def [](index : Int32) : T
+  def [](index: Int32) -> T
     asked = index
     index = @items.size + index if index < 0
     raise "index #{asked} out of range for #{@items.size} elements" if index < 0 || index >= @items.size
@@ -72,7 +72,7 @@ pub struct List(T)
   # element there, or nothing". Without it every caller probing a list past
   # its end rewrites the bounds rule above by hand against `size`, and two
   # copies of a rule is one too many.
-  def []?(index : Int32) : T?
+  def []?(index: Int32) -> T?
     index = @items.size + index if index < 0
     return nil if index < 0 || index >= @items.size
     @items[index]
@@ -81,7 +81,7 @@ pub struct List(T)
   # `at` is the name this file had before `[]`, and samples/ris/immutable.ri
   # is written in it. It stays, spelled out, and delegates — so both names
   # exist but only one bounds rule does.
-  def at(index : Int32) : T
+  def at(index: Int32) -> T
     self[index]
   end
 
@@ -95,22 +95,22 @@ pub struct List(T)
   # copied the list, grew the copy to twice its size and handed it to the
   # constructor, which copied it a third time: an append to a list of n
   # elements wrote 4n words where n + 1 is the whole of the work.
-  def appended(item : T) : List(T)
+  def appended(item: T) -> List(T)
     List(T).new(@items, item)
   end
 
-  def initialize(items : Array::View(T), item : T)
+  def initialize(items: Array::View(T), item: T)
     copy = Array(T).new(items.size + 1)
     copy.concat(items)
     copy << item
     @items = copy.view
   end
 
-  def concatenated(other : List(T)) : List(T)
+  def concatenated(other: List(T)) -> List(T)
     List(T).new(@items, other)
   end
 
-  def initialize(items : Array::View(T), other : List(T))
+  def initialize(items: Array::View(T), other: List(T))
     copy = Array(T).new(items.size + other.size)
     copy.concat(items)
     other.each { |x| copy << x }
@@ -138,7 +138,7 @@ pub struct List(T)
   # Restricted to `List(T)`, so a list of another element type is unequal by
   # the prelude's default rather than a compile error — the reasoning
   # object.ri:119-120 gives for restricting `Tuple#==` to its own shape.
-  def ==(other : List(T)) : Bool
+  def ==(other: List(T)) -> Bool
     return false if @items.size != other.size
     i = 0
     while i < @items.size
@@ -158,7 +158,7 @@ pub struct List(T)
   # The array's own hash, which is `Indexable#hash`'s mixing (the prelude's
   # `Array#hash`): one function, so a list and the array it was built from
   # land in the same slot.
-  def hash : Int32
+  def hash -> Int32
     @items.hash
   end
 
@@ -172,13 +172,13 @@ pub struct List(T)
   # reasoning (std/slice.ri:353-364): a list of strings reads back as
   # `List["pear", "fig"]`, telling a reader the elements are strings, where
   # printing them loses that with no way to get it back.
-  def to_s : String
+  def to_s -> String
     text = ""
     to_s(text)
     text
   end
 
-  def to_s(writer : String::Builder) : Nil
+  def to_s(writer: String::Builder) -> Nil
     writer << "List["
     @items.each_with_index do |value, index|
       writer << ", " if index > 0
@@ -193,7 +193,7 @@ pub struct List(T)
   # `Object#inspect` so it is in this module's exported surface, which is
   # what a list nested in another collection is asked for — `List[List[1]]`
   # rather than a type name — and it is how `Slice` states it too.
-  def inspect : String
+  def inspect -> String
     to_s
   end
 end
@@ -205,7 +205,7 @@ end
 impl Enumerable for List(T) forall T
   type Elem = T
 
-  def each(& : T -> Nil) : Nil
+  def each(& : T -> Nil) -> Nil
     @items.each { |x| yield x }
   end
 end
@@ -220,11 +220,11 @@ end
 # an iterator over an array gives [1, 2] and [3, 4].
 @[OnTape]
 pub class ListIterator(T)
-  def initialize(@list : List(T))
+  def initialize(@list: List(T))
     @index = 0
   end
 
-  def next : T | Stop
+  def next -> T | Stop
     return Stop.new if @index >= @list.size
     item = @list[@index]
     @index = @index + 1

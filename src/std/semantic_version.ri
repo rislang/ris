@@ -25,22 +25,22 @@ import std/traits::{Comparable}
 
 @[OnTape]
 pub struct SemanticVersion
-  getter major : Int32
-  getter minor : Int32
-  getter patch : Int32
-  getter prerelease : String
-  getter build : String?
+  getter major: Int32
+  getter minor: Int32
+  getter patch: Int32
+  getter prerelease: String
+  getter build: String?
 
-  def self.valid?(str : String) : Bool
+  def self.valid?(str: String) -> Bool
     !scan(str).nil?
   end
 
-  def self.parse(str : String) : SemanticVersion
+  def self.parse(str: String) -> SemanticVersion
     parse?(str) ||
       raise "not a semantic version: #{str.inspect}"
   end
 
-  def self.parse?(str : String) : SemanticVersion?
+  def self.parse?(str: String) -> SemanticVersion?
     parts = scan(str)
     return nil unless parts
     major_range, minor_range, patch_range, pre_range, build_range = parts
@@ -54,7 +54,7 @@ pub struct SemanticVersion
   end
 
   # Byte ranges of the five fields, or nil where the grammar is not met.
-  private def self.scan(str : String)
+  private def self.scan(str: String)
     bytes = str
     stop = str.bytesize
 
@@ -102,8 +102,8 @@ pub struct SemanticVersion
   end
 
   # A numeric field: `0`, or a digit run that does not start with `0`.
-  private def self.scan_field(bytes : String, start : Int32,
-                              stop : Int32) : Int32?
+  private def self.scan_field(bytes: String, start: Int32,
+                              stop: Int32) -> Int32?
     return nil unless start < stop && bytes[start] >= 48_u8 && bytes[start] <= 57_u8
     return start + 1 if bytes[start] == 48_u8 # '0'
 
@@ -114,8 +114,8 @@ pub struct SemanticVersion
     pos
   end
 
-  private def self.scan_identifiers?(bytes : String, start : Int32,
-                                     stop : Int32, *, reject_leading_zero : Bool) : Bool
+  private def self.scan_identifiers?(bytes: String, start: Int32,
+                                     stop: Int32, *, reject_leading_zero: Bool) -> Bool
     pos = start
 
     while true
@@ -143,22 +143,22 @@ pub struct SemanticVersion
     true
   end
 
-  def initialize(@major : Int32, @minor : Int32, @patch : Int32,
-                 @prerelease : String = "", @build : String? = nil)
+  def initialize(@major: Int32, @minor: Int32, @patch: Int32,
+                 @prerelease: String = "", @build: String? = nil)
     if @major < 0 || @minor < 0 || @patch < 0
       raise "negative version field: #{@major}.#{@minor}.#{@patch}"
     end
   end
 
-  def to_s : String
+  def to_s -> String
     to_tape
   end
 
-  def to_tape : String
+  def to_tape -> String
     String.build { |w| write(w) }
   end
 
-  def write(writer : String::Builder) : Nil
+  def write(writer: String::Builder) -> Nil
     writer << @major << "." << @minor << "." << @patch
     writer << "-" << @prerelease unless @prerelease.empty?
     if b = @build
@@ -166,7 +166,7 @@ pub struct SemanticVersion
     end
   end
 
-  def <=>(other : SemanticVersion) : Int32
+  def <=>(other: SemanticVersion) -> Int32
     r = compare(@major, other.major)
     return r unless r == 0
     r = compare(@minor, other.minor)
@@ -198,22 +198,22 @@ pub struct SemanticVersion
     compare(left.size, right.size)
   end
 
-  def ==(other : SemanticVersion) : Bool
+  def ==(other: SemanticVersion) -> Bool
     (self <=> other) == 0 && @build == other.build
   end
 
-  private def compare(a : Int32, b : Int32) : Int32
+  private def compare(a: Int32, b: Int32) -> Int32
     a == b ? 0 : (a < b ? -1 : 1)
   end
 
-  private def digits?(text : String) : Bool
+  private def digits?(text: String) -> Bool
     text.each_byte { |b| return false unless b >= 48_u8 && b <= 57_u8 }
     true
   end
 end
 
 impl Comparable for SemanticVersion
-  def <=>(other : self) : Int32
+  def <=>(other: self) -> Int32
     self <=> other
   end
 end

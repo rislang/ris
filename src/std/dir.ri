@@ -91,7 +91,7 @@ import std/file::{File}
       SYS_UNLINKAT   =  35_i64
     {% end %}
 
-    def self.sys(number : Int64, a : Int64, b : Int64, c : Int64) : Int64
+    def self.sys(number: Int64, a: Int64, b: Int64, c: Int64) -> Int64
       result = uninitialized Int64
       {% if flag?(:x86_64) %}
         asm("syscall" : "={rax}"(result)
@@ -117,7 +117,7 @@ import std/file::{File}
     HEAD = 24_i64
 
     # The descriptor alone; Dir keeps the records in its own buffer.
-    def self.open_fd(name : UInt8*) : Int64
+    def self.open_fd(name: UInt8*) -> Int64
       # x86_64: O_DIRECTORY 00200000 | O_CLOEXEC 02000000 = 0x90000
       # aarch64: O_DIRECTORY (1<<14)=0x4000 | O_CLOEXEC 02000000 = 0x84000
       # (arm64 fcntl.h overrides O_DIRECTORY; 0x90000 there is O_DIRECT|O_CLOEXEC.)
@@ -129,19 +129,19 @@ import std/file::{File}
       fd
     end
 
-    def self.getcwd(buf : UInt8*, size : UInt64) : UInt8*
+    def self.getcwd(buf: UInt8*, size: UInt64) -> UInt8*
       sys(SYS_GETCWD, buf.address.to_i64, size.to_i64, 0_i64) < 0_i64 ? Pointer(UInt8).new(0_u64) : buf
     end
 
-    def self.chdir(path : UInt8*) : Int32
+    def self.chdir(path: UInt8*) -> Int32
       sys(SYS_CHDIR, path.address.to_i64, 0_i64, 0_i64).to_i32
     end
 
-    def self.mkdir(path : UInt8*, mode : Int32) : Int32
+    def self.mkdir(path: UInt8*, mode: Int32) -> Int32
       sys(SYS_MKDIRAT, AT_FDCWD, path.address.to_i64, mode.to_i64).to_i32
     end
 
-    def self.rmdir(path : UInt8*) : Int32
+    def self.rmdir(path: UInt8*) -> Int32
       sys(SYS_UNLINKAT, AT_FDCWD, path.address.to_i64, AT_REMOVEDIR).to_i32
     end
   end
@@ -149,35 +149,35 @@ import std/file::{File}
 
 @[OnTape]
 pub class Dir
-  getter path : String
+  getter path: String
 
-  @handle : Void*
-  @closed : Bool
+  @handle: Void*
+  @closed: Bool
   # Linux: the descriptor, and the records `getdents64` wrote into this
   # directory's own buffer, read from `@at` to `@fill`.
-  @stream : Array(UInt8) = Array(UInt8).new({% if flag?(:linux) %}32768{% else %}0{% end %}, 0_u8)
-  @fd : Int64 = -1_i64
-  @at : Int32 = 0
-  @fill : Int32 = 0
+  @stream: Array(UInt8) = Array(UInt8).new({% if flag?(:linux) %}32768{% else %}0{% end %}, 0_u8)
+  @fd: Int64 = -1_i64
+  @at: Int32 = 0
+  @fill: Int32 = 0
 
-  def initialize(path : String | Path)
+  def initialize(path: String | Path)
     @path = path.to_s
     @handle = open_dir(@path)
     @closed = false
   end
 
-  def self.open(path : String | Path) : Dir
+  def self.open(path: String | Path) -> Dir
     Dir.new(path)
   end
 
-  def self.open(path : String | Path, &block : Dir -> Nil) : Nil
+  def self.open(path: String | Path, &block: Dir -> Nil) -> Nil
     d = Dir.new(path)
     defer d.close
     yield d
   end
 
   @[TapeUnsafe("Borrow NUL-terminated text at the OS boundary")]
-  private def open_dir(dir_path : String) : Void*
+  private def open_dir(dir_path: String) -> Void*
     {% if flag?(:darwin) || flag?(:linux) %}
       {% if flag?(:linux) %}
         @fd = LibC.open_fd(Dir.c_str(dir_path).to_unsafe)
@@ -222,7 +222,7 @@ pub class Dir
 
   # The next records into `@stream`: how many bytes, 0 at the end.
   @[TapeUnsafe("getdents64 writes the records into this Dir's buffer")]
-  private def fill_stream : Int64
+  private def fill_stream -> Int64
     {% if flag?(:linux) %}
       LibC.sys(LibC::SYS_GETDENTS64, @fd, @stream.to_unsafe.address.to_i64, @stream.size.to_i64)
     {% else %}
@@ -230,7 +230,7 @@ pub class Dir
     {% end %}
   end
 
-  def read : String?
+  def read -> String?
     raise "Cannot read from closed Dir" if @closed
     {% if flag?(:linux) %}
       if @at >= @fill
@@ -303,7 +303,7 @@ pub class Dir
     {% end %}
   end
 
-  def rewind : self
+  def rewind -> self
     raise "Cannot rewind closed Dir" if @closed
     {% if flag?(:linux) %}
       LibC.sys(LibC::SYS_LSEEK, @fd, 0_i64, 0_i64)
@@ -331,7 +331,7 @@ pub class Dir
     self
   end
 
-  def close : Nil
+  def close -> Nil
     return if @closed
     {% if flag?(:linux) %}
       __iyi_close(@fd)
@@ -344,11 +344,11 @@ pub class Dir
     @closed = true
   end
 
-  def closed? : Bool
+  def closed? -> Bool
     @closed
   end
 
-  def each(& : String -> Nil) : Nil
+  def each(& : String -> Nil) -> Nil
     while entry = read
       yield entry
     end
@@ -356,7 +356,7 @@ pub class Dir
 
   # The names, each with a NUL behind it (no name holds one), on the
   # caller's tape: `split_names` answers views of it.
-  protected def listing(dots : Bool) : String
+  protected def listing(dots: Bool) -> String
     names = String::Builder.new
     rewind
     while entry = read
@@ -367,13 +367,13 @@ pub class Dir
     names.finish
   end
 
-  protected def self.listing(dirname : String | Path, dots : Bool) : String
+  protected def self.listing(dirname: String | Path, dots: Bool) -> String
     dir = Dir.new(dirname)
     defer dir.close
     dir.listing(dots)
   end
 
-  protected def self.split_names(text : String) : Array(String)
+  protected def self.split_names(text: String) -> Array(String)
     names = [] of String
     from = 0
     text.bytesize.times do |i|
@@ -385,11 +385,11 @@ pub class Dir
     names
   end
 
-  def entries : Array(String)
+  def entries -> Array(String)
     Dir.split_names(listing(true))
   end
 
-  def each_child(& : String -> Nil) : Nil
+  def each_child(& : String -> Nil) -> Nil
     rewind
     while entry = read
       if entry != "." && entry != ".."
@@ -398,15 +398,15 @@ pub class Dir
     end
   end
 
-  def children : Array(String)
+  def children -> Array(String)
     Dir.split_names(listing(false))
   end
 
-  def to_s : String
+  def to_s -> String
     "#<Dir:#{@path}>"
   end
 
-  def inspect : String
+  def inspect -> String
     to_s
   end
 
@@ -416,16 +416,16 @@ pub class Dir
   # answer and cannot import this module (`std/dir` imports `std/path`),
   # so the platform arms live beside `Program.args` and `Program.env`,
   # which are the process's other facts.
-  def self.current : String
+  def self.current -> String
     Program.cwd || raise "Error getting current working directory"
   end
 
-  def self.current=(path : String | Path) : String
+  def self.current=(path: String | Path) -> String
     cd(path)
   end
 
   @[TapeUnsafe("Borrow NUL-terminated text at the OS boundary")]
-  def self.cd(path : String | Path) : String
+  def self.cd(path: String | Path) -> String
     target = path.to_s
     {% if flag?(:darwin) || flag?(:linux) %}
       if LibC.chdir(c_str(target).to_unsafe) != 0
@@ -456,14 +456,14 @@ pub class Dir
     target
   end
 
-  def self.cd(path : String | Path, &block : -> Nil) : Nil
+  def self.cd(path: String | Path, &block: -> Nil) -> Nil
     old_dir = current
     cd(path)
     defer cd(old_dir)
     yield
   end
 
-  def self.tempdir : String
+  def self.tempdir -> String
     tmp = Program.env("TMPDIR")
     return without_trailing_separator(tmp) if tmp && !tmp.empty?
     tmp2 = Program.env("TEMP")
@@ -495,7 +495,7 @@ pub class Dir
   # `C:\`, whose separator is the root: without it `C:` is the current
   # directory on that drive, and a TMP of `C:\` answered the directory
   # the program happened to be in.
-  def self.without_trailing_separator(dir : String) : String
+  def self.without_trailing_separator(dir: String) -> String
     return dir if dir.bytesize <= 1
     last = dir[dir.bytesize - 1]
     trailing = last == 47_u8
@@ -506,7 +506,7 @@ pub class Dir
     trailing ? dir[0, dir.bytesize - 1] : dir
   end
 
-  def self.each(dirname : String | Path, & : String -> Nil) : Nil
+  def self.each(dirname: String | Path, & : String -> Nil) -> Nil
     Dir.open(dirname) do |dir|
       dir.each do |filename|
         yield filename
@@ -514,11 +514,11 @@ pub class Dir
     end
   end
 
-  def self.entries(dirname : String | Path) : Array(String)
+  def self.entries(dirname: String | Path) -> Array(String)
     Dir.split_names(Dir.listing(dirname, true))
   end
 
-  def self.each_child(dirname : String | Path, & : String -> Nil) : Nil
+  def self.each_child(dirname: String | Path, & : String -> Nil) -> Nil
     Dir.open(dirname) do |dir|
       dir.each_child do |filename|
         yield filename
@@ -528,16 +528,16 @@ pub class Dir
 
   # The names in *dirname* but `.` and `..`, each ended by a NUL byte: one
   # String a recursive walk can hold across its own calls.
-  def self.child_names(dirname : String | Path) : String
+  def self.child_names(dirname: String | Path) -> String
     Dir.listing(dirname, false)
   end
 
-  def self.children(dirname : String | Path) : Array(String)
+  def self.children(dirname: String | Path) -> Array(String)
     Dir.split_names(Dir.listing(dirname, false))
   end
 
   @[TapeUnsafe("Borrow NUL-terminated text at the OS boundary")]
-  def self.exists?(path : String | Path) : Bool
+  def self.exists?(path: String | Path) -> Bool
     p = path.to_s
     {% if flag?(:linux) %}
       # The descriptor alone: nothing is read.
@@ -566,7 +566,7 @@ pub class Dir
     {% end %}
   end
 
-  def self.empty?(path : String | Path) : Bool
+  def self.empty?(path: String | Path) -> Bool
     Dir.open(path) do |dir|
       dir.each_child do |_|
         return false
@@ -576,7 +576,7 @@ pub class Dir
   end
 
   @[TapeUnsafe("Borrow NUL-terminated text at the OS boundary")]
-  def self.mkdir(path : String | Path, mode : Int32 = 0o777) : Nil
+  def self.mkdir(path: String | Path, mode: Int32 = 0o777) -> Nil
     p = path.to_s
     {% if flag?(:darwin) || flag?(:linux) %}
       if LibC.mkdir(c_str(p).to_unsafe, mode) != 0
@@ -595,7 +595,7 @@ pub class Dir
   end
 
   @[TapeUnsafe("Borrow NUL-terminated text at the OS boundary")]
-  def self.mkdir_p(path : String | Path, mode : Int32 = 0o777) : Nil
+  def self.mkdir_p(path: String | Path, mode: Int32 = 0o777) -> Nil
     p_str = path.to_s
     return if exists?(p_str)
 
@@ -642,7 +642,7 @@ pub class Dir
   end
 
   @[TapeUnsafe("Borrow NUL-terminated text at the OS boundary")]
-  def self.delete(path : String | Path) : Nil
+  def self.delete(path: String | Path) -> Nil
     p = path.to_s
     {% if flag?(:darwin) || flag?(:linux) %}
       if LibC.rmdir(c_str(p).to_unsafe) != 0
@@ -658,7 +658,7 @@ pub class Dir
   end
 
   @[TapeUnsafe("Borrow NUL-terminated text at the OS boundary")]
-  def self.delete?(path : String | Path) : Bool
+  def self.delete?(path: String | Path) -> Bool
     p = path.to_s
     {% if flag?(:darwin) || flag?(:linux) %}
       LibC.rmdir(c_str(p).to_unsafe) == 0
@@ -680,7 +680,7 @@ pub class Dir
     # retry and goes back when the retry still refuses, so a directory
     # this could not remove is not a directory this left writable. It
     # is the same shape the prelude's `__iyi_unlink` has for a file.
-    private def self.remove_directory(wide : Pointer(UInt16)) : Bool
+    private def self.remove_directory(wide: Pointer(UInt16)) -> Bool
       return true if LibKernel32.RemoveDirectoryW(wide) != 0
       return false if LibKernel32.GetLastError != 5
       attributes = LibKernel32.GetFileAttributesW(wide)
@@ -694,11 +694,11 @@ pub class Dir
     end
   {% end %}
 
-  def self.rmdir(path : String | Path) : Nil
+  def self.rmdir(path: String | Path) -> Nil
     delete(path)
   end
 
-  def self.glob(patterns : String | Array(String), texts : String::Builder) : Array(String)
+  def self.glob(patterns: String | Array(String), texts: String::Builder) -> Array(String)
     res = [] of String
     glob(patterns) do |entry|
       res << glob_hold(texts, entry)
@@ -706,7 +706,7 @@ pub class Dir
     res
   end
 
-  def self.glob(patterns : String | Array(String), & : String -> Nil) : Nil
+  def self.glob(patterns: String | Array(String), & : String -> Nil) -> Nil
     if patterns.is_a?(String)
       glob_single(patterns) { |entry| yield entry; nil }
     else
@@ -716,7 +716,7 @@ pub class Dir
     end
   end
 
-  def self.[](patterns : String | Array(String), texts : String::Builder) : Array(String)
+  def self.[](patterns: String | Array(String), texts: String::Builder) -> Array(String)
     glob(patterns, texts)
   end
 
@@ -746,7 +746,7 @@ pub class Dir
   # nothing; and `*` backtracked at every position, four times slower for
   # each star - nine of them against one forty-character name took 30
   # seconds where `File.match?` takes none.
-  private def self.glob_single(pattern : String, & : String -> Nil) : Nil
+  private def self.glob_single(pattern: String, & : String -> Nil) -> Nil
     expanded = [] of String
     texts = String::Builder.new(pattern.bytesize)
     glob_expand(pattern, expanded, texts)
@@ -803,7 +803,7 @@ pub class Dir
   # The first brace group at the top level, each branch put in its place
   # and expanded again; a pattern with none is itself. A `\` escapes the
   # byte after it on posix; on Windows it is a separator.
-  private def self.glob_expand(pattern : String, expanded : Array(String), texts : String::Builder) : Nil
+  private def self.glob_expand(pattern: String, expanded: Array(String), texts: String::Builder) -> Nil
     # A stack, not recursion: a branch's own braces wait their turn, last
     # pushed first, so the patterns come out in the order they are written.
     pending = [pattern]
@@ -815,8 +815,8 @@ pub class Dir
   # One step of `glob_expand`: *pattern*'s first top-level brace group
   # put back on *pending* a branch at a time, or *pattern* itself, with
   # none, onto *expanded*.
-  private def self.glob_expand_one(pattern : String, expanded : Array(String),
-                                   pending : Array(String), texts : String::Builder) : Nil
+  private def self.glob_expand_one(pattern: String, expanded: Array(String),
+                                   pending: Array(String), texts: String::Builder) -> Nil
     bytes = pattern
     n = pattern.bytesize
     depth = 0
@@ -850,29 +850,29 @@ pub class Dir
     expanded << glob_hold(texts, pattern)
   end
 
-  private def self.glob_hold(texts : String::Builder, value : String) : String
+  private def self.glob_hold(texts: String::Builder, value: String) -> String
     at = texts.bytesize
     texts << value
     texts.finish[at, value.bytesize]
   end
 
-  private def self.glob_bytes(bytes : String, from : Int32, count : Int32) : String
+  private def self.glob_bytes(bytes: String, from: Int32, count: Int32) -> String
     bytes[from, count]
   end
 
   # Whether *path* ends in a separator, which only a root does: `/`, or on
   # Windows `C:\`, `\\` and `\\?\`. A root takes no second separator.
-  private def self.glob_rooted?(path : String) : Bool
+  private def self.glob_rooted?(path: String) -> Bool
     glob_sep?(path[path.bytesize - 1])
   end
 
-  private def self.glob_join(path : String?, name : String, sep : String) : String
+  private def self.glob_join(path: String?, name: String, sep: String) -> String
     return name unless path
     return path + name if glob_rooted?(path)
     path + sep + name
   end
 
-  private def self.glob_literal?(seg : String) : Bool
+  private def self.glob_literal?(seg: String) -> Bool
     !(seg.includes?("*") || seg.includes?("?") || seg.includes?("[") || seg.includes?("\\"))
   end
 
@@ -882,13 +882,13 @@ pub class Dir
   # answered 64 times, and two such links branched past any finish - until
   # a cap of 64 levels stopped the walk, which also cut a real tree 70 deep
   # off without a word.
-  private def self.glob_dir?(path : String) : Bool
+  private def self.glob_dir?(path: String) -> Bool
     Dir.exists?(path) && !File.symlink?(path)
   end
 
   # *tail* is the separator a pattern ends in, which asks for directories
   # and is written after each.
-  private def self.glob_yield(path : String, tail : String?, seen : Hash(String, Bool), texts : String::Builder, & : String -> Nil) : Nil
+  private def self.glob_yield(path: String, tail: String?, seen: Hash(String, Bool), texts: String::Builder, & : String -> Nil) -> Nil
     if tail
       return unless Dir.exists?(path)
       path = glob_hold(texts, path + tail) unless glob_rooted?(path)
@@ -899,10 +899,10 @@ pub class Dir
   end
 
   # The segments from *index* on, below *path* (nil is the current directory).
-  private def self.glob_step(path : String?, segs : Array(String),
-                             seps : Array(String), index : Int32,
-                             tail : String?, seen : Hash(String, Bool),
-                             texts : String::Builder, & : String -> Nil) : Nil
+  private def self.glob_step(path: String?, segs: Array(String),
+                             seps: Array(String), index: Int32,
+                             tail: String?, seen: Hash(String, Bool),
+                             texts: String::Builder, & : String -> Nil) -> Nil
     pending = Array(Tuple(String?, Int32)).new
     pending << {path, index}
     children = Array(Tuple(String?, Int32)).new
@@ -949,7 +949,7 @@ pub class Dir
   # The names in *path* a wildcard may answer: every one but the hidden,
   # which only a segment written with a leading `.` answers - `.*` lists
   # them as a shell's does, and `*` and `**` pass over them.
-  private def self.glob_children(path : String?, hidden : Bool, & : String -> Nil) : Nil
+  private def self.glob_children(path: String?, hidden: Bool, & : String -> Nil) -> Nil
     dir = path || "."
     return unless Dir.exists?(dir)
     Dir.each_child(dir) do |name|
@@ -965,7 +965,7 @@ pub class Dir
   # `Dir.current` answers backslashes, every caller here joins with `/`, and a
   # pattern arrives carrying whatever the two of them produced. On posix a
   # backslash is an ordinary byte in a name and stays one.
-  private def self.glob_sep?(c : UInt8) : Bool
+  private def self.glob_sep?(c: UInt8) -> Bool
     {% if flag?(:win32) %}
       c == 47_u8 || c == 92_u8
     {% else %}
@@ -973,7 +973,7 @@ pub class Dir
     {% end %}
   end
 
-  protected def self.c_str(str : String) : Array(UInt8)
+  protected def self.c_str(str: String) -> Array(UInt8)
     raise "path contains a NUL byte" if str.includes?("\0")
     bytes = Array(UInt8).new(str.bytesize + 1, 0_u8)
     str.bytesize.times { |i| bytes[i] = str[i] }
@@ -990,7 +990,7 @@ pub class Dir
     # business of its. A null pointer is the conversion having failed, which
     # the callers read as the directory not opening.
     @[TapeUnsafe("Borrow NUL-terminated text at the OS boundary")]
-    protected def self.find_pattern(dir_path : String) : UInt16*
+    protected def self.find_pattern(dir_path: String) -> UInt16*
       # An empty path names no directory, as POSIX `opendir("")` fails: it
       # became a pattern for the current drive's root, and
       # `Dir.children("")` listed `C:\` while `Dir.exists?("")` said false.

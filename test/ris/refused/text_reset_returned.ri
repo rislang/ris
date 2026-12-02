@@ -1,6 +1,6 @@
 @[OnTape]
 class TextResetReturn
-  @text : String = ""
+  @text: String = ""
 
   def old
     @text << "old"

@@ -199,7 +199,7 @@ else
   "$PY" -c "
 with open('$WORK/patched_rt/std/time.ri') as f:
     content = f.read()
-broken = content.replace('def to_unix : Int64\n    @seconds', 'def to_unix : Int64\n    @seconds + 1_i64')
+broken = content.replace('def to_unix -> Int64\n    @seconds', 'def to_unix -> Int64\n    @seconds + 1_i64')
 with open('$WORK/patched_rt/std/time.ri', 'w') as f:
     f.write(broken)
 "

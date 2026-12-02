@@ -212,17 +212,17 @@ compile_refuses() { # compile_refuses <label> <name> <phrase> <fields>
 }
 compile_refuses "an option JSON::Field does not have" unknown_option "a: name is not an option" \
   '  @[JSON::Field(name: "x")]
-  getter a : Int32'
+  getter a: Int32'
 compile_refuses "a key that is not a string" number_key "a: key: is a string, not 5" \
   '  @[JSON::Field(key: 5)]
-  getter a : Int32'
+  getter a: Int32'
 compile_refuses "two fields under one key" one_key "two fields from the key \"b\"" \
   '  @[JSON::Field(key: "b")]
-  getter a : Int32
-  getter b : Int32'
+  getter a: Int32
+  getter b: Int32'
 compile_refuses "a field never read with neither a default nor nil" unread "a: a field that is not read needs a default, or a type that admits nil" \
   '  @[JSON::Field(ignore: true)]
-  getter a : Int32'
+  getter a: Int32'
 compile_refuses "a union whose array member would be a guess" two_arrays "JSON cannot read (Array(Int32) | Array(String)): which of Array(Int32) and Array(String) a value is read into would be a guess" \
   '  getter a : Array(Int32) | Array(String)'
 echo

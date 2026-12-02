@@ -84,6 +84,7 @@ expect def_fail_unlisted 'RangeError, which is not an Error member of the def'"'
 expect def_fail_no_error '`fail` needs an Error member in the def'"'"'s return type'
 expect def_bang_form 'write `-> T | E`, not `-> T ! E`'
 expect def_pub_untyped '`twice` is exported and does not say what it returns'
+expect def_old_form 'old def signature: write `def twice(x: Int32) -> Int32` (SPEC 7.7); `ris check --fix` makes the edit'
 
 # Yielded holders retain the provenance of their borrowed owner fields.
 for name in yield_owner_field yield_clone_attrs svcb_store \
@@ -537,7 +538,7 @@ expect channel_gone 'undefined constant Channel'
 expect mutex_gone 'ris has no std/mutex'
 expect http_tls_config_gone 'HTTPClient.new(tls: config)'
 expect answer_no_take_over 'leftover : String, res : Outgoing) : Nil'
-expect answer_old_call 'Write def call(req : Incoming, res : Outgoing) : Nil'
+expect answer_old_call 'Write def call(req: Incoming, res: Outgoing) -> Nil'
 expect http_parse_head_text 'Server.parse_head(bytes, 0, true, fields)'
 
 # Timed joins broadcast completion without cancelling the retained task.
@@ -3383,7 +3384,7 @@ fi
 rm -f "$exe"
 # ris doc lists the readers, not RisOptions' protected accessor.
 out=$("$RIS" doc std/option_parser 2>&1)
-if grep -qF 'def has?(flag : RisFlag) : Bool' <<<"$out" &&
+if grep -qF 'def has?(flag: RisFlag) -> Bool' <<<"$out" &&
     ! grep -qF 'def given' <<<"$out"; then
   echo "runs     option_parser doc (no protected def)"
 else

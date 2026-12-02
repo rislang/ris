@@ -87,22 +87,22 @@ import std/ecdsa::{EcdsaPublicKey, EcdsaCurve, EcdsaHash, EcdsaError}
 # A P-384 private key, and the public key that goes with it.
 @[OnTape]
 pub struct P384PrivateKey
-  getter public_key : EcdsaPublicKey
+  getter public_key: EcdsaPublicKey
   # The public key's point, uncompressed: 0x04, then x and y, 48 bytes each.
-  getter public_point : Array(UInt8)
-  @d : P384Num
+  getter public_point: Array(UInt8)
+  @d: P384Num
 
-  def initialize(@d : P384Num, @public_key : EcdsaPublicKey, @public_point : Array(UInt8))
+  def initialize(@d: P384Num, @public_key: EcdsaPublicKey, @public_point: Array(UInt8))
   end
 
-  def copy_into_identity(store : S) : P384PrivateKey forall S
+  def copy_into_identity(store: S) -> P384PrivateKey forall S
     P384PrivateKey.new(@d, store.certificate_key(@public_key),
       store.identity_point(@public_point))
   end
 
   # The key whose d is *bytes*, 48 big-endian, or why it is not one: not
   # 48 bytes, or not in [1, n - 1].
-  def self.from_bytes(bytes : String | Array(UInt8)) : P384PrivateKey | EcdsaError
+  def self.from_bytes(bytes: String | Array(UInt8)) -> P384PrivateKey | EcdsaError
     if why = check_bytes(bytes)
       EcdsaError.new(why)
     else
@@ -110,7 +110,7 @@ pub struct P384PrivateKey
     end
   end
 
-  private def self.check_bytes(bytes : String | Array(UInt8)) : String?
+  private def self.check_bytes(bytes: String | Array(UInt8)) -> String?
     raw = bytes.is_a?(String) ? Array(UInt8).new(bytes.bytesize) { |i| bytes.byte_at(i) } : bytes
     return ("a P-384 private key is 48 bytes, not #{raw.size}") unless raw.size == 48
     d = P384Num.from_bytes(raw, 0)
@@ -123,14 +123,14 @@ pub struct P384PrivateKey
     nil
   end
 
-  def initialize(bytes : String | Array(UInt8))
+  def initialize(bytes: String | Array(UInt8))
     raw = bytes.is_a?(String) ? Array(UInt8).new(bytes.bytesize) { |i| bytes.byte_at(i) } : bytes
     @d = P384Num.from_bytes(raw, 0)
     @public_point = P384Point.base_mult(@d).encoded
     @public_key = EcdsaPublicKey.new(EcdsaCurve::P384, @public_point)
   end
 
-  def initialize(der : Array::View(UInt8), pkcs8 : Bool)
+  def initialize(der: Array::View(UInt8), pkcs8: Bool)
     contents = der
     if pkcs8
       top = Der.parse(der).or_panic
@@ -148,7 +148,7 @@ pub struct P384PrivateKey
   # ECDH: x of [d]Q for the peer's point Q, 48 bytes big-endian - or why
   # *peer* is not a point of P-384 (checked before d is used), or why the
   # answer is no secret.
-  def shared_secret(peer : Array::View(UInt8)) : Array(UInt8) | EcdsaError
+  def shared_secret(peer: Array::View(UInt8)) -> Array(UInt8) | EcdsaError
     q = P384Point.decode(peer)
     return q if q.is_a?(EcdsaError)
     product = P384Point.mult(q, @d)
@@ -159,7 +159,7 @@ pub struct P384PrivateKey
   # A PKCS #8 OneAsymmetricKey (RFC 5958) holding a P-384 key: version 0 or
   # 1, the algorithm id-ecPublicKey with secp384r1, and an ECPrivateKey
   # inside the privateKey OCTET STRING.
-  def self.from_pkcs8(der : Array::View(UInt8)) : P384PrivateKey | EcdsaError
+  def self.from_pkcs8(der: Array::View(UInt8)) -> P384PrivateKey | EcdsaError
     if why = check_pkcs8(der)
       EcdsaError.new(why)
     else
@@ -167,7 +167,7 @@ pub struct P384PrivateKey
     end
   end
 
-  private def self.check_pkcs8(der : Array::View(UInt8)) : String?
+  private def self.check_pkcs8(der: Array::View(UInt8)) -> String?
     top = Der.parse(der)
     return ("the private key: #{top.message}") if top.is_a?(Asn1Error)
     fields = top.sequence
@@ -190,7 +190,7 @@ pub struct P384PrivateKey
   # SEC 1's ECPrivateKey (RFC 5915): version 1, the 48-byte private key,
   # then optionally the curve ([0], which must be secp384r1) and the
   # public key ([1], which must be the private key's).
-  def self.from_sec1(der : Array::View(UInt8)) : P384PrivateKey | EcdsaError
+  def self.from_sec1(der: Array::View(UInt8)) -> P384PrivateKey | EcdsaError
     if why = check_sec1(der)
       EcdsaError.new(why)
     else
@@ -198,7 +198,7 @@ pub struct P384PrivateKey
     end
   end
 
-  private def self.check_sec1(der : Array::View(UInt8)) : String?
+  private def self.check_sec1(der: Array::View(UInt8)) -> String?
     top = Der.parse(der)
     return ("the private key: #{top.message}") if top.is_a?(Asn1Error)
     fields = top.sequence
@@ -234,7 +234,7 @@ pub struct P384PrivateKey
   # The signature of *message* under *hash*: the DER of Ecdsa-Sig-Value,
   # SEQUENCE { r INTEGER, s INTEGER }, as X.509 and TLS 1.3 carry it. The
   # nonce is RFC 6979's, so the same key and message sign alike.
-  def sign(hash : EcdsaHash, message : String | Array::View(UInt8)) : Array(UInt8)
+  def sign(hash: EcdsaHash, message: String | Array::View(UInt8)) -> Array(UInt8)
     bytes = message.is_a?(String) ? Array(UInt8).new(message.bytesize) { |i| message.byte_at(i) } : message
     r, s = sign_hashed(hash, hash.digest(bytes))
     P384Der.signature(r.to_bytes, s.to_bytes)
@@ -242,7 +242,7 @@ pub struct P384PrivateKey
 
   # The signature of a message whose digest under *hash* is *digest*, as
   # `sign` makes it - or why *digest* is not one of *hash*'s.
-  def sign_digest(hash : EcdsaHash, digest : Array(UInt8)) : Array(UInt8) | EcdsaError
+  def sign_digest(hash: EcdsaHash, digest: Array(UInt8)) -> Array(UInt8) | EcdsaError
     size = hash == EcdsaHash::SHA256 ? 32 : (hash == EcdsaHash::SHA384 ? 48 : 64)
     return EcdsaError.new("a #{hash} digest is #{size} bytes, not #{digest.size}") unless digest.size == size
     r, s = sign_hashed(hash, digest)
@@ -251,7 +251,7 @@ pub struct P384PrivateKey
 
   # r and s for the digest *h1* of a message, RFC 6979 section 3.2 for the
   # nonce and SEC 1 section 4.1.3 for the rest.
-  private def sign_hashed(hash : EcdsaHash, h1 : Array(UInt8)) : {P384Num, P384Num}
+  private def sign_hashed(hash: EcdsaHash, h1: Array(UInt8)) -> {P384Num, P384Num}
     # bits2int: the hash's leftmost 384 bits, or all of a shorter one;
     # bits2octets: that mod n.
     e = P384Num.reduce_once(P384Num.bits2int(h1), P384Num.n)
@@ -293,13 +293,13 @@ end
 # HMAC under the hash a signature names.
 struct P384Hmac
   # *into* refilled with *value*: a round's MAC ends with the round.
-  def self.refill(into : Array(UInt8), value : Array(UInt8)) : Nil
+  def self.refill(into: Array(UInt8), value: Array(UInt8)) -> Nil
     into.clear
     value.each { |byte| into << byte }
     nil
   end
 
-  def self.mac(hash : EcdsaHash, key : Array(UInt8), data : Array(UInt8)) : Array(UInt8)
+  def self.mac(hash: EcdsaHash, key: Array(UInt8), data: Array(UInt8)) -> Array(UInt8)
     case hash
     when EcdsaHash::SHA256 then HMAC.digest(SHA256, key, data)
     when EcdsaHash::SHA384 then HMAC.digest(SHA384, key, data)
@@ -311,7 +311,7 @@ end
 # DER's Ecdsa-Sig-Value from two 48-byte big-endian numbers.
 struct P384Der
   # Grown in one local and returned: a fresh flat value (SPEC 1.5).
-  def self.signature(r : Array(UInt8), s : Array(UInt8)) : Array(UInt8)
+  def self.signature(r: Array(UInt8), s: Array(UInt8)) -> Array(UInt8)
     rs = P384Der.skip(r)
     ss = P384Der.skip(s)
     rn = r.size - rs + (r[rs] >= 0x80_u8 ? 1 : 0)
@@ -326,7 +326,7 @@ struct P384Der
   end
 
   # Leading zero bytes to drop, keeping the last byte.
-  def self.skip(bytes : Array(UInt8)) : Int32
+  def self.skip(bytes: Array(UInt8)) -> Int32
     at = 0
     while at < bytes.size - 1 && bytes[at] == 0_u8
       at = at + 1
@@ -336,7 +336,7 @@ struct P384Der
 
   # A positive INTEGER from *at*: one zero put back when the top bit is
   # set.
-  def self.integer(der : Array(UInt8), bytes : Array(UInt8), at : Int32) : Nil
+  def self.integer(der: Array(UInt8), bytes: Array(UInt8), at: Int32) -> Nil
     pad = bytes[at] >= 0x80_u8 ? 1 : 0
     der << 0x02_u8
     P384Der.length(der, bytes.size - at + pad)
@@ -348,7 +348,7 @@ struct P384Der
     nil
   end
 
-  def self.length(der : Array(UInt8), size : Int32) : Nil
+  def self.length(der: Array(UInt8), size: Int32) -> Nil
     der << 0x81_u8 if size >= 128
     der << size.to_u8
     nil
@@ -357,46 +357,46 @@ end
 
 # A number below 2^384 as six 64-bit limbs, least significant first.
 struct P384Num
-  getter l0 : UInt64
-  getter l1 : UInt64
-  getter l2 : UInt64
-  getter l3 : UInt64
-  getter l4 : UInt64
-  getter l5 : UInt64
+  getter l0: UInt64
+  getter l1: UInt64
+  getter l2: UInt64
+  getter l3: UInt64
+  getter l4: UInt64
+  getter l5: UInt64
 
-  def initialize(@l0 : UInt64, @l1 : UInt64, @l2 : UInt64, @l3 : UInt64, @l4 : UInt64, @l5 : UInt64)
+  def initialize(@l0: UInt64, @l1: UInt64, @l2: UInt64, @l3: UInt64, @l4: UInt64, @l5: UInt64)
   end
 
-  def self.zero : P384Num
+  def self.zero -> P384Num
     new(0_u64, 0_u64, 0_u64, 0_u64, 0_u64, 0_u64)
   end
 
   # The field's prime p = 2^384 - 2^128 - 2^96 + 2^32 - 1.
-  def self.p : P384Num
+  def self.p -> P384Num
     new(0x00000000ffffffff_u64, 0xffffffff00000000_u64, 0xfffffffffffffffe_u64,
       0xffffffffffffffff_u64, 0xffffffffffffffff_u64, 0xffffffffffffffff_u64)
   end
 
   # The group's order n.
-  def self.n : P384Num
+  def self.n -> P384Num
     new(0xecec196accc52973_u64, 0x581a0db248b0a77a_u64, 0xc7634d81f4372ddf_u64,
       0xffffffffffffffff_u64, 0xffffffffffffffff_u64, 0xffffffffffffffff_u64)
   end
 
   # 48 big-endian bytes of *bytes* from *at*.
-  def self.from_bytes(bytes : Array::View(UInt8), at : Int32) : P384Num
+  def self.from_bytes(bytes: Array::View(UInt8), at: Int32) -> P384Num
     new(word(bytes, at + 40), word(bytes, at + 32), word(bytes, at + 24),
       word(bytes, at + 16), word(bytes, at + 8), word(bytes, at))
   end
 
   # RFC 6979's bits2int at qlen = 384: a digest's leftmost 384 bits, or a
   # shorter digest (SHA-256's) whole, as the number it is.
-  def self.bits2int(digest : Array(UInt8)) : P384Num
+  def self.bits2int(digest: Array(UInt8)) -> P384Num
     return from_bytes(digest, 0) if digest.size >= 48
     from_bytes(Array(UInt8).new(48 - digest.size, 0_u8) + digest, 0)
   end
 
-  private def self.word(bytes : Array::View(UInt8), at : Int32) : UInt64
+  private def self.word(bytes: Array::View(UInt8), at: Int32) -> UInt64
     w = 0_u64
     i = 0
     while i < 8
@@ -406,7 +406,7 @@ struct P384Num
     w
   end
 
-  def to_bytes : Array(UInt8)
+  def to_bytes -> Array(UInt8)
     bytes = Array(UInt8).new(48, 0_u8)
     put(bytes, 0, @l5)
     put(bytes, 8, @l4)
@@ -417,7 +417,7 @@ struct P384Num
     bytes
   end
 
-  private def put(bytes : Array(UInt8), at : Int32, w : UInt64) : Nil
+  private def put(bytes: Array(UInt8), at: Int32, w: UInt64) -> Nil
     i = 0
     while i < 8
       bytes[at + i] = (w.unsafe_shr(56 - 8 * i) & 0xff_u64).to_u8
@@ -427,7 +427,7 @@ struct P384Num
 
   # Limb *index*, 0 the least significant; the index is public (a bit's
   # place in a public exponent, a window's in a scalar).
-  def limb(index : Int32) : UInt64
+  def limb(index: Int32) -> UInt64
     case index
     when 0 then @l0
     when 1 then @l1
@@ -439,24 +439,24 @@ struct P384Num
   end
 
   # Whether every limb is zero, read without a branch per limb.
-  def zero? : Bool
+  def zero? -> Bool
     (@l0 | @l1 | @l2 | @l3 | @l4 | @l5) == 0_u64
   end
 
   # Whether *a* < *m*: the borrow out of a - m.
-  def self.below?(a : P384Num, m : P384Num) : Bool
+  def self.below?(a: P384Num, m: P384Num) -> Bool
     _, borrow = sub_raw(a, m)
     borrow == 1_u64
   end
 
   # *a* minus *m* when *a* is not below it: a number below 2m taken below m.
-  def self.reduce_once(a : P384Num, m : P384Num) : P384Num
+  def self.reduce_once(a: P384Num, m: P384Num) -> P384Num
     d, borrow = sub_raw(a, m)
     choose(borrow, a, d)
   end
 
   # *a* when *bit* is 1, *b* when it is 0, by a mask.
-  def self.choose(bit : UInt64, a : P384Num, b : P384Num) : P384Num
+  def self.choose(bit: UInt64, a: P384Num, b: P384Num) -> P384Num
     mask = 0_u64 &- bit
     new((a.l0 & mask) | (b.l0 & ~mask), (a.l1 & mask) | (b.l1 & ~mask),
       (a.l2 & mask) | (b.l2 & ~mask), (a.l3 & mask) | (b.l3 & ~mask),
@@ -464,7 +464,7 @@ struct P384Num
   end
 
   # a - b and the borrow out of it, 0 or 1.
-  def self.sub_raw(a : P384Num, b : P384Num) : {P384Num, UInt64}
+  def self.sub_raw(a: P384Num, b: P384Num) -> {P384Num, UInt64}
     d0 = a.l0 &- b.l0
     c = borrow_of(a.l0, b.l0, 0_u64)
     d1 = a.l1 &- b.l1 &- c
@@ -482,7 +482,7 @@ struct P384Num
 
   # The borrow out of x - y - c, computed without a comparison: the top
   # bit of (~x & y) | (~(x ^ y) & (x - y - c)) (Hacker's Delight 2-13).
-  def self.borrow_of(x : UInt64, y : UInt64, c : UInt64) : UInt64
+  def self.borrow_of(x: UInt64, y: UInt64, c: UInt64) -> UInt64
     d = x &- y &- c
     ((~x & y) | (~(x ^ y) & d)).unsafe_shr(63)
   end
@@ -492,16 +492,16 @@ end
 # held as a R mod m. Every operation runs the same steps whatever its
 # operands.
 struct P384Modulus
-  getter m : P384Num
+  getter m: P384Num
   # -m^-1 mod 2^64, R mod m and R^2 mod m.
-  getter inv : UInt64
-  getter one : P384Num
-  getter r2 : P384Num
+  getter inv: UInt64
+  getter one: P384Num
+  getter r2: P384Num
 
-  def initialize(@m : P384Num, @inv : UInt64, @one : P384Num, @r2 : P384Num)
+  def initialize(@m: P384Num, @inv: UInt64, @one: P384Num, @r2: P384Num)
   end
 
-  def self.field : P384Modulus
+  def self.field -> P384Modulus
     new(P384Num.p, 0x0000000100000001_u64,
       P384Num.new(0xffffffff00000001_u64, 0x00000000ffffffff_u64, 0x0000000000000001_u64,
         0x0000000000000000_u64, 0x0000000000000000_u64, 0x0000000000000000_u64),
@@ -509,7 +509,7 @@ struct P384Modulus
         0x0000000200000000_u64, 0x0000000000000001_u64, 0x0000000000000000_u64))
   end
 
-  def self.order : P384Modulus
+  def self.order -> P384Modulus
     new(P384Num.n, 0x6ed46089e88fdc45_u64,
       P384Num.new(0x1313e695333ad68d_u64, 0xa7e5f24db74f5885_u64, 0x389cb27e0bc8d220_u64,
         0x0000000000000000_u64, 0x0000000000000000_u64, 0x0000000000000000_u64),
@@ -519,7 +519,7 @@ struct P384Modulus
 
   # a b R^-1 mod m, by coarsely integrated operand scanning (CIOS): six
   # rounds of a times one limb of b, each followed by one limb's reduction.
-  def mul(a : P384Num, b : P384Num) : P384Num
+  def mul(a: P384Num, b: P384Num) -> P384Num
     t0 = 0_u64
     t1 = 0_u64
     t2 = 0_u64
@@ -540,7 +540,7 @@ struct P384Modulus
     P384Num.choose(keep & 1_u64, d, t)
   end
 
-  private def round(a : P384Num, bi : UInt64, t0 : UInt64, t1 : UInt64, t2 : UInt64, t3 : UInt64, t4 : UInt64, t5 : UInt64, t6 : UInt64) : {UInt64, UInt64, UInt64, UInt64, UInt64, UInt64, UInt64}
+  private def round(a: P384Num, bi: UInt64, t0: UInt64, t1: UInt64, t2: UInt64, t3: UInt64, t4: UInt64, t5: UInt64, t6: UInt64) -> {UInt64, UInt64, UInt64, UInt64, UInt64, UInt64, UInt64}
     w = a.l0.to_u128 &* bi.to_u128 &+ t0.to_u128
     t0 = w.unsafe_to_u64
     w = a.l1.to_u128 &* bi.to_u128 &+ t1.to_u128 &+ w.unsafe_shr(64)
@@ -574,12 +574,12 @@ struct P384Modulus
     {r0, r1, r2, r3, r4, r5, r6}
   end
 
-  def square(a : P384Num) : P384Num
+  def square(a: P384Num) -> P384Num
     mul(a, a)
   end
 
   # (a + b) mod m.
-  def add(a : P384Num, b : P384Num) : P384Num
+  def add(a: P384Num, b: P384Num) -> P384Num
     w = a.l0.to_u128 &+ b.l0.to_u128
     s0 = w.unsafe_to_u64
     w = a.l1.to_u128 &+ b.l1.to_u128 &+ w.unsafe_shr(64)
@@ -599,7 +599,7 @@ struct P384Modulus
   end
 
   # (a - b) mod m: m added back by a mask when a - b borrows.
-  def sub(a : P384Num, b : P384Num) : P384Num
+  def sub(a: P384Num, b: P384Num) -> P384Num
     d, borrow = P384Num.sub_raw(a, b)
     mask = 0_u64 &- borrow
     w = d.l0.to_u128 &+ (@m.l0 & mask).to_u128
@@ -617,18 +617,18 @@ struct P384Modulus
     P384Num.new(r0, r1, r2, r3, r4, r5)
   end
 
-  def to_mont(a : P384Num) : P384Num
+  def to_mont(a: P384Num) -> P384Num
     mul(a, @r2)
   end
 
-  def from_mont(a : P384Num) : P384Num
+  def from_mont(a: P384Num) -> P384Num
     mul(a, P384Num.new(1_u64, 0_u64, 0_u64, 0_u64, 0_u64, 0_u64))
   end
 
   # a^-1 for *a* in Montgomery form, as a^(m - 2): the exponent's bits are
   # m's, public, so the squarings and multiplications run in one order for
   # every a.
-  def inverse(a : P384Num) : P384Num
+  def inverse(a: P384Num) -> P384Num
     e = P384Num.sub_raw(@m, P384Num.new(2_u64, 0_u64, 0_u64, 0_u64, 0_u64, 0_u64))[0]
     result = @one
     i = 383
@@ -647,19 +647,19 @@ end
 struct P384Point
   CURVE_OID = "1.3.132.0.34"
 
-  getter x : P384Num
-  getter y : P384Num
-  getter z : P384Num
+  getter x: P384Num
+  getter y: P384Num
+  getter z: P384Num
 
-  def initialize(@x : P384Num, @y : P384Num, @z : P384Num)
+  def initialize(@x: P384Num, @y: P384Num, @z: P384Num)
   end
 
-  def self.identity : P384Point
+  def self.identity -> P384Point
     new(P384Num.zero, P384Modulus.field.one, P384Num.zero)
   end
 
   # The base point G.
-  def self.base : P384Point
+  def self.base -> P384Point
     new(P384Num.new(0x3dd0756649c0b528_u64, 0x20e378e2a0d6ce38_u64, 0x879c3afc541b4d6e_u64,
       0x6454868459a30eff_u64, 0x812ff723614ede2b_u64, 0x4d3aadc2299e1513_u64),
       P384Num.new(0x23043dad4b03a4fe_u64, 0xa1bfa8bf7bb4a9ac_u64, 0x8bade7562e83b050_u64,
@@ -668,14 +668,14 @@ struct P384Point
   end
 
   # b, in Montgomery form.
-  def self.b : P384Num
+  def self.b -> P384Num
     P384Num.new(0x081188719d412dcc_u64, 0xf729add87a4c32ec_u64, 0x77f2209b1920022e_u64,
       0xe3374bee94938ae2_u64, 0xb62b21f41f022094_u64, 0xcd08114b604fbff9_u64)
   end
 
   # P + Q, algorithm 4 of Renes, Costello and Batina: complete, so the
   # identity and P + P need no case of their own.
-  def +(q : P384Point) : P384Point
+  def +(q: P384Point) -> P384Point
     f = P384Modulus.field
     b = P384Point.b
     t0 = f.mul(@x, q.x)
@@ -725,7 +725,7 @@ struct P384Point
   end
 
   # 2P, algorithm 6 of Renes, Costello and Batina.
-  def double : P384Point
+  def double -> P384Point
     f = P384Modulus.field
     b = P384Point.b
     t0 = f.square(@x)
@@ -766,13 +766,13 @@ struct P384Point
   end
 
   # [k]G for a secret k below n.
-  def self.base_mult(k : P384Num) : P384Point
+  def self.base_mult(k: P384Num) -> P384Point
     mult(P384Point.base, k)
   end
 
   # [k]P for a secret k below n: 96 windows of four bits from the top,
   # each four doublings and one addition of a table entry read whole.
-  def self.mult(point : P384Point, k : P384Num) : P384Point
+  def self.mult(point: P384Point, k: P384Num) -> P384Point
     table = Array(P384Point).new(16, P384Point.identity)
     i = 1
     while i < 16
@@ -791,7 +791,7 @@ struct P384Point
   end
 
   # table[digit], every entry read and the one wanted kept by masks.
-  private def self.lookup(table : Array(P384Point), digit : UInt64) : P384Point
+  private def self.lookup(table: Array(P384Point), digit: UInt64) -> P384Point
     x = P384Num.zero
     y = P384Num.zero
     z = P384Num.zero
@@ -810,7 +810,7 @@ struct P384Point
   # The point *bytes* encodes uncompressed (0x04, x, y), checked: each
   # coordinate below p, and y^2 = x^3 - 3x + b. Public input, so the checks
   # may branch.
-  def self.decode(bytes : Array::View(UInt8)) : P384Point | EcdsaError
+  def self.decode(bytes: Array::View(UInt8)) -> P384Point | EcdsaError
     unless bytes.size == 97 && bytes[0] == 4_u8
       return EcdsaError.new("a P-384 point is 97 bytes, 0x04 and then x and y, not #{bytes.size} bytes starting #{bytes.empty? ? "-" : bytes[0].to_s}")
     end
@@ -828,13 +828,13 @@ struct P384Point
   end
 
   # x / Z, out of Montgomery form.
-  def affine_x : P384Num
+  def affine_x -> P384Num
     f = P384Modulus.field
     f.from_mont(f.mul(@x, f.inverse(@z)))
   end
 
   # The uncompressed encoding: 0x04, then x and y, 48 bytes each.
-  def encoded : Array(UInt8)
+  def encoded -> Array(UInt8)
     f = P384Modulus.field
     zinv = f.inverse(@z)
     [4_u8] + f.from_mont(f.mul(@x, zinv)).to_bytes + f.from_mont(f.mul(@y, zinv)).to_bytes

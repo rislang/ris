@@ -10,21 +10,21 @@ struct Listening
 end
 
 struct Echo
-  def initialize(config : Int32)
+  def initialize(config: Int32)
   end
 
-  def listening(port : Int32) : Nil
+  def listening(port: Int32) -> Nil
     RisBoard.post(Listening.new)
   end
 
-  def call(req : Incoming, res : Outgoing) : Nil
+  def call(req: Incoming, res: Outgoing) -> Nil
     res.body << req.path << " " << req.body.bytesize
   end
 end
 
 # Reads one answer whose body is Content-Length long: the client waits
 # for each, so nothing follows it.
-def answer(socket : IyiSocket) : String
+def answer(socket: IyiSocket) -> String
   got = ""
   while true
     at = got.index("\r\n\r\n")

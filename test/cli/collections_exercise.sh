@@ -237,11 +237,11 @@ prove_fails 'a key sort that asks < both ways' two_way_key_sort tape.ri \
 
 prove_fails 'an Int64 hashed by its type' int64_type_hash number.ri \
   'hash: Int64 keys spread' \
-  '/^struct Int64$/,/^end$/{/^  def hash : Int32$/,/^  end$/d;}'
+  '/^struct Int64$/,/^end$/{/^  def hash -> Int32$/,/^  end$/d;}'
 
 prove_fails 'an instance that is not itself' no_identity primitives.ri \
   'reference: an instance equals itself' \
-  '/^class Reference$/,/^end$/{/^  def ==(other : Reference) : Bool$/,/^  end$/d;}'
+  '/^class Reference$/,/^end$/{/^  def ==(other: Reference) -> Bool$/,/^  end$/d;}'
 
 prove_fails 'instances hashed by their type' type_hash primitives.ri \
   'reference: instances hash apart' \
@@ -253,7 +253,7 @@ prove_fails 'a rewritten key appends' double_write hash_tape.ri \
 
 prove_fails 'a set forgets its members' dup_set set.ri \
   'set: the other one is still in' \
-  's/^  def includes?(value : T) : Bool$/  def includes?(value : T) : Bool\n    return false/'
+  's/^  def includes?(value: T) -> Bool$/  def includes?(value: T) -> Bool\n    return false/'
 
 prove_fails 'a negative index does not wrap' no_wrap tape.ri \
   'out of range for 3 elements' \
@@ -261,7 +261,7 @@ prove_fails 'a negative index does not wrap' no_wrap tape.ri \
 
 prove_fails 'uniq keeps everything' no_uniq tape_api.ri \
   'array: uniq' \
-  '/^  def uniq : Array(T)$/,/^  end$/{/^      next if seen.has_key?(value)$/d;}'
+  '/^  def uniq -> Array(T)$/,/^  end$/{/^      next if seen.has_key?(value)$/d;}'
 
 prove_fails 'pop does not shrink' no_shrink tape.ri \
   'array: five hundred pops' \
@@ -313,7 +313,7 @@ prove_fails 'push of several keeps the last' push_last tape_api.ri \
 
 prove_fails 'unshift appends' unshift_back tape_core.ri \
   'array: unshift one and several' \
-  '/def unshift(value : T)/,/^  end$/s/^    i = size - 1$/    i = 0/'
+  '/def unshift(value: T)/,/^  end$/s/^    i = size - 1$/    i = 0/'
 
 prove_fails 'pop? answers nothing' pop_nothing tape.ri \
   'array: pop? answers the last' \
@@ -349,7 +349,7 @@ prove_fails '& keeps duplicates' and_twice tape_api.ri \
 
 prove_fails '| keeps duplicates' or_twice tape_api.ri \
   'array: | keeps each once' \
-  '/^  def |(other : Array(U)) : Array(T | U) forall U$/,/^  end$/{/^      next if seen.has_key?(value)$/d;}'
+  '/^  def |(other: Array(U)) -> Array(T | U) forall U$/,/^  end$/{/^      next if seen.has_key?(value)$/d;}'
 
 prove_fails '* repeats once' repeat_once tape_api.ri \
   'array: \* repeats' \
@@ -357,7 +357,7 @@ prove_fails '* repeats once' repeat_once tape_api.ri \
 
 prove_fails 'uniq by a key keeps everything' uniq_key tape_api.ri \
   'array: uniq by a key keeps the first of each' \
-  '/^  def uniq(& : T -> U) : Array(T) forall U$/,/^  end$/{/^      next if seen.has_key?(key)$/d;}'
+  '/^  def uniq(& : T -> U) -> Array(T) forall U$/,/^  end$/{/^      next if seen.has_key?(key)$/d;}'
 
 prove_fails 'fetch answers the default' fetch_default hash_tape.ri \
   'hash: fetch answers the value' \
@@ -365,7 +365,7 @@ prove_fails 'fetch answers the default' fetch_default hash_tape.ri \
 
 prove_fails 'dig? returns nothing' dig_shallow tape_api.ri \
   'hash: dig? reads one key' \
-  '/^  def dig?(key : K)$/, /^  end$/s/^    self\[key\]?$/    nil/'
+  '/^  def dig?(key: K)$/, /^  end$/s/^    self\[key\]?$/    nil/'
 
 prove_fails 'merge keeps the first value' merge_first tape_api.ri \
   'hash: merge, the second value wins' \
@@ -377,7 +377,7 @@ prove_fails 'merge'"'"'s block is not asked' merge_block tape_api.ri \
 
 prove_fails 'update answers the new value' update_new tape_api.ri \
   'hash: update answers the old value' \
-  '/def update(key : K/,/^  end$/s/^    old$/    self[key]/'
+  '/def update(key: K/,/^  end$/s/^    old$/    self[key]/'
 
 prove_fails 'the entry walk skips the oldest' entry_walk hash_tape.ri \
   'hash: each counts what size says' \
@@ -401,7 +401,7 @@ prove_fails 'count counts every pair' count_all tape_core.ri \
 
 prove_fails 'first_key? reads a deleted entry' first_key_gone tape_api.ri \
   'hash: first_key?' \
-  '/def first_key? : K?/,/^  end$/s/^    each { |key, value| return key }$/    return nil/'
+  '/def first_key? -> K?/,/^  end$/s/^    each { |key, value| return key }$/    return nil/'
 
 prove_fails 'shift leaves the pair in' shift_keeps tape_api.ri \
   'hash: shift takes the oldest out' \
@@ -421,11 +421,11 @@ prove_fails 'delete'"'"'s block is always asked' delete_block tape_api.ri \
 
 prove_fails 'clear keeps its count' clear_count hash_tape.ri \
   'hash: clear empties' \
-  '/def clear : self/,/^  end$/{/^    @head\[0\] = 0$/d;}'
+  '/def clear -> self/,/^  end$/{/^    @head\[0\] = 0$/d;}'
 
 prove_fails 'dup drops the default' dup_default tape_core.ri \
   'no such key "missing"' \
-  '/def dup : self/,/^  end$/s/^    Tape.owner_copy(self, RisCurrentTape.new)$/    result = self.class.new; each { |key, value| result[key] = value }; result/'
+  '/def dup -> self/,/^  end$/s/^    Tape.owner_copy(self, RisCurrentTape.new)$/    result = self.class.new; each { |key, value| result[key] = value }; result/'
 
 prove_fails '== reads only the keys' keys_only tape_api.ri \
   'hash: a different value is unequal' \
@@ -437,7 +437,7 @@ prove_fails 'a table hash that counts the order' ordered_hash tape_api.ri \
 
 prove_fails '== is identity again' identity_eq tape_api.ri \
   'hash: equal pairs in another order are equal' \
-  '/^  def ==(other : Hash(K, V)) : Bool$/,/^  end$/d'
+  '/^  def ==(other: Hash(K, V)) -> Bool$/,/^  end$/d'
 
 echo
 echo "== and what an empty receiver says when it is asked for a size"

@@ -11,18 +11,18 @@
 
 @[OnTape]
 struct Hash(K, V)
-  @keys : Array(K)
-  @values : Array(V)
-  @live : Array(Bool)
-  @bins : Array(Int32)
+  @keys: Array(K)
+  @values: Array(V)
+  @live: Array(Bool)
+  @bins: Array(Int32)
   # [0] is the live count. Every column is an Array, shared by copies of the
   # struct, so a Hash passed to a method is the same map.
-  @head : Array(Int32)
+  @head: Array(Int32)
   # Ruby's `Hash.new(0)`: what a missing key reads. Nil for most maps, so
   # they reserve nothing for it; it travels with the map to any method.
-  @default : Array(V)? = nil
+  @default: Array(V)? = nil
 
-  def initialize(capacity : Int32 = 8)
+  def initialize(capacity: Int32 = 8)
     capacity = 8 if capacity < 8
     @keys = Array(K).new(capacity)
     @values = Array(V).new(capacity)
@@ -33,7 +33,7 @@ struct Hash(K, V)
 
   # Bins for *entries*: a power of two at least twice as many, so a probe
   # meets an empty bin soon.
-  def self.bin_count(entries : Int32) : Int32
+  def self.bin_count(entries: Int32) -> Int32
     bins = 16
     while bins < entries * 2
       bins = bins * 2
@@ -41,15 +41,15 @@ struct Hash(K, V)
     bins
   end
 
-  def size : Int32
+  def size -> Int32
     @head[0]
   end
 
-  def empty? : Bool
+  def empty? -> Bool
     size == 0
   end
 
-  def []=(key : K, value : V) : V
+  def []=(key: K, value: V) -> V
     index = find(key)
     if index >= 0
       @values[index] = value
@@ -66,16 +66,16 @@ struct Hash(K, V)
   end
 
   # A map whose missing keys read *default* (`counts = Hash.new(0)`).
-  def self.with_default(default : V) : self
+  def self.with_default(default: V) -> self
     map = new
     map.__ris_default = Array(V).new(1, default)
     map
   end
 
-  protected def __ris_default=(@default : Array(V)?)
+  protected def __ris_default=(@default: Array(V)?)
   end
 
-  def [](key : K) : V
+  def [](key: K) -> V
     index = find(key)
     if index < 0
       if default = @default
@@ -86,22 +86,22 @@ struct Hash(K, V)
     @values[index]
   end
 
-  def []?(key : K) : V?
+  def []?(key: K) -> V?
     index = find(key)
     index < 0 ? nil : @values[index]
   end
 
-  def fetch(key : K, default : D) : V | D forall D
+  def fetch(key: K, default: D) -> V | D forall D
     index = find(key)
     index < 0 ? default : @values[index]
   end
 
-  def has_key?(key : K) : Bool
+  def has_key?(key: K) -> Bool
     find(key) >= 0
   end
 
   # Return a caller-owned value and reclaim the removed entry's runs.
-  def delete(key : K) : V?
+  def delete(key: K) -> V?
     index = find(key)
     return nil if index < 0
     value = @values.__remove_slot(index)
@@ -121,7 +121,7 @@ struct Hash(K, V)
     value
   end
 
-  def clear : self
+  def clear -> self
     @keys.clear
     @values.clear
     @live.clear
@@ -135,7 +135,7 @@ struct Hash(K, V)
   end
 
   # Live entries in insertion order.
-  def each(& : K, V -> Nil) : Nil
+  def each(& : K, V -> Nil) -> Nil
     i = 0
     while i < @keys.size
       yield @keys[i], @values[i] if @live[i]
@@ -143,28 +143,28 @@ struct Hash(K, V)
     end
   end
 
-  def each_key(& : K -> Nil) : Nil
+  def each_key(& : K -> Nil) -> Nil
     each { |key, _| yield key }
   end
 
-  def each_value(& : V -> Nil) : Nil
+  def each_value(& : V -> Nil) -> Nil
     each { |_, value| yield value }
   end
 
-  def keys : Array(K)
+  def keys -> Array(K)
     result = Array(K).new(size < 4 ? 4 : size)
     each { |key, _| result.push(key) }
     result
   end
 
-  def values : Array(V)
+  def values -> Array(V)
     result = Array(V).new(size < 4 ? 4 : size)
     each { |_, value| result.push(value) }
     result
   end
 
   # The entry index of a live key, or -1.
-  private def find(key : K) : Int32
+  private def find(key: K) -> Int32
     mask = @bins.size - 1
     slot = key.hash & mask
     while true
@@ -175,7 +175,7 @@ struct Hash(K, V)
     end
   end
 
-  private def place(key : K, entry : Int32) : Nil
+  private def place(key: K, entry: Int32) -> Nil
     mask = @bins.size - 1
     slot = key.hash & mask
     while @bins[slot] >= 0
@@ -186,7 +186,7 @@ struct Hash(K, V)
 
   # Twice the bins, in place (the Array grows in its own reservation), and
   # rebuilt from the live entries. Size a map up front to avoid this.
-  private def grow : Nil
+  private def grow -> Nil
     old = @bins.size
     i = 0
     while i < old

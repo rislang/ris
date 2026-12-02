@@ -5,20 +5,20 @@
 # back as the last line's.
 @[OnTape]
 struct Account
-  getter name : String
-  getter id : String
+  getter name: String
+  getter id: String
 
-  def initialize(@name : String, @id : String)
+  def initialize(@name: String, @id: String)
   end
 end
 
-def account(name : String, number : Int32) : Account?
+def account(name: String, number: Int32) -> Account?
   return nil if name.empty?
   id = number.to_s
   Account.new(name, id)
 end
 
-def all(names : Array(String)) : Int32
+def all(names: Array(String)) -> Int32
   list = [] of Account
   names.each do |name|
     found = account(name, 1000 + list.size)

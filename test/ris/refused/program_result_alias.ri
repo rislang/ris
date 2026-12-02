@@ -1,20 +1,20 @@
 @[OnTape]
 struct Held
-  getter text : String
+  getter text: String
 
   def initialize(@text)
   end
 end
 
 class State
-  @@held : Held? = nil
+  @@held: Held? = nil
 
-  def self.keep(held : Held)
+  def self.keep(held: Held)
     @@held = held
   end
 end
 
-def wrap(text : String) : Held
+def wrap(text: String) -> Held
   Held.new(text)
 end
 

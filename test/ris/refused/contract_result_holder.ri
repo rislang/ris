@@ -1,11 +1,11 @@
 class Box
-  property view : String
+  property view: String
 
-  def initialize(@view : String)
+  def initialize(@view: String)
   end
 end
 
-def wrap(view : String) : Box
+def wrap(view: String) -> Box
   box = Box.new("h")
   box.view = view
   box

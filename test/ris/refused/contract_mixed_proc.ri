@@ -1,4 +1,4 @@
-def invoke(callback : Proc(String::Builder, Nil), bytes : String::Builder)
+def invoke(callback: Proc(String::Builder, Nil), bytes: String::Builder)
   chosen = if Program.args.empty?
              ->(value : String::Builder) { puts value.finish }
            else

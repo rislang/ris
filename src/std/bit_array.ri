@@ -11,20 +11,20 @@ import std/slice::{Slice}
 
 @[OnTape]
 struct ::BitArray
-  getter size : Int32
-  @bits : Array(UInt64)
+  getter size: Int32
+  @bits: Array(UInt64)
 
   # Rounded up without adding first: `(@size + 63) // 64` overflowed for
   # the sizes within 63 of the largest the constructor accepts.
-  private def malloc_size : Int32
+  private def malloc_size -> Int32
     @size // 64 + (@size % 64 == 0 ? 0 : 1)
   end
 
-  private def bytesize : Int32
+  private def bytesize -> Int32
     @size // 8 + (@size % 8 == 0 ? 0 : 1)
   end
 
-  def initialize(size : Int, initial : Bool = false)
+  def initialize(size: Int, initial: Bool = false)
     s64 = size.to_i64
     raise "Negative bit array size: #{s64}" if s64 < 0
     raise "Bit array size too large: #{s64}" if s64 > 2147483647_i64
@@ -40,7 +40,7 @@ struct ::BitArray
     clear_unused_bits if initial
   end
 
-  def self.new(size : Int, & : Int32 -> _) : self
+  def self.new(size: Int, & : Int32 -> _) -> self
     arr = new(size)
     i = 0
     s = size.to_i
@@ -51,7 +51,7 @@ struct ::BitArray
     arr
   end
 
-  private def clear_unused_bits : Nil
+  private def clear_unused_bits -> Nil
     rem = @size % 64
     if rem != 0
       mask = 1_u64.unsafe_shl(rem.to_u64) - 1_u64
@@ -59,11 +59,11 @@ struct ::BitArray
     end
   end
 
-  def empty? : Bool
+  def empty? -> Bool
     @size == 0
   end
 
-  def unsafe_fetch(index : Int) : Bool
+  def unsafe_fetch(index: Int) -> Bool
     idx = index.to_i
     word_idx = idx // 64
     sub_idx = idx % 64
@@ -71,7 +71,7 @@ struct ::BitArray
     (@bits[word_idx] & mask) != 0_u64
   end
 
-  def unsafe_put(index : Int, value : Bool) : Bool
+  def unsafe_put(index: Int, value: Bool) -> Bool
     idx = index.to_i
     word_idx = idx // 64
     sub_idx = idx % 64
@@ -85,17 +85,17 @@ struct ::BitArray
     value
   end
 
-  def [](index : Int) : Bool
+  def [](index: Int) -> Bool
     idx = index_within(index) || raise "Index out of bounds: #{index} (size: #{@size})"
     unsafe_fetch(idx)
   end
 
-  def []?(index : Int) : Bool?
+  def []?(index: Int) -> Bool?
     idx = index_within(index)
     idx ? unsafe_fetch(idx) : nil
   end
 
-  def []=(index : Int, value : Bool) : Bool
+  def []=(index: Int, value: Bool) -> Bool
     idx = index_within(index) || raise "Index out of bounds: #{index} (size: #{@size})"
     unsafe_put(idx, value)
   end
@@ -104,33 +104,33 @@ struct ::BitArray
   # Counted in `Int64` and narrowed after, as `rotate_in_place` counts:
   # narrowed first, an index past `Int32` panicked "arithmetic overflow",
   # in `[]?` too, where the other library answers nil.
-  private def index_within(index : Int) : Int32?
+  private def index_within(index: Int) -> Int32?
     idx = index.to_i64
     idx += @size if idx < 0
     idx < 0 || idx >= @size ? nil : idx.to_i
   end
 
-  def first : Bool
+  def first -> Bool
     raise "Empty BitArray" if @size == 0
     unsafe_fetch(0)
   end
 
-  def first? : Bool?
+  def first? -> Bool?
     return nil if @size == 0
     unsafe_fetch(0)
   end
 
-  def last : Bool
+  def last -> Bool
     raise "Empty BitArray" if @size == 0
     unsafe_fetch(@size - 1)
   end
 
-  def last? : Bool?
+  def last? -> Bool?
     return nil if @size == 0
     unsafe_fetch(@size - 1)
   end
 
-  def toggle(index : Int) : Nil
+  def toggle(index: Int) -> Nil
     idx = index_within(index) || raise "Index out of bounds: #{index} (size: #{@size})"
     word_idx = idx // 64
     sub_idx = idx % 64
@@ -138,7 +138,7 @@ struct ::BitArray
     @bits[word_idx] = @bits[word_idx] ^ mask
   end
 
-  def invert : Nil
+  def invert -> Nil
     words = malloc_size
     i = 0
     while i < words
@@ -148,7 +148,7 @@ struct ::BitArray
     clear_unused_bits
   end
 
-  def fill(value : Bool) : self
+  def fill(value: Bool) -> self
     fill_word = value ? 0xffffffffffffffff_u64 : 0_u64
     words = malloc_size
     i = 0
@@ -160,7 +160,7 @@ struct ::BitArray
     self
   end
 
-  def fill(value : Bool, start : Int, count : Int) : self
+  def fill(value: Bool, start: Int, count: Int) -> self
     s = start.to_i64
     s += @size if s < 0
     c = count.to_i64
@@ -179,7 +179,7 @@ struct ::BitArray
     self
   end
 
-  def all? : Bool
+  def all? -> Bool
     return true if @size == 0
     full_words = @size // 64
     i = 0
@@ -195,7 +195,7 @@ struct ::BitArray
     true
   end
 
-  def any? : Bool
+  def any? -> Bool
     words = malloc_size
     i = 0
     while i < words
@@ -205,19 +205,19 @@ struct ::BitArray
     false
   end
 
-  def none? : Bool
+  def none? -> Bool
     !any?
   end
 
-  def one? : Bool
+  def one? -> Bool
     count(true) == 1
   end
 
-  def includes?(obj : Bool) : Bool
+  def includes?(obj: Bool) -> Bool
     obj ? any? : !all?
   end
 
-  def count(item : Bool) : Int32
+  def count(item: Bool) -> Int32
     ones = 0
     i = 0
     while i < @size
@@ -227,11 +227,11 @@ struct ::BitArray
     item ? ones : (@size - ones)
   end
 
-  def count : Int32
+  def count -> Int32
     @size
   end
 
-  def index(obj : Bool, offset : Int = 0) : Int32?
+  def index(obj: Bool, offset: Int = 0) -> Int32?
     i = index_within(offset)
     return nil unless i
     while i < @size
@@ -241,7 +241,7 @@ struct ::BitArray
     nil
   end
 
-  def rindex(obj : Bool, offset : Int = @size - 1) : Int32?
+  def rindex(obj: Bool, offset: Int = @size - 1) -> Int32?
     i = index_within(offset)
     return nil unless i
     while i >= 0
@@ -251,7 +251,7 @@ struct ::BitArray
     nil
   end
 
-  def each(& : Bool -> Nil) : Nil
+  def each(& : Bool -> Nil) -> Nil
     i = 0
     while i < @size
       yield unsafe_fetch(i)
@@ -259,7 +259,7 @@ struct ::BitArray
     end
   end
 
-  def each_with_index(offset : Int = 0, & : (Bool, Int32) -> Nil) : Nil
+  def each_with_index(offset: Int = 0, & : (Bool, Int32) -> Nil) -> Nil
     i = 0
     off = offset.to_i
     while i < @size
@@ -268,7 +268,7 @@ struct ::BitArray
     end
   end
 
-  def reverse_in_place : self
+  def reverse_in_place -> self
     return self if @size <= 1
     left = 0
     right = @size - 1
@@ -283,7 +283,7 @@ struct ::BitArray
     self
   end
 
-  def rotate_in_place(n : Int = 1) : self
+  def rotate_in_place(n: Int = 1) -> self
     return self if @size <= 1
     k64 = n.to_i64 % @size.to_i64
     k64 += @size.to_i64 if k64 < 0
@@ -303,17 +303,17 @@ struct ::BitArray
   end
 
   # A `new`, so the copy is made in the caller's destination (SPEC 1.5).
-  def dup : self
+  def dup -> self
     BitArray.new(copy_of: self)
   end
 
-  def self.new(*, copy_of : BitArray) : self
+  def self.new(*, copy_of: BitArray) -> self
     copy = new(copy_of.size)
     copy.copy_words(copy_of)
     copy
   end
 
-  protected def copy_words(other : BitArray) : Nil
+  protected def copy_words(other: BitArray) -> Nil
     words = malloc_size
     i = 0
     while i < words
@@ -322,16 +322,16 @@ struct ::BitArray
     end
   end
 
-  def clone : self
+  def clone -> self
     dup
   end
 
   # One call, so the slice is made in the caller's destination.
-  def to_slice : Std::Slice::Bytes
+  def to_slice -> Std::Slice::Bytes
     Std::Slice::Bytes.new(bytesize) { |i| (@bits[i // 8] >> ((i % 8) * 8)).unsafe_to_u8 }
   end
 
-  def ==(other : BitArray) : Bool
+  def ==(other: BitArray) -> Bool
     return false unless @size == other.size
     words = malloc_size
     i = 0
@@ -342,11 +342,11 @@ struct ::BitArray
     true
   end
 
-  def ==(other : Object) : Bool
+  def ==(other: Object) -> Bool
     false
   end
 
-  def hash : Int32
+  def hash -> Int32
     h = @size
     i = 0
     while i < @size
@@ -356,13 +356,13 @@ struct ::BitArray
     h
   end
 
-  def to_s(io : IyiIO) : Nil
+  def to_s(io: IyiIO) -> Nil
     io.write(to_s)
   end
 
   # Into one builder: a string grown by a character per bit copied it per
   # bit, and 200,000 bits took 46 s to print.
-  def to_s : String
+  def to_s -> String
     res = ""
     res << "BitArray["
     i = 0
@@ -374,11 +374,11 @@ struct ::BitArray
     res
   end
 
-  def inspect(io : IyiIO) : Nil
+  def inspect(io: IyiIO) -> Nil
     to_s(io)
   end
 
-  def inspect : String
+  def inspect -> String
     to_s
   end
 end

@@ -3,7 +3,7 @@
 module test/ris/fibers/many
 import std/int
 
-def hold(i : Int32) : Int64
+def hold(i: Int32) -> Int64
   total = 0_i64
   tape do
     values = Array(Int64).new(4)

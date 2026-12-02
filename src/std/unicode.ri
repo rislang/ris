@@ -1613,7 +1613,7 @@ pub struct Unicode
   # The general categories GENERAL_CATEGORY counts in, from 0; Cn, unassigned, is the absence of a row.
   CATEGORY_COUNT = 29
 
-  private def self.category_name(index : Int32) : String
+  private def self.category_name(index: Int32) -> String
     case index
     when  0 then "Lu"
     when  1 then "Ll"
@@ -2083,7 +2083,7 @@ pub struct Unicode
   # The scripts SCRIPT counts in, from 0, as Scripts.txt names them; Unknown is the absence of a row.
   SCRIPT_COUNT = 174
 
-  private def self.script_name(index : Int32) : String
+  private def self.script_name(index: Int32) -> String
     case index
     when   0 then "Adlam"
     when   1 then "Ahom"
@@ -2957,111 +2957,111 @@ pub struct Unicode
   # Tables: read in place, searched by rows.
   # ---------------------------------------------------------------------
 
-  private def self.letter_table : RisCodeTable
+  private def self.letter_table -> RisCodeTable
     RisCodeTable.new(LETTER)
   end
 
-  private def self.number_table : RisCodeTable
+  private def self.number_table -> RisCodeTable
     RisCodeTable.new(NUMBER)
   end
 
-  private def self.mark_table : RisCodeTable
+  private def self.mark_table -> RisCodeTable
     RisCodeTable.new(MARK)
   end
 
-  private def self.whitespace_table : RisCodeTable
+  private def self.whitespace_table -> RisCodeTable
     RisCodeTable.new(WHITESPACE)
   end
 
-  private def self.control_table : RisCodeTable
+  private def self.control_table -> RisCodeTable
     RisCodeTable.new(CONTROL)
   end
 
-  private def self.lowercase_table : RisCodeTable
+  private def self.lowercase_table -> RisCodeTable
     RisCodeTable.new(LOWERCASE)
   end
 
-  private def self.uppercase_table : RisCodeTable
+  private def self.uppercase_table -> RisCodeTable
     RisCodeTable.new(UPPERCASE)
   end
 
-  private def self.titlecase_table : RisCodeTable
+  private def self.titlecase_table -> RisCodeTable
     RisCodeTable.new(TITLECASE)
   end
 
-  private def self.cased_table : RisCodeTable
+  private def self.cased_table -> RisCodeTable
     RisCodeTable.new(CASED)
   end
 
-  private def self.case_ignorable_table : RisCodeTable
+  private def self.case_ignorable_table -> RisCodeTable
     RisCodeTable.new(CASE_IGNORABLE)
   end
 
-  private def self.upcase_table : RisCodeTable
+  private def self.upcase_table -> RisCodeTable
     RisCodeTable.new(UPCASE)
   end
 
-  private def self.downcase_table : RisCodeTable
+  private def self.downcase_table -> RisCodeTable
     RisCodeTable.new(DOWNCASE)
   end
 
-  private def self.alternate_table : RisCodeTable
+  private def self.alternate_table -> RisCodeTable
     RisCodeTable.new(ALTERNATE)
   end
 
-  private def self.casefold_table : RisCodeTable
+  private def self.casefold_table -> RisCodeTable
     RisCodeTable.new(CASEFOLD)
   end
 
-  private def self.special_upcase_table : RisCodeTable
+  private def self.special_upcase_table -> RisCodeTable
     RisCodeTable.new(SPECIAL_UPCASE)
   end
 
-  private def self.special_downcase_table : RisCodeTable
+  private def self.special_downcase_table -> RisCodeTable
     RisCodeTable.new(SPECIAL_DOWNCASE)
   end
 
-  private def self.special_titlecase_table : RisCodeTable
+  private def self.special_titlecase_table -> RisCodeTable
     RisCodeTable.new(SPECIAL_TITLECASE)
   end
 
-  private def self.special_fold_table : RisCodeTable
+  private def self.special_fold_table -> RisCodeTable
     RisCodeTable.new(SPECIAL_FOLD)
   end
 
-  private def self.combining_class_table : RisCodeTable
+  private def self.combining_class_table -> RisCodeTable
     RisCodeTable.new(COMBINING_CLASS)
   end
 
-  private def self.canonical_decomposition_table : RisCodeTable
+  private def self.canonical_decomposition_table -> RisCodeTable
     RisCodeTable.new(CANONICAL_DECOMPOSITION)
   end
 
-  private def self.compatibility_decomposition_table : RisCodeTable
+  private def self.compatibility_decomposition_table -> RisCodeTable
     RisCodeTable.new(COMPATIBILITY_DECOMPOSITION)
   end
 
-  private def self.compatibility_data_table : RisCodeTable
+  private def self.compatibility_data_table -> RisCodeTable
     RisCodeTable.new(COMPATIBILITY_DATA)
   end
 
-  private def self.composition_table : RisCodeTable
+  private def self.composition_table -> RisCodeTable
     RisCodeTable.new(COMPOSITION)
   end
 
-  private def self.general_category_table : RisCodeTable
+  private def self.general_category_table -> RisCodeTable
     RisCodeTable.new(GENERAL_CATEGORY)
   end
 
-  private def self.script_table : RisCodeTable
+  private def self.script_table -> RisCodeTable
     RisCodeTable.new(SCRIPT)
   end
 
-  private def self.simple_fold_table : RisCodeTable
+  private def self.simple_fold_table -> RisCodeTable
     RisCodeTable.new(SIMPLE_FOLD)
   end
 
-  private def self.grapheme_table : RisCodeTable
+  private def self.grapheme_table -> RisCodeTable
     RisCodeTable.new(GRAPHEME)
   end
 
@@ -3069,7 +3069,7 @@ pub struct Unicode
   # index of its first integer, or -1. Rows are *width* integers wide and
   # sorted by `from`, so the first row whose `to` is not below the needle is
   # the only candidate.
-  private def self.search_range(table : RisCodeTable, width : Int32, needle : Int32) : Int32
+  private def self.search_range(table: RisCodeTable, width: Int32, needle: Int32) -> Int32
     data = table
     low = 0
     high = table.size // width
@@ -3088,7 +3088,7 @@ pub struct Unicode
 
   # The row of a table keyed by its first integer, as the index of that
   # integer, or -1.
-  private def self.search_key(table : RisCodeTable, width : Int32, needle : Int32) : Int32
+  private def self.search_key(table: RisCodeTable, width: Int32, needle: Int32) -> Int32
     data = table
     low = 0
     high = table.size // width
@@ -3106,7 +3106,7 @@ pub struct Unicode
 
   # Whether a `{from, to, stride}` table names *cp*: inside a row's range and
   # a whole number of strides from its start.
-  private def self.in_category?(table : RisCodeTable, cp : Int32) : Bool
+  private def self.in_category?(table: RisCodeTable, cp: Int32) -> Bool
     at = search_range(table, 3, cp)
     return false if at < 0
     data = table
@@ -3117,57 +3117,57 @@ pub struct Unicode
   # General categories
   # ---------------------------------------------------------------------
 
-  def self.ascii?(char : Char) : Bool
+  def self.ascii?(char: Char) -> Bool
     char.ord < 0x80
   end
 
   # Category L: Lu, Ll, Lt, Lm and Lo.
-  def self.letter?(char : Char) : Bool
+  def self.letter?(char: Char) -> Bool
     in_category?(letter_table, char.ord)
   end
 
   # Category N: Nd, Nl and No — digits in every script, letter numbers, and
   # the fractions and superscripts.
-  def self.number?(char : Char) : Bool
+  def self.number?(char: Char) -> Bool
     in_category?(number_table, char.ord)
   end
 
   # Category M: Mn, Mc and Me — the combining marks.
-  def self.mark?(char : Char) : Bool
+  def self.mark?(char: Char) -> Bool
     in_category?(mark_table, char.ord)
   end
 
   # Category Z: Zs, Zl and Zp — the spaces and the line and paragraph
   # separators. Tab and newline are controls, not whitespace, here.
-  def self.whitespace?(char : Char) : Bool
+  def self.whitespace?(char: Char) -> Bool
     in_category?(whitespace_table, char.ord)
   end
 
   # Category C: Cc, Cf, Cs and Co — controls, format characters,
   # surrogates and private use.
-  def self.control?(char : Char) : Bool
+  def self.control?(char: Char) -> Bool
     in_category?(control_table, char.ord)
   end
 
   # Category Ll.
-  def self.lowercase?(char : Char) : Bool
+  def self.lowercase?(char: Char) -> Bool
     in_category?(lowercase_table, char.ord)
   end
 
   # Category Lu.
-  def self.uppercase?(char : Char) : Bool
+  def self.uppercase?(char: Char) -> Bool
     in_category?(uppercase_table, char.ord)
   end
 
   # Category Lt: the digraphs whose first half is capital, `ǅ` and `ᾈ`.
-  def self.titlecase?(char : Char) : Bool
+  def self.titlecase?(char: Char) -> Bool
     in_category?(titlecase_table, char.ord)
   end
 
   # The two-letter general category of a character: `"Lu"` for `A`, `"Po"`
   # for `!`, `"Sm"` for `+`; `"Cn"` for a code point no character is
   # assigned to.
-  def self.general_category(char : Char) : String
+  def self.general_category(char: Char) -> String
     table = general_category_table
     at = search_range(table, 3, char.ord)
     at < 0 ? "Cn" : category_name(table[at + 2])
@@ -3177,7 +3177,7 @@ pub struct Unicode
   # `"Latin"`, `"Greek"`, `"Han"`, and `"Common"` for the digits and
   # punctuation every script shares; `"Unknown"` for a code point the file
   # does not list.
-  def self.script(char : Char) : String
+  def self.script(char: Char) -> String
     table = script_table
     at = search_range(table, 3, char.ord)
     at < 0 ? "Unknown" : script_name(table[at + 2])
@@ -3190,7 +3190,7 @@ pub struct Unicode
   # (`"Greek"`). Nil for a name that is none of those. A class is built
   # from the ranges once rather than asking per character, which is what a
   # regex's `\p{..}` needs: ranges it can negate and case-fold.
-  def self.property_ranges(name : String) : Array(Int32)?
+  def self.property_ranges(name: String) -> Array(Int32)?
     wanted = [] of Int32
     if name.bytesize == 1 || name.bytesize == 2
       i = 0
@@ -3231,7 +3231,7 @@ pub struct Unicode
   # Case mapping
   # ---------------------------------------------------------------------
 
-  private def self.simple_upcase(cp : Int32) : Int32
+  private def self.simple_upcase(cp: Int32) -> Int32
     # The titlecase digraphs `ǅ`, `ǈ`, `ǋ` and `ǲ` (category Lt) sit between
     # their capital and small forms and have no row in the table; their
     # uppercase is the capital one before them.
@@ -3245,7 +3245,7 @@ pub struct Unicode
     cp
   end
 
-  private def self.simple_downcase(cp : Int32) : Int32
+  private def self.simple_downcase(cp: Int32) -> Int32
     table = downcase_table
     at = search_range(table, 3, cp)
     return cp + table[at + 2] if at >= 0
@@ -3255,26 +3255,26 @@ pub struct Unicode
     cp
   end
 
-  private def self.ascii_upcase?(cp : Int32, options : CaseOptions) : Bool
+  private def self.ascii_upcase?(cp: Int32, options: CaseOptions) -> Bool
     (cp < 0x80 && options.none?) || options.ascii?
   end
 
-  private def self.ascii_upcase(cp : Int32) : Int32
+  private def self.ascii_upcase(cp: Int32) -> Int32
     cp >= 97 && cp <= 122 ? cp - 32 : cp
   end
 
-  private def self.ascii_downcase(cp : Int32) : Int32
+  private def self.ascii_downcase(cp: Int32) -> Int32
     cp >= 65 && cp <= 90 ? cp + 32 : cp
   end
 
   # The Turkic answer for the four letters that have one, or -1.
-  private def self.turkic_upcase(cp : Int32) : Int32
+  private def self.turkic_upcase(cp: Int32) -> Int32
     return 0x49 if cp == 0x131 # ı -> I
     return 0x130 if cp == 0x69 # i -> İ
     -1
   end
 
-  private def self.turkic_downcase(cp : Int32) : Int32
+  private def self.turkic_downcase(cp: Int32) -> Int32
     return 0x131 if cp == 0x49 # I -> ı
     return 0x69 if cp == 0x130 # İ -> i
     -1
@@ -3282,7 +3282,7 @@ pub struct Unicode
 
   # Yields the up to three code points of a `{code point, first, second,
   # third}` row, stopping at the first zero; answers whether there was a row.
-  private def self.yield_special(table : RisCodeTable, cp : Int32, & : Int32 -> Nil) : Bool
+  private def self.yield_special(table: RisCodeTable, cp: Int32, & : Int32 -> Nil) -> Bool
     at = search_key(table, 4, cp)
     return false if at < 0
     data = table
@@ -3294,7 +3294,7 @@ pub struct Unicode
 
   # The uppercase of one character: the simple mapping, so `ß` stays `ß`
   # (its full mapping is two letters; the block form gives it).
-  def self.upcase(char : Char, options : CaseOptions = CaseOptions::None) : Char
+  def self.upcase(char: Char, options: CaseOptions = CaseOptions::None) -> Char
     cp = char.ord
     return ascii_upcase(cp).unsafe_chr if ascii_upcase?(cp, options)
     if options.turkic?
@@ -3306,7 +3306,7 @@ pub struct Unicode
 
   # The full uppercase mapping, one character at a time: `ß` yields `S` twice,
   # `ŉ` yields `ʼ` and `N`.
-  def self.upcase(char : Char, options : CaseOptions = CaseOptions::None, & : Char -> Nil) : Nil
+  def self.upcase(char: Char, options: CaseOptions = CaseOptions::None, & : Char -> Nil) -> Nil
     cp = char.ord
     if ascii_upcase?(cp, options)
       yield ascii_upcase(cp).unsafe_chr
@@ -3326,7 +3326,7 @@ pub struct Unicode
   # The lowercase of one character, the simple mapping: `İ` becomes `i`
   # under Turkic rules and stays `İ` otherwise, because its full mapping is
   # `i` plus a combining dot.
-  def self.downcase(char : Char, options : CaseOptions = CaseOptions::None) : Char
+  def self.downcase(char: Char, options: CaseOptions = CaseOptions::None) -> Char
     return foldcase(char) if options.fold?
     cp = char.ord
     return ascii_downcase(cp).unsafe_chr if ascii_upcase?(cp, options)
@@ -3338,7 +3338,7 @@ pub struct Unicode
   end
 
   # The full lowercase mapping, one character at a time.
-  def self.downcase(char : Char, options : CaseOptions = CaseOptions::None, & : Char -> Nil) : Nil
+  def self.downcase(char: Char, options: CaseOptions = CaseOptions::None, & : Char -> Nil) -> Nil
     if options.fold?
       foldcase(char) { |part| yield part }
       return
@@ -3361,7 +3361,7 @@ pub struct Unicode
 
   # The titlecase of one character, the simple mapping: the uppercase, except
   # for the digraphs, where `ǆ` and `Ǆ` both become `ǅ`.
-  def self.titlecase(char : Char, options : CaseOptions = CaseOptions::None) : Char
+  def self.titlecase(char: Char, options: CaseOptions = CaseOptions::None) -> Char
     cp = char.ord
     return ascii_upcase(cp).unsafe_chr if ascii_upcase?(cp, options)
     if options.turkic?
@@ -3377,7 +3377,7 @@ pub struct Unicode
   end
 
   # The full titlecase mapping, one character at a time: `ß` yields `S`, `s`.
-  def self.titlecase(char : Char, options : CaseOptions = CaseOptions::None, & : Char -> Nil) : Nil
+  def self.titlecase(char: Char, options: CaseOptions = CaseOptions::None, & : Char -> Nil) -> Nil
     cp = char.ord
     if ascii_upcase?(cp, options)
       yield ascii_upcase(cp).unsafe_chr
@@ -3398,7 +3398,7 @@ pub struct Unicode
   # The case folding of one character where it is one code point (`Σ`, `σ`
   # and `ς` all fold to `σ`); a character whose folding is longer, like `ß`,
   # is answered unchanged — the block form and the string form fold it.
-  def self.foldcase(char : Char) : Char
+  def self.foldcase(char: Char) -> Char
     cp = char.ord
     table = casefold_table
     at = search_range(table, 3, cp)
@@ -3410,7 +3410,7 @@ pub struct Unicode
   end
 
   # The full case folding, one character at a time: `ß` yields `s` twice.
-  def self.foldcase(char : Char, & : Char -> Nil) : Nil
+  def self.foldcase(char: Char, & : Char -> Nil) -> Nil
     cp = char.ord
     table = casefold_table
     at = search_range(table, 3, cp)
@@ -3433,7 +3433,7 @@ pub struct Unicode
   # The simple folding here is CaseFolding.txt's C and S rows, which is
   # RE2's. `foldcase` answers the other library's, which has no S rows:
   # there `ẞ` folds to itself.
-  def self.case_orbit(char : Char) : Array(Char)
+  def self.case_orbit(char: Char) -> Array(Char)
     chars = [] of Char
     table = orbit_table
     at = search_key(table, 3, simple_fold(char.ord))
@@ -3456,7 +3456,7 @@ pub struct Unicode
   # them. A case-insensitive class folds itself against these, about 1,400
   # of them, rather than asking `case_orbit` of each of the hundred
   # thousand code points a class like `\p{L}` holds.
-  def self.each_case_orbit(& : Array(Int32) -> Nil) : Nil
+  def self.each_case_orbit(& : Array(Int32) -> Nil) -> Nil
     table = orbit_table
     data = orbit_members_table
     row = 0
@@ -3473,24 +3473,24 @@ pub struct Unicode
     end
   end
 
-  private def self.simple_fold(cp : Int32) : Int32
+  private def self.simple_fold(cp: Int32) -> Int32
     table = simple_fold_table
     at = search_key(table, 2, cp)
     at >= 0 ? table[at + 1] : foldcase(cp.unsafe_chr).ord
   end
 
-  private def self.orbit_table : RisCodeTable
+  private def self.orbit_table -> RisCodeTable
     RisCodeTable.new(ORBIT)
   end
 
-  private def self.orbit_members_table : RisCodeTable
+  private def self.orbit_members_table -> RisCodeTable
     RisCodeTable.new(ORBIT_MEMBERS)
   end
 
   # The string in uppercase, full mappings: `"straße"` is `"STRASSE"`.
   # An ASCII-only string is the prelude's `upcase`, unless the Turkic rule
   # is on, which is a question about `i` itself.
-  def self.upcase(text : String, options : CaseOptions = CaseOptions::None) : String
+  def self.upcase(text: String, options: CaseOptions = CaseOptions::None) -> String
     check_utf8(text)
     return text.upcase if !options.turkic? && ascii_only?(text)
     points = Array(Int32).new(text.size)
@@ -3506,7 +3506,7 @@ pub struct Unicode
   # letters and the apostrophes, periods and colons that can sit inside a
   # word) looked through — becomes `ς`, so `"ΟΔΥΣΣΕΥΣ"` is `"οδυσσευς"`.
   # With `CaseOptions::Fold` this is `foldcase`.
-  def self.downcase(text : String, options : CaseOptions = CaseOptions::None) : String
+  def self.downcase(text: String, options: CaseOptions = CaseOptions::None) -> String
     check_utf8(text)
     return foldcase(text) if options.fold?
     return text.downcase if !options.turkic? && ascii_only?(text)
@@ -3518,7 +3518,7 @@ pub struct Unicode
 
   # Appends the lowercase of `source[from..]`, the final sigma judged by the
   # whole of *source*: the letters before *from* are still before it.
-  private def self.downcase_from(points : Array(Int32), source : Array(Int32), from : Int32, options : CaseOptions) : Nil
+  private def self.downcase_from(points: Array(Int32), source: Array(Int32), from: Int32, options: CaseOptions) -> Nil
     index = from
     while index < source.size
       cp = source[index]
@@ -3554,7 +3554,7 @@ pub struct Unicode
   # The index of the U+0307 a Turkic `I` at *index* takes in, or -1: the
   # first code point after it whose combining class is 0 or 230, when that
   # is the dot above (SpecialCasing's Before_Dot and After_I).
-  private def self.dot_above_after(source : Array(Int32), index : Int32) : Int32
+  private def self.dot_above_after(source: Array(Int32), index: Int32) -> Int32
     after = index + 1
     while after < source.size
       cp = source[after]
@@ -3569,7 +3569,7 @@ pub struct Unicode
   # The first character in titlecase and the rest in lowercase: `"ǆemal"` is
   # `"ǅemal"`, `"STRASSE"` is `"Strasse"`. The first character is still a
   # letter before the rest, so `"ΑΣ"` is `"Ας"`.
-  def self.capitalize(text : String, options : CaseOptions = CaseOptions::None) : String
+  def self.capitalize(text: String, options: CaseOptions = CaseOptions::None) -> String
     check_utf8(text)
     return text if text.empty?
     source = codepoints(text)
@@ -3581,7 +3581,7 @@ pub struct Unicode
 
   # The string folded for comparison: `"Straße"` and `"STRASSE"` both fold
   # to `"strasse"`.
-  def self.foldcase(text : String) : String
+  def self.foldcase(text: String) -> String
     check_utf8(text)
     return text.downcase if ascii_only?(text)
     points = Array(Int32).new(text.size)
@@ -3593,7 +3593,7 @@ pub struct Unicode
 
   # Whether the sigma at *index* ends a word: a cased letter somewhere before
   # it and none after it, case-ignorable code points skipped on both sides.
-  private def self.final_sigma?(points : Array(Int32), index : Int32) : Bool
+  private def self.final_sigma?(points: Array(Int32), index: Int32) -> Bool
     before = index - 1
     while before >= 0 && case_ignorable?(points[before])
       before = before - 1
@@ -3612,11 +3612,11 @@ pub struct Unicode
   # character (Cf), a modifier letter (Lm) and a modifier symbol (Sk) are.
   # Answered from the categories and a list of punctuation, `"ΑΣ\u200BΑ"`
   # lowered to a final `ς` and `"\u216BΣ"` to `σ`.
-  private def self.cased?(cp : Int32) : Bool
+  private def self.cased?(cp: Int32) -> Bool
     in_category?(cased_table, cp)
   end
 
-  private def self.case_ignorable?(cp : Int32) : Bool
+  private def self.case_ignorable?(cp: Int32) -> Bool
     in_category?(case_ignorable_table, cp)
   end
 
@@ -3628,7 +3628,7 @@ pub struct Unicode
   # the length of the maximal ill-formed subpart there — the bytes that could
   # still have begun a well-formed sequence, at least the one byte. That is
   # the unit U+FFFD replaces, which is what the standard recommends.
-  private def self.sequence_at(bytes : String | Array(UInt8), size : Int32, at : Int32) : Int32
+  private def self.sequence_at(bytes: String | Array(UInt8), size: Int32, at: Int32) -> Int32
     lead = bytes[at]
     return 1 if lead < 0x80_u8
     need = 0
@@ -3667,7 +3667,7 @@ pub struct Unicode
     taken
   end
 
-  private def self.valid_bytes?(bytes : String | Array(UInt8), size : Int32) : Bool
+  private def self.valid_bytes?(bytes: String | Array(UInt8), size: Int32) -> Bool
     at = 0
     while at < size
       length = sequence_at(bytes, size, at)
@@ -3678,16 +3678,16 @@ pub struct Unicode
   end
 
   # Whether the string's bytes are well-formed UTF-8.
-  def self.valid?(text : String) : Bool
+  def self.valid?(text: String) -> Bool
     valid_bytes?(text, text.bytesize)
   end
 
   # Whether the bytes are well-formed UTF-8.
-  def self.valid?(bytes : Array(UInt8)) : Bool
+  def self.valid?(bytes: Array(UInt8)) -> Bool
     valid_bytes?(bytes, bytes.size)
   end
 
-  private def self.clean_bytes(bytes : String | Array(UInt8), size : Int32) : String
+  private def self.clean_bytes(bytes: String | Array(UInt8), size: Int32) -> String
     total = 0
     at = 0
     while at < size
@@ -3717,17 +3717,17 @@ pub struct Unicode
 
   # The string with every maximal ill-formed subpart replaced by U+FFFD; a
   # well-formed string is answered as it is.
-  def self.clean(text : String) : String
+  def self.clean(text: String) -> String
     return text if valid?(text)
     clean_bytes(text, text.bytesize)
   end
 
   # The bytes as a string, every maximal ill-formed subpart replaced by U+FFFD.
-  def self.clean(bytes : Array(UInt8)) : String
+  def self.clean(bytes: Array(UInt8)) -> String
     clean_bytes(bytes, bytes.size)
   end
 
-  private def self.check_utf8(text : String) : Nil
+  private def self.check_utf8(text: String) -> Nil
     bytes = text
     size = text.bytesize
     at = 0
@@ -3738,7 +3738,7 @@ pub struct Unicode
     end
   end
 
-  private def self.ascii_only?(text : String) : Bool
+  private def self.ascii_only?(text: String) -> Bool
     bytes = text
     at = 0
     while at < text.bytesize
@@ -3748,21 +3748,21 @@ pub struct Unicode
     true
   end
 
-  private def self.utf8_width(cp : Int32) : Int32
+  private def self.utf8_width(cp: Int32) -> Int32
     return 1 if cp < 0x80
     return 2 if cp < 0x800
     return 3 if cp < 0x10000
     4
   end
 
-  private def self.codepoints(text : String) : Array(Int32)
+  private def self.codepoints(text: String) -> Array(Int32)
     points = Array(Int32).new(text.size)
     text.each_char { |char| points << char.ord }
     points
   end
 
   # A string from code points, each in one to four bytes.
-  private def self.from_codepoints(points : Array(Int32)) : String
+  private def self.from_codepoints(points: Array(Int32)) -> String
     total = 0
     points.each { |cp| total = total + utf8_width(cp) }
     buffer = ""
@@ -3776,7 +3776,7 @@ pub struct Unicode
 
   # The string's UTF-16 code units: one per character up to U+FFFF, a
   # surrogate pair above.
-  def self.encode_utf16(text : String) : Array(UInt16)
+  def self.encode_utf16(text: String) -> Array(UInt16)
     check_utf8(text)
     units = Array(UInt16).new(text.size)
     text.each_char do |char|
@@ -3793,7 +3793,7 @@ pub struct Unicode
   end
 
   # The string the UTF-16 code units spell, or nil at an unpaired surrogate.
-  def self.decode_utf16?(units : Array(UInt16)) : String?
+  def self.decode_utf16?(units: Array(UInt16)) -> String?
     at = unpaired_surrogate(units)
     return nil if at >= 0
     decode_units(units)
@@ -3801,14 +3801,14 @@ pub struct Unicode
 
   # The string the UTF-16 code units spell. An unpaired surrogate is refused
   # with its index: `unpaired surrogate 0xD800 at index 3`.
-  def self.decode_utf16(units : Array(UInt16)) : String
+  def self.decode_utf16(units: Array(UInt16)) -> String
     at = unpaired_surrogate(units)
     raise "unpaired surrogate 0x#{units[at].to_i32.to_s(16).upcase} at index #{at}" if at >= 0
     decode_units(units)
   end
 
   # The index of the first surrogate without its partner, or -1.
-  private def self.unpaired_surrogate(units : Array(UInt16)) : Int32
+  private def self.unpaired_surrogate(units: Array(UInt16)) -> Int32
     index = 0
     while index < units.size
       unit = units[index].to_i32
@@ -3826,7 +3826,7 @@ pub struct Unicode
     -1
   end
 
-  private def self.decode_units(units : Array(UInt16)) : String
+  private def self.decode_units(units: Array(UInt16)) -> String
     points = Array(Int32).new(units.size)
     index = 0
     while index < units.size
@@ -3861,7 +3861,7 @@ pub struct Unicode
   HANGUL_S_COUNT =  11172 # L_COUNT * N_COUNT
 
   # The string in the given normalization form, NFC when none is named.
-  def self.normalize(text : String, form : NormalizationForm = NormalizationForm::NFC) : String
+  def self.normalize(text: String, form: NormalizationForm = NormalizationForm::NFC) -> String
     check_utf8(text)
     return text if ascii_only?(text)
     points = Array(Int32).new(text.size)
@@ -3875,11 +3875,11 @@ pub struct Unicode
   end
 
   # Whether the string is already in the given form.
-  def self.normalized?(text : String, form : NormalizationForm = NormalizationForm::NFC) : Bool
+  def self.normalized?(text: String, form: NormalizationForm = NormalizationForm::NFC) -> Bool
     normalize(text, form) == text
   end
 
-  private def self.combining_class(cp : Int32) : Int32
+  private def self.combining_class(cp: Int32) -> Int32
     table = combining_class_table
     at = search_range(table, 3, cp)
     at < 0 ? 0 : table[at + 2]
@@ -3888,17 +3888,17 @@ pub struct Unicode
   # Appends the full decomposition of *cp*: Hangul by arithmetic, then the
   # canonical mapping, then — under a compatibility form — the compatibility
   # mapping, each part decomposed again.
-  private def self.decompose(points : Array(Int32), cp : Int32,
-                             compatibility : Bool) : Nil
+  private def self.decompose(points: Array(Int32), cp: Int32,
+                             compatibility: Bool) -> Nil
     decompose_into(points, cp, compatibility, canonical_decomposition_table,
       compatibility_decomposition_table, compatibility_data_table)
   end
 
-  private def self.decompose_into(points : Array(Int32), cp : Int32,
-                                  compatibility : Bool,
-                                  canonical : RisCodeTable,
-                                  compat : RisCodeTable,
-                                  data : RisCodeTable) : Nil
+  private def self.decompose_into(points: Array(Int32), cp: Int32,
+                                  compatibility: Bool,
+                                  canonical: RisCodeTable,
+                                  compat: RisCodeTable,
+                                  data: RisCodeTable) -> Nil
     if cp >= HANGUL_S_BASE && cp < HANGUL_S_BASE + HANGUL_S_COUNT
       s_index = cp - HANGUL_S_BASE
       points << HANGUL_L_BASE + s_index // HANGUL_N_COUNT
@@ -3935,7 +3935,7 @@ pub struct Unicode
 
   # Sorts every run of code points with a non-zero combining class by that
   # class, stably: the canonical ordering algorithm.
-  private def self.canonical_order(points : Array(Int32)) : Nil
+  private def self.canonical_order(points: Array(Int32)) -> Nil
     size = points.size
     start = 0
     while start < size
@@ -3967,7 +3967,7 @@ pub struct Unicode
 
   # The primary composite of *first* and *second*, or -1: Hangul by
   # arithmetic, everything else from the table.
-  private def self.composite(first : Int32, second : Int32) : Int32
+  private def self.composite(first: Int32, second: Int32) -> Int32
     if first >= HANGUL_L_BASE && first < HANGUL_L_BASE + HANGUL_L_COUNT &&
        second >= HANGUL_V_BASE && second < HANGUL_V_BASE + HANGUL_V_COUNT
       return HANGUL_S_BASE + (first - HANGUL_L_BASE) * HANGUL_N_COUNT + (second - HANGUL_V_BASE) * HANGUL_T_COUNT
@@ -3998,7 +3998,7 @@ pub struct Unicode
   # The canonical composition algorithm over decomposed, ordered code points:
   # each starter takes every following character that composes with it and
   # is not blocked by a mark of the same or higher class in between.
-  private def self.compose(points : Array(Int32)) : Nil
+  private def self.compose(points: Array(Int32)) -> Nil
     size = points.size
     return if size == 0
     written = 0
@@ -4060,21 +4060,21 @@ pub struct Unicode
   # two regional indicators, a family emoji joined by ZWJs, a Devanagari
   # conjunct - is one string. A piece of ill-formed UTF-8 is a cluster of
   # its own, as the U+FFFD that stands for it would be.
-  def self.graphemes(text : String) : Array(String)
+  def self.graphemes(text: String) -> Array(String)
     found = [] of String
     each_grapheme(text) { |cluster| found << cluster }
     found
   end
 
   # How many grapheme clusters the string has: what a reader counts.
-  def self.grapheme_size(text : String) : Int32
+  def self.grapheme_size(text: String) -> Int32
     count = 0
     each_grapheme(text) { |cluster| count = count + 1 }
     count
   end
 
   # Each grapheme cluster, in order.
-  def self.each_grapheme(text : String, & : String -> _) : Nil
+  def self.each_grapheme(text: String, & : String -> _) -> Nil
     bytes = text
     size = text.bytesize
     return if size == 0
@@ -4120,7 +4120,7 @@ pub struct Unicode
 
   # UAX #29's rules between a code point and the next, in its order: true
   # is a boundary.
-  private def self.grapheme_break?(before : Int32, after : Int32, indicators : Int32, joined : Bool, linked : Bool) : Bool
+  private def self.grapheme_break?(before: Int32, after: Int32, indicators: Int32, joined: Bool, linked: Bool) -> Bool
     left = before & 15
     right = after & 15
     return false if left == GCB_CR && right == GCB_LF                                                          # GB3
@@ -4138,7 +4138,7 @@ pub struct Unicode
     true                                                                                                       # GB999
   end
 
-  private def self.grapheme_value(cp : Int32) : Int32
+  private def self.grapheme_value(cp: Int32) -> Int32
     return 0 if cp >= 0x20 && cp < 0x7F
     table = grapheme_table
     at = search_range(table, 3, cp)
@@ -4146,7 +4146,7 @@ pub struct Unicode
   end
 
   # The code point a well-formed sequence of *length* bytes at *at* spells.
-  private def self.code_point_at(bytes : String | Array(UInt8), at : Int32, length : Int32) : Int32
+  private def self.code_point_at(bytes: String | Array(UInt8), at: Int32, length: Int32) -> Int32
     lead = bytes[at].to_i32
     return lead if length == 1
     cp = length == 2 ? lead & 0x1F : (length == 3 ? lead & 0x0F : lead & 0x07)
@@ -4161,15 +4161,15 @@ end
 
 # The other library's names for the same questions, on the string.
 struct ::String
-  def graphemes : Array(String)
+  def graphemes -> Array(String)
     Std::Unicode::Unicode.graphemes(self)
   end
 
-  def grapheme_size : Int32
+  def grapheme_size -> Int32
     Std::Unicode::Unicode.grapheme_size(self)
   end
 
-  def each_grapheme(& : String -> _) : Nil
+  def each_grapheme(& : String -> _) -> Nil
     Std::Unicode::Unicode.each_grapheme(self) { |cluster| yield cluster }
   end
 end
@@ -4178,15 +4178,15 @@ end
 # six bits apiece from `0` up, biased by 2^23 (scripts/generate_unicode_std.py).
 @[OnTape]
 struct RisCodeTable
-  def initialize(@text : String)
+  def initialize(@text: String)
   end
 
-  def size : Int32
+  def size -> Int32
     @text.bytesize >> 2
   end
 
   @[AlwaysInline]
-  def [](index : Int32) : Int32
+  def [](index: Int32) -> Int32
     at = index << 2
     ((@text.byte_at(at).to_i32 &- 48) << 18) &+
       ((@text.byte_at(at &+ 1).to_i32 &- 48) << 12) &+

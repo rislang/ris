@@ -2,28 +2,28 @@ module test/ris/owned
 
 # A retained destination says what it accepts in its interface.
 class Cache
-  getter body : String
+  getter body: String
 
   def initialize
     @body = ""
   end
 
-  def store(body : String) : Nil
+  def store(body: String) -> Nil
     @body = body
   end
 end
 
 # The copy a caller keeps, made at the boundary it leaves the tape by.
-def retain(text : String) : String
+def retain(text: String) -> String
   text.to_s
 end
 
 # A method name describes the work; the return type describes the lifetime.
-def page : String
+def page -> String
   String.build(1) { |writer| writer.append("café <&>") }
 end
 
-def retained_page : String
+def retained_page -> String
   kept = ""
   tape do
     kept = page.copy_to(Program.tape)

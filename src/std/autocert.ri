@@ -169,18 +169,18 @@ import std/time::{Time, Span}
 # Why a certificate could not be had, or the cache not read or written.
 @[OnTape]
 pub struct AutocertError
-  getter detail : String
+  getter detail: String
 
-  def initialize(@detail : String)
+  def initialize(@detail: String)
   end
 
-  def to_s : String
+  def to_s -> String
     message
   end
 end
 
 impl Error for AutocertError
-  def message : String
+  def message -> String
     "autocert: #{@detail}"
   end
 end
@@ -189,9 +189,9 @@ end
 # key, nil for a key not held. Every value it is given holds a private
 # key.
 pub trait AutocertCache
-  abstract def get(key : String) : String | AutocertError | Nil
-  abstract def put(key : String, data : String) : AutocertError?
-  abstract def delete(key : String) : AutocertError?
+  abstract def get(key: String) -> String | AutocertError | Nil
+  abstract def put(key: String, data: String) -> AutocertError?
+  abstract def delete(key: String) -> AutocertError?
 end
 
 # A cache in a directory: an entry a file named by its key. The directory
@@ -199,14 +199,14 @@ end
 # an entry is written to a file of its own in it, created 0600 (the
 # umask may take more away, never less), then renamed over the old one.
 pub class AutocertDirCache
-  getter dir : String
+  getter dir: String
 
-  def initialize(@dir : String)
+  def initialize(@dir: String)
   end
 
   # A key that is a file in the directory and nothing else: no separator,
   # not empty, not `.` or `..`.
-  private def path(key : String) : String | AutocertError
+  private def path(key: String) -> String | AutocertError
     if key.empty? || key == "." || key == ".." || key.includes?("/") || key.includes?("\\")
       return AutocertError.new("#{key.inspect} is not a cache key")
     end
@@ -215,20 +215,20 @@ pub class AutocertDirCache
 end
 
 impl AutocertCache for AutocertDirCache
-  def get(key : String) : String | AutocertError | Nil
+  def get(key: String) -> String | AutocertError | Nil
     path = path(key)
     return path if path.is_a?(AutocertError)
     return nil unless File.exists?(path)
     AutocertFiles.read(path)
   end
 
-  def put(key : String, data : String) : AutocertError?
+  def put(key: String, data: String) -> AutocertError?
     path = path(key)
     return path if path.is_a?(AutocertError)
     AutocertFiles.put(@dir, path, data)
   end
 
-  def delete(key : String) : AutocertError?
+  def delete(key: String) -> AutocertError?
     path = path(key)
     return path if path.is_a?(AutocertError)
     return nil unless File.exists?(path)
@@ -246,7 +246,7 @@ end
 # the call run as a task whose panic is read as its answer.
 struct AutocertFiles
   @[TaskClosureUnsafe("joins the reader before closing its packed input")]
-  def self.read(path : String) : String | AutocertError | Nil
+  def self.read(path: String) -> String | AutocertError | Nil
     # What the group's block learns stays in locals made before it: its
     # own scratch ends with it. 0: read, 1: panicked, 2: cancelled, 3: gone.
     kept = ""
@@ -275,7 +275,7 @@ struct AutocertFiles
   end
 
   @[TaskClosureUnsafe("joins the writer before closing its packed input")]
-  def self.put(dir : String, path : String, data : String) : AutocertError?
+  def self.put(dir: String, path: String, data: String) -> AutocertError?
     image = RisTaskConfig.new({dir.as_tape, path.as_tape, data.as_tape})
     defer image.close
     why = ""
@@ -305,7 +305,7 @@ struct AutocertFiles
   end
 
   @[TaskClosureUnsafe("joins cleanup before closing its packed input")]
-  def self.delete(path : String) : AutocertError?
+  def self.delete(path: String) -> AutocertError?
     image = RisTaskConfig.new(path.as_tape)
     defer image.close
     why = ""
@@ -326,18 +326,18 @@ end
 # The dates a manager retains for a name and its next renewal. Parsed
 # identities belong to the handshake that uses them.
 pub struct RisAutocertHeld
-  getter not_before_ms : Int64
-  getter not_after_ms : Int64
+  getter not_before_ms: Int64
+  getter not_after_ms: Int64
   # When renewal is next tried: its due time, later after failures.
-  property renew_at_ms : Int64
-  property failures : Int32 = 0
+  property renew_at_ms: Int64
+  property failures: Int32 = 0
 
-  def initialize(@not_before_ms : Int64, @not_after_ms : Int64,
-                 @renew_at_ms : Int64)
+  def initialize(@not_before_ms: Int64, @not_after_ms: Int64,
+                 @renew_at_ms: Int64)
   end
 
   # Whether a handshake at *now_ms* may be shown it.
-  def current?(now_ms : Int64) : Bool
+  def current?(now_ms: Int64) -> Bool
     now_ms >= @not_before_ms && now_ms < @not_after_ms
   end
 end
@@ -345,23 +345,23 @@ end
 # Configuration is finite Copyable data, including PEM trust roots.
 @[OnTape]
 pub struct AutocertConfig
-  getter directory_url : String
-  getter cache_dir : String
-  getter hosts : Array(String)
-  property email : String = "".as_tape
-  property accept_terms : Bool = false
-  property wait_ms : Int32 = 60000
-  property retry_ms : Int32 = 60000
-  property renew_before_ms : Int64 = 2592000000_i64
-  property challenges : Array(String)
-  property roots_pem : String = "".as_tape
-  property ca_roots_pem : String = "".as_tape
+  getter directory_url: String
+  getter cache_dir: String
+  getter hosts: Array(String)
+  property email: String = "".as_tape
+  property accept_terms: Bool = false
+  property wait_ms: Int32 = 60000
+  property retry_ms: Int32 = 60000
+  property renew_before_ms: Int64 = 2592000000_i64
+  property challenges: Array(String)
+  property roots_pem: String = "".as_tape
+  property ca_roots_pem: String = "".as_tape
 
-  def initialize(@directory_url : String, @cache_dir : String, @hosts : Array(String))
+  def initialize(@directory_url: String, @cache_dir: String, @hosts: Array(String))
     @challenges = ["tls-alpn-01".as_tape, "http-01".as_tape]
   end
 
-  def allows?(name : String) : Bool
+  def allows?(name: String) -> Bool
     @hosts.any? { |host| AutocertView.normalize(host) == name }
   end
 end
@@ -373,32 +373,32 @@ end
 
 @[OnTape]
 pub struct AutocertOrder
-  getter name : String
-  getter control : AutocertControl
+  getter name: String
+  getter control: AutocertControl
 
-  def initialize(@name : String, @control : AutocertControl = AutocertControl::Certificate)
+  def initialize(@name: String, @control: AutocertControl = AutocertControl::Certificate)
   end
 
-  def self.stop : AutocertOrder
+  def self.stop -> AutocertOrder
     new("".as_tape, AutocertControl::Stop)
   end
 end
 
 @[OnTape]
 struct RisAutocertFlight
-  getter config : AutocertConfig
-  getter name : String
-  getter delay : Int64
+  getter config: AutocertConfig
+  getter name: String
+  getter delay: Int64
 
-  def initialize(@config : AutocertConfig, @name : String, @delay : Int64)
+  def initialize(@config: AutocertConfig, @name: String, @delay: Int64)
   end
 end
 
 @[OnTape]
 struct RisAutocertRead
-  getter value : RisAutocertHeld? = nil
+  getter value: RisAutocertHeld? = nil
 
-  def initialize(view : V, name : String, now_ms : Int64) forall V
+  def initialize(view: V, name: String, now_ms: Int64) forall V
     text = view.cache.get(name)
     return unless text.is_a?(String)
     identity = TlsIdentity.new(text, text)
@@ -408,7 +408,7 @@ struct RisAutocertRead
     @value = got
   end
 
-  def self.result(parsed : RisAutocertRead) : RisAutocertHeld?
+  def self.result(parsed: RisAutocertRead) -> RisAutocertHeld?
     parsed.value
   end
 end
@@ -417,10 +417,10 @@ end
 # fills these local owners before the result is published.
 @[OnTape]
 struct RisAutocertIdentity
-  getter value : TlsIdentity | TlsError
+  getter value: TlsIdentity | TlsError
 
-  def initialize(view : V, server_name : String?,
-                 alpn : Array(String) | Nil, left_ms : Int32?) forall V
+  def initialize(view: V, server_name: String?,
+                 alpn: Array(String) | Nil, left_ms: Int32?) forall V
     text = view.identity_text(server_name, alpn, left_ms)
     if text.is_a?(TlsError)
       @value = text
@@ -443,7 +443,7 @@ struct RisAutocertIdentity
     @value = identity
   end
 
-  def self.result(parsed : RisAutocertIdentity) : TlsIdentity | TlsError
+  def self.result(parsed: RisAutocertIdentity) -> TlsIdentity | TlsError
     parsed.value
   end
 end
@@ -452,11 +452,11 @@ end
 module RisAutocertViewState
   ACCOUNT_KEY  = "acme_account+key"
   MAX_RETRY_MS = 3600000_i64
-  getter config : AutocertConfig
-  getter cache : AutocertDirCache
-  @placeholder : TlsIdentity? = nil
+  getter config: AutocertConfig
+  getter cache: AutocertDirCache
+  @placeholder: TlsIdentity? = nil
 
-  def initialize(@config : AutocertConfig)
+  def initialize(@config: AutocertConfig)
     @cache = AutocertDirCache.new(@config.cache_dir)
     made = AutocertPem.new_key
     now = Time.utc
@@ -467,7 +467,7 @@ module RisAutocertViewState
     @placeholder = identity
   end
 
-  def self.normalize(host : String) : String
+  def self.normalize(host: String) -> String
     name = TlsClient.server_name_for(host)
     name.is_a?(TlsError) ? host : name.downcase
   end
@@ -477,7 +477,7 @@ module RisAutocertViewState
   # `identity` is a self-signed certificate for `autocert.invalid` that
   # no handshake is shown: the manager answers each one itself.
   @[TaskClosureUnsafe("TLS callbacks run on the view owner task before its tape ends")]
-  def tls_config(config : TlsServerConfig, alpn : Array(String) = ["http/1.1"]) : Nil
+  def tls_config(config: TlsServerConfig, alpn: Array(String) = ["http/1.1"]) -> Nil
     config.alpn.clear
     config.alpn.concat(alpn)
     config.alpn << AcmeTlsAlpn01::PROTOCOL unless config.alpn.includes?(AcmeTlsAlpn01::PROTOCOL)
@@ -485,17 +485,17 @@ module RisAutocertViewState
     nil
   end
 
-  def placeholder : TlsIdentity
+  def placeholder -> TlsIdentity
     @placeholder.as(TlsIdentity)
   end
 
-  def identity_for(server_name : String?, alpn : Array(String) | Array(String) | Nil, left_ms : Int32? = nil) : TlsIdentity | TlsError
+  def identity_for(server_name: String?, alpn: Array(String) | Array(String) | Nil, left_ms: Int32? = nil) -> TlsIdentity | TlsError
     RisAutocertIdentity.result(RisAutocertIdentity.new(self,
       server_name, alpn, left_ms))
   end
 
-  def identity_text(server_name : String?, alpn : Array(String) | Nil,
-                    left_ms : Int32?) : String | TlsError
+  def identity_text(server_name: String?, alpn: Array(String) | Nil,
+                    left_ms: Int32?) -> String | TlsError
     return TlsError.new("autocert: the client names no host (server_name)", TlsAlert::UNRECOGNIZED_NAME) unless server_name
     name = server_name.downcase
     if alpn && alpn.size == 1 && alpn[0] == AcmeTlsAlpn01::PROTOCOL
@@ -515,7 +515,7 @@ module RisAutocertViewState
   end
 
   # Read the current PEM anew, including rewrites in the same clock tick.
-  def certificate(name : String, left_ms : Int32? = nil) : RisAutocertHeld | AutocertError
+  def certificate(name: String, left_ms: Int32? = nil) -> RisAutocertHeld | AutocertError
     return AutocertError.new("#{name.inspect} is not a name this manager answers for") unless @config.allows?(name)
     limit = @config.wait_ms
     cut = left_ms ? left_ms < limit : false
@@ -546,7 +546,7 @@ module RisAutocertViewState
     end
   end
 
-  def cached_failure(name : String, now : Int64) : AutocertError?
+  def cached_failure(name: String, now: Int64) -> AutocertError?
     text = @cache.get("#{name}.error")
     return text if text.is_a?(AutocertError)
     return nil unless text.is_a?(String)
@@ -557,21 +557,21 @@ module RisAutocertViewState
     AutocertError.new(lines[1])
   end
 
-  def remember(name : String, error : AutocertError, until_ms : Int64) : AutocertError?
+  def remember(name: String, error: AutocertError, until_ms: Int64) -> AutocertError?
     @cache.put("#{name}.error", "#{until_ms}\n#{error.detail}")
   end
 
-  def load(name : String, now_ms : Int64) : RisAutocertHeld?
+  def load(name: String, now_ms: Int64) -> RisAutocertHeld?
     read(name, now_ms)
   end
 
   # The manager retains dates; parsing owners are local to its caller.
-  def read(name : String, now_ms : Int64) : RisAutocertHeld?
+  def read(name: String, now_ms: Int64) -> RisAutocertHeld?
     RisAutocertRead.result(RisAutocertRead.new(self, name, now_ms))
   end
 
-  def held_of(name : String, text : String, identity : TlsIdentity,
-              chain_store : RisCertificateStore) : RisAutocertHeld | AutocertError
+  def held_of(name: String, text: String, identity: TlsIdentity,
+              chain_store: RisCertificateStore) -> RisAutocertHeld | AutocertError
     if problem = identity.error
       return AutocertError.new("the certificate for #{name}: #{problem.message}")
     end
@@ -593,7 +593,7 @@ module RisAutocertViewState
   end
 
   # `roots`, or the system's, read into the caller's *store*.
-  private def trust(store : SystemRoots) : AutocertError?
+  private def trust(store: SystemRoots) -> AutocertError?
     unless @config.roots_pem.empty?
       if given = store.read_pem(@config.roots_pem)
         return AutocertError.new(given.message)
@@ -606,14 +606,14 @@ module RisAutocertViewState
     nil
   end
 
-  def renew_time(not_before_ms : Int64, not_after_ms : Int64) : Int64
+  def renew_time(not_before_ms: Int64, not_after_ms: Int64) -> Int64
     life = not_after_ms - not_before_ms
     ahead = @config.renew_before_ms
     return not_after_ms - ahead if ahead < life
     not_before_ms + life * 2_i64 // 3_i64
   end
 
-  def backoff(count : Int32) : Int64
+  def backoff(count: Int32) -> Int64
     wait = @config.retry_ms.to_i64
     i = 1
     while i < count && wait < MAX_RETRY_MS
@@ -624,15 +624,15 @@ module RisAutocertViewState
   end
 
   # Process counters are cache data too; views never reach manager state.
-  def orders : Int32
+  def orders -> Int32
     statistics(0)
   end
 
-  def renewals : Int32
+  def renewals -> Int32
     statistics(1)
   end
 
-  private def statistics(index : Int32) : Int32
+  private def statistics(index: Int32) -> Int32
     text = @cache.get("autocert+stats")
     return 0 unless text.is_a?(String)
     fields = text.split("\n")
@@ -641,7 +641,7 @@ module RisAutocertViewState
 
   # Whether *req* was an http-01 challenge, then answered into *res* from
   # the cache (`AcmeHttp01#answer`'s answers). False for any other path.
-  def answer(req : Incoming, res : Outgoing) : Bool
+  def answer(req: Incoming, res: Outgoing) -> Bool
     path = req.path
     return false unless path.starts_with?(AcmeHttp01::PATH)
     unless req.method == "GET" || req.method == "HEAD"
@@ -661,7 +661,7 @@ module RisAutocertViewState
     true
   end
 
-  def add_challenge(name : String, token : String, authorization : String) : AutocertError?
+  def add_challenge(name: String, token: String, authorization: String) -> AutocertError?
     key = AutocertPem.new_key
     der = AcmeTlsAlpn01.certificate(name, authorization, SigningKey.new(key.key))
     return AutocertError.new(der.message) if der.is_a?(AcmeError)
@@ -673,7 +673,7 @@ module RisAutocertViewState
     error
   end
 
-  def remove_challenge(name : String, token : String) : Nil
+  def remove_challenge(name: String, token: String) -> Nil
     @cache.delete("challenge-tls-#{name}")
     @cache.delete("challenge-http-#{token}")
   end
@@ -683,7 +683,7 @@ end
 pub class AutocertView
   include RisAutocertViewState
 
-  def self.normalize(host : String) : String
+  def self.normalize(host: String) -> String
     RisAutocertViewState.normalize(host)
   end
 end
@@ -701,7 +701,7 @@ pub class AutocertIssuer
   # The CA's client lives on this call's tape: the transport, its trust
   # and the ACME session are made here and handed down, not kept in
   # fields, so nothing views a scope that has ended.
-  def issue(name : String) : AutocertError?
+  def issue(name: String) -> AutocertError?
     trust = TlsConfig.new
     trust.alpn = ["http/1.1"]
     unless @config.ca_roots_pem.empty?
@@ -723,7 +723,7 @@ pub class AutocertIssuer
   end
 
   # The account key read from the cache, or made and put there.
-  private def account_key : SigningKey | AutocertError
+  private def account_key -> SigningKey | AutocertError
     stored = @cache.get(ACCOUNT_KEY)
     return stored if stored.is_a?(AutocertError)
     if stored
@@ -739,7 +739,7 @@ pub class AutocertIssuer
 
   # *session*'s directory read and its account registered (or found:
   # RFC 8555 section 7.3.1 answers an existing key with its account).
-  private def open_account(session : AcmeClient) : AutocertError?
+  private def open_account(session: AcmeClient) -> AutocertError?
     if problem = session.error
       return AutocertError.new("the CA's directory: #{problem.message}")
     end
@@ -754,7 +754,7 @@ pub class AutocertIssuer
   # cache: an order proved by each of `challenges` in turn - a fresh order
   # for the next only when the last one's authorization failed - and
   # finalized.
-  private def order(acme : AcmeClient, name : String, failures : String::Builder) : RisAutocertHeld | AutocertError
+  private def order(acme: AcmeClient, name: String, failures: String::Builder) -> RisAutocertHeld | AutocertError
     @config.challenges.each do |kind|
       @names.clear
       @names << name
@@ -770,7 +770,7 @@ pub class AutocertIssuer
     AutocertError.new("no certificate for #{name}: #{failures.empty? ? "no challenges to offer" : failures.finish}")
   end
 
-  private def prove(acme : AcmeClient, placed : AcmeOrder, name : String, kind : String) : AutocertError?
+  private def prove(acme: AcmeClient, placed: AcmeOrder, name: String, kind: String) -> AutocertError?
     placed.authorizations.each do |url|
       proved = authorize(acme, url, name, kind)
       return proved if proved
@@ -780,7 +780,7 @@ pub class AutocertIssuer
 
   # *placed*, proved, finalized under a new key; the chain read, checked
   # to be for *name* and the key, and put in the cache with the key.
-  private def finish_order(acme : AcmeClient, placed : AcmeOrder, name : String) : RisAutocertHeld | AutocertError
+  private def finish_order(acme: AcmeClient, placed: AcmeOrder, name: String) -> RisAutocertHeld | AutocertError
     key = AutocertPem.new_key
     done = acme.finalize_order(placed, SigningKey.new(key.key))
     return AutocertError.new("the order for #{name}: #{done.message}") if done.is_a?(AcmeError)
@@ -798,7 +798,7 @@ pub class AutocertIssuer
 
   # The authorization at *url* proved by *kind*, unless it is valid
   # already: the answer put up for the CA, and taken down after.
-  private def authorize(acme : AcmeClient, url : String, name : String, kind : String) : AutocertError?
+  private def authorize(acme: AcmeClient, url: String, name: String, kind: String) -> AutocertError?
     authorization = acme.authorization(url)
     return AutocertError.new(authorization.message) if authorization.is_a?(AcmeError)
     return nil if authorization.status == "valid"
@@ -820,23 +820,23 @@ pub struct Autocert
   @@running = Atomic(Int32).new(0)
 
   # False means the order bound is full; the caller must retry stop.
-  def self.stop : Bool
+  def self.stop -> Bool
     RisBoard.post(AutocertOrder.stop)
   end
 
-  def self.run(config : AutocertConfig) : AutocertError?
+  def self.run(config: AutocertConfig) -> AutocertError?
     run(config, AutocertIssuer)
   end
 
   # An issuer factory also permits local CA doubles without network IO.
-  def self.keep(text : String, into : String::Builder) : String
+  def self.keep(text: String, into: String::Builder) -> String
     at = into.bytesize
     into << text
     into.finish[at, text.bytesize]
   end
 
   # F.new(config).issue(name) publishes PEM or returns AutocertError.
-  def self.run(config : AutocertConfig, factory : F.class) : AutocertError? forall F
+  def self.run(config: AutocertConfig, factory: F.class) -> AutocertError? forall F
     return AutocertError.new("a manager is already running; one board protocol per process") unless @@running.compare_and_set(0, 1)[1]
     defer @@running.set(0)
     view = AutocertView.new(config)
@@ -949,15 +949,15 @@ pub struct Autocert
     nil
   end
 
-  private def self.start_flight(g : IyiGroup, config : AutocertConfig,
-                                name : String, retry_delay : Int64,
-                                factory : F.class) forall F
+  private def self.start_flight(g: IyiGroup, config: AutocertConfig,
+                                name: String, retry_delay: Int64,
+                                factory: F.class) forall F
     RisBoard.post(RisAutocertFlight.new(config, name, retry_delay))
     g.spawn { run_flight(F) }
   end
 
   @[TaskClosureUnsafe("joins the inner flight before releasing its image descriptor")]
-  private def self.run_flight(factory : F.class) : Int32 forall F
+  private def self.run_flight(factory: F.class) -> Int32 forall F
     input = RisBoard.take(RisAutocertFlight)
     return 0 unless input.is_a?(RisAutocertFlight)
     image = RisTaskConfig.new({input.config, input.name, input.delay})
@@ -984,7 +984,7 @@ pub struct Autocert
   end
 
   # Writes *detail* as the flight's failure, kept until its retry time.
-  private def self.record_failure(image : RisTaskConfig, detail : String) : Int32
+  private def self.record_failure(image: RisTaskConfig, detail: String) -> Int32
     settings, flight_name, delay = image.read(Tuple(AutocertConfig, String, Int64))
     worker_cache = AutocertDirCache.new(settings.cache_dir)
     written = worker_cache.put("#{flight_name}.error",
@@ -998,8 +998,8 @@ end
 # itself and the cache needs.
 @[OnTape]
 struct AutocertKey
-  getter key : P256PrivateKey
-  getter bytes : Array(UInt8)
+  getter key: P256PrivateKey
+  getter bytes: Array(UInt8)
 
   def initialize
     @bytes = AutocertPem.secret
@@ -1008,7 +1008,7 @@ struct AutocertKey
     @key = key
   end
 
-  def initialize(@key : P256PrivateKey, @bytes : Array(UInt8))
+  def initialize(@key: P256PrivateKey, @bytes: Array(UInt8))
   end
 end
 
@@ -1017,22 +1017,22 @@ struct AutocertPem
   # The DER of a SEC 1 ECPrivateKey (RFC 5915) on P-256 runs to 121 bytes:
   # version 1, the 32-byte key, the curve's OID, and the 65-byte point.
   # Methods, not constants: an Array constant is heap made at start.
-  def self.sec1_head : Array(UInt8)
+  def self.sec1_head -> Array(UInt8)
     [0x30_u8, 0x77_u8, 0x02_u8, 0x01_u8, 0x01_u8, 0x04_u8, 0x20_u8]
   end
 
-  def self.sec1_curve : Array(UInt8)
+  def self.sec1_curve -> Array(UInt8)
     [0xA0_u8, 0x0A_u8, 0x06_u8, 0x08_u8, 0x2A_u8, 0x86_u8, 0x48_u8, 0xCE_u8, 0x3D_u8, 0x03_u8, 0x01_u8, 0x07_u8,
      0xA1_u8, 0x44_u8, 0x03_u8, 0x42_u8, 0x00_u8]
   end
 
   # A new P-256 key from the system's entropy; drawn again in the 2^-32
   # chance its bytes are not below the group's order.
-  def self.new_key : AutocertKey
+  def self.new_key -> AutocertKey
     AutocertKey.new
   end
 
-  def self.secret : Array(UInt8)
+  def self.secret -> Array(UInt8)
     bytes = Array(UInt8).new(32, 0_u8)
     loop do
       Random::Secure.random_bytes(bytes)
@@ -1042,13 +1042,13 @@ struct AutocertPem
   end
 
   # *made* as an EC PRIVATE KEY block.
-  def self.key(made : AutocertKey) : String
+  def self.key(made: AutocertKey) -> String
     point = made.key.public_point
     raise "autocert: a P-256 point of #{point.size} bytes" unless point.size == 65 && made.bytes.size == 32
     pem("EC PRIVATE KEY", sec1_head + made.bytes + sec1_curve + point)
   end
 
-  def self.pem(label : String, der : Array(UInt8)) : String
+  def self.pem(label: String, der: Array(UInt8)) -> String
     body = Base64.encode(String.build(der.size) { |buf| der.each { |byte| buf.push(byte) } })
     lines = [] of String
     at = 0
@@ -1059,11 +1059,11 @@ struct AutocertPem
     "-----BEGIN #{label}-----\n#{lines.join("\n")}\n-----END #{label}-----\n"
   end
 
-  def self.hex(data : Array(UInt8)) : String
+  def self.hex(data: Array(UInt8)) -> String
     data.map { |x| (x < 16_u8 ? "0" : "") + x.to_s(16) }.join("")
   end
 
-  def self.now_ms : Int64
+  def self.now_ms -> Int64
     Time.utc.to_unix_ms
   end
 end

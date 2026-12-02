@@ -9,21 +9,21 @@ import std/otp::{HOTP, TOTP, OTPAuth, OTPAlgorithm, OTPError}
 import std/time::{Time}
 import std/tuple
 
-def assert_true(cond : Bool, msg : String) : Nil
+def assert_true(cond: Bool, msg: String) -> Nil
   raise "ASSERTION FAILED: #{msg}" unless cond
 end
 
-def assert_str(expected : String, actual : String, msg : String) : Nil
+def assert_str(expected: String, actual: String, msg: String) -> Nil
   raise "ASSERTION FAILED: #{msg}\n  expected #{expected.inspect}\n  got      #{actual.inspect}" unless expected == actual
 end
 
-def bytes(text : String) : Array(UInt8)
+def bytes(text: String) -> Array(UInt8)
   Array(UInt8).new(text.bytesize) { |i| text.byte_at(i) }
 end
 
 # What a parse answered, as one string: the URI written again with the
 # fields that are not in it, or the error's sentence after "error: ".
-def said(answer : OTPAuth | OTPError) : String
+def said(answer: OTPAuth | OTPError) -> String
   if answer.is_a?(OTPError)
     "error: " + answer.message
   else

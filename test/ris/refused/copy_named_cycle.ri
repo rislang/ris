@@ -1,5 +1,5 @@
 class Node
-  getter child : NamedTuple(node: Node?)
+  getter child: NamedTuple(node: Node?)
 
   def initialize
     @child = {node: nil.as(Node?)}

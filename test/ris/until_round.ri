@@ -4,7 +4,7 @@
 # RIS_TAPE_STATS line; the leaking form made a mapping a round.
 module test/ris/until_round
 
-def rounds(n : Int32) : Int32
+def rounds(n: Int32) -> Int32
   total = 0
   i = 0
   until i == n

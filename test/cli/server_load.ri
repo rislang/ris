@@ -31,7 +31,7 @@ STACK_BOUND =   8
 # One connection, server side: read (which parks), answer, and report the
 # stack it ran on, so the caller can count how many stacks the run used.
 # The socket parks by itself now; nothing here names the poller.
-pub def serve(client : IyiSocket) : UInt64
+pub def serve(client: IyiSocket) -> UInt64
   top = IyiScheduler.current.stack_top
   case request = client.read(256)
   in Cancelled, SocketError
@@ -57,7 +57,7 @@ pub def serve(client : IyiSocket) : UInt64
 end
 
 # One connection, client side: the other half of the same park.
-pub def ask(port : Int32, id : Int32) : Int32
+pub def ask(port: Int32, id: Int32) -> Int32
   case socket = IyiSocket.connect("127.0.0.1", port)
   in Cancelled, SocketError
     1
@@ -79,7 +79,7 @@ end
 
 # Garbage, so the collections happen while fibers are parked rather than
 # after the run.
-pub def churn : Int32
+pub def churn -> Int32
   n = 0
   while n < 200000
     junk = "filler-" + n.to_s + "-" + n.to_s
@@ -95,7 +95,7 @@ end
 # So somebody asks: objects across that whole range of sizes, held over
 # a park, which is exactly when the kernel writes events. If the buffer
 # was freed, these are what it overwrites, and the bytes say so.
-pub def canaries(rounds : Int32) : Int32
+pub def canaries(rounds: Int32) -> Int32
   unit = "0123456789"
   bad = 0
   n = 0
@@ -124,7 +124,7 @@ end
 record ServerPort, port : Int32
 record ServerTop, top : UInt64
 
-def serve_next(listener : IyiSocket) : Nil
+def serve_next(listener: IyiSocket) -> Nil
   accepted = listener.accept.or_panic
   group do |connection|
     connection.spawn do

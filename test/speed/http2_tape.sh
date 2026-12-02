@@ -27,11 +27,11 @@ for label, source in zip(('base', 'tape'), sys.argv[1:3]):
         # connection window again. Both variants use exactly these hooks.
         text = text.replace('class H2Connection\n', '''
 pub class H2Connection
-  def bench_settled : Nil
+  def bench_settled -> Nil
     @settled = true
   end
 
-  def bench_drain : Int32
+  def bench_drain -> Int32
     size = @pending_size
     @send_window = WINDOW
     @pending.clear
@@ -41,7 +41,7 @@ pub class H2Connection
 ''')
         text = text.replace('class Conn\n', '''
 pub class Conn
-  def bench_seed(text : String, id : Int32) : Nil
+  def bench_seed(text: String, id: Int32) -> Nil
     raise "fixture too large" if text.bytesize > @capacity
     @data.copy_from(text.to_unsafe, text.bytesize)
     @start = 0

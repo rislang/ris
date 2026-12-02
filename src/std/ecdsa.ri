@@ -65,19 +65,19 @@ import std/digest::{SHA256, SHA384, SHA512}
 # What reading a key answers for bytes that are not an ECDSA public key.
 @[OnTape]
 pub struct EcdsaError
-  getter message : String
+  getter message: String
 
-  def initialize(message : String)
+  def initialize(message: String)
     @message = "ecdsa: #{message}"
   end
 
-  def to_s : String
+  def to_s -> String
     @message
   end
 end
 
 impl Error for EcdsaError
-  def message : String
+  def message -> String
     @message
   end
 end
@@ -88,7 +88,7 @@ pub enum EcdsaHash
   SHA384
   SHA512
 
-  def digest(data : Array::View(UInt8)) : Array(UInt8)
+  def digest(data: Array::View(UInt8)) -> Array(UInt8)
     case self
     when EcdsaHash::SHA256 then Std::Digest::SHA256.hash_bytes(data)
     when EcdsaHash::SHA384 then Std::Digest::SHA384.hash_bytes(data)
@@ -104,7 +104,7 @@ pub enum EcdsaCurve
   P521
 
   # The curve's OID, as a key's AlgorithmIdentifier names it.
-  def oid : String
+  def oid -> String
     case self
     when EcdsaCurve::P256 then "1.2.840.10045.3.1.7"
     when EcdsaCurve::P384 then "1.3.132.0.34"
@@ -113,7 +113,7 @@ pub enum EcdsaCurve
   end
 
   # The length of the group's order n in bits.
-  def bits : Int32
+  def bits -> Int32
     case self
     when EcdsaCurve::P256 then 256
     when EcdsaCurve::P384 then 384
@@ -122,11 +122,11 @@ pub enum EcdsaCurve
   end
 
   # The bytes a coordinate, or a scalar, is written in.
-  def size : Int32
+  def size -> Int32
     (bits + 7) // 8
   end
 
-  def self.from_oid(oid : String) : EcdsaCurve?
+  def self.from_oid(oid: String) -> EcdsaCurve?
     return EcdsaCurve::P256 if oid == EcdsaCurve::P256.oid
     return EcdsaCurve::P384 if oid == EcdsaCurve::P384.oid
     return EcdsaCurve::P521 if oid == EcdsaCurve::P521.oid
@@ -155,11 +155,11 @@ pub struct EcdsaPublicKey
     end
   end
 
-  def initialize(value : EcdsaPublicKey)
+  def initialize(value: EcdsaPublicKey)
     initialize(value.curve, value.x, value.y, value.curve_group)
   end
 
-  private def self.check_point(curve : EcdsaCurve, point : Array(UInt8)) : String?
+  private def self.check_point(curve: EcdsaCurve, point: Array(UInt8)) -> String?
     size = curve.size
     if point.size == size + 1 && (point[0] == 2_u8 || point[0] == 3_u8)
       return "a compressed point, which this does not take"
@@ -176,7 +176,7 @@ pub struct EcdsaPublicKey
     nil
   end
 
-  def initialize(curve : EcdsaCurve, point : Array(UInt8))
+  def initialize(curve: EcdsaCurve, point: Array(UInt8))
     size = curve.size
     if point.size == size + 1 && (point[0] == 2_u8 || point[0] == 3_u8)
       raise("a compressed point, which this does not take")
@@ -190,7 +190,7 @@ pub struct EcdsaPublicKey
     initialize(curve, x, y, group)
   end
 
-  private def self.check_spki(value : DerValue) : String?
+  private def self.check_spki(value: DerValue) -> String?
     fields = check_key_value(EcdsaBytes.asn1_values(value.sequence))
     return "a SubjectPublicKeyInfo of #{fields.size} values, not 2" unless fields.size == 2
     algorithm = check_key_value(EcdsaBytes.asn1_values(fields[0].sequence))
@@ -207,7 +207,7 @@ pub struct EcdsaPublicKey
     result.is_a?(EcdsaError) ? result.message[7, result.message.bytesize - 7].dup : nil
   end
 
-  def initialize(value : DerValue)
+  def initialize(value: DerValue)
     fields = read_key_value(EcdsaBytes.asn1_values(value.sequence))
     raise("a SubjectPublicKeyInfo of #{fields.size} values, not 2") unless fields.size == 2
     algorithm = read_key_value(EcdsaBytes.asn1_values(fields[0].sequence))
@@ -223,22 +223,22 @@ pub struct EcdsaPublicKey
     initialize(read_key_value(EcdsaPublicKey.from_point(curve, read_key_value(EcdsaBytes.asn1_bytes(fields[1].bit_string)))))
   end
 
-  getter curve : EcdsaCurve
-  getter x : BigInt
-  getter y : BigInt
-  @group : EcdsaGroup
+  getter curve: EcdsaCurve
+  getter x: BigInt
+  getter y: BigInt
+  @group: EcdsaGroup
 
-  protected def curve_group : EcdsaGroup
+  protected def curve_group -> EcdsaGroup
     @group
   end
 
   EC_PUBLIC_KEY = "1.2.840.10045.2.1"
 
-  def initialize(@curve : EcdsaCurve, @x : BigInt, @y : BigInt, @group : EcdsaGroup)
+  def initialize(@curve: EcdsaCurve, @x: BigInt, @y: BigInt, @group: EcdsaGroup)
   end
 
   # Copy the finite key shape into a certificate owner's limb runs.
-  def copy_into_certificate(store : S) : EcdsaPublicKey forall S
+  def copy_into_certificate(store: S) -> EcdsaPublicKey forall S
     EcdsaPublicKey.new(@curve, store.certificate_number(@x),
       store.certificate_number(@y),
       EcdsaGroup.new(store.certificate_number(@group.p),
@@ -250,7 +250,7 @@ pub struct EcdsaPublicKey
 
   # The key from a point in SEC 1's uncompressed encoding (section 2.3.3):
   # 0x04, then x and y big-endian at the curve's width.
-  def self.from_point(curve : EcdsaCurve, point : Array(UInt8)) : EcdsaPublicKey | EcdsaError
+  def self.from_point(curve: EcdsaCurve, point: Array(UInt8)) -> EcdsaPublicKey | EcdsaError
     if why = check_point(curve, point)
       EcdsaError.new(why)
     else
@@ -260,11 +260,11 @@ pub struct EcdsaPublicKey
 
   # A SubjectPublicKeyInfo (RFC 5280 section 4.1.2.7) naming
   # id-ecPublicKey and one of the three curves (RFC 5480 section 2.1.1).
-  def self.from_spki(der : Array(UInt8)) : EcdsaPublicKey | EcdsaError
+  def self.from_spki(der: Array(UInt8)) -> EcdsaPublicKey | EcdsaError
     from_spki(EcdsaBytes.asn1_value(Der.parse(der))!)
   end
 
-  def self.from_spki(value : DerValue) : EcdsaPublicKey | EcdsaError
+  def self.from_spki(value: DerValue) -> EcdsaPublicKey | EcdsaError
     if why = check_spki(value)
       EcdsaError.new(why)
     else
@@ -274,7 +274,7 @@ pub struct EcdsaPublicKey
 
   # Whether *signature*, the DER of an Ecdsa-Sig-Value, is this key's
   # signature of *message* under *hash*.
-  def verify(hash : EcdsaHash, message : Array::View(UInt8) | String, signature : Array::View(UInt8)) : Bool
+  def verify(hash: EcdsaHash, message: Array::View(UInt8) | String, signature: Array::View(UInt8)) -> Bool
     parsed = Der.parse(signature)
     return false if parsed.is_a?(Asn1Error)
     fields = parsed.sequence
@@ -288,7 +288,7 @@ pub struct EcdsaPublicKey
   end
 
   # SEC 1 section 4.1.4, steps 1 and 3 to 8.
-  private def check(digest : Array(UInt8), r : BigInt, s : BigInt) : Bool
+  private def check(digest: Array(UInt8), r: BigInt, s: BigInt) -> Bool
     n = @group.n
     return false unless r.positive? && r < n && s.positive? && s < n
     e = BigInt.from_bytes(digest)
@@ -318,23 +318,23 @@ end
 # addition's, so an addition that turns out to be a doubling can call it.
 @[OnTape]
 class EcdsaPlane
-  @k : Int32
-  @size : Int32
+  @k: Int32
+  @size: Int32
   # Every number the plane works on lies in @w, k words at an offset:
   # t (k + 2 words), the 16 scratch slots, m, r2, `check`'s point and
   # Z^2, and `combine`'s three points, laid out once by `initialize`.
-  @w : Array(UInt64)
-  @m : Int32
-  @inv : UInt64
-  @r2 : Int32
-  @t : Int32
-  @s : Int32
-  @point : Int32
-  @zz : Int32
-  @points : Int32
-  @group : EcdsaGroup
+  @w: Array(UInt64)
+  @m: Int32
+  @inv: UInt64
+  @r2: Int32
+  @t: Int32
+  @s: Int32
+  @point: Int32
+  @zz: Int32
+  @points: Int32
+  @group: EcdsaGroup
 
-  def initialize(@group : EcdsaGroup)
+  def initialize(@group: EcdsaGroup)
     @size = @group.size
     @k = (@size + 7) // 8
     k = @k
@@ -362,7 +362,7 @@ class EcdsaPlane
   # below p, and n is below p for all three curves, so x mod n is r when
   # X = r Z^2 or, when r + n is still below p, X = (r + n) Z^2: two
   # products where an inversion would take a few hundred.
-  def check(u1 : BigInt, u2 : BigInt, qx : BigInt, qy : BigInt, r : BigInt) : Bool
+  def check(u1: BigInt, u2: BigInt, qx: BigInt, qy: BigInt, r: BigInt) -> Bool
     k = @k
     point = @point
     return false unless combine(u1, u2, qx, qy, point)
@@ -383,7 +383,7 @@ class EcdsaPlane
   # u1·G + u2·Q into *acc*, both scalars' bits read together from the
   # top: one doubling a bit, and one addition of G, Q or G + Q where
   # either is set. False for a scalar too wide to read.
-  private def combine(u1 : BigInt, u2 : BigInt, qx : BigInt, qy : BigInt, acc : Int32) : Bool
+  private def combine(u1: BigInt, u2: BigInt, qx: BigInt, qy: BigInt, acc: Int32) -> Bool
     k = @k
     a = u1.to_bytes(@size)
     c = u2.to_bytes(@size)
@@ -418,7 +418,7 @@ class EcdsaPlane
   end
 
   # dbl-2001-b, for a = -3, from *p* into *r*, which may be *p*.
-  private def double(p : Int32, r : Int32) : Nil
+  private def double(p: Int32, r: Int32) -> Nil
     k = @k
     x = p
     y = p + k
@@ -475,7 +475,7 @@ class EcdsaPlane
   # add-1998-cmo-2 from *p* and *q* into *r*, which may be *p*, with the
   # cases it cannot take by name: the identity on either side, and equal
   # x, which is the same point (a doubling) or its negative (the identity).
-  private def add_points(p : Int32, q : Int32, r : Int32, affine : Bool = false) : Nil
+  private def add_points(p: Int32, q: Int32, r: Int32, affine: Bool = false) -> Nil
     k = @k
     x1 = p
     y1 = p + k
@@ -551,7 +551,7 @@ class EcdsaPlane
   end
 
   # The affine point (*x*, *y*) at *dst*, Z = 1.
-  private def affine(x : BigInt, y : BigInt, dst : Int32) : Nil
+  private def affine(x: BigInt, y: BigInt, dst: Int32) -> Nil
     k = @k
     enter(x, dst)
     enter(y, dst + k)
@@ -559,13 +559,13 @@ class EcdsaPlane
   end
 
   # *x*, below p, into Montgomery form at *dst*: its words times R^2 / R.
-  private def enter(x : BigInt, dst : Int32) : Nil
+  private def enter(x: BigInt, dst: Int32) -> Nil
     words(x, dst)
     mul(dst, @r2, dst)
   end
 
   # *x*, below 2^(64 k), as k little-endian words at *dst*.
-  private def words(x : BigInt, dst : Int32) : Nil
+  private def words(x: BigInt, dst: Int32) -> Nil
     k = @k
     bytes = x.to_bytes(8 * k)
     raise "ecdsa: #{x} does not fit #{k} words" unless bytes
@@ -582,14 +582,14 @@ class EcdsaPlane
     end
   end
 
-  private def slot(i : Int32) : Int32
+  private def slot(i: Int32) -> Int32
     @s + i * @k
   end
 
   # r = a b / R mod p, by CIOS: k rounds of a times one word of b, each
   # followed by one word's reduction; r may be a or b, being written once
   # both have been read.
-  private def mul(a : Int32, b : Int32, r : Int32) : Nil
+  private def mul(a: Int32, b: Int32, r: Int32) -> Nil
     k = @k
     words = @w
     m = @m
@@ -637,7 +637,7 @@ class EcdsaPlane
   end
 
   # (a + b) mod p.
-  private def add(a : Int32, b : Int32, r : Int32) : Nil
+  private def add(a: Int32, b: Int32, r: Int32) -> Nil
     k = @k
     c = 0_u128
     i = 0
@@ -651,7 +651,7 @@ class EcdsaPlane
   end
 
   # (a - b) mod p.
-  private def sub(a : Int32, b : Int32, r : Int32) : Nil
+  private def sub(a: Int32, b: Int32, r: Int32) -> Nil
     return unless sub_words(a, b, r)
     k = @k
     c = 0_u128
@@ -665,7 +665,7 @@ class EcdsaPlane
   end
 
   # r = a - b over k words; whether it borrowed.
-  private def sub_words(a : Int32, b : Int32, r : Int32) : Bool
+  private def sub_words(a: Int32, b: Int32, r: Int32) -> Bool
     borrow = 0_u128
     i = 0
     while i < @k
@@ -678,7 +678,7 @@ class EcdsaPlane
   end
 
   # Whether a < b, from the top word down.
-  private def below?(a : Int32, b : Int32) : Bool
+  private def below?(a: Int32, b: Int32) -> Bool
     i = @k - 1
     while i >= 0
       return @w[a + i] < @w[b + i] if @w[a + i] != @w[b + i]
@@ -687,7 +687,7 @@ class EcdsaPlane
     false
   end
 
-  private def same?(a : Int32, b : Int32) : Bool
+  private def same?(a: Int32, b: Int32) -> Bool
     i = 0
     while i < @k
       return false unless @w[a + i] == @w[b + i]
@@ -696,7 +696,7 @@ class EcdsaPlane
     true
   end
 
-  private def zero?(a : Int32) : Bool
+  private def zero?(a: Int32) -> Bool
     i = 0
     while i < @k
       return false unless @w[a + i] == 0_u64
@@ -705,7 +705,7 @@ class EcdsaPlane
     true
   end
 
-  private def clear(a : Int32) : Nil
+  private def clear(a: Int32) -> Nil
     i = 0
     while i < @k
       @w[a + i] = 0_u64
@@ -713,7 +713,7 @@ class EcdsaPlane
     end
   end
 
-  private def copy(src : Int32, dst : Int32, count : Int32) : Nil
+  private def copy(src: Int32, dst: Int32, count: Int32) -> Nil
     return if src == dst
     w = @w
     count.times { |i| w[dst + i] = w[src + i] }
@@ -748,7 +748,7 @@ struct EcdsaP256
   # method its frame was 4,696 bytes, under every point addition the sum
   # makes. Split, `check` is 1,096 and `sum` 2,480 (Linux x86_64), and the
   # table's slots are gone before the sum starts.
-  def self.check(group : EcdsaGroup, u1 : BigInt, u2 : BigInt, qx : BigInt, qy : BigInt, r : BigInt) : Bool
+  def self.check(group: EcdsaGroup, u1: BigInt, u2: BigInt, qx: BigInt, qy: BigInt, r: BigInt) -> Bool
     g_digits = EcdsaWnaf.digits(u1, 32, G_WIDTH)
     q_digits = EcdsaWnaf.digits(u2, 32, Q_WIDTH)
     return false unless g_digits && q_digits
@@ -762,7 +762,7 @@ struct EcdsaP256
   end
 
   # Q, 3Q, ... 15Q for the key (*qx*, *qy*), Jacobian.
-  private def self.odd_multiples(qx : BigInt, qy : BigInt) : Array(EcdsaP256Point)
+  private def self.odd_multiples(qx: BigInt, qy: BigInt) -> Array(EcdsaP256Point)
     q = EcdsaP256Point.new(EcdsaP256Num.enter(qx), EcdsaP256Num.enter(qy), EcdsaP256Num.one)
     twice = q.double
     odd = Array(EcdsaP256Point).new(8, q)
@@ -778,7 +778,7 @@ struct EcdsaP256
   # The sum the two scalars' digits name: a doubling a digit, and an
   # addition of Q's multiple in *odd* and G's in *table* where a digit
   # is not zero.
-  private def self.sum(g_digits : Array(Int32), q_digits : Array(Int32), odd : Array(EcdsaP256Point), table : Array(EcdsaP256Num)) : EcdsaP256Point
+  private def self.sum(g_digits: Array(Int32), q_digits: Array(Int32), odd: Array(EcdsaP256Point), table: Array(EcdsaP256Num)) -> EcdsaP256Point
     acc = EcdsaP256Point.identity
     i = g_digits.size - 1
     while i > 0 && g_digits[i] == 0 && q_digits[i] == 0
@@ -808,7 +808,7 @@ struct EcdsaP256
   # is wanted: a doubling, 31 additions and their Z inverted together by
   # Montgomery's trick. Two threads that reach it first both work it out
   # and store the same table.
-  def self.g_table(group : EcdsaGroup) : Array(EcdsaP256Num)
+  def self.g_table(group: EcdsaGroup) -> Array(EcdsaP256Num)
     return @@g_table if @@g_table.empty? == false
     count = 1 << (G_WIDTH - 2)
     g = EcdsaP256Point.new(EcdsaP256Num.enter(group.gx), EcdsaP256Num.enter(group.gy), EcdsaP256Num.one)
@@ -853,22 +853,22 @@ end
 # formulas are the generic plane's: dbl-2001-b (a = -3), add-2007-bl and
 # madd-2007-bl, with the cases they cannot take by name.
 struct EcdsaP256Point
-  getter x : EcdsaP256Num
-  getter y : EcdsaP256Num
-  getter z : EcdsaP256Num
+  getter x: EcdsaP256Num
+  getter y: EcdsaP256Num
+  getter z: EcdsaP256Num
 
-  def initialize(@x : EcdsaP256Num, @y : EcdsaP256Num, @z : EcdsaP256Num)
+  def initialize(@x: EcdsaP256Num, @y: EcdsaP256Num, @z: EcdsaP256Num)
   end
 
-  def self.identity : EcdsaP256Point
+  def self.identity -> EcdsaP256Point
     new(EcdsaP256Num.one, EcdsaP256Num.one, EcdsaP256Num.zero)
   end
 
-  def negate : EcdsaP256Point
+  def negate -> EcdsaP256Point
     EcdsaP256Point.new(@x, EcdsaP256Num.sub(EcdsaP256Num.zero, @y), @z)
   end
 
-  def double : EcdsaP256Point
+  def double -> EcdsaP256Point
     return self if @z.zero?
     return EcdsaP256Point.identity if @y.zero?
     delta = EcdsaP256Num.square(@z)
@@ -891,12 +891,12 @@ struct EcdsaP256Point
   # What an addition answers when both points have one x: self again
   # (*rr*, the difference of their y, is zero), a doubling; or self's
   # negative, the identity.
-  private def coincident(rr : EcdsaP256Num) : EcdsaP256Point
+  private def coincident(rr: EcdsaP256Num) -> EcdsaP256Point
     rr.zero? ? double : EcdsaP256Point.identity
   end
 
   # self + *other*, both Jacobian.
-  def add(other : EcdsaP256Point) : EcdsaP256Point
+  def add(other: EcdsaP256Point) -> EcdsaP256Point
     return other if @z.zero?
     return self if other.z.zero?
     z1z1 = EcdsaP256Num.square(@z)
@@ -922,7 +922,7 @@ struct EcdsaP256Point
   end
 
   # self + the affine point (*x2*, *y2*).
-  def add_affine(x2 : EcdsaP256Num, y2 : EcdsaP256Num) : EcdsaP256Point
+  def add_affine(x2: EcdsaP256Num, y2: EcdsaP256Num) -> EcdsaP256Point
     return EcdsaP256Point.new(x2, y2, EcdsaP256Num.one) if @z.zero?
     z1z1 = EcdsaP256Num.square(@z)
     u2 = EcdsaP256Num.mul(x2, z1z1)
@@ -948,37 +948,37 @@ end
 # limbs, least significant first, and the field's arithmetic on it:
 # std/p256's `P256Modulus.field`, every result below p.
 struct EcdsaP256Num
-  getter l0 : UInt64
-  getter l1 : UInt64
-  getter l2 : UInt64
-  getter l3 : UInt64
+  getter l0: UInt64
+  getter l1: UInt64
+  getter l2: UInt64
+  getter l3: UInt64
 
   P3 = 0xffffffff00000001_u64
 
-  def initialize(@l0 : UInt64, @l1 : UInt64, @l2 : UInt64, @l3 : UInt64)
+  def initialize(@l0: UInt64, @l1: UInt64, @l2: UInt64, @l3: UInt64)
   end
 
-  def self.zero : EcdsaP256Num
+  def self.zero -> EcdsaP256Num
     new(0_u64, 0_u64, 0_u64, 0_u64)
   end
 
   # R mod p, 1 in Montgomery form.
-  def self.one : EcdsaP256Num
+  def self.one -> EcdsaP256Num
     new(0x0000000000000001_u64, 0xffffffff00000000_u64, 0xffffffffffffffff_u64, 0x00000000fffffffe_u64)
   end
 
-  def self.p : EcdsaP256Num
+  def self.p -> EcdsaP256Num
     new(0xffffffffffffffff_u64, 0x00000000ffffffff_u64, 0x0000000000000000_u64, P3)
   end
 
   # *x*, below p, into Montgomery form: its limbs times R^2 mod p.
-  def self.enter(x : BigInt) : EcdsaP256Num
+  def self.enter(x: BigInt) -> EcdsaP256Num
     bytes = x.to_bytes(32) || raise "ecdsa: #{x} is past P-256's field"
     mul(new(word(bytes, 24), word(bytes, 16), word(bytes, 8), word(bytes, 0)),
       new(0x0000000000000003_u64, 0xfffffffbffffffff_u64, 0xfffffffffffffffe_u64, 0x00000004fffffffd_u64))
   end
 
-  private def self.word(bytes : Array(UInt8), at : Int32) : UInt64
+  private def self.word(bytes: Array(UInt8), at: Int32) -> UInt64
     w = 0_u64
     i = 0
     while i < 8
@@ -988,18 +988,18 @@ struct EcdsaP256Num
     w
   end
 
-  def zero? : Bool
+  def zero? -> Bool
     (@l0 | @l1 | @l2 | @l3) == 0_u64
   end
 
-  def ==(other : EcdsaP256Num) : Bool
+  def ==(other: EcdsaP256Num) -> Bool
     ((@l0 ^ other.l0) | (@l1 ^ other.l1) | (@l2 ^ other.l2) | (@l3 ^ other.l3)) == 0_u64
   end
 
   # a b / R mod p by four rounds of a times a limb of b, each followed by
   # one limb's reduction in p's shape.
   @[AlwaysInline]
-  def self.mul(a : EcdsaP256Num, b : EcdsaP256Num) : EcdsaP256Num
+  def self.mul(a: EcdsaP256Num, b: EcdsaP256Num) -> EcdsaP256Num
     t0, t1, t2, t3, t4 = round(a, b.l0, 0_u64, 0_u64, 0_u64, 0_u64, 0_u64)
     t0, t1, t2, t3, t4 = round(a, b.l1, t0, t1, t2, t3, t4)
     t0, t1, t2, t3, t4 = round(a, b.l2, t0, t1, t2, t3, t4)
@@ -1013,7 +1013,7 @@ struct EcdsaP256Num
   # sixteen; a P-256 signature took 67 us to check with it and 52
   # without (best of five runs of 200, --release, on a shared machine).
   @[AlwaysInline]
-  def self.square(a : EcdsaP256Num) : EcdsaP256Num
+  def self.square(a: EcdsaP256Num) -> EcdsaP256Num
     mul(a, a)
   end
 
@@ -1021,7 +1021,7 @@ struct EcdsaP256Num
   # is 1, and q p + t has a zero low word, t1 + q 2^32 next, t2, then
   # t3 + q (2^64 - 2^32 + 1).
   @[AlwaysInline]
-  private def self.round(a : EcdsaP256Num, bi : UInt64, t0 : UInt64, t1 : UInt64, t2 : UInt64, t3 : UInt64, t4 : UInt64) : {UInt64, UInt64, UInt64, UInt64, UInt64}
+  private def self.round(a: EcdsaP256Num, bi: UInt64, t0: UInt64, t1: UInt64, t2: UInt64, t3: UInt64, t4: UInt64) -> {UInt64, UInt64, UInt64, UInt64, UInt64}
     w = a.l0.to_u128 &* bi.to_u128 &+ t0.to_u128
     t0 = w.unsafe_to_u64
     w = a.l1.to_u128 &* bi.to_u128 &+ t1.to_u128 &+ w.unsafe_shr(64)
@@ -1046,7 +1046,7 @@ struct EcdsaP256Num
 
   # (a + b) mod p.
   @[AlwaysInline]
-  def self.add(a : EcdsaP256Num, b : EcdsaP256Num) : EcdsaP256Num
+  def self.add(a: EcdsaP256Num, b: EcdsaP256Num) -> EcdsaP256Num
     w = a.l0.to_u128 &+ b.l0.to_u128
     s0 = w.unsafe_to_u64
     w = a.l1.to_u128 &+ b.l1.to_u128 &+ w.unsafe_shr(64)
@@ -1059,7 +1059,7 @@ struct EcdsaP256Num
 
   # (a - b) mod p: p added back by a mask when a - b borrows.
   @[AlwaysInline]
-  def self.sub(a : EcdsaP256Num, b : EcdsaP256Num) : EcdsaP256Num
+  def self.sub(a: EcdsaP256Num, b: EcdsaP256Num) -> EcdsaP256Num
     w = a.l0.to_u128 &- b.l0.to_u128
     d0 = w.unsafe_to_u64
     w = a.l1.to_u128 &- b.l1.to_u128 &- w.unsafe_shr(127)
@@ -1082,7 +1082,7 @@ struct EcdsaP256Num
   # *t*, with *top* the bit over its four limbs, a number below 2p, taken
   # below p: p off when top is set or t - p does not borrow.
   @[AlwaysInline]
-  private def self.below_p(t : EcdsaP256Num, top : UInt64) : EcdsaP256Num
+  private def self.below_p(t: EcdsaP256Num, top: UInt64) -> EcdsaP256Num
     w = t.l0.to_u128 &- 0xffffffffffffffff_u64.to_u128
     d0 = w.unsafe_to_u64
     w = t.l1.to_u128 &- 0x00000000ffffffff_u64.to_u128 &- w.unsafe_shr(127)
@@ -1097,7 +1097,7 @@ struct EcdsaP256Num
 
   # 1 / a for *a* in Montgomery form, a^(p - 2), its exponent's bits read
   # from the top; for the table, once.
-  def self.invert(a : EcdsaP256Num) : EcdsaP256Num
+  def self.invert(a: EcdsaP256Num) -> EcdsaP256Num
     e = {0xfffffffffffffffd_u64, 0x00000000ffffffff_u64, 0x0000000000000000_u64, P3}
     result = one
     i = 255
@@ -1116,7 +1116,7 @@ end
 # least w places apart, so that sum(d_i 2^i) is the scalar.
 struct EcdsaWnaf
   # The digits of *scalar*, below 2^(8 size), or nil for one wider.
-  def self.digits(scalar : BigInt, size : Int32, width : Int32) : Array(Int32)?
+  def self.digits(scalar: BigInt, size: Int32, width: Int32) -> Array(Int32)?
     bytes = scalar.to_bytes(size)
     return nil unless bytes
     count = (size + 7) // 8 + 1
@@ -1160,16 +1160,16 @@ end
 
 # Point validation keeps fixed limb scratch, without returning BigInt work.
 class RisEcdsaPointCheck
-  @prime : Array(UInt64)
-  @acc : Array(UInt64)
-  @term : Array(UInt64)
-  @ysq : Array(UInt64)
-  @xsq : Array(UInt64)
-  @rhs : Array(UInt64)
-  @width : Int32
-  @valid : Bool
+  @prime: Array(UInt64)
+  @acc: Array(UInt64)
+  @term: Array(UInt64)
+  @ysq: Array(UInt64)
+  @xsq: Array(UInt64)
+  @rhs: Array(UInt64)
+  @width: Int32
+  @valid: Bool
 
-  def initialize(x : BigInt, y : BigInt, group : EcdsaGroup)
+  def initialize(x: BigInt, y: BigInt, group: EcdsaGroup)
     @width = group.p.limbs.size + 1
     @prime = Array(UInt64).new(@width, 0_u64)
     @acc = Array(UInt64).new(@width, 0_u64)
@@ -1186,12 +1186,12 @@ class RisEcdsaPointCheck
     @valid = @ysq == @rhs
   end
 
-  def valid? : Bool
+  def valid? -> Bool
     @valid
   end
 
-  private def multiply(left : Array::View(UInt64),
-                       right : Array::View(UInt64), destination : Array(UInt64))
+  private def multiply(left: Array::View(UInt64),
+                       right: Array::View(UInt64), destination: Array(UInt64))
     at = 0
     while at < @width
       @acc[at] = 0_u64
@@ -1213,8 +1213,8 @@ class RisEcdsaPointCheck
     end
   end
 
-  private def add_mod(left : Array::View(UInt64),
-                      right : Array::View(UInt64), destination : Array(UInt64))
+  private def add_mod(left: Array::View(UInt64),
+                      right: Array::View(UInt64), destination: Array(UInt64))
     carry = 0_u64
     at = 0
     while at < @width
@@ -1246,22 +1246,22 @@ end
 # integers modulo the prime p, the group of order n generated by G.
 @[OnTape]
 struct EcdsaGroup
-  getter p : BigInt
-  getter n : BigInt
-  getter b : BigInt
-  getter gx : BigInt
-  getter gy : BigInt
-  getter size : Int32
+  getter p: BigInt
+  getter n: BigInt
+  getter b: BigInt
+  getter gx: BigInt
+  getter gy: BigInt
+  getter size: Int32
 
-  def initialize(@p : BigInt, @n : BigInt, @b : BigInt, @gx : BigInt, @gy : BigInt, @size : Int32)
+  def initialize(@p: BigInt, @n: BigInt, @b: BigInt, @gx: BigInt, @gy: BigInt, @size: Int32)
   end
 
   # FIPS 186-5's domain parameters (SP 800-186 section 3.2.1).
-  private def self.parameter(hex : String) : BigInt
+  private def self.parameter(hex: String) -> BigInt
     BigInt.from_bytes(parameter_bytes(hex).view)
   end
 
-  private def self.parameter_bytes(hex : String) : Array(UInt8)
+  private def self.parameter_bytes(hex: String) -> Array(UInt8)
     bytes = Array(UInt8).new((hex.bytesize + 1) // 2, 0_u8)
     at = 0
     while at < hex.bytesize
@@ -1273,7 +1273,7 @@ struct EcdsaGroup
     bytes
   end
 
-  def self.of(curve : EcdsaCurve) : EcdsaGroup
+  def self.of(curve: EcdsaCurve) -> EcdsaGroup
     if curve == EcdsaCurve::P256
       EcdsaGroup.new(
         parameter("ffffffff00000001000000000000000000000000ffffffffffffffffffffffff"),
@@ -1301,12 +1301,12 @@ struct EcdsaGroup
     end
   end
 
-  def on_curve?(x : BigInt, y : BigInt) : Bool
+  def on_curve?(x: BigInt, y: BigInt) -> Bool
     reduce(y * y) == reduce(x * x * x - x * BigInt.new(3) + @b)
   end
 
   # *value* modulo p, in [0, p).
-  def reduce(value : BigInt) : BigInt
+  def reduce(value: BigInt) -> BigInt
     rest = value % @p
     rest.negative? ? rest + @p : rest
   end
@@ -1314,33 +1314,33 @@ end
 
 # Messages as bytes, and std/asn1's errors as this one's.
 struct EcdsaBytes
-  private def self.borrow(value : T) : T forall T
+  private def self.borrow(value: T) -> T forall T
     value
   end
 
-  def self.of(message : Array::View(UInt8)) : Array::View(UInt8)
+  def self.of(message: Array::View(UInt8)) -> Array::View(UInt8)
     message
   end
 
-  def self.of(message : String) : Array::View(UInt8)
+  def self.of(message: String) -> Array::View(UInt8)
     Array(UInt8).new(message.bytesize) { |i| message.byte_at(i) }.view
   end
 
   # One helper a type, as std/rsa has: an Asn1Error read as a key's
   # refusal.
-  def self.asn1_value(answer : DerValue | Asn1Error) : DerValue | EcdsaError
+  def self.asn1_value(answer: DerValue | Asn1Error) -> DerValue | EcdsaError
     answer.is_a?(Asn1Error) ? EcdsaError.new(answer.message) : borrow(answer)
   end
 
-  def self.asn1_values(answer : Array(DerValue) | Asn1Error) : Array(DerValue) | EcdsaError
+  def self.asn1_values(answer: Array(DerValue) | Asn1Error) -> Array(DerValue) | EcdsaError
     answer.is_a?(Asn1Error) ? EcdsaError.new(answer.message) : borrow(answer)
   end
 
-  def self.asn1_bytes(answer : Array(UInt8) | Asn1Error) : Array(UInt8) | EcdsaError
+  def self.asn1_bytes(answer: Array(UInt8) | Asn1Error) -> Array(UInt8) | EcdsaError
     answer.is_a?(Asn1Error) ? EcdsaError.new(answer.message) : borrow(answer)
   end
 
-  def self.asn1_text(answer : String | Asn1Error) : String | EcdsaError
+  def self.asn1_text(answer: String | Asn1Error) -> String | EcdsaError
     answer.is_a?(Asn1Error) ? EcdsaError.new(answer.message) : borrow(answer)
   end
 end

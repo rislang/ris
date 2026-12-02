@@ -5,13 +5,13 @@
 # the block's tape (the checker cannot tell that copy from the method's
 # own scratch), and is still allowed.
 class Keep
-  getter names : Array(String)
+  getter names: Array(String)
 
   def initialize
     @names = Array(String).new
   end
 
-  def keep(name : String) : Nil
+  def keep(name: String) -> Nil
     @names << name.copy_to(Program.tape)
   end
 end

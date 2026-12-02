@@ -1,5 +1,5 @@
 class Kept
-  @name : String
+  @name: String
 
   def initialize
     name = "alice"

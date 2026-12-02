@@ -4,13 +4,13 @@
 module test/ris/file_copy_to
 
 class Keeper
-  getter kept : Array(String)
+  getter kept: Array(String)
 
   def initialize
     @kept = Array(String).new
   end
 
-  def keep(text : String) : Nil
+  def keep(text: String) -> Nil
     at = 0
     while at + 4 <= text.bytesize
       @kept << text[at, 4]
@@ -19,13 +19,13 @@ class Keeper
   end
 end
 
-def load(keeper : Keeper, path : String) : String
+def load(keeper: Keeper, path: String) -> String
   text = File.copy_to(Program.tape, path)
   keeper.keep(text)
   text
 end
 
-def peak_kb : Int64
+def peak_kb -> Int64
   status = File.read("/proc/self/status")
   at = (status.index("VmHWM:") || 0) + 6
   while status[at] == 32_u8 || status[at] == 9_u8

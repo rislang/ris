@@ -23,14 +23,14 @@ import std/iterator::{Iterator, ArrayIterator, Stop}
 # ---- Tracking Iterators for Laziness Proofs ---------------------------------
 
 pub class InfiniteCounter
-  getter pulls : Int32
+  getter pulls: Int32
 
   def initialize
     @current = 0
     @pulls = 0
   end
 
-  def pull_count : Int32
+  def pull_count -> Int32
     @pulls
   end
 end
@@ -38,7 +38,7 @@ end
 impl Iterator for InfiniteCounter
   type Elem = Int32
 
-  def next : Int32 | Stop
+  def next -> Int32 | Stop
     @pulls = @pulls + 1
     val = @current
     @current = @current + 1
@@ -46,13 +46,13 @@ impl Iterator for InfiniteCounter
   end
 end
 
-def assert_equal(label : String, actual : String, expected : String)
+def assert_equal(label: String, actual: String, expected: String)
   if actual != expected
     raise "assertion failed for #{label}: expected #{expected}, got #{actual}"
   end
 end
 
-def assert_true(label : String, condition : Bool)
+def assert_true(label: String, condition: Bool)
   unless condition
     raise "assertion failed for #{label}: expected true, got false"
   end

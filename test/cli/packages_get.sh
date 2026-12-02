@@ -107,11 +107,11 @@ publish() { # publish <repo> <tag>
 # ── The fixture ─────────────────────────────────────────────────────────
 mkrepo work/liba
 printf 'module example.test/user/liba\n' > work/liba/ris.mod
-printf 'module liba\n\npub def greeting : String\n  "liba 1.0.0"\nend\n' > work/liba/liba.ri
+printf 'module liba\n\npub def greeting -> String\n  "liba 1.0.0"\nend\n' > work/liba/liba.ri
 git -C work/liba add -A && git -C work/liba commit -qm one
 mkrepo work/libb
 printf 'module example.test/user/libb\nrequire example.test/user/liba v1.1.0\n' > work/libb/ris.mod
-printf 'module libb\n\npub def number : Int32\n  7\nend\n' > work/libb/libb.ri
+printf 'module libb\n\npub def number -> Int32\n  7\nend\n' > work/libb/libb.ri
 git -C work/libb add -A && git -C work/libb commit -qm one
 mkdir -p mirror/example.test/user
 git init -q --bare mirror/example.test/user/liba
@@ -345,7 +345,7 @@ cd "$WORK/app" || exit 1
 step "replace builds a required module from a directory"
 mkdir -p "$WORK/liba-local" "$WORK/rapp"
 printf 'module example.test/user/liba\n' > "$WORK/liba-local/ris.mod"
-printf 'module liba\n\npub def greeting : String\n  "liba from beside the app"\nend\n' > "$WORK/liba-local/liba.ri"
+printf 'module liba\n\npub def greeting -> String\n  "liba from beside the app"\nend\n' > "$WORK/liba-local/liba.ri"
 # liba is required through libb as well as directly: the replacement is
 # the module, wherever the graph reaches it.
 printf 'module example.test/user/rapp\n\nrequire example.test/user/libb v1.0.0\nrequire example.test/user/liba v1.0.0\n\nreplace example.test/user/liba => ../liba-local\n' > "$WORK/rapp/ris.mod"
@@ -365,8 +365,8 @@ step "vet reports the program, not the packages it builds from"
 # A package's unused export is its author's to act on, as std's is: `iyi
 # vet` printed the cached libb's and the replacement's beside the program's
 # own and exited 1, which no change to the program could fix.
-printf '\npub def unused_here : Int32\n  1\nend\n' >> "$WORK/liba-local/liba.ri"
-printf 'import example.test/user/liba::{greeting}\nimport example.test/user/libb::*\n\ndef own_unused : Int32\n  1\nend\n\nputs greeting\n' > "$WORK/rapp/vet.ri"
+printf '\npub def unused_here -> Int32\n  1\nend\n' >> "$WORK/liba-local/liba.ri"
+printf 'import example.test/user/liba::{greeting}\nimport example.test/user/libb::*\n\ndef own_unused -> Int32\n  1\nend\n\nputs greeting\n' > "$WORK/rapp/vet.ri"
 (cd "$WORK/rapp" && "$RIS" check unused vet.ri) > vet.log 2>&1
 vet_code=$?
 if [ "$vet_code" -ne 1 ] || ! grep -q "own_unused" vet.log || grep -q "unused_here\|number" vet.log; then
@@ -378,7 +378,7 @@ fi
 step "a dependency's own replace is ignored"
 mkrepo "$WORK/work/libc"
 printf 'module example.test/user/libc\nrequire example.test/user/liba v1.1.0\nreplace example.test/user/liba => ../elsewhere\n' > "$WORK/work/libc/ris.mod"
-printf 'module libc\n\npub def c : Int32\n  3\nend\n' > "$WORK/work/libc/libc.ri"
+printf 'module libc\n\npub def c -> Int32\n  3\nend\n' > "$WORK/work/libc/libc.ri"
 git -C "$WORK/work/libc" add -A && git -C "$WORK/work/libc" commit -qm one
 git init -q --bare "$WORK/mirror/example.test/user/libc"
 (cd "$WORK" && publish libc v1.0.0)
@@ -522,7 +522,7 @@ mkrepo "$WORK/work/libs"
 # libs calls liba `a`; the app below calls libb `a`. Each file means its
 # own manifest's `a`.
 printf 'module example.test/user/libs\nrequire example.test/user/liba v1.1.0 as a\n' > "$WORK/work/libs/ris.mod"
-printf 'module libs\n\nimport a::*\n\npub def relay : String\n  greeting\nend\n' > "$WORK/work/libs/libs.ri"
+printf 'module libs\n\nimport a::*\n\npub def relay -> String\n  greeting\nend\n' > "$WORK/work/libs/libs.ri"
 git -C "$WORK/work/libs" add -A && git -C "$WORK/work/libs" commit -qm one
 git init -q --bare "$WORK/mirror/example.test/user/libs"
 (cd "$WORK" && publish libs v1.0.0)
@@ -550,7 +550,7 @@ refused "a short name already taken" "\`web\` already names example.test/user/li
 step "get says what a package reaches, and what an upgrade adds to it"
 mkrepo "$WORK/work/libr"
 printf 'module example.test/user/libr\n' > "$WORK/work/libr/ris.mod"
-printf 'module libr\n\nimport std/json::*\n\npub def version : String\n  "1.0.0"\nend\n' > "$WORK/work/libr/libr.ri"
+printf 'module libr\n\nimport std/json::*\n\npub def version -> String\n  "1.0.0"\nend\n' > "$WORK/work/libr/libr.ri"
 # A test's imports are the package author's, not the consumer's.
 printf 'import std/file\n\nputs File.exists?("x")\n' > "$WORK/work/libr/libr_test.ri"
 git -C "$WORK/work/libr" add -A && git -C "$WORK/work/libr" commit -qm one
@@ -576,12 +576,12 @@ import std/http
   end
 {% end %}
 
-pub def version : String
+pub def version -> String
   "1.1.0"
 end
 EOF
 git -C "$WORK/work/libr" commit -qam two && (cd "$WORK" && publish libr v1.1.0)
-printf 'module libr\n\nimport std/json::*\n\npub def version : String\n  "1.2.0"\nend\n' > "$WORK/work/libr/libr.ri"
+printf 'module libr\n\nimport std/json::*\n\npub def version -> String\n  "1.2.0"\nend\n' > "$WORK/work/libr/libr.ri"
 git -C "$WORK/work/libr" commit -qam three && (cd "$WORK" && publish libr v1.2.0)
 mkdir -p "$WORK/rapp" && cd "$WORK/rapp" || exit 1
 printf 'module example.test/user/rapp\n' > ris.mod
@@ -613,7 +613,7 @@ pseudo() { # pseudo <base> <rev>: the version iyi should write for <rev>
 push_main() { git -C "$WORK/work/libt" push -q "$WORK/mirror/example.test/user/libt" HEAD:refs/heads/main; }
 mkrepo "$WORK/work/libt"
 printf 'module example.test/user/libt\n' > "$WORK/work/libt/ris.mod"
-printf 'module libt\n\npub def word : String\n  "one"\nend\n' > "$WORK/work/libt/libt.ri"
+printf 'module libt\n\npub def word -> String\n  "one"\nend\n' > "$WORK/work/libt/libt.ri"
 git -C "$WORK/work/libt" add -A && at "2026-03-01 10:00:00 +0300" commit -qm one
 git init -q --bare "$WORK/mirror/example.test/user/libt"
 git -C "$WORK/mirror/example.test/user/libt" symbolic-ref HEAD refs/heads/main
@@ -669,34 +669,34 @@ ln -s "$REL" "$WORK/rel-link" 2>/dev/null
 cd "$WORK/rel-link" 2>/dev/null || cd "$REL" || exit 1
 mkdir -p rel examples
 printf 'module example.test/user/rel\n' > ris.mod
-printf 'module rel/util\n\npub def twice(n : Int32) : Int32\n  n * 2\nend\n' > rel/util.ri
+printf 'module rel/util\n\npub def twice(n: Int32) -> Int32\n  n * 2\nend\n' > rel/util.ri
 # The release before is written the way 0.14 wrote a module's names.
-printf 'module rel\n\nimport rel/util\nusing rel/util::{twice}\n\npub def a : Int32\n  twice(1)\nend\n' > rel.ri
+printf 'module rel\n\nimport rel/util\nusing rel/util::{twice}\n\npub def a -> Int32\n  twice(1)\nend\n' > rel.ri
 printf 'import rel::*\n\nassert a == 2\n' > rel_test.ri
 git add -A && git commit -qm one && git tag v1.0.0
 # The same surface in the one-keyword spelling, and an example program
 # beside it that exports nothing: a patch.
-printf 'module rel\n\nimport rel/util::{twice}\n\npub def a : Int32\n  twice(1)\nend\n' > rel.ri
+printf 'module rel\n\nimport rel/util::{twice}\n\npub def a -> Int32\n  twice(1)\nend\n' > rel.ri
 printf 'module examples/demo\n\nimport rel::*\n\nputs a\n' > examples/demo.ri
 git add -A && git commit -qm spelling
 "$RIS" mod release > rel1.log 2>&1 || { fail "mod release failed on an unchanged surface"; cat rel1.log; }
 grep -q "the next release is v1.0.1: the surface is as it was" rel1.log ||
   fail "a release written with using, respelled, was not the same surface: $(cat rel1.log)"
 # A def new: a minor, and a patch is refused by name.
-printf '\npub def b : Int32\n  3\nend\n' >> rel.ri
+printf '\npub def b -> Int32\n  3\nend\n' >> rel.ri
 git commit -qam b
 if "$RIS" mod release v1.0.1 > rel2.log 2>&1 || ! grep -q "v1.0.1 is too small: something is new, so the next release is v1.1.0" rel2.log; then
   fail "a patch that hides a new def was not refused: $(cat rel2.log)"
 fi
-grep -q "new   rel: def b : Int32" rel2.log || fail "the new def was not named: $(cat rel2.log)"
+grep -q "new   rel: def b -> Int32" rel2.log || fail "the new def was not named: $(cat rel2.log)"
 "$RIS" mod release v1.1.0 > rel3.log 2>&1 || fail "v1.1.0 was refused for a new def: $(cat rel3.log)"
 # A def gone: a major, at a path of its own.
-sed -i.bak 's/pub def a : Int32/pub def a(n : Int32) : Int32/; s/  twice(1)/  twice(n)/' rel.ri && rm -f rel.ri.bak
+sed -i.bak 's/pub def a -> Int32/pub def a(n: Int32) -> Int32/; s/  twice(1)/  twice(n)/' rel.ri && rm -f rel.ri.bak
 git commit -qam break
 if "$RIS" mod release v1.2.0 > rel4.log 2>&1 || ! grep -q "so the next release is v2.0.0, at the path example.test/user/rel/v2" rel4.log; then
   fail "a minor that hides a gone def was not refused: $(cat rel4.log)"
 fi
-grep -q "gone  rel: def a : Int32" rel4.log || fail "the gone def was not named: $(cat rel4.log)"
+grep -q "gone  rel: def a -> Int32" rel4.log || fail "the gone def was not named: $(cat rel4.log)"
 if "$RIS" mod release v2.0.0 > rel5.log 2>&1 || ! grep -q "is example.test/user/rel/v2: a major version past 1 is its own module path" rel5.log; then
   fail "v2.0.0 was accepted on a path without /v2: $(cat rel5.log)"
 fi
@@ -712,9 +712,9 @@ RELHDR="$WORK/relhdr"
 mkrepo "$RELHDR"
 cd "$RELHDR" || exit 1
 printf 'module example.test/user/relhdr\n' > ris.mod
-printf 'module relhdr\n\npub def greeting : String\n  "one"\nend\n' > relhdr.ri
+printf 'module relhdr\n\npub def greeting -> String\n  "one"\nend\n' > relhdr.ri
 git add -A && git commit -qm one && git tag v1.0.0
-printf '\xef\xbb\xbfmodule relhdr # the library\n\npub\tdef greeting : String\n  "one"\nend\n' > relhdr.ri
+printf '\xef\xbb\xbfmodule relhdr # the library\n\npub\tdef greeting -> String\n  "one"\nend\n' > relhdr.ri
 git commit -qam respelled
 "$RIS" mod release > relhdr.log 2>&1 || fail "mod release failed on a respelled header: $(cat relhdr.log)"
 grep -q "the next release is v1.0.1: the surface is as it was" relhdr.log ||
@@ -726,9 +726,9 @@ REL0="$WORK/rel0"
 mkrepo "$REL0"
 cd "$REL0" || exit 1
 printf 'module example.test/user/zero\n' > ris.mod
-printf 'module zero\n\npub def a : Int32\n  1\nend\n' > zero.ri
+printf 'module zero\n\npub def a -> Int32\n  1\nend\n' > zero.ri
 git add -A && git commit -qm one && git tag v0.3.0
-printf 'module zero\n\npub def c : Int32\n  1\nend\n' > zero.ri && git commit -qam break
+printf 'module zero\n\npub def c -> Int32\n  1\nend\n' > zero.ri && git commit -qam break
 if "$RIS" mod release v0.3.1 > zero.log 2>&1 || ! grep -q "so the next release is v0.4.0" zero.log; then
   fail "a v0 patch that hides a break was not refused: $(cat zero.log)"
 fi
@@ -743,15 +743,15 @@ RELRC="$WORK/relrc"
 mkrepo "$RELRC"
 cd "$RELRC" || exit 1
 printf 'module example.test/user/relrc\n' > ris.mod
-printf 'module relrc\n\npub def greeting : String\n  "one"\nend\n' > relrc.ri
+printf 'module relrc\n\npub def greeting -> String\n  "one"\nend\n' > relrc.ri
 git add -A && git commit -qm one && git tag v1.1.0
-printf 'module relrc\n\npub def other : String\n  "x"\nend\n' > relrc.ri && git commit -qam rc && git tag v1.2.0-rc.1
+printf 'module relrc\n\npub def other -> String\n  "x"\nend\n' > relrc.ri && git commit -qam rc && git tag v1.2.0-rc.1
 printf '# the release\n' >> relrc.ri && git commit -qam release
 if "$RIS" mod release v1.2.0 > relrc.log 2>&1 || ! grep -q "compared with v1.1.0" relrc.log ||
   ! grep -q "so the next release is v2.0.0" relrc.log; then
   fail "a break made in an rc was released as a minor: $(cat relrc.log)"
 fi
-printf 'module relrc\n\npub def greeting : String\n  "one"\nend\n\npub def a : Int32\n  1\nend\n' > relrc.ri
+printf 'module relrc\n\npub def greeting -> String\n  "one"\nend\n\npub def a -> Int32\n  1\nend\n' > relrc.ri
 git commit -qam additive
 "$RIS" mod release v1.2.0 > relrc2.log 2>&1 || fail "v1.2.0 after v1.1.0 and an rc, adding a def, was refused: $(cat relrc2.log)"
 [ "$status" -eq 0 ] && echo "  an rc that removed: v2.0.0 from v1.1.0; a release that adds after it: v1.2.0"
@@ -767,7 +767,7 @@ cd "$RELN" || exit 1
 printf 'outside\n' > README && git add -A && git commit -qm outer && git tag v0.16.2
 mkdir -p pkg && cd pkg || exit 1
 printf 'module example.test/user/pkg\n' > ris.mod
-printf 'module pkg\n\npub def f : Int32\n  1\nend\n' > pkg.ri
+printf 'module pkg\n\npub def f -> Int32\n  1\nend\n' > pkg.ri
 if "$RIS" mod release > reln.log 2>&1 || ! grep -q "commit the package first" reln.log; then
   fail "an uncommitted package inside a repository was not told so: $(cat reln.log)"
 fi
@@ -793,23 +793,23 @@ cat > kit.ri <<'EOF'
 module kit
 
 pub trait Shape
-  abstract def area : Int32
+  abstract def area -> Int32
 end
 
 pub class Box
-  getter v : Int32
+  getter v: Int32
 
-  def initialize(@v : Int32)
+  def initialize(@v: Int32)
   end
 
   macro def_twice(name)
-    def {{name.id}} : Int32
+    def {{name.id}} -> Int32
       @v * 2
     end
   end
 
   pub class Inner
-    def id : Int32
+    def id -> Int32
       1
     end
   end
@@ -817,7 +817,7 @@ end
 
 pub LIMIT = 10
 
-pub def scale(x : Int32) : Int32
+pub def scale(x: Int32) -> Int32
   x * 2
 end
 
@@ -849,11 +849,11 @@ grep -q "gone  kit: Box.macro def_twice(name)" relk.log || fail "the gone macro 
 relk "an enum member gone" "v2.0.0" '/^  Blue$/d'
 grep -q "gone  kit: member Color::Blue" relk.log || fail "the gone member was not named: $(cat relk.log)"
 relk "an alias retargeted" "v2.0.0" 's/Tuple(Int32, String)/Tuple(String, Int32)/'
-relk "a requirement new on a trait" "v2.0.0" 's/  abstract def area : Int32/&\n  abstract def perimeter : Int32/'
-grep -q "new   kit: Shape.abstract def perimeter : Int32 - a requirement" relk.log ||
+relk "a requirement new on a trait" "v2.0.0" 's/  abstract def area -> Int32/&\n  abstract def perimeter -> Int32/'
+grep -q "new   kit: Shape.abstract def perimeter -> Int32 - a requirement" relk.log ||
   fail "the new requirement was not named as one: $(cat relk.log)"
-relk "a defaulted parameter appended" "v1.1.0" 's/def scale(x : Int32)/def scale(x : Int32, by : Int32 = 2)/; s/  x \* 2/  x * by/'
-grep -q "grown kit: def scale(x : Int32) : Int32 -> def scale(x : Int32, by : Int32 = 2) : Int32" relk.log ||
+relk "a defaulted parameter appended" "v1.1.0" 's/def scale(x: Int32)/def scale(x: Int32, by: Int32 = 2)/; s/  x \* 2/  x * by/'
+grep -q "grown kit: def scale(x: Int32) -> Int32 -> def scale(x: Int32, by: Int32 = 2) -> Int32" relk.log ||
   fail "the grown def was not named: $(cat relk.log)"
 relk "a constant's value moved" "v1.0.1" 's/^pub LIMIT = 10$/pub LIMIT = 11/'
 [ "$status" -eq 0 ] && echo "  a constant, a nested type, a type's macro, a member, an alias's target gone, a trait's requirement new: v2.0.0; a defaulted parameter: v1.1.0; a value: v1.0.1"
@@ -861,11 +861,11 @@ relk "a constant's value moved" "v1.0.1" 's/^pub LIMIT = 10$/pub LIMIT = 11/'
 step "get says what a move changes in what the project uses"
 mkrepo "$WORK/work/libi"
 printf 'module example.test/user/libi\n' > "$WORK/work/libi/ris.mod"
-printf 'module libi\n\npub def greeting : String\n  "hi"\nend\n\npub def old : Int32\n  1\nend\n\npub def keep : Int32\n  2\nend\n' > "$WORK/work/libi/libi.ri"
+printf 'module libi\n\npub def greeting -> String\n  "hi"\nend\n\npub def old -> Int32\n  1\nend\n\npub def keep -> Int32\n  2\nend\n' > "$WORK/work/libi/libi.ri"
 git -C "$WORK/work/libi" add -A && git -C "$WORK/work/libi" commit -qm one
 git init -q --bare "$WORK/mirror/example.test/user/libi"
 (cd "$WORK" && publish libi v0.1.0)
-printf 'module libi\n\npub def greeting(name : String) : String\n  "hi #{name}"\nend\n\npub def keep : Int32\n  2\nend\n\npub def fresh : Int32\n  3\nend\n' > "$WORK/work/libi/libi.ri"
+printf 'module libi\n\npub def greeting(name: String) -> String\n  "hi #{name}"\nend\n\npub def keep -> Int32\n  2\nend\n\npub def fresh -> Int32\n  3\nend\n' > "$WORK/work/libi/libi.ri"
 git -C "$WORK/work/libi" commit -qam two && (cd "$WORK" && publish libi v0.2.0)
 mkdir -p "$WORK/iapp" && cd "$WORK/iapp" || exit 1
 printf 'module example.test/user/iapp\n' > ris.mod
@@ -873,13 +873,13 @@ printf 'import example.test/user/libi::{greeting, keep}\n\nputs greeting\nputs k
 "$RIS" get example.test/user/libi@v0.1.0 > imp0.log 2>&1 || { fail "get libi@v0.1.0 failed"; cat imp0.log; }
 "$RIS" get -u > imp1.log 2>&1 || { fail "get -u of libi failed"; cat imp1.log; }
 sed -n '/what the move changes/,$p' imp1.log > imp1.section
-if ! grep -q "changed  libi: def greeting : String" imp1.section ||
-   ! grep -q "now def greeting(name : String) : String" imp1.section ||
+if ! grep -q "changed  libi: def greeting -> String" imp1.section ||
+   ! grep -q "now def greeting(name: String) -> String" imp1.section ||
    [ "$(grep -c 'main.ri:' imp1.section | tr -d ' ')" != "2" ] ||
    ! grep -q "main.ri:1" imp1.section || ! grep -q "main.ri:3" imp1.section; then
   fail "the changed export and the two lines that write it were not said: $(cat imp1.log)"
 fi
-grep -q "gone     libi: def old : Int32 - used nowhere here" imp1.section || fail "the unused gone export was not said: $(cat imp1.log)"
+grep -q "gone     libi: def old -> Int32 - used nowhere here" imp1.section || fail "the unused gone export was not said: $(cat imp1.log)"
 grep -q "and 1 new" imp1.section || fail "the new export was not counted: $(cat imp1.log)"
 # The same move for a project that requires libi and imports none of it.
 mkdir -p "$WORK/japp" && cd "$WORK/japp" || exit 1
@@ -893,8 +893,8 @@ step "two packages' util modules are two modules"
 for p in pa pb; do
   mkrepo "$WORK/work/$p"
   printf 'module example.test/user/%s\n' "$p" > "$WORK/work/$p/ris.mod"
-  printf 'module util\n\npub def who : String\n  "%s"\nend\n' "$p" > "$WORK/work/$p/util.ri"
-  printf 'module %s\n\nimport util\n\npub def name : String\n  Util.who\nend\n' "$p" > "$WORK/work/$p/$p.ri"
+  printf 'module util\n\npub def who -> String\n  "%s"\nend\n' "$p" > "$WORK/work/$p/util.ri"
+  printf 'module %s\n\nimport util\n\npub def name -> String\n  Util.who\nend\n' "$p" > "$WORK/work/$p/$p.ri"
   git -C "$WORK/work/$p" add -A && git -C "$WORK/work/$p" commit -qm one
   git init -q --bare "$WORK/mirror/example.test/user/$p"
   (cd "$WORK" && publish "$p" v1.0.0)
@@ -921,7 +921,7 @@ grep -q '"replacement":"Pa::Util"' old.json || fail "the old name got no edit to
   fail "iyi fix did not move the old name: $(cat oldfix.log main.ri)"
 "$RIS" mod context main.ri > ctx.log 2>&1
 grep -q "^# qualified, the module is Pa::Util" ctx.log || fail "mod context did not say the package module's qualified name: $(head -5 ctx.log)"
-"$RIS" doc example.test/user/pa/util > doc.log 2>&1 && grep -q "^pub def who : String" doc.log ||
+"$RIS" doc example.test/user/pa/util > doc.log 2>&1 && grep -q "^pub def who -> String" doc.log ||
   fail "iyi doc did not take a package module path: $(cat doc.log)"
 [ "$status" -eq 0 ] && echo "  Util written before 0.15.2: the error carries Pa::Util and iyi fix applies it; mod context says Pa::Util, doc takes the package path"
 
@@ -960,8 +960,8 @@ mkrepo "$WORK/work/libn"
 git -C "$WORK/work/libn" config core.autocrlf false
 mkdir -p "$WORK/work/libn/sub"
 printf 'module example.test/user/libn\n' > "$WORK/work/libn/ris.mod"
-printf 'module libn\n\npub def two : Int32\n  2\nend\n' > "$WORK/work/libn/libn.ri"
-printf 'module libn/sub/extra\n\npub def three : Int32\n  3\nend\n' > "$WORK/work/libn/sub/extra.ri"
+printf 'module libn\n\npub def two -> Int32\n  2\nend\n' > "$WORK/work/libn/libn.ri"
+printf 'module libn/sub/extra\n\npub def three -> Int32\n  3\nend\n' > "$WORK/work/libn/sub/extra.ri"
 printf '* text=auto\n' > "$WORK/work/libn/.gitattributes"
 git -C "$WORK/work/libn" add -A && git -C "$WORK/work/libn" commit -qm one
 git init -q --bare "$WORK/mirror/example.test/user/libn"
@@ -990,7 +990,7 @@ step "a module in a subdirectory reads the manifest at the root its header names
 # broke", and `mod context` "does not resolve".
 mkdir -p "$WORK/sapp/greet" && cd "$WORK/sapp" || exit 1
 printf 'module example.test/user/sapp\nrequire example.test/user/liba v1.1.0\n' > ris.mod
-printf 'module greet/greeter\n\nimport example.test/user/liba\n\npub def hello : String\n  "greeter says " + Liba.greeting\nend\n' > greet/greeter.ri
+printf 'module greet/greeter\n\nimport example.test/user/liba\n\npub def hello -> String\n  "greeter says " + Liba.greeting\nend\n' > greet/greeter.ri
 printf 'module greet/greeter_test\n\nimport greet/greeter\n\nassert Greet::Greeter.hello == "greeter says liba 1.1.0", "hello"\n' > greet/greeter_test.ri
 printf 'import greet/greeter\n\nputs Greet::Greeter.hello\n' > main.ri
 "$RIS" run main.ri > sub-run.log 2>&1 && grep -q "greeter says liba 1.1.0" sub-run.log || fail "the entry did not build: $(cat sub-run.log)"
@@ -999,7 +999,7 @@ printf 'import greet/greeter\n\nputs Greet::Greeter.hello\n' > main.ri
 "$RIS" test > sub-test.log 2>&1 && grep -q "^1 passed, 0 failed" sub-test.log || fail "the test beside the module: $(cat sub-test.log)"
 "$RIS" check types --affected greet/greeter.ri > sub-aff.log 2>&1 && grep -q "^3 consumer(s) checked, all compile" sub-aff.log ||
   fail "check --affected of the module: $(cat sub-aff.log)"
-"$RIS" mod context greet/greeter.ri > sub-ctx.log 2>&1 && grep -q "def greeting : String" sub-ctx.log ||
+"$RIS" mod context greet/greeter.ri > sub-ctx.log 2>&1 && grep -q "def greeting -> String" sub-ctx.log ||
   fail "mod context of the module: $(head -5 sub-ctx.log)"
 [ "$status" -eq 0 ] && echo "  greet/greeter.ri: check, its test, check --affected and mod context resolve liba through the root's ris.mod"
 

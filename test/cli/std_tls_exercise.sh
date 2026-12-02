@@ -2697,8 +2697,8 @@ prove_broken "the client's hybrid share with its X25519 key first" "FAIL s_serve
 # OpenSSL, Python and the man in the middle.
 prove_broken "TLS 1.2 offered by default" "FAILED: tls12: " \
   'requires).
-  property min_version : TlsVersion = TlsVersion::TLS13' 'requires).
-  property min_version : TlsVersion = TlsVersion::TLS12' scenarios
+  property min_version: TlsVersion = TlsVersion::TLS13' 'requires).
+  property min_version: TlsVersion = TlsVersion::TLS12' scenarios
 prove_broken "a TLS 1.2 ServerHello taken from a client not asked for 1.2" "FAILED: tls12: " \
   '    if !seen.includes?(43) && @config.min_version == TlsVersion::TLS12' '    if !seen.includes?(43)' scenarios
 prove_broken "a ClientHello offering TLS 1.2's suites unasked" "FAILED: tls12: " \
@@ -2888,7 +2888,7 @@ prove_broken "a host's final dot kept in server_name" "FAIL server_name for \"lo
 prove_broken "a server_name's own certificate passed over" "FAIL sni-other " \
   '      @others.each { |other| return other if other.leaf.matches_host?(name) && other.scheme_for(schemes) }' '' server
 prove_broken "a client that hangs up without an alert" "FAIL no alert read by OpenSSL" \
-  '    return client.fail(problem) if problem' '    return problem if problem' client-alert
+  '    return client.bail(problem) if problem' '    return problem if problem' client-alert
 prove_broken "a handshake bounded by each wait alone" "FAIL slow-hello " \
   '    return @socket.read(buffer, count) if @deadline_ns == 0_i64' '    return @socket.read(buffer, count) if true' server
 
@@ -3118,8 +3118,8 @@ prove_broken "the client's early data under keys of another transcript" "FAIL ea
 # other clients of the section.
 prove_broken "TLS 1.2 answered by a server not told to" "FAIL tls12 " \
   '  # either way.
-  property min_version : TlsVersion = TlsVersion::TLS13' '  # either way.
-  property min_version : TlsVersion = TlsVersion::TLS12' server
+  property min_version: TlsVersion = TlsVersion::TLS13' '  # either way.
+  property min_version: TlsVersion = TlsVersion::TLS12' server
 prove_broken "TLS 1.2 chosen though the client offers 1.3" "FAIL both-versions " \
   '    tls12 = !tls13 && @config.min_version' '    tls12 = @config.min_version' server12
 prove_broken "a client offering TLS 1.1 alone answered in 1.2" "FAIL 12-tls11 " \

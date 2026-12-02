@@ -25,16 +25,16 @@ import std/png::{Png, PngFile, PngError, PngText, Image, Layout}
 import std/compress::{Zlib}
 import std/digest::{CRC32}
 
-def assert_true(cond : Bool, msg : String) : Nil
+def assert_true(cond: Bool, msg: String) -> Nil
   raise "ASSERTION FAILED: #{msg}" unless cond
 end
 
-def assert_str(expected : String, actual : String, msg : String) : Nil
+def assert_str(expected: String, actual: String, msg: String) -> Nil
   raise "ASSERTION FAILED: #{msg}\n  expected #{expected.inspect}\n  got      #{actual.inspect}" unless expected == actual
 end
 
 # Where two byte strings first differ, for a message: -1 if they do not.
-def first_difference(a : String, b : String) : Int32
+def first_difference(a: String, b: String) -> Int32
   n = a.bytesize < b.bytesize ? a.bytesize : b.bytesize
   pa = a
   pb = b
@@ -46,7 +46,7 @@ def first_difference(a : String, b : String) : Int32
   a.bytesize == b.bytesize ? -1 : n
 end
 
-def assert_bytes(expected : String, actual : String, msg : String) : Nil
+def assert_bytes(expected: String, actual: String, msg: String) -> Nil
   at = first_difference(expected, actual)
   return if at < 0
   if at >= expected.bytesize || at >= actual.bytesize
@@ -55,16 +55,16 @@ def assert_bytes(expected : String, actual : String, msg : String) : Nil
   raise "ASSERTION FAILED: #{msg}: byte #{at} is #{actual.byte_at(at)}, not #{expected.byte_at(at)}"
 end
 
-def decoded(data : String, label : String) : PngFile
+def decoded(data: String, label: String) -> PngFile
   checked_decode(Png.decode(data), label)
 end
 
-def checked_decode(f : PngFile | PngError, label : String) : PngFile
+def checked_decode(f: PngFile | PngError, label: String) -> PngFile
   raise "ASSERTION FAILED: #{label}: refused with #{f.message.inspect}" if f.is_a?(PngError)
   f
 end
 
-def refused(data : String, phrase : String, label : String) : Nil
+def refused(data: String, phrase: String, label: String) -> Nil
   f = Png.decode(data)
   raise "ASSERTION FAILED: #{label}: decoded instead of refusing" unless f.is_a?(PngError)
   assert_true f.message.includes?(phrase), "#{label}: refused with #{f.message.inspect}, which does not say #{phrase.inspect}"
@@ -72,32 +72,32 @@ end
 
 # A deterministic byte stream, so that two builds make the same images.
 class Lcg
-  @s : UInt32
+  @s: UInt32
 
-  def initialize(@s : UInt32)
+  def initialize(@s: UInt32)
   end
 
-  def byte : UInt8
+  def byte -> UInt8
     @s = @s &* 1103515245_u32 &+ 12345_u32
     ((@s >> 16) & 255_u32).to_u8
   end
 end
 
-def channels_of(layout : Layout) : Int32
+def channels_of(layout: Layout) -> Int32
   Image.channels_of(layout)
 end
 
 # An image with gradients and noise in it, so that every filter has rows
 # it wins.
-def picture(w : Int32, h : Int32, layout : Layout, depth : Int32, seed : UInt32) : Image
+def picture(w: Int32, h: Int32, layout: Layout, depth: Int32, seed: UInt32) -> Image
   RisPicture.new(w, h, layout, depth, seed).image
 end
 
 @[OnTape]
 struct RisPicture
-  getter image : Image
+  getter image: Image
 
-  def initialize(w : Int32, h : Int32, layout : Layout, depth : Int32, seed : UInt32)
+  def initialize(w: Int32, h: Int32, layout: Layout, depth: Int32, seed: UInt32)
     rng = Lcg.new(seed)
     ch = channels_of(layout)
     bytes = depth // 8
@@ -131,7 +131,7 @@ struct RisPicture
 end
 
 # The chunks of a PNG file, by name and data, in order.
-def chunks(data : String) : Array({String, String})
+def chunks(data: String) -> Array({String, String})
   list = [] of {String, String}
   p = data
   at = 8
@@ -145,12 +145,12 @@ def chunks(data : String) : Array({String, String})
   list
 end
 
-def chunk(name : String, data : String) : String
+def chunk(name: String, data: String) -> String
   crc = CRC32.checksum(name + data)
   be32(data.bytesize.to_u32) + name + data + be32(crc)
 end
 
-def be32(v : UInt32) : String
+def be32(v: UInt32) -> String
   String.from_bytes(4) do |d|
     d[0] = (v >> 24).to_u8
     d[1] = ((v >> 16) & 255_u32).to_u8
@@ -170,7 +170,7 @@ SIG = String.from_bytes(8) do |d|
   d[7] = 10_u8
 end
 
-def ihdr(w : Int32, h : Int32, depth : Int32, ctype : Int32, interlace : Int32) : String
+def ihdr(w: Int32, h: Int32, depth: Int32, ctype: Int32, interlace: Int32) -> String
   chunk("IHDR", be32(w.to_u32) + be32(h.to_u32) + String.from_bytes(5) { |d|
     d[0] = depth.to_u8
     d[1] = ctype.to_u8
@@ -180,7 +180,7 @@ def ihdr(w : Int32, h : Int32, depth : Int32, ctype : Int32, interlace : Int32) 
   })
 end
 
-def bytes_of(values : Array(Int32)) : String
+def bytes_of(values: Array(Int32)) -> String
   String.from_bytes(values.size) do |d|
     i = 0
     while i < values.size
@@ -192,7 +192,7 @@ end
 
 # The bytes one call allocates, with the collector held back so that the
 # word the trigger reads counts every one of them.
-def bytes_for(& : -> _) : UInt64
+def bytes_for(& : -> _) -> UInt64
   before = RisRegion.tape_bytes(1_u64)
   yield
   after = RisRegion.tape_bytes(1_u64)
@@ -202,7 +202,7 @@ end
 # The filter heuristic, written again here from section 12.8: for each
 # row, the five filters' outputs, read as signed bytes and summed as
 # absolute values; the first least sum is the one the row must carry.
-def paeth(a : Int32, b : Int32, c : Int32) : Int32
+def paeth(a: Int32, b: Int32, c: Int32) -> Int32
   p = a + b - c
   pa = (p - a).abs
   pb = (p - b).abs
@@ -212,7 +212,7 @@ def paeth(a : Int32, b : Int32, c : Int32) : Int32
   c
 end
 
-def heuristic_holds(png : String, image : Image, label : String) : Array(Int32)
+def heuristic_holds(png: String, image: Image, label: String) -> Array(Int32)
   idat = ""
   chunks(png).each { |c| idat << c[1] if c[0] == "IDAT"; nil }
   raw = Zlib.decompress(idat)
@@ -270,7 +270,7 @@ end
 
 # Filter *f* over one row given the row above (both unfiltered), from
 # section 9.2, written here apart from the module's.
-def own_filter(f : Int32, row : String, prev : String, bpp : Int32) : String
+def own_filter(f: Int32, row: String, prev: String, bpp: Int32) -> String
   r = row
   p = prev
   String.from_bytes(row.bytesize) do |d|
@@ -288,7 +288,7 @@ end
 
 # Samples packed as section 7.2 lays them out: the leftmost in the high
 # bits of a byte below 8 bits, two bytes big-endian at 16.
-def own_pack(values : Array(Int32), depth : Int32) : String
+def own_pack(values: Array(Int32), depth: Int32) -> String
   io = String::Builder.new
   if depth == 16
     values.each do |v|
@@ -318,7 +318,7 @@ OWN_ADAM7 = [{0, 0, 8, 8}, {4, 0, 8, 8}, {0, 4, 4, 8}, {2, 0, 4, 4}, {0, 2, 2, 4
 
 # A PNG file made here from samples, *px* one array per pixel row-major,
 # every row of every pass filtered by `filter_of(row number)`.
-def own_png(w : Int32, h : Int32, depth : Int32, ctype : Int32, interlace : Bool, px : Array(Array(Int32)), extra : String, & : Int32 -> Int32) : String
+def own_png(w: Int32, h: Int32, depth: Int32, ctype: Int32, interlace: Bool, px: Array(Array(Int32)), extra: String, & : Int32 -> Int32) -> String
   ch = px[0].size
   bpp = ch * depth // 8
   bpp = 1 if bpp < 1
@@ -351,7 +351,7 @@ def own_png(w : Int32, h : Int32, depth : Int32, ctype : Int32, interlace : Bool
 end
 
 # Pixels of *ch* samples below 2^depth, a seeded pattern.
-def own_pixels(w : Int32, h : Int32, ch : Int32, depth : Int32, seed : UInt32) : Array(Array(Int32))
+def own_pixels(w: Int32, h: Int32, ch: Int32, depth: Int32, seed: UInt32) -> Array(Array(Int32))
   rng = Lcg.new(seed)
   top = (1 << depth) - 1
   list = [] of Array(Int32)
@@ -369,7 +369,7 @@ end
 
 # What the `Image` holds for *px*: a sample below 8 bits scaled by
 # replication, 16 bits as two bytes.
-def own_samples(px : Array(Array(Int32)), depth : Int32) : String
+def own_samples(px: Array(Array(Int32)), depth: Int32) -> String
   io = String::Builder.new
   scale = depth < 8 ? 255 // ((1 << depth) - 1) : 1
   px.each do |s|
@@ -452,7 +452,7 @@ rgba = decoded(png, "a 2-bit palette with tRNS").image.to_rgba8
 end
 puts "  tRNS on 4-bit gray and on a 2-bit interlaced palette"
 
-def round_trips : Nil
+def round_trips -> Nil
   puts "\n== round trips"
   LAYOUTS.each do |layout|
     [8, 16].each do |depth|

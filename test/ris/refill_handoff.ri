@@ -1,9 +1,9 @@
 # Rows use fixed run handles; refill the temporary row after copying.
 @[OnTape]
 struct Table
-  getter rows : Array(SlicePool::Run(Int32))
-  @pool : SlicePool(Int32)
-  @row : Array(Int32)
+  getter rows: Array(SlicePool::Run(Int32))
+  @pool: SlicePool(Int32)
+  @row: Array(Int32)
 
   def initialize
     @rows = Array(SlicePool::Run(Int32)).new
@@ -11,11 +11,11 @@ struct Table
     @row = Array(Int32).new
   end
 
-  def add(value : Int32) : Nil
+  def add(value: Int32) -> Nil
     @row << value
   end
 
-  def end_row : Nil
+  def end_row -> Nil
     row = @pool.alloc_slice(@row.size)
     i = 0
     while i < @row.size
@@ -28,7 +28,7 @@ struct Table
 
   # The row handed to the caller's Array, then refilled: a new Array made
   # here would be freed when the def ends.
-  def take(into : Array(Int32)) : Array(Int32)
+  def take(into: Array(Int32)) -> Array(Int32)
     @row.each { |value| into << value }
     @row.clear
     into

@@ -429,8 +429,8 @@ describe Iyi::IyiMod do
       Iyi::IyiMod.write sample_artifact(exports: signatures), path
       read = Iyi::IyiMod.read(path).exports.functions
 
-      Iyi::IyiMod.render_signature(read[0]).should eq "def render(x : T, y : U) : String forall T : Show, U"
-      Iyi::IyiMod.render_signature(read[1]).should eq "def shown : String where Elem : Show, Key : Cmp"
+      Iyi::IyiMod.render_signature(read[0]).should eq "def render(x: T, y: U) -> String forall T : Show, U"
+      Iyi::IyiMod.render_signature(read[1]).should eq "def shown -> String where Elem : Show, Key : Cmp"
     end
   end
 
@@ -445,10 +445,10 @@ describe Iyi::IyiMod do
     ]), io
     text = io.to_s
 
-    text.should contain "  def map(a : Int32, & : (Elem -> U)) : Array(U) forall U"
+    text.should contain "  def map(a: Int32, & : (Elem -> U)) -> Array(U) forall U"
     # A block parameter alone still gets the parentheses it needs.
-    text.should contain "  abstract def each(& : (Elem -> Nil)) : Nil"
-    text.should contain "  def self.zero : self"
+    text.should contain "  abstract def each(& : (Elem -> Nil)) -> Nil"
+    text.should contain "  def self.zero -> self"
   end
 
   it "dumps a signature the way it was written" do
@@ -459,9 +459,9 @@ describe Iyi::IyiMod do
     ]), io
     text = io.to_s
 
-    text.should contain "  def polite(name : String) : String"
+    text.should contain "  def polite(name: String) -> String"
     # No empty parens for a function that takes nothing.
-    text.should contain "  def title : String"
+    text.should contain "  def title -> String"
   end
 
   # The format still stops short of what codegen needs, and a reader has no way
@@ -562,7 +562,7 @@ describe Iyi::IyiMod do
       File.write "app/greeter.ri", <<-IYI
         module app/greeter
 
-        pub def polite(name : String) : String
+        pub def polite(name: String) -> String
           "Hello, " + name
         end
         IYI
@@ -607,7 +607,7 @@ describe Iyi::IyiMod do
       File.write "app/twice.ri", <<-IYI
         module app/twice
 
-        pub def twice(n : Int32) : Int32
+        pub def twice(n: Int32) -> Int32
           n + n
         end
         IYI
@@ -666,7 +666,7 @@ describe Iyi::IyiMod do
           Append
         end
 
-        pub def loudest : Level
+        pub def loudest -> Level
           Level::Warn
         end
         IYI
@@ -730,9 +730,9 @@ describe Iyi::IyiMod do
         module app/boxes
 
         pub struct Box(T)
-          getter value : T
+          getter value: T
 
-          def initialize(@value : T)
+          def initialize(@value: T)
           end
         end
         IYI
@@ -776,7 +776,7 @@ describe Iyi::IyiMod do
       File.write "app/greeter.ri", <<-IYI
         module app/greeter
 
-        pub def polite(name : String) : String
+        pub def polite(name: String) -> String
           "Hello, " + name
         end
         IYI
@@ -821,17 +821,17 @@ describe Iyi::IyiMod do
 
         @[OnTape]
         pub struct Item
-          @name : String
+          @name: String
 
-          def initialize(@name : String)
+          def initialize(@name: String)
           end
 
-          def name : String
+          def name -> String
             @name
           end
         end
 
-        pub def labels : String
+        pub def labels -> String
           items = Array(Item).new
           items << Item.new("a")
           items << Item.new("b")
@@ -881,17 +881,17 @@ describe Iyi::IyiMod do
         module app/box
 
         struct Secret
-          @n : Int32
+          @n: Int32
 
-          def initialize(@n : Int32)
+          def initialize(@n: Int32)
           end
 
-          def n : Int32
+          def n -> Int32
             @n
           end
         end
 
-        pub def total : Int32
+        pub def total -> Int32
           items = Array(Secret).new
           items << Secret.new(2)
           items << Secret.new(3)
@@ -967,9 +967,9 @@ describe Iyi::IyiMod do
         module app/a
 
         pub struct Point
-          getter x : Int32
+          getter x: Int32
 
-          def initialize(@x : Int32)
+          def initialize(@x: Int32)
           end
         end
         IYI
@@ -979,7 +979,7 @@ describe Iyi::IyiMod do
         import app/a
 
         struct App::A::Point
-          def doubled : Int32
+          def doubled -> Int32
             x * 2
           end
         end
@@ -1006,7 +1006,7 @@ describe Iyi::IyiMod do
         end
 
         struct Helpers::Thing
-          def n : Int32
+          def n -> Int32
             7
           end
         end
@@ -1052,12 +1052,12 @@ describe Iyi::IyiMod do
       end
 
       expect_raises(Iyi::TypeException, /`greet` is exported and does not say what it returns/) do
-        write.call("pub def greet(name : String)\n  \"hi \#{name}\"\nend").compile source, "unused"
+        write.call("pub def greet(name: String)\n  \"hi \#{name}\"\nend").compile source, "unused"
       end
 
       # Written down, and the same program builds from the artifact and prints
       # what the build from source prints.
-      compiler = write.call("pub def greet(name : String) : String\n  \"hi \#{name}\"\nend")
+      compiler = write.call("pub def greet(name: String) -> String\n  \"hi \#{name}\"\nend")
       compiler.no_codegen = false
       compiler.compile source, File.expand_path("from-source")
       `./from-source`.chomp.should eq "hi x"
@@ -1089,25 +1089,25 @@ describe Iyi::IyiMod do
           private record Entry,
             step : Step
 
-          getter label : String
-          @entries : Array(Entry)
+          getter label: String
+          @entries: Array(Entry)
 
-          def initialize(@label : String)
+          def initialize(@label: String)
             @entries = [] of Entry
           end
 
-          def add(&block : Int32 -> Int32) : Nil
+          def add(&block: Int32 -> Int32) -> Nil
             @entries << Entry.new(step: block)
           end
 
-          def run(start : Int32) : Int32
+          def run(start: Int32) -> Int32
             total = start
             @entries.each { |entry| total = entry.step.call(total) }
             total
           end
         end
 
-        pub def boxed(box : Box, &block : Int32 -> Int32) : Nil
+        pub def boxed(box: Box, &block: Int32 -> Int32) -> Nil
           box.add(&block)
         end
         IYI
@@ -1175,21 +1175,21 @@ describe Iyi::IyiMod do
         module app/box
 
         class Hidden
-          @n : Int32
+          @n: Int32
 
-          def initialize(@n : Int32)
+          def initialize(@n: Int32)
           end
 
-          def tweak(&block : Int32 -> Int32) : Int32
+          def tweak(&block: Int32 -> Int32) -> Int32
             block.call(@n)
           end
         end
 
-        def helper(start : Int32, &block : Int32 -> Int32) : Int32
+        def helper(start: Int32, &block: Int32 -> Int32) -> Int32
           Hidden.new(start).tweak(&block)
         end
 
-        pub def run(start : Int32, &block : Int32 -> Int32) : Int32
+        pub def run(start: Int32, &block: Int32 -> Int32) -> Int32
           helper(start, &block)
         end
         IYI
@@ -1269,17 +1269,17 @@ describe Iyi::IyiMod do
             ({{x}} * 2)
           end
 
-          @n : Int32
+          @n: Int32
 
-          def initialize(@n : Int32)
+          def initialize(@n: Int32)
           end
 
-          def run(&block : Int32 -> Int32) : Int32
+          def run(&block: Int32 -> Int32) -> Int32
             block.call(double(@n))
           end
         end
 
-        pub def run_module(n : Int32, &block : Int32 -> Int32) : Int32
+        pub def run_module(n: Int32, &block: Int32 -> Int32) -> Int32
           block.call(twice(n))
         end
         IYI
@@ -1333,12 +1333,12 @@ describe Iyi::IyiMod do
         module app/box
 
         pub struct Box(T)
-          @item : T
+          @item: T
 
-          def initialize(@item : T)
+          def initialize(@item: T)
           end
 
-          def doubled : T
+          def doubled -> T
             @item + @item
           end
         end
@@ -1406,13 +1406,13 @@ describe Iyi::IyiMod do
         module app/counter
 
         pub struct Tally
-          @@cache : String? = nil
-          @@seen : Int32 = 0
+          @@cache: String? = nil
+          @@seen: Int32 = 0
 
           def initialize
           end
 
-          pub def remember(s : String) : String
+          pub def remember(s: String) -> String
             @@cache = s
             @@seen = @@seen + 1
             (@@cache || "none") + ":" + @@seen.to_s
@@ -1481,19 +1481,19 @@ describe Iyi::IyiMod do
         module app/counter
 
         pub struct Tally
-          @n : Int32
+          @n: Int32
 
-          def initialize(@n : Int32)
+          def initialize(@n: Int32)
           end
 
-          def n : Int32
+          def n -> Int32
             @n
           end
         end
 
         START = Tally.new(40)
 
-        pub def total : Int32
+        pub def total -> Int32
           START.n + 2
         end
         IYI
@@ -1544,24 +1544,24 @@ describe Iyi::IyiMod do
         pub class Router
           @[OnTape]
           private struct Route
-            @method : String
-            @path : String
+            @method: String
+            @path: String
 
-            def initialize(@method : String, @path : String)
+            def initialize(@method: String, @path: String)
             end
           end
 
-          @routes : Array(Route)
+          @routes: Array(Route)
 
           def initialize
             @routes = Array(Route).new
           end
 
-          pub def add(method : String, path : String) : Nil
+          pub def add(method: String, path: String) -> Nil
             @routes << Route.new(method, path)
           end
 
-          pub def count : Int32
+          pub def count -> Int32
             @routes.size
           end
         end
@@ -1619,16 +1619,16 @@ describe Iyi::IyiMod do
         module std/counter
 
         pub struct Counter
-          @n : Int32
+          @n: Int32
 
-          def initialize(@n : Int32)
+          def initialize(@n: Int32)
           end
 
-          def self.zero : Counter
+          def self.zero -> Counter
             Counter.new(0)
           end
 
-          def n : Int32
+          def n -> Int32
             @n
           end
         end
@@ -1686,12 +1686,12 @@ describe Iyi::IyiMod do
 
         @[OnTape]
         pub struct Box(T)
-          @item : T
+          @item: T
 
-          def initialize(@item : T)
+          def initialize(@item: T)
           end
 
-          def item : T
+          def item -> T
             @item
           end
         end
@@ -1743,22 +1743,22 @@ describe Iyi::IyiMod do
         module pack/box
 
         pub trait Show
-          abstract def show : String
+          abstract def show -> String
         end
 
         pub struct Box(T)
-          getter value : T
+          getter value: T
 
-          def initialize(@value : T)
+          def initialize(@value: T)
           end
 
-          def map(& : T -> U) : Box(U) forall U
+          def map(& : T -> U) -> Box(U) forall U
             Box(U).new(yield value)
           end
         end
 
         impl Show for Box(T) forall T
-          def show : String
+          def show -> String
             "shown"
           end
         end
@@ -1802,9 +1802,9 @@ describe Iyi::IyiMod do
         module std/countable
 
         pub trait Countable
-          abstract def count : Int32
+          abstract def count -> Int32
 
-          def doubled : Int32
+          def doubled -> Int32
             count + count
           end
         end
@@ -1819,7 +1819,7 @@ describe Iyi::IyiMod do
         end
 
         impl Countable for Three
-          def count : Int32
+          def count -> Int32
             3
           end
         end
@@ -1860,7 +1860,7 @@ describe Iyi::IyiMod do
         module app/greeter
 
         pub struct Greeter
-          def hello : String
+          def hello -> String
             "hello"
           end
         end
@@ -1916,7 +1916,7 @@ describe Iyi::IyiMod do
     io = IO::Memory.new
     Iyi::IyiMod.declarations artifact, io
 
-    io.to_s.should contain "  def item : T\n    @item\n  end\n"
+    io.to_s.should contain "  def item -> T\n    @item\n  end\n"
   end
 
   # III.5's initialiser is the one part of a module that is neither a
@@ -1937,7 +1937,7 @@ describe Iyi::IyiMod do
 
         puts "1. config"
 
-        pub def name : String
+        pub def name -> String
           "iyi"
         end
         IYI
@@ -1950,7 +1950,7 @@ describe Iyi::IyiMod do
 
         puts "3. registry, below it"
 
-        pub def greeting : String
+        pub def greeting -> String
           Boot::Config.name
         end
         IYI
@@ -2006,7 +2006,7 @@ describe Iyi::IyiMod do
         pub struct Counter
           puts "the type body ran"
 
-          def count : Int32
+          def count -> Int32
             7
           end
         end
@@ -2060,7 +2060,7 @@ describe Iyi::IyiMod do
             pub DEPTH = 2
           end
 
-          pub def self.scaled : Int32
+          pub def self.scaled -> Int32
             MAX * SCALE
           end
         end
@@ -2149,11 +2149,11 @@ describe Iyi::IyiMod do
             pub {{name.id}} = {{value}}
           {% end %}
 
-          pub def self.magnitude(x : Float64) : Float64
+          pub def self.magnitude(x: Float64) -> Float64
             LibPlat.plat_abs(x)
           end
 
-          pub def self.root(x : Float64) : Float64
+          pub def self.root(x: Float64) -> Float64
             LibPlat.plat_sqrt(x)
           end
         end
@@ -2213,34 +2213,34 @@ describe Iyi::IyiMod do
         module boot/half
 
         pub struct Half
-          pub def self.of(x : Int32) : Int32
+          pub def self.of(x: Int32) -> Int32
             x // 2
           end
         end
 
         pub struct Counter
-          property n : Int32
+          property n: Int32
 
-          def initialize(@n : Int32)
+          def initialize(@n: Int32)
           end
 
-          def bump : Nil
+          def bump -> Nil
             @n += 1
           end
         end
 
         pub class Holder
-          property counter : Counter
+          property counter: Counter
 
-          def initialize(@counter : Counter)
+          def initialize(@counter: Counter)
           end
         end
 
-        pub def add1(x : Int32) : Int32
+        pub def add1(x: Int32) -> Int32
           x + 1
         end
 
-        pub def with_defer(log : Array(String)) : Int32
+        pub def with_defer(log: Array(String)) -> Int32
           defer log << "defer"
           log << "body"
           7
@@ -2300,28 +2300,28 @@ describe Iyi::IyiMod do
         module boot/shelf
 
         pub struct Counter
-          property n : Int32
+          property n: Int32
 
-          def initialize(@n : Int32)
+          def initialize(@n: Int32)
           end
 
-          def me : self
+          def me -> self
             self
           end
 
-          def bump : Nil
+          def bump -> Nil
             @n += 1
           end
         end
 
         pub class Holder
-          property counter : Counter
+          property counter: Counter
 
-          def initialize(@counter : Counter)
+          def initialize(@counter: Counter)
           end
         end
 
-        pub def with_defer(log : Array(String)) : Int32
+        pub def with_defer(log: Array(String)) -> Int32
           defer log << "defer"
           log << "body"
           7
@@ -2382,16 +2382,16 @@ describe Iyi::IyiMod do
       File.write "boot/reg.ri", <<-IYI
         module boot/reg
 
-        private def seed : Int32
+        private def seed -> Int32
           41
         end
 
         pub struct Reg
           @@count = 7
           @@names = ["a", "b"].copy_to(Program.tape)
-          @@base : Int32 = seed + 1
+          @@base: Int32 = seed + 1
 
-          pub def self.report : String
+          pub def self.report -> String
             @@count.to_s + ":" + @@names.join(",") + ":" + @@base.to_s
           end
         end
@@ -2461,7 +2461,7 @@ describe Iyi::IyiMod do
         end
 
         pub struct Holder
-          pub def self.describe : String
+          pub def self.describe -> String
             Kind::Large.to_s + ":" + Kind::Large.value.to_s + ":" + (Mode::Read | Mode::Write).to_s
           end
         end
@@ -2523,11 +2523,11 @@ describe Iyi::IyiMod do
           POSIX   = 0
           WINDOWS = 1
 
-          def self.native : Kind
+          def self.native -> Kind
             Kind::POSIX
           end
 
-          def label : String
+          def label -> String
             posix? ? "posix" : "windows"
           end
         end
@@ -2593,20 +2593,20 @@ describe Iyi::IyiMod do
         module boot/span
 
         pub struct Span
-          @ticks : Int64
+          @ticks: Int64
 
-          def initialize(@ticks : Int64)
+          def initialize(@ticks: Int64)
           end
 
-          pub def self.new(*, days : Int64 = 0_i64, hours : Int64 = 0_i64) : Span
+          pub def self.new(*, days: Int64 = 0_i64, hours: Int64 = 0_i64) -> Span
             Span.new(days * 24_i64 + hours)
           end
 
-          pub def self.make(*, hours : Int64) : Span
+          pub def self.make(*, hours: Int64) -> Span
             Span.new(hours)
           end
 
-          pub def ticks : Int64
+          pub def ticks -> Int64
             @ticks
           end
         end
@@ -2669,11 +2669,11 @@ describe Iyi::IyiMod do
         pub alias Array = ::Array
         pub alias Ary = ::Array
 
-        pub def first(items : Array(Int32)) : Int32
+        pub def first(items: Array(Int32)) -> Int32
           items[0]
         end
 
-        pub def last(items : Ary(Int32)) : Int32
+        pub def last(items: Ary(Int32)) -> Int32
           items[items.size - 1]
         end
         IYI
@@ -2806,14 +2806,14 @@ describe Iyi::IyiMod do
 
         struct ::Float32
           @[::Primitive(:binary)]
-          def +(other : Float32) : Float32
+          def +(other: Float32) -> Float32
           end
 
           @[::Primitive(:convert)]
-          def to_i32 : Int32
+          def to_i32 -> Int32
           end
 
-          def doubled : Float32
+          def doubled -> Float32
             self + self
           end
         end
@@ -2882,13 +2882,13 @@ describe Iyi::IyiMod do
         module boot/num
 
         module Helper
-          def self.twice(n : Int32) : Int32
+          def self.twice(n: Int32) -> Int32
             n * 2
           end
         end
 
         struct ::Int32
-          def quadrupled : Int32
+          def quadrupled -> Int32
             Boot::Num::Helper.twice(Boot::Num::Helper.twice(self))
           end
         end
@@ -2913,7 +2913,7 @@ describe Iyi::IyiMod do
         Iyi::IyiMod.declarations(Iyi::IyiMod.read(File.join("mods", "boot", "num.rimod")), io)
       end
       declarations.should contain "module Helper\n"
-      declarations.should contain "  def self.twice(n : Int32) : Int32"
+      declarations.should contain "  def self.twice(n: Int32) -> Int32"
 
       File.delete "boot/num.ri"
 
@@ -2944,15 +2944,15 @@ describe Iyi::IyiMod do
           pub alias Num = Int32 | Int64
 
           pub class Foo
-            def initialize(@x : Int32)
+            def initialize(@x: Int32)
             end
 
-            def x : Int32
+            def x -> Int32
               @x
             end
           end
 
-          pub def make : Foo
+          pub def make -> Foo
             Foo.new(3)
           end
           IYI
@@ -2961,7 +2961,7 @@ describe Iyi::IyiMod do
 
           import pkg/child::*
 
-          pub def run : Int32
+          pub def run -> Int32
             n : Num = make.x
             n.to_i32 * 2
           end
@@ -3016,7 +3016,7 @@ describe Iyi::IyiMod do
         module boot/pack
 
         pub struct Bag(*T)
-          pub def self.count : Int32
+          pub def self.count -> Int32
             {{ T.size }}
           end
         end
@@ -3088,31 +3088,31 @@ describe Iyi::IyiMod do
         module boot/sink
 
         pub abstract class Sink
-          @tag : String
+          @tag: String
 
-          def initialize(@tag : String)
+          def initialize(@tag: String)
           end
 
-          pub def label : String
+          pub def label -> String
             @tag
           end
 
-          pub abstract def take(n : Int32) : Int32
+          pub abstract def take(n: Int32) -> Int32
         end
 
         pub class Doubler < Sink
-          pub def take(n : Int32) : Int32
+          pub def take(n: Int32) -> Int32
             n * 2
           end
         end
 
         pub class Holder
-          @sink : Sink
+          @sink: Sink
 
-          def initialize(@sink : Sink)
+          def initialize(@sink: Sink)
           end
 
-          pub def run(n : Int32) : String
+          pub def run(n: Int32) -> String
             @sink.label + ":" + @sink.take(n).to_s
           end
         end
@@ -3140,7 +3140,7 @@ describe Iyi::IyiMod do
       declarations.should contain "pub class Doubler < Sink"
       # The field, named and not printed: no `+`, and global, because it is
       # read inside the module.
-      declarations.should contain "@sink : ::Boot::Sink::Sink\n"
+      declarations.should contain "@sink: ::Boot::Sink::Sink\n"
 
       File.delete "boot/sink.ri"
 
@@ -3186,31 +3186,31 @@ describe Iyi::IyiMod do
         module boot/shape
 
         pub abstract class Shape
-          pub abstract def area : Int32
+          pub abstract def area -> Int32
 
-          pub def twice : Int32
+          pub def twice -> Int32
             area * 2
           end
         end
 
         pub class Square < Shape
-          @side : Int32
+          @side: Int32
 
-          def initialize(@side : Int32)
+          def initialize(@side: Int32)
           end
 
-          pub def area : Int32
+          pub def area -> Int32
             @side * @side
           end
         end
 
         pub struct Make
           module Factory
-            def self.square(side : Int32) : Shape
+            def self.square(side: Int32) -> Shape
               Square.new(side)
             end
 
-            def self.doubled(shape : Shape) : Int32
+            def self.doubled(shape: Shape) -> Int32
               shape.twice
             end
           end
@@ -3278,18 +3278,18 @@ describe Iyi::IyiMod do
           # missing: the exported path knew a generic's bodies travel.
           @[OnTape]
           struct Wrap(T)
-            @value : T
+            @value: T
 
-            def initialize(@value : T)
+            def initialize(@value: T)
             end
 
-            def shout : String
+            def shout -> String
               @value.to_s + "!"
             end
           end
 
           module Extensions
-            def loud : String
+            def loud -> String
               Wrap.new(self).shout
             end
           end
@@ -3363,12 +3363,12 @@ describe Iyi::IyiMod do
 
         @[OnTape]
         pub struct Tag
-          @name : String
+          @name: String
 
-          def initialize(@name : String)
+          def initialize(@name: String)
           end
 
-          pub def name : String
+          pub def name -> String
             @name
           end
         end
@@ -3384,8 +3384,8 @@ describe Iyi::IyiMod do
           # lexically inside the unit, so the file writes a second one.
           import boot/tag::{Tag}
 
-          @label : String
-          @count : Int32
+          @label: String
+          @count: Int32
 
           @@made = 0_i64
 
@@ -3396,24 +3396,24 @@ describe Iyi::IyiMod do
             # By hand, which is what makes it the author's and not the
             # compiler's: the consumer generates its own from the members
             # and would never write this one.
-            def small? : Bool
+            def small? -> Bool
               value == 0_u8
             end
           end
 
-          def initialize(@label : String, @count : Int32)
+          def initialize(@label: String, @count: Int32)
             @@made = @@made + 1_i64
           end
 
-          def described(tag : Tag) : String
+          def described(tag: Tag) -> String
             tag.name + ":" + @label
           end
 
-          def kind : Kind
+          def kind -> Kind
             @count > 10 ? Kind::Large : Kind::Small
           end
 
-          def self.made : Int64
+          def self.made -> Int64
             @@made
           end
         end
@@ -3480,7 +3480,7 @@ describe Iyi::IyiMod do
         module boot/shown
 
         pub trait Show
-          abstract def show : String
+          abstract def show -> String
         end
         IYI
       File.write "boot/pair.ri", <<-IYI
@@ -3490,12 +3490,12 @@ describe Iyi::IyiMod do
 
         pub struct Pair
           pub struct Half
-            @value : Int32
+            @value: Int32
 
-            def initialize(@value : Int32)
+            def initialize(@value: Int32)
             end
 
-            pub def show : String
+            pub def show -> String
               "half " + @value.to_s
             end
           end
@@ -3510,7 +3510,7 @@ describe Iyi::IyiMod do
         import boot/pair
         import boot/shown
 
-        def announce(item : Boot::Shown::Show) : String
+        def announce(item: Boot::Shown::Show) -> String
           item.show
         end
 
@@ -3617,9 +3617,9 @@ describe Iyi::IyiMod do
         import std/reference_storage::{ReferenceStorage}
 
         class Point
-          getter x : Int32
+          getter x: Int32
 
-          def initialize(@x : Int32)
+          def initialize(@x: Int32)
           end
         end
 
@@ -3652,8 +3652,8 @@ describe Iyi::IyiMod do
         module record
         @[OnTape]
         pub struct Record
-          getter text : String
-          def initialize(@text : String)
+          getter text: String
+          def initialize(@text: String)
           end
         end
         IYI
@@ -3686,19 +3686,19 @@ describe Iyi::IyiMod do
 
         @[OnTape]
         pub struct Packet
-          @data : String::Builder
+          @data: String::Builder
           def initialize
             @data = String::Builder.new(1)
           end
-          def finish : String
+          def finish -> String
             @data.append("tape")
             @data.finish
           end
 
           @[OnTape]
           pub struct View
-            @bytes : Pointer(UInt8)
-            def initialize(@bytes : Pointer(UInt8))
+            @bytes: Pointer(UInt8)
+            def initialize(@bytes: Pointer(UInt8))
             end
           end
         end
@@ -3782,11 +3782,11 @@ describe Iyi::IyiMod do
           fun abs(value : Int32) : Int32
         end
 
-        pub def with_abs(&block : Int32 -> Bool) : Bool
+        pub def with_abs(&block: Int32 -> Bool) -> Bool
           block.call(LibC.abs(-3))
         end
 
-        pub def span_seconds(span : LibC::Span) : Int64
+        pub def span_seconds(span: LibC::Span) -> Int64
           span.seconds
         end
         IYI
@@ -3851,24 +3851,24 @@ describe Iyi::IyiMod do
         module boot/eval
 
         pub struct Missing
-          pub def why : String
+          pub def why -> String
             "missing"
           end
         end
 
         pub trait Node
-          abstract def value : Int32 | Missing
+          abstract def value -> Int32 | Missing
         end
 
         pub struct Literal
-          @number : Int32
+          @number: Int32
 
-          def initialize(@number : Int32)
+          def initialize(@number: Int32)
           end
         end
 
         impl Node for Literal
-          def value : Int32 | Missing
+          def value -> Int32 | Missing
             @number
           end
         end
@@ -3878,7 +3878,7 @@ describe Iyi::IyiMod do
 
         import boot/eval
 
-        def answer(node : Boot::Eval::Node) : String
+        def answer(node: Boot::Eval::Node) -> String
           result = node.value
           if result.is_a?(Int32)
             result.to_s
@@ -3965,7 +3965,7 @@ describe Iyi::IyiMod do
         File.write "app/box.ri", <<-IYI
           module app/box
 
-          pub def twice(n : Int32) : Int32
+          pub def twice(n: Int32) -> Int32
             #{body}
           end
           #{extra}
@@ -3996,7 +3996,7 @@ describe Iyi::IyiMod do
       # hear about.
       write_box.call("n * 2", <<-IYI)
 
-        pub def thrice(n : Int32) : Int32
+        pub def thrice(n: Int32) -> Int32
           n * 3
         end
         IYI
@@ -4023,7 +4023,7 @@ describe Iyi::IyiMod do
       File.write "app/box.ri", <<-IYI
         module app/box
 
-        pub def twice(n : Int32) : Int32
+        pub def twice(n: Int32) -> Int32
           n + n
         end
         IYI
@@ -4038,7 +4038,7 @@ describe Iyi::IyiMod do
       File.write "app/box.ri", <<-IYI
         module app/box
 
-        pub def twice(n : Int32) : Int32
+        pub def twice(n: Int32) -> Int32
           n * 3
         end
         IYI
@@ -4087,7 +4087,7 @@ describe Iyi::IyiMod do
 
         import std/float
 
-        pub def half(x : Float64) : Float64
+        pub def half(x: Float64) -> Float64
           x / 2
         end
         IYI
@@ -4128,7 +4128,7 @@ describe Iyi::IyiMod do
       File.write "std/text.ri", <<-IYI
         module std/text
 
-        pub def mine : Int32
+        pub def mine -> Int32
           7
         end
         IYI
@@ -4175,14 +4175,14 @@ describe Iyi::IyiMod do
       File.write "m1/a.ri", <<-IYI
         module m1/a
 
-        pub def v : Int32
+        pub def v -> Int32
           1
         end
         IYI
       File.write "m1/b.ri", <<-IYI
         module m1/b
 
-        pub def v : Int32
+        pub def v -> Int32
           2
         end
         IYI
@@ -4289,7 +4289,7 @@ describe Iyi::IyiMod do
 
         import app/inner
 
-        pub def outer : Int32
+        pub def outer -> Int32
           App::Inner.inner + 41
         end
         IYI
@@ -4297,7 +4297,7 @@ describe Iyi::IyiMod do
         File.write "app/inner.ri", <<-IYI
           module app/inner
 
-          pub def inner : Int32
+          pub def inner -> Int32
             #{body}
           end
           #{extra}
@@ -4333,7 +4333,7 @@ describe Iyi::IyiMod do
       # A name added to that surface is a different matter.
       write_inner.call("2", <<-IYI)
 
-        pub def other : Int32
+        pub def other -> Int32
           3
         end
         IYI
@@ -4412,73 +4412,73 @@ describe Iyi::IyiMod do
           module app/shapes
 
           pub struct Point
-            @x : Int32
-            @y : Int32
+            @x: Int32
+            @y: Int32
 
-            def initialize(@x : Int32, @y : Int32)
+            def initialize(@x: Int32, @y: Int32)
             end
           end
 
           @[OnTape]
           pub struct Inner
-            @ref : String
-            @n : Int32
+            @ref: String
+            @n: Int32
 
-            def initialize(@ref : String, @n : Int32)
+            def initialize(@ref: String, @n: Int32)
             end
           end
 
           @[OnTape]
           pub struct Outer
-            @inner : Inner
-            @flag : Bool
+            @inner: Inner
+            @flag: Bool
 
-            def initialize(@inner : Inner, @flag : Bool)
+            def initialize(@inner: Inner, @flag: Bool)
             end
           end
 
           pub class Labelled
-            @name : String
-            @point : Point
-            @tags : Array(String)
-            @count : Int32
+            @name: String
+            @point: Point
+            @tags: Array(String)
+            @count: Int32
 
-            def initialize(@name : String, @point : Point, @tags : Array(String), @count : Int32)
+            def initialize(@name: String, @point: Point, @tags: Array(String), @count: Int32)
             end
           end
 
           pub class Base
-            @id : Int64
-            @owner : String
+            @id: Int64
+            @owner: String
 
-            def initialize(@id : Int64, @owner : String)
+            def initialize(@id: Int64, @owner: String)
             end
           end
 
           pub class Derived < Base
-            @extra : String
+            @extra: String
 
-            def initialize(id : Int64, owner : String, @extra : String)
+            def initialize(id: Int64, owner: String, @extra: String)
               super(id, owner)
             end
           end
 
           @[OnTape]
           pub struct Box(T)
-            @value : T
+            @value: T
 
-            def initialize(@value : T)
+            def initialize(@value: T)
             end
           end
 
           pub struct Unused(T)
-            @value : T
+            @value: T
 
-            def initialize(@value : T)
+            def initialize(@value: T)
             end
           end
 
-          pub def make(name : String) : Nil
+          pub def make(name: String) -> Nil
             Box(String).new("packed")
             Labelled.new(name, Point.new(1, 2), ["t"], 3)
             nil
@@ -4746,14 +4746,14 @@ describe Iyi::IyiMod do
         module std/box
 
         pub struct Box(T)
-          @item : T
-          @count : Int32
+          @item: T
+          @count: Int32
 
-          def initialize(@item : T)
+          def initialize(@item: T)
             @count = 1
           end
 
-          def item : T
+          def item -> T
             @item
           end
         end
@@ -4798,29 +4798,29 @@ describe Iyi::IyiMod do
         module std/pair
 
         pub struct Pair
-          @left : Int32
-          @right : Int32
+          @left: Int32
+          @right: Int32
 
-          def initialize(@left : Int32, @right : Int32)
+          def initialize(@left: Int32, @right: Int32)
           end
 
-          def left : Int32
+          def left -> Int32
             @left
           end
         end
 
         pub class Counter
-          @count : Int32
+          @count: Int32
 
           def initialize
             @count = 0
           end
 
-          def bump : Nil
+          def bump -> Nil
             @count = 1
           end
 
-          def count : Int32
+          def count -> Int32
             @count
           end
         end
@@ -4975,7 +4975,7 @@ describe Iyi::IyiMod do
     io = IO::Memory.new
     Iyi::IyiMod.declarations sample_artifact(types: [declaration]), io
 
-    io.to_s.should contain "pub struct List(T)\n  @items : Array(T)\n"
+    io.to_s.should contain "pub struct List(T)\n  @items: Array(T)\n"
   end
 
   # The other half of the rule above, and the half that went wrong three times.
@@ -4993,20 +4993,20 @@ describe Iyi::IyiMod do
         pub trait Hold
           type Item
 
-          abstract def item : Item
+          abstract def item -> Item
         end
 
         pub struct Box
-          @n : Int32
+          @n: Int32
 
-          def initialize(@n : Int32)
+          def initialize(@n: Int32)
           end
         end
 
         impl Hold for Box
           type Item = Int32
 
-          def item : Int32
+          def item -> Int32
             @n
           end
         end
@@ -5043,10 +5043,10 @@ describe Iyi::IyiMod do
 
         @[OnTape]
         pub struct Item
-          getter name : String
-          getter price : Int32
+          getter name: String
+          getter price: Int32
 
-          def initialize(@name : String, @price : Int32)
+          def initialize(@name: String, @price: Int32)
           end
         end
 
@@ -5057,17 +5057,17 @@ describe Iyi::IyiMod do
             price : Int32,
             count : Int32
 
-          @entries : Array(Entry)
+          @entries: Array(Entry)
 
           def initialize
             @entries = Array(Entry).new
           end
 
-          pub def add(name : String, price : Int32, count : Int32) : Nil
+          pub def add(name: String, price: Int32, count: Int32) -> Nil
             @entries << Entry.new(Item.new(name, price).price, count)
           end
 
-          pub def total : Int32
+          pub def total -> Int32
             sum = 0
             @entries.each { |entry| sum = sum + entry.price * entry.count }
             sum
@@ -5119,7 +5119,7 @@ describe Iyi::IyiMod do
             puts {{ word }}
           {% end %}
 
-          pub def n : Int32
+          pub def n -> Int32
             1
           end
         end
@@ -5160,7 +5160,7 @@ describe Iyi::IyiMod do
       File.write "app/greeter.ri", <<-IYI
         module app/greeter
 
-        pub def polite(name : String) : String
+        pub def polite(name: String) -> String
           "Hello, " + name
         end
         IYI
@@ -5199,7 +5199,7 @@ describe Iyi::IyiMod do
       File.write "app/inner.ri", <<-IYI
         module app/inner
 
-        pub def inner : Int32
+        pub def inner -> Int32
           1
         end
         IYI
@@ -5208,7 +5208,7 @@ describe Iyi::IyiMod do
 
         import app/inner
 
-        pub def outer : Int32
+        pub def outer -> Int32
           App::Inner.inner
         end
         IYI
@@ -5291,7 +5291,7 @@ describe Iyi::IyiMod do
       signature("initialize", ["items : Array(T)"]),
     ]), io
 
-    io.to_s.should contain "  def initialize(items : Array(T))\n"
+    io.to_s.should contain "  def initialize(items: Array(T))\n"
   end
 
   it "dumps a type declaration and an impl" do
@@ -5306,7 +5306,7 @@ describe Iyi::IyiMod do
     # With its visibility, because "carried and unreachable" is a thing a
     # reader of this file has to be able to tell from "carried and exported".
     text.should contain "  pub trait Greet"
-    text.should contain "    def greet : String"
+    text.should contain "    def greet -> String"
     text.should contain "  impl ::Greet for ::User"
   end
 
@@ -5369,10 +5369,10 @@ describe Iyi::IyiMod do
     text.should contain "module app/greeter"
     # A body is absent, not empty: a call is typed from the return annotation,
     # which is what makes this enough for the front end and nothing else.
-    text.should contain "pub def polite(name : String) : String\nend\n"
-    text.should contain "pub trait Greet\n  abstract def greet : String\nend\n"
+    text.should contain "pub def polite(name: String) -> String\nend\n"
+    text.should contain "pub trait Greet\n  abstract def greet -> String\nend\n"
     # An `abstract def` ends at its signature and takes no `end` of its own.
-    text.should_not contain "abstract def greet : String\n  end"
+    text.should_not contain "abstract def greet -> String\n  end"
     text.should contain "impl ::Greet for ::User\nend\n"
     # The impl comes after the type it targets, because the requirement check
     # reads the methods off the target rather than out of the impl's body.
@@ -5390,7 +5390,7 @@ describe Iyi::IyiMod do
     text = io.to_s
 
     text.should contain "pub struct List(T)"
-    text.should contain "  def each(& : (T -> Nil)) : Nil\n  end\n"
+    text.should contain "  def each(& : (T -> Nil)) -> Nil\n  end\n"
     text.should contain "impl ::Std::Enumerable::Enumerable for ::Std::List::List(T) forall T\n  type Elem = T\nend\n"
   end
 
@@ -5406,17 +5406,17 @@ describe Iyi::IyiMod do
         module app/sum
 
         pub class Tally
-          getter n : Int32
+          getter n: Int32
 
-          def initialize(@n : Int32)
+          def initialize(@n: Int32)
           end
         end
 
-        pub def total(a : Int32, b : Int32) : Int32
+        pub def total(a: Int32, b: Int32) -> Int32
           a + b
         end
 
-        pub def tally(n : Int32) : Tally
+        pub def tally(n: Int32) -> Tally
           Tally.new(n * 2)
         end
         IYI
@@ -5442,15 +5442,15 @@ describe Iyi::IyiMod do
       modules = {"app/mixed.ri" => <<-IYI}
         module app/mixed
 
-        pub def mixed(flag : Bool) : Int32 | String | Nil
+        pub def mixed(flag: Bool) -> Int32 | String | Nil
           flag ? 4 : "four"
         end
 
-        pub def maybe(n : Int32) : Int32?
+        pub def maybe(n: Int32) -> Int32?
           n
         end
 
-        pub def either(flag : Bool) : Int32 | String
+        pub def either(flag: Bool) -> Int32 | String
           flag ? 1 : "one"
         end
         IYI
@@ -5480,23 +5480,23 @@ describe Iyi::IyiMod do
         module app/shapes
 
         pub trait Shape
-          abstract def area : Int32
+          abstract def area -> Int32
         end
 
         pub struct Sq
-          getter side : Int32
+          getter side: Int32
 
-          def initialize(@side : Int32)
+          def initialize(@side: Int32)
           end
         end
 
         impl Shape for Sq
-          def area : Int32
+          def area -> Int32
             side * side
           end
         end
 
-        pub def area_of(x : Shape) : Int32
+        pub def area_of(x: Shape) -> Int32
           x.area + 1
         end
         IYI
@@ -5506,14 +5506,14 @@ describe Iyi::IyiMod do
         import app/shapes::*
 
         struct Tri
-          getter b : Int32
+          getter b: Int32
 
-          def initialize(@b : Int32)
+          def initialize(@b: Int32)
           end
         end
 
         impl Shape for Tri
-          def area : Int32
+          def area -> Int32
             b * 3
           end
         end
@@ -5541,15 +5541,15 @@ describe Iyi::IyiMod do
           end
         end
 
-        pub def name_of(klass : Base.class) : String
+        pub def name_of(klass: Base.class) -> String
           klass.to_s
         end
 
-        pub def open(uri : Int32 | String) : String
+        pub def open(uri: Int32 | String) -> String
           build(uri)
         end
 
-        def build(uri : Int32 | String) : String
+        def build(uri: Int32 | String) -> String
           "built \#{uri}"
         end
         IYI
@@ -5582,14 +5582,14 @@ describe Iyi::IyiMod do
         pub abstract class Base
           @@count = 0
 
-          def self.bump : Int32
+          def self.bump -> Int32
             @@count += 1
           end
 
           def initialize
           end
 
-          def count : Int32
+          def count -> Int32
             @@count
           end
         end
@@ -5633,7 +5633,7 @@ describe Iyi::IyiMod do
         end
 
         impl Error for Fail
-          def message : String
+          def message -> String
             "fail"
           end
         end
@@ -5642,11 +5642,11 @@ describe Iyi::IyiMod do
           def initialize
           end
 
-          def raw : Int32 | Fail
+          def raw -> Int32 | Fail
             7
           end
 
-          def get(klass : T.class) : T | Fail forall T
+          def get(klass: T.class) -> T | Fail forall T
             {% if T == Int32 %}
               value = raw!
               value
@@ -5684,7 +5684,7 @@ describe Iyi::IyiMod do
           def initialize
           end
 
-          def add(item : String) : Int32
+          def add(item: String) -> Int32
             @items << item
             @items.size
           end
@@ -5696,11 +5696,11 @@ describe Iyi::IyiMod do
           def initialize
           end
 
-          def push(item : T) : Nil
+          def push(item: T) -> Nil
             @items << item
           end
 
-          def size : Int32
+          def size -> Int32
             @items.size
           end
         end
@@ -5732,12 +5732,12 @@ describe Iyi::IyiMod do
         module app/stack
 
         pub class Stack(T)
-          @items : Array(T) = [] of T
+          @items: Array(T) = [] of T
 
           def initialize
           end
 
-          def push(item : T) : Int32
+          def push(item: T) -> Int32
             @items << item
             @items.size
           end
@@ -5768,21 +5768,21 @@ describe Iyi::IyiMod do
         module app/names
 
         pub trait Named
-          abstract def name : String
+          abstract def name -> String
         end
 
         pub class Registry
-          @all : Array(Named) = [] of Named
+          @all: Array(Named) = [] of Named
 
           def initialize
           end
 
-          def add(item : Named) : Int32
+          def add(item: Named) -> Int32
             @all << item
             @all.size
           end
 
-          def names : String
+          def names -> String
             @all.map(&.name).join(",")
           end
         end
@@ -5798,7 +5798,7 @@ describe Iyi::IyiMod do
         end
 
         impl Named for Own
-          def name : String
+          def name -> String
             "own"
           end
         end
@@ -5823,14 +5823,14 @@ describe Iyi::IyiMod do
       modules = {"lib/core.ri" => <<-IYI}
         module lib/core
 
-        def helper(x : Int32) : Int32
+        def helper(x: Int32) -> Int32
           x + 100
         end
 
         pub trait Op
-          abstract def apply(x : Int32) : Int32
+          abstract def apply(x: Int32) -> Int32
 
-          def twice(x : Int32) : Int32
+          def twice(x: Int32) -> Int32
             helper(apply(x))
           end
         end
@@ -5840,7 +5840,7 @@ describe Iyi::IyiMod do
 
         import lib/core::*
 
-        def helper(x : Int32) : Int32
+        def helper(x: Int32) -> Int32
           x + 1
         end
 
@@ -5850,12 +5850,12 @@ describe Iyi::IyiMod do
         end
 
         impl Op for A
-          def apply(x : Int32) : Int32
+          def apply(x: Int32) -> Int32
             x * 2
           end
         end
 
-        def run(o : Op) : Int32
+        def run(o: Op) -> Int32
           o.twice(3)
         end
 
@@ -5884,17 +5884,17 @@ describe Iyi::IyiMod do
         end
 
         impl Error for Bad
-          def message : String
+          def message -> String
             "bad"
           end
         end
 
-        pub def half(x : Int32) : Int32 | Bad
+        pub def half(x: Int32) -> Int32 | Bad
           return Bad.new if x.odd?
           x // 2
         end
 
-        pub def show(v : T, x : Int32) : String forall T
+        pub def show(v: T, x: Int32) -> String forall T
           "\#{v}: \#{half(x).or(-1)}"
         end
         IYI
@@ -5927,15 +5927,15 @@ describe Iyi::IyiMod do
         end
 
         impl Error for Bad
-          def message : String
+          def message -> String
             "bad"
           end
         end
 
         pub trait Op
-          abstract def apply(x : Int32) : Int32 | Bad
+          abstract def apply(x: Int32) -> Int32 | Bad
 
-          def twice(x : Int32) : Int32 | Bad
+          def twice(x: Int32) -> Int32 | Bad
             apply(x).or(0) + 1
           end
         end
@@ -5946,7 +5946,7 @@ describe Iyi::IyiMod do
         end
 
         impl Op for Half
-          def apply(x : Int32) : Int32 | Bad
+          def apply(x: Int32) -> Int32 | Bad
             return Bad.new if x.odd?
             x // 2
           end
@@ -5957,7 +5957,7 @@ describe Iyi::IyiMod do
 
         import lib/core::*
 
-        def run(o : Op, x : Int32) : Int32
+        def run(o: Op, x: Int32) -> Int32
           o.twice(x).or(-1)
         end
 
@@ -5980,18 +5980,18 @@ describe Iyi::IyiMod do
         module app/src
 
         pub abstract class Src(T)
-          abstract def value : T
+          abstract def value -> T
 
-          def pair : Array(T)
+          def pair -> Array(T)
             [value, value]
           end
         end
 
         pub class IntSrc < Src(Int32)
-          def initialize(@n : Int32)
+          def initialize(@n: Int32)
           end
 
-          def value : Int32
+          def value -> Int32
             @n * 2
           end
         end
@@ -6002,7 +6002,7 @@ describe Iyi::IyiMod do
         import app/src::*
 
         class StrSrc < Src(String)
-          def value : String
+          def value -> String
             "s"
           end
         end

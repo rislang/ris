@@ -56,7 +56,7 @@ pub enum Severity
   Fatal  = 6
   None   = 7
 
-  def label : String
+  def label -> String
     case value
     when 0 then "TRACE"
     when 1 then "DEBUG"
@@ -71,7 +71,7 @@ pub enum Severity
 
   # The severity named by *name*, case-insensitively, or nil: what a
   # `LOG_LEVEL` variable holds.
-  def self.parse?(name : String) : Severity?
+  def self.parse?(name: String) -> Severity?
     case name.downcase
     when "trace"  then Trace
     when "debug"  then Debug
@@ -85,27 +85,27 @@ pub enum Severity
     end
   end
 
-  def self.parse(name : String) : Severity
+  def self.parse(name: String) -> Severity
     parse?(name) || raise "not a severity: #{name.inspect}"
   end
 
-  def to_s : String
+  def to_s -> String
     label
   end
 
-  def <(other : Severity) : Bool
+  def <(other: Severity) -> Bool
     value < other.value
   end
 
-  def <=(other : Severity) : Bool
+  def <=(other: Severity) -> Bool
     value <= other.value
   end
 
-  def >=(other : Severity) : Bool
+  def >=(other: Severity) -> Bool
     value >= other.value
   end
 
-  def >(other : Severity) : Bool
+  def >(other: Severity) -> Bool
     value > other.value
   end
 end
@@ -113,20 +113,20 @@ end
 # A synchronous entry borrows its text and metadata on the caller's tape.
 @[OnTape]
 pub struct TapeEntry
-  getter source : String
-  getter severity : Severity
-  getter message : String
-  getter timestamp : Time
-  getter data : Array(LogField)
+  getter source: String
+  getter severity: Severity
+  getter message: String
+  getter timestamp: Time
+  getter data: Array(LogField)
 
   def initialize(@source, @severity, @message, @timestamp, @data)
   end
 
-  def each_data(& : String, String -> Nil) : Nil
+  def each_data(& : String, String -> Nil) -> Nil
     @data.each { |field| yield field.key, field.value }
   end
 
-  def tape_data : Array(LogField)
+  def tape_data -> Array(LogField)
     @data
   end
 end
@@ -136,9 +136,9 @@ end
 @[OnTape]
 @[Share]
 pub struct Metadata
-  getter bytes : String
+  getter bytes: String
 
-  def initialize(key : String | String, value : String | String, rest : Metadata?)
+  def initialize(key: String | String, value: String | String, rest: Metadata?)
     key = key.as_tape
     value = value.as_tape
     older = rest ? rest.bytes : "".as_tape
@@ -153,7 +153,7 @@ pub struct Metadata
     @bytes = writer.finish
   end
 
-  def self.append(writer : String::Builder, key : String, value : String) : Nil
+  def self.append(writer: String::Builder, key: String, value: String) -> Nil
     size = 12 + key.bytesize + value.bytesize
     writer.write_bytes(key.bytesize)
     writer.write_bytes(value.bytesize)
@@ -164,57 +164,57 @@ pub struct Metadata
   end
 
   # A child keeps its own bytes before its parent's context can close.
-  def copy : Metadata
+  def copy -> Metadata
     Metadata.new(@bytes.dup)
   end
 
-  def self.combine(older : Metadata, newer : Metadata) : Metadata
+  def self.combine(older: Metadata, newer: Metadata) -> Metadata
     Metadata.new(Metadata.joined(older, newer))
   end
 
-  def self.joined(older : Metadata, newer : Metadata) : String
+  def self.joined(older: Metadata, newer: Metadata) -> String
     writer = String::Builder.new(older.bytes.bytesize + newer.bytes.bytesize)
     writer.append(older.bytes)
     writer.append(newer.bytes)
     writer.finish
   end
 
-  def self.optional(bytes : String?) : Metadata?
+  def self.optional(bytes: String?) -> Metadata?
     bytes ? Metadata.new(bytes) : nil
   end
 
-  def self.from_bytes(bytes : String) : Metadata
+  def self.from_bytes(bytes: String) -> Metadata
     new(bytes)
   end
 
-  protected def initialize(@bytes : String)
+  protected def initialize(@bytes: String)
   end
 
-  private def last_at : Int32
+  private def last_at -> Int32
     @bytes.bytesize - @bytes.read_bytes_at(Int32, @bytes.bytesize - 4)
   end
 
-  def key : String
+  def key -> String
     at = last_at
     @bytes[at + 8, @bytes.read_bytes_at(Int32, at)]
   end
 
-  def value : String
+  def value -> String
     at = last_at
     count = @bytes.read_bytes_at(Int32, at)
     @bytes[at + 8 + count, @bytes.read_bytes_at(Int32, at + 4)]
   end
 
-  def rest : Metadata?
+  def rest -> Metadata?
     at = last_at
     at == 0 ? nil : Metadata.new(@bytes[0, at])
   end
 
-  def each(& : String, String -> Nil) : Nil
+  def each(& : String, String -> Nil) -> Nil
     Metadata.each_field(@bytes) { |key, value| yield key, value }
   end
 
-  def self.each_field(bytes : String, & : String, String -> Nil) : Nil
+  def self.each_field(bytes: String, & : String, String -> Nil) -> Nil
     at = 0
     while at < bytes.bytesize
       keys = bytes.read_bytes_at(Int32, at)
@@ -224,21 +224,21 @@ pub struct Metadata
     end
   end
 
-  def self.count_fields(bytes : String) : Int32
+  def self.count_fields(bytes: String) -> Int32
     count = 0
     each_field(bytes) { |_, _| count += 1 }
     count
   end
 
-  def merge_into(into : Hash(String, String)) : Nil
+  def merge_into(into: Hash(String, String)) -> Nil
     each { |key, value| into[key] = value }
   end
 
-  def append_into(fields : Array(LogField)) : Nil
+  def append_into(fields: Array(LogField)) -> Nil
     each { |key, value| LogField.set(fields, key, value) }
   end
 
-  def to_h : Hash(String, String)
+  def to_h -> Hash(String, String)
     found = {} of String => String
     merge_into(found)
     found
@@ -247,15 +247,15 @@ end
 
 pub abstract class Formatter
   # The line, without its line break, written into the caller's *writer*.
-  abstract def format(entry : TapeEntry, writer : String::Builder) : Nil
+  abstract def format(entry: TapeEntry, writer: String::Builder) -> Nil
 
   # The line on the caller's tape.
-  def format(entry : TapeEntry) : String
+  def format(entry: TapeEntry) -> String
     String.build { |writer| format(entry, writer) }
   end
 
   # The line written onto a tape, then into *io* in one write.
-  def format(entry : TapeEntry, io : IO) : Nil
+  def format(entry: TapeEntry, io: IO) -> Nil
     tape do
       w = String::Builder.new
       format(entry, w)
@@ -267,17 +267,17 @@ pub abstract class Formatter
 
   # IO's byte write interface requires a pointer and a byte count.
   @[TapeUnsafe]
-  private def write_line(io : IO, line : String) : Nil
+  private def write_line(io: IO, line: String) -> Nil
     io.write(line.to_unsafe, line.bytesize)
   end
 end
 
 pub class DefaultFormatter < Formatter
-  def format(entry : TapeEntry, writer : String::Builder) : Nil
+  def format(entry: TapeEntry, writer: String::Builder) -> Nil
     DefaultFormatter.write(entry, writer)
   end
 
-  def self.write(entry : TapeEntry, io : IO) : Nil
+  def self.write(entry: TapeEntry, io: IO) -> Nil
     tape do
       writer = String::Builder.new
       write(entry, writer)
@@ -288,12 +288,12 @@ pub class DefaultFormatter < Formatter
 
   # IO accepts bytes only for this synchronous write.
   @[TapeUnsafe]
-  private def self.write_line(io : IO, line : String) : Nil
+  private def self.write_line(io: IO, line: String) -> Nil
     io.write(line.to_unsafe, line.bytesize)
   end
 
   # Also usable without constructing a formatter or backend.
-  def self.write(entry : TapeEntry, writer : String::Builder) : Nil
+  def self.write(entry: TapeEntry, writer: String::Builder) -> Nil
     entry.timestamp.to_rfc3339(6, writer)
     fields = entry.tape_data
     LogText.write(entry.source.as_tape, entry.severity.label.as_tape,
@@ -303,33 +303,33 @@ end
 
 @[OnTape]
 pub abstract class Backend
-  abstract def write(entry : TapeEntry) : Nil
-  abstract def close : Nil
+  abstract def write(entry: TapeEntry) -> Nil
+  abstract def close -> Nil
 end
 
 @[OnTape]
 pub class IOBackend < Backend
-  def self.on_program(io : IO, formatter : Formatter? = nil) : IOBackend
+  def self.on_program(io: IO, formatter: Formatter? = nil) -> IOBackend
     backend = RisRegion.program_object(IOBackend)
     backend.initialize(io, formatter)
     backend
   end
 
-  @formatter : Formatter?
-  getter io : IO
+  @formatter: Formatter?
+  getter io: IO
 
-  def initialize(@io : IO, @formatter : Formatter? = nil)
+  def initialize(@io: IO, @formatter: Formatter? = nil)
   end
 
-  def formatter : Formatter
+  def formatter -> Formatter
     @formatter ||= DefaultFormatter.new
   end
 
-  def formatter=(formatter : Formatter) : Formatter
+  def formatter=(formatter: Formatter) -> Formatter
     @formatter = formatter
   end
 
-  def write(entry : TapeEntry) : Nil
+  def write(entry: TapeEntry) -> Nil
     if formatter = @formatter
       formatter.format(entry, @io)
     else
@@ -338,21 +338,21 @@ pub class IOBackend < Backend
     @io.flush
   end
 
-  def close : Nil
+  def close -> Nil
     @io.flush
   end
 end
 
 @[OnTape]
 pub struct RisLogEntry
-  getter source : String
-  getter severity : Severity
-  getter message : String
-  @data : String
-  @seconds : Int64
-  @nanoseconds : Int32
+  getter source: String
+  getter severity: Severity
+  getter message: String
+  @data: String
+  @seconds: Int64
+  @nanoseconds: Int32
 
-  def initialize(entry : TapeEntry)
+  def initialize(entry: TapeEntry)
     @source, @severity, @message = entry.source, entry.severity, entry.message
     @data = String.build do |writer|
       entry.each_data do |key, value|
@@ -365,12 +365,12 @@ pub struct RisLogEntry
     @seconds, @nanoseconds = entry.timestamp.seconds, entry.timestamp.nanoseconds
   end
 
-  def tape_entry : TapeEntry
+  def tape_entry -> TapeEntry
     TapeEntry.new(@source, @severity, @message,
       Time.unix(@seconds, @nanoseconds), data)
   end
 
-  def data : Array(LogField)
+  def data -> Array(LogField)
     fields = Array(LogField).new(Metadata.count_fields(@data))
     Metadata.each_field(@data) do |key, value|
       fields << LogField.new(key, value)
@@ -383,25 +383,25 @@ end
 # Its container belongs to the caller and is reused by clear.
 @[OnTape]
 pub class RisMemoryBackend < Backend
-  getter entries : Array(RisLogEntry)
+  getter entries: Array(RisLogEntry)
 
   # One on the program's tape, keeping its entries there: what the root
   # logger can hold (`Log.setup`), as `IOBackend.on_program` is.
-  def self.on_program : RisMemoryBackend
+  def self.on_program -> RisMemoryBackend
     backend = RisRegion.program_object(RisMemoryBackend)
     backend.initialize(Program.tape)
     backend
   end
 
-  def initialize(@owner : Program::TapeOwner)
+  def initialize(@owner: Program::TapeOwner)
     @entries = Array(RisLogEntry).new.copy_to(@owner)
   end
 
-  def write(entry : TapeEntry) : Nil
+  def write(entry: TapeEntry) -> Nil
     @entries << RisLogEntry.new(entry).copy_to(@owner)
   end
 
-  def output : Array(String)
+  def output -> Array(String)
     lines = Array(String).new(@entries.size)
     text = String::Builder.new(@entries.size * 128)
     @entries.each do |entry|
@@ -413,11 +413,11 @@ pub class RisMemoryBackend < Backend
     lines
   end
 
-  def clear : Nil
+  def clear -> Nil
     @entries.clear
   end
 
-  def close : Nil
+  def close -> Nil
   end
 end
 
@@ -438,15 +438,15 @@ end
 # AsyncBackend is open at a time.
 @[OnTape]
 pub class AsyncBackend < Backend
-  property formatter : Formatter
-  @closed : Bool
+  property formatter: Formatter
+  @closed: Bool
 
-  protected def initialize(@formatter : Formatter)
+  protected def initialize(@formatter: Formatter)
     @closed = false
   end
 
   # A backend for the block, closed and drained when the block ends.
-  def self.open(io : IO = STDOUT, formatter : Formatter = DefaultFormatter.new, &block : AsyncBackend -> R) : R forall R
+  def self.open(io: IO = STDOUT, formatter: Formatter = DefaultFormatter.new, &block: AsyncBackend -> R) -> R forall R
     handle = io.handle
     raise "AsyncBackend: the IO has no descriptor to write to" if handle < 0_i64
     backend = new(formatter)
@@ -461,13 +461,13 @@ pub class AsyncBackend < Backend
     result.as(R)
   end
 
-  protected def self.run(backend : AsyncBackend, block : AsyncBackend -> R) : R forall R
+  protected def self.run(backend: AsyncBackend, block: AsyncBackend -> R) -> R forall R
     defer backend.close
     block.call(backend)
   end
 
   # The writer task: each line as it comes, until the last.
-  protected def self.drain(handle : Int64) : Nil
+  protected def self.drain(handle: Int64) -> Nil
     out = IyiIO.new(handle)
     while true
       got = RisBoard.take(AsyncLogLine)
@@ -480,7 +480,7 @@ pub class AsyncBackend < Backend
     end
   end
 
-  def write(entry : TapeEntry) : Nil
+  def write(entry: TapeEntry) -> Nil
     raise "AsyncBackend: an entry written after close" if @closed
     tape do
       writer = String::Builder.new
@@ -492,7 +492,7 @@ pub class AsyncBackend < Backend
 
   # Every entry written before it reaches the descriptor; the writer
   # task ends. A second close does nothing.
-  def close : Nil
+  def close -> Nil
     return if @closed
     @closed = true
     RisBoard.post(AsyncLogLine.new("", true))
@@ -503,18 +503,18 @@ end
 # message, which ends it.
 @[OnTape]
 struct AsyncLogLine
-  getter text : String
-  getter last : Bool
+  getter text: String
+  getter last: Bool
 
-  def initialize(@text : String, @last : Bool)
+  def initialize(@text: String, @last: Bool)
   end
 end
 
 # Only read-only text crosses into this scratch writer. A tape logger's
 # methods may retain storage in its fields; this writer retains none.
 struct EntryWriter
-  def self.write_entry(source : String, b : Backend, bound : String,
-                       severity : Severity, message : String, **data) : Nil
+  def self.write_entry(source: String, b: Backend, bound: String,
+                       severity: Severity, message: String, **data) -> Nil
     tape do
       count = data.size + Log.context_size + Metadata.count_fields(bound)
       fields = Array(LogField).new(count)
@@ -537,24 +537,24 @@ end
 
 @[OnTape]
 pub class Logger
-  def self.on_program(source : String, level : Severity? = nil,
-                      backend : Backend? = nil, parent : Logger? = nil) : Logger
+  def self.on_program(source: String, level: Severity? = nil,
+                      backend: Backend? = nil, parent: Logger? = nil) -> Logger
     logger = RisRegion.program_object(Logger)
     logger.initialize(RisRegion.program_text(source), level, backend, parent)
     logger
   end
 
-  getter source : String
-  @level : Severity?
-  @backend : Backend?
-  @parent : Logger?
+  getter source: String
+  @level: Severity?
+  @backend: Backend?
+  @parent: Logger?
   # The children, newest first, each linked to the next: a list rather
   # than an Array, so a child handed out is no view of a store that grows
   # when its own children are made.
-  @first_child : Logger?
-  @sibling : Logger?
+  @first_child: Logger?
+  @sibling: Logger?
 
-  def initialize(@source : String, level : Severity? = nil, backend : Backend? = nil, parent : Logger? = nil)
+  def initialize(@source: String, level: Severity? = nil, backend: Backend? = nil, parent: Logger? = nil)
     @level = level
     @backend = backend
     @parent = parent
@@ -567,13 +567,13 @@ pub class Logger
   # a `BoundLogger`, a type of its own: the program's loggers live on the
   # program tape, a bound one where it was made (a request's tape), and
   # a program logger never points at it.
-  def bind(**data) : BoundLogger
+  def bind(**data) -> BoundLogger
     BoundLogger.new(self, nil, data)
   end
 
   # This logger's own level, or the nearest ancestor's; Info at a root
   # never given one.
-  def level : Severity
+  def level -> Severity
     if l = @level
       l
     elsif p = @parent
@@ -584,16 +584,16 @@ pub class Logger
   end
 
   # nil hands the decision back to the parent.
-  def level=(lvl : Severity?) : Nil
+  def level=(lvl: Severity?) -> Nil
     @level = lvl
   end
 
-  def own_level : Severity?
+  def own_level -> Severity?
     @level
   end
 
   # This logger's own backend, or the nearest ancestor's; nil silences.
-  def backend : Backend?
+  def backend -> Backend?
     if b = @backend
       b
     elsif p = @parent
@@ -603,17 +603,17 @@ pub class Logger
     end
   end
 
-  def backend=(b : Backend?) : Nil
+  def backend=(b: Backend?) -> Nil
     @backend = b
   end
 
-  def own_backend : Backend?
+  def own_backend -> Backend?
     @backend
   end
 
   # The logger for *child_name* under this one, created on first ask;
   # `"a.b"` is the child `b` of the child `a`.
-  def for(child_name : String) : Logger
+  def for(child_name: String) -> Logger
     return self if child_name.empty?
 
     parts = child_name.split('.')
@@ -624,7 +624,7 @@ pub class Logger
     current
   end
 
-  protected def get_or_create_child(name : String) : Logger
+  protected def get_or_create_child(name: String) -> Logger
     # Only the root drops the dot: a child named "" under it has an empty
     # source too, and `Log.for(".a")` answered "a", the source of another
     # logger.
@@ -640,114 +640,114 @@ pub class Logger
     made
   end
 
-  protected def sibling : Logger?
+  protected def sibling -> Logger?
     @sibling
   end
 
-  protected def sibling=(next_one : Logger?) : Nil
+  protected def sibling=(next_one: Logger?) -> Nil
     @sibling = next_one
   end
 
   # None is a level and not a severity: an entry logged at None was
   # written by a logger set to None, the one level meant to write nothing.
-  def log(severity : Severity, message : String, **data) : Nil
+  def log(severity: Severity, message: String, **data) -> Nil
     log(severity, message.as_tape, **data)
   end
 
-  def log(severity : Severity, message : String, **data) : Nil
+  def log(severity: Severity, message: String, **data) -> Nil
     return if severity < level || severity == Severity::None
     if b = backend
       EntryWriter.write_entry(@source, b, "".as_tape, severity, message, **data)
     end
   end
 
-  def log(severity : Severity, **data, &block : -> String) : Nil
+  def log(severity: Severity, **data, &block: -> String) -> Nil
     return if severity < level || severity == Severity::None
     return unless backend
     log(severity, block.call.as_tape, **data)
   end
 
-  def trace(message : String | String, **data) : Nil
+  def trace(message: String | String, **data) -> Nil
     log(Severity::Trace, message, **data)
   end
 
-  def trace(**data, &b : -> String) : Nil
+  def trace(**data, &b: -> String) -> Nil
     log(Severity::Trace, **data, &b)
   end
 
-  def debug(message : String | String, **data) : Nil
+  def debug(message: String | String, **data) -> Nil
     log(Severity::Debug, message, **data)
   end
 
-  def debug(**data, &b : -> String) : Nil
+  def debug(**data, &b: -> String) -> Nil
     log(Severity::Debug, **data, &b)
   end
 
-  def info(message : String | String, **data) : Nil
+  def info(message: String | String, **data) -> Nil
     log(Severity::Info, message, **data)
   end
 
-  def info(**data, &b : -> String) : Nil
+  def info(**data, &b: -> String) -> Nil
     log(Severity::Info, **data, &b)
   end
 
-  def notice(message : String | String, **data) : Nil
+  def notice(message: String | String, **data) -> Nil
     log(Severity::Notice, message, **data)
   end
 
-  def notice(**data, &b : -> String) : Nil
+  def notice(**data, &b: -> String) -> Nil
     log(Severity::Notice, **data, &b)
   end
 
-  def warn(message : String | String, **data) : Nil
+  def warn(message: String | String, **data) -> Nil
     log(Severity::Warn, message, **data)
   end
 
-  def warn(**data, &b : -> String) : Nil
+  def warn(**data, &b: -> String) -> Nil
     log(Severity::Warn, **data, &b)
   end
 
-  def error(message : String | String, **data) : Nil
+  def error(message: String | String, **data) -> Nil
     log(Severity::Error, message, **data)
   end
 
-  def error(**data, &b : -> String) : Nil
+  def error(**data, &b: -> String) -> Nil
     log(Severity::Error, **data, &b)
   end
 
-  def fatal(message : String | String, **data) : Nil
+  def fatal(message: String | String, **data) -> Nil
     log(Severity::Fatal, message, **data)
   end
 
-  def fatal(**data, &b : -> String) : Nil
+  def fatal(**data, &b: -> String) -> Nil
     log(Severity::Fatal, **data, &b)
   end
 
-  def trace? : Bool
+  def trace? -> Bool
     level <= Severity::Trace
   end
 
-  def debug? : Bool
+  def debug? -> Bool
     level <= Severity::Debug
   end
 
-  def info? : Bool
+  def info? -> Bool
     level <= Severity::Info
   end
 
-  def notice? : Bool
+  def notice? -> Bool
     level <= Severity::Notice
   end
 
-  def warn? : Bool
+  def warn? -> Bool
     level <= Severity::Warn
   end
 
-  def error? : Bool
+  def error? -> Bool
     level <= Severity::Error
   end
 
-  def fatal? : Bool
+  def fatal? -> Bool
     level <= Severity::Fatal
   end
 end
@@ -758,11 +758,11 @@ end
 # program tape points back at it. Its level and backend are its logger's.
 @[OnTape]
 pub class BoundLogger
-  getter logger : Logger
-  @bound : Metadata
+  getter logger: Logger
+  @bound: Metadata
 
   # *logger* with *older*'s data, then *data*'s.
-  def initialize(@logger : Logger, older : Metadata?, data : NamedTuple)
+  def initialize(@logger: Logger, older: Metadata?, data: NamedTuple)
     texts = String::Builder.new(256)
     texts << older.bytes if older
     data.each do |key, value|
@@ -772,115 +772,115 @@ pub class BoundLogger
     @bound = Metadata.from_bytes(texts.finish)
   end
 
-  protected def initialize(@logger : Logger, @bound : Metadata)
+  protected def initialize(@logger: Logger, @bound: Metadata)
   end
 
-  def source : String
+  def source -> String
     @logger.source
   end
 
-  def level : Severity
+  def level -> Severity
     @logger.level
   end
 
-  def backend : Backend?
+  def backend -> Backend?
     @logger.backend
   end
 
   # This logger's data, then *data*'s.
-  def bind(**data) : BoundLogger
+  def bind(**data) -> BoundLogger
     BoundLogger.new(@logger, @bound, data)
   end
 
   # The program logger for *child_name* under this one's, with this one's
   # data: the child is made under the program logger, never under this.
-  def for(child_name : String) : BoundLogger
+  def for(child_name: String) -> BoundLogger
     BoundLogger.new(@logger.for(child_name), @bound)
   end
 
-  def log(severity : Severity, message : String, **data) : Nil
+  def log(severity: Severity, message: String, **data) -> Nil
     return if severity < level || severity == Severity::None
     if b = backend
       EntryWriter.write_entry(source, b, @bound.bytes, severity, message, **data)
     end
   end
 
-  def log(severity : Severity, **data, &block : -> String) : Nil
+  def log(severity: Severity, **data, &block: -> String) -> Nil
     return if severity < level || severity == Severity::None
     return unless backend
     log(severity, block.call.as_tape, **data)
   end
 
-  def trace(message : String, **data) : Nil
+  def trace(message: String, **data) -> Nil
     log(Severity::Trace, message, **data)
   end
 
-  def trace(**data, &b : -> String) : Nil
+  def trace(**data, &b: -> String) -> Nil
     log(Severity::Trace, **data, &b)
   end
 
-  def debug(message : String, **data) : Nil
+  def debug(message: String, **data) -> Nil
     log(Severity::Debug, message, **data)
   end
 
-  def debug(**data, &b : -> String) : Nil
+  def debug(**data, &b: -> String) -> Nil
     log(Severity::Debug, **data, &b)
   end
 
-  def info(message : String, **data) : Nil
+  def info(message: String, **data) -> Nil
     log(Severity::Info, message, **data)
   end
 
-  def info(**data, &b : -> String) : Nil
+  def info(**data, &b: -> String) -> Nil
     log(Severity::Info, **data, &b)
   end
 
-  def notice(message : String, **data) : Nil
+  def notice(message: String, **data) -> Nil
     log(Severity::Notice, message, **data)
   end
 
-  def notice(**data, &b : -> String) : Nil
+  def notice(**data, &b: -> String) -> Nil
     log(Severity::Notice, **data, &b)
   end
 
-  def warn(message : String, **data) : Nil
+  def warn(message: String, **data) -> Nil
     log(Severity::Warn, message, **data)
   end
 
-  def warn(**data, &b : -> String) : Nil
+  def warn(**data, &b: -> String) -> Nil
     log(Severity::Warn, **data, &b)
   end
 
-  def error(message : String, **data) : Nil
+  def error(message: String, **data) -> Nil
     log(Severity::Error, message, **data)
   end
 
-  def error(**data, &b : -> String) : Nil
+  def error(**data, &b: -> String) -> Nil
     log(Severity::Error, **data, &b)
   end
 
-  def fatal(message : String, **data) : Nil
+  def fatal(message: String, **data) -> Nil
     log(Severity::Fatal, message, **data)
   end
 
-  def fatal(**data, &b : -> String) : Nil
+  def fatal(**data, &b: -> String) -> Nil
     log(Severity::Fatal, **data, &b)
   end
 
-  def info? : Bool
+  def info? -> Bool
     level <= Severity::Info
   end
 
-  def debug? : Bool
+  def debug? -> Bool
     level <= Severity::Debug
   end
 end
 
 # The root logger and the calls that go straight to it.
 pub class Log
-  @@root : Logger?
+  @@root: Logger?
 
-  def self.root : Logger
+  def self.root -> Logger
     if r = @@root
       r
     else
@@ -891,7 +891,7 @@ pub class Log
   end
 
   # Reconfigures the root in place, so loggers obtained earlier follow.
-  def self.setup(level : Severity = Severity::Info, backend : Backend = IOBackend.on_program(STDOUT)) : Logger
+  def self.setup(level: Severity = Severity::Info, backend: Backend = IOBackend.on_program(STDOUT)) -> Logger
     r = root
     r.level = level
     r.backend = backend
@@ -901,7 +901,7 @@ pub class Log
   # `setup`, the level read from *variable* - a severity's name, any case
   # - or *default_level* when it is unset or empty. A name that is no
   # severity is refused, the severities named.
-  def self.setup_from_env(default_level : Severity = Severity::Info, backend : Backend = IOBackend.on_program(STDOUT), variable : String = "LOG_LEVEL") : Logger
+  def self.setup_from_env(default_level: Severity = Severity::Info, backend: Backend = IOBackend.on_program(STDOUT), variable: String = "LOG_LEVEL") -> Logger
     level = default_level
     if name = Program.env(variable)
       unless name.strip.empty?
@@ -911,22 +911,22 @@ pub class Log
     setup(level, backend)
   end
 
-  def self.for(source : String) : Logger
+  def self.for(source: String) -> Logger
     root.for(source)
   end
 
   # Encoded contexts live in pool runs; overwrite and delete reuse bytes.
-  @@contexts : Hash(UInt64, String) = Hash(UInt64, String).new.copy_to(Program.tape)
+  @@contexts: Hash(UInt64, String) = Hash(UInt64, String).new.copy_to(Program.tape)
   # Guards the table: 1 while a task reads or writes it. Its holders
   # never park, so a waiter spins for a few steps of another thread.
-  @@context_word : Atomic(Int32) = Atomic(Int32).new(0)
-  @@open : Atomic(UInt64) = Atomic(UInt64).new(0_u64)
+  @@context_word: Atomic(Int32) = Atomic(Int32).new(0)
+  @@open: Atomic(UInt64) = Atomic(UInt64).new(0_u64)
 
   # Runs the block with *data* on every entry logged in this task and in
   # the tasks it starts, over the context already open, and answers the
   # block's answer. The context before it is back when the block ends,
   # panic or not.
-  def self.with_context(**data, &block : -> R) : R forall R
+  def self.with_context(**data, &block: -> R) -> R forall R
     id = task_key
     # Copies: the table's bytes for *id* are replaced under them below.
     own = context_copy(id)
@@ -944,11 +944,11 @@ pub class Log
     yield
   end
 
-  def self.has_context? : Bool
+  def self.has_context? -> Bool
     @@open.get != 0_u64
   end
 
-  def self.context_size : Int32
+  def self.context_size -> Int32
     return 0 unless has_context?
     size = 0
     node = context_node
@@ -959,7 +959,7 @@ pub class Log
     size
   end
 
-  def self.context_into(fields : Array(LogField), texts : String::Builder) : Nil
+  def self.context_into(fields: Array(LogField), texts: String::Builder) -> Nil
     return unless has_context?
     if node = context_node
       at = texts.bytesize
@@ -973,7 +973,7 @@ pub class Log
   # The data this task's open contexts give an entry, the outermost first,
   # added to the caller's *found*. The keys and values view the open
   # context: read them before its block ends.
-  def self.context(found : Hash(String, String)) : Nil
+  def self.context(found: Hash(String, String)) -> Nil
     return if @@open.get == 0_u64
     if node = context_node
       node.merge_into(found)
@@ -982,7 +982,7 @@ pub class Log
 
   # This task's key in the table, its fiber's id; 0 on wasm32, which has
   # no tasks, its one program the one task.
-  private def self.task_key : UInt64
+  private def self.task_key -> UInt64
     {% if flag?(:wasm32) %}
       0_u64
     {% else %}
@@ -992,11 +992,11 @@ pub class Log
 
   # The innermost context open for this task: its own, or the nearest
   # starter's, up the groups that started it.
-  private def self.context_node : Metadata?
+  private def self.context_node -> Metadata?
     Metadata.optional(context_node_bytes)
   end
 
-  private def self.context_node_bytes : String?
+  private def self.context_node_bytes -> String?
     {% if flag?(:wasm32) %}
       context_bytes(0_u64)
     {% else %}
@@ -1013,7 +1013,7 @@ pub class Log
     {% end %}
   end
 
-  private def self.context_bytes(id : UInt64) : String?
+  private def self.context_bytes(id: UInt64) -> String?
     context_enter
     defer context_leave
     if bytes = @@contexts[id]?
@@ -1021,21 +1021,21 @@ pub class Log
     end
   end
 
-  private def self.context_enter : Nil
+  private def self.context_enter -> Nil
     while !@@context_word.compare_and_set(0, 1)[1]
     end
   end
 
-  private def self.context_leave : Nil
+  private def self.context_leave -> Nil
     @@context_word.set(0)
   end
 
   # A copy of the nearest starter's context, for a task without its own.
-  private def self.starter_context : Metadata?
+  private def self.starter_context -> Metadata?
     Metadata.optional(starter_bytes)
   end
 
-  private def self.starter_bytes : String?
+  private def self.starter_bytes -> String?
     {% if flag?(:wasm32) %}
       nil
     {% else %}
@@ -1050,22 +1050,22 @@ pub class Log
     {% end %}
   end
 
-  private def self.context_copy(id : UInt64) : Metadata?
+  private def self.context_copy(id: UInt64) -> Metadata?
     Metadata.optional(context_bytes(id))
   end
 
-  protected def self.context_locked(id : UInt64) : Metadata?
+  protected def self.context_locked(id: UInt64) -> Metadata?
     bytes = @@contexts[id]?
     bytes ? Metadata.from_bytes(bytes) : nil
   end
 
-  private def self.store(id : UInt64, node : Metadata?) : Nil
+  private def self.store(id: UInt64, node: Metadata?) -> Nil
     context_enter
     defer context_leave
     store_locked(id, node)
   end
 
-  protected def self.store_locked(id : UInt64, node : Metadata?) : Nil
+  protected def self.store_locked(id: UInt64, node: Metadata?) -> Nil
     if node
       @@contexts[id] = node.bytes.copy_to(Program.tape)
     else
@@ -1074,80 +1074,80 @@ pub class Log
     nil
   end
 
-  private def self.restore(id : UInt64, own : Metadata?) : Nil
+  private def self.restore(id: UInt64, own: Metadata?) -> Nil
     store(id, own)
     @@open.sub(1_u64)
   end
 
-  def self.level : Severity
+  def self.level -> Severity
     root.level
   end
 
-  def self.level=(level : Severity) : Nil
+  def self.level=(level: Severity) -> Nil
     root.level = level
   end
 
-  def self.backend : Backend?
+  def self.backend -> Backend?
     root.backend
   end
 
-  def self.backend=(backend : Backend?) : Nil
+  def self.backend=(backend: Backend?) -> Nil
     root.backend = backend
   end
 
-  def self.trace(msg : String | String, **data) : Nil
+  def self.trace(msg: String | String, **data) -> Nil
     root.trace(msg, **data)
   end
 
-  def self.trace(**data, &b : -> String) : Nil
+  def self.trace(**data, &b: -> String) -> Nil
     root.trace(**data, &b)
   end
 
-  def self.debug(msg : String | String, **data) : Nil
+  def self.debug(msg: String | String, **data) -> Nil
     root.debug(msg, **data)
   end
 
-  def self.debug(**data, &b : -> String) : Nil
+  def self.debug(**data, &b: -> String) -> Nil
     root.debug(**data, &b)
   end
 
-  def self.info(msg : String | String, **data) : Nil
+  def self.info(msg: String | String, **data) -> Nil
     root.info(msg, **data)
   end
 
-  def self.info(**data, &b : -> String) : Nil
+  def self.info(**data, &b: -> String) -> Nil
     root.info(**data, &b)
   end
 
-  def self.notice(msg : String | String, **data) : Nil
+  def self.notice(msg: String | String, **data) -> Nil
     root.notice(msg, **data)
   end
 
-  def self.notice(**data, &b : -> String) : Nil
+  def self.notice(**data, &b: -> String) -> Nil
     root.notice(**data, &b)
   end
 
-  def self.warn(msg : String | String, **data) : Nil
+  def self.warn(msg: String | String, **data) -> Nil
     root.warn(msg, **data)
   end
 
-  def self.warn(**data, &b : -> String) : Nil
+  def self.warn(**data, &b: -> String) -> Nil
     root.warn(**data, &b)
   end
 
-  def self.error(msg : String | String, **data) : Nil
+  def self.error(msg: String | String, **data) -> Nil
     root.error(msg, **data)
   end
 
-  def self.error(**data, &b : -> String) : Nil
+  def self.error(**data, &b: -> String) -> Nil
     root.error(**data, &b)
   end
 
-  def self.fatal(msg : String | String, **data) : Nil
+  def self.fatal(msg: String | String, **data) -> Nil
     root.fatal(msg, **data)
   end
 
-  def self.fatal(**data, &b : -> String) : Nil
+  def self.fatal(**data, &b: -> String) -> Nil
     root.fatal(**data, &b)
   end
 end

@@ -1,15 +1,15 @@
 # A refill with content: `clear` would differ, so `ris check types --fix` leaves it.
 @[OnTape]
 struct Queue
-  @items : Array(Int32)
-  @next : Int32
+  @items: Array(Int32)
+  @next: Int32
 
   def initialize
     @items = Array(Int32).new
     @next = 0
   end
 
-  def take : Int32
+  def take -> Int32
     while @next >= @items.size
       @items = Array(Int32).new(3, 0) if @next > 0
       @next = 0

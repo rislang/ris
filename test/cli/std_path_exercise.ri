@@ -20,18 +20,18 @@ module bench/std_path_exercise
 
 import std/path::{Path}
 
-def assert_true(cond : Bool, msg : String) : Nil
+def assert_true(cond: Bool, msg: String) -> Nil
   raise "ASSERTION FAILED: #{msg}" unless cond
 end
 
-def assert_str(expected : String, actual : String, msg : String) : Nil
+def assert_str(expected: String, actual: String, msg: String) -> Nil
   raise "ASSERTION FAILED: #{msg} (expected #{expected.inspect}, got #{actual.inspect})" if expected != actual
 end
 
 # `Path[]` and `Path.new` take the platform's own kind, so a joined name
 # is separated with `\` on Windows: an expectation spelled with `/` was
 # pinning POSIX rather than checking the join.
-def native_sep : String
+def native_sep -> String
   {% if flag?(:win32) %}
     "\\"
   {% else %}
@@ -41,7 +41,7 @@ end
 
 # `expand(home: true)` reads the home directory from the variable the
 # platform names: `USERPROFILE` on Windows, `HOME` everywhere else.
-def home_env : String | Nil
+def home_env -> String | Nil
   {% if flag?(:win32) %}
     Program.env("USERPROFILE") || Program.env("HOME")
   {% else %}

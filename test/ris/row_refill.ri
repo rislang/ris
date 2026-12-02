@@ -3,8 +3,8 @@
 # and the builder the row views, then fills them again. The caller reads
 # each row before the next call; nothing is made per row outside them.
 class RowReader
-  @b : String::Builder
-  @row : Array(String)
+  @b: String::Builder
+  @row: Array(String)
   @n = 0
 
   def initialize
@@ -12,7 +12,7 @@ class RowReader
     @row = Array(String).new(4)
   end
 
-  def next_row : Array(String)?
+  def next_row -> Array(String)?
     @n += 1
     return nil if @n > 3
     @row.clear
@@ -36,7 +36,7 @@ r.each { |row| puts row[0] }
 
 # The same reader driven by its caller: each round's row is gone at the
 # next call, which clears and refills it.
-def drive(reader : RowReader) : Nil
+def drive(reader: RowReader) -> Nil
   while got = reader.next_row
     puts got[0]
   end

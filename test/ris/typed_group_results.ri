@@ -3,7 +3,7 @@
 # task's value: the result regions must outlive that join. They were
 # freed by it, so a task whose own group ended in between read another
 # task's value as 0, and a server's task read unmapped memory.
-def inner : Nil
+def inner -> Nil
   group do |pool|
     pool.spawn do
       2

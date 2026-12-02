@@ -102,7 +102,7 @@ import std/int
 import std/csv::{CSVReader, CSVWriter, CSVError}
 import std/file::{File}
 
-def hex(field : String) : String
+def hex(field: String) -> String
   digits = "0123456789abcdef"
   io = "x"
   i = 0
@@ -114,7 +114,7 @@ def hex(field : String) : String
   io
 end
 
-def unhex(word : String) : String
+def unhex(word: String) -> String
   n = (word.bytesize - 1) // 2
   p = word
   String.from_bytes(n) do |dst|
@@ -128,7 +128,7 @@ def unhex(word : String) : String
   end
 end
 
-def char_of(name : String) : Char
+def char_of(name: String) -> Char
   name == "tab" ? '\t' : name[0].unsafe_chr
 end
 

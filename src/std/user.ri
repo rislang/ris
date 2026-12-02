@@ -124,25 +124,25 @@ import std/env::{ENV}
 @[OnTape]
 pub struct User
   # The login name: `"root"`, `"ada"`.
-  getter name : String
+  getter name: String
   # The user id: a decimal number on Linux and darwin, a SID on Windows.
-  getter id : String
+  getter id: String
   # The id of the user's primary group, in the same form.
-  getter group_id : String
+  getter group_id: String
   # The GECOS field up to its first comma; `""` where it is empty.
-  getter full_name : String
+  getter full_name: String
   # The home directory.
-  getter home : String
+  getter home: String
   # The login shell; `""` where none is set, and on Windows.
-  getter shell : String
+  getter shell: String
 
-  def initialize(@name : String, @id : String, @group_id : String, @full_name : String, @home : String, @shell : String)
+  def initialize(@name: String, @id: String, @group_id: String, @full_name: String, @home: String, @shell: String)
   end
 
   # The user this program runs as: the real user id's account. Panics
   # only when the system has no account for that id *and* `$USER` does
   # not name one.
-  def self.current : User
+  def self.current -> User
     {% if flag?(:win32) %}
       UserFiles.windows_current
     {% else %}
@@ -168,7 +168,7 @@ pub struct User
   end
 
   # The account called *name*, or nil when there is none.
-  def self.find_by_name(name : String) : User?
+  def self.find_by_name(name: String) -> User?
     {% if flag?(:win32) %}
       raise "User.find_by_name is not answered on Windows: the account database is netapi32's, which a ris program does not link" if name.bytesize >= 0
       nil.as(User?)
@@ -199,7 +199,7 @@ pub struct User
   # The account whose user id is *id*, or nil when there is none or *id*
   # is not a user id. On Linux and darwin an id is compared as the number
   # it is: `"0"` and `"00"` are both root.
-  def self.find_by_id(id : String) : User?
+  def self.find_by_id(id: String) -> User?
     {% if flag?(:win32) %}
       raise "User.find_by_id is not answered on Windows: the account database is netapi32's, which a ris program does not link" if id.bytesize >= 0
       nil.as(User?)
@@ -229,7 +229,7 @@ pub struct User
   # (`name:password:uid:gid:gecos:home:shell`), in the order it has them,
   # and without the lines a lookup skips: what the Linux lookups read, for
   # a file of the caller's - a container image's, a chroot's.
-  def self.parse(text : String) : Array(User)
+  def self.parse(text: String) -> Array(User)
     users = [] of User
     text.split('\n').each do |line|
       entry = parse_line(line)
@@ -240,7 +240,7 @@ pub struct User
 
   # The ids of the groups this user is in: its primary group first, then
   # every other the system lists it in, each once.
-  def group_ids : Array(String)
+  def group_ids -> Array(String)
     {% if flag?(:win32) %}
       raise "User#group_ids is not answered on Windows: the account database is netapi32's, which a ris program does not link" if name.bytesize >= 0
       [] of String
@@ -260,7 +260,7 @@ pub struct User
   # The ids of the groups out of *groups* this user is in, its primary
   # group first, each once: what `group_ids` answers on Linux, for a group
   # file the caller read and handed to `Group.parse`.
-  def group_ids(groups : Array(Group)) : Array(String)
+  def group_ids(groups: Array(Group)) -> Array(String)
     ids = [group_id]
     groups.each do |group|
       ids << group.id if group.members.includes?(name) && !ids.includes?(group.id)
@@ -273,7 +273,7 @@ pub struct User
   # or a uid or gid that is not a number. The shell is the rest of the
   # line, colons and all, as glibc reads it. Every field views *raw*: a
   # User kept past a loop round is kept with the text it views.
-  protected def self.parse_line(raw : String) : User?
+  protected def self.parse_line(raw: String) -> User?
     line = raw.strip
     return nil if line.empty? || line.starts_with?('#')
     fields = line.split(':')
@@ -294,21 +294,21 @@ end
 @[OnTape]
 pub struct Group
   # The group's name: `"wheel"`.
-  getter name : String
+  getter name: String
   # The group id: a decimal number on Linux and darwin.
-  getter id : String
+  getter id: String
   # The names listed in the group, in the order they are listed.
-  getter members : Array::View(String)
+  getter members: Array::View(String)
 
-  def initialize(@name : String, @id : String, members : Array(String))
+  def initialize(@name: String, @id: String, members: Array(String))
     @members = members.view
   end
 
-  def initialize(@name : String, @id : String, @members : Array::View(String))
+  def initialize(@name: String, @id: String, @members: Array::View(String))
   end
 
   # The group called *name*, or nil when there is none.
-  def self.find_by_name(name : String) : Group?
+  def self.find_by_name(name: String) -> Group?
     {% if flag?(:win32) %}
       raise "Group.find_by_name is not answered on Windows: the account database is netapi32's, which a ris program does not link" if name.bytesize >= 0
       nil.as(Group?)
@@ -335,7 +335,7 @@ pub struct Group
 
   # The group whose id is *id*, or nil when there is none or *id* is not a
   # group id; compared as a number, as `User.find_by_id` compares.
-  def self.find_by_id(id : String) : Group?
+  def self.find_by_id(id: String) -> Group?
     {% if flag?(:win32) %}
       raise "Group.find_by_id is not answered on Windows: the account database is netapi32's, which a ris program does not link" if id.bytesize >= 0
       nil.as(Group?)
@@ -365,7 +365,7 @@ pub struct Group
   # Every group in *text*, written as `/etc/group` is
   # (`name:password:gid:member,member`), in order, without the lines a
   # lookup skips.
-  def self.parse(text : String) : Array(Group)
+  def self.parse(text: String) -> Array(Group)
     # Every group's members are a run of this one Array, which the copy
     # out takes along.
     members = [] of String
@@ -383,7 +383,7 @@ pub struct Group
   # split at commas, empty names dropped, as glibc's list parser drops
   # them. The fields view *raw*; the members are appended to *members*,
   # which the Group views a run of.
-  protected def self.parse_line(raw : String, members : Array(String)) : Group?
+  protected def self.parse_line(raw: String, members: Array(String)) -> Group?
     line = raw.strip
     return nil if line.empty? || line.starts_with?('#')
     return nil if UserFiles.colons(line) < 3
@@ -423,7 +423,7 @@ struct UserFiles
 
   # *text* as a user or group id: decimal digits only, at least one, no
   # sign and no space, and no larger than 32 bits hold. nil otherwise.
-  def self.decimal(text : String) : UInt32?
+  def self.decimal(text: String) -> UInt32?
     return nil if text.empty? || text.bytesize > 20
     value = 0_i64
     text.each_char do |char|
@@ -436,7 +436,7 @@ struct UserFiles
 
   # *text* as `decimal` reads it, written without leading zeros: a view
   # of *text*, `"0"` when it is all zeros. nil when it is no id.
-  def self.number_text(text : String) : String?
+  def self.number_text(text: String) -> String?
     return nil if decimal(text).nil?
     start = 0
     while start < text.bytesize - 1 && text.byte_at(start) == '0'.ord
@@ -446,14 +446,14 @@ struct UserFiles
   end
 
   # How many colons *line* holds.
-  def self.colons(line : String) : Int32
+  def self.colons(line: String) -> Int32
     count = 0
     line.each_byte { |byte| count += 1 if byte == ':'.ord }
     count
   end
 
   # Field *index* of *line*, counted from 0: a view up to the next colon.
-  def self.field(line : String, index : Int32) : String
+  def self.field(line: String, index: Int32) -> String
     at = field_start(line, index)
     stop = line.index(':', at) || line.bytesize
     line[at, stop - at]
@@ -461,7 +461,7 @@ struct UserFiles
 
   # Where *line* goes on after its first *fields* colons; its size when
   # it has fewer.
-  def self.field_start(line : String, fields : Int32) : Int32
+  def self.field_start(line: String, fields: Int32) -> Int32
     at = 0
     fields.times do
       found = line.index(':', at)
@@ -472,13 +472,13 @@ struct UserFiles
   end
 
   # The GECOS field's first comma-separated part.
-  def self.first_gecos(gecos : String) : String
+  def self.first_gecos(gecos: String) -> String
     comma = gecos.index(',')
     comma ? gecos[0, comma] : gecos
   end
 
   # The bytes before the first NUL at *text*; `""` for a null pointer.
-  def self.c_text(text : Pointer(UInt8)) : String
+  def self.c_text(text: Pointer(UInt8)) -> String
     return "" if text.address == 0_u64
     length = 0
     while text[length] != 0_u8
@@ -497,7 +497,7 @@ struct UserFiles
     {% end %}
 
     # A syscall with no arguments; `getuid` and `getgid` cannot fail.
-    def self.sys0(number : Int64) : Int64
+    def self.sys0(number: Int64) -> Int64
       result = uninitialized Int64
       {% if flag?(:x86_64) %}
         asm("syscall" : "={rax}"(result)
@@ -516,7 +516,7 @@ struct UserFiles
     # A whole file, or nil when it cannot be opened or read. Read until
     # the kernel answers 0, a read a signal interrupted asked again.
     @[TapeUnsafe("Read account files into the caller's builder")]
-    def self.read(path : String) : String?
+    def self.read(path: String) -> String?
       return nil if path.includes?("\0")
       cpath = String.build(path.bytesize + 1) do |writer|
         writer << path
@@ -540,7 +540,7 @@ struct UserFiles
 
   {% else %}
     # The files are Linux's answer only; darwin and Windows are asked.
-    def self.read(path : String) : String?
+    def self.read(path: String) -> String?
       nil
     end
   {% end %}
@@ -552,7 +552,7 @@ struct UserFiles
     # The account called *name*, or with uid *uid* when *name* is nil.
     # Any answer but a record - not found, or an error of the directory -
     # is nil.
-    def self.darwin_user(name : String?, uid : UInt32) : User?
+    def self.darwin_user(name: String?, uid: UInt32) -> User?
       size = 4096
       while size <= 1048576
         record_room = uninitialized UInt8[72]
@@ -578,7 +578,7 @@ struct UserFiles
     end
 
     # The group called *name*, or with gid *gid* when *name* is nil.
-    def self.darwin_group(name : String?, gid : UInt32) : Group?
+    def self.darwin_group(name: String?, gid: UInt32) -> Group?
       size = 4096
       while size <= 1048576
         record_room = uninitialized UInt8[32]
@@ -609,7 +609,7 @@ struct UserFiles
 
     # `getgrouplist` for *name* with primary group *base*: -1 and the count
     # it needs when the array is too small, which is grown and asked again.
-    def self.darwin_group_ids(name : String, base : UInt32) : Array(String)
+    def self.darwin_group_ids(name: String, base: UInt32) -> Array(String)
       ids = [] of String
       # darwin's getgrouplist takes the gid as an `int`: the same 32 bits
       # read signed, so `nobody`'s 4294967294 goes as -2. `to_i32` checked
@@ -641,7 +641,7 @@ struct UserFiles
     TOKEN_USER          =     1
     TOKEN_PRIMARY_GROUP =     5
 
-    def self.windows_current : User
+    def self.windows_current -> User
       size = 257_u32
       wide = Pointer(UInt16).malloc(size.to_u64)
       # ERROR_INSUFFICIENT_BUFFER (122), with the size needed in *size*.
@@ -663,7 +663,7 @@ struct UserFiles
     # The SID a token's TOKEN_USER or TOKEN_PRIMARY_GROUP holds, as text.
     # Both structures start with the SID's pointer. Asked with no buffer
     # first, for the size.
-    def self.token_sid(token : Void*, klass : Int32) : String
+    def self.token_sid(token: Void*, klass: Int32) -> String
       needed = 0_u32
       LibAdvapi32.GetTokenInformation(token, klass, Pointer(Void).new(0_u64), 0_u32, pointerof(needed))
       information = Pointer(UInt8).malloc((needed + 8_u32).to_u64)
@@ -681,7 +681,7 @@ struct UserFiles
     end
 
     # A NUL-terminated UTF-16 string as UTF-8.
-    def self.wide_text(wide : UInt16*) : String
+    def self.wide_text(wide: UInt16*) -> String
       bytes = __iyi_utf8_size_from_wide(wide)
       raise "User.current: Windows answered a name that is not UTF-16" if bytes == 0
       String.new(bytes - 1) { |target| __iyi_utf8_bytes_from_wide(wide, target, bytes) }

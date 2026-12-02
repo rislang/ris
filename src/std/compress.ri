@@ -55,18 +55,18 @@ import std/digest::{CRC32, Adler32}
 # `message` is the sentence the whole-string calls panic with.
 @[OnTape]
 pub struct CompressError
-  getter message : String
+  getter message: String
 
-  def initialize(@message : String)
+  def initialize(@message: String)
   end
 
-  def to_s : String
+  def to_s -> String
     @message
   end
 end
 
 impl Error for CompressError
-  def message : String
+  def message -> String
     @message
   end
 end
@@ -84,18 +84,18 @@ end
 class ByteBuffer
   # An Array on the tape, its room reserved up front: growth never moves
   # it (SPEC), so `reserve` only names how much is wanted.
-  @data : Array(UInt8)
+  @data: Array(UInt8)
 
-  def initialize(cap : Int32 = 1024)
+  def initialize(cap: Int32 = 1024)
     @data = Array(UInt8).new(cap < 64 ? 64 : cap)
   end
 
-  def push(b : UInt8) : Nil
+  def push(b: UInt8) -> Nil
     @data << b
   end
 
   # *n* bytes of *src* from *at*.
-  def append(src : String, at : Int32, n : Int32) : Nil
+  def append(src: String, at: Int32, n: Int32) -> Nil
     k = 0
     while k < n
       @data << src.byte_at(at + k)
@@ -104,7 +104,7 @@ class ByteBuffer
   end
 
   # *n* bytes of *src* from *at*.
-  def append(src : Array(UInt8), at : Int32, n : Int32) : Nil
+  def append(src: Array(UInt8), at: Int32, n: Int32) -> Nil
     k = 0
     while k < n
       @data << src[at + k]
@@ -112,27 +112,27 @@ class ByteBuffer
     end
   end
 
-  def to_s : String
+  def to_s -> String
     Inflate.text(@data, 0, @data.size)
   end
 
   # Forgets what was written and keeps the room, for the next piece.
-  def clear : Nil
+  def clear -> Nil
     @data.clear
   end
 
-  def reserve(n : Int32) : Nil
+  def reserve(n: Int32) -> Nil
   end
 end
 
 # Bits onto the stream, least significant first, gathered in a word and
 # written four bytes at a time.
 class BitWriter
-  @bytes : ByteBuffer
-  @acc : UInt64
-  @cnt : Int32
+  @bytes: ByteBuffer
+  @acc: UInt64
+  @cnt: Int32
 
-  def initialize(cap : Int32)
+  def initialize(cap: Int32)
     made_bytes = ByteBuffer.new(cap)
     @bytes = made_bytes
     @acc = 0_u64
@@ -140,7 +140,7 @@ class BitWriter
   end
 
   # *value* below 2^*nbits*, and *nbits* at most 16.
-  def put(value : Int32, nbits : Int32) : Nil
+  def put(value: Int32, nbits: Int32) -> Nil
     @acc = @acc | value.to_u64.unsafe_shl(@cnt)
     @cnt = @cnt + nbits
     if @cnt >= 32
@@ -156,43 +156,43 @@ class BitWriter
 
   # Where the next bit lands within its byte: what a stored block's
   # padding depends on.
-  def offset : Int32
+  def offset -> Int32
     @cnt & 7
   end
 
   # Zeros to the next byte boundary, where a stored block's length goes.
-  def align : Nil
+  def align -> Nil
     put(0, (8 - (@cnt & 7)) & 7)
   end
 
   # Room for *bits* more, so a block's symbols do not grow the buffer one
   # doubling at a time.
-  def reserve(bits : Int32) : Nil
+  def reserve(bits: Int32) -> Nil
     @bytes.reserve(bits // 8 + 8)
   end
 
   # *n* bytes of *src* from *at* as they are, after `align`.
-  def raw(src : Array(UInt8), at : Int32, n : Int32) : Nil
+  def raw(src: Array(UInt8), at: Int32, n: Int32) -> Nil
     drain
     @bytes.append(src, at, n)
   end
 
   # The whole bytes so far, the buffer emptied for the next piece; the
   # bits of a byte not yet whole stay.
-  def take : String
+  def take -> String
     drain
     s = @bytes.to_s
     @bytes.clear
     s
   end
 
-  def reset : Nil
+  def reset -> Nil
     @bytes.clear
     @acc = 0_u64
     @cnt = 0
   end
 
-  private def drain : Nil
+  private def drain -> Nil
     while @cnt >= 8
       @bytes.push((@acc & 255_u64).to_u8)
       @acc = @acc.unsafe_shr(8)
@@ -206,17 +206,17 @@ end
 # canonical code needs, and a table of the short codes. `Inflate#decode`
 # reads a symbol with them.
 class Huffman
-  getter count : Array::View(Int32)
-  getter symbol : Array::View(Int32)
+  getter count: Array::View(Int32)
+  getter symbol: Array::View(Int32)
   # Every code of `FAST` bits or fewer, by the next `FAST` bits of the
   # stream in the order they arrive: the symbol shifted up by four over
   # the code's length, or 0 where the code is longer. `decode` looked
   # every code up a bit at a time, which was most of inflating.
-  getter fast : Array::View(Int32)
+  getter fast: Array::View(Int32)
   # What the lengths leave of the 2^15 bit patterns: 0 for a complete
   # code, 2^15 for no codes at all, below 0 for lengths that claim more
   # patterns than there are.
-  @left : Int32
+  @left: Int32
 
   FAST = 9
   # 2^FAST - 1, the bits of the accumulator `fast` is indexed by.
@@ -225,7 +225,7 @@ class Huffman
   # The lengths are at most 15 by construction: the code-length code's
   # are three bits, and the symbols it decodes to are 0 to 15.
   # *n* lengths of *lengths* from *at*.
-  def initialize(lengths : Array::View(Int32), n : Int32, at : Int32 = 0)
+  def initialize(lengths: Array::View(Int32), n: Int32, at: Int32 = 0)
     @count = Array(Int32).new(16, 0).view
     @symbol = Array(Int32).new(n + 1, 0).view
     @fast = Array(Int32).new(1 << FAST, 0).view
@@ -235,7 +235,7 @@ class Huffman
 
   # Room for *n* symbols, built later with `build`: a decoder rebuilds
   # one table per dynamic block in place rather than making a new one.
-  def initialize(n : Int32)
+  def initialize(n: Int32)
     @count = Array(Int32).new(16, 0).view
     @symbol = Array(Int32).new(n + 1, 0).view
     @fast = Array(Int32).new(1 << FAST, 0).view
@@ -244,7 +244,7 @@ class Huffman
 
   # The table for *n* lengths of *lengths* from *at*, over what it held;
   # *n* is at most the size it was made for.
-  def build(lengths : Array::View(Int32), n : Int32, at : Int32 = 0) : Nil
+  def build(lengths: Array::View(Int32), n: Int32, at: Int32 = 0) -> Nil
     @count.size.times { |i| @count[i] = 0 }
     @symbol.size.times { |i| @symbol[i] = 0 }
     @fast.size.times { |i| @fast[i] = 0 }
@@ -313,7 +313,7 @@ class Huffman
     nil
   end
 
-  def over? : Bool
+  def over? -> Bool
     @left < 0
   end
 
@@ -322,7 +322,7 @@ class Huffman
   # (*lone_ok*: a block that uses one distance, or only its end), and
   # never in the code-length code; zlib and puff refuse every other such
   # table, so a stream that has one is corrupt.
-  def incomplete?(lone_ok : Bool) : Bool
+  def incomplete?(lone_ok: Bool) -> Bool
     return false if @left == 0 || @left == 1 << 15
     !(lone_ok && @count[1] == 1 && @left == 1 << 14)
   end
@@ -332,10 +332,10 @@ end
 # the count of extra bits after each code.
 @[OnTape]
 struct Tables
-  getter lbase : Array(Int32)
-  getter lext : Array(Int32)
-  getter dbase : Array(Int32)
-  getter dext : Array(Int32)
+  getter lbase: Array(Int32)
+  getter lext: Array(Int32)
+  getter dbase: Array(Int32)
+  getter dext: Array(Int32)
 
   def initialize
     @lbase = fill([3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31, 35, 43, 51, 59, 67, 83, 99, 115, 131, 163, 195, 227, 258])
@@ -344,7 +344,7 @@ struct Tables
     @dext = fill([0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8, 9, 9, 10, 10, 11, 11, 12, 12, 13, 13])
   end
 
-  private def fill(values : Array(Int32)) : Array(Int32)
+  private def fill(values: Array(Int32)) -> Array(Int32)
     values
   end
 end
@@ -400,59 +400,59 @@ class Inflate
   # The order a dynamic block sends the code-length code's lengths in.
   ORDER = StaticArray[16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15]
 
-  @envelope : Envelope
+  @envelope: Envelope
   # The stream more pieces come from, for `Inflater.new(envelope, io)`.
-  @io : IyiIO? = nil
+  @io: IyiIO? = nil
   # The piece in hand, read by index.
-  @input : String
+  @input: String
   # Once pieces come from @io, the input is @chunk's bytes, refilled in
   # place and read through input_text, so no field views what is cleared;
   # @carry holds the bytes not yet read across a refill.
-  @streamed : Bool = false
-  @chunk : String::Builder = String::Builder.new(1)
-  @carry : Array(UInt8) = Array(UInt8).new
-  @in_pos : Int32
-  @in_end : Int32
-  @bits : UInt64
-  @count : Int32
-  @exhausted : Bool
+  @streamed: Bool = false
+  @chunk: String::Builder = String::Builder.new(1)
+  @carry: Array(UInt8) = Array(UInt8).new
+  @in_pos: Int32
+  @in_end: Int32
+  @bits: UInt64
+  @count: Int32
+  @exhausted: Bool
   # The output, an Array of @cap bytes on the tape; growing appends to
   # it in place.
-  @buf : Array(UInt8)
-  @cap : Int32
-  @pos : Int32
+  @buf: Array(UInt8)
+  @cap: Int32
+  @pos: Int32
   # Where `read` has taken the buffer up to, where the checksum has, and
   # where this DEFLATE stream began (0 once it began before the buffer).
-  @given : Int32
-  @summed : Int32
-  @origin : Int32
-  @grow : Bool
+  @given: Int32
+  @summed: Int32
+  @origin: Int32
+  @grow: Bool
   # A raw stream decoded a piece at a time, each piece ending at a block
   # boundary (`Inflater.flushed`): the final bit ends no stream, and the
   # end of a piece is where decoding waits for the next.
-  @pieces : Bool
-  @state : Int32
-  @final : Bool
-  @stored : Int32
-  @t : Tables
-  @fixed_lit : Huffman
-  @fixed_dist : Huffman
-  @lit : Huffman
-  @dist : Huffman
+  @pieces: Bool
+  @state: Int32
+  @final: Bool
+  @stored: Int32
+  @t: Tables
+  @fixed_lit: Huffman
+  @fixed_dist: Huffman
+  @lit: Huffman
+  @dist: Huffman
   # A dynamic block's tables, rebuilt in place per block.
-  @dyn_lit : Huffman = Huffman.new(288)
-  @dyn_dist : Huffman = Huffman.new(32)
-  @lengths : Array(Int32)
-  @check : UInt32
-  @size : UInt32
-  @hcrc : UInt32
-  @failed : Bool
-  @message : String::Builder
+  @dyn_lit: Huffman = Huffman.new(288)
+  @dyn_dist: Huffman = Huffman.new(32)
+  @lengths: Array(Int32)
+  @check: UInt32
+  @size: UInt32
+  @hcrc: UInt32
+  @failed: Bool
+  @message: String::Builder
 
   # The whole-string form until `over_io` or `by_pieces`: *data* from
   # *start* is all the input there is, and the output grows from
   # *capacity*.
-  def initialize(@envelope : Envelope, data : String, start : Int32, capacity : Int32)
+  def initialize(@envelope: Envelope, data: String, start: Int32, capacity: Int32)
     @input = data
     @in_pos = start
     @in_end = data.bytesize
@@ -497,7 +497,7 @@ class Inflate
   # The whole-string form: every byte of the stream into *into*, or a
   # panic with the sentence `Inflater` would answer; how far into *data*
   # the stream went. The decoder is this call's scratch.
-  def self.whole(envelope : Envelope, data : String, start : Int32, capacity : Int32, into : String::Builder) : Int32
+  def self.whole(envelope: Envelope, data: String, start: Int32, capacity: Int32, into: String::Builder) -> Int32
     core = new(envelope, data, start, capacity)
     core.run(2147483647)
     raise core.error.message if core.failed?
@@ -505,20 +505,20 @@ class Inflate
     core.used
   end
 
-  def failed? : Bool
+  def failed? -> Bool
     @failed
   end
 
-  def error : CompressError
+  def error -> CompressError
     CompressError.new(@message.finish)
   end
 
-  def done? : Bool
+  def done? -> Bool
     @state == DONE
   end
 
   # Every byte written, for the whole-string form.
-  def output(into : String::Builder) : Nil
+  def output(into: String::Builder) -> Nil
     i = 0
     while i < @pos
       into.push(@buf[i])
@@ -527,28 +527,28 @@ class Inflate
   end
 
   # *n* bytes of *src* from *at* as a String.
-  def self.text(src : Array(UInt8), at : Int32, n : Int32) : String
+  def self.text(src: Array(UInt8), at: Int32, n: Int32) -> String
     String.build(n) { |w| n.times { |i| w.push(src[at + i]) } }
   end
 
   # How far into the input the stream went: the whole bytes loaded ahead
   # and not taken are given back.
-  def used : Int32
+  def used -> Int32
     @in_pos - @count // 8
   end
 
   # The bytes are read into a flat String, which moves down (SPEC 1.5);
   # the answer only wraps it.
-  def read(max : Int32) : String | CompressError
+  def read(max: Int32) -> String | CompressError
     answer(read_text(max))
   end
 
-  private def answer(text : String) : String | CompressError
+  private def answer(text: String) -> String | CompressError
     return error if @failed
     text
   end
 
-  private def read_text(max : Int32) : String
+  private def read_text(max: Int32) -> String
     raise "Inflater: read wants at least one byte, not #{max}" if max < 1
     return "" if @failed
     want = max
@@ -562,11 +562,11 @@ class Inflate
     Inflate.text(@buf, at, n)
   end
 
-  def finished? : Bool
+  def finished? -> Bool
     @state == DONE && @given == @pos && !@failed
   end
 
-  def leftover : String
+  def leftover -> String
     return "" unless @state == DONE
     held = @count // 8
     rest = @in_end - @in_pos
@@ -584,7 +584,7 @@ class Inflate
   # and going on might call the source: the caller has bytes to work on,
   # and a source that is a socket would hold them back. By pieces, it
   # stops where the piece ends between blocks.
-  def run(want : Int32) : Nil
+  def run(want: Int32) -> Nil
     while !@failed && @state != DONE
       pending = @pos - @given
       break if pending >= want
@@ -603,13 +603,13 @@ class Inflate
 
   # The decoder `Inflater.flushed` makes: no source, the buffer sliding
   # as a stream's does, and each piece all the input there is.
-  def by_pieces : Nil
+  def by_pieces -> Nil
     @pieces = true
     @grow = false
     @exhausted = true
   end
 
-  def reset_pieces : Nil
+  def reset_pieces -> Nil
     @chunk.clear
     @carry.clear
     @input = ""
@@ -631,7 +631,7 @@ class Inflate
     by_pieces
   end
 
-  def configure(envelope : Envelope, io : IyiIO?, head : String) : Nil
+  def configure(envelope: Envelope, io: IyiIO?, head: String) -> Nil
     reset_pieces
     @envelope = envelope
     @pieces = false
@@ -647,7 +647,7 @@ class Inflate
     over_io(io)
   end
 
-  def pieces? : Bool
+  def pieces? -> Bool
     @pieces
   end
 
@@ -656,13 +656,13 @@ class Inflate
   # HTTP's deflate: a zlib stream, or the bare one some servers send
   # under the name, told apart by its first two bytes (RFC 1950 §2.2:
   # method 8, a multiple of 31) before any is taken.
-  @sniff : Bool = false
+  @sniff: Bool = false
 
-  def sniff_bare : Nil
+  def sniff_bare -> Nil
     @sniff = true
   end
 
-  def over_io(io : IyiIO?) : Nil
+  def over_io(io: IyiIO?) -> Nil
     @io = io
     @grow = false
     @exhausted = io.nil?
@@ -671,7 +671,7 @@ class Inflate
   # *data*, the next piece, decoded to its end, which must fall between
   # blocks; nil once more than *limit* bytes have come out of it, which
   # fails the stream.
-  def piece(data : String, limit : Int32) : String | CompressError | Nil
+  def piece(data: String, limit: Int32) -> String | CompressError | Nil
     return error if @failed
     # The last piece ended between blocks with nothing loaded ahead, so
     # there is nothing of it to keep.
@@ -691,7 +691,7 @@ class Inflate
       n = @pos - @given
       break if n == 0
       if n > limit - total
-        fail("DEFLATE: the piece decodes to more than #{limit} bytes")
+        bail("DEFLATE: the piece decodes to more than #{limit} bytes")
         return nil
       end
       out.append(@buf, @given, n)
@@ -701,11 +701,11 @@ class Inflate
     out.to_s
   end
 
-  private def starving? : Bool
+  private def starving? -> Bool
     !@exhausted && @count + (@in_end - @in_pos) * 8 < SYMBOL_BITS
   end
 
-  private def fail(message : String) : Nil
+  private def bail(message: String) -> Nil
     return if @failed
     @failed = true
     # The message is the decoder's, in its own builder, not the caller's
@@ -716,7 +716,7 @@ class Inflate
 
   # The next piece from the source, kept after what is left of this one,
   # or false when there is none.
-  private def more : Bool
+  private def more -> Bool
     return false if @exhausted
     io = @io
     unless io
@@ -742,12 +742,12 @@ class Inflate
   end
 
   # The piece in hand: the caller's *data*, or the chunk read from @io.
-  private def input_text : String
+  private def input_text -> String
     @streamed ? @chunk.finish : @input
   end
 
   # As many bytes of the piece in hand as the accumulator holds.
-  private def load : Nil
+  private def load -> Nil
     while @count <= 56 && @in_pos < @in_end
       @bits = @bits | input_text.byte_at(@in_pos).to_u64.unsafe_shl(@count)
       @in_pos = @in_pos + 1
@@ -756,7 +756,7 @@ class Inflate
   end
 
   # At least *n* bits in the accumulator, from the source if need be.
-  private def need(n : Int32) : Bool
+  private def need(n: Int32) -> Bool
     while @count < n
       if @in_pos >= @in_end
         return false unless more
@@ -770,9 +770,9 @@ class Inflate
 
   # The next *n* bits (up to 32) as a number; 0, and the stream failed,
   # when it has ended.
-  private def take(n : Int32) : Int32
+  private def take(n: Int32) -> Int32
     if @count < n && !need(n)
-      fail("DEFLATE: the stream ends inside a block")
+      bail("DEFLATE: the stream ends inside a block")
       return 0
     end
     value = (@bits & (1_u64.unsafe_shl(n) - 1_u64)).to_i32
@@ -783,14 +783,14 @@ class Inflate
 
   # Drop to the next byte boundary: the tail of the byte being read. Whole
   # bytes loaded past it stay, for `byte` to take first.
-  private def align : Nil
+  private def align -> Nil
     n = @count & 7
     @bits = @bits.unsafe_shr(n)
     @count = @count - n
   end
 
   # A whole byte, after `align`, or -1 when the input has ended.
-  private def byte : Int32
+  private def byte -> Int32
     if @count >= 8
       b = (@bits & 255_u64).to_i32
       @bits = @bits.unsafe_shr(8)
@@ -806,7 +806,7 @@ class Inflate
   end
 
   # A gzip header byte, which its CRC-16 covers.
-  private def header_byte : Int32
+  private def header_byte -> Int32
     b = byte
     if b >= 0
       @hcrc = CRC32.update_byte(@hcrc, b.to_u8)
@@ -816,14 +816,14 @@ class Inflate
 
   # The *k*th whole unread byte, from the accumulator or the piece in
   # hand, not taken: `ahead?(k + 1)` has made sure of it.
-  private def peek_byte(k : Int32) : Int32
+  private def peek_byte(k: Int32) -> Int32
     held = @count // 8
     return (@bits.unsafe_shr(8 * k) & 255_u64).to_i32 if k < held
     input_text.byte_at(@in_pos + k - held).to_i32
   end
 
   # Whether *n* unread input bytes are in hand or can be had.
-  private def ahead?(n : Int32) : Bool
+  private def ahead?(n: Int32) -> Bool
     while @count // 8 + (@in_end - @in_pos) < n
       return false unless more
     end
@@ -831,7 +831,7 @@ class Inflate
   end
 
   # The unread input byte *k* places on, after `ahead?(k + 1)`.
-  private def peek_byte(k : Int32) : Int32
+  private def peek_byte(k: Int32) -> Int32
     held = @count // 8
     return (@bits.unsafe_shr(k * 8) & 255_u64).to_i32 if k < held
     input_text.byte_at(@in_pos + k - held).to_i32
@@ -839,7 +839,7 @@ class Inflate
 
   # One symbol: by the table when the code is short and its bits are in
   # hand, else a bit at a time the way puff.c does.
-  private def decode(h : Huffman) : Int32
+  private def decode(h: Huffman) -> Int32
     load if @count < 16
     entry = h.fast[(@bits & Huffman::MASK).to_i32]
     n = entry & 15
@@ -855,7 +855,7 @@ class Inflate
     len = 1
     while len < 16
       unless @count > 0 || need(1)
-        fail("DEFLATE: the stream ends inside a block")
+        bail("DEFLATE: the stream ends inside a block")
         return -1
       end
       code = code | (@bits & 1_u64).to_i32
@@ -869,7 +869,7 @@ class Inflate
       code = code << 1
       len = len + 1
     end
-    fail("DEFLATE: a code is not in its table")
+    bail("DEFLATE: a code is not in its table")
     -1
   end
 
@@ -877,7 +877,7 @@ class Inflate
   # form grows; streaming drops what has been read and is older than the
   # window. `read` keeps what waits to be read under STREAM - WINDOW -
   # MATCH, so after the slide there is room.
-  private def make_room : Nil
+  private def make_room -> Nil
     if @grow
       cap = @cap * 2
       cap = @pos + MATCH if cap < @pos + MATCH
@@ -909,7 +909,7 @@ class Inflate
 
   # The checksum and length over what has been written since the last
   # time: before the bytes are slid away, and at the trailer.
-  private def sum_up : Nil
+  private def sum_up -> Nil
     n = @pos - @summed
     return if n == 0
     if @envelope == Envelope::Gzip
@@ -928,7 +928,7 @@ class Inflate
   # *length* bytes from *distance* back, which may overlap what it writes.
   # A byte at a time from the first, so an overlapping copy repeats what
   # it has just written.
-  private def copy_back(distance : Int32, length : Int32) : Nil
+  private def copy_back(distance: Int32, length: Int32) -> Nil
     buf = @buf
     to = @pos
     from = @pos - distance
@@ -940,7 +940,7 @@ class Inflate
     @pos = @pos + length
   end
 
-  private def head : Nil
+  private def head -> Nil
     if @sniff && @envelope == Envelope::Zlib
       @sniff = false
       if @count % 8 == 0 && ahead?(2)
@@ -969,25 +969,25 @@ class Inflate
 
   # CMF and FLG: deflate, a window of 32 KiB or less, a check that makes
   # the pair a multiple of 31, and no preset dictionary.
-  private def zlib_head : Nil
+  private def zlib_head -> Nil
     cmf = byte
     flg = cmf < 0 ? -1 : byte
-    return fail("zlib: the stream is shorter than its header") if flg < 0
-    return fail("zlib: not a deflate stream (method #{cmf & 0x0f})") unless (cmf & 0x0f) == 8
-    return fail("zlib: a window past 32 KiB") if (cmf >> 4) > 7
-    return fail("zlib: the header check failed") unless ((cmf << 8) | flg) % 31 == 0
-    fail("zlib: a preset dictionary is not supported") if (flg & 0x20) != 0
+    return bail("zlib: the stream is shorter than its header") if flg < 0
+    return bail("zlib: not a deflate stream (method #{cmf & 0x0f})") unless (cmf & 0x0f) == 8
+    return bail("zlib: a window past 32 KiB") if (cmf >> 4) > 7
+    return bail("zlib: the header check failed") unless ((cmf << 8) | flg) % 31 == 0
+    bail("zlib: a preset dictionary is not supported") if (flg & 0x20) != 0
   end
 
   # One member's header (RFC 1952 §2.3): the magic, the method, the flags,
   # six bytes of time and system, then the optional fields the flags name,
   # the last of them a CRC-16 of everything before it.
-  private def gzip_head : Nil
+  private def gzip_head -> Nil
     @hcrc = 0_u32
     id1 = header_byte
     id2 = id1 < 0 ? -1 : header_byte
-    return fail("gzip: the stream is shorter than its header") if id2 < 0
-    return fail("gzip: not a gzip stream") unless id1 == 0x1f && id2 == 0x8b
+    return bail("gzip: the stream is shorter than its header") if id2 < 0
+    return bail("gzip: not a gzip stream") unless id1 == 0x1f && id2 == 0x8b
     method = header_byte
     flags = method < 0 ? -1 : header_byte
     i = 0
@@ -995,19 +995,19 @@ class Inflate
       flags = -1 if header_byte < 0
       i = i + 1
     end
-    return fail("gzip: the stream is shorter than its header") if flags < 0
-    return fail("gzip: not a deflate stream (method #{method})") unless method == 8
+    return bail("gzip: the stream is shorter than its header") if flags < 0
+    return bail("gzip: not a deflate stream (method #{method})") unless method == 8
     # RFC 1952 2.3.1.2: a reserved flag set is an error, as zlib makes it
     # ("unknown header flags set"); with FLG 0x20, 0x40 or 0x80 the
     # header was read past and the member decompressed.
-    return fail("gzip: a reserved header flag is set (FLG #{flags})") unless (flags & 0xe0) == 0
+    return bail("gzip: a reserved header flag is set (FLG #{flags})") unless (flags & 0xe0) == 0
     if (flags & 4) != 0 # FEXTRA
       lo = header_byte
       hi = lo < 0 ? -1 : header_byte
-      return fail("gzip: the stream ends inside its header") if hi < 0
+      return bail("gzip: the stream ends inside its header") if hi < 0
       xlen = lo | (hi << 8)
       while xlen > 0
-        return fail("gzip: the stream ends inside its header") if header_byte < 0
+        return bail("gzip: the stream ends inside its header") if header_byte < 0
         xlen = xlen - 1
       end
     end
@@ -1021,17 +1021,17 @@ class Inflate
       want = @hcrc & 0xffff_u32
       lo = byte
       hi = lo < 0 ? -1 : byte
-      return fail("gzip: the stream ends inside its header") if hi < 0
+      return bail("gzip: the stream ends inside its header") if hi < 0
       got = (lo | (hi << 8)).to_u32
-      fail("gzip: the header checksum does not match") unless got == want
+      bail("gzip: the header checksum does not match") unless got == want
     end
   end
 
-  private def zero_terminated : Bool
+  private def zero_terminated -> Bool
     while true
       b = header_byte
       if b < 0
-        fail("gzip: the stream ends inside its header")
+        bail("gzip: the stream ends inside its header")
         return false
       end
       return true if b == 0
@@ -1039,8 +1039,8 @@ class Inflate
     false
   end
 
-  private def block : Nil
-    return fail("DEFLATE: the stream ends inside a block") unless @count >= 3 || need(3)
+  private def block -> Nil
+    return bail("DEFLATE: the stream ends inside a block") unless @count >= 3 || need(3)
     @final = take(1) == 1
     kind = take(2)
     if kind == 0
@@ -1049,10 +1049,10 @@ class Inflate
       b1 = b0 < 0 ? -1 : byte
       b2 = b1 < 0 ? -1 : byte
       b3 = b2 < 0 ? -1 : byte
-      return fail("DEFLATE: the stream ends inside a block") if b3 < 0
+      return bail("DEFLATE: the stream ends inside a block") if b3 < 0
       len = b0 | (b1 << 8)
       nlen = b2 | (b3 << 8)
-      return fail("DEFLATE: a stored block's length does not match its complement") unless len == ((~nlen) & 0xffff)
+      return bail("DEFLATE: a stored block's length does not match its complement") unless len == ((~nlen) & 0xffff)
       @stored = len
       @state = STORED
     elsif kind == 1
@@ -1063,17 +1063,17 @@ class Inflate
       dynamic
       @state = CODES unless @failed
     else
-      fail("DEFLATE: block type 3 is reserved")
+      bail("DEFLATE: block type 3 is reserved")
     end
   end
 
   # A dynamic block's two tables, themselves Huffman-coded (RFC 1951 §3.2.7).
-  private def dynamic : Nil
+  private def dynamic -> Nil
     nlen = take(5) + 257
     ndist = take(5) + 1
     ncode = take(4) + 4
     return if @failed
-    return fail("DEFLATE: too many length codes") if nlen > 286 || ndist > 30
+    return bail("DEFLATE: too many length codes") if nlen > 286 || ndist > 30
     lengths = @lengths
     i = 0
     while i < 19
@@ -1082,8 +1082,8 @@ class Inflate
     end
     return if @failed
     lencode = Huffman.new(lengths, 19)
-    return fail("DEFLATE: the code lengths are over-subscribed") if lencode.over?
-    return fail("DEFLATE: the code-length code is incomplete") if lencode.incomplete?(false)
+    return bail("DEFLATE: the code lengths are over-subscribed") if lencode.over?
+    return bail("DEFLATE: the code-length code is incomplete") if lencode.incomplete?(false)
     i = 0
     while i < nlen + ndist
       sym = decode(lencode)
@@ -1095,7 +1095,7 @@ class Inflate
         value = 0
         repeat = 0
         if sym == 16
-          return fail("DEFLATE: a repeat with no length before it") if i == 0
+          return bail("DEFLATE: a repeat with no length before it") if i == 0
           value = lengths[i - 1]
           repeat = 3 + take(2)
         elsif sym == 17
@@ -1104,7 +1104,7 @@ class Inflate
           repeat = 11 + take(7)
         end
         return if @failed
-        return fail("DEFLATE: a repeat runs past the table") if i + repeat > nlen + ndist
+        return bail("DEFLATE: a repeat runs past the table") if i + repeat > nlen + ndist
         while repeat > 0
           lengths[i] = value
           i = i + 1
@@ -1112,15 +1112,15 @@ class Inflate
         end
       end
     end
-    return fail("DEFLATE: the block has no end-of-block code") if lengths[256] == 0
+    return bail("DEFLATE: the block has no end-of-block code") if lengths[256] == 0
     lit = @dyn_lit
     lit.build(lengths, nlen)
-    return fail("DEFLATE: the code lengths are over-subscribed") if lit.over?
-    return fail("DEFLATE: the literal/length code is incomplete") if lit.incomplete?(true)
+    return bail("DEFLATE: the code lengths are over-subscribed") if lit.over?
+    return bail("DEFLATE: the literal/length code is incomplete") if lit.incomplete?(true)
     dist = @dyn_dist
     dist.build(lengths, ndist, nlen)
-    return fail("DEFLATE: the code lengths are over-subscribed") if dist.over?
-    return fail("DEFLATE: the distance code is incomplete") if dist.incomplete?(true)
+    return bail("DEFLATE: the code lengths are over-subscribed") if dist.over?
+    return bail("DEFLATE: the distance code is incomplete") if dist.incomplete?(true)
     @lit = lit
     @dist = dist
   end
@@ -1128,7 +1128,7 @@ class Inflate
   # A stored block's bytes: those the accumulator loaded ahead first, then
   # straight from the input, as many at a time as the piece in hand, the
   # room ahead and what is wanted allow.
-  private def stored(want : Int32) : Nil
+  private def stored(want: Int32) -> Nil
     while @stored > 0
       pending = @pos - @given
       return if pending >= want
@@ -1145,7 +1145,7 @@ class Inflate
         # The same test `run` stops on, so the two cannot disagree and
         # hand the step back and forth.
         return if !@grow && pending > 0 && starving?
-        return fail("DEFLATE: the stream ends inside a stored block") unless more
+        return bail("DEFLATE: the stream ends inside a stored block") unless more
       end
       n = @stored
       n = @cap - @pos if n > @cap - @pos
@@ -1165,7 +1165,7 @@ class Inflate
     @state = @final ? TRAILER : BLOCK
   end
 
-  private def codes(want : Int32) : Nil
+  private def codes(want: Int32) -> Nil
     lit = @lit
     dist = @dist
     t = @t
@@ -1183,21 +1183,21 @@ class Inflate
         return
       else
         sym = sym - 257
-        return fail("DEFLATE: a length code past 285") if sym >= 29
+        return bail("DEFLATE: a length code past 285") if sym >= 29
         len = t.lbase[sym] + take(t.lext[sym])
         dsym = decode(dist)
         return if dsym < 0
-        return fail("DEFLATE: a distance code past 29") if dsym >= 30
+        return bail("DEFLATE: a distance code past 29") if dsym >= 30
         distance = t.dbase[dsym] + take(t.dext[dsym])
         return if @failed
-        return fail("DEFLATE: a distance reaches before the output began") if distance > @pos - @origin
+        return bail("DEFLATE: a distance reaches before the output began") if distance > @pos - @origin
         copy_back(distance, len)
       end
     end
   end
 
   # The envelope's trailer, checked against what was written.
-  private def trailer : Nil
+  private def trailer -> Nil
     align
     sum_up
     if @envelope == Envelope::Raw
@@ -1209,11 +1209,11 @@ class Inflate
       i = 0
       while i < 4
         b = byte
-        return fail("zlib: the stream ends before its checksum") if b < 0
+        return bail("zlib: the stream ends before its checksum") if b < 0
         want = want.unsafe_shl(8) | b.to_u32
         i = i + 1
       end
-      return fail("zlib: the checksum does not match (#{Zlib.hex(@check)}, stream says #{Zlib.hex(want)})") unless @check == want
+      return bail("zlib: the checksum does not match (#{Zlib.hex(@check)}, stream says #{Zlib.hex(want)})") unless @check == want
       @state = DONE
     else
       want_crc = 0_u32
@@ -1221,7 +1221,7 @@ class Inflate
       i = 0
       while i < 8
         b = byte
-        return fail("gzip: the stream ends before its trailer") if b < 0
+        return bail("gzip: the stream ends before its trailer") if b < 0
         if i < 4
           want_crc = want_crc | b.to_u32.unsafe_shl(i * 8)
         else
@@ -1229,8 +1229,8 @@ class Inflate
         end
         i = i + 1
       end
-      return fail("gzip: the checksum does not match (#{Zlib.hex(@check)}, stream says #{Zlib.hex(want_crc)})") unless @check == want_crc
-      return fail("gzip: the length does not match (#{@size}, stream says #{want_size})") unless @size == want_size
+      return bail("gzip: the checksum does not match (#{Zlib.hex(@check)}, stream says #{Zlib.hex(want_crc)})") unless @check == want_crc
+      return bail("gzip: the length does not match (#{@size}, stream says #{want_size})") unless @size == want_size
       @state = NEXT
     end
   end
@@ -1239,7 +1239,7 @@ class Inflate
   # is what they hold, one after another, as gzip(1) and Crystal's reader
   # read it. Bytes after a member that do not start another end the
   # stream and are `leftover`, as zlib leaves them.
-  private def next_member : Nil
+  private def next_member -> Nil
     if ahead?(1) && peek_byte(0) == 0x1f && ahead?(2) && peek_byte(1) == 0x8b
       @state = HEAD
     else
@@ -1265,10 +1265,10 @@ end
 # window kept from one to the next: RFC 7692's permessage-deflate, whose
 # messages are such pieces with the flush's last four bytes left off.
 pub class Inflater
-  @core : Inflate
+  @core: Inflate
 
   # A raw stream decoded by `inflate`, a piece at a time.
-  def self.flushed : Inflater
+  def self.flushed -> Inflater
     new
   end
 
@@ -1279,7 +1279,7 @@ pub class Inflater
   end
 
   # Forget the previous messages and their window without new storage.
-  def reset : Nil
+  def reset -> Nil
     raise "Inflater: reset is for a flushed stream" unless @core.pieces?
     @core.reset_pieces
   end
@@ -1290,17 +1290,17 @@ pub class Inflater
   # hand for what it must read next, so it is never asked for anything
   # past the end of the stream - except that a gzip stream ends only
   # where no member follows, which takes a look at the next two bytes.
-  def initialize(envelope : Envelope, io : IyiIO?, head : String = "")
+  def initialize(envelope: Envelope, io: IyiIO?, head: String = "")
     core = Inflate.new(envelope, head, 0, Inflate::STREAM)
     core.over_io(io)
     @core = core
   end
 
-  def configure(envelope : Envelope, io : IyiIO?, head : String = "") : Nil
+  def configure(envelope: Envelope, io: IyiIO?, head: String = "") -> Nil
     @core.configure(envelope, io, head)
   end
 
-  protected def initialize(@core : Inflate)
+  protected def initialize(@core: Inflate)
   end
 
   # Up to *max* decompressed bytes; "" once the stream and its trailer
@@ -1313,7 +1313,7 @@ pub class Inflater
   # `CompressError`, after which every read answers the same error. What
   # the same read decoded before the error is not handed out. A *max*
   # below 1 is a panic.
-  def read(max : Int32 = 65536) : String | CompressError
+  def read(max: Int32 = 65536) -> String | CompressError
     raise "Inflater: read on a flushed stream; inflate decodes its pieces" if @core.pieces?
     @core.read(max)
   end
@@ -1326,7 +1326,7 @@ pub class Inflater
   # bytes out is nil, found as they come - a piece that would decode to
   # gigabytes stops 64 KiB past *limit* - and fails the stream the same
   # way. On another `Inflater`, a panic.
-  def inflate(piece : String, limit : Int32 = 2147483647) : String | CompressError | Nil
+  def inflate(piece: String, limit: Int32 = 2147483647) -> String | CompressError | Nil
     raise "Inflater: inflate is for a stream from Inflater.flushed; read reads the others" unless @core.pieces?
     @core.piece(piece, limit)
   end
@@ -1336,17 +1336,17 @@ pub class Inflater
   # the stream has ended.
   # A zlib stream that may come bare (HTTP's deflate): see
   # `Inflate#sniff_bare`. Before the first read.
-  def sniff_bare : Nil
+  def sniff_bare -> Nil
     @core.sniff_bare
   end
 
-  def leftover : String
+  def leftover -> String
     @core.leftover
   end
 
   # Whether the stream has ended, its trailer checked, and every byte been
   # read: the next `read` answers "".
-  def finished? : Bool
+  def finished? -> Bool
     @core.finished?
   end
 end
@@ -1361,20 +1361,20 @@ end
 # whole. `finish` writes the final block, empty, and the envelope's
 # trailer.
 pub class Deflater
-  @envelope : Envelope
-  @level : Int32
-  @started : Bool
-  @finished : Bool
-  @check : UInt32
-  @size : UInt32
-  @core : Encoder
+  @envelope: Envelope
+  @level: Int32
+  @started: Bool
+  @finished: Bool
+  @check: UInt32
+  @size: UInt32
+  @core: Encoder
 
   # *level* is `Deflate.compress`'s: 0 stores, 1 is fastest, 9 smallest,
   # 6 the default. *window_bits* is the base-2 logarithm of how far back a
   # match may reach, 8 to 15: 15 is DEFLATE's whole 32 KiB, and a smaller
   # one is what a decoder that keeps less can read - RFC 7692's
   # `max_window_bits`. Anything else for either is a panic.
-  def initialize(@envelope : Envelope, @level : Int32 = 6, window_bits : Int32 = 15)
+  def initialize(@envelope: Envelope, @level: Int32 = 6, window_bits: Int32 = 15)
     raise "Deflater: window_bits #{window_bits} is not 8 to 15" if window_bits < 8 || window_bits > 15
     made_core = Encoder.new(@level, -1, 1 << window_bits)
     @core = made_core
@@ -1384,7 +1384,7 @@ pub class Deflater
     @size = 0_u32
   end
 
-  def configure(level : Int32, window_bits : Int32) : Nil
+  def configure(level: Int32, window_bits: Int32) -> Nil
     raise "Deflater: invalid window bits" if window_bits < 8 || window_bits > 15
     @level = level
     @core.configure(level, 1 << window_bits)
@@ -1392,7 +1392,7 @@ pub class Deflater
   end
 
   # Start another stream in the same window and output storage.
-  def reset : Nil
+  def reset -> Nil
     @core.reset
     @started = false
     @finished = false
@@ -1403,7 +1403,7 @@ pub class Deflater
   # The compressed bytes for *data*: the envelope's header on first use,
   # then *data* as complete non-final blocks and the sync flush. "" for
   # empty data after the first call. After `finish`, a panic.
-  def compress(data : String) : String
+  def compress(data: String) -> String
     raise "Deflater: compress after finish" if @finished
     head = header
     return head if data.bytesize == 0
@@ -1419,7 +1419,7 @@ pub class Deflater
 
   # The final block and the envelope's trailer. Once only: a second call
   # is a panic.
-  def finish : String
+  def finish -> String
     raise "Deflater: finish was called twice" if @finished
     @finished = true
     head = header
@@ -1439,7 +1439,7 @@ pub class Deflater
     end
   end
 
-  private def header : String
+  private def header -> String
     return "" if @started
     @started = true
     level = @level
@@ -1473,20 +1473,20 @@ end
 # 7 is reached by ordinary input - four blocks wanted 8 bits over
 # CHANGELOG.md, source, JSON and 10 MB of the repository at ten levels.
 class Tree
-  getter len : Array(Int32)
-  getter code : Array(Int32)
-  @n : Int32
-  @sym : Array(Int32)
-  @weight : Array(Int32)
-  @parent : Array(Int32)
-  @depth : Array(Int32)
-  @count : Array(Int32)
-  @next : Array(Int32)
+  getter len: Array(Int32)
+  getter code: Array(Int32)
+  @n: Int32
+  @sym: Array(Int32)
+  @weight: Array(Int32)
+  @parent: Array(Int32)
+  @depth: Array(Int32)
+  @count: Array(Int32)
+  @next: Array(Int32)
 
   # Room for 32 rows of lengths and 32 symbols at least, past what any
   # tree here holds, so a limit or an alphabet set wrong reads wrong
   # values rather than someone else's memory.
-  def initialize(@n : Int32)
+  def initialize(@n: Int32)
     room = @n < 32 ? 32 : @n
     @len = Array(Int32).new(room, 0)
     @code = Array(Int32).new(room, 0)
@@ -1501,7 +1501,7 @@ class Tree
   # Lengths of at most *limit* bits for the counts in *freq*, and their
   # codes. A code of fewer than two symbols is given a second, as zlib
   # gives it one: a complete code is one every decoder reads.
-  def build(freq : Array(Int32), limit : Int32) : Nil
+  def build(freq: Array(Int32), limit: Int32) -> Nil
     n = @n
     sym = @sym
     weight = @weight
@@ -1624,7 +1624,7 @@ class Tree
 
   # The canonical codes for the lengths in `len` (RFC 1951 §3.2.2), each
   # reversed for the stream.
-  def assign_codes : Nil
+  def assign_codes -> Nil
     count = @count
     nxt = @next
     l = 0
@@ -1658,7 +1658,7 @@ class Tree
 
   # A Huffman code goes most significant bit first (RFC 1951 §3.1.1), the
   # one thing in the stream that does.
-  def self.reverse(code : Int32, len : Int32) : Int32
+  def self.reverse(code: Int32, len: Int32) -> Int32
     r = 0
     b = 0
     while b < len
@@ -1726,55 +1726,55 @@ class Encoder
   NICE  = StaticArray[0, 8, 16, 32, 16, 32, 128, 128, 258, 258]
   CHAIN = StaticArray[0, 4, 8, 32, 16, 32, 128, 256, 1024, 4096]
 
-  @level : Int32
+  @level: Int32
   # How far back a match may start: the window, or less for a `Deflater`
   # with a smaller one.
-  @reach : Int32
-  @good : Int32
-  @lazy : Int32
-  @nice : Int32
-  @chain : Int32
+  @reach: Int32
+  @good: Int32
+  @lazy: Int32
+  @nice: Int32
+  @chain: Int32
   # The window, an Array on the tape whose index 0 is position @wbase.
-  @win : Array(UInt8)
-  @wcap : Int32
-  @wbase : Int32
-  @first : Int32
-  @strstart : Int32
-  @end : Int32
-  @block_start : Int32
+  @win: Array(UInt8)
+  @wcap: Int32
+  @wbase: Int32
+  @first: Int32
+  @strstart: Int32
+  @end: Int32
+  @block_start: Int32
   # Positions at the end of the last piece that had too few bytes after
   # them to hash, entered when the next piece brings them.
-  @insert : Int32
-  @match_length : Int32
-  @match_start : Int32
-  @match_available : Bool
-  @head : Array(Int32)
-  @prev : Array(Int32)
-  @psize : Int32
+  @insert: Int32
+  @match_length: Int32
+  @match_start: Int32
+  @match_available: Bool
+  @head: Array(Int32)
+  @prev: Array(Int32)
+  @psize: Int32
   # A literal as itself, a match as its distance shifted over its length
   # less three.
-  @syms : Array(Int32)
-  @nsyms : Int32
-  @lfreq : Array(Int32)
-  @dfreq : Array(Int32)
-  @blfreq : Array(Int32)
-  @lit : Tree
-  @dist : Tree
-  @bl : Tree
-  @fixed_lit : Tree
-  @fixed_dist : Tree
-  @lengths : Array(Int32)
-  @rle : Array(Int32)
-  @nrle : Int32
-  @len_code : Array(Int32)
-  @dist_code : Array(Int32)
-  @t : Tables
-  @out : BitWriter
+  @syms: Array(Int32)
+  @nsyms: Int32
+  @lfreq: Array(Int32)
+  @dfreq: Array(Int32)
+  @blfreq: Array(Int32)
+  @lit: Tree
+  @dist: Tree
+  @bl: Tree
+  @fixed_lit: Tree
+  @fixed_dist: Tree
+  @lengths: Array(Int32)
+  @rle: Array(Int32)
+  @nrle: Int32
+  @len_code: Array(Int32)
+  @dist_code: Array(Int32)
+  @t: Tables
+  @out: BitWriter
 
   # *hint* is the whole string's length, or -1 for a stream: a string
   # shorter than the window needs a `prev` table only as long as itself.
   # *reach* is the farthest back a match may start.
-  def initialize(level : Int32, hint : Int32, reach : Int32 = WSIZE)
+  def initialize(level: Int32, hint: Int32, reach: Int32 = WSIZE)
     raise "Deflate: level #{level} is not 0 to 9" if level < 0 || level > 9
     @level = level
     @reach = reach
@@ -1866,7 +1866,7 @@ class Encoder
     @out = made_out
   end
 
-  def configure(level : Int32, reach : Int32) : Nil
+  def configure(level: Int32, reach: Int32) -> Nil
     raise "Deflate: invalid level" if level < 0 || level > 9
     @level = level
     @reach = reach
@@ -1876,7 +1876,7 @@ class Encoder
     @chain = CHAIN[level]
   end
 
-  def reset : Nil
+  def reset -> Nil
     @wbase = WSIZE
     @first = WSIZE
     @strstart = WSIZE
@@ -1897,19 +1897,19 @@ class Encoder
   end
 
   # *data* as one final stream.
-  def self.whole(data : String, level : Int32) : String
+  def self.whole(data: String, level: Int32) -> String
     encoder = Encoder.new(level, data.bytesize)
     encoder.over(data)
   end
 
   # The string is copied into the window, which was sized for it.
-  def over(data : String) : String
+  def over(data: String) -> String
     stream(data, FINISH)
     @out.take
   end
 
   # *data* onto the stream, ending with *flush* (`SYNC` or `FINISH`).
-  def stream(data : String, flush : Int32) : Nil
+  def stream(data: String, flush: Int32) -> Nil
     n = data.bytesize
     done = 0
     while true
@@ -1924,7 +1924,7 @@ class Encoder
   end
 
   # The stream's bytes written since the last call.
-  def take : String
+  def take -> String
     @out.take
   end
 
@@ -1933,7 +1933,7 @@ class Encoder
   # next position, or the block back to its start - is moved to the
   # front, and the window grows only when that and the piece outgrow it,
   # so small pieces cost a move of 32 KiB once every 32 KiB of them.
-  private def append(data : String, at : Int32, n : Int32) : Nil
+  private def append(data: String, at: Int32, n: Int32) -> Nil
     return if n == 0
     have = @end - @wbase
     if have + n > @wcap
@@ -1970,7 +1970,7 @@ class Encoder
   end
 
   # The byte at position *pos*.
-  private def byte(pos : Int32) : UInt8
+  private def byte(pos: Int32) -> UInt8
     @win[pos - @wbase]
   end
 
@@ -1978,7 +1978,7 @@ class Encoder
   # `prev` slot, and the next position left at two windows or more, so
   # every link a match may follow stays above 0; a link that falls below
   # the window becomes 0, the empty chain, which it already was in effect.
-  private def rebase : Nil
+  private def rebase -> Nil
     delta = ((@strstart - 2 * WSIZE) // WSIZE) * WSIZE
     return if delta <= 0
     shift(@head, @level == 0 ? 1 : 32768, delta)
@@ -1991,7 +1991,7 @@ class Encoder
     @match_start = @match_start > delta ? @match_start - delta : 0
   end
 
-  private def shift(table : Array(Int32), n : Int32, delta : Int32) : Nil
+  private def shift(table: Array(Int32), n: Int32, delta: Int32) -> Nil
     i = 0
     while i < n
       v = table[i]
@@ -2001,7 +2001,7 @@ class Encoder
   end
 
   # Codes the input up to `@end`, then ends as *flush* says.
-  private def run(flush : Int32) : Nil
+  private def run(flush: Int32) -> Nil
     if @level == 0
       store
     else
@@ -2038,7 +2038,7 @@ class Encoder
 
   # Enters the three bytes at *s* into their chain; the chain's previous
   # head, 0 for none.
-  private def insert(s : Int32) : Int32
+  private def insert(s: Int32) -> Int32
     win = @win
     at = s - @wbase
     h = ((win[at].to_i32 << 10) ^ (win[at + 1].to_i32 << 5) ^ win[at + 2].to_i32) & HMASK
@@ -2051,13 +2051,13 @@ class Encoder
   # `insert`, and the head it answers when a match may start there: 0 for
   # one farther back than `@reach`, since the chain behind it is farther
   # still.
-  private def near_head(s : Int32) : Int32
+  private def near_head(s: Int32) -> Int32
     old = insert(s)
     s - old > @reach ? 0 : old
   end
 
   # Level 0: the input as stored blocks, each as long as one may be.
-  private def store : Nil
+  private def store -> Nil
     @strstart = @end
     while @end - @block_start >= STORED
       write_stored(false, @block_start, STORED)
@@ -2066,7 +2066,7 @@ class Encoder
   end
 
   # zlib's deflate_fast: the longest match at each position, taken.
-  private def fast(flush : Int32) : Nil
+  private def fast(flush: Int32) -> Nil
     s = @strstart
     e = @end
     while true
@@ -2100,7 +2100,7 @@ class Encoder
   # next position is searched, and taken only if that finds nothing
   # longer; otherwise the held position is a literal and the new match is
   # held in its place.
-  private def slow(flush : Int32) : Nil
+  private def slow(flush: Int32) -> Nil
     s = @strstart
     e = @end
     lazy = @lazy
@@ -2146,7 +2146,7 @@ class Encoder
   # longer than *prev_length*, a candidate passed over unless the byte
   # past the best so far agrees, words compared eight bytes at a time.
   # The length, and `@match_start` where it was found.
-  private def longest(cur_match : Int32, s : Int32, prev_length : Int32, lookahead : Int32) : Int32
+  private def longest(cur_match: Int32, s: Int32, prev_length: Int32, lookahead: Int32) -> Int32
     win = @win
     base = @wbase
     prev = @prev
@@ -2189,7 +2189,7 @@ class Encoder
   end
 
   # A symbol into the block; whether the block is full.
-  private def tally_lit(c : UInt8) : Bool
+  private def tally_lit(c: UInt8) -> Bool
     v = c.to_i32
     @syms[@nsyms] = v
     @nsyms = @nsyms + 1
@@ -2197,7 +2197,7 @@ class Encoder
     @nsyms == SYMBOLS
   end
 
-  private def tally_match(dist : Int32, len : Int32) : Bool
+  private def tally_match(dist: Int32, len: Int32) -> Bool
     @syms[@nsyms] = (dist << 8) | (len - MIN_MATCH)
     @nsyms = @nsyms + 1
     l = 257 + @len_code[len - MIN_MATCH]
@@ -2207,7 +2207,7 @@ class Encoder
     @nsyms == SYMBOLS
   end
 
-  private def dcode(dist : Int32) : Int32
+  private def dcode(dist: Int32) -> Int32
     d = dist - 1
     d < 256 ? @dist_code[d] : @dist_code[256 + (d >> 7)]
   end
@@ -2218,7 +2218,7 @@ class Encoder
   # exactly - a dynamic block's header with its code-length code, a
   # stored block's padding to the byte from where the stream stands, and
   # its length every 65,535 bytes. On a tie the simpler block wins.
-  private def flush_block(last : Bool, block_end : Int32) : Nil
+  private def flush_block(last: Bool, block_end: Int32) -> Nil
     stored_len = block_end - @block_start
     if @level == 0
       write_stored(last, @block_start, stored_len)
@@ -2332,7 +2332,7 @@ class Encoder
   # zeros) and 18 (11 to 138 zeros), which RFC 1951 lets run across the
   # boundary between the two; and how often each of the 19 symbols is
   # used, for the code-length code.
-  private def count_lengths(hlit : Int32, hdist : Int32) : Nil
+  private def count_lengths(hlit: Int32, hdist: Int32) -> Nil
     all = @lengths
     i = 0
     while i < hlit
@@ -2385,7 +2385,7 @@ class Encoder
     end
   end
 
-  private def rle(sym : Int32, extra : Int32) : Nil
+  private def rle(sym: Int32, extra: Int32) -> Nil
     @rle[@nrle] = sym | (extra << 5)
     @nrle = @nrle + 1
     @blfreq[sym] = @blfreq[sym] + 1
@@ -2394,13 +2394,13 @@ class Encoder
   # What *n* bytes cost stored, from where the stream stands: three bits
   # of header, zeros to the byte, and the length and its complement, for
   # every 65,535 bytes or part of them; one block even for none.
-  private def stored_bits(n : Int32) : Int32
+  private def stored_bits(n: Int32) -> Int32
     pad = (8 - ((@out.offset + 3) & 7)) & 7
     blocks = n == 0 ? 1 : (n + STORED - 1) // STORED
     3 + pad + 32 + (blocks - 1) * 40 + 8 * n
   end
 
-  private def write_stored(last : Bool, start : Int32, n : Int32) : Nil
+  private def write_stored(last: Bool, start: Int32, n: Int32) -> Nil
     w = @out
     at = start
     left = n
@@ -2418,7 +2418,7 @@ class Encoder
     end
   end
 
-  private def write_symbols(lt : Tree, dt : Tree) : Nil
+  private def write_symbols(lt: Tree, dt: Tree) -> Nil
     w = @out
     t = @t
     syms = @syms
@@ -2456,11 +2456,11 @@ pub struct Deflate
   # (the default) zlib's own balance, 0 stored blocks only; anything else
   # is a panic. The same level writes what zlib's would size for size,
   # within the margins the exercise records.
-  def self.compress(data : String, level : Int32 = 6) : String
+  def self.compress(data: String, level: Int32 = 6) -> String
     Encoder.whole(data, level)
   end
 
-  def self.decompress(data : String) : String
+  def self.decompress(data: String) -> String
     capacity = Wire.capacity(data.bytesize, -1_i64)
     String.build(capacity) { |w| Inflate.whole(Envelope::Raw, data, 0, capacity, w) }
   end
@@ -2476,7 +2476,7 @@ pub struct Deflate
   #
   # The bytes go into *into*; the answer is how far into *data* the
   # stream went.
-  def self.inflate(data : String, start : Int32, into : String::Builder, expected : Int64 = -1_i64) : Int32
+  def self.inflate(data: String, start: Int32, into: String::Builder, expected: Int64 = -1_i64) -> Int32
     Inflate.whole(Envelope::Raw, data, start, Wire.capacity(data.bytesize - start, expected), into)
   end
 end
@@ -2485,7 +2485,7 @@ pub struct Zlib
   # CMF 0x78 (deflate, a 32 KiB window), FLG with the level's band and the
   # check bits that make the pair a multiple of 31 (no dictionary), then
   # the Adler-32 of the bytes, big-endian. *level* as `Deflate.compress`.
-  def self.compress(data : String, level : Int32 = 6) : String
+  def self.compress(data: String, level: Int32 = 6) -> String
     body = Deflate.compress(data, level)
     sum = Adler32.checksum(data)
     flg = Wire.zlib_flg(level)
@@ -2497,12 +2497,12 @@ pub struct Zlib
     end
   end
 
-  def self.decompress(data : String) : String
+  def self.decompress(data: String) -> String
     capacity = Wire.capacity(data.bytesize, -1_i64)
     String.build(capacity) { |w| Inflate.whole(Envelope::Zlib, data, 0, capacity, w) }
   end
 
-  def self.hex(w : UInt32) : String
+  def self.hex(w: UInt32) -> String
     digits = "0123456789abcdef"
     String.build(8) do |buf|
       8.times { |i| buf.push(digits.byte_at(((w >> ((7 - i) * 4)) & 0xf_u32).to_i32)) }
@@ -2514,7 +2514,7 @@ pub struct Gzip
   # The ten-byte header with nothing optional set, an mtime of zero, the
   # level's XFL and an unknown OS; then the CRC-32 and the length modulo
   # 2^32, little-endian. *level* as `Deflate.compress`.
-  def self.compress(data : String, level : Int32 = 6) : String
+  def self.compress(data: String, level: Int32 = 6) -> String
     body = Deflate.compress(data, level)
     crc = CRC32.checksum(data)
     size = data.bytesize.to_u32
@@ -2537,7 +2537,7 @@ pub struct Gzip
   # bytes after it, so each allocated what the rest of the file could
   # hold, and a hundred two-byte members ahead of one of 64 MB took 2.5 s
   # to read where Python's gzip took 0.15.
-  def self.decompress(data : String) : String
+  def self.decompress(data: String) -> String
     expected = -1_i64
     expected = Wire.get_le(data, data.bytesize - 4).to_i64 if data.bytesize >= 18
     capacity = Wire.capacity(data.bytesize, expected)
@@ -2549,7 +2549,7 @@ end
 struct Wire
   # The ten-byte gzip header with nothing optional set, an mtime of zero
   # and an unknown OS.
-  def self.gzip_header(w : String::Builder, xfl : UInt8) : Nil
+  def self.gzip_header(w: String::Builder, xfl: UInt8) -> Nil
     w.push(0x1f_u8)
     w.push(0x8b_u8)
     w.push(8_u8)
@@ -2561,24 +2561,24 @@ struct Wire
   # zlib's FLG for a level (RFC 1950 FLEVEL: 0 fastest, 1 fast, 2 the
   # default, 3 smallest) with the check bits that make 0x78 and it a
   # multiple of 31: what zlib writes, byte for byte.
-  def self.zlib_flg(level : Int32) : UInt8
+  def self.zlib_flg(level: Int32) -> UInt8
     level < 2 ? 0x01_u8 : (level < 6 ? 0x5e_u8 : (level == 6 ? 0x9c_u8 : 0xda_u8))
   end
 
   # gzip's XFL as zlib writes it (RFC 1952 §2.3.1): 2 for the smallest, 4
   # for the fastest, 0 between.
-  def self.xfl(level : Int32) : UInt8
+  def self.xfl(level: Int32) -> UInt8
     level == 9 ? 2_u8 : (level < 2 ? 4_u8 : 0_u8)
   end
 
-  def self.put_le(dst : String::Builder, w : UInt32) : Nil
+  def self.put_le(dst: String::Builder, w: UInt32) -> Nil
     dst.push((w & 0xff_u32).to_u8)
     dst.push(((w >> 8) & 0xff_u32).to_u8)
     dst.push(((w >> 16) & 0xff_u32).to_u8)
     dst.push((w >> 24).to_u8)
   end
 
-  def self.put_be(dst : String::Builder, w : UInt32) : Nil
+  def self.put_be(dst: String::Builder, w: UInt32) -> Nil
     dst.push((w >> 24).to_u8)
     dst.push(((w >> 16) & 0xff_u32).to_u8)
     dst.push(((w >> 8) & 0xff_u32).to_u8)
@@ -2586,7 +2586,7 @@ struct Wire
   end
 
   # The four bytes of *data* from *at*, little-endian.
-  def self.get_le(data : String, at : Int32) : UInt32
+  def self.get_le(data: String, at: Int32) -> UInt32
     data.byte_at(at).to_u32 | (data.byte_at(at + 1).to_u32 << 8) |
       (data.byte_at(at + 2).to_u32 << 16) | (data.byte_at(at + 3).to_u32 << 24)
   end
@@ -2594,7 +2594,7 @@ struct Wire
   # The first size of a whole-string decoder's output: *expected* and a
   # match's room past it, when it is something *stored* bytes of stream
   # could expand to (1,032 to one at most), else three times the stream.
-  def self.capacity(stored : Int32, expected : Int64) : Int32
+  def self.capacity(stored: Int32, expected: Int64) -> Int32
     guess = stored.to_i64 * 3_i64 + 64_i64
     most = stored.to_i64 * 1032_i64 + 64_i64
     guess = expected + 64_i64 + Inflate::MATCH.to_i64 if expected >= 0_i64 && expected <= most && expected < 1073741824_i64

@@ -1,8 +1,8 @@
 @[OnTape]
 class TextResetHolder
-  getter value : String
+  getter value: String
 
-  def initialize(@value : String)
+  def initialize(@value: String)
   end
 end
 

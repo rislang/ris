@@ -70,10 +70,10 @@ raise "cartesian" unless b.cartesian([0]).size == 3
 # users post messages in a room.
 @[OnTape]
 struct Message
-  getter user_id : Int32
-  getter body : String
+  getter user_id: Int32
+  getter body: String
 
-  def initialize(@user_id, body : String)
+  def initialize(@user_id, body: String)
     @body = body
   end
 end

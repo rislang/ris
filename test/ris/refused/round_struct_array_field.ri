@@ -5,13 +5,13 @@
 # toml and yaml read such fields with derive and read_into, as std/json.
 @[OnTape]
 struct RoundInner
-  getter items : Array(Int32)
+  getter items: Array(Int32)
 
-  def initialize(@items : Array(Int32))
+  def initialize(@items: Array(Int32))
   end
 end
 
-def make(i : Int32) : RoundInner
+def make(i: Int32) -> RoundInner
   RoundInner.new([i, i + 1])
 end
 

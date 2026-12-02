@@ -1,6 +1,6 @@
 module speed/measure_text_scale
 
-def check(cond : Bool, msg : String) : Nil
+def check(cond: Bool, msg: String) -> Nil
   raise msg unless cond
 end
 

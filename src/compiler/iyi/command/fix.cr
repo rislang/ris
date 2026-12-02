@@ -23,8 +23,11 @@
 # keyword admitted and makes every one at once.
 require "../lsp/analysis"
 require "../tools/using_rewrite"
+require "../tools/signature_rewrite"
 
 class Iyi::Command
+  @fix_rewrite_only = false
+
   private def fix
     # Read the flag from either side of the path, the way `mod dump` does.
     # Looking for it only *before* the filename meant everything the loop
@@ -33,20 +36,28 @@ class Iyi::Command
     # about a flag, and a second path was dropped without a word: `fix
     # ok.ri extra.ri` fixed the first and exited 0.
     json_mode = false
+    rewrite_only = @fix_rewrite_only
     paths = [] of String
     while option = options.shift?
       case option
       when "--json"
         json_mode = true
+      when "--rewrite-only"
+        rewrite_only = true
       when "--help", "-h"
         puts <<-USAGE
-          Usage: #{Command.program_name} fix [--json] <file or directory>...
+          Usage: #{Command.program_name} fix [--json] [--rewrite-only]
+                 <file or directory>...
 
           Apply the compiler's did-you-mean edits to <file>, recompiling
           after each one, until the file is clean or carries an error the
           compiler has no edit for. Every `using` is first written as the
           `import` that replaced it: `using X` is `import X::*`, `using
-          X::{a}` is `import X::{a}`, folded into a bare `import X`.
+          X::{a}` is `import X::{a}`, folded into a bare `import X`. Every
+          old def signature and field is written in the new form (SPEC
+          7.7): `def f(x : T) : R` is `def f(x: T) -> R`, `getter x : T`
+          is `getter x: T`, `@x : T` is `@x: T`. --rewrite-only makes these
+          rewrites and stops: no compile, no other edit.
           Exit 0 when the file ends clean. When the remaining error lives
           in another file of the program, the verb names it (`cause` in
           `--json`): that is the file to fix next.
@@ -95,21 +106,40 @@ class Iyi::Command
     # modules it imports, and `fix a.ri` stopped at the `using` in the
     # module `a` imported - a file this run did not name.
     rewrites = {} of String => Array({Int32, Int32, String, String})
+    signatures_rewritten = {} of String => Int32
     files.each do |file|
       path = File.expand_path(file)
       source = File.read(path)
       next unless source.valid_encoding?
-      next unless rewritten = UsingRewrite.rewrite(source, path)
-      File.write(path, rewritten[0])
-      rewrites[file] = rewritten[1].map { |edit| {edit.line, edit.column, edit.from, edit.to} }
+      if rewritten = UsingRewrite.rewrite(source, path)
+        source = rewritten[0]
+        File.write(path, source)
+        rewrites[file] = rewritten[1].map { |edit| {edit.line, edit.column, edit.from, edit.to} }
+      end
+      # ris: every old def signature of the file at once (SPEC 7.7).
+      if signatures = SignatureRewrite.rewrite(source, path)
+        File.write(path, signatures[0])
+        signatures_rewritten[file] = signatures[1]
+      end
+    end
+
+    unless json_mode
+      signatures_rewritten.each do |file, count|
+        puts "fixed #{file}: #{count} old-form colon#{count == 1 ? "" : "s"} written in the new form (SPEC 7.7)"
+      end
+    end
+    if rewrite_only
+      puts "#{files.size} files: #{(rewrites.keys + signatures_rewritten.keys).uniq.size} rewritten" unless json_mode
+      exit 0
     end
 
     analysis = Lsp::Analysis.new
     single = files.size == 1
-    clean = files.map { |file| fix_file(file, json_mode, analysis, rewrites[file]? || [] of {Int32, Int32, String, String}, single) }
+    clean = files.map { |file| fix_file(file, json_mode, analysis, rewrites[file]? || [] of {Int32, Int32, String, String}, single && !signatures_rewritten.has_key?(file)) }
     unless json_mode || single
       broken = clean.count(false)
-      puts "#{files.size} files: #{rewrites.size} rewritten, #{broken == 0 ? "every one clean" : "#{broken} still reporting an error"}"
+      rewritten = (rewrites.keys + signatures_rewritten.keys).uniq.size
+      puts "#{files.size} files: #{rewritten} rewritten, #{broken == 0 ? "every one clean" : "#{broken} still reporting an error"}"
     end
     exit clean.all? ? 0 : 1
   end

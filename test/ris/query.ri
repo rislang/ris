@@ -6,7 +6,7 @@ module test/ris/query_test
 import std/uri::{Query}
 
 # The caller owns both parsed views and the rendered pairs.
-def pairs(text : String) : String
+def pairs(text: String) -> String
   rendered = ""
   Query.parse(text).each do |key, value|
     rendered << '[' << key << '=' << value << ']'

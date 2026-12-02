@@ -6,11 +6,11 @@ import std/io::{Memory}
 # caller's tape.
 CACHE = [] of String
 
-def keep(text : String) : Nil
+def keep(text: String) -> Nil
   CACHE << text.to_s
 end
 
-def memory_copy(text : String) : String
+def memory_copy(text: String) -> String
   memory = Memory.new
   text.to_s(memory)
   10.times do
@@ -22,11 +22,11 @@ def memory_copy(text : String) : String
   memory.to_s
 end
 
-def interpolated_copy(text : String) : String
+def interpolated_copy(text: String) -> String
   "#{text}"
 end
 
-def builder_copy(text : String) : String
+def builder_copy(text: String) -> String
   String.build { |io| io.append(text) }
 end
 

@@ -3,13 +3,13 @@ module test/ris/refused/while_union_struct_store
 
 @[OnTape]
 struct Row
-  getter text : String
+  getter text: String
 
-  def initialize(@text : String)
+  def initialize(@text: String)
   end
 end
 
-def row_at(i : Int32) : Row?
+def row_at(i: Int32) -> Row?
   i < 3 ? Row.new("x#{i}") : nil
 end
 

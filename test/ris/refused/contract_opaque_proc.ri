@@ -1,4 +1,4 @@
-def invoke(callback : Proc(String::Builder, Nil), bytes : String::Builder)
+def invoke(callback: Proc(String::Builder, Nil), bytes: String::Builder)
   view = bytes.finish
   callback.call(bytes)
   puts view

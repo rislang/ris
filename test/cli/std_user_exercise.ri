@@ -26,49 +26,49 @@ module bench/std_user_exercise
 import std/user::{User, Group}
 import std/env::{ENV}
 
-def assert_true(cond : Bool, msg : String) : Nil
+def assert_true(cond: Bool, msg: String) -> Nil
   raise "ASSERTION FAILED: #{msg}" unless cond
 end
 
-def assert_str(expected : String, actual : String, msg : String) : Nil
+def assert_str(expected: String, actual: String, msg: String) -> Nil
   raise "ASSERTION FAILED: #{msg}\n  expected #{expected.inspect}\n  got      #{actual.inspect}" unless expected == actual
 end
 
 # What a lookup the check depends on found; nobody is a failed check.
-def found(user : User?) : User
+def found(user: User?) -> User
   raise "ASSERTION FAILED: a lookup the check depends on found nobody" if user.nil?
   user
 end
 
-def found_group(group : Group?) : Group
+def found_group(group: Group?) -> Group
   raise "ASSERTION FAILED: a group lookup the check depends on found none" if group.nil?
   group
 end
 
-def digits?(text : String) : Bool
+def digits?(text: String) -> Bool
   return false if text.empty?
   text.each_char { |char| return false if char < '0' || char > '9' }
   true
 end
 
 # A user as one line: the fields Go's `User` has, in its order.
-def show(user : User?) : String
+def show(user: User?) -> String
   return "nil" if user.nil?
   "#{user.name}|#{user.id}|#{user.group_id}|#{user.full_name}|#{user.home}"
 end
 
-def show_group(group : Group?) : String
+def show_group(group: Group?) -> String
   return "nil" if group.nil?
   "#{group.name}|#{group.id}"
 end
 
 # A user as the oracle file writes one: every field, tab-separated.
-def fields(user : User?) : String
+def fields(user: User?) -> String
   return "nil" if user.nil?
   "#{user.name}\t#{user.id}\t#{user.group_id}\t#{user.full_name}\t#{user.home}\t#{user.shell}"
 end
 
-def group_fields(group : Group?) : String
+def group_fields(group: Group?) -> String
   return "nil" if group.nil?
   "#{group.name}\t#{group.id}\t#{group.members.join(",")}"
 end
@@ -137,43 +137,43 @@ QUERIES = [
 
 # A lookup in the fixture: through the lookups themselves when the module
 # reads the fixture as the system's files, through the parsers otherwise.
-def user_by_name(name : String, system : Bool) : User?
+def user_by_name(name: String, system: Bool) -> User?
   return User.find_by_name(name) if system
   User.parse(PASSWD).find { |user| user.name == name }
 end
 
-def user_by_id(id : String, system : Bool) : User?
+def user_by_id(id: String, system: Bool) -> User?
   return User.find_by_id(id) if system
   User.parse(PASSWD).find { |user| user.id == id }
 end
 
-def group_by_name(name : String, system : Bool) : Group?
+def group_by_name(name: String, system: Bool) -> Group?
   system ? Group.find_by_name(name) : parsed_group_by_name(name)
 end
 
 # The group views the members Group.parse made here: copied out.
-def parsed_group_by_name(name : String) : Group?
+def parsed_group_by_name(name: String) -> Group?
   found = Group.parse(GROUPS).find { |group| group.name == name }
   found ? found.copy_to(RisCurrentTape.new) : nil
 end
 
-def group_by_id(id : String, system : Bool) : Group?
+def group_by_id(id: String, system: Bool) -> Group?
   system ? Group.find_by_id(id) : parsed_group_by_id(id)
 end
 
 # The group views the members Group.parse made here: copied out.
-def parsed_group_by_id(id : String) : Group?
+def parsed_group_by_id(id: String) -> Group?
   found = Group.parse(GROUPS).find { |group| group.id == id }
   found ? found.copy_to(RisCurrentTape.new) : nil
 end
 
-def group_ids_of(user : User, system : Bool) : Array(String)
+def group_ids_of(user: User, system: Bool) -> Array(String)
   system ? user.group_ids : user.group_ids(Group.parse(GROUPS))
 end
 
 # Each query and its answer, one a line, as the gate's Go program writes
 # them; a user found by name is followed by the groups it is in.
-def transcript(system : Bool) : String
+def transcript(system: Bool) -> String
   text = ""
   QUERIES.each do |query|
     space = query.index(' ') || 0
@@ -196,7 +196,7 @@ def transcript(system : Bool) : String
   text
 end
 
-def fixture_checks(system : Bool) : Nil
+def fixture_checks(system: Bool) -> Nil
   # Each check comes before the others that would also fail when the code
   # it watches breaks, so a broken module fails at the check naming it;
   # the lines kept, in order, are asked last.
@@ -321,7 +321,7 @@ end
 
 # One line of USER_EXPECT, asked and compared. A def of its own, so what
 # a lookup answers stays in this def's scratch.
-def check_expected(line : String) : Nil
+def check_expected(line: String) -> Nil
   parts = line.split('\t')
   kind = parts[0]
   want = parts[2, parts.size - 2]

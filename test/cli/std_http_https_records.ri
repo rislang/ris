@@ -36,7 +36,7 @@ import std/x509::{RisCertificateStore, Certificate}
 
 # A PEM text's certificates, kept in *store*; a text that does not read
 # panics with the reason.
-def pem_certs(store : RisCertificateStore, text : String) : Array(Certificate)
+def pem_certs(store: RisCertificateStore, text: String) -> Array(Certificate)
   if problem = store.read_pem(text)
     raise problem.message
   end
@@ -83,7 +83,7 @@ PUBLIC_KEY_PEM = "-----BEGIN PRIVATE KEY-----\n" \
 # One check's line, *label* and what was found; and when it is not
 # *wanted*, a FAIL line naming the check, what was found and what should
 # have been.
-def check(label : String, got : String, wanted : String, failures : Array(String)) : Nil
+def check(label: String, got: String, wanted: String, failures: Array(String)) -> Nil
   puts "#{label}: #{got}"
   return if got == wanted
   puts "FAIL #{label}: #{got}, not #{wanted}"
@@ -91,7 +91,7 @@ def check(label : String, got : String, wanted : String, failures : Array(String
 end
 
 # *text* with every *from* in it written *to*.
-def replaced(text : String, from : String, to : String) : String
+def replaced(text: String, from: String, to: String) -> String
   buf = String::Builder.new
   at = 0
   while at < text.bytesize
@@ -107,7 +107,7 @@ def replaced(text : String, from : String, to : String) : String
 end
 
 # A name as the wire writes it.
-def wire_name(name : String) : Array(UInt8)
+def wire_name(name: String) -> Array(UInt8)
   buf = [] of UInt8
   name.split('.').each do |label|
     next if label.empty?
@@ -122,14 +122,14 @@ def wire_name(name : String) : Array(UInt8)
   buf
 end
 
-def push16(buf : Array(UInt8), value : Int32) : Nil
+def push16(buf: Array(UInt8), value: Int32) -> Nil
   buf << ((value >> 8) & 255).to_u8
   buf << (value & 255).to_u8
 end
 
 # An HTTPS record's data: *priority*, *target* ("." for the root), and
 # *params*, each a key and its value, in increasing order of key.
-def https_data(priority : Int32, target : String, params : Array({Int32, Array(UInt8)}) = [] of {Int32, Array(UInt8)}) : Array(UInt8)
+def https_data(priority: Int32, target: String, params: Array({Int32, Array(UInt8)}) = [] of {Int32, Array(UInt8)}) -> Array(UInt8)
   buf = [] of UInt8
   push16(buf, priority)
   (target == "." ? [0_u8] : wire_name(target)).each { |byte| buf << byte }
@@ -141,13 +141,13 @@ def https_data(priority : Int32, target : String, params : Array({Int32, Array(U
   buf
 end
 
-def port_param(port : Int32) : {Int32, Array(UInt8)}
+def port_param(port: Int32) -> {Int32, Array(UInt8)}
   value = [] of UInt8
   push16(value, port)
   {3, value}
 end
 
-def alpn_param(ids : Array(String)) : {Int32, Array(UInt8)}
+def alpn_param(ids: Array(String)) -> {Int32, Array(UInt8)}
   value = [] of UInt8
   ids.each do |id|
     value << id.bytesize.to_u8
@@ -160,7 +160,7 @@ def alpn_param(ids : Array(String)) : {Int32, Array(UInt8)}
   {1, value}
 end
 
-def ech_param(list : Array(UInt8)) : {Int32, Array(UInt8)}
+def ech_param(list: Array(UInt8)) -> {Int32, Array(UInt8)}
   {5, list}
 end
 
@@ -178,7 +178,7 @@ class Zone
   # The answer to *query*: its header and question, and the records -
   # nothing past them, though an encrypted resolver's query carries an
   # OPT record. Nil for one that does not read.
-  def answer(query : String) : String?
+  def answer(query: String) -> String?
     parsed = DnsTapeMessage.parse(query)
     return nil unless parsed.is_a?(DnsTapeMessage)
     name_text = String::Builder.new(query.bytesize)
@@ -226,24 +226,24 @@ end
 # The zone's answers as an encrypted upstream brings them: what
 # std/secure_dns's DNS over TLS and over HTTPS hand the resolver.
 class LocalUpstream
-  def initialize(@zone : Zone)
+  def initialize(@zone: Zone)
   end
 
-  def label : String
+  def label -> String
     "this program's upstream"
   end
 
-  def zero_id? : Bool
+  def zero_id? -> Bool
     false
   end
 
-  def exchange(queries : Array(String), timeout_ms : Int32,
-               at : DnsLookup, replies : Array(String)) : DnsError | Cancelled | Nil
+  def exchange(queries: Array(String), timeout_ms: Int32,
+               at: DnsLookup, replies: Array(String)) -> DnsError | Cancelled | Nil
     queries.each { |query| replies << at.keep(@zone.answer(query) || "") }
     nil
   end
 
-  def close : Nil
+  def close -> Nil
   end
 end
 
@@ -261,7 +261,7 @@ end
 
 # The source notes the ALPN offer and leaves the choice to the config.
 impl TlsIdentitySource for Seen
-  def identity_for(server_name : String?, alpn : Array(String)?, left_ms : Int32?) : TlsIdentity | TlsError | Nil
+  def identity_for(server_name: String?, alpn: Array(String)?, left_ms: Int32?) -> TlsIdentity | TlsError | Nil
     @offered = alpn ? alpn.join(",") : "-"
     nil
   end
@@ -270,7 +270,7 @@ end
 # One connection to the TLS server listening as *id*: the handshake under
 # the next of *seen*'s plans, or *config*, then each request answered with
 # what the server saw, until the client closes.
-def serve_one(socket : IyiSocket, id : Int32, config : TlsServerConfig, seen : Seen) : Nil
+def serve_one(socket: IyiSocket, id: Int32, config: TlsServerConfig, seen: Seen) -> Nil
   seen.connections = seen.connections + 1
   under = seen.plans.shift? || config
   conn = TlsServer.new(socket, under)
@@ -296,7 +296,7 @@ end
 
 # `serve_one` in a task of its own in *g*: a kept connection waits on its
 # client while the next one is served.
-def serve_later(g : IyiGroup, socket : IyiSocket, id : Int32, config : TlsServerConfig, seen : Seen) : Nil
+def serve_later(g: IyiGroup, socket: IyiSocket, id: Int32, config: TlsServerConfig, seen: Seen) -> Nil
   g.spawn do
     serve_one(socket, id, config, seen)
     0
@@ -305,7 +305,7 @@ end
 
 # What a request came to: the server's line, or the failure with the
 # ports this program listens on written as names.
-def said(got : Response | HTTPError | SocketError | Cancelled, ports : Array({Int32, String})) : String
+def said(got: Response | HTTPError | SocketError | Cancelled, ports: Array({Int32, String})) -> String
   text = case got
          in Response
            got.body
@@ -320,8 +320,8 @@ def said(got : Response | HTTPError | SocketError | Cancelled, ports : Array({In
   text
 end
 
-def configure_server(config : TlsServerConfig, public_identity : TlsIdentity,
-                     keys : Array(TlsEchKey), offered : Seen) : Nil
+def configure_server(config: TlsServerConfig, public_identity: TlsIdentity,
+                     keys: Array(TlsEchKey), offered: Seen) -> Nil
   config.add_identity(public_identity)
   config.alpn = ["http/1.1"]
   config.ech_keys = keys

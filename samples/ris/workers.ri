@@ -7,7 +7,7 @@ module samples/workers
 # 1. Work and quit share one nominal queue; results use another.
 pub struct Job
   pub struct Work
-    getter number : Int32
+    getter number: Int32
 
     def initialize(@number: Int32)
     end
@@ -16,7 +16,7 @@ pub struct Job
   pub struct Quit
   end
 
-  getter kind : Work | Quit
+  getter kind: Work | Quit
 
   def initialize(@kind: Work | Quit)
   end
@@ -31,7 +31,7 @@ pub struct Job
 end
 
 pub struct Result
-  getter square : Int32
+  getter square: Int32
 
   def initialize(@square: Int32)
   end

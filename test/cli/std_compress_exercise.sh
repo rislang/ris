@@ -367,7 +367,7 @@ echo
 echo "== what a stream refuses, by name"
 refuses() { # refuses <label> <name> <phrase> <expression>
   local label="$1" name="$2" phrase="$3" expression="$4"
-  printf 'module main\n\nimport std/compress::{Deflate, Zlib, Gzip, Deflater, Inflater, Envelope}\n\n\ndef bytes(values : Array(Int32)) : String\n  String.new(values.size) do |dst|\n    i = 0\n    while i < values.size\n      dst[i] = values[i].to_u8\n      i = i + 1\n    end\n  end\nend\n\nputs (%s).bytesize\n' \
+  printf 'module main\n\nimport std/compress::{Deflate, Zlib, Gzip, Deflater, Inflater, Envelope}\n\n\ndef bytes(values: Array(Int32)) -> String\n  String.new(values.size) do |dst|\n    i = 0\n    while i < values.size\n      dst[i] = values[i].to_u8\n      i = i + 1\n    end\n  end\nend\n\nputs (%s).bytesize\n' \
     "$expression" > "$WORK/$name.ri"
   if ! "$RIS" build -o "$WORK/$name" "$WORK/$name.ri" > "$WORK/$name.build" 2>&1; then
     echo "  $label: the program did not build"
@@ -502,7 +502,7 @@ for target in x86_64-linux-gnu aarch64-linux-gnu x86_64-linux-musl; do
   fi
 done
 echo "  typechecks for x86_64-linux-gnu, aarch64-darwin, x86_64-windows-msvc, aarch64-linux-gnu, x86_64-linux-musl"
-if "$RIS" doc "$REPO/src/std/compress.ri" > "$WORK/doc.out" 2>&1 && grep -q "def self.compress(data : String, level : Int32 = 6)" "$WORK/doc.out"; then
+if "$RIS" doc "$REPO/src/std/compress.ri" > "$WORK/doc.out" 2>&1 && grep -q "def self.compress(data: String, level: Int32 = 6)" "$WORK/doc.out"; then
   echo "  iyi doc reads the module, levels and all"
 else
   echo "  FAIL: iyi doc src/std/compress.ri"

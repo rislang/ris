@@ -5,7 +5,7 @@ import std/netip::{IP, Prefix, PrefixSet, NetipError}
 # std/netip on the caller's tape: IPv4 and IPv6 text read and written,
 # an IPv4 tail, a zone, refusals, prefixes, subnets and a PrefixSet.
 
-def show(text : String) : Nil
+def show(text: String) -> Nil
   got = IP.parse(text)
   if got.is_a?(IP)
     puts "#{text} -> #{got} private=#{got.private?} loopback=#{got.loopback?}"

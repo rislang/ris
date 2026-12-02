@@ -7,15 +7,15 @@ module bench/std_env_exercise
 
 import std/env::{ENV}
 
-def assert_true(cond : Bool, msg : String) : Nil
+def assert_true(cond: Bool, msg: String) -> Nil
   raise "ASSERTION FAILED: #{msg}" unless cond
 end
 
-def assert_str(expected : String, actual : String, msg : String) : Nil
+def assert_str(expected: String, actual: String, msg: String) -> Nil
   raise "ASSERTION FAILED: #{msg}\n  expected #{expected.inspect}\n  got      #{actual.inspect}" unless expected == actual
 end
 
-def assert_str_nilable(expected : String, actual : String?, msg : String) : Nil
+def assert_str_nilable(expected: String, actual: String?, msg: String) -> Nil
   if actual.nil?
     raise "ASSERTION FAILED: #{msg}\n  expected #{expected.inspect}\n  got nil"
   else
@@ -23,7 +23,7 @@ def assert_str_nilable(expected : String, actual : String?, msg : String) : Nil
   end
 end
 
-def assert_nil(actual : String?, msg : String) : Nil
+def assert_nil(actual: String?, msg: String) -> Nil
   raise "ASSERTION FAILED: #{msg}\n  expected nil\n  got #{actual.inspect}" unless actual.nil?
 end
 
@@ -226,7 +226,7 @@ puts "\n== a name the environment holds twice"
   # The environment with K3 twice, from a table on this def's stack: the
   # C environment is set back to *was* before the table goes.
   @[PointerUnsafe("makes a C environ table on its stack, restored before return")]
-  def check_name_twice(was : Pointer(Pointer(UInt8)), count : Int32) : Nil
+  def check_name_twice(was: Pointer(Pointer(UInt8)), count: Int32) -> Nil
     raise "the environment is too large to copy" if count > 4000
     table = uninitialized StaticArray(Pointer(UInt8), 4003)
     entries = uninitialized StaticArray(UInt8, 128)

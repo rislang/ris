@@ -15,14 +15,14 @@ end
 TEXT = "compressible text, " * 120
 
 struct Handler
-  def initialize(config : Int32)
+  def initialize(config: Int32)
   end
 
-  def listening(port : Int32) : Nil
+  def listening(port: Int32) -> Nil
     RisBoard.post(Ready.new)
   end
 
-  def call(req : Incoming, res : Outgoing) : Nil
+  def call(req: Incoming, res: Outgoing) -> Nil
     res.header("Content-Type", "text/plain")
     case req.path
     when "/small"
@@ -41,7 +41,7 @@ struct Handler
   end
 end
 
-def free_port : Int32
+def free_port -> Int32
   probe = IyiSocket.listen(0)
   port = probe.local_port
   probe.close
@@ -50,7 +50,7 @@ end
 
 # What came for *path* asked with *accept*: the coding, the Vary line,
 # and whether the body decoded to what the handler wrote.
-def line(port : Int32, path : String, accept : String) : Nil
+def line(port: Int32, path: String, accept: String) -> Nil
   url = "http://127.0.0.1:#{port}#{path}"
   raw = HTTP.request("GET", url, {"Accept-Encoding" => accept}, decompress: false).or_panic
   written = path == "/small" ? "short" : TEXT

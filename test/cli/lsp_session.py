@@ -460,7 +460,7 @@ def package_fixture(home):
     with open(os.path.join(lib, "ris.mod"), "w") as f:
         f.write("module example.test/user/liba\n")
     with open(os.path.join(lib, "liba.ri"), "w") as f:
-        f.write('module liba\n\npub def greeting : String\n'
+        f.write('module liba\n\npub def greeting -> String\n'
                 '  "hello from liba"\nend\n')
     for command in [["git", "-C", lib, "add", "-A"],
                     ["git", "-C", lib, "commit", "-qm", "one"],
@@ -480,7 +480,7 @@ def package_fixture(home):
         f.write("module example.test/user/app\n"
                 "require example.test/user/liba v1.0.0\n")
     with open(os.path.join(app, "helper.ri"), "w") as f:
-        f.write('module helper\n\npub def shout(s : String) : String\n'
+        f.write('module helper\n\npub def shout(s: String) -> String\n'
                 '  s + "!"\nend\n')
     text = ("import example.test/user/liba\n"
             "import helper\n"
@@ -559,12 +559,12 @@ def traits_disk_and_completion():
     buffer, a module file moved, and the cursor questions that answered
     null: each step failed before its fix."""
     root = tempfile.mkdtemp(prefix="iyi-lsp-traits")
-    shapes = ("module app/shapes\n\n# Anything with an area.\npub trait Shape\n  abstract def area : Int32\nend\n\n"
-              "pub class Square\n  getter side : Int32\n\n  def initialize(@side : Int32)\n  end\nend\n\n"
-              "impl Shape for Square\n  def area : Int32\n    @side * @side\n  end\nend\n\n"
-              "pub class Box(T)\n  getter value : T\n\n  def initialize(@value : T)\n  end\nend\n\n"
+    shapes = ("module app/shapes\n\n# Anything with an area.\npub trait Shape\n  abstract def area -> Int32\nend\n\n"
+              "pub class Square\n  getter side : Int32\n\n  def initialize(@side: Int32)\n  end\nend\n\n"
+              "impl Shape for Square\n  def area -> Int32\n    @side * @side\n  end\nend\n\n"
+              "pub class Box(T)\n  getter value : T\n\n  def initialize(@value: T)\n  end\nend\n\n"
               "pub macro double(x)\n  {{x}} * 2\nend\n\n"
-              "pub def total(s : Shape) : Int32\n  s.area\nend\n")
+              "pub def total(s: Shape) -> Int32\n  s.area\nend\n")
     main = ("import app/shapes::{Square, Box, total, double}\n\n"
             "sq = Square.new(3)\nb = Box.new(\"hi\")\nputs sq.area + total(sq)\nputs b.value\nputs double(4)\n")
     os.makedirs(os.path.join(root, "app"))
@@ -692,7 +692,7 @@ def traits_disk_and_completion():
     #      pull answered what the buffer last had.
     os.makedirs(os.path.join(root, "geo"))
     dog = os.path.join(root, "geo", "b.ri")
-    original = "module geo/b\n\npub def name : String\n  \"dog\"\nend\n"
+    original = "module geo/b\n\npub def name -> String\n  \"dog\"\nend\n"
     with open(dog, "w") as f:
         f.write(original)
     user = "import geo/b\n\nputs Geo::B.name\n"
@@ -777,7 +777,7 @@ def document_bound_steps(c):
     #      named the old text's lines, one past the end among them. The
     #      edited lines are left out of it now, and every line it names
     #      holds the name.
-    stale_text = ("module stale\n\ndef twice(n : Int32) : Int32\n  n * 2\nend\n\n"
+    stale_text = ("module stale\n\ndef twice(n: Int32) -> Int32\n  n * 2\nend\n\n"
                   "a = 1\nb = 2\nc = 3\nputs twice(a)\nputs twice(a + 1)\nputs twice(a + 2)\n")
     stale = opened(c, own, "stale.ri", stale_text)
     removed = {"start": {"line": 7, "character": 0}, "end": {"line": 8, "character": 5}}
@@ -827,8 +827,8 @@ def fuzz_steps(c, work):
     # getter", at the same line and column: references to `p.x` listed
     # `p.y` and `n.first`, and a rename rewrote all three.
     getters = ("module getters\n\nstruct Point\n  getter x : Int32\n  getter y : Int32\n\n"
-               "  def initialize(@x : Int32, @y : Int32)\n  end\nend\n\n"
-               "struct Name\n  getter first : String\n\n  def initialize(@first : String)\n  end\nend\n\n"
+               "  def initialize(@x: Int32, @y: Int32)\n  end\nend\n\n"
+               "struct Name\n  getter first : String\n\n  def initialize(@first: String)\n  end\nend\n\n"
                "p = Point.new(1, 2)\nn = Name.new(\"a\")\nputs p.x\nputs p.y\nputs n.first\n")
     uri = opened(c, work, "getters.ri", getters)
     reply = c.send("textDocument/references", {
@@ -858,9 +858,9 @@ def fuzz_steps(c, work):
     # 52n. Signature help counted every `,` walking back to the `(`:
     # inside a string, an array, a hash. `pair(1, "x, y"` was on the
     # third parameter of a two-parameter method.
-    sig = ("module sig\n\nstruct Words\n  def initialize(@a : Array(String))\n  end\nend\n\n"
-           "struct Nums\n  def initialize(@a : Array(Int32))\n  end\nend\n\n"
-           "def pair(a : Int32, b : String) : String\n  \"#{a}#{b}\"\nend\n\n"
+    sig = ("module sig\n\nstruct Words\n  def initialize(@a: Array(String))\n  end\nend\n\n"
+           "struct Nums\n  def initialize(@a: Array(Int32))\n  end\nend\n\n"
+           "def pair(a: Int32, b: String) -> String\n  \"#{a}#{b}\"\nend\n\n"
            "w = Words.new([\"pear\", \"fig\", \"plum\"])\nn = Nums.new([3, 1, 4])\n"
            "puts pair(1, \"x, y\")\nputs [1, 2].zip([\"a\", \"b\"])\n")
     uri = opened(c, work, "sig.ri", sig)
@@ -884,7 +884,7 @@ def fuzz_steps(c, work):
     # listed name's length from the name's start (`self.encode` covered
     # `encode(v`) or from the keyword (`enum Level` covered `enum `).
     outline = ("module outline\n\nenum Level\n  Low\n  High\nend\n\nstruct Box\n"
-               "  def self.make(v : Int32) : Box\n    Box.new\n  end\nend # 🎉\n")
+               "  def self.make(v: Int32) -> Box\n    Box.new\n  end\nend # 🎉\n")
     uri = opened(c, work, "outline.ri", outline)
     reply = c.send("textDocument/documentSymbol", {"textDocument": {"uri": uri}})
     found = {}
@@ -904,8 +904,8 @@ def fuzz_steps(c, work):
     # that did, and that program's lines were read as the buffer's: press
     # Enter above a call, type half a call, and definition on `greet`
     # landed on `def shout`, the line below's callee.
-    stale = ("module stale\n\ndef greet(name : String) : String\n  \"hi #{name}\"\nend\n\n"
-             "def shout(name : String) : String\n  name.upcase\nend\n\n"
+    stale = ("module stale\n\ndef greet(name: String) -> String\n  \"hi #{name}\"\nend\n\n"
+             "def shout(name: String) -> String\n  name.upcase\nend\n\n"
              "a = greet(\"x\")\nb = shout(\"y\")\nputs a\nputs b\n")
     uri = opened(c, work, "stale.ri", stale)
     c.send("textDocument/didChange", {
@@ -1386,7 +1386,7 @@ def main():
     lib = os.path.join(work, "greet.ri")
     app = os.path.join(work, "app.ri")
     with open(lib, "w") as f:
-        f.write('module greet\n\npub def shout(name : String) : String\n'
+        f.write('module greet\n\npub def shout(name: String) -> String\n'
                 '  name.upcase\nend\n')
     with open(app, "w") as f:
         f.write("module app\n")
@@ -1430,7 +1430,7 @@ def main():
     # 2. didOpen a file whose call mis-types the argument. The def is only
     #    typed when called, so the fixture calls it.
     broken = ("module app\n\nimport greet\nimport greet::{shout}\n\n"
-              "def run : String\n  shout(42)\nend\n\nputs run\n")
+              "def run -> String\n  shout(42)\nend\n\nputs run\n")
     c.send("textDocument/didOpen",
            {"textDocument": {"uri": app_uri, "languageId": "iyi",
                              "version": 1, "text": broken}}, wait=False)
@@ -1443,7 +1443,7 @@ def main():
     # 3. didChange to a SPEC-citing error (`!` on a union with no error
     #    member is refused and the message names its section), then fixed.
     speccy = ("module app\n\nimport greet\nimport greet::{shout}\n\n"
-              "def run : String\n  shout(\"iyi\")!\nend\n\nputs run\n")
+              "def run -> String\n  shout(\"iyi\")!\nend\n\nputs run\n")
     c.send("textDocument/didChange",
            {"textDocument": {"uri": app_uri, "version": 2},
             "contentChanges": [{"text": speccy}]}, wait=False)
@@ -1454,7 +1454,7 @@ def main():
          f"link {'yes' if diags[0].get('codeDescription') else 'no'}")
 
     fixed = ("module app\n\nimport greet\nimport greet::{shout}\n\n"
-             "def run : String\n  shout(\"iyi\")\nend\n\nputs run\n")
+             "def run -> String\n  shout(\"iyi\")\nend\n\nputs run\n")
     started = time.monotonic()
     c.send("textDocument/didChange",
            {"textDocument": {"uri": app_uri, "version": 3},
@@ -1466,7 +1466,7 @@ def main():
 
     # 5. hover on a local whose type came through the import.
     hovered = ("module app\n\nimport greet\nimport greet::{shout}\n\n"
-               "def run : String\n  loud = shout(\"iyi\")\n"
+               "def run -> String\n  loud = shout(\"iyi\")\n"
                "  loud\nend\n\nputs run\n")
     c.send("textDocument/didChange",
            {"textDocument": {"uri": app_uri, "version": 4},
@@ -1642,12 +1642,12 @@ def main():
     calc = os.path.join(work, "calc")
     os.makedirs(calc)
     with open(os.path.join(calc, "lexer.ri"), "w") as f:
-        f.write("module calc/lexer\n\npub def token : String\n"
-                '  "NUM"\nend\n\npub def glyph : String\n  "+"\nend\n')
+        f.write("module calc/lexer\n\npub def token -> String\n"
+                '  "NUM"\nend\n\npub def glyph -> String\n  "+"\nend\n')
     parser_path = os.path.join(calc, "parser.ri")
     parser_text = ("module calc/parser\n\nimport calc/lexer\n"
                    "import calc/lexer::{token}\n\n"
-                   "pub def first : String\n  token\nend\n\nputs first\n")
+                   "pub def first -> String\n  token\nend\n\nputs first\n")
     with open(parser_path, "w") as f:
         f.write(parser_text)
     parser_uri = file_uri(parser_path)
@@ -1734,8 +1734,8 @@ def main():
     #      steps assert over `app.ri` and `greet.ri` by name.
     probe_uri = file_uri(os.path.join(work, "probe.ri"))
     probe_text = ("struct Point\n  getter x : Int32\n\n"
-                  "  def initialize(@x : Int32)\n  end\n\n"
-                  "  def double : Int32\n    x * 2\n  end\nend\n\n"
+                  "  def initialize(@x: Int32)\n  end\n\n"
+                  "  def double -> Int32\n    x * 2\n  end\nend\n\n"
                   "spot = Point.new(2)\nputs spot.double\n")
     c.send("textDocument/didOpen", {"textDocument": {
         "uri": probe_uri, "languageId": "iyi", "version": 1,
@@ -1935,14 +1935,14 @@ def main():
     #      another def is not this one. A document of its own, open in
     #      the editor and never saved, so no other step sees it.
     scoped = ("module locals\n\n"
-              "def one(count : Int32) : Int32\n"
+              "def one(count: Int32) -> Int32\n"
               "  total = count\n"
               "  [1, 2].each do |count|\n"
               "    total = total + count\n"
               "  end\n"
               "  total\n"
               "end\n\n"
-              "def two : Int32\n"
+              "def two -> Int32\n"
               "  total = 5\n"
               "  total\n"
               "end\n\n"
@@ -2021,16 +2021,16 @@ def main():
               "class Counter\n"
               "  getter count : Int32\n"
               "\n"
-              "  def initialize(@count : Int32)\n"
+              "  def initialize(@count: Int32)\n"
               "  end\n"
               "\n"
-              "  def bump : Nil\n"
+              "  def bump -> Nil\n"
               "    count = 5\n"
               "    @count = @count + count\n"
               "  end\n"
               "\n"
               "  class Inner\n"
-              "    def initialize(@count : Int32)\n"
+              "    def initialize(@count: Int32)\n"
               "    end\n"
               "  end\n"
               "end\n\n"
@@ -2068,13 +2068,13 @@ def main():
 
     # 18f. A rename onto a name its owner already has is refused. It was
     #      carried out: `shout` renamed to an existing `yell` left two
-    #      `def yell(name : String)`, the later replaced the earlier, and
+    #      `def yell(name: String)`, the later replaced the earlier, and
     #      `puts shout("a")` printed "a!" where it had printed "A". The top
     #      level counts too - a def renamed `puts` would take the prelude's
     #      bare calls - and a free name still renames.
     clash = ("module clash\n\n"
-             "def shout(name : String) : String\n  name.upcase\nend\n\n"
-             "def yell(name : String) : String\n  name + \"!\"\nend\n\n"
+             "def shout(name: String) -> String\n  name.upcase\nend\n\n"
+             "def yell(name: String) -> String\n  name + \"!\"\nend\n\n"
              "puts shout(\"a\")\nputs yell(\"b\")\n")
     clash_uri = file_uri(os.path.join(work, "clash.ri"))
     c.send("textDocument/didOpen",
@@ -2100,7 +2100,7 @@ def main():
     #      was carried out, and `total = total + n` became `n = n + n`,
     #      so the def returned 100 where it had returned 103.
     shadow = ("module shadow\n\n"
-              "def sum : Int32\n"
+              "def sum -> Int32\n"
               "  total = 100\n"
               "  [1, 2].each do |n|\n"
               "    total = total + n\n"
@@ -2135,12 +2135,12 @@ def main():
     loud = os.path.join(work, "loud")
     os.makedirs(loud)
     loud_lib = os.path.join(loud, "lib.ri")
-    loud_lib_text = "module loud/lib\n\npub def shout(s : String) : String\n  s.upcase\nend\n"
+    loud_lib_text = "module loud/lib\n\npub def shout(s: String) -> String\n  s.upcase\nend\n"
     with open(loud_lib, "w", newline="") as f:
         f.write(loud_lib_text)
     with open(os.path.join(loud, "app.ri"), "w", newline="") as f:
         f.write("module loud/app\n\nimport loud/lib::{shout}\n\n"
-                "def yell(s : String) : String\n  s + \"!\"\nend\n\n"
+                "def yell(s: String) -> String\n  s + \"!\"\nend\n\n"
                 "puts shout(\"a\")\nputs yell(\"b\")\n")
     loud_uri = file_uri(loud_lib)
     c.send("textDocument/didOpen",
@@ -2170,7 +2170,7 @@ def main():
     os.makedirs(nest)
     nest_lib = os.path.join(nest, "lib.ri")
     nest_use = os.path.join(nest, "use.ri")
-    nest_lib_text = "module nest/lib\n\npub def token : String\n  \"NUM\"\nend\n"
+    nest_lib_text = "module nest/lib\n\npub def token -> String\n  \"NUM\"\nend\n"
     nest_use_text = "module nest/use\n\nimport nest/lib::{token}\n\nputs token\n"
     with open(nest_lib, "w", newline="") as f:
         f.write(nest_lib_text)
@@ -2206,7 +2206,7 @@ def main():
         proj = os.path.join(work, "placed", parent, "proj")
         os.makedirs(proj)
         placed_lib = os.path.join(proj, "greet.ri")
-        placed_text = "module greet\n\npub def shout(s : String) : String\n  s.upcase\nend\n"
+        placed_text = "module greet\n\npub def shout(s: String) -> String\n  s.upcase\nend\n"
         with open(placed_lib, "w", newline="") as f:
             f.write(placed_text)
         with open(os.path.join(proj, "app.ri"), "w", newline="") as f:
@@ -2255,11 +2255,11 @@ def main():
     with open(os.path.join(folders[0], "other.ri"), "w", newline="") as f:
         f.write("module other\n\nputs 1\n")
     second_lib = os.path.join(folders[1], "greet.ri")
-    second_text = "module greet\n\npub def shout(s : String) : String\n  s.upcase\nend\n"
+    second_text = "module greet\n\npub def shout(s: String) -> String\n  s.upcase\nend\n"
     with open(second_lib, "w", newline="") as f:
         f.write(second_text)
     with open(os.path.join(folders[1], "app.ri"), "w", newline="") as f:
-        f.write("module app\n\nimport greet::{shout}\n\ndef announce : String\n  shout(\"a\")\nend\n\nputs announce\n")
+        f.write("module app\n\nimport greet::{shout}\n\ndef announce -> String\n  shout(\"a\")\nend\n\nputs announce\n")
     e = Client()
     e.send("initialize", {"rootUri": file_uri(folders[0]), "capabilities": {},
                           "workspaceFolders": [{"uri": file_uri(folder), "name": os.path.basename(folder)}
@@ -2290,7 +2290,7 @@ def main():
     #      cannot access the file because it is being used by another
     #      process."; one whose ACL denies reading, with "Access is denied.".
     locked_root = tempfile.mkdtemp(prefix="iyi-lsp-locked")
-    locked_files = {"greet.ri": "module greet\n\npub def shout(s : String) : String\n  s.upcase\nend\n",
+    locked_files = {"greet.ri": "module greet\n\npub def shout(s: String) -> String\n  s.upcase\nend\n",
                     "app.ri": "module app\n\nimport greet::{shout}\n\nputs shout(\"a\")\n",
                     "locked.ri": "module locked\n\nputs 1\n"}
     for name, body in locked_files.items():
@@ -2347,7 +2347,7 @@ def main():
     odd_lib = os.path.join(odd, "greet.ri")
     odd_app = os.path.join(odd, "app.ri")
     with open(odd_lib, "w", newline="") as f:
-        f.write("module greet\n\npub def shout(s : String) : String\n  s.upcase\nend\n")
+        f.write("module greet\n\npub def shout(s: String) -> String\n  s.upcase\nend\n")
     odd_app_text = "module app\n\nimport greet::{shout}\n\nputs shout(\"a\")\n"
     with open(odd_app, "w", newline="") as f:
         f.write(odd_app_text)
@@ -2414,11 +2414,11 @@ def main():
     legacy_root = tempfile.mkdtemp(prefix="iyi-lsp-legacy")
     legacy_app_text = "module app\n\nimport greet::{shout}\n\nputs shout(\"a\")\nputs sho\n"
     with open(os.path.join(legacy_root, "greet.ri"), "w", newline="") as f:
-        f.write("module greet\n\npub def shout(s : String) : String\n  s.upcase\nend\n")
+        f.write("module greet\n\npub def shout(s: String) -> String\n  s.upcase\nend\n")
     with open(os.path.join(legacy_root, "app.ri"), "w", newline="") as f:
         f.write(legacy_app_text)
     with open(os.path.join(legacy_root, "legacy.ri"), "wb") as f:
-        f.write("module legacy\n\n# şarkı söyle\npub def şık : String\n  \"ğüş\"\nend\n".encode("cp1254"))
+        f.write("module legacy\n\n# şarkı söyle\npub def şık -> String\n  \"ğüş\"\nend\n".encode("cp1254"))
     lg = Client()
     lg.send("initialize", {"rootUri": file_uri(legacy_root), "capabilities": {}})
     lg.send("initialized", {}, wait=False)
@@ -2558,7 +2558,7 @@ def main():
     # 25d. Rename takes the names the compiler takes: `şarkı` for a local,
     #      `söyle` for a def, and back from one to ASCII. It refused every
     #      non-ASCII name ("'şarkı' is not an iyi variable name"), where
-    #      `def söyle(şarkı : String)` compiles. A name the lexer reads as a
+    #      `def söyle(şarkı: String)` compiles. A name the lexer reads as a
     #      constant, `Şarkı`, is still refused for a local.
     def applied(text, edits):
         lines = text.split("\n")
@@ -2569,7 +2569,7 @@ def main():
         return "\n".join(lines)
     uni_path = os.path.join(work, "uni.ri")
     uni_uri = file_uri(uni_path)
-    uni_text = 'module uni\n\ndef sing(song : String) : String\n  song + song\nend\n\nputs sing("la")\n'
+    uni_text = 'module uni\n\ndef sing(song: String) -> String\n  song + song\nend\n\nputs sing("la")\n'
     c.send("textDocument/didOpen",
            {"textDocument": {"uri": uni_uri, "languageId": "iyi",
                              "version": 1, "text": uni_text}}, wait=False)
@@ -2592,7 +2592,7 @@ def main():
     step_three = applied(step_two, (back or {}).get("changes", {}).get(uni_uri, []))
     _, constant = renamed(3, 4, "Şarkı")
     step("25d", "rename takes the names the compiler takes, in any script",
-         step_two == 'module uni\n\ndef söyle(şarkı : String) : String\n  şarkı + şarkı\nend\n\nputs söyle("la")\n' and
+         step_two == 'module uni\n\ndef söyle(şarkı: String) -> String\n  şarkı + şarkı\nend\n\nputs söyle("la")\n' and
          not uni_diags and
          step_three == step_two.replace("şarkı", "tune") and
          constant is not None,
@@ -2608,7 +2608,7 @@ def main():
     #      applied and each leaving an error. The server asks the lexer
     #      (`lexed_name`) and parses the result; `type` still renames.
     names_path = os.path.join(tempfile.mkdtemp(prefix="iyi-lsp-names"), "names.ri")
-    names_text = "module names\n\ndef hi(n : Int32) : Int32\n  n + 1\nend\n\nputs hi(2)\nv = 3\nputs v\n"
+    names_text = "module names\n\ndef hi(n: Int32) -> Int32\n  n + 1\nend\n\nputs hi(2)\nv = 3\nputs v\n"
     with open(names_path, "w", newline="") as f:
         f.write(names_text)
     names_uri = file_uri(names_path)
@@ -2668,11 +2668,11 @@ def main():
     #     fixture serves implementation, call hierarchy, and selection.
     shapes_path = os.path.join(work, "shapes.ri")
     shapes_text = ("module shapes\n\n"
-                   "pub trait Paint\n  abstract def paint : String\nend\n\n"
+                   "pub trait Paint\n  abstract def paint -> String\nend\n\n"
                    "pub struct Dot\nend\n\n"
-                   "impl Paint for Dot\n  def paint : String\n"
+                   "impl Paint for Dot\n  def paint -> String\n"
                    '    "."\n  end\nend\n\n'
-                   "pub def render(thing : Dot) : String\n"
+                   "pub def render(thing: Dot) -> String\n"
                    "  thing.paint\nend\n\nputs render(Dot.new)\n")
     with open(shapes_path, "w") as f:
         f.write(shapes_text)
@@ -2783,7 +2783,7 @@ def main():
     #     request — a file nobody opened is still judged, R-1 makes
     #     every module its own cheap compile.
     with open(os.path.join(work, "broken.ri"), "w") as f:
-        f.write("module broken\n\ndef boom : String\n  1\nend\n\nputs boom\n")
+        f.write("module broken\n\ndef boom -> String\n  1\nend\n\nputs boom\n")
     reply = c.send("workspace/diagnostic", {})
     items = reply["result"]["items"]
     dirty = [i for i in items if i["items"]]
@@ -2853,7 +2853,7 @@ def main():
     #      nothing and nobody imports it, so its verdict is the only one
     #      the change can reach.
     with open(os.path.join(work, "broken.ri"), "w") as f:
-        f.write("module broken\n\ndef boom : String\n  \"1\"\nend\n\nputs boom\n")
+        f.write("module broken\n\ndef boom -> String\n  \"1\"\nend\n\nputs boom\n")
     reply = c.send("workspace/diagnostic", {"previousResultIds": previous})
     healed = reply["result"]["items"]
     full = sorted(i["uri"].rsplit("/", 1)[-1] for i in healed if i["kind"] == "full")
@@ -2892,7 +2892,7 @@ def main():
     for n in range(16):
         with open(os.path.join(fill, f"m{n:02}.ri"), "w") as f:
             f.write(f"module fill/m{n:02}\n\n"
-                    f"pub def value{n:02} : Int32\n  {n}\nend\n")
+                    f"pub def value{n:02} -> Int32\n  {n}\nend\n")
     pull_id = c.request_nowait("workspace/diagnostic", {"previousResultIds": []})
     time.sleep(0.25)
     started = time.monotonic()
@@ -2921,7 +2921,7 @@ def main():
     printer_path = os.path.join(calc, "printer.ri")
     printer_text = ("module calc/printer\n\nimport calc/lexer\n"
                     "import calc/lexer::{token}\n\n"
-                    "pub def show : String\n  token\nend\n\nputs show\n")
+                    "pub def show -> String\n  token\nend\n\nputs show\n")
     with open(printer_path, "w") as f:
         f.write(printer_text)
     lexer_uri = file_uri(os.path.join(calc, "lexer.ri"))
@@ -2955,7 +2955,7 @@ def main():
     #      rename left it calling a name that was gone. The defs the first
     #      compile adopts are the seeds of the rest.
     seeds_root = tempfile.mkdtemp(prefix="iyi-lsp-seeds")
-    seeds_files = {"greet.ri": "module greet\n\npub def shout(s : String) : String\n  s.upcase\nend\n",
+    seeds_files = {"greet.ri": "module greet\n\npub def shout(s: String) -> String\n  s.upcase\nend\n",
                    "app.ri": "module app\n\nimport greet::{shout}\n\nputs shout(\"a\")\n",
                    "other.ri": "module other\n\nimport greet::{shout}\n\nputs shout(\"b\")\n"}
     for name, body in seeds_files.items():
@@ -3010,15 +3010,15 @@ def main():
     os.makedirs(shape, exist_ok=True)
     with open(os.path.join(shape, "base.ri"), "w") as f:
         f.write("module shape/base\n\npub struct Box\n  def initialize\n  end\n\n"
-                "  def area : Int32\n    4\n  end\nend\n")
+                "  def area -> Int32\n    4\n  end\nend\n")
     with open(os.path.join(shape, "make.ri"), "w") as f:
         f.write("module shape/make\n\nimport shape/base::{Box}\n\n\n"
-                "pub def make : Box\n  Box.new\nend\n")
+                "pub def make -> Box\n  Box.new\nend\n")
     with open(os.path.join(work, "use.ri"), "w") as f:
         f.write("module use\n\nimport shape/make::{make}\n\n\n"
                 "puts make.area\n")
     with open(os.path.join(work, "lone.ri"), "w") as f:
-        f.write("module lone\n\nstruct Other\n  def area : Int32\n    1\n  end\nend\n\n"
+        f.write("module lone\n\nstruct Other\n  def area -> Int32\n    1\n  end\nend\n\n"
                 "puts Other.new.area\n")
     base_uri = file_uri(os.path.join(shape, "base.ri"))
     reply = c.send("textDocument/references",
@@ -3039,7 +3039,7 @@ def main():
     #     into scope, and the buffer compiling clean after it is
     #     the proof that the line is enough.
     scratch_path = os.path.join(work, "scratch.ri")
-    scratch_text = ("module scratch\n\ndef go : String\n  tok\nend\n\n"
+    scratch_text = ("module scratch\n\ndef go -> String\n  tok\nend\n\n"
                     "puts go\n")
     scratch_uri = file_uri(scratch_path)
     with open(scratch_path, "w") as f:
@@ -3104,7 +3104,7 @@ def main():
     crlf_root = tempfile.mkdtemp(prefix="iyi-lsp-crlf")
     crlf_app_text = "module app\r\n\r\nputs sho\r\n"
     with open(os.path.join(crlf_root, "greet.ri"), "w", newline="") as f:
-        f.write("module greet\r\n\r\npub def shout(s : String) : String\r\n  s.upcase\r\nend\r\n")
+        f.write("module greet\r\n\r\npub def shout(s: String) -> String\r\n  s.upcase\r\nend\r\n")
     with open(os.path.join(crlf_root, "app.ri"), "w", newline="") as f:
         f.write(crlf_app_text)
     cr = Client()
@@ -3517,7 +3517,7 @@ def main():
     bom_root = tempfile.mkdtemp(prefix="iyi-lsp-bom")
     os.makedirs(os.path.join(bom_root, "calc"))
     with open(os.path.join(bom_root, "calc", "lexer.ri"), "w", encoding="utf-8-sig", newline="") as f:
-        f.write("module calc/lexer\n\npub def token(s : String) : String\n  s\nend\n")
+        f.write("module calc/lexer\n\npub def token(s: String) -> String\n  s\nend\n")
     with open(os.path.join(bom_root, "app.ri"), "w", newline="") as f:
         f.write("module app\n\nimport calc/lexer::{token}\n\nputs token(\"x\")\n")
     bm = Client()
@@ -3580,7 +3580,7 @@ def main():
         os.makedirs(greet_dir, exist_ok=True)
         greeter = os.path.join(greet_dir, "greeter.ri")
         greeter_text = ("module greet/greeter\n\nimport example.test/user/liba\n\n"
-                        "pub def hello : String\n  \"greeter says \" + Liba.greeting\nend\n")
+                        "pub def hello -> String\n  \"greeter says \" + Liba.greeting\nend\n")
         with open(greeter, "w") as f:
             f.write(greeter_text)
         greeter_uri = file_uri(greeter)
@@ -3760,8 +3760,8 @@ def main():
     # answered as the client's, "the request is missing \"__temp_3\"".
     orer = os.path.join(work, "orer.ri")
     orer_text = ("module orer\n\npub struct Bad\nend\n\nimpl Error for Bad\n"
-                 "  def message : String\n    \"bad\"\n  end\nend\n\n"
-                 "def load(path : String) : Int32 | Bad\n"
+                 "  def message -> String\n    \"bad\"\n  end\nend\n\n"
+                 "def load(path: String) -> Int32 | Bad\n"
                  "  path == \"x\" ? 1 : Bad.new\nend\n\n"
                  "[\"a\", \"x\"].each do |path|\n"
                  "  puts \"or: #{load(path).or(0)}\"\nend\n")

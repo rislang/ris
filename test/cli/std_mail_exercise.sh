@@ -579,7 +579,7 @@ module refuse
 
 import std/mail::{Mail, MailError}
 
-def msg : Mail::Message
+def msg -> Mail::Message
   m = Mail::Message.new
   m.from = Mail::Address.new("a@x.test")
   m.date = Mail.date(0_i64)

@@ -55,7 +55,7 @@ pub struct Path
     POSIX   = 0
     WINDOWS = 1
 
-    def self.native : Kind
+    def self.native -> Kind
       {% if flag?(:win32) %}
         Kind::WINDOWS
       {% else %}
@@ -63,54 +63,54 @@ pub struct Path
       {% end %}
     end
 
-    def posix? : Bool
+    def posix? -> Bool
       value == 0_u8
     end
 
-    def windows? : Bool
+    def windows? -> Bool
       value == 1_u8
     end
   end
 
-  getter name : String
-  getter kind : Kind
+  getter name: String
+  getter kind: Kind
 
-  def initialize(@name : String = "", @kind : Kind = Kind.native)
+  def initialize(@name: String = "", @kind: Kind = Kind.native)
   end
 
-  def self.new(path : Path) : Path
+  def self.new(path: Path) -> Path
     path
   end
 
-  def self.[](name : String = "") : Path
+  def self.[](name: String = "") -> Path
     Path.new(name)
   end
 
-  def self.[](first : String | Path, second : String | Path) : Path
+  def self.[](first: String | Path, second: String | Path) -> Path
     Path.new(first.to_s).join(second)
   end
 
-  def self.[](first : String | Path, second : String | Path, third : String | Path) : Path
+  def self.[](first: String | Path, second: String | Path, third: String | Path) -> Path
     Path.new(first.to_s).join(second).join(third)
   end
 
-  def self.[](parts : Array(String)) : Path
+  def self.[](parts: Array(String)) -> Path
     Path.new("").join(parts)
   end
 
-  def self.posix(name : String = "") : Path
+  def self.posix(name: String = "") -> Path
     Path.new(name, Kind::POSIX)
   end
 
-  def self.windows(name : String = "") : Path
+  def self.windows(name: String = "") -> Path
     Path.new(name, Kind::WINDOWS)
   end
 
-  def to_s : String
+  def to_s -> String
     @name
   end
 
-  def to_s(io : IO) : Nil
+  def to_s(io: IO) -> Nil
     io.write(@name)
   end
 
@@ -118,16 +118,16 @@ pub struct Path
   # as the other library writes it: `Path.posix("/usr/bin")` on Windows
   # inspected as `Path["/usr/bin"]`, a Windows path, which `==` tells
   # apart from it.
-  def inspect : String
+  def inspect -> String
     return "Path[" + @name.inspect + "]" if native?
     (posix? ? "Path.posix(" : "Path.windows(") + @name.inspect + ")"
   end
 
-  def inspect(io : IO) : Nil
+  def inspect(io: IO) -> Nil
     io.write(inspect)
   end
 
-  def <=>(other : Path) : Int32
+  def <=>(other: Path) -> Int32
     r = if windows? || other.windows?
           Path.compare_strings_ci(@name, other.name)
         else
@@ -137,16 +137,16 @@ pub struct Path
     @kind.value == other.kind.value ? 0 : (@kind.value < other.kind.value ? -1 : 1)
   end
 
-  def ==(other : Path) : Bool
+  def ==(other: Path) -> Bool
     (self <=> other) == 0
   end
 
-  def hash : Int32
+  def hash -> Int32
     (windows? ? Path.windows_fold(@name) : @name).hash &* 31 &+ @kind.value.to_i32
   end
 
-  def self.compare_strings(s1 : String,
-                           s2 : String) : Int32
+  def self.compare_strings(s1: String,
+                           s2: String) -> Int32
     len1 = s1.bytesize
     len2 = s2.bytesize
     min_len = len1 < len2 ? len1 : len2
@@ -164,8 +164,8 @@ pub struct Path
 
   # As the two names' `windows_fold`s compare, read here without folding
   # either while both are ASCII.
-  def self.compare_strings_ci(s1 : String,
-                              s2 : String) : Int32
+  def self.compare_strings_ci(s1: String,
+                              s2: String) -> Int32
     len1 = s1.bytesize
     len2 = s2.bytesize
     min_len = len1 < len2 ? len1 : len2
@@ -193,7 +193,7 @@ pub struct Path
   # surrogate pair stays as written, as both leave it. ASCII alone folded,
   # `C:\Ä` and `c:\ä` were two paths where NTFS has one file; built for
   # another platform there is no table to ask, and ASCII alone is folded.
-  def self.windows_fold(s : String) : String
+  def self.windows_fold(s: String) -> String
     {% if flag?(:win32) %}
       at = 0
       while at < s.bytesize && s[at] < 128_u8
@@ -215,7 +215,7 @@ pub struct Path
 
   {% if flag?(:win32) %}
     # Text that is not UTF-8 has no UTF-16 to fold, and is folded as ASCII.
-    private def self.native_fold(s : String) : String?
+    private def self.native_fold(s: String) -> String?
       wide = __iyi_win_env_wide(s.to_unsafe, s.bytesize)
       return nil if wide.address == 0_u64
       length = 0
@@ -246,7 +246,7 @@ pub struct Path
 
     # Windows folding passes UTF-8 bytes to the native conversion API.
     @[TapeUnsafe]
-    private def self.native_fold(s : String) : String?
+    private def self.native_fold(s: String) -> String?
       wide = __iyi_win_env_wide(s.to_unsafe, s.bytesize)
       return nil if wide.address == 0_u64
       length = 0
@@ -282,7 +282,7 @@ pub struct Path
 end
 
 impl Comparable for Path
-  def <=>(other : self) : Int32
+  def <=>(other: self) -> Int32
     self <=> other
   end
 end
@@ -290,40 +290,40 @@ end
 # Lexical path data owned by the caller's tape. Slices view the name.
 @[OnTape]
 pub struct Path
-  def write(writer : String::Builder) : Nil
+  def write(writer: String::Builder) -> Nil
     writer << @name
   end
 
-  def posix? : Bool
+  def posix? -> Bool
     @kind.posix?
   end
 
-  def windows? : Bool
+  def windows? -> Bool
     @kind.windows?
   end
 
-  def native? : Bool
+  def native? -> Bool
     @kind == Kind.native
   end
 
-  def empty? : Bool
+  def empty? -> Bool
     @name.empty?
   end
 
-  private def separator : String
+  private def separator -> String
     posix? ? "/" : "\\"
   end
 
-  private def sep?(byte : UInt8) : Bool
+  private def sep?(byte: UInt8) -> Bool
     byte == 47_u8 || (windows? && byte == 92_u8)
   end
 
-  private def concat(first : String,
-                     second : String) : String
+  private def concat(first: String,
+                     second: String) -> String
     first + second
   end
 
-  private def anchor_indices : Tuple(Int32, Int32)
+  private def anchor_indices -> Tuple(Int32, Int32)
     len = @name.bytesize
     return {0, 0} if len == 0
     ptr = @name
@@ -366,7 +366,7 @@ pub struct Path
 
   # `\\?\UNC\` at the start, `UNC` in any case and either separator, as
   # Python's `splitroot` matches it.
-  private def long_unc? : Bool
+  private def long_unc? -> Bool
     ptr = @name
     return false unless @name.bytesize > 8 && ptr[2] == 63_u8 &&
                         sep?(ptr[3]) && sep?(ptr[7])
@@ -374,17 +374,17 @@ pub struct Path
       (ptr[6] | 32_u8) == 99_u8
   end
 
-  def drive : String?
+  def drive -> String?
     drive_end, _ = anchor_indices
     drive_end > 0 ? @name[0, drive_end] : nil
   end
 
-  def root : String?
+  def root -> String?
     drive_end, anchor_end = anchor_indices
     anchor_end > drive_end ? @name[drive_end, anchor_end - drive_end] : nil
   end
 
-  def anchor : String?
+  def anchor -> String?
     _, anchor_end = anchor_indices
     anchor_end > 0 ? @name[0, anchor_end] : nil
   end
@@ -393,7 +393,7 @@ pub struct Path
   # the share's root, as Windows and Python read it. It was relative, so
   # after `Dir.cd` to a share every `expand` panicked "base is not
   # absolute".
-  def absolute? : Bool
+  def absolute? -> Bool
     drive_end, anchor_end = anchor_indices
     if posix?
       anchor_end > 0
@@ -403,29 +403,29 @@ pub struct Path
   end
 
   # A `\\server\share` drive, where `C:` is the other kind.
-  private def share? : Bool
+  private def share? -> Bool
     drive_end, _ = anchor_indices
     drive_end > 0 && sep?(@name[0])
   end
 
   # The anchor with the root a share has whether written or not.
-  protected def rooted_anchor : String
+  protected def rooted_anchor -> String
     found = anchor || "".as_tape
     share? && root.nil? ? concat(found, separator) : found
   end
 
-  def relative? : Bool
+  def relative? -> Bool
     !absolute?
   end
 
-  def ends_with_separator? : Bool
+  def ends_with_separator? -> Bool
     len = @name.bytesize
     len > 0 && sep?(@name[len - 1])
   end
 
   # The last byte that is not a trailing separator, plus one; the anchor
   # keeps its own separator.
-  private def trimmed_end : Int32
+  private def trimmed_end -> Int32
     _, anchor_end = anchor_indices
     last = @name.bytesize
     while last > anchor_end && sep?(@name[last - 1])
@@ -436,7 +436,7 @@ pub struct Path
 
   # The last component; the anchor, or the empty name, is its own. A
   # *suffix* found at the end is left off.
-  def basename(suffix : String? = nil) : String
+  def basename(suffix: String? = nil) -> String
     _, anchor_end = anchor_indices
     last = trimmed_end
     return @name[0, anchor_end] if last <= anchor_end
@@ -463,7 +463,7 @@ pub struct Path
 
   # Everything before the last component: `"."` for a bare name, the
   # anchor for a single component under it.
-  def dirname : String
+  def dirname -> String
     return ".".as_tape if @name.empty?
     _, anchor_end = anchor_indices
     last = trimmed_end
@@ -480,7 +480,7 @@ pub struct Path
     @name[0, last]
   end
 
-  def extension : String
+  def extension -> String
     # An anchor is no file name: the UNC share `\\srv\a.\` answered `.\`,
     # a separator inside the extension, with a stem that did not add up.
     _, anchor_end = anchor_indices
@@ -496,12 +496,12 @@ pub struct Path
     base[i, len - i]
   end
 
-  def stem : String
+  def stem -> String
     basename(extension)
   end
 
   # The anchor, if any, then each non-empty component.
-  def parts : Array(String)
+  def parts -> Array(String)
     res = Array(String).new
     len = @name.bytesize
     return res if len == 0
@@ -523,18 +523,18 @@ pub struct Path
     res
   end
 
-  def parent : Path
+  def parent -> Path
     Path.new(dirname, @kind)
   end
 
-  def parents : Array(Path)
+  def parents -> Array(Path)
     result = Array(Path).new
     fill_parents(result) unless @name.empty?
     result
   end
 
   # Every parent of this path into *result*, the root first.
-  private def fill_parents(result : Array(Path)) : Nil
+  private def fill_parents(result: Array(Path)) -> Nil
     child = self
     up = parent
     while up.name != child.name
@@ -553,21 +553,21 @@ pub struct Path
     end
   end
 
-  def each_part(& : String -> Nil) : Nil
+  def each_part(& : String -> Nil) -> Nil
     parts.each { |part| yield part }
   end
 
-  def each_parent(& : Path -> Nil) : Nil
+  def each_parent(& : Path -> Nil) -> Nil
     parents.each { |path| yield path }
   end
 
-  def join(part : String) : Path
+  def join(part: String) -> Path
     Path.new(join_text(part), @kind)
   end
 
   # The joined name: one flat String, which moves down to the caller
   # (SPEC 1.5); `join` only wraps it.
-  private def join_text(part : String) : String
+  private def join_text(part: String) -> String
     return @name if part.empty?
     other = Path.new(part, @kind)
     return part if @name.empty?
@@ -592,44 +592,44 @@ pub struct Path
     joined
   end
 
-  def join(part : Path) : Path
+  def join(part: Path) -> Path
     join(part.name)
   end
 
-  def join(first : String | Path,
-           second : String | Path) : Path
+  def join(first: String | Path,
+           second: String | Path) -> Path
     join(first).join(second)
   end
 
-  def join(first : String | Path,
-           second : String | Path,
-           third : String | Path) : Path
+  def join(first: String | Path,
+           second: String | Path,
+           third: String | Path) -> Path
     join(first).join(second).join(third)
   end
 
-  def join(parts : Array(String)) : Path
+  def join(parts: Array(String)) -> Path
     join_from(parts, 0)
   end
 
   # Each join's name moves down to the next; the last is the answer.
-  protected def join_from(parts : Array(String), index : Int32) : Path
+  protected def join_from(parts: Array(String), index: Int32) -> Path
     return self if index >= parts.size
     join(parts[index]).join_from(parts, index + 1)
   end
 
-  def /(part : String | Path) : Path
+  def /(part: String | Path) -> Path
     join(part)
   end
 
-  def sibling(part : String | Path) : Path
+  def sibling(part: String | Path) -> Path
     parent.join(part)
   end
 
-  def normalize : Path
+  def normalize -> Path
     Path.new(String.build { |writer| normalize(writer) }, @kind)
   end
 
-  def normalize(writer : String::Builder) : Nil
+  def normalize(writer: String::Builder) -> Nil
     components = Array(String).new
     rooted = !root.nil?
     _, anchor_end = anchor_indices
@@ -668,7 +668,7 @@ pub struct Path
     writer << '.' if anchor_end == 0 && components.empty?
   end
 
-  private def same?(a : String, b : String) : Bool
+  private def same?(a: String, b: String) -> Bool
     if windows?
       Path.compare_strings_ci(a, b) == 0
     else
@@ -676,7 +676,7 @@ pub struct Path
     end
   end
 
-  def relative_to?(base : Path | String) : Path?
+  def relative_to?(base: Path | String) -> Path?
     base = Path.new(base, @kind) if base.is_a?(String)
     target = normalize
     origin = base.to_kind(@kind).normalize
@@ -717,7 +717,7 @@ pub struct Path
     Path.new(text, @kind)
   end
 
-  def relative_to(base : Path | String) : Path
+  def relative_to(base: Path | String) -> Path
     relative_to?(base) || raise "no relative path between these anchors"
   end
 
@@ -725,8 +725,8 @@ pub struct Path
   # `USERPROFILE`, and `HOME` shows up only under a POSIX-shaped shell
   # such as MSYS or a CI runner. So win32 asks both, its own name first;
   # every other platform asks `HOME` alone.
-  def expand(base : Path | String | Nil = nil,
-             home : Bool = false) : Path
+  def expand(base: Path | String | Nil = nil,
+             home: Bool = false) -> Path
     name = @name
     if home && (name == "~" || name.starts_with?("~/") ||
        (windows? && name.starts_with?("~\\")))
@@ -776,11 +776,11 @@ pub struct Path
     origin.join(path).normalize
   end
 
-  def to_posix : Path
+  def to_posix -> Path
     Path.new(posix_text, Kind::POSIX)
   end
 
-  private def posix_text : String
+  private def posix_text -> String
     return @name if posix?
     String.build do |writer|
       @name.each_byte do |byte|
@@ -789,15 +789,15 @@ pub struct Path
     end
   end
 
-  def to_windows : Path
+  def to_windows -> Path
     Path.new(@name, Kind::WINDOWS)
   end
 
-  def to_kind(kind : Kind) : Path
+  def to_kind(kind: Kind) -> Path
     kind.windows? ? to_windows : to_posix
   end
 
-  def to_native : Path
+  def to_native -> Path
     to_kind(Kind.native)
   end
 end

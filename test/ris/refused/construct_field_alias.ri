@@ -1,5 +1,5 @@
 class Growing
-  getter rows : Array(Int32)
+  getter rows: Array(Int32)
 
   def initialize
     @rows = Array(Int32).new
@@ -8,7 +8,7 @@ class Growing
   end
 end
 
-def fill(rows : Array(Int32)) : Nil
+def fill(rows: Array(Int32)) -> Nil
   rows << 1
   nil
 end

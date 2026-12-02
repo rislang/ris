@@ -78,13 +78,13 @@ import std/base64::{Base64}
 
 @[OnTape]
 pub class Random
-  @state : UInt64
-  @inc : UInt64
+  @state: UInt64
+  @inc: UInt64
 
   # The stream came from the seed, and one seed was one stream: the other
   # library takes the stream apart from the seed, zero unless asked, and
   # the same seed gave two different sequences in the two libraries.
-  def initialize(seed : UInt64, sequence : UInt64 = 0_u64)
+  def initialize(seed: UInt64, sequence: UInt64 = 0_u64)
     @inc = (sequence << 1) | 1_u64
     @state = 0_u64
     next_u
@@ -98,15 +98,15 @@ pub class Random
   # the form the comment above writes, cast its literals to all three and
   # was an ambiguous call, and a `UInt32` seed matched none of them. A
   # negative seed or sequence panics in the conversion, as it raises there.
-  def self.new(seed : ::Int, sequence : ::Int = 0_u64) : Random
+  def self.new(seed: ::Int, sequence: ::Int = 0_u64) -> Random
     new(seed.to_u64, sequence.to_u64)
   end
 
-  def self.new : Random
+  def self.new -> Random
     new(entropy, entropy)
   end
 
-  def next_u : UInt32
+  def next_u -> UInt32
     old = @state
     @state = old &* 6364136223846793005_u64 &+ @inc
     mixed = ((old >> 18) ^ old) >> 27
@@ -121,17 +121,17 @@ pub class Random
 
   # 2^53 values, the high draw first: two 32-bit draws make the integer,
   # and it is divided by 2^53 - 1, so both ends can come out.
-  def next_float : Float64
+  def next_float -> Float64
     high = next_u.to_u64
     low = next_u.to_u64
     ((high << 32) | low).unsafe_mod(9007199254740992_u64).to_f64 / 9007199254740991.0
   end
 
-  def rand : Float64
+  def rand -> Float64
     next_float
   end
 
-  def rand(n : Int32) : Int32
+  def rand(n: Int32) -> Int32
     raise "empty range: #{n}" if n <= 0
     bound = n.to_u32
     limit = 0_u32 &- (0_u32 &- bound).unsafe_mod(bound)
@@ -141,28 +141,28 @@ pub class Random
     end
   end
 
-  def next_bool : Bool
+  def next_bool -> Bool
     (next_u & 1_u32) == 1_u32
   end
 
-  def rand(n : UInt32) : UInt32
+  def rand(n: UInt32) -> UInt32
     raise "empty range: #{n}" if n == 0_u32
     below(n.to_u64).to_u32
   end
 
-  def rand(n : Int64) : Int64
+  def rand(n: Int64) -> Int64
     raise "empty range: #{n}" if n <= 0_i64
     below(n.to_u64).to_i64
   end
 
-  def rand(n : UInt64) : UInt64
+  def rand(n: UInt64) -> UInt64
     raise "empty range: #{n}" if n == 0_u64
     below(n)
   end
 
   # In `[0, x)`: 2^53 evenly spaced values, scaled. Not `rand * x`, which
   # divides by 2^53 - 1 and can answer *x* itself.
-  def rand(x : Float64) : Float64
+  def rand(x: Float64) -> Float64
     raise "empty range: #{x}" unless x > 0.0
     below(9007199254740992_u64).to_f64 / 9007199254740992.0 * x
   end
@@ -172,7 +172,7 @@ pub class Random
   # an `Int32`, as the other library reads it, rather than added to the
   # bottom of the range, which would answer the same value with its top
   # bit turned over.
-  def rand(range : Range(Int32, Int32)) : Int32
+  def rand(range: Range(Int32, Int32)) -> Int32
     first = range.begin
     last = range.end
     if range.exclusive?
@@ -189,7 +189,7 @@ pub class Random
 
   # As the `Int32` range: the whole of `Int64` is 2^64 values, one more than
   # a `UInt64` span can count, and is two draws, high first, read as one.
-  def rand(range : Range(Int64, Int64)) : Int64
+  def rand(range: Range(Int64, Int64)) -> Int64
     first = range.begin
     last = range.end
     if range.exclusive?
@@ -210,7 +210,7 @@ pub class Random
 
   # An end left out is the other library's choice too: `rand(x)` cannot
   # reach *x*, and an inclusive range scales `rand`, which can.
-  def rand(range : Range(Float64, Float64)) : Float64
+  def rand(range: Range(Float64, Float64)) -> Float64
     first = range.begin
     last = range.end
     if range.exclusive?
@@ -229,7 +229,7 @@ pub class Random
   # `hash_bytes` are, rather than the other library's `Bytes`: std/slice
   # reaches this module through std/indexable's `sample`, and an import
   # back would be a cycle.
-  def random_bytes(buffer : Array(UInt8)) : Nil
+  def random_bytes(buffer: Array(UInt8)) -> Nil
     n = buffer.size
     i = 0
     while i < n
@@ -243,7 +243,7 @@ pub class Random
     end
   end
 
-  def random_bytes(n : Int32 = 16) : Array(UInt8)
+  def random_bytes(n: Int32 = 16) -> Array(UInt8)
     raise "random_bytes of a negative size: #{n}" if n < 0
     buffer = Array(UInt8).new(n) { 0_u8 }
     random_bytes(buffer)
@@ -251,7 +251,7 @@ pub class Random
   end
 
   # *n* random bytes as two lowercase hex digits each.
-  def hex(n : Int32 = 16) : String
+  def hex(n: Int32 = 16) -> String
     bytes = random_bytes(n)
     digits = "0123456789abcdef"
     String.build(n * 2) do |writer|
@@ -263,14 +263,14 @@ pub class Random
   end
 
   # *n* random bytes in base64 with `+` `/` and `=` padding, no line breaks.
-  def base64(n : Int32 = 16) : String
+  def base64(n: Int32 = 16) -> String
     Base64.encode(Random.text_of(random_bytes(n)))
   end
 
   # *n* random bytes in the URL-safe alphabet, `-` and `_`; unpadded unless
   # asked, as the other library answers it, since a token in a URL or a
   # file name has no use for the `=`.
-  def urlsafe_base64(n : Int32 = 16, padding : Bool = false) : String
+  def urlsafe_base64(n: Int32 = 16, padding: Bool = false) -> String
     text = Base64.urlsafe_encode(Random.text_of(random_bytes(n)))
     return text if padding
     size = text.bytesize
@@ -287,7 +287,7 @@ pub class Random
   # likelier than another; that multiple is `limit`, found by wrapping
   # below zero, and a `limit` of zero is 2^32 (or 2^64) itself, past every
   # draw, so nothing is thrown away.
-  private def below(n : UInt64) : UInt64
+  private def below(n: UInt64) -> UInt64
     if n <= 4294967296_u64
       return next_u.to_u64 if n == 4294967296_u64
       bound = n.to_u32
@@ -307,7 +307,7 @@ pub class Random
   end
 
   # The bytes as a String, which is how std/base64 takes them.
-  protected def self.text_of(bytes : Array(UInt8)) : String
+  protected def self.text_of(bytes: Array(UInt8)) -> String
     bytes.bytes
   end
 
@@ -315,73 +315,73 @@ pub class Random
   # time it is asked, as the other library's `Random.rand` draws from its
   # default. `Random::Secure.rand(...)` and the rest are these, answered by
   # the operating system instead.
-  def self.next_u : UInt32
+  def self.next_u -> UInt32
     shared.next_u
   end
 
-  def self.next_bool : Bool
+  def self.next_bool -> Bool
     shared.next_bool
   end
 
-  def self.rand : Float64
+  def self.rand -> Float64
     shared.rand
   end
 
-  def self.rand(n : Int32) : Int32
+  def self.rand(n: Int32) -> Int32
     shared.rand(n)
   end
 
-  def self.rand(n : UInt32) : UInt32
+  def self.rand(n: UInt32) -> UInt32
     shared.rand(n)
   end
 
-  def self.rand(n : Int64) : Int64
+  def self.rand(n: Int64) -> Int64
     shared.rand(n)
   end
 
-  def self.rand(n : UInt64) : UInt64
+  def self.rand(n: UInt64) -> UInt64
     shared.rand(n)
   end
 
-  def self.rand(x : Float64) : Float64
+  def self.rand(x: Float64) -> Float64
     shared.rand(x)
   end
 
-  def self.rand(range : Range(Int32, Int32)) : Int32
+  def self.rand(range: Range(Int32, Int32)) -> Int32
     shared.rand(range)
   end
 
-  def self.rand(range : Range(Int64, Int64)) : Int64
+  def self.rand(range: Range(Int64, Int64)) -> Int64
     shared.rand(range)
   end
 
-  def self.rand(range : Range(Float64, Float64)) : Float64
+  def self.rand(range: Range(Float64, Float64)) -> Float64
     shared.rand(range)
   end
 
-  def self.random_bytes(buffer : Array(UInt8)) : Nil
+  def self.random_bytes(buffer: Array(UInt8)) -> Nil
     shared.random_bytes(buffer)
   end
 
-  def self.random_bytes(n : Int32 = 16) : Array(UInt8)
+  def self.random_bytes(n: Int32 = 16) -> Array(UInt8)
     shared.random_bytes(n)
   end
 
-  def self.hex(n : Int32 = 16) : String
+  def self.hex(n: Int32 = 16) -> String
     shared.hex(n)
   end
 
-  def self.base64(n : Int32 = 16) : String
+  def self.base64(n: Int32 = 16) -> String
     shared.base64(n)
   end
 
-  def self.urlsafe_base64(n : Int32 = 16, padding : Bool = false) : String
+  def self.urlsafe_base64(n: Int32 = 16, padding: Bool = false) -> String
     shared.urlsafe_base64(n, padding)
   end
 
-  @@shared : Random? = nil
+  @@shared: Random? = nil
 
-  private def self.shared : Random
+  private def self.shared -> Random
     if generator = @@shared
       return generator
     end
@@ -393,7 +393,7 @@ pub class Random
   # Sixteen bytes of the operating system's, through the same call
   # `Random::Secure` makes. wasm32 seeds from the clocks, as it did before
   # it had a `Random::Secure`.
-  private def self.entropy : UInt64
+  private def self.entropy -> UInt64
     word = 0_u64
     Secure.__sys_fill(pointerof(word).as(UInt8*), 8)
     word
@@ -415,7 +415,7 @@ class Random::Secure < Random
     @inc = 1_u64
   end
 
-  def next_u : UInt32
+  def next_u -> UInt32
     word = 0_u32
     Secure.__sys_fill(pointerof(word).as(UInt8*), 4)
     word
@@ -423,18 +423,18 @@ class Random::Secure < Random
 
   # The whole buffer in one request rather than four bytes at a time.
   @[TapeUnsafe("the OS fills the borrowed byte array during this call")]
-  def random_bytes(buffer : Array(UInt8)) : Nil
+  def random_bytes(buffer: Array(UInt8)) -> Nil
     Secure.__sys_fill(buffer.to_unsafe, buffer.size)
   end
 
-  private def self.shared : Random
+  private def self.shared -> Random
     Secure.new
   end
 
   # *count* bytes at *buffer*, every one from the platform's entropy source,
   # or a panic that says why there are none: a byte that only looks random
   # is never the answer.
-  def self.__sys_fill(buffer : Pointer(UInt8), count : Int32) : Nil
+  def self.__sys_fill(buffer: Pointer(UInt8), count: Int32) -> Nil
     raise "Random::Secure: a negative count of bytes: #{count}" if count < 0
     return if count == 0
     {% if flag?(:linux) %}
@@ -473,7 +473,7 @@ class Random::Secure < Random
   {% if flag?(:linux) %}
     # `getrandom` with no flags: 318 on x86_64, 278 on aarch64. The answer
     # is the count written or a negative errno.
-    private def self.getrandom(buffer : Pointer(UInt8), count : Int64) : Int64
+    private def self.getrandom(buffer: Pointer(UInt8), count: Int64) -> Int64
       result = uninitialized Int64
       {% if flag?(:x86_64) %}
         asm("syscall" : "={rax}"(result)
@@ -504,7 +504,7 @@ class Random::Secure < Random
     # someone else wrote `/dev`, a regular file or a pipe there would
     # otherwise be every key's source.
     @[TapeUnsafe("the OS borrows the static entropy-device path")]
-    private def self.from_device(buffer : Pointer(UInt8), count : Int32) : Nil
+    private def self.from_device(buffer: Pointer(UInt8), count: Int32) -> Nil
       fd = __iyi_open_read(URANDOM.to_unsafe)
       raise "Random::Secure: #{URANDOM} could not be opened (#{fd})" if fd < 0_i64
       unless character_device?(fd)
@@ -530,7 +530,7 @@ class Random::Secure < Random
     # and a 64-bit st_nlink, and 16 into aarch64's, whose st_nlink comes
     # after it; the struct is 144 bytes on the one and 128 on the other.
     # A failed `fstat` answers no.
-    private def self.character_device?(fd : Int64) : Bool
+    private def self.character_device?(fd: Int64) -> Bool
       stat = uninitialized UInt8[144]
       result = uninitialized Int64
       {% if flag?(:x86_64) %}
@@ -557,7 +557,7 @@ end
 struct ::Array(T)
   # Fisher-Yates from the back, `rand(i + 1)` a step: the other library's
   # `shuffle!`, so a seeded generator puts the elements where it would.
-  def shuffle_in_place(random : Std::Random::Random? = nil) : Array(T)
+  def shuffle_in_place(random: Std::Random::Random? = nil) -> Array(T)
     rng = random || Std::Random::Random.new
     i = size - 1
     while i > 0
@@ -570,11 +570,11 @@ struct ::Array(T)
     self
   end
 
-  def shuffle(random : Std::Random::Random? = nil) : Array(T)
+  def shuffle(random: Std::Random::Random? = nil) -> Array(T)
     dup.shuffle_in_place(random)
   end
 
-  def sample(random : Std::Random::Random? = nil) : T
+  def sample(random: Std::Random::Random? = nil) -> T
     raise "sample of an empty array" if empty?
     rng = random || Std::Random::Random.new
     self[rng.rand(size)]
@@ -583,7 +583,7 @@ struct ::Array(T)
   # *n* distinct elements. One is `sample` in a list; more are a reservoir
   # (each element past the first *n* replaces a slot with probability
   # n/(i+1)) shuffled at the end - both as the other library does it.
-  def sample(n : Int32, random : Std::Random::Random? = nil) : Array(T)
+  def sample(n: Int32, random: Std::Random::Random? = nil) -> Array(T)
     raise "sample of a negative count: #{n}" if n < 0
     picked = Array(T).new(n)
     return picked if n == 0
@@ -611,7 +611,7 @@ struct ::StaticArray(T, N)
   # the other library's `StaticArray#shuffle!`, the same draws in the same
   # order, so a seeded generator puts the elements where it would. Its
   # sample of noise does exactly this to a 256-entry permutation table.
-  def shuffle_in_place(random : Std::Random::Random? = nil) : self
+  def shuffle_in_place(random: Std::Random::Random? = nil) -> self
     rng = random || Std::Random::Random.new
     elements = pointerof(@buffer)
     i = N - 1

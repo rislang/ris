@@ -83,13 +83,13 @@ require "./atomic"
 # holds it, bits 1-15 count the spinners `IyiThread.lock_turn` counts, by
 # 2, and each release adds 1 at bit 16.
 class IyiRuntimeLock
-  @@word : UInt64 = 0_u64
+  @@word: UInt64 = 0_u64
 
-  def self.word : Pointer(Atomic(UInt64))
+  def self.word -> Pointer(Atomic(UInt64))
     Pointer(Atomic(UInt64)).new(pointerof(@@word).address)
   end
 
-  def self.lock : Nil
+  def self.lock -> Nil
     word = self.word
     # Read first: a failed take still takes the line for writing, and
     # fifteen helpers spinning on one slowed the holder.
@@ -109,12 +109,12 @@ class IyiRuntimeLock
   end
 
   # One try, no wait and no park: for a walk that must not park here.
-  def self.try_lock : Bool
+  def self.try_lock -> Bool
     word = self.word
     ((seen = word.value.get) & 1_u64) == 0_u64 && (IyiAtomic.rmw(:or, pointerof(@@word), 1_u64, :sequentially_consistent, false) & 1_u64) == 0_u64
   end
 
-  def self.unlock : Nil
+  def self.unlock -> Nil
     word.value.add(0xFFFF_u64)
   end
 end
@@ -135,7 +135,7 @@ end
   # `exit_group` retires the process. 0.1.0 has one thread, so the difference
   # is unobservable, and exit_group is what a program that grows threads
   # wants its panic path to mean.
-  def __iyi_write(fd : Int32, buffer : Void*, count : UInt64) : Int64
+  def __iyi_write(fd: Int32, buffer: Void*, count: UInt64) -> Int64
     result = uninitialized Int64
     {% if flag?(:x86_64) %}
       asm("syscall" : "={rax}"(result)
@@ -153,7 +153,7 @@ end
 
   # `read`, for `read_input` below: 0 on x86_64, 63 on aarch64. Binding
   # libc's for one call would put the whole library back on the link line.
-  def __iyi_read(fd : Int32, buffer : Void*, count : UInt64) : Int64
+  def __iyi_read(fd: Int32, buffer: Void*, count: UInt64) -> Int64
     result = uninitialized Int64
     {% if flag?(:x86_64) %}
       asm("syscall" : "={rax}"(result)
@@ -172,11 +172,11 @@ end
   # `openat`/`close` for `File`. Syscall 257/3 on x86_64, 56/57 on aarch64.
   # `AT_FDCWD` (-100) so a relative path does not need a directory fd.
   # The fourth syscall argument on x86_64 is `r10`, not `rcx`.
-  def __iyi_open_read(path : UInt8*) : Int64
+  def __iyi_open_read(path: UInt8*) -> Int64
     __iyi_openat(path, 0, 0)
   end
 
-  def __iyi_open_write(path : UInt8*) : Int64
+  def __iyi_open_write(path: UInt8*) -> Int64
     # O_WRONLY|O_CREAT|O_TRUNC = 1|64|512, mode 0644.
     __iyi_openat(path, 577, 420)
   end
@@ -185,7 +185,7 @@ end
   # O_TRUNC 512, O_APPEND 1024, the same numbers on x86_64 and aarch64.
   # *perm* reaches only a file the call creates; the umask is applied by
   # the kernel.
-  def __iyi_open_file(path : UInt8*, read : Bool, write : Bool, create : Bool, truncate : Bool, append : Bool, perm : Int32) : Int64
+  def __iyi_open_file(path: UInt8*, read: Bool, write: Bool, create: Bool, truncate: Bool, append: Bool, perm: Int32) -> Int64
     flags = read && write ? 2 : (write ? 1 : 0)
     flags = flags | 64 if create
     flags = flags | 512 if truncate
@@ -193,7 +193,7 @@ end
     __iyi_openat(path, flags, perm)
   end
 
-  def __iyi_openat(path : UInt8*, flags : Int32, mode : Int32) : Int64
+  def __iyi_openat(path: UInt8*, flags: Int32, mode: Int32) -> Int64
     result = uninitialized Int64
     {% if flag?(:x86_64) %}
       asm("syscall" : "={rax}"(result)
@@ -213,7 +213,7 @@ end
 
   # The kernel writes its answer into the number register; an asm with no
   # output let LLVM keep "3" there, and a second close in a row became `read`.
-  def __iyi_close(fd : Int64) : Nil
+  def __iyi_close(fd: Int64) -> Nil
     result = uninitialized Int64
     {% if flag?(:x86_64) %}
       asm("syscall" : "={rax}"(result) : "{rax}"(3_i64), "{rdi}"(fd) : "rcx", "r11", "memory" : "volatile")
@@ -223,7 +223,7 @@ end
   end
 
   # `unlinkat`, with AT_FDCWD and no flags: 263 on x86_64, 35 on aarch64.
-  def __iyi_unlink(path : UInt8*) : Int64
+  def __iyi_unlink(path: UInt8*) -> Int64
     result = uninitialized Int64
     {% if flag?(:x86_64) %}
       asm("syscall" : "={rax}"(result)
@@ -239,18 +239,18 @@ end
     result
   end
 
-  def __iyi_file_read(fd : Int64, buffer : Void*, count : UInt64) : Int64
+  def __iyi_file_read(fd: Int64, buffer: Void*, count: UInt64) -> Int64
     __iyi_read(fd.to_i32, buffer, count)
   end
 
-  def __iyi_file_write(fd : Int64, buffer : Void*, count : UInt64) : Int64
+  def __iyi_file_write(fd: Int64, buffer: Void*, count: UInt64) -> Int64
     __iyi_write(fd.to_i32, buffer, count)
   end
-  def __iyi_write(fd : Int64, buffer : Void*, count : UInt64) : Int64
+  def __iyi_write(fd: Int64, buffer: Void*, count: UInt64) -> Int64
     __iyi_write(fd.to_i32, buffer, count)
   end
 
-  def __iyi_read(fd : Int64, buffer : Void*, count : UInt64) : Int64
+  def __iyi_read(fd: Int64, buffer: Void*, count: UInt64) -> Int64
     __iyi_read(fd.to_i32, buffer, count)
   end
 
@@ -260,7 +260,7 @@ end
   # 0x5401; `ioctl` is 16 on x86_64 and 29 on aarch64). The buffer is a
   # `termios` the answer is written into and nothing reads: 60 bytes is
   # larger than the struct on both architectures.
-  def __iyi_isatty(fd : Int32) : Bool
+  def __iyi_isatty(fd: Int32) -> Bool
     termios = uninitialized UInt8[60]
     result = uninitialized Int64
     {% if flag?(:x86_64) %}
@@ -283,7 +283,7 @@ end
   # 79 on x86_64 and 17 on aarch64, and answers the length it wrote with
   # the terminator in it, or a negative errno. The length this returns
   # does not count the terminator, which is what a String wants.
-  def __iyi_getcwd(buffer : UInt8*, size : UInt64) : Int64
+  def __iyi_getcwd(buffer: UInt8*, size: UInt64) -> Int64
     result = uninitialized Int64
     {% if flag?(:x86_64) %}
       asm("syscall" : "={rax}"(result)
@@ -299,7 +299,7 @@ end
     result <= 0_i64 ? -1_i64 : result - 1_i64
   end
 
-  def __iyi_exit(status : Int32) : NoReturn
+  def __iyi_exit(status: Int32) -> NoReturn
     {% if flag?(:x86_64) %}
       asm("syscall" :: "{rax}"(231_i64), "{rdi}"(status.to_i64) : "rcx", "r11", "memory" : "volatile")
     {% else %}
@@ -334,27 +334,27 @@ end
     fun getcwd(buf : UInt8*, size : UInt64) : UInt8*
   end
 
-  def __iyi_write(fd : Int32, buffer : Void*, count : UInt64) : Int64
+  def __iyi_write(fd: Int32, buffer: Void*, count: UInt64) -> Int64
     LibC.write(fd, buffer, count)
   end
 
-  def __iyi_read(fd : Int32, buffer : Void*, count : UInt64) : Int64
+  def __iyi_read(fd: Int32, buffer: Void*, count: UInt64) -> Int64
     LibC.read(fd, buffer, count)
   end
 
-  def __iyi_write(fd : Int64, buffer : Void*, count : UInt64) : Int64
+  def __iyi_write(fd: Int64, buffer: Void*, count: UInt64) -> Int64
     LibC.write(fd.to_i32, buffer, count)
   end
 
-  def __iyi_read(fd : Int64, buffer : Void*, count : UInt64) : Int64
+  def __iyi_read(fd: Int64, buffer: Void*, count: UInt64) -> Int64
     LibC.read(fd.to_i32, buffer, count)
   end
 
-  def __iyi_isatty(fd : Int32) : Bool
+  def __iyi_isatty(fd: Int32) -> Bool
     LibC.isatty(fd) != 0
   end
 
-  def __iyi_getcwd(buffer : UInt8*, size : UInt64) : Int64
+  def __iyi_getcwd(buffer: UInt8*, size: UInt64) -> Int64
     return -1_i64 if LibC.getcwd(buffer, size).address == 0_u64
     length = 0
     while buffer[length] != 0_u8
@@ -363,11 +363,11 @@ end
     length.to_i64
   end
 
-  def __iyi_open_read(path : UInt8*) : Int64
+  def __iyi_open_read(path: UInt8*) -> Int64
     LibC.open(path, 0).to_i64
   end
 
-  def __iyi_open_write(path : UInt8*) : Int64
+  def __iyi_open_write(path: UInt8*) -> Int64
     # O_WRONLY|O_CREAT|O_TRUNC = 1|0x0200|0x0400, and 0644 for a file the
     # call creates. `open` is declared variadic above, so the mode reaches
     # it on arm64's stack where darwin reads it. A `chmod` to 0644 after it
@@ -381,7 +381,7 @@ end
   # `File.open`'s every mode in darwin's numbers: O_WRONLY 1, O_RDWR 2,
   # O_APPEND 0x8, O_CREAT 0x200, O_TRUNC 0x400. The mode goes through the
   # variadic `open` as `__iyi_open_write`'s does.
-  def __iyi_open_file(path : UInt8*, read : Bool, write : Bool, create : Bool, truncate : Bool, append : Bool, perm : Int32) : Int64
+  def __iyi_open_file(path: UInt8*, read: Bool, write: Bool, create: Bool, truncate: Bool, append: Bool, perm: Int32) -> Int64
     flags = read && write ? 2 : (write ? 1 : 0)
     flags = flags | 0x200 if create
     flags = flags | 0x400 if truncate
@@ -389,23 +389,23 @@ end
     LibC.open(path, flags, perm).to_i64
   end
 
-  def __iyi_close(fd : Int64) : Nil
+  def __iyi_close(fd: Int64) -> Nil
     LibC.close(fd.to_i32)
   end
 
-  def __iyi_unlink(path : UInt8*) : Int64
+  def __iyi_unlink(path: UInt8*) -> Int64
     LibC.unlink(path).to_i64
   end
 
-  def __iyi_file_read(fd : Int64, buffer : Void*, count : UInt64) : Int64
+  def __iyi_file_read(fd: Int64, buffer: Void*, count: UInt64) -> Int64
     LibC.read(fd.to_i32, buffer, count)
   end
 
-  def __iyi_file_write(fd : Int64, buffer : Void*, count : UInt64) : Int64
+  def __iyi_file_write(fd: Int64, buffer: Void*, count: UInt64) -> Int64
     LibC.write(fd.to_i32, buffer, count)
   end
 
-  def __iyi_exit(status : Int32) : NoReturn
+  def __iyi_exit(status: Int32) -> NoReturn
     LibC.exit(status)
   end
 {% elsif flag?(:win32) %}
@@ -586,7 +586,7 @@ end
   # GetStdHandle's constants, by their Win32 names: STD_INPUT_HANDLE (-10),
   # STD_OUTPUT_HANDLE (-11), STD_ERROR_HANDLE (-12). They are negative
   # identifiers reinterpreted as DWORD; as Int32 they spell themselves.
-  def __iyi_std_handle(fd : Int64) : Void*
+  def __iyi_std_handle(fd: Int64) -> Void*
     return LibC.GetStdHandle(-11) if fd == 1_i64
     return LibC.GetStdHandle(-12) if fd == 2_i64
     return LibC.GetStdHandle(-10) if fd == 0_i64
@@ -614,9 +614,9 @@ end
   # written because the caller's loop retries a short write with the same
   # incomplete bytes and would never make progress.
   module IyiConsole
-    @@probed : UInt64 = 0_u64
-    @@console : UInt64 = 0_u64
-    @@vt : UInt64 = 0_u64
+    @@probed: UInt64 = 0_u64
+    @@console: UInt64 = 0_u64
+    @@vt: UInt64 = 0_u64
     # A carry per stream, not one for the module: stdout and stderr are
     # separate console handles and separate byte streams, and a single pair
     # here put a tail held back from one of them in front of the next write
@@ -628,16 +628,16 @@ end
     # three bytes held back and, in its top byte, how many: `write_handle`,
     # which `__iyi_write(2, ...)` reaches with the heap's lock held, joins
     # them on the stack.
-    @@carry_out : UInt64 = 0_u64
-    @@carry_err : UInt64 = 0_u64
+    @@carry_out: UInt64 = 0_u64
+    @@carry_err: UInt64 = 0_u64
     # The console mode a stream had before VT processing was turned on
     # here, and its handle, for `restore_vt`.
-    @@restore_out : UInt64 = 0_u64
-    @@restore_out_mode : Int32 = 0
-    @@restore_err : UInt64 = 0_u64
-    @@restore_err_mode : Int32 = 0
+    @@restore_out: UInt64 = 0_u64
+    @@restore_out_mode: Int32 = 0
+    @@restore_err: UInt64 = 0_u64
+    @@restore_err_mode: Int32 = 0
 
-    def self.console?(fd : Int64, handle : Void*) : Bool
+    def self.console?(fd: Int64, handle: Void*) -> Bool
       return false if fd < 0_i64 || fd > 2_i64
       bit = 1_u64.unsafe_shl(fd.to_u64)
       if @@probed & bit == 0_u64
@@ -648,7 +648,7 @@ end
       @@console & bit != 0_u64
     end
 
-    def self.enable_vt(fd : Int64, handle : Void*) : Nil
+    def self.enable_vt(fd: Int64, handle: Void*) -> Nil
       bit = 1_u64.unsafe_shl(fd.to_u64)
       return if @@vt & bit != 0_u64
       @@vt = @@vt | bit
@@ -670,7 +670,7 @@ end
     # console outlives the program, and it was left with VT processing on
     # for whatever ran in it next, where the C runtime's own teardown, and
     # Crystal's, put the mode back.
-    def self.restore_vt : Nil
+    def self.restore_vt -> Nil
       LibC.SetConsoleMode(Pointer(Void).new(@@restore_err), @@restore_err_mode) if @@restore_err != 0_u64
       LibC.SetConsoleMode(Pointer(Void).new(@@restore_out), @@restore_out_mode) if @@restore_out != 0_u64
       nil
@@ -678,7 +678,7 @@ end
 
     # How many of *count* bytes at *bytes* end a UTF-8 sequence. A lead byte
     # says how many follow: 0xC0 two, 0xE0 three, 0xF0 four.
-    private def self.complete_length(bytes : UInt8*, count : Int32) : Int32
+    private def self.complete_length(bytes: UInt8*, count: Int32) -> Int32
       back = 1
       while back <= 3 && back <= count
         lead = bytes[count - back]
@@ -693,7 +693,7 @@ end
       count
     end
 
-    def self.write(fd : Int64, handle : Void*, buffer : Void*, count : UInt64) : Int64
+    def self.write(fd: Int64, handle: Void*, buffer: Void*, count: UInt64) -> Int64
       enable_vt(fd, handle)
       # Anything that is not the error stream carries as the output one:
       # `console?` has already refused every descriptor outside 0..2, and 0
@@ -710,7 +710,7 @@ end
     # stack instead; a piece of PIECE bytes is at most PIECE UTF-16 units.
     PIECE = 1024
 
-    def self.write_handle(handle : Void*, buffer : Void*, count : UInt64, carry : UInt64*) : Int64
+    def self.write_handle(handle: Void*, buffer: Void*, count: UInt64, carry: UInt64*) -> Int64
       staged = uninitialized UInt8[PIECE]
       wide = uninitialized UInt16[PIECE]
       bytes = pointerof(staged).as(UInt8*)
@@ -771,7 +771,7 @@ end
     # UTF-8 bytes, and a surrogate pair is two wide characters for four.
     # A line longer than that is read in pieces, which is what a reader
     # of a stream does anyway.
-    def self.read(handle : Void*, buffer : Void*, count : UInt64) : Int64
+    def self.read(handle: Void*, buffer: Void*, count: UInt64) -> Int64
       room = count // 3_u64
       room = 1_u64 if room == 0_u64
       read_into(handle, buffer, count, Pointer(UInt16).malloc(room + 1_u64), room)
@@ -780,7 +780,7 @@ end
     # A high surrogate a read ended on, and whether the next read starts a
     # line: the console is one stream, read by whichever of `read` and
     # the stdin reader's thread asks, never both at once.
-    @@carried : UInt16 = 0_u16
+    @@carried: UInt16 = 0_u16
     @@line_start = true
 
     # The read itself, into *wide*, which has room for *capacity* units
@@ -795,7 +795,7 @@ end
     # between the two halves of a surrogate pair. Each piece was converted
     # alone, and the character past the 1,364th of a line came out as two
     # U+FFFD. The high half is carried to the front of the next read.
-    def self.read_into(handle : Void*, buffer : Void*, count : UInt64, wide : UInt16*, capacity : UInt64) : Int64
+    def self.read_into(handle: Void*, buffer: Void*, count: UInt64, wide: UInt16*, capacity: UInt64) -> Int64
       room = count // 3_u64
       room = 1_u64 if room == 0_u64
       room = capacity if room > capacity
@@ -827,7 +827,7 @@ end
     end
   end
 
-  def __iyi_win_write_file(handle : Void*, buffer : Void*, count : UInt64) : Int64
+  def __iyi_win_write_file(handle: Void*, buffer: Void*, count: UInt64) -> Int64
     written = uninitialized Int32
     if LibC.WriteFile(handle, buffer, count.to_i32, pointerof(written), nil) == 0
       return -1_i64
@@ -836,15 +836,15 @@ end
   end
 
   # Whether a descriptor is a terminal, which only the console answers yes to.
-  def __iyi_isatty(fd : Int32) : Bool
+  def __iyi_isatty(fd: Int32) -> Bool
     IyiConsole.console?(fd.to_i64, __iyi_std_handle(fd.to_i64))
   end
 
-  def __iyi_write(fd : Int32, buffer : Void*, count : UInt64) : Int64
+  def __iyi_write(fd: Int32, buffer: Void*, count: UInt64) -> Int64
     __iyi_write(fd.to_i64, buffer, count)
   end
 
-  def __iyi_write(fd : Int64, buffer : Void*, count : UInt64) : Int64
+  def __iyi_write(fd: Int64, buffer: Void*, count: UInt64) -> Int64
     handle = __iyi_std_handle(fd)
     # A standard stream the process was never given - started detached, as
     # a service, or by a GUI program - has no handle, and what is written
@@ -857,15 +857,15 @@ end
 
   # Null, or INVALID_HANDLE_VALUE: `GetStdHandle`'s two ways of saying
   # there is no such stream.
-  def __iyi_win_no_handle?(handle : Void*) : Bool
+  def __iyi_win_no_handle?(handle: Void*) -> Bool
     handle.address == 0_u64 || handle.address == 0xFFFFFFFFFFFFFFFF_u64
   end
 
-  def __iyi_read(fd : Int32, buffer : Void*, count : UInt64) : Int64
+  def __iyi_read(fd: Int32, buffer: Void*, count: UInt64) -> Int64
     __iyi_read(fd.to_i64, buffer, count)
   end
 
-  def __iyi_read(fd : Int64, buffer : Void*, count : UInt64) : Int64
+  def __iyi_read(fd: Int64, buffer: Void*, count: UInt64) -> Int64
     if fd == 0_i64
       handle = LibC.GetStdHandle(-10)
       # No standard input at all is an input with nothing in it.
@@ -907,7 +907,7 @@ end
   # which is the number `CreateDirectoryW` documents.
   IYI_WIN_PATH_LIMIT = 248
 
-  def __iyi_wide_path(path : UInt8*) : UInt16*
+  def __iyi_wide_path(path: UInt8*) -> UInt16*
     # MB_ERR_INVALID_CHARS (8) refuses text that is not UTF-8 (null): with
     # 0, each bad byte became U+FFFD, `x\xFF.txt` and `x\xFE.txt` were one
     # file, and the second write replaced the first.
@@ -931,14 +931,14 @@ end
   # `\\server\share` and `\\?\…` are rooted, and so is `C:\`. `C:x` is
   # relative to that drive's own current directory and `\x` to the current
   # drive, and neither one's length says what the absolute one is.
-  private def __iyi_wide_rooted?(wide : UInt16*) : Bool
+  private def __iyi_wide_rooted?(wide: UInt16*) -> Bool
     return false if wide[0] == 0_u16
     return true if wide[0] == 92_u16 && wide[1] == 92_u16
     return false if wide[1] != 58_u16 # ':'
     wide[2] == 92_u16 || wide[2] == 47_u16
   end
 
-  private def __iyi_wide_long_path(wide : UInt16*) : UInt16*
+  private def __iyi_wide_long_path(wide: UInt16*) -> UInt16*
     full_needed = LibC.GetFullPathNameW(wide, 0, Pointer(UInt16).new(0_u64), Pointer(Pointer(UInt16)).new(0_u64))
     return wide if full_needed <= 0
     full = Pointer(UInt16).malloc(full_needed.to_u64)
@@ -991,7 +991,7 @@ end
   # `String` is the right answer rather than a byte buffer because every
   # caller wants one. The bytes are UTF-8 (CP_UTF8, 65001), which is what an
   # iyi string is.
-  def __iyi_utf8_bytes_from_wide(wide : UInt16*, buffer : UInt8*, limit : Int32) : Int32
+  def __iyi_utf8_bytes_from_wide(wide: UInt16*, buffer: UInt8*, limit: Int32) -> Int32
     LibC.WideCharToMultiByte(65001, 0, wide, -1, buffer, limit,
       Pointer(UInt8).new(0_u64), Pointer(Int32).new(0_u64))
   end
@@ -1002,7 +1002,7 @@ end
   # named `x\uFFFDy.txt`, which does not exist, for a file named with one.
   # Text a program is handed once - its arguments, a console's input -
   # passes 0, where a refusal would lose the rest of it.
-  def __iyi_utf8_size_from_wide(wide : UInt16*, flags : Int32 = 128) : Int32
+  def __iyi_utf8_size_from_wide(wide: UInt16*, flags: Int32 = 128) -> Int32
     needed = LibC.WideCharToMultiByte(65001, flags, wide, -1, Pointer(UInt8).new(0_u64), 0,
       Pointer(UInt8).new(0_u64), Pointer(Int32).new(0_u64))
     needed > 0 ? needed : 0
@@ -1015,7 +1015,7 @@ end
   # database's lock file - refuses `GetFileAttributesW` with
   # ERROR_SHARING_VIOLATION (32), and `File.exists?` said false about a
   # file `dir` lists. Its directory entry answers without opening it.
-  def __iyi_path_attributes(path : UInt8*) : Int32
+  def __iyi_path_attributes(path: UInt8*) -> Int32
     wide = __iyi_wide_path(path)
     return -1 if wide.address == 0_u64
     attributes = LibC.GetFileAttributesW(wide)
@@ -1049,7 +1049,7 @@ end
   # Whether Windows reads *wide* as a DOS device: it resolves `NUL` or
   # `COM9` to `\\.\NUL` or `\\.\COM9`, and nothing else spelled without
   # that prefix resolves there. The longest such name is `\\.\CONOUT$`.
-  private def __iyi_dos_device?(wide : UInt16*) : Bool
+  private def __iyi_dos_device?(wide: UInt16*) -> Bool
     return false if wide[0] == 92_u16 && wide[1] == 92_u16
     full = Pointer(UInt16).malloc(16_u64)
     written = LibC.GetFullPathNameW(wide, 16, full, Pointer(Pointer(UInt16)).new(0_u64))
@@ -1066,7 +1066,7 @@ end
   # and a write handle asked for nothing, so reading a file while it was
   # still open came back as ERROR_SHARING_VIOLATION: that is what
   # `test/cli/io_exercise.ri`'s flush check read as "cannot read".
-  def __iyi_open_read(path : UInt8*) : Int64
+  def __iyi_open_read(path: UInt8*) -> Int64
     wide = __iyi_wide_path(path)
     return -1_i64 if wide.address == 0_u64
     # GENERIC_READ, every share right, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL.
@@ -1081,7 +1081,7 @@ end
   # `File.write` panicked "cannot write" where POSIX writes a dotfile like
   # any other. Such a file is opened as it is and emptied, which keeps
   # its attributes.
-  def __iyi_open_write(path : UInt8*) : Int64
+  def __iyi_open_write(path: UInt8*) -> Int64
     wide = __iyi_wide_path(path)
     return -1_i64 if wide.address == 0_u64
     # GENERIC_WRITE, every share right, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL.
@@ -1108,7 +1108,7 @@ end
   # on the file the call creates, the one bit of a POSIX mode Windows has;
   # the handle itself still writes, as POSIX's does. A hidden or system file
   # a truncating create refuses is emptied in place, as `__iyi_open_write` does.
-  def __iyi_open_file(path : UInt8*, read : Bool, write : Bool, create : Bool, truncate : Bool, append : Bool, perm : Int32) : Int64
+  def __iyi_open_file(path: UInt8*, read: Bool, write: Bool, create: Bool, truncate: Bool, append: Bool, perm: Int32) -> Int64
     wide = __iyi_wide_path(path)
     return -1_i64 if wide.address == 0_u64
     access = read ? -2147483648 : 0
@@ -1126,7 +1126,7 @@ end
     handle.address.to_i64
   end
 
-  def __iyi_close(fd : Int64) : Nil
+  def __iyi_close(fd: Int64) -> Nil
     LibC.CloseHandle(Pointer(Void).new(fd.to_u64))
   end
 
@@ -1144,7 +1144,7 @@ end
   # said it was a link and `File.delete` could not remove it, where POSIX
   # `unlink` removes a link whatever it points at. `RemoveDirectoryW` on
   # the link takes the link and leaves the directory it named.
-  def __iyi_unlink(path : UInt8*) : Int64
+  def __iyi_unlink(path: UInt8*) -> Int64
     wide = __iyi_wide_path(path)
     return -1_i64 if wide.address == 0_u64
     return 0_i64 if LibC.DeleteFileW(wide) != 0
@@ -1170,7 +1170,7 @@ end
   # locked, ERROR_LOCK_VIOLATION - came back from `File.read` as "", an
   # empty file with no word. A pipe whose writer has gone
   # (ERROR_BROKEN_PIPE, 109) and ERROR_HANDLE_EOF (38) are the end.
-  def __iyi_file_read(fd : Int64, buffer : Void*, count : UInt64) : Int64
+  def __iyi_file_read(fd: Int64, buffer: Void*, count: UInt64) -> Int64
     read = uninitialized Int32
     if LibC.ReadFile(Pointer(Void).new(fd.to_u64), buffer,
          count.to_i32, pointerof(read), nil) == 0
@@ -1181,7 +1181,7 @@ end
     read.to_i64
   end
 
-  def __iyi_file_write(fd : Int64, buffer : Void*, count : UInt64) : Int64
+  def __iyi_file_write(fd: Int64, buffer: Void*, count: UInt64) -> Int64
     written = uninitialized Int32
     if LibC.WriteFile(Pointer(Void).new(fd.to_u64), buffer,
          count.to_i32, pointerof(written), nil) == 0
@@ -1195,7 +1195,7 @@ end
   # buffer is too small, the count it needs with the terminator in it:
   # anything over what was offered is a refusal here and the caller
   # comes back with room.
-  def __iyi_getcwd(buffer : UInt8*, size : UInt64) : Int64
+  def __iyi_getcwd(buffer: UInt8*, size: UInt64) -> Int64
     wide = Pointer(UInt16).malloc(4096_u64)
     chars = LibC.GetCurrentDirectoryW(4096, wide)
     if chars > 4096
@@ -1221,7 +1221,7 @@ end
   # (two of them dumped), nothing outside could end them, and on a runner
   # the gate that runs it hung until the job was cancelled at 81 minutes.
   # With `TerminateProcess`, 0 in 1,150.
-  def __iyi_exit(status : Int32) : NoReturn
+  def __iyi_exit(status: Int32) -> NoReturn
     IyiConsole.restore_vt
     __iyi_hold_runtime_for_exit
     LibC.TerminateProcess(LibC.GetCurrentProcess, status)
@@ -1254,7 +1254,7 @@ end
     fun proc_exit = __wasi_proc_exit(code : Int32) : NoReturn
   end
 
-  def __iyi_write(fd : Int32, buffer : Void*, count : UInt64) : Int64
+  def __iyi_write(fd: Int32, buffer: Void*, count: UInt64) -> Int64
     iov = LibWasi::Ciovec.new(buf: buffer.as(UInt8*), buf_len: count.to_i32)
     written = uninitialized Int32
     if LibWasi.fd_write(fd, pointerof(iov), 1, pointerof(written)) != 0
@@ -1263,7 +1263,7 @@ end
     written.to_i64
   end
 
-  def __iyi_read(fd : Int32, buffer : Void*, count : UInt64) : Int64
+  def __iyi_read(fd: Int32, buffer: Void*, count: UInt64) -> Int64
     iov = LibWasi::Ciovec.new(buf: buffer.as(UInt8*), buf_len: count.to_i32)
     read = uninitialized Int32
     if LibWasi.fd_read(fd, pointerof(iov), 1, pointerof(read)) != 0
@@ -1273,50 +1273,50 @@ end
   end
 
   # path_open needs a preopened directory fd this prelude does not have.
-  def __iyi_open_read(path : UInt8*) : Int64
+  def __iyi_open_read(path: UInt8*) -> Int64
     raise "File is not available on wasm32-wasi: path_open needs a preopened directory fd"
   end
 
-  def __iyi_open_write(path : UInt8*) : Int64
+  def __iyi_open_write(path: UInt8*) -> Int64
     raise "File is not available on wasm32-wasi: path_open needs a preopened directory fd"
   end
 
-  def __iyi_open_file(path : UInt8*, read : Bool, write : Bool, create : Bool, truncate : Bool, append : Bool, perm : Int32) : Int64
+  def __iyi_open_file(path: UInt8*, read: Bool, write: Bool, create: Bool, truncate: Bool, append: Bool, perm: Int32) -> Int64
     raise "File is not available on wasm32-wasi: path_open needs a preopened directory fd"
   end
 
-  def __iyi_close(fd : Int64) : Nil
+  def __iyi_close(fd: Int64) -> Nil
   end
 
   # Like path_open, path_unlink_file needs a preopened directory fd and a path
   # relative to it. This prelude has no directory capability to pass.
-  def __iyi_unlink(path : UInt8*) : Int64
+  def __iyi_unlink(path: UInt8*) -> Int64
     raise "File.delete is not available on wasm32-wasi: path_unlink_file needs a preopened directory fd"
   end
 
-  def __iyi_file_read(fd : Int64, buffer : Void*, count : UInt64) : Int64
+  def __iyi_file_read(fd: Int64, buffer: Void*, count: UInt64) -> Int64
     0_i64
   end
 
-  def __iyi_file_write(fd : Int64, buffer : Void*, count : UInt64) : Int64
+  def __iyi_file_write(fd: Int64, buffer: Void*, count: UInt64) -> Int64
     -1_i64
   end
 
-  def __iyi_exit(status : Int32) : NoReturn
+  def __iyi_exit(status: Int32) -> NoReturn
     LibWasi.proc_exit(status)
   end
 
   # WASI has `fd_fdstat_get` and a character-device filetype, which is as
   # close to a terminal as the sandbox gets. Nothing here asks yet, and a
   # guess would be the wrong kind of answer: no terminal, so no escapes.
-  def __iyi_isatty(fd : Int32) : Bool
+  def __iyi_isatty(fd: Int32) -> Bool
     false
   end
 
   # WASI has no working directory: a path is resolved against a
   # preopened directory capability, and the sandbox never names one to
   # the program. `Program.cwd` answers nil here.
-  def __iyi_getcwd(buffer : UInt8*, size : UInt64) : Int64
+  def __iyi_getcwd(buffer: UInt8*, size: UInt64) -> Int64
     -1_i64
   end
 {% else %}
@@ -1336,14 +1336,14 @@ require "./file"
 # Runtime ABI storage has an explicit program lifetime. User containers
 # allocate on the caller's tape instead of entering this internal path.
 class IyiHeap
-  def self.alloc(size : UInt64) : Void*
+  def self.alloc(size: UInt64) -> Void*
     Pointer(Void).new(RisRegion.program_bytes(size, true))
   end
 
   # Allocate-and-copy rather than growth in place, because nothing frees
   # and the old size rides in the sixteen bytes under the pointer, which
   # is the only place that knows it.
-  def self.realloc(pointer : Void*, size : UInt64) : Void*
+  def self.realloc(pointer: Void*, size: UInt64) -> Void*
     return alloc(size) if pointer.address == 0
     old_size = Pointer(UInt64).new(pointer.address - 16).value
     new_pointer = alloc(size)
@@ -1647,7 +1647,7 @@ end
   # and zero for zero. It is what keeps the long division below off the
   # leading zeros of the dividend — 2^100 over a divisor above 2^64 costs
   # the 101 steps its bits ask for, not 128.
-  def __iyi_win_bit_span(word : UInt64) : Int32
+  def __iyi_win_bit_span(word: UInt64) -> Int32
     value = word
     span = 0
     if value.unsafe_shr(32) != 0_u64
@@ -1685,7 +1685,7 @@ end
   # a dividend wider than a word printed 1554060939272 and exited 0, while
   # the same program at -O0 faulted. The word travels through an empty asm
   # here, so the divide that follows is a real one.
-  def __iyi_win_opaque_word(word : UInt64) : UInt64
+  def __iyi_win_opaque_word(word: UInt64) -> UInt64
     answer = uninitialized UInt64
     asm("" : "=r"(answer) : "r"(word) :: "volatile")
     answer
@@ -1711,7 +1711,7 @@ end
   # reason. `std/int`'s `//` and `%` still refuse a zero divisor with a
   # sentence before any of this is reached; what is matched here is what
   # `unsafe_div` and `unsafe_mod` do.
-  def __iyi_win_udivmod128(a : UInt128, b : UInt128, quotient : Pointer(UInt128), remainder : Pointer(UInt128)) : Nil
+  def __iyi_win_udivmod128(a: UInt128, b: UInt128, quotient: Pointer(UInt128), remainder: Pointer(UInt128)) -> Nil
     dividend = a
     divisor = b
     dividend_words = pointerof(dividend).as(Pointer(UInt64))
@@ -1795,7 +1795,7 @@ end
   # signed are MIN again — the wrap the hardware and compiler-rt both
   # answer for a division C leaves undefined. `std/int`'s `//` and `%`
   # refuse that pair before ever reaching here.
-  def __iyi_win_divmod128_signed(a : Int128, b : Int128, quotient : Pointer(Int128), remainder : Pointer(Int128)) : Nil
+  def __iyi_win_divmod128_signed(a: Int128, b: Int128, quotient: Pointer(Int128), remainder: Pointer(Int128)) -> Nil
     left = a
     right = b
     left_words = pointerof(left).as(Pointer(UInt64))
@@ -1870,7 +1870,7 @@ end
   # the stack — `movsd qword ptr [rsp + 8], xmm0` and back — and the high
   # lane went with it. These functions therefore return nothing, and the
   # register is the answer.
-  def __iyi_win_answer128(value : Void*) : Nil
+  def __iyi_win_answer128(value: Void*) -> Nil
     asm("movups ($0), %xmm0" :: "r"(value) : "xmm0" : "volatile")
     nil
   end
@@ -1922,7 +1922,7 @@ end
   # place, and there is no `Float32` arithmetic here to round a single in.
   # The bits come back as an IEEE pattern with *mantissa* stored bits and
   # *bias*, and *top* the exponent that is infinity.
-  def __iyi_win_float_bits(high : UInt64, low : UInt64, mantissa : Int32, bias : Int32, top : Int32) : UInt64
+  def __iyi_win_float_bits(high: UInt64, low: UInt64, mantissa: Int32, bias: Int32, top: Int32) -> UInt64
     return 0_u64 if high == 0_u64 && low == 0_u64
     span = high != 0_u64 ? 64 + __iyi_win_bit_span(high) : __iyi_win_bit_span(low)
     # The value's bits, top bit at 63; what does not fit leaves a 1 in bit
@@ -1959,7 +1959,7 @@ end
   # The magnitude's words and the sign bit of a signed operand: two's
   # complement negated in words, so the most negative value, whose
   # magnitude no `Int128` holds, comes out as the unsigned 2^127.
-  def __iyi_win_signed_float_bits(a : Pointer(Int128), mantissa : Int32, bias : Int32, top : Int32, sign : UInt64) : UInt64
+  def __iyi_win_signed_float_bits(a: Pointer(Int128), mantissa: Int32, bias: Int32, top: Int32, sign: UInt64) -> UInt64
     words = a.as(Pointer(UInt64))
     low = words.value
     high = (words + 1_i64).value
@@ -2001,7 +2001,7 @@ end
   # in 200 runs of `thread_exercise`'s end-under-collections step on a
   # runner, until its threads were resumed from outside. Bounded, so a
   # panic raised by the lock's own holder still ends the program.
-  def __iyi_hold_runtime_for_exit : Nil
+  def __iyi_hold_runtime_for_exit -> Nil
     tries = 0
     while tries < 10_000_000 && !IyiRuntimeLock.try_lock
       {% if flag?(:x86_64) && !flag?(:gc_boehm) %}
@@ -2054,10 +2054,10 @@ fun __iyi_once(flag : Bool*, initializer : Void*) : Nil
 end
 
 class IyiOnce
-  @@holder : UInt64 = 0_u64
-  @@depth : Int32 = 0
+  @@holder: UInt64 = 0_u64
+  @@depth: Int32 = 0
 
-  def self.run(flag : Pointer(UInt8), initializer : Void*) : Nil
+  def self.run(flag: Pointer(UInt8), initializer: Void*) -> Nil
     {% if !flag?(:gc_boehm) && ((flag?(:linux) && (flag?(:x86_64) || flag?(:aarch64))) || (flag?(:darwin) && flag?(:aarch64)) || (!flag?(:gc_none) && ((flag?(:darwin) && flag?(:aarch64)) || (flag?(:win32) && flag?(:x86_64))))) %}
       me = IyiScheduler.current.as(Void*).address
       if IyiAtomic.load(pointerof(@@holder), :acquire, false) != me
@@ -2088,16 +2088,16 @@ fun __iyi_raise_overflow : NoReturn
 end
 
 struct Pointer(T)
-  def [](offset : Int32) : T
+  def [](offset: Int32) -> T
     (self + offset.to_i64).value
   end
 
-  def []=(offset : Int32, value : T) : T
+  def []=(offset: Int32, value: T) -> T
     (self + offset.to_i64).value = value
   end
 
   # Bytes, not elements: every caller here is copying string contents.
-  def copy_from(source : Pointer(T), count : Int32) : Nil
+  def copy_from(source: Pointer(T), count: Int32) -> Nil
     index = 0
     while index < count
       self[index] = source[index]
@@ -2128,19 +2128,19 @@ end
 {% end %}
 
 class IyiDeferNode
-  @proc : Proc(Nil)
-  property next_node : IyiDefer?
+  @proc: Proc(Nil)
+  property next_node: IyiDefer?
   # ris (SPEC 6.1): a `defer`'s node, back in its thread's pool
   # once it ran (`give`); a fiber's own tape guard is never pooled.
-  @pooled : Bool = false
+  @pooled: Bool = false
   @[ThreadLocal]
-  @@free : IyiDeferNode?
+  @@free: IyiDeferNode?
 
-  def initialize(@proc : Proc(Nil))
+  def initialize(@proc: Proc(Nil))
     @next_node = nil
   end
 
-  def self.take(cleanup : Proc(Nil)) : IyiDeferNode
+  def self.take(cleanup: Proc(Nil)) -> IyiDeferNode
     node = @@free
     return IyiDeferNode.new(cleanup).mark_pooled unless node.is_a?(IyiDeferNode)
     @@free = node.next_node.as?(IyiDeferNode)
@@ -2148,24 +2148,24 @@ class IyiDeferNode
     node
   end
 
-  def self.give(node) : Nil
+  def self.give(node) -> Nil
     return unless node.is_a?(IyiDeferNode) && node.@pooled
     node.reuse(-> { })
     node.next_node = @@free
     @@free = node
   end
 
-  protected def mark_pooled : IyiDeferNode
+  protected def mark_pooled -> IyiDeferNode
     @pooled = true
     self
   end
 
-  protected def reuse(cleanup : Proc(Nil)) : Nil
+  protected def reuse(cleanup: Proc(Nil)) -> Nil
     @proc = cleanup
     @next_node = nil
   end
 
-  def run : Nil
+  def run -> Nil
     @proc.call
   end
 end
@@ -2173,16 +2173,16 @@ end
 {% unless (flag?(:linux) && (flag?(:x86_64) || flag?(:aarch64))) || (flag?(:darwin) && flag?(:aarch64)) || (flag?(:win32) && flag?(:x86_64)) %}
   # No fibers on this target, so one global stack is exact.
   class IyiDefers
-    @@head : IyiDefer?
+    @@head: IyiDefer?
     @@unwinding = false
 
-    def self.unwinding? : Bool
+    def self.unwinding? -> Bool
       @@unwinding
     end
 
-    @@tape_cleanup : IyiDeferNode?
+    @@tape_cleanup: IyiDeferNode?
 
-    def self.push_tape : Nil
+    def self.push_tape -> Nil
       node = @@tape_cleanup
       unless node
         node = IyiDeferNode.new(-> { IyiDefers.run_tape })
@@ -2191,32 +2191,32 @@ end
       push(node)
     end
 
-    def self.pop_tape : Nil
+    def self.pop_tape -> Nil
       node = @@tape_cleanup
       return unless node
       @@head = node.next_node
       node.next_node = nil
     end
 
-    def self.run_tape : Nil
+    def self.run_tape -> Nil
       node = @@tape_cleanup
       node.next_node = nil if node
       ::__iyi_tape_release
     end
 
-    def self.push(node : IyiDefer) : Nil
+    def self.push(node: IyiDefer) -> Nil
       node.next_node = @@head
       @@head = node
     end
 
-    def self.pop_run : Nil
+    def self.pop_run -> Nil
       node = @@head
       return unless node
       @@head = node.next_node
       node.run
     end
 
-    def self.drain : Nil
+    def self.drain -> Nil
       @@unwinding = true
       while true
         node = @@head
@@ -2227,26 +2227,26 @@ end
     end
   end
 
-  def __iyi_defer_push(cleanup : Proc(Nil)) : Nil
+  def __iyi_defer_push(cleanup: Proc(Nil)) -> Nil
     IyiDefers.push(IyiDeferNode.new(cleanup))
   end
 
-  def __iyi_defer_pop_run : Nil
+  def __iyi_defer_pop_run -> Nil
     IyiDefers.pop_run
   end
 
-  def __iyi_tape_defer_push : Nil
+  def __iyi_tape_defer_push -> Nil
     IyiDefers.push_tape
   end
 
-  def __iyi_tape_defer_pop : Nil
+  def __iyi_tape_defer_pop -> Nil
     IyiDefers.pop_tape
   end
 
   # `exit` where there are no tasks: the one registry's cleanups, then the
   # process (the concurrency targets' is in concurrency.ri, and so is why
   # `__iyi_flush_std` is).
-  def exit(status : Int32 = 0) : NoReturn
+  def exit(status: Int32 = 0) -> NoReturn
     IyiDefers.drain
     RisRegion.report_stats
     RisHeap.report
@@ -2254,7 +2254,7 @@ end
     __iyi_exit(status)
   end
 
-  def __iyi_flush_std : Nil
+  def __iyi_flush_std -> Nil
     STDOUT.flush
     STDERR.flush
   end
@@ -2267,14 +2267,14 @@ end
 # says a panic is caught. `NoReturn` is a type-system fact `.or_panic`
 # depends on (III.1.3): the fiber never resumes.
 class IyiPanic
-  @@resolver : Proc(Pointer(Void*), Int32, Nil)? = nil
+  @@resolver: Proc(Pointer(Void*), Int32, Nil)? = nil
   # Linux has no stack walk to call: a program that imports `std/debug`
   # installs one, which fills the buffer with the return addresses of the
   # frames whose CFA lies above the address it is given, and answers how
   # many. A program that does not import it captures nothing.
-  @@capturer : Proc(Pointer(Void*), Int32, UInt64, Int32)? = nil
+  @@capturer: Proc(Pointer(Void*), Int32, UInt64, Int32)? = nil
 
-  def self.resolver=(r : Proc(Pointer(Void*), Int32, Nil)?) : Nil
+  def self.resolver=(r: Proc(Pointer(Void*), Int32, Nil)?) -> Nil
     @@resolver = r
   end
 
@@ -2282,7 +2282,7 @@ class IyiPanic
     @@resolver
   end
 
-  def self.capturer=(c : Proc(Pointer(Void*), Int32, UInt64, Int32)?) : Nil
+  def self.capturer=(c: Proc(Pointer(Void*), Int32, UInt64, Int32)?) -> Nil
     @@capturer = c
   end
 
@@ -2293,7 +2293,7 @@ end
 
 # The panic's own write: descriptor 2 directly, no stream object, no error;
 # `print` raises when a pipe closes and `STDERR` may not exist yet.
-private def __iyi_say(text : String) : Nil
+private def __iyi_say(text: String) -> Nil
   written = 0_i64
   total = text.bytesize.to_i64
   while written < total
@@ -2305,7 +2305,7 @@ end
 
 # A panic must reach its defers under too. Format the source line
 # on the stack rather than allocating a String before cleanup can run.
-private def __iyi_say(line : Int32) : Nil
+private def __iyi_say(line: Int32) -> Nil
   bytes = uninitialized UInt8[12]
   buffer = pointerof(bytes).as(UInt8*)
   index = 12
@@ -2336,17 +2336,17 @@ end
   # that - where the rule is that it names none. Nor does a `std` module
   # read from its artifact, `mods\std\deque.rimod`: one did, so a build
   # from artifacts printed a line its build from source did not.
-  private def __iyi_native_library_site?(file : String) : Bool
+  private def __iyi_native_library_site?(file: String) -> Bool
     file.includes?("\\src\\ris") || file.includes?("\\src\\std") || (file.ends_with?(".rimod") && file.includes?("\\std\\"))
   end
 {% else %}
-  private def __iyi_native_library_site?(file : String) : Bool
+  private def __iyi_native_library_site?(file: String) -> Bool
     file.ends_with?(".rimod") && file.includes?("/std/")
   end
 {% end %}
 
-def raise(message : String, file : String = __FILE__,
-          line : Int32 = __LINE__) : NoReturn
+def raise(message: String, file: String = __FILE__,
+          line: Int32 = __LINE__) -> NoReturn
   unwinding = begin
     {% if (flag?(:linux) && (flag?(:x86_64) || flag?(:aarch64))) ||
           (flag?(:darwin) && flag?(:aarch64)) ||
@@ -2439,7 +2439,7 @@ end
 
 # The one word a test needs (`iyi test`): a false condition is a panic
 # naming the site, exiting 1, which is the contract every gate runs on.
-def assert(condition : Bool, message : String = "", file : String = __FILE__, line : Int32 = __LINE__) : Nil
+def assert(condition: Bool, message: String = "", file: String = __FILE__, line: Int32 = __LINE__) -> Nil
   return if condition
   raise(message.empty? ? "assertion failed" : "assertion failed: " + message, file, line)
 end
@@ -2447,7 +2447,7 @@ end
 # ris: a test of a promise not kept yet (SPEC 6.9): it ends here with exit
 # code 77, automake's SKIP, which `ris test` reports as todo, neither pass
 # nor fail. `exit` is every target's, wasm32's included.
-def todo(reason : String) : NoReturn
+def todo(reason: String) -> NoReturn
   STDERR.puts "todo: " + reason
   exit 77
 end
@@ -2465,7 +2465,7 @@ pub struct Cancelled
 end
 
 impl Error for Cancelled
-  def message : String
+  def message -> String
     "cancelled"
   end
 end
@@ -2474,22 +2474,22 @@ end
 # the constant's name rather than an exception type.
 @[OnTape]
 struct TypeCastError
-  @message : String
+  @message: String
 
-  def initialize(@message : String)
+  def initialize(@message: String)
   end
 
-  def message : String
+  def message -> String
     @message
   end
 end
 
-def raise(error : TypeCastError) : NoReturn
+def raise(error: TypeCastError) -> NoReturn
   raise error.message
 end
 
 # Until a `break`.
-def loop(& : -> Nil) : Nil
+def loop(& : -> Nil) -> Nil
   while true
     yield
   end
@@ -2566,7 +2566,7 @@ end
   # Windows documents a zero count as a failed call, so the empty string is
   # answered here rather than asked about — a variable whose value is `""`
   # exists, and `ENV["X"] = ""` is a write the platform keeps.
-  def __iyi_win_env_wide(text : UInt8*, bytes : Int32) : UInt16*
+  def __iyi_win_env_wide(text: UInt8*, bytes: Int32) -> UInt16*
     if bytes == 0
       empty = Pointer(UInt16).malloc(1_u64)
       empty[0] = 0_u16
@@ -2584,7 +2584,7 @@ end
     wide
   end
 
-  def __iyi_win_env_text(wide : UInt16*, count : Int32) : String | Nil
+  def __iyi_win_env_text(wide: UInt16*, count: Int32) -> String | Nil
     return "" if count == 0
     needed = LibC.WideCharToMultiByte(65001, 128, wide, count, Pointer(UInt8).new(0_u64), 0,
       Pointer(UInt8).new(0_u64), Pointer(Int32).new(0_u64))
@@ -2611,7 +2611,7 @@ end
   # 256 characters is one call for every ordinary variable and two for
   # `PATH`; the retry asks for exactly what the first call said it needed,
   # so it repeats only if something grew the value in between.
-  def __iyi_win_env_get(name : UInt8*, name_bytes : Int32) : String | Nil
+  def __iyi_win_env_get(name: UInt8*, name_bytes: Int32) -> String | Nil
     wide = __iyi_win_env_wide(name, name_bytes)
     return nil if wide.address == 0_u64
     room = 256
@@ -2636,7 +2636,7 @@ end
   # false rather than raising when the name or the value is not UTF-8,
   # because the caller in `src/std/env.ri` is the one that knows whether
   # that is a refusal or a nil.
-  def __iyi_win_env_set(name : UInt8*, name_bytes : Int32, value : UInt8*, value_bytes : Int32) : Bool
+  def __iyi_win_env_set(name: UInt8*, name_bytes: Int32, value: UInt8*, value_bytes: Int32) -> Bool
     wide_name = __iyi_win_env_wide(name, name_bytes)
     return false if wide_name.address == 0_u64
     wide_value = __iyi_win_env_wide(value, value_bytes)
@@ -2644,7 +2644,7 @@ end
     LibIyiEnv.SetEnvironmentVariableW(wide_name, wide_value) != 0
   end
 
-  def __iyi_win_env_unset(name : UInt8*, name_bytes : Int32) : Bool
+  def __iyi_win_env_unset(name: UInt8*, name_bytes: Int32) -> Bool
     wide_name = __iyi_win_env_wide(name, name_bytes)
     return false if wide_name.address == 0_u64
     LibIyiEnv.SetEnvironmentVariableW(wide_name, Pointer(UInt16).new(0_u64)) != 0
@@ -2668,16 +2668,16 @@ end
   class IyiEnvironTable
     @@held = Pointer(UInt8*).new(0_u64)
 
-    def self.hold(entries : UInt8**) : Nil
+    def self.hold(entries: UInt8**) -> Nil
       @@held = entries
     end
   end
 
-  def __iyi_environ : UInt8**
+  def __iyi_environ -> UInt8**
     LibIyiEnv.environ
   end
 
-  def __iyi_set_environ(entries : UInt8**) : Nil
+  def __iyi_set_environ(entries: UInt8**) -> Nil
     IyiEnvironTable.hold(entries)
     LibIyiEnv.environ = entries
     nil
@@ -2688,7 +2688,7 @@ end
 class Program
   # The arguments after the program's own name, the way every shell
   # hands them over.
-  def self.args : Array(String)
+  def self.args -> Array(String)
     {% if flag?(:win32) %}
       # The command line, as Windows kept it, and not as the C runtime
       # handed it over. `ARGV_UNSAFE` is the CRT's `argv`, which is the
@@ -2823,7 +2823,7 @@ class Program
   # One variable, or nil. No map of everything: the asking program names
   # what it wants, and a tool that dumps its whole environment into a
   # structure was one `puts` away from leaking it.
-  def self.env(name : String) : String | Nil
+  def self.env(name: String) -> String | Nil
     {% if flag?(:wasm32) %}
       nil
     {% elsif flag?(:win32) %}
@@ -2865,13 +2865,13 @@ class Program
   # 4096 bytes covers POSIX's PATH_MAX and Windows' MAX_PATH; the second
   # try is for a Windows path built with `\\?\`, which reaches 32,767
   # characters and up to three UTF-8 bytes each.
-  def self.cwd : String | Nil
+  def self.cwd -> String | Nil
     answer = cwd_into(4096_u64)
     return answer if answer.is_a?(String)
     cwd_into(98304_u64)
   end
 
-  private def self.cwd_into(size : UInt64) : String | Nil
+  private def self.cwd_into(size: UInt64) -> String | Nil
     buffer = Pointer(UInt8).new(RisRegion.tape_bytes(size))
     length = __iyi_getcwd(buffer, size)
     return nil if length <= 0_i64
@@ -2880,7 +2880,7 @@ class Program
     end
   end
 
-  private def self.string_from(entry : UInt8*) : String
+  private def self.string_from(entry: UInt8*) -> String
     length = 0
     while entry[length] != 0_u8
       length = length + 1
@@ -2933,7 +2933,7 @@ end
   # landed, so `test/cli/panics.sh` saw it once in three runs. `TerminateProcess`
   # ends the process without unwinding anything on this stack, and the
   # exit code is the same 1.
-  def __iyi_win_fault_exit : NoReturn
+  def __iyi_win_fault_exit -> NoReturn
     IyiConsole.restore_vt
     LibC.TerminateProcess(LibC.GetCurrentProcess, 1_i32)
     # Unreachable: the process is gone. Spelled out because the type says
@@ -3019,7 +3019,7 @@ end
     0
   end
 
-  def __iyi_win_install_fault_handler : Nil
+  def __iyi_win_install_fault_handler -> Nil
     LibC.SetErrorMode(3)
     guarantee = 16384_i32
     LibC.SetThreadStackGuarantee(pointerof(guarantee))

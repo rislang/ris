@@ -1,5 +1,5 @@
 class ViewOwner
-  property text : String = ""
+  property text: String = ""
 end
 
 tape do

@@ -8,14 +8,14 @@
 module std/box
 
 pub class Box(T)
-  getter object : T
+  getter object: T
 
-  def initialize(@object : T)
+  def initialize(@object: T)
   end
 
   # This box as a Void*. The caller makes the box (`Box(T).new(object)`),
   # on its tape: the pointer lives as long as the box.
-  def to_unsafe : Void*
+  def to_unsafe -> Void*
     self.as(Void*)
   end
 
@@ -27,7 +27,7 @@ pub class Box(T)
   # was refused for every T, so `Box(String?).unbox` of the null a C
   # callback is handed when there is no data panicked "Unboxing null
   # pointer" where nil is the answer the type has room for.
-  def self.unbox(pointer : Void*) : T
+  def self.unbox(pointer: Void*) -> T
     if pointer.address == 0
       {% if T.nilable? %}
         return nil

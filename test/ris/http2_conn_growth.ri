@@ -7,14 +7,14 @@ import std/http::{Server, Incoming, Outgoing}
 import std/signal::{Signal}
 
 struct Sum
-  def initialize(config : Int32)
+  def initialize(config: Int32)
   end
 
-  def listening(port : Int32) : Nil
+  def listening(port: Int32) -> Nil
     puts "READY"
   end
 
-  def call(req : Incoming, res : Outgoing) : Nil
+  def call(req: Incoming, res: Outgoing) -> Nil
     body = req.body
     sum = 0_i64
     body.each_byte { |b| sum += b.to_i64 }

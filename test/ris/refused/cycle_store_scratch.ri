@@ -5,7 +5,7 @@ class P
     @nodes = Array(String).new(8)
   end
 
-  def walk(t : String, d : Int32) : Int32
+  def walk(t: String, d: Int32) -> Int32
     @nodes << t
     return 0 if d > 3
     s = "#{t}/#{d}"

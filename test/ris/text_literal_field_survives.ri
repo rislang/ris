@@ -1,5 +1,5 @@
 class Kept
-  getter text : String
+  getter text: String
 
   def initialize
     @text = "value #{42}"

@@ -1,4 +1,4 @@
-def invoke(callback : Proc(String, Nil), text : String)
+def invoke(callback: Proc(String, Nil), text: String)
   callback.call(text)
 end
 

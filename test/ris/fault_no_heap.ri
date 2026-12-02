@@ -1,7 +1,7 @@
 module test/ris/fault_no_heap
 
 @[PointerUnsafe("exercise the fault handler with stack ABI buffers")]
-def check_fault : Nil
+def check_fault -> Nil
   # Exercise the non-stack-fault disposition path under the allocation trap.
   # Signal zero cannot alter a real disposition; fake ABI buffers are local.
   info = uninitialized UInt64[16]

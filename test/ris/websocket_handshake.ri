@@ -13,18 +13,18 @@ struct Listening
 end
 
 struct Echo
-  def initialize(config : Int32)
+  def initialize(config: Int32)
   end
 
-  def listening(port : Int32) : Nil
+  def listening(port: Int32) -> Nil
     RisBoard.post(Listening.new)
   end
 
-  def call(req : Incoming, res : Outgoing) : Nil
+  def call(req: Incoming, res: Outgoing) -> Nil
     WebSocket.upgrade(req, res, ["chat"])
   end
 
-  def take_over(socket, leftover : String, res : Outgoing) : Nil
+  def take_over(socket, leftover: String, res: Outgoing) -> Nil
     WebSocket.serve(socket, leftover, res) do |ws|
       got = ws.receive
       ws.send("echo #{got.data}") if got.is_a?(Message)
@@ -35,7 +35,7 @@ end
 
 # A raw handshake offering *extensions*: the answer's status and the
 # Sec-WebSocket- fields, or the body that says why it was refused.
-def offer(port : Int32, extensions : String) : Nil
+def offer(port: Int32, extensions: String) -> Nil
   raw = IyiSocket.connect("127.0.0.1", port).or_panic
   raw.write("GET / HTTP/1.1\r\nHost: h\r\nUpgrade: websocket\r\n" +
             "Connection: Upgrade\r\nSec-WebSocket-Version: 13\r\n" +

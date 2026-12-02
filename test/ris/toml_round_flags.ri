@@ -2,7 +2,7 @@
 # implicit table may be defined once, later, whatever the rounds wrote.
 import std/toml::{TOML, TOMLError}
 
-def doc(twice : Bool) : String
+def doc(twice: Bool) -> String
   io = ""
   40.times do |i|
     io << "[a"; io << i; io << ".b.c.d.e]\nx = \""; io << ("y" * 200); io << "\"\n"

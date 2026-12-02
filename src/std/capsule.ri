@@ -57,12 +57,12 @@ pub struct VarInt
   pub MAX_8BYTE = 4611686018427387903_u64
 
   # Checks if value can be represented as a 62-bit QUIC varint.
-  def self.valid_value?(value : UInt64) : Bool
+  def self.valid_value?(value: UInt64) -> Bool
     value <= MAX
   end
 
   # Calculates the minimum number of bytes required to canonically encode value.
-  def self.encoded_size(value : UInt64) : Int32
+  def self.encoded_size(value: UInt64) -> Int32
     if value <= MAX_1BYTE
       1
     elsif value <= MAX_2BYTE
@@ -77,20 +77,20 @@ pub struct VarInt
   end
 
   # Encodes value into its canonical (minimum-length) QUIC varint representation.
-  def self.encode(value : UInt64) : Bytes
+  def self.encode(value: UInt64) -> Bytes
     encode(value, encoded_size(value))
   end
 
   # Encodes value using an explicit length (1, 2, 4, or 8 bytes).
   # Used to produce canonical encodings or explicit multi-byte encodings as
   # specified in RFC 9000 Appendix A (e.g. 37 encoded in 2, 4, or 8 bytes).
-  def self.encode(value : UInt64, length : Int32) : Bytes
+  def self.encode(value: UInt64, length: Int32) -> Bytes
     # One call, so the bytes are made in the caller's destination.
     Bytes.new(checked(value, length)) { |i| byte(value, length, i) }
   end
 
   # *length*, once it is one a varint has and *value* fits in it.
-  private def self.checked(value : UInt64, length : Int32) : Int32
+  private def self.checked(value: UInt64, length: Int32) -> Int32
     unless length == 1 || length == 2 || length == 4 || length == 8
       raise "invalid varint encoding length: #{length} (must be 1, 2, 4, or 8)"
     end
@@ -111,7 +111,7 @@ pub struct VarInt
 
   # Byte *i* of *value*'s varint of *length* bytes: big-endian, the two
   # high bits of the first naming the length.
-  protected def self.byte(value : UInt64, length : Int32, i : Int32) : UInt8
+  protected def self.byte(value: UInt64, length: Int32, i: Int32) -> UInt8
     shift = ((length - 1 - i) * 8).to_u64
     b = (value.unsafe_shr(shift) & 0xff_u64).to_u8
     return b unless i == 0
@@ -120,7 +120,7 @@ pub struct VarInt
   end
 
   # Decodes a QUIC variable-length integer, returning nil if truncated, overlong, or reserved.
-  def self.decode?(bytes : Bytes, offset : Int32 = 0, strict : Bool = false) : {UInt64, Int32}?
+  def self.decode?(bytes: Bytes, offset: Int32 = 0, strict: Bool = false) -> {UInt64, Int32}?
     return nil if offset < 0 || offset >= bytes.size
     # The room left is measured as `size - offset`, which cannot overflow;
     # `offset + 8` did, and panicked, for an offset within 8 of 2^31 - 1.
@@ -163,7 +163,7 @@ pub struct VarInt
 
   # Decodes a QUIC variable-length integer from *bytes* starting at *offset*.
   # Raises on truncated buffers, reserved values, or overlong encodings (if strict).
-  def self.decode(bytes : Bytes, offset : Int32 = 0, strict : Bool = false) : {UInt64, Int32}
+  def self.decode(bytes: Bytes, offset: Int32 = 0, strict: Bool = false) -> {UInt64, Int32}
     res = decode?(bytes, offset, strict: strict)
     if res.nil?
       if offset < 0 || offset >= bytes.size
@@ -182,11 +182,11 @@ pub struct VarInt
   end
 
   # Strict decoding shorthand: refuses overlong and reserved encodings.
-  def self.decode_strict(bytes : Bytes, offset : Int32 = 0) : {UInt64, Int32}
+  def self.decode_strict(bytes: Bytes, offset: Int32 = 0) -> {UInt64, Int32}
     decode(bytes, offset, strict: true)
   end
 
-  def self.decode_strict?(bytes : Bytes, offset : Int32 = 0) : {UInt64, Int32}?
+  def self.decode_strict?(bytes: Bytes, offset: Int32 = 0) -> {UInt64, Int32}?
     decode?(bytes, offset, strict: true)
   end
 end
@@ -201,21 +201,21 @@ pub struct HttpDatagram
   # stream ID, 2^62 - 1, divided by four.
   pub MAX_QUARTER_STREAM_ID = 1152921504606846975_u64
 
-  @quarter_stream_id : UInt64
-  @payload : Bytes
+  @quarter_stream_id: UInt64
+  @payload: Bytes
 
-  def initialize(@quarter_stream_id : UInt64, @payload : Bytes)
+  def initialize(@quarter_stream_id: UInt64, @payload: Bytes)
     if @quarter_stream_id > MAX_QUARTER_STREAM_ID
       raise "http datagram quarter stream id exceeds maximum 2^60 - 1: #{@quarter_stream_id}"
     end
   end
 
-  getter quarter_stream_id : UInt64
-  getter payload : Bytes
+  getter quarter_stream_id: UInt64
+  getter payload: Bytes
 
   # Maps the quarter stream ID back to the associated HTTP/3 stream ID.
   # Stream ID = Quarter Stream ID * 4.
-  def stream_id : UInt64
+  def stream_id -> UInt64
     @quarter_stream_id * 4_u64
   end
 
@@ -227,7 +227,7 @@ pub struct HttpDatagram
   # datagram for stream 16 - another request's - and `stream_id` answered
   # 16. A stream ID past 2^62 - 1 is left to `new`, whose sentence names
   # the quarter it would be.
-  def self.from_stream_id(stream_id : UInt64, payload : Bytes) : self
+  def self.from_stream_id(stream_id: UInt64, payload: Bytes) -> self
     quarter = stream_id // 4_u64
     if quarter <= MAX_QUARTER_STREAM_ID && (stream_id & 3_u64) != 0_u64
       raise "http datagram stream id #{stream_id} is not a client-initiated bidirectional stream (RFC 9297 Section 2.1)"
@@ -238,14 +238,14 @@ pub struct HttpDatagram
   # Encodes this datagram into the wire format:
   #   Quarter Stream ID (i)
   #   HTTP Datagram Payload (..)
-  def encode : Bytes
+  def encode -> Bytes
     # One call, so the bytes are made in the caller's destination.
     Bytes.new(VarInt.encoded_size(@quarter_stream_id) + @payload.size) { |i|
       encoded_byte(i)
     }
   end
 
-  private def encoded_byte(i : Int32) : UInt8
+  private def encoded_byte(i: Int32) -> UInt8
     head = VarInt.encoded_size(@quarter_stream_id)
     i < head ? VarInt.byte(@quarter_stream_id, head, i) : @payload[i - head]
   end
@@ -253,7 +253,7 @@ pub struct HttpDatagram
   # Decodes an HTTP Datagram from a byte slice.
   # Decodes an HTTP Datagram, returning nil if truncated or if the Quarter
   # Stream ID is past 2^60 - 1, which RFC 9297 Section 2.1 makes an error.
-  def self.decode?(bytes : Bytes, offset : Int32 = 0, strict : Bool = false) : {HttpDatagram, Int32}?
+  def self.decode?(bytes: Bytes, offset: Int32 = 0, strict: Bool = false) -> {HttpDatagram, Int32}?
     return nil if offset < 0 || offset >= bytes.size
 
     q_res = VarInt.decode?(bytes, offset, strict: strict)
@@ -273,7 +273,7 @@ pub struct HttpDatagram
   # a Quarter Stream ID past 2^60 - 1.
   # Overlong quarter-stream IDs in strict mode raise the varint overlong
   # sentence rather than pretending the buffer was truncated.
-  def self.decode(bytes : Bytes, offset : Int32 = 0, strict : Bool = false) : {HttpDatagram, Int32}
+  def self.decode(bytes: Bytes, offset: Int32 = 0, strict: Bool = false) -> {HttpDatagram, Int32}
     res = decode?(bytes, offset, strict: false)
     if res.nil?
       q_res = VarInt.decode?(bytes, offset)
@@ -306,29 +306,29 @@ end
 
 @[OnTape]
 pub struct Capsule
-  @capsule_type : UInt64
-  @value : Bytes
+  @capsule_type: UInt64
+  @value: Bytes
 
-  def initialize(@capsule_type : UInt64, @value : Bytes)
+  def initialize(@capsule_type: UInt64, @value: Bytes)
   end
 
-  getter capsule_type : UInt64
-  getter value : Bytes
+  getter capsule_type: UInt64
+  getter value: Bytes
 
-  def datagram? : Bool
+  def datagram? -> Bool
     @capsule_type == CapsuleType::DATAGRAM
   end
 
-  def close_webtransport_session? : Bool
+  def close_webtransport_session? -> Bool
     @capsule_type == CapsuleType::CLOSE_WEBTRANSPORT_SESSION
   end
 
-  def drain_webtransport_session? : Bool
+  def drain_webtransport_session? -> Bool
     @capsule_type == CapsuleType::DRAIN_WEBTRANSPORT_SESSION
   end
 
   # Returns true if this capsule type is unrecognized by base specifications.
-  def unknown? : Bool
+  def unknown? -> Bool
     !datagram? && !close_webtransport_session? && !drain_webtransport_session?
   end
 
@@ -336,7 +336,7 @@ pub struct Capsule
   #   Capsule Type (i)
   #   Capsule Length (i)
   #   Capsule Value (..)
-  def encode : Bytes
+  def encode -> Bytes
     # One call, so the bytes are made in the caller's destination.
     Bytes.new(VarInt.encoded_size(@capsule_type) +
               VarInt.encoded_size(@value.size.to_u64) + @value.size) { |i|
@@ -344,7 +344,7 @@ pub struct Capsule
     }
   end
 
-  private def encoded_byte(i : Int32) : UInt8
+  private def encoded_byte(i: Int32) -> UInt8
     type = @capsule_type
     size = @value.size.to_u64
     type_end = VarInt.encoded_size(type)
@@ -362,7 +362,7 @@ pub struct Capsule
   # Returns {Capsule, total_bytes_consumed}.
   # Refuses truncated capsules or lengths that overrun the buffer.
   # Decodes a single capsule, returning nil if truncated or length overruns buffer.
-  def self.decode?(bytes : Bytes, offset : Int32 = 0, strict : Bool = false) : {Capsule, Int32}?
+  def self.decode?(bytes: Bytes, offset: Int32 = 0, strict: Bool = false) -> {Capsule, Int32}?
     return nil if offset < 0 || offset >= bytes.size
 
     t_res = VarInt.decode?(bytes, offset, strict: strict)
@@ -390,7 +390,7 @@ pub struct Capsule
   end
 
   # Decodes a single capsule from bytes starting at offset, raising on error.
-  def self.decode(bytes : Bytes, offset : Int32 = 0, strict : Bool = false) : {Capsule, Int32}
+  def self.decode(bytes: Bytes, offset: Int32 = 0, strict: Bool = false) -> {Capsule, Int32}
     if offset < 0 || offset >= bytes.size
       raise "truncated capsule: buffer empty or offset beyond end"
     end
@@ -425,7 +425,7 @@ end
 pub struct CapsuleReader
   # Decodes all capsules in buffer into an array.
   # Preserves unknown capsules in the list for inspection.
-  def self.read_all(bytes : Bytes, strict : Bool = false) : Array(Capsule)
+  def self.read_all(bytes: Bytes, strict: Bool = false) -> Array(Capsule)
     capsules = [] of Capsule
     offset = 0
     while offset < bytes.size
@@ -438,7 +438,7 @@ pub struct CapsuleReader
 
   # Decodes capsules from stream buffer, actively skipping unknown types
   # and returning only recognized capsules, demonstrating RFC 9297 extensibility.
-  def self.read_known(bytes : Bytes, strict : Bool = false) : Array(Capsule)
+  def self.read_known(bytes: Bytes, strict: Bool = false) -> Array(Capsule)
     capsules = [] of Capsule
     offset = 0
     while offset < bytes.size
@@ -453,8 +453,8 @@ pub struct CapsuleReader
 
   # Appends the known capsules to *capsules* and answers how many unknown
   # ones it skipped.
-  def self.read_with_skip_count(bytes : Bytes, capsules : Array(Capsule),
-                                strict : Bool = false) : Int32
+  def self.read_with_skip_count(bytes: Bytes, capsules: Array(Capsule),
+                                strict: Bool = false) -> Int32
     skipped = 0
     offset = 0
     while offset < bytes.size
@@ -478,7 +478,7 @@ pub struct ExtendedConnect
   # Setting identifier enabling Extended CONNECT protocol negotiation.
   pub SETTINGS_ENABLE_CONNECT_PROTOCOL = 0x08_u64
 
-  def self.settings_id : UInt64
+  def self.settings_id -> UInt64
     SETTINGS_ENABLE_CONNECT_PROTOCOL
   end
 
@@ -495,7 +495,7 @@ pub struct ExtendedConnect
   pub PROTOCOL_WEBSOCKET    = "websocket"
 
   # Validates whether the given parameters form a valid Extended CONNECT request.
-  def self.valid_request?(method : String, protocol : String?, scheme : String?, authority : String?, path : String?) : Bool
+  def self.valid_request?(method: String, protocol: String?, scheme: String?, authority: String?, path: String?) -> Bool
     return false unless method == METHOD_CONNECT
     return false if protocol.nil? || protocol.empty?
     return false if scheme.nil? || scheme.empty?
@@ -505,7 +505,7 @@ pub struct ExtendedConnect
   end
 
   # Validates whether a response status code establishes the Extended CONNECT tunnel (2xx).
-  def self.valid_response?(status : Int32) : Bool
+  def self.valid_response?(status: Int32) -> Bool
     status >= 200 && status < 300
   end
 end
@@ -518,16 +518,16 @@ pub struct CapsuleProtocol
   pub HEADER_NAME  = "Capsule-Protocol"
   pub HEADER_VALUE = "?1"
 
-  def self.header_name : String
+  def self.header_name -> String
     HEADER_NAME
   end
 
-  def self.header_value : String
+  def self.header_value -> String
     HEADER_VALUE
   end
 
   # Checks if a header key-value pair enables the Capsule Protocol.
-  def self.valid_header?(name : String, value : String) : Bool
+  def self.valid_header?(name: String, value: String) -> Bool
     name.downcase == "capsule-protocol" && is_capsule_protocol_header?(value)
   end
 
@@ -535,7 +535,7 @@ pub struct CapsuleProtocol
   # Section 4.2), is the Boolean true. Its parameters are parsed and then
   # ignored, as RFC 9297 Section 3.4 requires of unknown ones; a value that
   # does not parse as an Item is as if the field were absent.
-  def self.is_capsule_protocol_header?(value : String) : Bool
+  def self.is_capsule_protocol_header?(value: String) -> Bool
     p = value
     n = value.bytesize
     i = skip_spaces(p, 0, n)
@@ -556,27 +556,27 @@ pub struct CapsuleProtocol
     skip_spaces(p, i, n) == n
   end
 
-  private def self.skip_spaces(p : String, i : Int32, n : Int32) : Int32
+  private def self.skip_spaces(p: String, i: Int32, n: Int32) -> Int32
     while i < n && p[i] == 32_u8
       i = i + 1
     end
     i
   end
 
-  private def self.lcalpha?(b : UInt8) : Bool
+  private def self.lcalpha?(b: UInt8) -> Bool
     b >= 97_u8 && b <= 122_u8
   end
 
-  private def self.alpha?(b : UInt8) : Bool
+  private def self.alpha?(b: UInt8) -> Bool
     lcalpha?(b) || (b >= 65_u8 && b <= 90_u8)
   end
 
-  private def self.digit?(b : UInt8) : Bool
+  private def self.digit?(b: UInt8) -> Bool
     b >= 48_u8 && b <= 57_u8
   end
 
   # tchar (RFC 9110 Section 5.6.2) and the ":" and "/" a token may also hold.
-  private def self.token_char?(b : UInt8) : Bool
+  private def self.token_char?(b: UInt8) -> Bool
     return true if alpha?(b) || digit?(b)
     case b
     when 33_u8, 35_u8, 36_u8, 37_u8, 38_u8, 39_u8, 42_u8, 43_u8, 45_u8, 46_u8, 47_u8, 58_u8, 94_u8, 95_u8, 96_u8, 124_u8, 126_u8
@@ -588,7 +588,7 @@ pub struct CapsuleProtocol
 
   # Where the bare item (RFC 8941 Section 4.2.3) starting at *i* ends, or -1
   # when there is none there.
-  private def self.bare_item_end(p : String, i : Int32, n : Int32) : Int32
+  private def self.bare_item_end(p: String, i: Int32, n: Int32) -> Int32
     return -1 if i >= n
     c = p[i]
     if c == 45_u8 || digit?(c)
@@ -1189,32 +1189,32 @@ spec capsule.8
   capsule_assert_i32 5, checked.encode.size, "encode makes the whole capsule"
 end
 
-private def capsule_assert_true(cond : Bool, msg : String) : Bool
+private def capsule_assert_true(cond: Bool, msg: String) -> Bool
   raise "ASSERTION FAILED: #{msg}" unless cond
   true
 end
 
-private def capsule_assert_false(cond : Bool, msg : String) : Bool
+private def capsule_assert_false(cond: Bool, msg: String) -> Bool
   raise "ASSERTION FAILED: #{msg}" if cond
   true
 end
 
-private def capsule_assert_u64(expected : UInt64, actual : UInt64, msg : String) : Bool
+private def capsule_assert_u64(expected: UInt64, actual: UInt64, msg: String) -> Bool
   raise "ASSERTION FAILED: #{msg}\n  expected #{expected}\n  got      #{actual}" unless expected == actual
   true
 end
 
-private def capsule_assert_i32(expected : Int32, actual : Int32, msg : String) : Bool
+private def capsule_assert_i32(expected: Int32, actual: Int32, msg: String) -> Bool
   raise "ASSERTION FAILED: #{msg}\n  expected #{expected}\n  got      #{actual}" unless expected == actual
   true
 end
 
-private def capsule_assert_str(expected : String, actual : String, msg : String) : Bool
+private def capsule_assert_str(expected: String, actual: String, msg: String) -> Bool
   raise "ASSERTION FAILED: #{msg}\n  expected #{expected.inspect}\n  got      #{actual.inspect}" unless expected == actual
   true
 end
 
-private def capsule_assert_bytes(expected : Bytes, actual : Bytes, msg : String) : Bool
+private def capsule_assert_bytes(expected: Bytes, actual: Bytes, msg: String) -> Bool
   raise "ASSERTION FAILED: #{msg}\n  expected size #{expected.size}\n  got      size #{actual.size}" unless expected.size == actual.size
   i = 0
   while i < expected.size

@@ -6,31 +6,31 @@ module test/borrowed_nilable_array
 # pointer"); std/tls's handshake_secret with an always-nil PSK hit it.
 
 class Ticket
-  getter psk : Array(UInt8)
+  getter psk: Array(UInt8)
 
-  def initialize(@psk : Array(UInt8))
+  def initialize(@psk: Array(UInt8))
   end
 end
 
 class Schedule
-  def early(psk : Array::View(UInt8)) : Array(UInt8)
+  def early(psk: Array::View(UInt8)) -> Array(UInt8)
     out = [] of UInt8
     psk.each { |b| out << b }
     out
   end
 
-  def early : Array(UInt8)
+  def early -> Array(UInt8)
     [0_u8]
   end
 
-  def handshake(shared : Array::View(UInt8), psk : Array(UInt8)? = nil) : Array(UInt8)
+  def handshake(shared: Array::View(UInt8), psk: Array(UInt8)? = nil) -> Array(UInt8)
     e = psk ? early(psk) : early
     e << shared.size.to_u8
     e
   end
 end
 
-def run(s : Schedule, secret : Array(UInt8), offered : Ticket?, id : Int32) : Int32
+def run(s: Schedule, secret: Array(UInt8), offered: Ticket?, id: Int32) -> Int32
   psk = nil.as(Array(UInt8)?)
   if id >= 0
     return -1 unless offered
@@ -39,7 +39,7 @@ def run(s : Schedule, secret : Array(UInt8), offered : Ticket?, id : Int32) : In
   s.handshake(secret, psk).size
 end
 
-def never(s : Schedule, secret : Array(UInt8)) : Int32
+def never(s: Schedule, secret: Array(UInt8)) -> Int32
   psk = nil
   s.handshake(secret, psk).size
 end

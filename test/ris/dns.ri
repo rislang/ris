@@ -9,7 +9,7 @@ import std/udp::{UdpSocket}
 # of them, TXT strings, an HTTPS record, then a resolver over loopback -
 # CNAMEs over UDP, and a truncated answer asked again over TCP.
 
-def unhex(text : String) : String
+def unhex(text: String) -> String
   String.build(text.bytesize // 2) do |writer|
     at = 0
     while at < text.bytesize
@@ -19,11 +19,11 @@ def unhex(text : String) : String
   end
 end
 
-def digit(byte : UInt8) : Int32
+def digit(byte: UInt8) -> Int32
   byte <= 57_u8 ? byte.to_i32 - 48 : byte.to_i32 - 87
 end
 
-def hex(bytes : String) : String
+def hex(bytes: String) -> String
   text = ""
   bytes.each_byte do |byte|
     text << "0123456789abcdef"[byte.to_i32 >> 4, 1]
@@ -32,13 +32,13 @@ def hex(bytes : String) : String
   text
 end
 
-def dotted(data : String) : String
+def dotted(data: String) -> String
   "#{data.byte_at(0)}.#{data.byte_at(1)}.#{data.byte_at(2)}.#{data.byte_at(3)}"
 end
 
 # The answer to *query* (a plain one: header and question only) with
 # *count* records after it and *flags*.
-def answer(query : String, flags : Int32, count : Int32, records : String) : String
+def answer(query: String, flags: Int32, count: Int32, records: String) -> String
   String.build(query.bytesize + records.bytesize) do |w|
     w.push(query.byte_at(0))
     w.push(query.byte_at(1))
@@ -61,7 +61,7 @@ end
 # CNAME web.<the question's domain> at the question's name, then one
 # address record of *type* at the target: the target's owner a pointer
 # to the CNAME's data, which is itself a label and a pointer.
-def chain(query : String, type : Int32) : String
+def chain(query: String, type: Int32) -> String
   target = query.bytesize + 12
   String.build(64) do |w|
     unhex("c00c0005000100000e10000603776562c010").each_byte { |b| w.push(b) }
@@ -79,13 +79,13 @@ def chain(query : String, type : Int32) : String
 end
 
 struct UdpReady
-  getter ok : Bool
+  getter ok: Bool
 
-  def initialize(@ok : Bool)
+  def initialize(@ok: Bool)
   end
 end
 
-def serve_udp(port : Int32) : Nil
+def serve_udp(port: Int32) -> Nil
   server = UdpSocket.bind("127.0.0.1", port)
   RisBoard.post(UdpReady.new(true))
   4.times do
@@ -108,7 +108,7 @@ def serve_udp(port : Int32) : Nil
   server.close
 end
 
-def serve_tcp(server : IyiSocket) : Nil
+def serve_tcp(server: IyiSocket) -> Nil
   conn = server.accept
   server.close
   return unless conn.is_a?(IyiSocket)

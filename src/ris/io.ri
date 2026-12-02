@@ -6,19 +6,19 @@
 
 @[OnTape]
 class IyiIO
-  @fd : Int64
-  @closed : Bool
-  @eof : Bool
-  property sync : Bool
+  @fd: Int64
+  @closed: Bool
+  @eof: Bool
+  property sync: Bool
 
-  @read_buffer : Pointer(UInt8)
-  @read_capacity : Int32
-  @read_pos : Int32
-  @read_limit : Int32
+  @read_buffer: Pointer(UInt8)
+  @read_capacity: Int32
+  @read_pos: Int32
+  @read_limit: Int32
 
-  @write_buffer : Pointer(UInt8)
-  @write_capacity : Int32
-  @write_pos : Int32
+  @write_buffer: Pointer(UInt8)
+  @write_capacity: Int32
+  @write_pos: Int32
   {% if flag?(:win32) %}
     # A console a file was opened on - `CON`, `CONIN$`, `CONOUT$` - is
     # written and read wide, as the standard streams' consoles are, with a
@@ -26,11 +26,11 @@ class IyiIO
     # `ReadFile` it was the console's code page: `çay ğ` written to
     # `CONOUT$` showed as `├ºay ─ƒ`, and `Türkçe ğ` typed at `CONIN$` read
     # as eight bytes of code page 437, `ğ` folded to `g`.
-    @console : Bool = false
-    @console_carry : UInt64 = 0_u64
+    @console: Bool = false
+    @console_carry: UInt64 = 0_u64
   {% end %}
 
-  def initialize(@fd : Int64, buffer_size : Int32 = 4096, @sync : Bool = false)
+  def initialize(@fd: Int64, buffer_size: Int32 = 4096, @sync: Bool = false)
     @closed = false
     @eof = false
 
@@ -57,38 +57,38 @@ class IyiIO
   end
 
   # A stream retained for the program's lifetime, such as a log sink.
-  def self.on_program(fd : Int64, buffer_size : Int32 = 4096,
-                      sync : Bool = false) : IyiIO
+  def self.on_program(fd: Int64, buffer_size: Int32 = 4096,
+                      sync: Bool = false) -> IyiIO
     io = RisRegion.program_object(IyiIO)
     RisRegion.storage_scope { io.initialize(fd, buffer_size, sync) }
     io
   end
 
-  def self.new(fd : Int32, buffer_size : Int32 = 4096, sync : Bool = false) : IyiIO
+  def self.new(fd: Int32, buffer_size: Int32 = 4096, sync: Bool = false) -> IyiIO
     new(fd.to_i64, buffer_size, sync)
   end
 
-  def fd : Int32
+  def fd -> Int32
     @fd.to_i32
   end
 
-  def handle : Int64
+  def handle -> Int64
     @fd
   end
 
-  def write_pos : Int32
+  def write_pos -> Int32
     @write_pos
   end
 
-  def write_capacity : Int32
+  def write_capacity -> Int32
     @write_capacity
   end
 
-  def closed? : Bool
+  def closed? -> Bool
     @closed
   end
 
-  def eof? : Bool
+  def eof? -> Bool
     return true if @closed
     return false if @read_pos < @read_limit
     return true if @eof
@@ -101,11 +101,11 @@ class IyiIO
   # see the size of. Nor is a withdrawn one (-2, `low_level_read`): taken
   # for the end, it ended for good a stream whose read a cancelled task
   # had begun, and the next line was never read.
-  def read_failed? : Bool
+  def read_failed? -> Bool
     @read_limit < 0
   end
 
-  private def fill_buffer : Int32
+  private def fill_buffer -> Int32
     return 0 if @closed || @eof
     @read_pos = 0
     @read_limit = 0
@@ -125,7 +125,7 @@ class IyiIO
   # count of 1,500,000,000 took 1.6 GB. It starts at the stream's buffer,
   # the most one piece is, so one doubling holds the next piece.
   # A byte read borrows the existing buffer; no temporary text is built.
-  def read_byte : UInt8?
+  def read_byte -> UInt8?
     raise "cannot read from closed IO" if @closed
     if @read_pos >= @read_limit
       return nil if @eof || fill_buffer <= 0
@@ -135,7 +135,7 @@ class IyiIO
     byte
   end
 
-  def read_bytes(count : Int32) : String
+  def read_bytes(count: Int32) -> String
     raise "cannot read from closed IO" if @closed
     return "" if count <= 0
 
@@ -156,7 +156,7 @@ class IyiIO
 
   # Up to *count* bytes as text on the caller's tape: what is buffered,
   # then one fill of the buffer when it is empty. Empty at the end.
-  def read_str(count : Int32) : String
+  def read_str(count: Int32) -> String
     String.build(count < @read_capacity ? (count < 1 ? 1 : count) : @read_capacity) do |w|
       read_str(count, w)
     end
@@ -164,7 +164,7 @@ class IyiIO
 
   # The same bytes appended to the caller's *into*, read straight from
   # the buffer with no text built between; answers how many (0 at the end).
-  def read_str(count : Int32, into : String::Builder) : Int32
+  def read_str(count: Int32, into: String::Builder) -> Int32
     raise "cannot read from closed IO" if @closed
     return 0 if count <= 0
     if @read_pos >= @read_limit
@@ -185,7 +185,7 @@ class IyiIO
 
   # ris: a pooled stream (`Std::Io::RisPipeEnd`) taken again for a new
   # descriptor keeps its buffers and starts over.
-  protected def reopen(fd : Int64, sync : Bool) : Nil
+  protected def reopen(fd: Int64, sync: Bool) -> Nil
     @fd = fd
     @sync = sync
     @closed = false
@@ -204,7 +204,7 @@ class IyiIO
   # string holds: in Int32, doubling 1 GiB panicked "arithmetic overflow",
   # and `File.read` of any file over 1 GiB - 64 KiB with it. *size* is
   # what the file says it holds, for `read_sized`.
-  def read_all(size : Int64 = 0_i64) : String
+  def read_all(size: Int64 = 0_i64) -> String
     raise "cannot read from closed IO" if @closed
     return read_sized(size.to_i32) if size > 0_i64 && size < 2147483647_i64 && @read_pos >= @read_limit && !@eof
 
@@ -232,7 +232,7 @@ class IyiIO
   # Straight into the string: grown and then copied out, `File.read` of a
   # 256 MB file peaked at 774 MB of working set, three times the file. A
   # file that came up short is cut to what came; one that grew reads on.
-  private def read_sized(size : Int32) : String
+  private def read_sized(size: Int32) -> String
     filled = 0
     got = 0_i64
     text = String.new(size) do |buffer|
@@ -246,7 +246,7 @@ class IyiIO
     text[0, filled]
   end
 
-  def read_line(chomp : Bool = false) : String?
+  def read_line(chomp: Bool = false) -> String?
     raise "cannot read from closed IO" if @closed
 
     if @read_pos >= @read_limit
@@ -286,11 +286,11 @@ class IyiIO
     chomp ? text.chomp : text
   end
 
-  def gets(chomp : Bool = false) : String?
+  def gets(chomp: Bool = false) -> String?
     read_line(chomp)
   end
 
-  def write(bytes : Pointer(UInt8), count : Int32) : Nil
+  def write(bytes: Pointer(UInt8), count: Int32) -> Nil
     raise "cannot write to closed IO" if @closed
     return if count <= 0
 
@@ -327,18 +327,18 @@ class IyiIO
     flush if @sync
   end
 
-  def write(text : String) : Nil
+  def write(text: String) -> Nil
     write(text.to_unsafe, text.bytesize)
   end
 
   # Tape text, written where it lies.
-  def write(text : String) : Nil
+  def write(text: String) -> Nil
     write(text.to_unsafe, text.bytesize)
   end
 
   # One write of the line on a sync stream: the text and its newline as two
   # let another thread's line in between - 750 of 80,000 lines from four.
-  def write_line(text : String = "") : Nil
+  def write_line(text: String = "") -> Nil
     if @sync
       print(String.build(text.bytesize + 1) { |writer| writer << text << '\n' })
     else
@@ -347,27 +347,27 @@ class IyiIO
     end
   end
 
-  def print(text : String) : Nil
+  def print(text: String) -> Nil
     write(text)
   end
 
-  def print(value) : Nil
+  def print(value) -> Nil
     write(value.to_s)
   end
 
-  def puts(text : String) : Nil
+  def puts(text: String) -> Nil
     text.bytesize > 0 && text.to_unsafe[text.bytesize - 1] == 10_u8 ? write(text) : write_line(text)
   end
 
-  def puts : Nil
+  def puts -> Nil
     write_line("")
   end
 
-  def puts(value) : Nil
+  def puts(value) -> Nil
     write_line(value.to_s)
   end
 
-  def flush : Nil
+  def flush -> Nil
     return if @closed
     if @write_pos > 0
       written = 0_i64
@@ -381,14 +381,14 @@ class IyiIO
     end
   end
 
-  def close : Nil
+  def close -> Nil
     return if @closed
     flush if @write_pos > 0
     low_level_close(@fd)
     @closed = true
   end
 
-  private def low_level_read(target_fd : Int64, buffer : Void*, count : UInt64) : Int64
+  private def low_level_read(target_fd: Int64, buffer: Void*, count: UInt64) -> Int64
     {% if (flag?(:linux) && (flag?(:x86_64) || flag?(:aarch64))) || (flag?(:darwin) && flag?(:aarch64)) %}
       if target_fd == 0_i64
         outcome = iyi_read(0, buffer, count)
@@ -416,7 +416,7 @@ class IyiIO
     {% end %}
   end
 
-  private def low_level_write(target_fd : Int64, buffer : Void*, count : UInt64) : Int64
+  private def low_level_write(target_fd: Int64, buffer: Void*, count: UInt64) -> Int64
     {% if flag?(:win32) %}
       if target_fd == 1_i64 || target_fd == 2_i64
         __iyi_write(target_fd.to_i32, buffer, count)
@@ -430,7 +430,7 @@ class IyiIO
     {% end %}
   end
 
-  private def low_level_close(target_fd : Int64) : Nil
+  private def low_level_close(target_fd: Int64) -> Nil
     __iyi_close(target_fd)
   end
 end
@@ -442,35 +442,35 @@ STDIN  = IyiIO.on_program(0_i64, buffer_size: 4096, sync: false)
 STDOUT = IyiIO.on_program(1_i64, buffer_size: 4096, sync: true)
 STDERR = IyiIO.on_program(2_i64, buffer_size: 4096, sync: true)
 
-def stdin : IyiIO
+def stdin -> IyiIO
   STDIN
 end
 
-def stdout : IyiIO
+def stdout -> IyiIO
   STDOUT
 end
 
-def stderr : IyiIO
+def stderr -> IyiIO
   STDERR
 end
 
-def print(text : String) : Nil
+def print(text: String) -> Nil
   stdout.write(text)
 end
 
-def print(value) : Nil
+def print(value) -> Nil
   print value.to_s
 end
 
-def puts(text : String) : Nil
+def puts(text: String) -> Nil
   stdout.puts(text)
 end
 
-def puts : Nil
+def puts -> Nil
   stdout.write_line("")
 end
 
-def puts(first, second, *rest : *T) : Nil forall T
+def puts(first, second, *rest : *T) -> Nil forall T
   puts first
   puts second
   {% for i in 0...T.size %}
@@ -478,11 +478,11 @@ def puts(first, second, *rest : *T) : Nil forall T
   {% end %}
 end
 
-def puts(value) : Nil
+def puts(value) -> Nil
   stdout.puts(value)
 end
 
-def read_input : String
+def read_input -> String
   stdin.read_all
 end
 
@@ -492,22 +492,22 @@ end
 # (`Std::Io::PipeReader`, `PipeWriter`) is refused, not handed the next
 # pipe that reuses it.
 class RisPipeSlot
-  getter io : IyiIO
-  getter generation : UInt64 = 0_u64
-  @next_free : RisPipeSlot?
-  @@free : RisPipeSlot?
+  getter io: IyiIO
+  getter generation: UInt64 = 0_u64
+  @next_free: RisPipeSlot?
+  @@free: RisPipeSlot?
 
-  def initialize(@io : IyiIO)
+  def initialize(@io: IyiIO)
   end
 
-  def self.on_program(io : IyiIO) : RisPipeSlot
+  def self.on_program(io: IyiIO) -> RisPipeSlot
     slot = RisRegion.program_object(RisPipeSlot)
     slot.initialize(io)
     slot
   end
 
   # A closed end's slot, or nil when the pool is empty.
-  def self.take : RisPipeSlot?
+  def self.take -> RisPipeSlot?
     IyiSchedLock.lock
     slot = @@free
     if slot.is_a?(RisPipeSlot)
@@ -518,12 +518,12 @@ class RisPipeSlot
     slot
   end
 
-  protected def unlink : Nil
+  protected def unlink -> Nil
     @next_free = nil
   end
 
   # Back to the pool once its end is closed.
-  def recycle : Nil
+  def recycle -> Nil
     @generation = @generation &+ 1
     IyiSchedLock.lock
     @next_free = @@free

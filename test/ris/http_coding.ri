@@ -13,23 +13,23 @@ struct Listening
 end
 
 struct Coded
-  def initialize(config : Int32)
+  def initialize(config: Int32)
   end
 
-  def listening(port : Int32) : Nil
+  def listening(port: Int32) -> Nil
     RisBoard.post(Listening.new)
   end
 
-  def call(req : Incoming, res : Outgoing) : Nil
+  def call(req: Incoming, res: Outgoing) -> Nil
     res.header("Content-Encoding", coding(req.path))
     res.body << coded(req.path)
   end
 
-  def coding(path : String) : String
+  def coding(path: String) -> String
     path == "/gzip" || path == "/bad" ? "gzip" : (path == "/zstd" ? "zstd" : "deflate")
   end
 
-  def coded(path : String) : String
+  def coded(path: String) -> String
     text = "coded body, line after line. " * 3000
     if path == "/gzip"
       Gzip.compress(text)

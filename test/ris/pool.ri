@@ -5,23 +5,23 @@ import std/int
 
 @[OnTape]
 struct Item
-  getter name : String
-  getter n : Int32
+  getter name: String
+  getter n: Int32
 
-  def initialize(@name : String, @n : Int32)
+  def initialize(@name: String, @n: Int32)
   end
 end
 
 @[Tape::Flat]
 struct Holder
-  getter a : Pool::Handle(Item)
-  getter b : Pool::Handle(Item)
+  getter a: Pool::Handle(Item)
+  getter b: Pool::Handle(Item)
 
-  def initialize(@a : Pool::Handle(Item), @b : Pool::Handle(Item))
+  def initialize(@a: Pool::Handle(Item), @b: Pool::Handle(Item))
   end
 end
 
-def check(ok : Bool, what : String) : Nil
+def check(ok: Bool, what: String) -> Nil
   return if ok
   puts "FAILED: #{what}"
   exit 1

@@ -25,7 +25,7 @@ fail() { echo "FAIL: $*"; failed=1; }
 cat > m.ri <<'EOF'
 module m
 
-pub def greet : String
+pub def greet -> String
   "hello from m"
 end
 
@@ -47,7 +47,7 @@ spec 1.2
   todo "a second block for the same clause"
 end
 
-private def helper_marker : String
+private def helper_marker -> String
   "HELPERMARKER_ONLY_IN_SECTION"
 end
 EOF
@@ -84,7 +84,7 @@ cp m.ri before.ri
   { fail "check format --fix:"; cat fmt.out; }
 cmp -s before.ri m.ri || { fail "format changed m.ri:"; diff before.ri m.ri; }
 # The formatter does run: it fixes the def, and keeps the block as written.
-printf 'module f\n\npub def two : Int32\n  a  =  2\n  a\nend\n\nspec 1.1   #  odd  label\n    two  ==  2\nend\n' \
+printf 'module f\n\npub def two -> Int32\n  a  =  2\n  a\nend\n\nspec 1.1   #  odd  label\n    two  ==  2\nend\n' \
   > f.ri
 sed -n '/^spec/,$p' f.ri > f.block
 "$RIS" check format --fix f.ri > fmt.out 2>&1 ||
@@ -119,7 +119,7 @@ refuse() {
 echo "== refused shapes"
 head='module r
 
-pub def one : Int32
+pub def one -> Int32
   1
 end
 '
@@ -131,7 +131,7 @@ printf '%s\nspec\n  one == 1\nend\n' "$head" > bare.ri
 refuse bare '`spec` starts a spec block and needs a SPEC.md clause'
 printf '%s\nspec = 3\n' "$head" > assign.ri
 refuse assign '`spec` at the start of a top-level line starts a spec block'
-printf 'module r\n\ndef spec : Int32\n  1\nend\n' > defspec.ri
+printf 'module r\n\ndef spec -> Int32\n  1\nend\n' > defspec.ri
 refuse defspec '`spec` starts a spec block; name the def otherwise'
 printf '%s\ntest "x" do\nend\n\nspec 1.2\n  one == 1\nend\n' "$head" \
   > oldtest.ri
@@ -141,12 +141,12 @@ printf '%s\ntest "x" do\nend\n' "$head" > lonetest.ri
 refuse lonetest 'a check names a SPEC clause: write `spec N.M`'
 
 echo "== the spec section"
-printf '%s\nspec 1.2\n  one == 1\nend\n\ndef render : Int32\n  2\nend\n' \
+printf '%s\nspec 1.2\n  one == 1\nend\n\ndef render -> Int32\n  2\nend\n' \
   "$head" > after.ri
 refuse after '`def render` comes after the spec block at after.ri:7; move it above the first `spec`'
 printf '%s\nspec 1.2\n  one == 1\nend\n\nputs 1\n' "$head" > call.ri
 refuse call 'comes after the spec block at call.ri:7'
-printf '%s\nspec 1.2\n  one == 1\nend\n\nprivate def one : Int32\n  2\nend\n' \
+printf '%s\nspec 1.2\n  one == 1\nend\n\nprivate def one -> Int32\n  2\nend\n' \
   "$head" > shadow.ri
 refuse shadow 'the helper `one` would replace the code under proof'
 

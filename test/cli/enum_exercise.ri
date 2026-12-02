@@ -39,15 +39,15 @@ enum Mode
   Append
 end
 
-def assert_true(cond : Bool, msg : String) : Nil
+def assert_true(cond: Bool, msg: String) -> Nil
   raise "assert failed: #{msg}" unless cond
 end
 
-def assert_str(a : String, b : String, msg : String) : Nil
+def assert_str(a: String, b: String, msg: String) -> Nil
   raise "assert failed: #{msg} ('#{a}' != '#{b}')" unless a == b
 end
 
-def assert_int(a : Int32, b : Int32, msg : String) : Nil
+def assert_int(a: Int32, b: Int32, msg: String) -> Nil
   raise "assert failed: #{msg} (#{a} != #{b})" unless a == b
 end
 

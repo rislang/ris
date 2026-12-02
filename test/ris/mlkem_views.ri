@@ -25,11 +25,11 @@ import std/int
 import std/mlkem::{MlKem768, MlKem768PrivateKey, MlKemError}
 import std/digest::{SHA3_256, SHAKE256}
 
-def check(cond : Bool, label : String) : Nil
+def check(cond: Bool, label: String) -> Nil
   raise "ASSERTION FAILED: #{label}" unless cond
 end
 
-def b(hex : String) : Array(UInt8)
+def b(hex: String) -> Array(UInt8)
   p = hex
   Array(UInt8).new(hex.bytesize // 2) do |i|
     hi = p[i * 2].to_i32 | 32
@@ -40,7 +40,7 @@ def b(hex : String) : Array(UInt8)
   end
 end
 
-def hex(bytes : Array(UInt8)) : String
+def hex(bytes: Array(UInt8)) -> String
   digits = "0123456789abcdef"
   String.build(bytes.size * 2) do |buf|
     i = 0

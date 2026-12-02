@@ -1,6 +1,6 @@
 @[OnTape]
 struct PoolDefault
-  getter text : String
+  getter text: String
 
   def initialize
     @text = String.new("default")
@@ -9,9 +9,9 @@ end
 
 @[OnTape]
 private struct PrivatePoolValue
-  getter text : String
+  getter text: String
 
-  def initialize(@text : String)
+  def initialize(@text: String)
   end
 end
 

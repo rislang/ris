@@ -41,7 +41,7 @@ class Object
   # builds, which is how a string built at run time becomes indistinguishable
   # from one codegen laid out.
   @[Primitive(:object_crystal_type_id)]
-  def crystal_type_id : Int32
+  def crystal_type_id -> Int32
   end
 end
 
@@ -58,14 +58,14 @@ end
 # default `Object#hash` explains.
 class Reference
   @[Primitive(:object_id)]
-  def object_id : UInt64
+  def object_id -> UInt64
   end
 
-  def ==(other : Reference) : Bool
+  def ==(other: Reference) -> Bool
     object_id == other.object_id
   end
 
-  def hash : Int32
+  def hash -> Int32
     {% if ([@type] + @type.ancestors).any? { |t| t != Reference && t != Object && t.methods.any? { |m| m.name == "==" } } %}
       crystal_type_id
     {% else %}
@@ -78,17 +78,17 @@ end
 class Class
   # The same type, whatever static type the class value has: `Sub ==
   # Sub.as(Base.class)` is true. A class value is its metaclass's id.
-  def ==(other : Class) : Bool
+  def ==(other: Class) -> Bool
     crystal_type_id == other.crystal_type_id
   end
 
   # `Int32 === 1`, and `Int32 | String` as a value: a `when` asks these of
   # the types in a tuple of types and of a union it is written with.
-  def ===(other) : Bool
+  def ===(other) -> Bool
     other.is_a?(self)
   end
 
-  def self.|(other : U.class) forall U
+  def self.|(other: U.class) forall U
     t = uninitialized self
     u = uninitialized U
     typeof(t, u)
@@ -99,7 +99,7 @@ end
 struct Bool
   {% for op in %w(== !=) %}
     @[Primitive(:binary)]
-    def {{ op.id }}(other : Bool) : Bool
+    def {{ op.id }}(other: Bool) -> Bool
     end
   {% end %}
 end
@@ -107,22 +107,22 @@ end
 # One character - a byte, in this prelude, which reads its strings as ASCII.
 struct Char
   @[Primitive(:convert)]
-  def ord : Int32
+  def ord -> Int32
   end
 
-  def hash : Int32
+  def hash -> Int32
     ord
   end
 
   # The character *other* code points on: what `'a'..'z'` steps by. `chr`
   # refuses a surrogate too, where `'\u{D7FF}' + 1` was U+D800.
-  def +(other : Int32) : Char
+  def +(other: Int32) -> Char
     (ord + other).chr
   end
 
   {% for op in %w(== != < <= > >=) %}
     @[Primitive(:binary)]
-    def {{ op.id }}(other : Char) : Bool
+    def {{ op.id }}(other: Char) -> Bool
     end
   {% end %}
 end
@@ -131,16 +131,16 @@ end
 struct Symbol
   {% for op in %w(== !=) %}
     @[Primitive(:binary)]
-    def {{ op.id }}(other : Symbol) : Bool
+    def {{ op.id }}(other: Symbol) -> Bool
     end
   {% end %}
 
   @[Primitive(:convert)]
-  def to_i : Int32
+  def to_i -> Int32
   end
 
   @[Primitive(:symbol_to_s)]
-  def to_s : String
+  def to_s -> String
   end
 end
 
@@ -148,50 +148,50 @@ end
 # `[]` and `[]=` read and write them, nothing checks the bounds.
 struct Pointer(T)
   @[Primitive(:pointer_malloc)]
-  def self.malloc(size : UInt64)
+  def self.malloc(size: UInt64)
   end
 
   @[Primitive(:pointer_new)]
-  def self.new(address : UInt64)
+  def self.new(address: UInt64)
   end
 
   @[Primitive(:pointer_get)]
-  def value : T
+  def value -> T
   end
 
   @[Primitive(:pointer_set)]
-  def value=(value : T)
+  def value=(value: T)
   end
 
   # As `value` and `value=` for an integer at any address: LLVM is told the
   # access has no alignment, rather than that of `T`.
   @[Primitive(:pointer_get_unaligned)]
-  def unaligned_value : T
+  def unaligned_value -> T
   end
 
   @[Primitive(:pointer_set_unaligned)]
-  def unaligned_value=(value : T) : Nil
+  def unaligned_value=(value: T) -> Nil
   end
 
   @[Primitive(:pointer_address)]
-  def address : UInt64
+  def address -> UInt64
   end
 
   @[Primitive(:pointer_realloc)]
-  def realloc(size : UInt64) : self
+  def realloc(size: UInt64) -> self
   end
 
   @[Primitive(:pointer_add)]
-  def +(offset : Int64) : self
+  def +(offset: Int64) -> self
   end
 
   @[Primitive(:pointer_diff)]
-  def -(other : self) : Int64
+  def -(other: self) -> Int64
   end
 
   # Two pointers are equal when they hold one address; without this
   # `Object#==` answered false even for `p == p`.
-  def ==(other : Pointer) : Bool
+  def ==(other: Pointer) -> Bool
     address == other.address
   end
 end
@@ -209,29 +209,29 @@ end
 # the front. Crystal's `Atomic::Ops` is the same shape for the same reason.
 struct IyiAtomic
   @[Primitive(:load_atomic)]
-  def self.load(pointer : Pointer(T), ordering : Symbol, volatile : Bool) : T forall T
+  def self.load(pointer: Pointer(T), ordering: Symbol, volatile: Bool) -> T forall T
   end
 
   @[Primitive(:store_atomic)]
-  def self.store(pointer : Pointer(T), value : T, ordering : Symbol, volatile : Bool) : Nil forall T
+  def self.store(pointer: Pointer(T), value: T, ordering: Symbol, volatile: Bool) -> Nil forall T
   end
 
   # `op` is `:add`, `:sub` or `:xchg`; the instruction answers what the
   # word held before.
   @[Primitive(:atomicrmw)]
-  def self.rmw(op : Symbol, pointer : Pointer(T), value : T, ordering : Symbol, singlethread : Bool) : T forall T
+  def self.rmw(op: Symbol, pointer: Pointer(T), value: T, ordering: Symbol, singlethread: Bool) -> T forall T
   end
 
   # What the word held, and whether it was `expected` and is now `desired`.
   @[Primitive(:cmpxchg)]
-  def self.cmpxchg(pointer : Pointer(T), expected : T, desired : T, success : Symbol, failure : Symbol) : Tuple(T, Bool) forall T
+  def self.cmpxchg(pointer: Pointer(T), expected: T, desired: T, success: Symbol, failure: Symbol) -> Tuple(T, Bool) forall T
   end
 end
 
 struct Proc
   @[Primitive(:proc_call)]
   @[Raises]
-  def call(*args : *T) : R
+  def call(*args: *T) -> R
   end
 end
 
@@ -277,7 +277,7 @@ end
                            } %}
         @[::Primitive(:convert)]
         @[Raises]
-        def {{ name.id }} : {{ type }}
+        def {{ name.id }} -> {{ type }}
         end
 
         @[::Primitive(:unchecked_convert)]
@@ -306,16 +306,16 @@ end
       {% for num2 in comparables %}
         {% for op in %w(== != < <= > >=) %}
           {% if num2 == "Float64" && %w(Int64 UInt64).includes?(num) %}
-            def {{ op.id }}(other : Float64) : Bool
+            def {{ op.id }}(other: Float64) -> Bool
               (self - unsafe_mod(2048)).to_f64 - other + unsafe_mod(2048).to_f64 {{ op.id }} 0.0
             end
           {% elsif num == "Float64" && %w(Int64 UInt64).includes?(num2) %}
-            def {{ op.id }}(other : {{ num2.id }}) : Bool
+            def {{ op.id }}(other: {{ num2.id }}) -> Bool
               other {{ op.tr("<>", "><").id }} self
             end
           {% elsif !((num == "UInt16" && num2 == "Float64") || (num == "Float64" && num2 == "UInt16")) %}
             @[::Primitive(:binary)]
-            def {{ op.id }}(other : {{ num2.id }}) : Bool
+            def {{ op.id }}(other: {{ num2.id }}) -> Bool
             end
           {% end %}
         {% end %}
@@ -326,31 +326,31 @@ end
   {% for int in ints %}
     struct {{ int.id }}
       @[::Primitive(:unchecked_convert)]
-      def unsafe_chr : Char
+      def unsafe_chr -> Char
       end
 
       {% for int2 in ints %}
         {% for op in binaries %}
           @[::Primitive(:binary)]
           @[Raises]
-          def {{ op.id }}(other : {{ int2.id }}) : self
+          def {{ op.id }}(other: {{ int2.id }}) -> self
           end
 
           @[::Primitive(:binary)]
-          def &{{ op.id }}(other : {{ int2.id }}) : self
+          def &{{ op.id }}(other: {{ int2.id }}) -> self
           end
         {% end %}
 
         {% for op in %w(| & ^ unsafe_shl unsafe_shr unsafe_div unsafe_mod) %}
           @[::Primitive(:binary)]
-          def {{ op.id }}(other : {{ int2.id }}) : self
+          def {{ op.id }}(other: {{ int2.id }}) -> self
           end
         {% end %}
       {% end %}
 
       {% for op in binaries %}
         @[::Primitive(:binary)]
-        def {{ op.id }}(other : Float64) : Float64
+        def {{ op.id }}(other: Float64) -> Float64
         end
       {% end %}
     end
@@ -360,17 +360,17 @@ end
     {% for num in nums %}
       {% for op in binaries %}
         @[::Primitive(:binary)]
-        def {{ op.id }}(other : {{ num.id }}) : self
+        def {{ op.id }}(other: {{ num.id }}) -> self
         end
       {% end %}
 
       @[::Primitive(:binary)]
-      def fdiv(other : {{ num.id }}) : self
+      def fdiv(other: {{ num.id }}) -> self
       end
     {% end %}
 
     @[::Primitive(:binary)]
-    def /(other : Float64) : Float64
+    def /(other: Float64) -> Float64
     end
   end
 {% end %}

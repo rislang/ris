@@ -19,21 +19,21 @@ import std/env::{ENV}
 record BenchText, text : String
 record BenchNumber, n : Int64
 
-def note(text : String) : Nil
+def note(text: String) -> Nil
   RisBoard.post(BenchText.new(String.build { |w| w.append(text) }))
 end
 
-def hear : String
+def hear -> String
   event = RisBoard.take(BenchText)
   raise "missing task observation" unless event.is_a?(BenchText)
   event.text
 end
 
-def number(n : Int64) : Nil
+def number(n: Int64) -> Nil
   RisBoard.post(BenchNumber.new(n))
 end
 
-def read_number : Int64
+def read_number -> Int64
   event = RisBoard.take(BenchNumber)
   raise "missing task number" unless event.is_a?(BenchNumber)
   event.n
@@ -42,7 +42,7 @@ end
 record SocketStage, n : Int32
 record SocketDone, n : Int32
 
-def done? : Bool
+def done? -> Bool
   event = RisBoard.poll(SocketDone)
   !event.is_a?(Cancelled) && event[1]
 end
@@ -165,7 +165,7 @@ puts "nodelay: ok"
 # timeout that came before it, fails here; an answer before the bound
 # that is not a timeout is the network's, and leaves this endpoint
 # unable to show the bound.
-def connect_bound(host : String, port : Int32, bound : Int32) : Nil
+def connect_bound(host: String, port: Int32, bound: Int32) -> Nil
   started = __iyi_monotonic_ns
   tried = IyiSocket.connect(host, port, timeout_ms: bound)
   took = (__iyi_monotonic_ns - started) // 1000000_i64
@@ -223,15 +223,15 @@ if refusal = half_client.close_write
   raise "close_write: a connected socket refused: #{refusal.message}"
 end
 
-def append_socket_text(text : String::Builder, value : String) : Nil
+def append_socket_text(text: String::Builder, value: String) -> Nil
   text << value
   nil
 end
 
 half_heard_text = String::Builder.new(64)
 
-def read_half(socket : IyiSocket, text : String::Builder,
-              label : String) : Nil
+def read_half(socket: IyiSocket, text: String::Builder,
+              label: String) -> Nil
   while true
     piece = socket.read(64)
     if piece.is_a?(String)
@@ -335,7 +335,7 @@ struct Boom
 end
 
 impl Error for Boom
-  def message : String
+  def message -> String
     "boom"
   end
 end
@@ -709,7 +709,7 @@ puts "closed_under_read: ok"
   puts "reset_after_chunk: ok"
 {% end %}
 
-def keep_stream_line(line : String, text : String::Builder) : String
+def keep_stream_line(line: String, text: String::Builder) -> String
   at = text.bytesize
   text << line
   text.finish[at, line.bytesize]

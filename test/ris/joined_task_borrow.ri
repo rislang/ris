@@ -4,22 +4,22 @@
 # and the def's again after the group joins. Silent on success.
 
 class BorrowLog
-  @text : String::Builder
+  @text: String::Builder
 
   def initialize
     @text = String::Builder.new(64)
   end
 
-  def add(line : String) : Nil
+  def add(line: String) -> Nil
     @text << line << "\n"
   end
 
-  def size : Int32
+  def size -> Int32
     @text.bytesize
   end
 end
 
-def served(log : BorrowLog) : Int32
+def served(log: BorrowLog) -> Int32
   count = group do |g|
     task = g.spawn do
       log.add("from the task")

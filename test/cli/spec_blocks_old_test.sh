@@ -41,7 +41,7 @@ say "ris build refuses one in a program, naming the fix" \
   "$([ $? -ne 0 ] && grep -qF "$fix" build.txt; echo $?)"
 
 # A method or variable named test is no check and stays allowed.
-printf '%s\n' 'module main' '' 'class F' '  def test(s : String) : String' \
+printf '%s\n' 'module main' '' 'class F' '  def test(s: String) -> String' \
   '    s' '  end' 'end' '' 'test = F.new' 'puts test.test("fine")' > method.ri
 "$RIS" run method.ri > method.txt 2>&1
 say "a method named test still works" \

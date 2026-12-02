@@ -1,6 +1,6 @@
 module array_view_argument_shrink
 
-def borrow(values : Array::View(Int32)) : Array::View(Int32)
+def borrow(values: Array::View(Int32)) -> Array::View(Int32)
   values
 end
 

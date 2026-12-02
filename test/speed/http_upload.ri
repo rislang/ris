@@ -2,11 +2,11 @@ module speed/measure_http_upload
 import std/http::{HTTP, Server, Incoming, Outgoing}
 import std/socket::{IyiSocket}
 
-def assert_true(cond : Bool, msg : String) : Nil
+def assert_true(cond: Bool, msg: String) -> Nil
   raise msg unless cond
 end
 
-def read_response(c : IyiSocket) : String
+def read_response(c: IyiSocket) -> String
   buf = ""
   while true
     if split = HTTP.find_headers_end(buf)
@@ -31,15 +31,15 @@ struct Ready
 end
 
 class UploadHandler
-  def initialize(config : Int32)
+  def initialize(config: Int32)
   end
 
-  def listening(port : Int32) : Nil
+  def listening(port: Int32) -> Nil
     RisBoard.post(Ready.new)
     nil
   end
 
-  def call(req : Incoming, res : Outgoing) : Nil
+  def call(req: Incoming, res: Outgoing) -> Nil
     if req.path == "/echo"
       res.body << req.body
     else

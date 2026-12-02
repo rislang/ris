@@ -7,15 +7,15 @@ import calc/ast::{Number, Name, Binary}
 
 @[OnTape]
 pub struct SyntaxError
-  getter at : Int32
-  getter wanted : String
+  getter at: Int32
+  getter wanted: String
 
-  def initialize(@at : Int32, @wanted : String)
+  def initialize(@at: Int32, @wanted: String)
   end
 end
 
 impl Error for SyntaxError
-  def message : String
+  def message -> String
     "expected #{wanted} at #{at}"
   end
 end
@@ -25,35 +25,35 @@ end
 # not something this language evaluates twice.
 @[OnTape]
 pub struct Statement
-  getter target : String
-  getter body : Number | Name | Binary
+  getter target: String
+  getter body: Number | Name | Binary
 
-  def initialize(@target : String, @body : Number | Name | Binary)
+  def initialize(@target: String, @body: Number | Name | Binary)
   end
 end
 
 # A cursor over the tokens. A struct with an index rather than a shifting array,
 # because backing up one token is the parser's whole trick.
 pub class Reader
-  getter tokens : Array(Token)
-  getter at : Int32
+  getter tokens: Array(Token)
+  getter at: Int32
 
-  def initialize(@tokens : Array(Token))
+  def initialize(@tokens: Array(Token))
     @at = 0
   end
 
-  def peek : Token
+  def peek -> Token
     tokens[at]
   end
 
-  def advance : Token
+  def advance -> Token
     token = tokens[at]
     @at = at + 1
     token
   end
 end
 
-pub def parse(tokens : Array(Token)) : Array(Statement) | SyntaxError
+pub def parse(tokens: Array(Token)) -> Array(Statement) | SyntaxError
   reader = Reader.new(tokens)
   statements = [] of Statement
 
@@ -64,7 +64,7 @@ pub def parse(tokens : Array(Token)) : Array(Statement) | SyntaxError
   statements
 end
 
-def statement(reader : Reader) : Statement | SyntaxError
+def statement(reader: Reader) -> Statement | SyntaxError
   first = reader.peek
 
   if first.kind == "name" && reader.tokens[reader.at + 1].text == "="
@@ -76,7 +76,7 @@ def statement(reader : Reader) : Statement | SyntaxError
   end
 end
 
-def expression(reader : Reader) : Number | Name | Binary | SyntaxError
+def expression(reader: Reader) -> Number | Name | Binary | SyntaxError
   left = term(reader)!
 
   while reader.peek.kind == "op" && (reader.peek.text == "+" || reader.peek.text == "-")
@@ -87,7 +87,7 @@ def expression(reader : Reader) : Number | Name | Binary | SyntaxError
   left
 end
 
-def term(reader : Reader) : Number | Name | Binary | SyntaxError
+def term(reader: Reader) -> Number | Name | Binary | SyntaxError
   left = factor(reader)!
 
   while reader.peek.kind == "op" && (reader.peek.text == "*" || reader.peek.text == "/")
@@ -98,7 +98,7 @@ def term(reader : Reader) : Number | Name | Binary | SyntaxError
   left
 end
 
-def factor(reader : Reader) : Number | Name | Binary | SyntaxError
+def factor(reader: Reader) -> Number | Name | Binary | SyntaxError
   token = reader.advance
 
   if token.kind == "number"

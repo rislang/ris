@@ -3,10 +3,10 @@
 # fields, stored through mutual recursion (SPEC 3.5, 3.7).
 @[OnTape]
 struct Node
-  getter kind : String
-  getter args : SlicePool::Run(Int32)
+  getter kind: String
+  getter args: SlicePool::Run(Int32)
 
-  def initialize(@kind : String, @args : SlicePool::Run(Int32))
+  def initialize(@kind: String, @args: SlicePool::Run(Int32))
   end
 end
 
@@ -16,19 +16,19 @@ class P
     @runs = SlicePool(Int32).new(8)
   end
 
-  def node(kind : String, id : Int32) : Int32
+  def node(kind: String, id: Int32) -> Int32
     run = @runs.alloc_slice(1)
     @nodes << Node.new(kind, run)
     id
   end
 
-  def pipe(d : Int32) : Int32
+  def pipe(d: Int32) -> Int32
     return 0 if d > 3
     body = other(d + 1)
     node("As", body + 1)
   end
 
-  def other(d : Int32) : Int32
+  def other(d: Int32) -> Int32
     pipe(d)
   end
 end

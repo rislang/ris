@@ -2,11 +2,11 @@
 module test/ris/local
 import std/int
 
-def check(ok : Bool) : Nil
+def check(ok: Bool) -> Nil
   raise "local check failed" unless ok
 end
 
-def early : Int32
+def early -> Int32
   tape do
     text = String.build { |w| w.append("early") }
     return text.bytesize

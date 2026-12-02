@@ -5,17 +5,17 @@
 module test/ris/tape_stats
 
 pub class Log
-  getter items : Array(Int64)
-  getter names : Array(String)
+  getter items: Array(Int64)
+  getter names: Array(String)
 
-  def initialize(@items : Array(Int64), @names : Array(String))
+  def initialize(@items: Array(Int64), @names: Array(String))
   end
 end
 
 pub class Keep
-  @@log : Log? = nil
+  @@log: Log? = nil
 
-  def self.make : Nil
+  def self.make -> Nil
     tape do
       items = Array(Int64).new(8)
       5.times { |i| items << i.to_i64 }
@@ -25,7 +25,7 @@ pub class Keep
     end
   end
 
-  def self.grow : Nil
+  def self.grow -> Nil
     log = @@log
     log.items << 9_i64 if log
   end

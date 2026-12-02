@@ -549,10 +549,10 @@ mutate "a local part that cannot start a name" \
   ' && TapeParser.name_start?(code_point_at(ptr, len, colon_at + 1))' '' 'accepted .*p:-a'
 mutate "a code point past 0x7F taken to start and continue a name" \
   '  # space after a name became part of it, and `<·a/>` was an element.
-  protected def self.name_start?(cp : Int32) : Bool
+  protected def self.name_start?(cp: Int32) -> Bool
     return (cp >= 97 && cp <= 122) || (cp >= 65 && cp <= 90) || cp == 95 || cp == 58 if cp < 0xC0
     return cp != 0xD7 && cp != 0xF7 if cp <= 0x2FF' '  # space after a name became part of it, and `<·a/>` was an element.
-  protected def self.name_start?(cp : Int32) : Bool
+  protected def self.name_start?(cp: Int32) -> Bool
     return (cp >= 97 && cp <= 122) || (cp >= 65 && cp <= 90) || cp == 95 || cp == 58 if cp < 0xC0
     return true if cp <= 0x2FF' 'accepted "<a.*b/>"'
 mutate "no space after <!DOCTYPE" \

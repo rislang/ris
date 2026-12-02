@@ -34,7 +34,7 @@ missing + 1
 # input with one makes the program exit 1: all of them went to standard
 # output at exit 0, so `echo 1 / 0 | iyi run samples/ris/calc.ri && next`
 # ran `next`.
-pub def run(source : String) : Bool
+pub def run(source: String) -> Bool
   tokens = scan(source)
   if tokens.is_a?(BadCharacter)
     stderr.puts "error: #{tokens.message}"

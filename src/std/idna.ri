@@ -73,18 +73,18 @@ import std/unicode::{Unicode}
 # What `Punycode.decode` answers for input that is not Punycode.
 @[OnTape]
 pub struct PunycodeError
-  getter message : String
+  getter message: String
 
-  def initialize(@message : String)
+  def initialize(@message: String)
   end
 
-  def to_s : String
+  def to_s -> String
     @message
   end
 end
 
 impl Error for PunycodeError
-  def message : String
+  def message -> String
     @message
   end
 end
@@ -93,18 +93,18 @@ end
 # name they cannot carry: the sentence names the label and why.
 @[OnTape]
 pub struct IdnaError
-  getter message : String
+  getter message: String
 
-  def initialize(@message : String)
+  def initialize(@message: String)
   end
 
-  def to_s : String
+  def to_s -> String
     @message
   end
 end
 
 impl Error for IdnaError
-  def message : String
+  def message -> String
     @message
   end
 end
@@ -138,12 +138,12 @@ pub struct Punycode
   # The Punycode of *text*'s code points (section 6.3). Total: every
   # string has one. Bytes that are not UTF-8 are read as `each_char` reads
   # them, U+FFFD each.
-  def self.encode(text : String) : String
+  def self.encode(text: String) -> String
     String.build(text.bytesize + 8) { |io| encode(text, io) }
   end
 
   # Append RFC 3492 Punycode directly to the caller's builder.
-  def self.encode(text : String, io : String::Builder) : Nil
+  def self.encode(text: String, io: String::Builder) -> Nil
     points = Array(Int64).new(text.bytesize)
     text.each_char { |char| points << char.ord.to_i64 }
     basic = 0_i64
@@ -199,27 +199,27 @@ pub struct Punycode
   # The string *text* is the Punycode of (section 6.2), or the reason it
   # is none. Digits are read in either case; basic code points are kept
   # in the case they were written.
-  def self.decode(text : String) : String | PunycodeError
+  def self.decode(text: String) -> String | PunycodeError
     answer(decoded(text))
   end
 
   # What `decoded` read, as the answer: a view of it. A choice of
   # calls, built in the caller's destination (SPEC 1.5).
-  def self.answer(tagged : String) : String | PunycodeError
+  def self.answer(tagged: String) -> String | PunycodeError
     tagged.byte_at(0) == 1_u8 ? PunycodeError.new(tagged[1, tagged.bytesize - 1]) : tagged[1, tagged.bytesize - 1]
   end
 
   # The decoded text after a 0 byte, or the refusal's sentence after a
   # 1: one flat String, which moves down to the caller (SPEC 1.5).
-  def self.decoded(text : String) : String
+  def self.decoded(text: String) -> String
     io = String::Builder.new(text.bytesize * 4 + 1)
     error = decode(text, io)
     error ? "\u0001" + error.message : "\u0000" + io.finish
   end
 
   # Append decoded code points, or answer the refusal without appending.
-  def self.decode(text : String,
-                  io : String::Builder) : PunycodeError | Nil
+  def self.decode(text: String,
+                  io: String::Builder) -> PunycodeError | Nil
     bytes = text
     size = text.bytesize
     last = -1
@@ -289,7 +289,7 @@ pub struct Punycode
   end
 
   # Section 6.1.
-  private def self.adapt(delta : Int64, points : Int64, first : Bool) : Int64
+  private def self.adapt(delta: Int64, points: Int64, first: Bool) -> Int64
     delta = first ? delta // DAMP : delta // 2_i64
     delta = delta + delta // points
     k = 0_i64
@@ -300,7 +300,7 @@ pub struct Punycode
     k + ((BASE - TMIN + 1_i64) * delta) // (delta + SKEW)
   end
 
-  private def self.threshold(k : Int64, bias : Int64) : Int64
+  private def self.threshold(k: Int64, bias: Int64) -> Int64
     if k <= bias + TMIN
       TMIN
     elsif k >= bias + TMAX
@@ -312,11 +312,11 @@ pub struct Punycode
 
   # `a`-`z` for 0-25 and `0`-`9` for 26-35, lower case as Python and the
   # RFC's own sample code write them.
-  private def self.digit(value : Int64) : UInt8
+  private def self.digit(value: Int64) -> UInt8
     value < 26_i64 ? (value + 97_i64).to_u8 : (value + 22_i64).to_u8
   end
 
-  private def self.digit_value(byte : UInt8) : Int64
+  private def self.digit_value(byte: UInt8) -> Int64
     if byte >= 97_u8 && byte <= 122_u8
       (byte - 97_u8).to_i64
     elsif byte >= 65_u8 && byte <= 90_u8
@@ -339,23 +339,23 @@ pub struct IDNA
 
   # The name as DNS looks it up: every U-label as its `xn--` A-label,
   # every ASCII label lower-cased.
-  def self.to_ascii(name : String) : String | IdnaError
+  def self.to_ascii(name: String) -> String | IdnaError
     convert(name, true)
   end
 
   # Append the ASCII host to the caller's builder.
-  def self.to_ascii(name : String, io : String::Builder) : IdnaError | Nil
+  def self.to_ascii(name: String, io: String::Builder) -> IdnaError | Nil
     convert_into(name, true, io)
   end
 
   # Append the Unicode host to the caller's builder.
-  def self.to_unicode(name : String, io : String::Builder) : IdnaError | Nil
+  def self.to_unicode(name: String, io: String::Builder) -> IdnaError | Nil
     convert_into(name, false, io)
   end
 
   # The name as a person reads it: every A-label decoded, every ASCII
   # label lower-cased; checked as `to_ascii` checks it.
-  def self.to_unicode(name : String) : String | IdnaError
+  def self.to_unicode(name: String) -> String | IdnaError
     convert(name, false)
   end
 
@@ -365,7 +365,7 @@ pub struct IDNA
   # mark that neither case folding nor NFKC changes, that is not default
   # ignorable, white space or a noncharacter, and not in the ignorable
   # blocks or old Hangul jamo. Everything else is Disallowed.
-  def self.property(char : Char) : IdnaProperty
+  def self.property(char: Char) -> IdnaProperty
     cp = char.ord
     exception = exception(cp)
     return exception if exception
@@ -391,12 +391,12 @@ pub struct IDNA
   end
 
   # `U+00FC`: four hex digits at least, upper case.
-  def self.u_plus(cp : Int64) : String
+  def self.u_plus(cp: Int64) -> String
     "U+" + cp.to_s(16).upcase.rjust(4, '0')
   end
 
   # RFC 5892 section 2.6: the code points whose property is fixed by name.
-  private def self.exception(cp : Int32) : IdnaProperty?
+  private def self.exception(cp: Int32) -> IdnaProperty?
     case cp
     when 0x00DF, 0x03C2, 0x06FD, 0x06FE, 0x0F0B, 0x3007
       IdnaProperty::PValid
@@ -410,14 +410,14 @@ pub struct IDNA
   end
 
   # Noncharacter_Code_Point: U+FDD0..U+FDEF and the last two of every plane.
-  private def self.noncharacter?(cp : Int32) : Bool
+  private def self.noncharacter?(cp: Int32) -> Bool
     (cp >= 0xFDD0 && cp <= 0xFDEF) || (cp & 0xFFFE) == 0xFFFE
   end
 
   # Default_Ignorable_Code_Point (DerivedCoreProperties.txt, Unicode 17),
   # the part of RFC 5892's IgnorableProperties a letter, digit or mark can
   # be in: White_Space and the noncharacters never are.
-  private def self.default_ignorable?(cp : Int32) : Bool
+  private def self.default_ignorable?(cp: Int32) -> Bool
     cp == 0x00AD || cp == 0x034F || cp == 0x061C || (cp >= 0x115F && cp <= 0x1160) ||
       (cp >= 0x17B4 && cp <= 0x17B5) || (cp >= 0x180B && cp <= 0x180F) || (cp >= 0x200B && cp <= 0x200F) ||
       (cp >= 0x202A && cp <= 0x202E) || (cp >= 0x2060 && cp <= 0x206F) || cp == 0x3164 ||
@@ -428,13 +428,13 @@ pub struct IDNA
   # RFC 5892's Unstable (section 2.3): what NFKC, case folding and NFKC
   # again make of *char*, or nil when that is *char* itself. It is what
   # UTS #46 would map the character to, near enough to name in a refusal.
-  private def self.unstable(char : Char) : String?
+  private def self.unstable(char: Char) -> String?
     text = char.to_s
     folded = Unicode.normalize(Unicode.foldcase(Unicode.normalize(text, Unicode::NormalizationForm::NFKC)), Unicode::NormalizationForm::NFKC)
     folded == text ? nil : folded
   end
 
-  private def self.ascii?(text : String) : Bool
+  private def self.ascii?(text: String) -> Bool
     bytes = text
     i = 0
     while i < text.bytesize
@@ -444,14 +444,14 @@ pub struct IDNA
     true
   end
 
-  private def self.chars_of(text : String) : Array(Char)
+  private def self.chars_of(text: String) -> Array(Char)
     chars = Array(Char).new(text.bytesize)
     text.each_char { |char| chars << char }
     chars
   end
 
   # The labels between the four full stops UTS #46 maps to `.`.
-  private def self.split(name : String) : Array(String)
+  private def self.split(name: String) -> Array(String)
     labels = Array(String).new(name.bytesize + 1)
     fill_labels(labels, name)
     labels
@@ -459,7 +459,7 @@ pub struct IDNA
 
   # Each label of *name* into *labels*, a view of it: a full stop is
   # `.` or U+3002, U+FF0E or U+FF61 (E3 80 82, EF BC 8E, EF BD A1).
-  private def self.fill_labels(labels : Array(String), name : String) : Nil
+  private def self.fill_labels(labels: Array(String), name: String) -> Nil
     size = name.bytesize
     start = 0
     i = 0
@@ -488,27 +488,27 @@ pub struct IDNA
     labels << name[start, size - start]
   end
 
-  private def self.convert(name : String, ascii : Bool) : String | IdnaError
+  private def self.convert(name: String, ascii: Bool) -> String | IdnaError
     answer(converted(name, ascii))
   end
 
   # What `converted` read, as the answer: a view of it. A choice of
   # calls, built in the caller's destination (SPEC 1.5).
-  private def self.answer(tagged : String) : String | IdnaError
+  private def self.answer(tagged: String) -> String | IdnaError
     tagged.byte_at(0) == 1_u8 ? IdnaError.new(tagged[1, tagged.bytesize - 1]) : tagged[1, tagged.bytesize - 1]
   end
 
   # The name after a 0 byte, or the refusal's sentence after a 1: one
   # flat String, which moves down to the caller (SPEC 1.5).
-  private def self.converted(name : String, ascii : Bool) : String
+  private def self.converted(name: String, ascii: Bool) -> String
     io = String::Builder.new(name.bytesize * 4 + 8)
     error = convert_into(name, ascii, io)
     error ? "\u0001" + error.message : "\u0000" + io.finish
   end
 
   # Borrow *name*, appending labels directly; an error can leave a prefix.
-  private def self.convert_into(name : String, ascii : Bool,
-                                io : String::Builder) : IdnaError | Nil
+  private def self.convert_into(name: String, ascii: Bool,
+                                io: String::Builder) -> IdnaError | Nil
     return IdnaError.new("IDNA: #{name.inspect} is not UTF-8") unless Unicode.valid?(name)
     labels = split(name)
     trailing = labels.size > 1 && labels.last.empty?
@@ -540,8 +540,8 @@ pub struct IDNA
   # One label: its A-label written into *a* and its U-label into *u*
   # (the same lower-cased text for an ASCII label), or why it is
   # neither.
-  private def self.label(a : String::Builder, u : String::Builder,
-                         text : String) : String?
+  private def self.label(a: String::Builder, u: String::Builder,
+                         text: String) -> String?
     lower = text.downcase
     if ascii?(lower)
       if lower.starts_with?("xn--")
@@ -590,13 +590,13 @@ pub struct IDNA
     nil
   end
 
-  private def self.too_long(written : String) : String?
+  private def self.too_long(written: String) -> String?
     return nil if written.bytesize <= MAX_LABEL
     "IDNA: label #{written.inspect} is #{written.bytesize} octets, past the #{MAX_LABEL} a DNS label holds"
   end
 
   # RFC 5891 section 4.2.3.1.
-  private def self.hyphen_error(chars : Array(Char), shown : String) : String?
+  private def self.hyphen_error(chars: Array(Char), shown: String) -> String?
     return "IDNA: label #{shown.inspect} begins with a hyphen" if chars[0] == '-'
     return "IDNA: label #{shown.inspect} ends with a hyphen" if chars[chars.size - 1] == '-'
     if chars.size >= 4 && chars[2] == '-' && chars[3] == '-'
@@ -607,7 +607,7 @@ pub struct IDNA
 
   # Why *label*, a lower-cased U-label, is not one; nil when it is.
   # *shown* is the label as the caller wrote it.
-  private def self.u_label_error(label : String, shown : String) : String?
+  private def self.u_label_error(label: String, shown: String) -> String?
     unless Unicode.normalized?(label)
       return "IDNA: label #{shown.inspect} is not in NFC; its NFC form is #{Unicode.normalize(label).inspect}"
     end
@@ -643,7 +643,7 @@ pub struct IDNA
   end
 
   # RFC 5892 appendix A.3 to A.9.
-  private def self.context_o?(chars : Array(Char), i : Int32) : Bool
+  private def self.context_o?(chars: Array(Char), i: Int32) -> Bool
     cp = chars[i].ord
     if cp == 0x00B7
       # MIDDLE DOT, between two `l`s (Catalan's `l·l`).

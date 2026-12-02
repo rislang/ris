@@ -5,14 +5,14 @@ module test/ris/several_returns_view
 
 @[OnTape]
 struct Doc
-  def initialize(@text : String)
+  def initialize(@text: String)
   end
 
-  def view(i : Int32) : String
+  def view(i: Int32) -> String
     @text[i, 1]
   end
 
-  def each(& : Int32 -> Nil) : Nil
+  def each(& : Int32 -> Nil) -> Nil
     i = 0
     while i < @text.size
       yield i
@@ -21,19 +21,19 @@ struct Doc
   end
 end
 
-def read_array(doc : Doc) : Array(String)
+def read_array(doc: Doc) -> Array(String)
   ary = Array(String).new(2)
   doc.each { |child| ary << doc.view(child) }
   ary
 end
 
-def read_union(doc : Doc, i : Int32) : Array(String) | String
+def read_union(doc: Doc, i: Int32) -> Array(String) | String
   return doc.view(0) if i == 0
   return read_array(doc) if i == 1
   raise "no"
 end
 
-def read_value(doc : Doc, i : Int32, nilable : Bool) : Array(String) | String | Nil
+def read_value(doc: Doc, i: Int32, nilable: Bool) -> Array(String) | String | Nil
   if nilable
     i == 5 ? nil : read_union(doc, i)
   else

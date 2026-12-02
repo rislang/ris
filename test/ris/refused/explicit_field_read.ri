@@ -1,11 +1,11 @@
 class RisReadFields
-  getter first : Array(UInt8)
+  getter first: Array(UInt8)
 
   def initialize
     @first = [1_u8]
   end
 
-  def first_of(other : RisReadFields) : Array(UInt8)
+  def first_of(other: RisReadFields) -> Array(UInt8)
     other.@first
   end
 end

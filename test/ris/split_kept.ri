@@ -2,12 +2,12 @@
 # `split` made by copying it onto the owner that outlives the round.
 module test/ris/split_kept
 
-def each_line(text : String, & : String -> Nil) : Nil
+def each_line(text: String, & : String -> Nil) -> Nil
   3.times { yield text; nil }
   nil
 end
 
-def keep_words(text : String) : Int32
+def keep_words(text: String) -> Int32
   kept = [] of Array(String)
   i = 0
   while i < 3

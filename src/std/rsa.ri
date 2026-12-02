@@ -97,19 +97,19 @@ import std/base64::{Base64}
 # What reading a key answers for bytes that are not an RSA key.
 @[OnTape]
 pub struct RsaError
-  getter message : String
+  getter message: String
 
-  def initialize(message : String)
+  def initialize(message: String)
     @message = "rsa: #{message}"
   end
 
-  def to_s : String
+  def to_s -> String
     @message
   end
 end
 
 impl Error for RsaError
-  def message : String
+  def message -> String
     @message
   end
 end
@@ -121,7 +121,7 @@ pub enum RsaHash
   SHA384
   SHA512
 
-  def digest(data : String | Array::View(UInt8)) : Array(UInt8)
+  def digest(data: String | Array::View(UInt8)) -> Array(UInt8)
     case self
     when RsaHash::SHA1   then Std::Digest::SHA1.hash_bytes(data)
     when RsaHash::SHA256 then Std::Digest::SHA256.hash_bytes(data)
@@ -130,7 +130,7 @@ pub enum RsaHash
     end
   end
 
-  def size : Int32
+  def size -> Int32
     case self
     when RsaHash::SHA1   then 20
     when RsaHash::SHA256 then 32
@@ -142,7 +142,7 @@ pub enum RsaHash
   # The DER of a DigestInfo up to the digest itself (RFC 8017 section 9.2,
   # note 1): the algorithm's OID with NULL parameters, then the OCTET
   # STRING's header.
-  def digest_info_prefix : Array(UInt8)
+  def digest_info_prefix -> Array(UInt8)
     hex = case self
           when RsaHash::SHA1   then "3021300906052b0e03021a05000414"
           when RsaHash::SHA256 then "3031300d060960864801650304020105000420"
@@ -174,11 +174,11 @@ pub struct RsaPublicKey
     end
   end
 
-  def initialize(value : RsaPublicKey)
+  def initialize(value: RsaPublicKey)
     initialize(value.modulus, value.exponent, value.bits)
   end
 
-  private def self.check_pkcs1(der : Array::View(UInt8)) : String?
+  private def self.check_pkcs1(der: Array::View(UInt8)) -> String?
     value = check_key_value(RsaBytes.asn1_value(Der.parse(der)))
     fields = check_key_value(RsaBytes.asn1_values(value.sequence))
     return "an RSAPublicKey of #{fields.size} values, not 2" unless fields.size == 2
@@ -188,7 +188,7 @@ pub struct RsaPublicKey
     result.is_a?(RsaError) ? result.message[5, result.message.bytesize - 5].dup : nil
   end
 
-  def initialize(der : Array::View(UInt8))
+  def initialize(der: Array::View(UInt8))
     value = read_key_value(RsaBytes.asn1_value(Der.parse(der)))
     fields = read_key_value(RsaBytes.asn1_values(value.sequence))
     raise("an RSAPublicKey of #{fields.size} values, not 2") unless fields.size == 2
@@ -197,7 +197,7 @@ pub struct RsaPublicKey
     initialize(read_key_value(RsaPublicKey.new(n, e)))
   end
 
-  private def self.check_spki(value : DerValue) : String?
+  private def self.check_spki(value: DerValue) -> String?
     fields = check_key_value(RsaBytes.asn1_values(value.sequence))
     return "a SubjectPublicKeyInfo of #{fields.size} values, not 2" unless fields.size == 2
     algorithm = check_key_value(RsaBytes.asn1_values(fields[0].sequence))
@@ -211,7 +211,7 @@ pub struct RsaPublicKey
     result.is_a?(RsaError) ? result.message[5, result.message.bytesize - 5].dup : nil
   end
 
-  def initialize(value : DerValue)
+  def initialize(value: DerValue)
     fields = read_key_value(RsaBytes.asn1_values(value.sequence))
     raise("a SubjectPublicKeyInfo of #{fields.size} values, not 2") unless fields.size == 2
     algorithm = read_key_value(RsaBytes.asn1_values(fields[0].sequence))
@@ -224,18 +224,18 @@ pub struct RsaPublicKey
     initialize(read_key_value(RsaPublicKey.from_pkcs1(read_key_value(RsaBytes.asn1_bytes(fields[1].bit_string)))))
   end
 
-  getter modulus : BigInt
-  getter exponent : BigInt
+  getter modulus: BigInt
+  getter exponent: BigInt
   # The modulus's length in bits, and in bytes: a signature's length.
-  getter bits : Int32
-  getter size : Int32
+  getter bits: Int32
+  getter size: Int32
 
   RSA_ENCRYPTION = "1.2.840.113549.1.1.1"
   MIN_BITS       =  1024
   MAX_BITS       = 16384
 
   # The key from a modulus and an exponent, each big-endian.
-  def self.new(modulus : Array::View(UInt8), exponent : Array::View(UInt8)) : RsaPublicKey | RsaError
+  def self.new(modulus: Array::View(UInt8), exponent: Array::View(UInt8)) -> RsaPublicKey | RsaError
     n = BigInt.from_bytes(modulus)
     e = BigInt.from_bytes(exponent)
     bits = RsaBytes.bit_length(modulus)
@@ -249,12 +249,12 @@ pub struct RsaPublicKey
     RsaPublicKey.new(n, e, bits)
   end
 
-  def initialize(@modulus : BigInt, @exponent : BigInt, @bits : Int32)
+  def initialize(@modulus: BigInt, @exponent: BigInt, @bits: Int32)
     @size = (@bits + 7) // 8
   end
 
   # An RSAPublicKey (RFC 8017 appendix A.1.1): SEQUENCE { modulus, exponent }.
-  def self.from_pkcs1(der : Array::View(UInt8)) : RsaPublicKey | RsaError
+  def self.from_pkcs1(der: Array::View(UInt8)) -> RsaPublicKey | RsaError
     if why = check_pkcs1(der)
       RsaError.new(why)
     else
@@ -263,11 +263,11 @@ pub struct RsaPublicKey
   end
 
   # A SubjectPublicKeyInfo (RFC 5280 section 4.1.2.7) naming rsaEncryption.
-  def self.from_spki(der : Array::View(UInt8)) : RsaPublicKey | RsaError
+  def self.from_spki(der: Array::View(UInt8)) -> RsaPublicKey | RsaError
     from_spki(RsaBytes.asn1_value(Der.parse(der))!)
   end
 
-  def self.from_spki(value : DerValue) : RsaPublicKey | RsaError
+  def self.from_spki(value: DerValue) -> RsaPublicKey | RsaError
     if why = check_spki(value)
       RsaError.new(why)
     else
@@ -277,7 +277,7 @@ pub struct RsaPublicKey
 
   # Whether *signature* is the PKCS #1 v1.5 signature (RSASSA-PKCS1-v1_5,
   # section 8.2.2) of *message* under *hash*.
-  def verify_pkcs1v15(hash : RsaHash, message : Array::View(UInt8) | String, signature : Array::View(UInt8)) : Bool
+  def verify_pkcs1v15(hash: RsaHash, message: Array::View(UInt8) | String, signature: Array::View(UInt8)) -> Bool
     em = open(signature)
     return false unless em
     prefix = hash.digest_info_prefix
@@ -295,7 +295,7 @@ pub struct RsaPublicKey
   # Whether *signature* is an RSASSA-PSS signature (section 8.1.2) of
   # *message* under *hash*, MGF1 over the same hash, with a salt of
   # *salt_length* bytes (the digest's length when nil).
-  def verify_pss(hash : RsaHash, message : Array::View(UInt8) | String, signature : Array::View(UInt8), salt_length : Int32? = nil) : Bool
+  def verify_pss(hash: RsaHash, message: Array::View(UInt8) | String, signature: Array::View(UInt8), salt_length: Int32? = nil) -> Bool
     s_len = salt_length || hash.size
     return false if s_len < 0
     m = open_value(signature)
@@ -330,7 +330,7 @@ pub struct RsaPublicKey
   # RSAVP1 (section 5.2.2) and I2OSP into the modulus's length: the
   # encoded message a signature opens to, or nil for one that is not a
   # signature under this key.
-  private def open(signature : Array::View(UInt8)) : Array(UInt8)?
+  private def open(signature: Array::View(UInt8)) -> Array(UInt8)?
     m = open_value(signature)
     return nil unless m
     m.to_bytes(@size)
@@ -338,7 +338,7 @@ pub struct RsaPublicKey
 
   # A choice of nil and one call: the power is built in the caller's
   # destination (SPEC 1.5).
-  private def open_value(signature : Array::View(UInt8)) : BigInt?
+  private def open_value(signature: Array::View(UInt8)) -> BigInt?
     if signature.size != @size
       nil
     elsif !((s = BigInt.from_bytes(signature)) < @modulus)
@@ -353,15 +353,15 @@ end
 # first representation and the second together), which signs.
 @[OnTape]
 pub struct RsaPrivateKey
-  getter public_key : RsaPublicKey
-  @p : BigInt
-  @q : BigInt
-  @dp : BigInt
-  @dq : BigInt
-  @qi : BigInt
+  getter public_key: RsaPublicKey
+  @p: BigInt
+  @q: BigInt
+  @dp: BigInt
+  @dq: BigInt
+  @qi: BigInt
   # The HMAC key the blinding factors and PSS salts are drawn with: a hash
   # of the private exponent.
-  @prf : Array(UInt8)
+  @prf: Array(UInt8)
 
   # Under this a modulus is refused for signing.
   MIN_BITS        = 2048
@@ -370,8 +370,8 @@ pub struct RsaPrivateKey
 
   # The key from its eight numbers, each big-endian - n, e, d, p, q, dp,
   # dq, qi - or why they are not one.
-  def self.new(modulus : Array::View(UInt8), exponent : Array::View(UInt8), d : Array::View(UInt8), p : Array::View(UInt8), q : Array(UInt8),
-               dp : Array(UInt8), dq : Array(UInt8), qi : Array(UInt8)) : RsaPrivateKey | RsaError
+  def self.new(modulus: Array::View(UInt8), exponent: Array::View(UInt8), d: Array::View(UInt8), p: Array::View(UInt8), q: Array(UInt8),
+               dp: Array(UInt8), dq: Array(UInt8), qi: Array(UInt8)) -> RsaPrivateKey | RsaError
     public = RsaPublicKey.new(modulus, exponent)!
     return RsaError.new("a private key of #{public.bits} bits, under the #{MIN_BITS} this signs with") if public.bits < MIN_BITS
     n = public.modulus
@@ -397,18 +397,18 @@ pub struct RsaPrivateKey
     RsaPrivateKey.new(public, bp, bq, bdp, bdq, bqi, prf.final).copy_to(RisCurrentTape.new)
   end
 
-  def initialize(@public_key : RsaPublicKey, @p : BigInt, @q : BigInt, @dp : BigInt, @dq : BigInt, @qi : BigInt, @prf : Array(UInt8))
+  def initialize(@public_key: RsaPublicKey, @p: BigInt, @q: BigInt, @dp: BigInt, @dq: BigInt, @qi: BigInt, @prf: Array(UInt8))
   end
 
-  private def n : BigInt
+  private def n -> BigInt
     @public_key.modulus
   end
 
-  private def e : BigInt
+  private def e -> BigInt
     @public_key.exponent
   end
 
-  def copy_into_identity(store : S) : RsaPrivateKey forall S
+  def copy_into_identity(store: S) -> RsaPrivateKey forall S
     RsaPrivateKey.new(store.certificate_key(@public_key),
       store.certificate_number(@p), store.certificate_number(@q),
       store.certificate_number(@dp), store.certificate_number(@dq),
@@ -417,7 +417,7 @@ pub struct RsaPrivateKey
 
   # The one key in a PEM text: an `RSA PRIVATE KEY` block (PKCS #1) or a
   # `PRIVATE KEY` block (PKCS #8).
-  def self.from_pem(text : String) : RsaPrivateKey | RsaError
+  def self.from_pem(text: String) -> RsaPrivateKey | RsaError
     if text.includes?("-----BEGIN ENCRYPTED PRIVATE KEY-----") || text.includes?(ENCRYPTED_PKCS1)
       return RsaError.new("an encrypted private key, which this cannot open")
     end
@@ -433,7 +433,7 @@ pub struct RsaPrivateKey
 
   # An RSAPrivateKey (appendix A.1.2) of two primes: version 0 and the
   # eight numbers.
-  def self.from_pkcs1(der : Array::View(UInt8)) : RsaPrivateKey | RsaError
+  def self.from_pkcs1(der: Array::View(UInt8)) -> RsaPrivateKey | RsaError
     if error = check_pkcs1(der)
       RsaBytes.borrow_error(error)
     else
@@ -441,7 +441,7 @@ pub struct RsaPrivateKey
     end
   end
 
-  private def self.check_pkcs1(der : Array::View(UInt8)) : RsaError?
+  private def self.check_pkcs1(der: Array::View(UInt8)) -> RsaError?
     fields = RsaBytes.asn1_values(RsaBytes.asn1_value(Der.parse(der))!.sequence)!
     version = fields.empty? ? nil : fields[0].integer
     if version.is_a?(Int64) && version == 1_i64
@@ -464,7 +464,7 @@ pub struct RsaPrivateKey
   # A PKCS #8 PrivateKeyInfo or OneAsymmetricKey (RFC 5958) naming
   # rsaEncryption, its privateKey an RSAPrivateKey. Attributes are passed
   # over; a public key, which version 1 may carry, must be the key's own.
-  def self.from_pkcs8(der : Array::View(UInt8)) : RsaPrivateKey | RsaError
+  def self.from_pkcs8(der: Array::View(UInt8)) -> RsaPrivateKey | RsaError
     if error = check_pkcs8(der)
       RsaBytes.borrow_error(error)
     else
@@ -472,7 +472,7 @@ pub struct RsaPrivateKey
     end
   end
 
-  private def self.check_pkcs8(der : Array::View(UInt8)) : RsaError?
+  private def self.check_pkcs8(der: Array::View(UInt8)) -> RsaError?
     fields = RsaBytes.asn1_values(RsaBytes.asn1_value(Der.parse(der))!.sequence)!
     return RsaError.new("a PrivateKeyInfo of #{fields.size} values") if fields.size < 3
     version = fields[0].integer
@@ -505,7 +505,7 @@ pub struct RsaPrivateKey
     nil
   end
 
-  def initialize(der : Array::View(UInt8), pkcs8 : Bool)
+  def initialize(der: Array::View(UInt8), pkcs8: Bool)
     source = der
     if pkcs8
       outer = RsaBytes.asn1_values(RsaBytes.asn1_value(Der.parse(der)).or_panic.sequence).or_panic
@@ -532,17 +532,17 @@ pub struct RsaPrivateKey
   end
 
   # The modulus's length in bits, and in bytes: a signature's length.
-  def bits : Int32
+  def bits -> Int32
     @public_key.bits
   end
 
-  def size : Int32
+  def size -> Int32
     @public_key.size
   end
 
   # RSASSA-PKCS1-v1_5 (section 8.2.1) of *message* under *hash*: 0x00
   # 0x01, the 0xFF padding, 0x00, the hash's DigestInfo and the digest.
-  def sign_pkcs1v15(hash : RsaHash, message : Array::View(UInt8) | String) : Array(UInt8)
+  def sign_pkcs1v15(hash: RsaHash, message: Array::View(UInt8) | String) -> Array(UInt8)
     signable(hash)
     t = hash.digest_info_prefix + hash.digest(message)
     em = Array(UInt8).new(size, 0xFF_u8)
@@ -556,7 +556,7 @@ pub struct RsaPrivateKey
   # RSASSA-PSS (section 8.1.1) of *message* under *hash*, MGF1 over the
   # same hash: EMSA-PSS-ENCODE (section 9.1.1) with a salt as long as the
   # digest, drawn as the module's header says.
-  def sign_pss(hash : RsaHash, message : Array::View(UInt8) | String) : Array(UInt8)
+  def sign_pss(hash: RsaHash, message: Array::View(UInt8) | String) -> Array(UInt8)
     signable(hash)
     m_hash = hash.digest(message)
     h_len = hash.size
@@ -573,7 +573,7 @@ pub struct RsaPrivateKey
     rsasp1(masked + h + [0xBC_u8])
   end
 
-  private def signable(hash : RsaHash) : Nil
+  private def signable(hash: RsaHash) -> Nil
     raise "rsa: a signature over SHA-1, which this checks and does not make" if hash == RsaHash::SHA1
   end
 
@@ -581,7 +581,7 @@ pub struct RsaPrivateKey
   # given out. The two halves are the private exponents', so they go
   # through `pow_mod_secret`; p and q are odd, their product being n,
   # which is odd.
-  private def rsasp1(em : Array::View(UInt8)) : Array(UInt8)
+  private def rsasp1(em: Array::View(UInt8)) -> Array(UInt8)
     m = BigInt.from_bytes(em)
     r_limbs = Array(UInt64).new(n.limbs.size + 2)
     inverse_limbs = Array(UInt64).new(n.limbs.size + 2)
@@ -602,7 +602,7 @@ pub struct RsaPrivateKey
   # mod n, and r^-1 mod n; the next counter's r in the 2^-1000 case of one
   # with no inverse.
   # Both refill the caller's limbs.
-  private def blinding(em : Array::View(UInt8), r_limbs : Array(UInt64), inverse_limbs : Array(UInt64)) : Nil
+  private def blinding(em: Array::View(UInt8), r_limbs: Array(UInt64), inverse_limbs: Array(UInt64)) -> Nil
     counter = 0_u8
     while true
       wide = [] of UInt8
@@ -628,9 +628,9 @@ end
 
 # PEM blocks (RFC 7468) of one label, as DER.
 struct RsaPem
-  def self.blocks(text : String, label : String,
-                  found : Array(Array::View(UInt8)),
-                  bytes : Array(UInt8)) : RsaError | Nil
+  def self.blocks(text: String, label: String,
+                  found: Array(Array::View(UInt8)),
+                  bytes: Array(UInt8)) -> RsaError | Nil
     opening = "-----BEGIN #{label}-----"
     closing = "-----END #{label}-----"
     body = String::Builder.new(text.bytesize)
@@ -658,7 +658,7 @@ struct RsaPem
     nil
   end
 
-  private def self.decode(text : String, label : String) : Array(UInt8) | RsaError
+  private def self.decode(text: String, label: String) -> Array(UInt8) | RsaError
     return RsaError.new("a #{label} block whose base64 is #{text.bytesize} bytes, not a multiple of 4") unless text.bytesize % 4 == 0 && text.bytesize > 0
     padding = 0
     padding = 1 if text.ends_with?("=")
@@ -679,11 +679,11 @@ end
 # The lengths and the mask PSS needs, the HMAC signing draws on, and
 # std/asn1's errors as this one's.
 struct RsaBytes
-  private def self.borrow(value : T) : T forall T
+  private def self.borrow(value: T) -> T forall T
     value
   end
 
-  def self.mac(hash : RsaHash, key : Array::View(UInt8), data : Array::View(UInt8)) : Array(UInt8)
+  def self.mac(hash: RsaHash, key: Array::View(UInt8), data: Array::View(UInt8)) -> Array(UInt8)
     case hash
     when RsaHash::SHA256 then HMAC.digest(SHA256, key, data)
     when RsaHash::SHA384 then HMAC.digest(SHA384, key, data)
@@ -692,7 +692,7 @@ struct RsaBytes
   end
 
   # The length in bits of the big-endian *bytes*, leading zeros not counted.
-  def self.bit_length(bytes : Array::View(UInt8)) : Int32
+  def self.bit_length(bytes: Array::View(UInt8)) -> Int32
     i = 0
     while i < bytes.size && bytes[i] == 0_u8
       i = i + 1
@@ -708,7 +708,7 @@ struct RsaBytes
   end
 
   # MGF1 (appendix B.2.1): *size* bytes of Hash(seed || counter) blocks.
-  def self.mgf1(hash : RsaHash, seed : Array::View(UInt8), size : Int32) : Array(UInt8)
+  def self.mgf1(hash: RsaHash, seed: Array::View(UInt8), size: Int32) -> Array(UInt8)
     mask = [] of UInt8
     counter = 0_u32
     while mask.size < size
@@ -721,11 +721,11 @@ struct RsaBytes
     mask
   end
 
-  def self.borrow_error(error : RsaError) : RsaError
+  def self.borrow_error(error: RsaError) -> RsaError
     error
   end
 
-  def self.from_hex(hex : String) : Array(UInt8)
+  def self.from_hex(hex: String) -> Array(UInt8)
     Array(UInt8).new(hex.bytesize // 2) do |i|
       hi = hex.byte_at(i * 2).to_i32
       lo = hex.byte_at(i * 2 + 1).to_i32
@@ -737,19 +737,19 @@ struct RsaBytes
 
   # std/asn1's answer as this module's: the value, or an RsaError saying
   # what was not a key.
-  def self.asn1_value(answer : DerValue | Asn1Error) : DerValue | RsaError
+  def self.asn1_value(answer: DerValue | Asn1Error) -> DerValue | RsaError
     answer.is_a?(Asn1Error) ? RsaError.new(answer.message) : borrow(answer)
   end
 
-  def self.asn1_values(answer : Array(DerValue) | Asn1Error) : Array(DerValue) | RsaError
+  def self.asn1_values(answer: Array(DerValue) | Asn1Error) -> Array(DerValue) | RsaError
     answer.is_a?(Asn1Error) ? RsaError.new(answer.message) : borrow(answer)
   end
 
-  def self.asn1_bytes(answer : Array(UInt8) | Asn1Error) : Array(UInt8) | RsaError
+  def self.asn1_bytes(answer: Array(UInt8) | Asn1Error) -> Array(UInt8) | RsaError
     answer.is_a?(Asn1Error) ? RsaError.new(answer.message) : borrow(answer)
   end
 
-  def self.asn1_text(answer : String | Asn1Error) : String | RsaError
+  def self.asn1_text(answer: String | Asn1Error) -> String | RsaError
     answer.is_a?(Asn1Error) ? RsaError.new(answer.message) : borrow(answer)
   end
 end

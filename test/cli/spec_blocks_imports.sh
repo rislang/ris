@@ -35,7 +35,7 @@ mkdir -p proj/cyc
 cat > proj/helper.ri <<'EOF'
 module proj/helper
 
-pub def forty : Int32
+pub def forty -> Int32
   40
 end
 EOF
@@ -43,7 +43,7 @@ EOF
 cat > proj/m.ri <<'EOF'
 module proj/m
 
-pub def answer : Int32
+pub def answer -> Int32
   42
 end
 
@@ -103,7 +103,7 @@ rc=$?
 [ "$rc" = 0 ] || { fail "--affected helper exit $rc"; cat a.out; }
 has a.out "2 blocks: 2 ok"
 # An unrelated module skips it: else the line above proves nothing.
-printf 'module proj/u\n\npub def u : Int32\n  1\nend\n' > proj/u.ri
+printf 'module proj/u\n\npub def u -> Int32\n  1\nend\n' > proj/u.ri
 "$RIS" test --affected proj/u.ri proj/m.ri > u.out 2>&1
 has u.out "no test's imports reach the change"
 
@@ -111,7 +111,7 @@ echo "== a test-only import of a module importing this one is refused"
 cat > proj/cyc/post.ri <<'EOF'
 module proj/cyc/post
 
-pub def title : String
+pub def title -> String
   "t"
 end
 
@@ -130,7 +130,7 @@ module proj/cyc/site
 
 import proj/cyc/post::{title}
 
-pub def page : String
+pub def page -> String
   "<h1>" + title + "</h1>"
 end
 EOF

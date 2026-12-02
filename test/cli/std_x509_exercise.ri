@@ -29,18 +29,18 @@ import std/int
 
 # A PEM text's certificates, kept in *store*; a text that does not read
 # panics with the reason.
-def pem_certs(store : RisCertificateStore, text : String) : Array(Certificate)
+def pem_certs(store: RisCertificateStore, text: String) -> Array(Certificate)
   if problem = store.read_pem(text)
     raise problem.message
   end
   store.kept_certificates
 end
 
-def check(cond : Bool, label : String) : Nil
+def check(cond: Bool, label: String) -> Nil
   raise "ASSERTION FAILED: #{label}" unless cond
 end
 
-def b(hex : String) : Array(UInt8)
+def b(hex: String) -> Array(UInt8)
   p = hex
   Array(UInt8).new(hex.bytesize // 2) do |i|
     hi = p.byte_at(i * 2).to_i32
@@ -59,7 +59,7 @@ end
 
 # The certificates of a comma-separated hex list ("-" for none), copied
 # into *store*: a block's certificates viewed bytes made in its round.
-def certs(store : RisCertificateStore, list : String) : Array(Certificate)
+def certs(store: RisCertificateStore, list: String) -> Array(Certificate)
   store.clear_certificates
   list.split(',').each do |hex|
     next if hex == "-"
@@ -71,7 +71,7 @@ def certs(store : RisCertificateStore, list : String) : Array(Certificate)
   store.kept_certificates
 end
 
-def refused(der : String, phrase : String, label : String) : Nil
+def refused(der: String, phrase: String, label: String) -> Nil
   answer = Certificate.parse(b(der))
   raise "ASSERTION FAILED: #{label}: accepted" unless answer.is_a?(X509Error)
   check answer.message.includes?(phrase), "#{label}: refused with #{answer.message.inspect}, not #{phrase.inspect}"
@@ -80,7 +80,7 @@ end
 # A Time constant is refused at Zone#initialize as request data on the
 # program tape (SPEC 1.8, TODO section 2): the time is made where it is
 # used.
-def at_now : Time
+def at_now -> Time
   Time.utc(2026, 6, 1)
 end
 
@@ -356,7 +356,7 @@ check mixed.is_a?(Array(Certificate)), "an Ed25519 leaf under an ECDSA root: #{m
 mixed = X509.verify(cert(EC_LEAF_UNDER_ED), [] of Certificate, [ed_root], "ec.example", at_now)
 check mixed.is_a?(Array(Certificate)), "an ECDSA leaf under an Ed25519 root: #{mixed.is_a?(X509Error) ? mixed.message : ""}"
 
-def ed_refused(answer : Array(Certificate) | X509Error, phrase : String, label : String) : Nil
+def ed_refused(answer: Array(Certificate) | X509Error, phrase: String, label: String) -> Nil
   raise "ASSERTION FAILED: #{label}: expected a refusal, got a chain" unless answer.is_a?(X509Error)
   check answer.message.includes?(phrase), "#{label}: refused with #{answer.message.inspect}, not #{phrase.inspect}"
 end
@@ -496,7 +496,7 @@ STACK_DEPTH = 100
 # false) or the chain from the leaf to the root (*chain* true). The
 # certificates are read there: a constant of certificates is program data
 # made through Zone#initialize, which the checker refuses (SPEC 1.8).
-def stacked(depth : Int32, chain : Bool) : Bool
+def stacked(depth: Int32, chain: Bool) -> Bool
   pad = uninitialized StaticArray(UInt8, 1000)
   mark = pointerof(pad).as(Pointer(UInt8))
   mark[depth % 1000] = 1_u8

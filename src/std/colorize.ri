@@ -49,22 +49,22 @@ pub struct Colorize
   end
 
   struct Color256
-    getter value : UInt8
+    getter value: UInt8
 
-    def initialize(@value : UInt8)
+    def initialize(@value: UInt8)
     end
 
-    def to_u8 : UInt8
+    def to_u8 -> UInt8
       @value
     end
   end
 
   struct ColorRGB
-    getter red : UInt8
-    getter green : UInt8
-    getter blue : UInt8
+    getter red: UInt8
+    getter green: UInt8
+    getter blue: UInt8
 
-    def initialize(@red : UInt8, @green : UInt8, @blue : UInt8)
+    def initialize(@red: UInt8, @green: UInt8, @blue: UInt8)
     end
   end
 
@@ -80,9 +80,9 @@ pub struct Colorize
     Hidden    = 8
   end
 
-  @@enabled : Bool? = nil
+  @@enabled: Bool? = nil
 
-  def self.enabled? : Bool
+  def self.enabled? -> Bool
     e = @@enabled
     return e if e.is_a?(Bool)
     on = Colorize.environment_allows?
@@ -90,11 +90,11 @@ pub struct Colorize
     on
   end
 
-  def self.enabled : Bool
+  def self.enabled -> Bool
     enabled?
   end
 
-  def self.enabled=(value : Bool) : Bool
+  def self.enabled=(value: Bool) -> Bool
     @@enabled = value
   end
 
@@ -108,7 +108,7 @@ pub struct Colorize
   # the program and text is painted before anyone knows which stream it
   # goes to: with only standard output asked, `prog 2> err.log` from a
   # terminal wrote escapes into err.log.
-  def self.environment_allows? : Bool
+  def self.environment_allows? -> Bool
     return false unless __iyi_isatty(1) && __iyi_isatty(2)
     if no_color = Program.env("NO_COLOR")
       return false unless no_color.empty?
@@ -119,33 +119,33 @@ pub struct Colorize
     true
   end
 
-  def self.reset(io : IO) : Nil
+  def self.reset(io: IO) -> Nil
     io.write("\e[0m") if enabled?
   end
 
-  def self.reset : Nil
+  def self.reset -> Nil
     reset(STDOUT)
   end
 
-  def self.with : Object(String)
+  def self.with -> Object(String)
     "".colorize
   end
 
   @[OnTape]
   struct Object(T)
-    @target : T
+    @target: T
 
-    def initialize(@target : T, @fore : Color? = nil, @back : Color? = nil, @mode : Mode = Mode::Default, @enabled : Bool = true)
+    def initialize(@target: T, @fore: Color? = nil, @back: Color? = nil, @mode: Mode = Mode::Default, @enabled: Bool = true)
     end
 
-    def toggle(enabled : Bool) : self
+    def toggle(enabled: Bool) -> self
       Object(T).new(@target, @fore, @back, @mode, enabled)
     end
 
     # A name that is no colour raises, as the other library's `fore(:purple)`
     # does: answering `Default` painted a typo in no colour at all, and
     # `on(:purpel)` quietly cleared a background already set.
-    private def parse_color(symbol : Symbol) : ColorANSI
+    private def parse_color(symbol: Symbol) -> ColorANSI
       case symbol
       when :default       then ColorANSI::Default
       when :black         then ColorANSI::Black
@@ -168,50 +168,50 @@ pub struct Colorize
       end
     end
 
-    def fore(color : Color) : self
+    def fore(color: Color) -> self
       Object(T).new(@target, color, @back, @mode, @enabled)
     end
 
-    def fore(color : Symbol) : self
+    def fore(color: Symbol) -> self
       fore(parse_color(color))
     end
 
-    def fore(val : UInt8) : self
+    def fore(val: UInt8) -> self
       fore(Color256.new(val))
     end
 
-    def fore(r : UInt8, g : UInt8, b : UInt8) : self
+    def fore(r: UInt8, g: UInt8, b: UInt8) -> self
       fore(ColorRGB.new(r, g, b))
     end
 
-    def back(color : Color) : self
+    def back(color: Color) -> self
       Object(T).new(@target, @fore, color, @mode, @enabled)
     end
 
-    def back(color : Symbol) : self
+    def back(color: Symbol) -> self
       back(parse_color(color))
     end
 
-    def back(val : UInt8) : self
+    def back(val: UInt8) -> self
       back(Color256.new(val))
     end
 
-    def back(r : UInt8, g : UInt8, b : UInt8) : self
+    def back(r: UInt8, g: UInt8, b: UInt8) -> self
       back(ColorRGB.new(r, g, b))
     end
 
-    def on(color) : self
+    def on(color) -> self
       back(color)
     end
 
-    def mode(mode : Mode) : self
+    def mode(mode: Mode) -> self
       Object(T).new(@target, @fore, @back, mode, @enabled)
     end
 
     # `:bright` is `:bold`, as the `bright` method is; a name that is no mode
     # raises rather than answering `Default`, which cleared the mode already
     # set: `bold.mode(:italic)` printed the text plain.
-    def mode(sym : Symbol) : self
+    def mode(sym: Symbol) -> self
       m = case sym
           when :default       then Mode::Default
           when :bold, :bright then Mode::Bold
@@ -226,173 +226,173 @@ pub struct Colorize
     end
 
     # Colors
-    def black : self
+    def black -> self
       fore(:black)
     end
 
-    def red : self
+    def red -> self
       fore(:red)
     end
 
-    def green : self
+    def green -> self
       fore(:green)
     end
 
-    def yellow : self
+    def yellow -> self
       fore(:yellow)
     end
 
-    def blue : self
+    def blue -> self
       fore(:blue)
     end
 
-    def magenta : self
+    def magenta -> self
       fore(:magenta)
     end
 
-    def cyan : self
+    def cyan -> self
       fore(:cyan)
     end
 
-    def light_gray : self
+    def light_gray -> self
       fore(:light_gray)
     end
 
-    def dark_gray : self
+    def dark_gray -> self
       fore(:dark_gray)
     end
 
-    def light_red : self
+    def light_red -> self
       fore(:light_red)
     end
 
-    def light_green : self
+    def light_green -> self
       fore(:light_green)
     end
 
-    def light_yellow : self
+    def light_yellow -> self
       fore(:light_yellow)
     end
 
-    def light_blue : self
+    def light_blue -> self
       fore(:light_blue)
     end
 
-    def light_magenta : self
+    def light_magenta -> self
       fore(:light_magenta)
     end
 
-    def light_cyan : self
+    def light_cyan -> self
       fore(:light_cyan)
     end
 
-    def white : self
+    def white -> self
       fore(:white)
     end
 
-    def default : self
+    def default -> self
       fore(:default)
     end
 
     # Backgrounds
-    def on_black : self
+    def on_black -> self
       back(:black)
     end
 
-    def on_red : self
+    def on_red -> self
       back(:red)
     end
 
-    def on_green : self
+    def on_green -> self
       back(:green)
     end
 
-    def on_yellow : self
+    def on_yellow -> self
       back(:yellow)
     end
 
-    def on_blue : self
+    def on_blue -> self
       back(:blue)
     end
 
-    def on_magenta : self
+    def on_magenta -> self
       back(:magenta)
     end
 
-    def on_cyan : self
+    def on_cyan -> self
       back(:cyan)
     end
 
-    def on_light_gray : self
+    def on_light_gray -> self
       back(:light_gray)
     end
 
-    def on_dark_gray : self
+    def on_dark_gray -> self
       back(:dark_gray)
     end
 
-    def on_light_red : self
+    def on_light_red -> self
       back(:light_red)
     end
 
-    def on_light_green : self
+    def on_light_green -> self
       back(:light_green)
     end
 
-    def on_light_yellow : self
+    def on_light_yellow -> self
       back(:light_yellow)
     end
 
-    def on_light_blue : self
+    def on_light_blue -> self
       back(:light_blue)
     end
 
-    def on_light_magenta : self
+    def on_light_magenta -> self
       back(:light_magenta)
     end
 
-    def on_light_cyan : self
+    def on_light_cyan -> self
       back(:light_cyan)
     end
 
-    def on_white : self
+    def on_white -> self
       back(:white)
     end
 
-    def on_default : self
+    def on_default -> self
       back(:default)
     end
 
     # Modes
-    def bold : self
+    def bold -> self
       mode(Mode::Bold)
     end
 
-    def bright : self
+    def bright -> self
       bold
     end
 
-    def dim : self
+    def dim -> self
       mode(Mode::Dim)
     end
 
-    def underline : self
+    def underline -> self
       mode(Mode::Underline)
     end
 
-    def blink : self
+    def blink -> self
       mode(Mode::Blink)
     end
 
-    def reverse : self
+    def reverse -> self
       mode(Mode::Reverse)
     end
 
-    def hidden : self
+    def hidden -> self
       mode(Mode::Hidden)
     end
 
-    def to_s : String
+    def to_s -> String
       wrap(@target.to_s)
     end
 
@@ -400,11 +400,11 @@ pub struct Colorize
     # escape around `"\"hi\""`, the way the other library has it. It was
     # `to_s`, so a coloured string inspected lost its quotes and read as a
     # name.
-    def inspect : String
+    def inspect -> String
       wrap(@target.inspect)
     end
 
-    private def wrap(target_str : String) : String
+    private def wrap(target_str: String) -> String
       return target_str unless Colorize.enabled? && @enabled
 
       parts = [] of String
@@ -446,33 +446,33 @@ pub struct Colorize
       escape + target_str + "\e[0m"
     end
 
-    def to_s(io) : Nil
+    def to_s(io) -> Nil
       io.write(to_s)
     end
 
-    def inspect(io) : Nil
+    def inspect(io) -> Nil
       io.write(inspect)
     end
   end
 
   module ObjectExtensions
-    def colorize : Colorize::Object(self)
+    def colorize -> Colorize::Object(self)
       Colorize::Object.new(self)
     end
 
-    def colorize(fore : Symbol) : Colorize::Object(self)
+    def colorize(fore: Symbol) -> Colorize::Object(self)
       colorize.fore(fore)
     end
 
-    def colorize(fore : Color) : Colorize::Object(self)
+    def colorize(fore: Color) -> Colorize::Object(self)
       colorize.fore(fore)
     end
 
-    def colorize(fore : UInt8) : Colorize::Object(self)
+    def colorize(fore: UInt8) -> Colorize::Object(self)
       colorize.fore(fore)
     end
 
-    def colorize(r : UInt8, g : UInt8, b : UInt8) : Colorize::Object(self)
+    def colorize(r: UInt8, g: UInt8, b: UInt8) -> Colorize::Object(self)
       colorize.fore(r, g, b)
     end
   end

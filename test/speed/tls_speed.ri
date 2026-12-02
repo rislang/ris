@@ -17,18 +17,18 @@ import std/time::{Time}
 
 # A PEM text's certificates, kept in *store*; a text that does not read
 # panics with the reason.
-def pem_certs(store : RisCertificateStore, text : String) : Array(Certificate)
+def pem_certs(store: RisCertificateStore, text: String) -> Array(Certificate)
   if problem = store.read_pem(text)
     raise problem.message
   end
   store.kept_certificates
 end
 
-def seconds : Float64
+def seconds -> Float64
   Time.monotonic_nanoseconds.to_f64 / 1e9
 end
 
-def rate(bytes : Int64, since : Float64) : String
+def rate(bytes: Int64, since: Float64) -> String
   (bytes.to_f64 / (seconds - since) / 1e6).round(1).to_s
 end
 

@@ -1,25 +1,25 @@
 module speed/measure_time
 import std/time::{Time, Span}
 import std/tuple
-def assert_true(cond : Bool, msg : String) : Nil
+def assert_true(cond: Bool, msg: String) -> Nil
   if !cond
     raise "ASSERTION FAILED: #{msg}"
   end
 end
 
-def assert_equal(expected : Int64, actual : Int64, msg : String) : Nil
+def assert_equal(expected: Int64, actual: Int64, msg: String) -> Nil
   if expected != actual
     raise "ASSERTION FAILED: #{msg} (expected #{expected}, got #{actual})"
   end
 end
 
-def assert_text(expected : String, actual : String, msg : String) : Nil
+def assert_text(expected: String, actual: String, msg: String) -> Nil
   if expected != actual
     raise "ASSERTION FAILED: #{msg} (expected #{expected.inspect}, got #{actual.inspect})"
   end
 end
 
-def check(cond : Bool, msg : String) : Nil
+def check(cond: Bool, msg: String) -> Nil
   raise msg unless cond
 end
 

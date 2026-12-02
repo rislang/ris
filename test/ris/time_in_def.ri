@@ -4,11 +4,11 @@
 # doc/drafts/checker-open-questions/, Q5). Silent on success.
 import std/time::{Time}
 
-def fixed_now : Time
+def fixed_now -> Time
   Time.utc(2026, 1, 2)
 end
 
-def later(than : Time) : Bool
+def later(than: Time) -> Bool
   fixed_now < than
 end
 

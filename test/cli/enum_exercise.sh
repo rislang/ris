@@ -128,7 +128,7 @@ pub enum Mode
   Write
 end
 
-pub def loudest : Level
+pub def loudest -> Level
   Level::Warn
 end
 RIS

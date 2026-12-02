@@ -1,17 +1,17 @@
 module speed/measure_static_array
 import std/static_array
-def pair(x : Int32, y : Int32) : StaticArray(Int32, 2)
+def pair(x: Int32, y: Int32) -> StaticArray(Int32, 2)
   StaticArray(Int32, 2).new { |i| i == 0 ? x : y }
 end
-def assert_true(cond : Bool, msg : String) : Nil
+def assert_true(cond: Bool, msg: String) -> Nil
   raise "ASSERTION FAILED: #{msg}" unless cond
 end
 
-def assert_str(expected : String, actual : String, msg : String) : Nil
+def assert_str(expected: String, actual: String, msg: String) -> Nil
   raise "ASSERTION FAILED: #{msg}\n  expected #{expected.inspect}\n  got      #{actual.inspect}" unless expected == actual
 end
 
-def check(cond : Bool, msg : String) : Nil
+def check(cond: Bool, msg: String) -> Nil
   raise msg unless cond
 end
 

@@ -1,7 +1,7 @@
 class State
-  @@text : String? = nil
+  @@text: String? = nil
 
-  def self.keep(text : String)
+  def self.keep(text: String)
     @@text = text
   end
 end

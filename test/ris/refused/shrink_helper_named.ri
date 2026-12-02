@@ -1,4 +1,4 @@
-def reset(first : String::Builder, storage second : String::Builder)
+def reset(first: String::Builder, storage second: String::Builder)
   second.clear
 end
 

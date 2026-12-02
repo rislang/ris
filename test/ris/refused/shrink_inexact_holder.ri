@@ -1,12 +1,12 @@
 @[OnTape]
 struct InexactHolder
-  getter text : String
+  getter text: String
 
   def initialize(@text)
   end
 end
 
-def read_then_shrink(holder : InexactHolder, bytes : String::Builder)
+def read_then_shrink(holder: InexactHolder, bytes: String::Builder)
   text = holder.text
   bytes.clear
   puts text

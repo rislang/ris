@@ -4,14 +4,14 @@ import std/int
 
 @[OnTape]
 struct Resp
-  getter id : Int64
-  getter user : String
+  getter id: Int64
+  getter user: String
 
-  def initialize(@id : Int64, @user : String)
+  def initialize(@id: Int64, @user: String)
   end
 end
 
-def make : Resp
+def make -> Resp
   Resp.new(1_i64, String.build { |s| s.push(97_u8) })
 end
 

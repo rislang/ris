@@ -16,15 +16,15 @@
 # break one method at a time and read which check noticed.
 module main
 
-def assert_true(condition : Bool, msg : String) : Nil
+def assert_true(condition: Bool, msg: String) -> Nil
   raise "assert failed: #{msg}" unless condition
 end
 
-def assert_int(actual : Int32, expected : Int32, msg : String) : Nil
+def assert_int(actual: Int32, expected: Int32, msg: String) -> Nil
   raise "assert failed: #{msg} (#{actual} != #{expected})" unless actual == expected
 end
 
-def assert_str(actual : String, expected : String, msg : String) : Nil
+def assert_str(actual: String, expected: String, msg: String) -> Nil
   raise "assert failed: #{msg} (#{actual} != #{expected})" unless actual == expected
 end
 
@@ -183,11 +183,11 @@ assert_str(('é'..'ê').to_a.map { |c| c.to_s }.join, "éê", "range: past ASCII
 # body, as in Crystal: the methods are there. The block used to be dropped
 # without a word, and the first call said the method did not exist.
 record Span, low : Int32, high : Int32 do
-  def record_width : Int32
+  def record_width -> Int32
     high - low
   end
 
-  def record_shifted(by : Int32) : Span
+  def record_shifted(by: Int32) -> Span
     Span.new(low + by, high + by)
   end
 end
@@ -199,7 +199,7 @@ assert_true(Span.new(1, 2).high == 2, "record: the fields still read")
 # A block that names a constant written further down the file: the first
 # read initialises it, once, through the prelude's `__iyi_once` - which
 # the prelude did not define, and the program did not compile.
-def yielded_twice(&) : Int32
+def yielded_twice(&) -> Int32
   first = yield
   first + yield
 end
@@ -213,11 +213,11 @@ assert_int(LATER_WORDS.size, 4, "constant: initialised once, the same array at e
 # a constructor that left the field alone did not compile ("doesn't
 # explicitly initialize @port") and the default never existed.
 class Served
-  getter port : Int32 = 8080
-  property host : String = "localhost"
-  getter name : String
+  getter port: Int32 = 8080
+  property host: String = "localhost"
+  getter name: String
 
-  def initialize(@name : String)
+  def initialize(@name: String)
   end
 end
 
@@ -252,7 +252,7 @@ assert_str(retried.label, "second", "property: an untyped default is written ove
 # itself, `includes?` missed it and a struct key was never found again.
 @[OnTape]
 struct Point
-  def initialize(@x : Int32, @label : String)
+  def initialize(@x: Int32, @label: String)
   end
 end
 

@@ -2,7 +2,7 @@ module test/ris/http_head_tape
 import std/http_head::{HeadParser, ParsedHead, HeadError, Field}
 import std/http::{Incoming}
 
-def refused(text : String, expected : String) : Nil
+def refused(text: String, expected: String) -> Nil
   fields = Array(Field).new(4)
   error = HeadParser.parse_head(text, 0, false, fields)
   raise "diagnostic" unless error.is_a?(HeadError) && error.message == expected

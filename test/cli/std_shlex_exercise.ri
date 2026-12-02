@@ -17,41 +17,41 @@ import std/int
 import std/shlex::{Shlex, ShlexError}
 import std/file::{File}
 
-def check(cond : Bool, what : String) : Nil
+def check(cond: Bool, what: String) -> Nil
   raise "ASSERTION FAILED: #{what}" unless cond
 end
 
-def check_str(expected : String, actual : String, what : String) : Nil
+def check_str(expected: String, actual: String, what: String) -> Nil
   raise "ASSERTION FAILED: #{what}\n  expected #{expected.inspect}\n  got      #{actual.inspect}" unless expected == actual
 end
 
 # The words of *text*, each inspected, or the error's message.
-def shown(text : String, comments : Bool = false) : String
+def shown(text: String, comments: Bool = false) -> String
   got = Shlex.split(text, comments)
   return "error: #{got.message}" if got.is_a?(ShlexError)
   got.map { |w| w.inspect }.join(" ")
 end
 
-def splits(text : String, expected : Array(String), what : String, comments : Bool = false) : Nil
+def splits(text: String, expected: Array(String), what: String, comments: Bool = false) -> Nil
   check_str expected.map { |w| w.inspect }.join(" "), shown(text, comments), what
 end
 
 # Park and Miller's generator: the same numbers from every build.
 class Rng
-  def initialize(@state : Int64)
+  def initialize(@state: Int64)
   end
 
-  def below(n : Int32) : Int32
+  def below(n: Int32) -> Int32
     @state = (@state * 48271_i64) % 2147483647_i64
     (@state % n.to_i64).to_i32
   end
 end
 
-def hex_value(c : UInt8) : Int32
+def hex_value(c: UInt8) -> Int32
   c <= 57_u8 ? (c - 48_u8).to_i32 : (c - 87_u8).to_i32
 end
 
-def unhex(text : String) : String
+def unhex(text: String) -> String
   raw = text
   out = ""
   i = 0
@@ -62,7 +62,7 @@ def unhex(text : String) : String
   out
 end
 
-def hex(text : String) : String
+def hex(text: String) -> String
   digits = "0123456789abcdef"
   raw = text
   io = ""
@@ -76,7 +76,7 @@ def hex(text : String) : String
 end
 
 # The fields of a corpus line after the first *skip*, each "w" and hex.
-def corpus_words(fields : Array(String), skip : Int32) : Array(String)
+def corpus_words(fields: Array(String), skip: Int32) -> Array(String)
   words = [] of String
   k = skip
   while k < fields.size

@@ -2,7 +2,7 @@
 # SPEC 3.7: a one-call def's untyped class default is made at the call,
 # in the cycle def's scratch, and stored past it.
 class C
-  def initialize(@n : Int32 = 0)
+  def initialize(@n: Int32 = 0)
   end
 end
 
@@ -16,14 +16,14 @@ struct P
     @nodes << v
   end
 
-  def pipe(d : Int32) : Int32
+  def pipe(d: Int32) -> Int32
     return 0 if d > 3
     b = other(d + 1)
     node(b)
     @nodes.size
   end
 
-  def other(d : Int32) : Int32
+  def other(d: Int32) -> Int32
     pipe(d)
   end
 end

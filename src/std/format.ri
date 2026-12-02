@@ -51,7 +51,7 @@ import std/int
 module ::IyiFloatText
   # Extracts Dragon4 digits for a non-zero, finite double.
   # Returns {digits_pointer, count, k} where value = 0.d1 d2 ... dn * 10^k.
-  def self.dragon4(value : Float64) : {Pointer(UInt8), Int32, Int32}
+  def self.dragon4(value: Float64) -> {Pointer(UInt8), Int32, Int32}
     bits = bits_of(value)
     exponent_bits = bits.unsafe_shr(52_u64) & 2047_u64
     fraction = bits & 4503599627370495_u64
@@ -154,7 +154,7 @@ module ::IyiFloatText
   # smallest denormal answered 5.000000e-324 for 4.940656e-324 - the
   # shortest digits, which round-trip, are not the value, and past them
   # there was nothing but zeros. `places` may be negative, a scale down.
-  def self.tape_scaled_digits(f : UInt64, e : Int32, places : Int32) : String
+  def self.tape_scaled_digits(f: UInt64, e: Int32, places: Int32) -> String
     if quick = scaled_quick(f, e, places)
       return IyiFormat.integer_text(quick, 10)
     end
@@ -188,7 +188,7 @@ module ::IyiFloatText
   # bignum's division gives - it is the same arithmetic, exact - where
   # that division made `%.2f` three times what Go's takes. nil when the
   # value, the places or the answer do not fit.
-  def self.scaled_quick(f : UInt64, e : Int32, places : Int32) : UInt64?
+  def self.scaled_quick(f: UInt64, e: Int32, places: Int32) -> UInt64?
     return nil if places < 0 || places > 19
     power = 1_u64
     places.times { power = power &* 10_u64 }
@@ -225,7 +225,7 @@ module ::IyiFloatText
   end
 
   # a * b as its high and low words, from 32-bit halves.
-  def self.mul_wide(a : UInt64, b : UInt64) : {UInt64, UInt64}
+  def self.mul_wide(a: UInt64, b: UInt64) -> {UInt64, UInt64}
     mask = 4294967295_u64
     a_lo = a & mask
     a_hi = a.unsafe_shr(32_u64)
@@ -254,7 +254,7 @@ class ::IyiBig
   # self / small for a `small` under 2^32, self reduced to the quotient,
   # the remainder answered. A limb is 32 bits in a 64-bit word, so the
   # running remainder shifted up by a limb still fits the word.
-  def div_small(small : UInt64) : UInt64
+  def div_small(small: UInt64) -> UInt64
     rem = 0_u64
     index = @size - 1
     while index >= 0
@@ -270,7 +270,7 @@ class ::IyiBig
   end
 
   # Base ten, most significant digit first, nine digits per division.
-  def write_decimal(w : String::Builder) : Nil
+  def write_decimal(w: String::Builder) -> Nil
     if @size == 0
       w << "0"
       return
@@ -291,30 +291,30 @@ class ::IyiBig
 end
 
 module ::IyiFormat
-  def self.code_point(code) : Char
+  def self.code_point(code) -> Char
     raise "%c of #{code}: not a Unicode code point" if code < 0 || code > 0x10FFFF || (code >= 0xD800 && code <= 0xDFFF)
     code.to_i32.unsafe_chr
   end
 
-  def self.text_view(value : String) : String
+  def self.text_view(value: String) -> String
     value
   end
 
-  def self.text_view(value : String) : String
+  def self.text_view(value: String) -> String
     value.as_tape
   end
 
-  def self.text_view(value) : String
+  def self.text_view(value) -> String
     String.build { |w| w.append_value(value) }
   end
 
-  def self.repeat(w : String::Builder, byte : UInt8,
-                  count : Int32) : Nil
+  def self.repeat(w: String::Builder, byte: UInt8,
+                  count: Int32) -> Nil
     count.times { w.push(byte) } if count > 0
   end
 
-  def self.tape_string_arg(text : String, minus : Bool,
-                           width : Int32, precision : Int32) : String
+  def self.tape_string_arg(text: String, minus: Bool,
+                           width: Int32, precision: Int32) -> String
     String.build do |w|
       count = 0
       stop = 0
@@ -334,7 +334,7 @@ module ::IyiFormat
     end
   end
 
-  def self.tape_char_arg(value, minus : Bool, width : Int32) : String
+  def self.tape_char_arg(value, minus: Bool, width: Int32) -> String
     text = text_view(value)
     case value
     when Char
@@ -350,10 +350,10 @@ module ::IyiFormat
     tape_string_arg(text, minus, width, 1)
   end
 
-  def self.tape_digits(text : String, verb : Char, base : Int32,
-                       minus : Bool, plus : Bool, space : Bool,
-                       zero : Bool, hash : Bool, width : Int32,
-                       precision : Int32) : String
+  def self.tape_digits(text: String, verb: Char, base: Int32,
+                       minus: Bool, plus: Bool, space: Bool,
+                       zero: Bool, hash: Bool, width: Int32,
+                       precision: Int32) -> String
     String.build do |w|
       negative = text.starts_with?("-")
       digits = negative ? text[1, text.bytesize - 1] : text
@@ -379,7 +379,7 @@ module ::IyiFormat
     end
   end
 
-  def self.integer_text(value : Int64, base : Int32) : String
+  def self.integer_text(value: Int64, base: Int32) -> String
     String.build do |w|
       negative = value < 0
       # Negative remainders allow the signed minimum without negating it.
@@ -402,7 +402,7 @@ module ::IyiFormat
     end
   end
 
-  def self.integer_text(value : UInt64, base : Int32) : String
+  def self.integer_text(value: UInt64, base: Int32) -> String
     String.build do |w|
       negative = value < 0
       # Negative remainders allow the signed minimum without negating it.
@@ -425,7 +425,7 @@ module ::IyiFormat
     end
   end
 
-  def self.integer_text(value : Int128, base : Int32) : String
+  def self.integer_text(value: Int128, base: Int32) -> String
     String.build do |w|
       negative = value < 0
       # Negative remainders allow the signed minimum without negating it.
@@ -448,7 +448,7 @@ module ::IyiFormat
     end
   end
 
-  def self.integer_text(value : UInt128, base : Int32) : String
+  def self.integer_text(value: UInt128, base: Int32) -> String
     String.build do |w|
       negative = value < 0
       # Negative remainders allow the signed minimum without negating it.
@@ -471,25 +471,25 @@ module ::IyiFormat
     end
   end
 
-  def self.tape_int64(val : Int64, base : Int32, uppercase : Bool,
-                      signed : Bool, minus : Bool, plus : Bool,
-                      space : Bool, zero : Bool, hash : Bool,
-                      width : Int32, precision : Int32) : String
+  def self.tape_int64(val: Int64, base: Int32, uppercase: Bool,
+                      signed: Bool, minus: Bool, plus: Bool,
+                      space: Bool, zero: Bool, hash: Bool,
+                      width: Int32, precision: Int32) -> String
     verb = uppercase ? 'X' : (signed ? 'd' : 'u')
     tape_digits(integer_text(val, base), verb, base, minus, plus, space,
       zero, hash, width, precision)
   end
 
-  def self.tape_uint64(val : UInt64, base : Int32, uppercase : Bool,
-                       signed : Bool, minus : Bool, plus : Bool,
-                       space : Bool, zero : Bool, hash : Bool,
-                       width : Int32, precision : Int32) : String
+  def self.tape_uint64(val: UInt64, base: Int32, uppercase: Bool,
+                       signed: Bool, minus: Bool, plus: Bool,
+                       space: Bool, zero: Bool, hash: Bool,
+                       width: Int32, precision: Int32) -> String
     verb = uppercase ? 'X' : (signed ? 'd' : 'u')
     tape_digits(integer_text(val, base), verb, base, minus, plus, space,
       zero, hash, width, precision)
   end
 
-  def self.tape_wide(val, verb : Char, minus : Bool, plus : Bool, space : Bool, zero : Bool, hash : Bool, width : Int32, precision : Int32) : String
+  def self.tape_wide(val, verb: Char, minus: Bool, plus: Bool, space: Bool, zero: Bool, hash: Bool, width: Int32, precision: Int32) -> String
     base = case verb
            when 'd', 'i', 'u' then 10
            when 'x', 'X'      then 16
@@ -513,9 +513,9 @@ module ::IyiFormat
     tape_digits(text, verb, base, minus, plus, space, zero, hash, width, precision)
   end
 
-  def self.float_field(value : Float64, text : String,
-                       minus : Bool, plus : Bool, space : Bool,
-                       zero : Bool, width : Int32) : String
+  def self.float_field(value: Float64, text: String,
+                       minus: Bool, plus: Bool, space: Bool,
+                       zero: Bool, width: Int32) -> String
     String.build do |w|
       bits = IyiFloatText.bits_of(value)
       sign = bits.unsafe_shr(63_u64) != 0_u64 ? "-" : (plus ? "+" : (space ? " " : ""))
@@ -528,8 +528,8 @@ module ::IyiFormat
     end
   end
 
-  def self.float_special(value : Float64, minus : Bool, plus : Bool,
-                         space : Bool, width : Int32) : String?
+  def self.float_special(value: Float64, minus: Bool, plus: Bool,
+                         space: Bool, width: Int32) -> String?
     bits = IyiFloatText.bits_of(value)
     return nil unless bits.unsafe_shr(52_u64) & 2047_u64 == 2047_u64
     nan = bits & 4503599627370495_u64 != 0_u64
@@ -543,7 +543,7 @@ module ::IyiFormat
     tape_string_arg(text.as_tape, minus, width, -1)
   end
 
-  def self.exact_digits(value : Float64, places : Int32) : String
+  def self.exact_digits(value: Float64, places: Int32) -> String
     bits = IyiFloatText.bits_of(value)
     eb = bits.unsafe_shr(52_u64) & 2047_u64
     fraction = bits & 4503599627370495_u64
@@ -552,8 +552,8 @@ module ::IyiFormat
     IyiFloatText.tape_scaled_digits(f, e, places)
   end
 
-  def self.fixed_text(value : Float64, places : Int32,
-                      hash : Bool) : String
+  def self.fixed_text(value: Float64, places: Int32,
+                      hash: Bool) -> String
     limit = IyiFloatText::MAX_PLACES
     raise "precision must be at most #{limit}, not #{places}" if places > limit
     digits = exact_digits(value, places)
@@ -572,8 +572,8 @@ module ::IyiFormat
     end
   end
 
-  def self.exp_text(value : Float64, places : Int32,
-                    uppercase : Bool, hash : Bool) : String
+  def self.exp_text(value: Float64, places: Int32,
+                    uppercase: Bool, hash: Bool) -> String
     limit = IyiFloatText::MAX_PLACES
     raise "precision must be at most #{limit}, not #{places}" if places > limit
     exp = 0
@@ -616,26 +616,26 @@ module ::IyiFormat
     end
   end
 
-  def self.tape_float64(val : Float64, minus : Bool, plus : Bool,
-                        space : Bool, zero : Bool, hash : Bool,
-                        width : Int32, precision : Int32) : String
+  def self.tape_float64(val: Float64, minus: Bool, plus: Bool,
+                        space: Bool, zero: Bool, hash: Bool,
+                        width: Int32, precision: Int32) -> String
     special = float_special(val, minus, plus, space, width)
     return special if special
     text = fixed_text(val.abs, precision < 0 ? 6 : precision, hash)
     float_field(val, text, minus, plus, space, zero, width)
   end
 
-  def self.tape_float_exp(val : Float64, uppercase : Bool, minus : Bool,
-                          plus : Bool, space : Bool, zero : Bool,
-                          hash : Bool, width : Int32,
-                          precision : Int32) : String
+  def self.tape_float_exp(val: Float64, uppercase: Bool, minus: Bool,
+                          plus: Bool, space: Bool, zero: Bool,
+                          hash: Bool, width: Int32,
+                          precision: Int32) -> String
     special = float_special(val, minus, plus, space, width)
     return special if special
     text = exp_text(val.abs, precision < 0 ? 6 : precision, uppercase, hash)
     float_field(val, text, minus, plus, space, zero, width)
   end
 
-  def self.trim_tape(text : String) : String
+  def self.trim_tape(text: String) -> String
     return text unless text.index('.')
     stop = text.bytesize
     while stop > 0 && text[stop - 1] == 48_u8
@@ -645,10 +645,10 @@ module ::IyiFormat
     text[0, stop]
   end
 
-  def self.tape_float_general(val : Float64, uppercase : Bool,
-                              minus : Bool, plus : Bool, space : Bool,
-                              zero : Bool, hash : Bool, width : Int32,
-                              precision : Int32) : String
+  def self.tape_float_general(val: Float64, uppercase: Bool,
+                              minus: Bool, plus: Bool, space: Bool,
+                              zero: Bool, hash: Bool, width: Int32,
+                              precision: Int32) -> String
     special = float_special(val, minus, plus, space, width)
     return special if special
     prec = precision < 0 ? 6 : (precision == 0 ? 1 : precision)
@@ -686,10 +686,10 @@ module ::IyiFormat
     float_field(val, text, minus, plus, space, zero, width)
   end
 
-  def self.tape_truncated(val : Float64, verb : Char, minus : Bool,
-                          plus : Bool, space : Bool, zero : Bool,
-                          hash : Bool, width : Int32,
-                          precision : Int32) : String
+  def self.tape_truncated(val: Float64, verb: Char, minus: Bool,
+                          plus: Bool, space: Bool, zero: Bool,
+                          hash: Bool, width: Int32,
+                          precision: Int32) -> String
     bits = IyiFloatText.bits_of(val)
     eb = bits.unsafe_shr(52_u64) & 2047_u64
     if eb == 2047_u64
@@ -718,7 +718,7 @@ module ::IyiFormat
       width, precision)
   end
 
-  def self.tape_arg(val, verb : Char, minus : Bool, plus : Bool, space : Bool, zero : Bool, hash : Bool, width : Int32, precision : Int32) : String
+  def self.tape_arg(val, verb: Char, minus: Bool, plus: Bool, space: Bool, zero: Bool, hash: Bool, width: Int32, precision: Int32) -> String
     # The rest of the tower `std/int` and `std/float` make usable is
     # formatted as the prelude's own four are: `%d` of an `Int8`, `UInt32`
     # or `Float32` panicked "wants a number". A value is widened without
@@ -894,7 +894,7 @@ module ::IyiFormat
     end
   end
 
-  def self.field_number(format_string : String, start : Int32, stop : Int32, what : String) : Int32
+  def self.field_number(format_string: String, start: Int32, stop: Int32, what: String) -> Int32
     value = 0_i64
     index = start
     while index < stop
@@ -905,7 +905,7 @@ module ::IyiFormat
     value.to_i32
   end
 
-  def self.field_number(format_string : String, start : Int32, stop : Int32, what : String) : Int32
+  def self.field_number(format_string: String, start: Int32, stop: Int32, what: String) -> Int32
     value = 0_i64
     index = start
     while index < stop
@@ -924,12 +924,12 @@ module ::IyiFormat
   # `Char` printed the character, and the caller who had mistyped the
   # argument order saw their strings where their numbers should be and
   # nothing said so.
-  def self.not_a_number(val, verb : Char) : NoReturn
+  def self.not_a_number(val, verb: Char) -> NoReturn
     raise "%#{verb} wants a number, and #{val.inspect} is a #{val.class}"
   end
 end
 
-pub def sprintf(format_string : String, *args : *T) : String forall T
+pub def sprintf(format_string: String, *args: *T) -> String forall T
   sprintf(format_string, args)
 end
 
@@ -939,26 +939,26 @@ end
 # `[["A"]]` where it prints `[A]`. Two overloads rather than one taking
 # `Array | Tuple`: a union with Array in it cannot be written into an
 # artifact ("can't use Array(T) in unions yet").
-pub def sprintf(format_string : String, args : Tuple) : String
+pub def sprintf(format_string: String, args: Tuple) -> String
   String.build { |w| format_list(format_string, args, w) }
 end
 
-pub def sprintf(format_string : String, args : Array) : String
+pub def sprintf(format_string: String, args: Array) -> String
   String.build { |w| format_list(format_string, args, w) }
 end
 
-pub def sprintf(format_string : String,
-                writer : String::Builder, args : Tuple) : Nil
+pub def sprintf(format_string: String,
+                writer: String::Builder, args: Tuple) -> Nil
   format_list(format_string, args, writer)
 end
 
-pub def sprintf(format_string : String,
-                writer : String::Builder, args : Array) : Nil
+pub def sprintf(format_string: String,
+                writer: String::Builder, args: Array) -> Nil
   format_list(format_string, args, writer)
 end
 
-private def format_list(format_string : String, args,
-                        result : String::Builder) : Nil
+private def format_list(format_string: String, args,
+                        result: String::Builder) -> Nil
   index = 0
   format_bytesize = format_string.bytesize
   format_ptr = format_string
@@ -1069,16 +1069,16 @@ private def format_list(format_string : String, args,
   nil
 end
 
-pub def printf(format_string : String, *args : *T) : Nil forall T
+pub def printf(format_string: String, *args: *T) -> Nil forall T
   print sprintf(format_string, args)
 end
 
 # The argument list as one array or tuple, as `sprintf` takes it.
-pub def printf(format_string : String, args : Array) : Nil
+pub def printf(format_string: String, args: Array) -> Nil
   print sprintf(format_string, args)
 end
 
-pub def printf(format_string : String, args : Tuple) : Nil
+pub def printf(format_string: String, args: Tuple) -> Nil
   print sprintf(format_string, args)
 end
 
@@ -1087,19 +1087,19 @@ end
 # `sprintf` in one of these bodies is a name `String` does not have -
 # `undefined method 'sprintf' for String.class`, which is R-2b saying so.
 struct ::String
-  def self.format(format_string : String, *args : *T) : String forall T
+  def self.format(format_string: String, *args: *T) -> String forall T
     Std::Format.sprintf(format_string, *args)
   end
 
-  def %(args : Tuple) : String
+  def %(args: Tuple) -> String
     Std::Format.sprintf(self, *args)
   end
 
-  def %(arg) : String
+  def %(arg) -> String
     Std::Format.sprintf(self, arg)
   end
 
-  def %(*args : *T) : String forall T
+  def %(*args: *T) -> String forall T
     Std::Format.sprintf(self, *args)
   end
 end

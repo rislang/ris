@@ -2,14 +2,14 @@
 # companion must not reach the board (std/autocert's AutocertConfig).
 @[OnTape]
 struct BoardChained
-  getter name : String
-  property kinds : Array(String)
+  getter name: String
+  property kinds: Array(String)
 
-  def initialize(@name : String)
+  def initialize(@name: String)
     @kinds = Array(String).new
   end
 
-  def fill : Nil
+  def fill -> Nil
     @kinds << "tls-alpn-01" << "http-01"
     nil
   end
@@ -28,18 +28,18 @@ end
 # taker gets the text and a fresh companion of its own.
 @[OnTape]
 struct BoardGrown
-  getter note : String
+  getter note: String
 
   def initialize
     @note = ""
   end
 
-  def fill : Nil
+  def fill -> Nil
     @note << "grown" << "!"
     nil
   end
 
-  def add(text : String) : Nil
+  def add(text: String) -> Nil
     @note << text
   end
 end

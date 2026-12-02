@@ -7,10 +7,10 @@ module std/http_head
 # read from, on the caller's tape.
 @[OnTape]
 pub struct Field
-  getter name : String
-  getter value : String
+  getter name: String
+  getter value: String
 
-  def initialize(@name : String, @value : String)
+  def initialize(@name: String, @value: String)
   end
 end
 
@@ -19,17 +19,17 @@ end
 # copied. The caller retains views with copy_to(owner).
 @[OnTape]
 pub struct ParsedHead
-  getter method : String
-  getter target : String
-  getter version : String
-  getter fields : Array(Field)
+  getter method: String
+  getter target: String
+  getter version: String
+  getter fields: Array(Field)
   # Where the body starts in the bytes: just past the blank line.
-  getter body_start : Int32
+  getter body_start: Int32
 
-  def initialize(@method : String, @target : String, @version : String, @fields : Array(Field), @body_start : Int32)
+  def initialize(@method: String, @target: String, @version: String, @fields: Array(Field), @body_start: Int32)
   end
 
-  def http10? : Bool
+  def http10? -> Bool
     @version == "HTTP/1.0"
   end
 
@@ -37,7 +37,7 @@ pub struct ParsedHead
   # spelled, and the values of all its lines joined with ", " (RFC 9110
   # §5.3), in one string. A head has a few fields, so a repeat is looked
   # for among them rather than through a table.
-  def each_field(& : String, String -> Nil) : Nil
+  def each_field(& : String, String -> Nil) -> Nil
     i = 0
     while i < @fields.size
       yield @fields[i].name, joined_value(i) unless repeated?(i)
@@ -46,17 +46,17 @@ pub struct ParsedHead
   end
 
   # How many lines the head has.
-  def field_count : Int32
+  def field_count -> Int32
     @fields.size
   end
 
-  def field_name(index : Int32) : String
+  def field_name(index: Int32) -> String
     @fields[index].name
   end
 
   # Line *index*'s value: where it lies, or for a repeated field all its
   # values joined in *texts*, which outlives this def.
-  def field_held(index : Int32, texts : String::Builder) : String?
+  def field_held(index: Int32, texts: String::Builder) -> String?
     return nil if repeated?(index)
     name = @fields[index].name
     lines = 1
@@ -82,7 +82,7 @@ pub struct ParsedHead
   # without the field, nil when it is not one length (RFC 9110 §8.6:
   # digits and nothing else; each line, and each value of a list, the
   # same). Past 2147483647 it is one past that, too large for any body.
-  def content_length : Int64?
+  def content_length -> Int64?
     found = -1_i64
     i = 0
     while i < @fields.size
@@ -121,7 +121,7 @@ pub struct ParsedHead
   end
 
   # The value of the first field called *name*, in any case.
-  def field(name : String) : String?
+  def field(name: String) -> String?
     i = 0
     while i < @fields.size
       f = @fields[i]
@@ -134,7 +134,7 @@ pub struct ParsedHead
   # The value of the field at *index*, and of each later one of its name,
   # joined with ", " in one string: joined one by one, a head of many lines
   # of one field cost the square of its size.
-  private def joined_value(index : Int32) : String
+  private def joined_value(index: Int32) -> String
     name = @fields[index].name
     total = @fields[index].value.bytesize
     lines = 1
@@ -160,7 +160,7 @@ pub struct ParsedHead
   end
 
   # Whether a field before *index* has the name of the one at *index*.
-  private def repeated?(index : Int32) : Bool
+  private def repeated?(index: Int32) -> Bool
     name = @fields[index].name
     j = 0
     while j < index
@@ -170,7 +170,7 @@ pub struct ParsedHead
     false
   end
 
-  private def same_field?(a : String, b : String) : Bool
+  private def same_field?(a: String, b: String) -> Bool
     return false unless a.bytesize == b.bytesize
     pa = a
     pb = b
@@ -191,10 +191,10 @@ end
 # past `Server::MAX_HEAD`, 400 otherwise.
 @[OnTape]
 pub struct HeadError
-  getter message : String
-  getter status : Int32
+  getter message: String
+  getter status: Int32
 
-  def initialize(@message : String, @status : Int32 = 400)
+  def initialize(@message: String, @status: Int32 = 400)
   end
 end
 
@@ -206,13 +206,13 @@ pub struct HeadParser
   # into *bytes*; the fields go into the caller's *fields*, cleared first,
   # each a view into *bytes* too.
   def self.parse_head(
-    bytes : String, from : Int32, complete : Bool, fields : Array(Field),
-  ) : ParsedHead | HeadError | Nil
+    bytes: String, from: Int32, complete: Bool, fields: Array(Field),
+  ) -> ParsedHead | HeadError | Nil
     HeadParser.answer(bytes, from, complete, fields, HeadParser.head_why(bytes, from, complete, fields))
   end
 
   # What `head_why` found, as the answer: views of *bytes* and *why*.
-  def self.answer(bytes : String, from : Int32, complete : Bool, fields : Array(Field), why : String) : ParsedHead | HeadError | Nil
+  def self.answer(bytes: String, from: Int32, complete: Bool, fields: Array(Field), why: String) -> ParsedHead | HeadError | Nil
     tag = why.byte_at(0)
     return nil if tag == 119_u8
     return HeadParser.head_of(bytes, from, complete, fields) if tag == 107_u8
@@ -220,7 +220,7 @@ pub struct HeadParser
   end
 
   # A head `head_why` passed: its request line's parts, views of *bytes*.
-  def self.head_of(bytes : String, from : Int32, complete : Bool, fields : Array(Field)) : ParsedHead
+  def self.head_of(bytes: String, from: Int32, complete: Bool, fields: Array(Field)) -> ParsedHead
     p = bytes
     n = bytes.bytesize
     while from + 1 < n && p[from] == 13_u8 && p[from + 1] == 10_u8
@@ -247,8 +247,8 @@ pub struct HeadParser
   # "w" while the head is still coming, "k" for a head whose fields are
   # now in *fields*, or "4" or "3" (431) and the refusal's sentence.
   def self.head_why(
-    bytes : String, from : Int32, complete : Bool, fields : Array(Field),
-  ) : String
+    bytes: String, from: Int32, complete: Bool, fields: Array(Field),
+  ) -> String
     p = bytes
     n = bytes.bytesize
     # Past the empty lines a client may send before a request: RFC 9112
@@ -349,7 +349,7 @@ pub struct HeadParser
     "k"
   end
 
-  private def self.head_error(prefix : String, text : String) : String
+  private def self.head_error(prefix: String, text: String) -> String
     why = ""
     why << "4" << prefix
     text.inspect(why)
@@ -357,10 +357,10 @@ pub struct HeadParser
   end
 
   def self.same_name?(
-    pa : String,
-    count : Int32,
-    b : String,
-  ) : Bool
+    pa: String,
+    count: Int32,
+    b: String,
+  ) -> Bool
     return false unless count == b.bytesize
     pb = b.as_tape
     i = 0
@@ -375,7 +375,7 @@ pub struct HeadParser
     true
   end
 
-  def self.token?(p : String, count : Int32 = p.bytesize) : Bool
+  def self.token?(p: String, count: Int32 = p.bytesize) -> Bool
     return false if count == 0
     i = 0
     while i < count
@@ -392,7 +392,7 @@ pub struct HeadParser
     true
   end
 
-  def self.control?(p : String, count : Int32 = p.bytesize) : Bool
+  def self.control?(p: String, count: Int32 = p.bytesize) -> Bool
     i = 0
     while i < count
       return true if (p[i] < 32_u8 && p[i] != 9_u8) || p[i] == 127_u8
@@ -401,7 +401,7 @@ pub struct HeadParser
     false
   end
 
-  def self.crlf_in(p : String, from : Int32, stop : Int32) : Int32
+  def self.crlf_in(p: String, from: Int32, stop: Int32) -> Int32
     i = from
     while i + 1 < stop
       return i if p[i] == 13_u8 && p[i + 1] == 10_u8
@@ -410,7 +410,7 @@ pub struct HeadParser
     stop
   end
 
-  def self.byte_in(p : String, from : Int32, stop : Int32, byte : UInt8) : Int32
+  def self.byte_in(p: String, from: Int32, stop: Int32, byte: UInt8) -> Int32
     i = from
     while i < stop
       return i if p[i] == byte
@@ -419,7 +419,7 @@ pub struct HeadParser
     stop
   end
 
-  def self.host?(p : String, count : Int32 = p.bytesize) : Bool
+  def self.host?(p: String, count: Int32 = p.bytesize) -> Bool
     i = 0
     while i < count
       c = p[i]
@@ -435,7 +435,7 @@ pub struct HeadParser
     true
   end
 
-  def self.same_name?(a : String, b : String) : Bool
+  def self.same_name?(a: String, b: String) -> Bool
     same_name?(a.as_tape, a.bytesize, b)
   end
 end

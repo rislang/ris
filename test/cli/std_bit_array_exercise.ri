@@ -7,19 +7,19 @@ module bench/std_bit_array_exercise
 
 import std/bit_array::{BitArray}
 
-def assert_true(label : String, condition : Bool) : Nil
+def assert_true(label: String, condition: Bool) -> Nil
   raise "assertion failed for #{label}: expected true, got false" unless condition
 end
 
-def assert_false(label : String, condition : Bool) : Nil
+def assert_false(label: String, condition: Bool) -> Nil
   raise "assertion failed for #{label}: expected false, got true" if condition
 end
 
-def assert_equal_int(label : String, actual : Int32, expected : Int32) : Nil
+def assert_equal_int(label: String, actual: Int32, expected: Int32) -> Nil
   raise "assertion failed for #{label}: expected #{expected}, got #{actual}" if actual != expected
 end
 
-def assert_equal_str(label : String, actual : String, expected : String) : Nil
+def assert_equal_str(label: String, actual: String, expected: String) -> Nil
   raise "assertion failed for #{label}: expected #{expected}, got #{actual}" if actual != expected
 end
 

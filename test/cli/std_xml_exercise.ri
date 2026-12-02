@@ -31,21 +31,21 @@ import std/xml::{TapeNode, TapeParser, TapeNamespace, NodeType, XmlTree, RisXPat
 
 # A case std/xml cannot run yet, kept by name with what it lacks.
 # test/cli/std_xml_exercise.sh counts these lines.
-def todo(name : String, lacks : String) : Nil
+def todo(name: String, lacks: String) -> Nil
   puts "todo: #{name.gsub("\n", "\\n")}: #{lacks.gsub("\n", "\\n")}"
 end
 
-def assert_true(cond : Bool, msg : String) : Nil
+def assert_true(cond: Bool, msg: String) -> Nil
   raise "ASSERTION FAILED: #{msg}" unless cond
 end
 
-def assert_equal(expected : String, actual : String, msg : String) : Nil
+def assert_equal(expected: String, actual: String, msg: String) -> Nil
   raise "ASSERTION FAILED: #{msg} (expected #{expected.inspect}, got #{actual.inspect})" unless expected == actual
 end
 
 # Case *i* of what to_xml refuses, each on a tree of its own: made in the
 # task that writes it.
-def unwritable(i : Int32, tree : XmlTree) : TapeNode
+def unwritable(i: Int32, tree: XmlTree) -> TapeNode
   scratch = tree.document
   case i
   when 0
@@ -80,20 +80,20 @@ def unwritable(i : Int32, tree : XmlTree) : TapeNode
 end
 
 # Case *i* written, its tree made here.
-def unwritable_written(i : Int32) : String
+def unwritable_written(i: Int32) -> String
   tree = XmlTree.new
   unwritable(i, tree).to_xml
 end
 
 # One attribute through two prefixes of one uri, written.
-def twice_written : String
+def twice_written -> String
   twice = Std::Xml.parse("<a xmlns:p='urn:x' xmlns:q='urn:x'/>")
   twice.root.set_attribute("p:v", "1")
   twice.root.set_attribute("q:v", "2")
   twice.to_xml
 end
 
-def refused(source : String, sentence : String) : Nil
+def refused(source: String, sentence: String) -> Nil
   parser = TapeParser.new(source)
   doc = parser.parse?
   raise "ASSERTION FAILED: accepted #{source.inspect}" unless doc.nil?
@@ -626,7 +626,7 @@ puts "  #{docs.size} documents serialized for the differential"
 
 # A node as the old XPath tests wrote it: "/" for the document, an
 # element by its name, text by its inspected content.
-def xp_node(n : TapeNode) : String
+def xp_node(n: TapeNode) -> String
   kind = n.node_type
   return "/" if kind.document?
   return n.name if kind.element?
@@ -637,7 +637,7 @@ end
 
 # Checks *expression* when RisXPath reads it, else names it a todo with
 # RisXPath's own reason: every case of XPath 1.0 stays listed.
-def xp(node : TapeNode, expression : String, expected : String, namespaces : Hash(String, String)? = nil) : Nil
+def xp(node: TapeNode, expression: String, expected: String, namespaces: Hash(String, String)? = nil) -> Nil
   if namespaces
     todo("xpath #{expression}", "a path takes no namespace bindings")
     return
@@ -1045,7 +1045,7 @@ class XPathCases
   # step, in its predicates, after an arbitrary node-set.
   @attribute_context = false
 
-  def next : UInt64
+  def next -> UInt64
     x = @state
     x = x ^ x.unsafe_shr(12_u64)
     x = x ^ x.unsafe_shl(25_u64)
@@ -1054,17 +1054,17 @@ class XPathCases
     x &* 0x2545F4914F6CDD1D_u64
   end
 
-  def below(n : Int32) : Int32
+  def below(n: Int32) -> Int32
     (self.next % n.to_u64).to_i64.to_i32
   end
 
-  def pick(choices : Array(String)) : String
+  def pick(choices: Array(String)) -> String
     choices[below(choices.size)]
   end
 
   # -- documents
 
-  def document : String
+  def document -> String
     String.build do |parts|
       parts << "<!DOCTYPE r [<!ATTLIST a id ID #IMPLIED><!ATTLIST p:d key ID #IMPLIED>]>" if below(3) == 0
       parts << "<!--lead-->" if below(4) == 0
@@ -1077,7 +1077,7 @@ class XPathCases
     end
   end
 
-  private def content(parts : String::Builder, depth : Int32) : Nil
+  private def content(parts: String::Builder, depth: Int32) -> Nil
     count = below(depth > 3 ? 3 : 6)
     count.times do
       k = below(10)
@@ -1099,7 +1099,7 @@ class XPathCases
 
   # The names an element is given, by number: a literal each, so nothing
   # made here lives across the recursion into the content.
-  private def tag_name(which : Int32) : String
+  private def tag_name(which: Int32) -> String
     case which
     when 0, 7 then "a"
     when 1, 8 then "b"
@@ -1111,7 +1111,7 @@ class XPathCases
     end
   end
 
-  private def element(parts : String::Builder, depth : Int32) : Nil
+  private def element(parts: String::Builder, depth: Int32) -> Nil
     which = below(9)
     return if open_tag(parts, which)
     content(parts, depth + 1)
@@ -1119,7 +1119,7 @@ class XPathCases
   end
 
   # Whether the tag was closed as empty.
-  private def open_tag(parts : String::Builder, which : Int32) : Bool
+  private def open_tag(parts: String::Builder, which: Int32) -> Bool
     parts << "<" << tag_name(which)
     parts << " xmlns=\"urn:d\"" if below(8) == 0
     parts << " xmlns:p=\"urn:p2\"" if below(12) == 0
@@ -1146,13 +1146,13 @@ class XPathCases
 
   # -- expressions, by the type they evaluate to
 
-  def expression : String
+  def expression -> String
     String.build { |w| expression(w) }
   end
 
   # Each generator writes into *w*, the caller's: nothing it makes lives
   # across the recursion.
-  def expression(w : String::Builder) : Nil
+  def expression(w: String::Builder) -> Nil
     case below(10)
     when 0, 1, 2, 3 then node_set(w, 3)
     when 4          then namespace_set(w)
@@ -1165,7 +1165,7 @@ class XPathCases
   # `/` alone is parenthesised: section 3.7 reads the name after a bare
   # `/` - `/ and x` - as a step, `/and`. And `id()` is given no blank
   # before its first word: libxml2's then finds nothing.
-  def node_set(w : String::Builder, depth : Int32) : Nil
+  def node_set(w: String::Builder, depth: Int32) -> Nil
     k = depth > 0 ? below(12) : below(6)
     case k
     when 0 then relative(w, depth)
@@ -1210,7 +1210,7 @@ class XPathCases
   end
 
   # Namespace nodes, where only which ones they are can show.
-  private def namespace_set(w : String::Builder) : Nil
+  private def namespace_set(w: String::Builder) -> Nil
     if below(2) == 0
       w << "//*"
     else
@@ -1219,7 +1219,7 @@ class XPathCases
     w << "/namespace::" << pick(["*", "p", "q", "xml", "*"])
   end
 
-  private def relative(w : String::Builder, depth : Int32) : Nil
+  private def relative(w: String::Builder, depth: Int32) -> Nil
     saved = @attribute_context
     step(w, depth)
     below(3).times do
@@ -1229,13 +1229,13 @@ class XPathCases
     @attribute_context = saved
   end
 
-  private def axis_name : String
+  private def axis_name -> String
     pick(["", "", "", "@", ".", "..", "child::", "descendant::", "descendant-or-self::", "parent::",
           "ancestor::", "ancestor-or-self::", "following-sibling::", "preceding-sibling::",
           "following::", "preceding::", "attribute::", "self::"])
   end
 
-  private def step(w : String::Builder, depth : Int32) : Nil
+  private def step(w: String::Builder, depth: Int32) -> Nil
     axis = axis_name
     axis = "preceding::" if axis == "following::" && @attribute_context
     if axis == "." || axis == ".."
@@ -1260,7 +1260,7 @@ class XPathCases
     end
   end
 
-  private def predicate(w : String::Builder, depth : Int32) : Nil
+  private def predicate(w: String::Builder, depth: Int32) -> Nil
     case below(9)
     when 0    then w << below(3) + 1
     when 1    then w << "last()"
@@ -1275,7 +1275,7 @@ class XPathCases
 
   # *safe* keeps out what a string would show differently in libxml2:
   # `div`, and literals with more digits than a fifteen-digit print keeps.
-  def number(w : String::Builder, depth : Int32, safe : Bool) : Nil
+  def number(w: String::Builder, depth: Int32, safe: Bool) -> Nil
     k = depth > 0 ? below(12) : below(4)
     case k
     when 0 then w << pick(["0", "1", "2", "3", "7", "10", "2.5", ".5", "7.", "-1", "0.25"])
@@ -1320,7 +1320,7 @@ class XPathCases
     end
   end
 
-  def string(w : String::Builder, depth : Int32) : Nil
+  def string(w: String::Builder, depth: Int32) -> Nil
     k = depth > 0 ? below(10) : below(2)
     case k
     when 0 then w << "'" << pick(["x", "foo bar", " 7 ", "", "en", "çay", "a&b", "2.5"]) << "'"
@@ -1375,7 +1375,7 @@ class XPathCases
     end
   end
 
-  def boolean(w : String::Builder, depth : Int32) : Nil
+  def boolean(w: String::Builder, depth: Int32) -> Nil
     k = depth > 0 ? below(8) : below(2)
     case k
     when 0, 1
@@ -1407,7 +1407,7 @@ class XPathCases
     end
   end
 
-  private def operand(w : String::Builder, depth : Int32) : Nil
+  private def operand(w: String::Builder, depth: Int32) -> Nil
     case below(5)
     when 0, 1 then node_set(w, depth)
     when 2    then number(w, depth, false)
@@ -1424,7 +1424,7 @@ class XPathCases
   # -- number conversions
 
   # A double of any magnitude: random bits, or a short decimal.
-  def double : Float64
+  def double -> Float64
     case below(4)
     when 0
       bits = self.next & 0x7FEFFFFFFFFFFFFF_u64
@@ -1437,7 +1437,7 @@ class XPathCases
   end
 
   # A string number() might be given: digits, points, signs, spaces.
-  def numeral : String
+  def numeral -> String
     if below(3) == 0
       parts = [] of String
       (below(25) + 1).times { parts << pick(["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"]) }
@@ -1454,7 +1454,7 @@ end
 
 # Each node's place in document order, as libxml2's tree is walked:
 # libxml2 reads CDATA as text, so a run of text and CDATA is one node.
-def xp_places(node : TapeNode, places : Array(Int32), count : Array(Int32), merged : Bool) : Nil
+def xp_places(node: TapeNode, places: Array(Int32), count: Array(Int32), merged: Bool) -> Nil
   count[0] = count[0] + 1 unless merged
   places[node.index] = count[0]
   run = false
@@ -1465,7 +1465,7 @@ def xp_places(node : TapeNode, places : Array(Int32), count : Array(Int32), merg
   end
 end
 
-def xp_identity(n : TapeNode, places : Array(Int32)) : String
+def xp_identity(n: TapeNode, places: Array(Int32)) -> String
   places[n.index].to_s
 end
 
@@ -1473,7 +1473,7 @@ end
 # `././/./.` - which libxml2 2.9 answers without the context node when it
 # is the whole expression; the named check under section 2.5's cases
 # holds the answer instead.
-def libxml2_dot_path?(expression : String) : Bool
+def libxml2_dot_path?(expression: String) -> Bool
   state = 0
   double = false
   expression.each_char do |c|

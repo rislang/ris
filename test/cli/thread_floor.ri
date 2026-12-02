@@ -23,7 +23,7 @@
 # exists to price.
 
 {% if (flag?(:linux) && (flag?(:x86_64) || flag?(:aarch64))) || (flag?(:darwin) && flag?(:aarch64)) %}
-  def fail(message : String) : Nil
+  def bail(message: String) -> Nil
     puts "FAIL: #{message}"
     __iyi_exit(1)
   end
@@ -38,19 +38,19 @@
   # (`lock xadd`, `xchg`, `mov`; `ldaxr`/`stlxr`, `ldar`, `stlr`), the
   # register allocation is LLVM's, and the floor read off this binary in
   # step 2 is what proves an atomic costs no name.
-  def __tf_word(address : UInt64) : Pointer(Atomic(UInt64))
+  def __tf_word(address: UInt64) -> Pointer(Atomic(UInt64))
     Pointer(Atomic(UInt64)).new(address)
   end
 
-  def __tf_add(address : UInt64, delta : UInt64) : UInt64
+  def __tf_add(address: UInt64, delta: UInt64) -> UInt64
     __tf_word(address).value.add(delta)
   end
 
-  def __tf_load(address : UInt64) : UInt64
+  def __tf_load(address: UInt64) -> UInt64
     __tf_word(address).value.get
   end
 
-  def __tf_store(address : UInt64, value : UInt64) : Nil
+  def __tf_store(address: UInt64, value: UInt64) -> Nil
     __tf_word(address).value.set(value)
   end
 
@@ -60,7 +60,7 @@
   # own counters is what it must equal at the end, and under
   # `-Dtf_plain_add` the add is a load and a store, so it does not: the
   # driver's failure proof for the prelude's atomic.
-  def __tf_add_shared(address : UInt64) : Nil
+  def __tf_add_shared(address: UInt64) -> Nil
     {% if flag?(:tf_plain_add) %}
       word = __tf_word(address)
       word.value.set(word.value.get &+ 1_u64)
@@ -85,19 +85,19 @@
   #   +56  the most bytes a stop handler ran below the interrupted sp
   class Threads
     LINE = 64_u64
-    @@table : UInt64 = 0_u64
-    @@count : Int64 = 0_i64
+    @@table: UInt64 = 0_u64
+    @@count: Int64 = 0_i64
     # Shared words, each on its own line.
-    @@stop : UInt64 = 0_u64
-    @@suspended : UInt64 = 0_u64
-    @@resume : UInt64 = 0_u64
-    @@resumed : UInt64 = 0_u64
+    @@stop: UInt64 = 0_u64
+    @@suspended: UInt64 = 0_u64
+    @@resume: UInt64 = 0_u64
+    @@resumed: UInt64 = 0_u64
     # Handlers that read a context whose sp was not their thread's stack.
-    @@astray : UInt64 = 0_u64
+    @@astray: UInt64 = 0_u64
     # The word every thread adds to on every turn: the contended atomic.
-    @@shared : UInt64 = 0_u64
+    @@shared: UInt64 = 0_u64
 
-    def self.setup(count : Int64) : Nil
+    def self.setup(count: Int64) -> Nil
       @@count = count
       @@table = __iyi_mmap(LINE * count.to_u64).address
       shared = __iyi_mmap(LINE * 6_u64).address
@@ -109,35 +109,35 @@
       @@shared = shared + LINE * 5_u64
     end
 
-    def self.count : Int64
+    def self.count -> Int64
       @@count
     end
 
-    def self.line(index : Int64) : UInt64
+    def self.line(index: Int64) -> UInt64
       @@table + LINE * index.to_u64
     end
 
-    def self.stop : UInt64
+    def self.stop -> UInt64
       @@stop
     end
 
-    def self.suspended : UInt64
+    def self.suspended -> UInt64
       @@suspended
     end
 
-    def self.resume : UInt64
+    def self.resume -> UInt64
       @@resume
     end
 
-    def self.resumed : UInt64
+    def self.resumed -> UInt64
       @@resumed
     end
 
-    def self.astray : UInt64
+    def self.astray -> UInt64
       @@astray
     end
 
-    def self.shared : UInt64
+    def self.shared -> UInt64
       @@shared
     end
 
@@ -150,7 +150,7 @@
     # below that sp — the kernel's frame, the trampoline, this frame — is
     # recorded, because it is what a fiber stack has to have spare for a
     # signal to land on it, or a thread needs a `sigaltstack`.
-    def self.held(sp : UInt64, pc : UInt64, here : UInt64) : Nil
+    def self.held(sp: UInt64, pc: UInt64, here: UInt64) -> Nil
       line = Tls.line
       if sp == 0_u64 || pc == 0_u64 || !stack_holds(line, sp)
         __tf_add(@@astray, 1_u64)
@@ -166,7 +166,7 @@
     # loop reads the slot back, so a block two threads shared — a thread
     # pointer the kernel did not set, a variable that was not thread-local
     # after all — is caught as another thread's tid in it.
-    def self.body(line : UInt64, tid : UInt64) : Nil
+    def self.body(line: UInt64, tid: UInt64) -> Nil
       __tf_store(line + 8_u64, tid)
       __tf_store(line + 24_u64, Tls.seed)
       Tls.seed = tid
@@ -331,46 +331,46 @@
 
     class Tls
       @[ThreadLocal]
-      @@slot : UInt64 = 0_u64
+      @@slot: UInt64 = 0_u64
       # Initialised, so it lives in the image the block copies rather than
       # in the zeroed remainder: a thread that reads 7 here read its copy.
       @[ThreadLocal]
-      @@seed : UInt64 = 7_u64
+      @@seed: UInt64 = 7_u64
       # The thread's own line, which is how its stop handler finds it.
       @[ThreadLocal]
-      @@line : UInt64 = 0_u64
+      @@line: UInt64 = 0_u64
 
       # The segment, read once: biased image address, filesz, memsz, align.
-      @@image : UInt64 = 0_u64
-      @@filesz : UInt64 = 0_u64
-      @@memsz : UInt64 = 0_u64
-      @@align : UInt64 = 0_u64
+      @@image: UInt64 = 0_u64
+      @@filesz: UInt64 = 0_u64
+      @@memsz: UInt64 = 0_u64
+      @@align: UInt64 = 0_u64
 
-      def self.slot : UInt64
+      def self.slot -> UInt64
         @@slot
       end
 
-      def self.slot=(value : UInt64) : Nil
+      def self.slot=(value: UInt64) -> Nil
         @@slot = value
       end
 
-      def self.seed : UInt64
+      def self.seed -> UInt64
         @@seed
       end
 
-      def self.seed=(value : UInt64) : Nil
+      def self.seed=(value: UInt64) -> Nil
         @@seed = value
       end
 
-      def self.line : UInt64
+      def self.line -> UInt64
         @@line
       end
 
-      def self.line=(value : UInt64) : Nil
+      def self.line=(value: UInt64) -> Nil
         @@line = value
       end
 
-      def self.memsz : UInt64
+      def self.memsz -> UInt64
         @@memsz
       end
 
@@ -381,7 +381,7 @@
       # at 48. The load bias is where the header actually is minus where the
       # first PT_LOAD said it would be, which is 0 for a PIE and is read
       # rather than assumed.
-      def self.read_segment : Nil
+      def self.read_segment -> Nil
         return if @@align != 0_u64
         header = __tf_ehdr_start
         phoff = Pointer(UInt64).new(header + 32_u64).value
@@ -409,12 +409,12 @@
         @@image = @@image + bias
       end
 
-      def self.round_up(value : UInt64, align : UInt64) : UInt64
+      def self.round_up(value: UInt64, align: UInt64) -> UInt64
         (value + align - 1_u64) & (0_u64 &- align)
       end
 
       # A block for one thread; answers the thread pointer to hand `clone`.
-      def self.make : UInt64
+      def self.make -> UInt64
         read_segment
         size = round_up(@@memsz, @@align)
         mapping = __iyi_mmap(round_up(size + 64_u64, 4096_u64)).address
@@ -457,31 +457,31 @@
     0_u64
     end
 
-    def current_thread_id : Int64
+    def current_thread_id -> Int64
       __iyi_conc_syscall3(TF_SYS_GETTID, 0_i64, 0_i64, 0_i64)
     end
 
-    def start_thread(index : Int64) : Nil
+    def start_thread(index: Int64) -> Nil
       line = Threads.line(index)
       stack = __iyi_mmap(TF_STACK_BYTES).address
       __tf_store(line + 48_u64, stack)
       result = __tf_clone(stack + TF_STACK_BYTES, __tf_thread_main_address, line, line, Tls.make)
-      fail("clone failed: #{result}") if result < 0
+      bail("clone failed: #{result}") if result < 0
     end
 
     # The thread's tid as its parent knows it: the word the kernel wrote
     # for CLONE_CHILD_SETTID.
-    def thread_id_of(index : Int64) : Int64
+    def thread_id_of(index: Int64) -> Int64
       __tf_load(Threads.line(index)).to_i64
     end
 
-    def yield_cpu : Nil
+    def yield_cpu -> Nil
       __iyi_conc_syscall3(TF_SYS_SCHED_YIELD, 0_i64, 0_i64, 0_i64)
     end
 
     # Join: the kernel zeroes the tid word and wakes its futex when the
     # thread exits; until then wait on the word holding the tid it holds.
-    def join_thread(index : Int64) : Nil
+    def join_thread(index: Int64) -> Nil
       line = Threads.line(index)
       while (tid = __tf_load(line)) != 0_u64
         __iyi_conc_syscall6(TF_SYS_FUTEX, line.to_i64, TF_FUTEX_WAIT, tid.to_i64, 0_i64, 0_i64, 0_i64)
@@ -499,7 +499,7 @@
     # saved stack pointer up.
     # The stack is the mapping `start_thread` made, and its base is on the
     # line.
-    def stack_holds(line : UInt64, sp : UInt64) : Bool
+    def stack_holds(line: UInt64, sp: UInt64) -> Bool
       base = __tf_load(line + 48_u64)
       sp >= base && sp < base + TF_STACK_BYTES
     end
@@ -548,13 +548,13 @@
 
     # `tgkill` wants the process id beside the tid; read once, kept here.
     class Stop
-      @@pid : Int64 = 0_i64
+      @@pid: Int64 = 0_i64
 
-      def self.pid : Int64
+      def self.pid -> Int64
         @@pid
       end
 
-      def self.pid=(value : Int64) : Nil
+      def self.pid=(value: Int64) -> Nil
         @@pid = value
       end
     end
@@ -562,7 +562,7 @@
     # The kernel's own sigaction: handler, flags, restorer, mask — the same
     # four words on both targets, with the restorer meaningful only where
     # TF_SA_FLAGS names it.
-    def install_stop_handler : Nil
+    def install_stop_handler -> Nil
       Stop.pid = __iyi_conc_syscall3(TF_SYS_GETPID, 0_i64, 0_i64, 0_i64)
       action_buffer = StaticArray(UInt64, 4).new
       action = pointerof(action_buffer).as(Pointer(UInt64))
@@ -575,13 +575,13 @@
       {% end %}
       action[3] = 0_u64
       result = __iyi_conc_syscall6(TF_SYS_RT_SIGACTION, TF_SIGUSR1, action.address.to_i64, 0_i64, 8_i64, 0_i64, 0_i64)
-      fail("rt_sigaction failed: #{result}") if result < 0
+      bail("rt_sigaction failed: #{result}") if result < 0
     end
 
     # One round: signal every thread, wait until every handler has counted
     # itself in, then release them all with one wake and wait until every
     # handler has counted itself out. Answers the two pause halves in ns.
-    def stop_the_world : Tuple(Int64, Int64)
+    def stop_the_world -> Tuple(Int64, Int64)
       __tf_store(Threads.suspended, 0_u64)
       __tf_store(Threads.resumed, 0_u64)
       __tf_store(Threads.resume, 0_u64)
@@ -592,7 +592,7 @@
       while index < count
         tid = __tf_load(Threads.line(index) + 8_u64).to_i64
         result = __iyi_conc_syscall3(TF_SYS_TGKILL, Stop.pid, tid, TF_SIGUSR1)
-        fail("tgkill failed: #{result}") if result < 0
+        bail("tgkill failed: #{result}") if result < 0
         index = index + 1_i64
       end
       while __tf_load(Threads.suspended) < count.to_u64
@@ -610,19 +610,19 @@
       {stopped - started, resumed - stopped}
     end
 
-    def describe_threads : String
+    def describe_threads -> String
       "started by raw clone, each with a tid of its own"
     end
 
-    def describe_join : String
+    def describe_join -> String
       "every thread exited and its tid word was cleared by the kernel"
     end
 
-    def describe_context : String
+    def describe_context -> String
       "the kernel's ucontext"
     end
 
-    def describe_thread_local : String
+    def describe_thread_local -> String
       "#{Tls.memsz.to_i64}-byte PT_TLS laid out per thread; every slot stayed its owner's"
     end
   {% else %}
@@ -724,44 +724,44 @@
     # handler will find its thread's state.
     class Tls
       @[ThreadLocal]
-      @@slot : UInt64 = 0_u64
+      @@slot: UInt64 = 0_u64
       # Initialised, so it lives in `__thread_data` rather than
       # `__thread_bss`: a thread that reads 7 here read dyld's copy.
       @[ThreadLocal]
-      @@seed : UInt64 = 7_u64
+      @@seed: UInt64 = 7_u64
       @[ThreadLocal]
-      @@line : UInt64 = 0_u64
+      @@line: UInt64 = 0_u64
 
-      def self.slot : UInt64
+      def self.slot -> UInt64
         @@slot
       end
 
-      def self.slot=(value : UInt64) : Nil
+      def self.slot=(value: UInt64) -> Nil
         @@slot = value
       end
 
-      def self.seed : UInt64
+      def self.seed -> UInt64
         @@seed
       end
 
-      def self.seed=(value : UInt64) : Nil
+      def self.seed=(value: UInt64) -> Nil
         @@seed = value
       end
 
-      def self.line : UInt64
+      def self.line -> UInt64
         @@line
       end
 
-      def self.line=(value : UInt64) : Nil
+      def self.line=(value: UInt64) -> Nil
         @@line = value
       end
     end
 
     # The 64-bit id of the calling thread when the handle is null.
-    def current_thread_id : Int64
+    def current_thread_id -> Int64
       id = uninitialized UInt64
       result = LibC.pthread_threadid_np(Pointer(Void).new(0_u64), pointerof(id))
-      fail("pthread_threadid_np failed: #{result}") if result != 0
+      bail("pthread_threadid_np failed: #{result}") if result != 0
       id.to_i64
     end
 
@@ -790,32 +790,32 @@
 
     # The handle lands in the line's first word, where the Linux arm keeps
     # the tid: the parent's name for the thread, either way.
-    def start_thread(index : Int64) : Nil
+    def start_thread(index: Int64) -> Nil
       line = Threads.line(index)
       result = LibC.pthread_create(Pointer(UInt64).new(line), Pointer(Void).new(0_u64),
         Pointer(Void).new(__tf_thread_main_address), Pointer(Void).new(line))
-      fail("pthread_create failed: #{result}") if result != 0
+      bail("pthread_create failed: #{result}") if result != 0
     end
 
     # The thread's id as its parent knows it: asked of the handle.
-    def thread_id_of(index : Int64) : Int64
+    def thread_id_of(index: Int64) -> Int64
       id = uninitialized UInt64
       handle = Pointer(Void).new(__tf_load(Threads.line(index)))
       result = LibC.pthread_threadid_np(handle, pointerof(id))
-      fail("pthread_threadid_np failed: #{result}") if result != 0
+      bail("pthread_threadid_np failed: #{result}") if result != 0
       id.to_i64
     end
 
     # A hint, not a call: the spin is on the counters, and the core is
     # given up to nothing.
-    def yield_cpu : Nil
+    def yield_cpu -> Nil
       asm("yield" :::: "volatile")
     end
 
-    def join_thread(index : Int64) : Nil
+    def join_thread(index: Int64) -> Nil
       handle = Pointer(Void).new(__tf_load(Threads.line(index)))
       result = LibC.pthread_join(handle, Pointer(Void).new(0_u64))
-      fail("pthread_join failed: #{result}") if result != 0
+      bail("pthread_join failed: #{result}") if result != 0
     end
 
     {% if flag?(:tf_mach) %}
@@ -850,21 +850,21 @@
       TF_STATE_WORDS = 68_i32
 
       class Stop
-        @@state : UInt64 = 0_u64
+        @@state: UInt64 = 0_u64
 
-        def self.state : UInt64
+        def self.state -> UInt64
           @@state = __iyi_mmap(4096_u64).address if @@state == 0_u64
           @@state
         end
       end
 
-      def install_stop_handler : Nil
+      def install_stop_handler -> Nil
         Stop.state
         index = 0_i64
         while index < Threads.count
           line = Threads.line(index)
           port = LibC.pthread_mach_thread_np(Pointer(Void).new(__tf_load(line)))
-          fail("pthread_mach_thread_np answered no port for thread #{index}") if port == 0
+          bail("pthread_mach_thread_np answered no port for thread #{index}") if port == 0
           __tf_store(line + TF_PORT, port.to_i64.to_u64)
           index = index + 1_i64
         end
@@ -873,7 +873,7 @@
       # One round: suspend every thread — each call returns held — and read
       # its registers; then resume every thread and wait until every counter
       # has moved past where it was held. Answers the two pause halves in ns.
-      def stop_the_world : Tuple(Int64, Int64)
+      def stop_the_world -> Tuple(Int64, Int64)
         count = Threads.count
         state = Stop.state
         started = __iyi_monotonic_ns
@@ -882,7 +882,7 @@
           line = Threads.line(index)
           port = __tf_load(line + TF_PORT).to_i32
           result = LibC.thread_suspend(port)
-          fail("thread_suspend failed: #{result}") if result != 0
+          bail("thread_suspend failed: #{result}") if result != 0
           index = index + 1_i64
         end
         stopped = __iyi_monotonic_ns
@@ -895,11 +895,11 @@
           held = __tf_load(line + 16_u64)
           words = TF_STATE_WORDS
           result = LibC.thread_get_state(__tf_load(line + TF_PORT).to_i32, TF_ARM_THREAD_STATE64, Pointer(Void).new(state), pointerof(words))
-          fail("thread_get_state failed: #{result}") if result != 0
+          bail("thread_get_state failed: #{result}") if result != 0
           sp = Pointer(UInt64).new(state + 248_u64).value
           pc = Pointer(UInt64).new(state + 256_u64).value
-          fail("thread #{index} held with no stack pointer or program counter") if sp == 0_u64 || pc == 0_u64
-          fail("thread #{index} counted while held") if __tf_load(line + 16_u64) != held
+          bail("thread #{index} held with no stack pointer or program counter") if sp == 0_u64 || pc == 0_u64
+          bail("thread #{index} counted while held") if __tf_load(line + 16_u64) != held
           __tf_store(line + TF_HELD, held)
           index = index + 1_i64
         end
@@ -908,7 +908,7 @@
         index = 0_i64
         while index < count
           result = LibC.thread_resume(__tf_load(Threads.line(index) + TF_PORT).to_i32)
-          fail("thread_resume failed: #{result}") if result != 0
+          bail("thread_resume failed: #{result}") if result != 0
           index = index + 1_i64
         end
         index = 0_i64
@@ -960,7 +960,7 @@
       # any exception return. So that answer is a codegen decision — reserve
       # a register the way Go reserves R27 — and is recorded in GC_DESIGN.md
       # rather than faked here.
-      def park_word(line : UInt64) : Pointer(Void)
+      def park_word(line: UInt64) -> Pointer(Void)
         Pointer(Void).new(line + TF_PARK)
       end
 
@@ -980,39 +980,39 @@
           0_u64
         end
 
-        def park(line : UInt64) : Nil
+        def park(line: UInt64) -> Nil
           mask = TF_SUSPEND_MASK
           LibC.sigsuspend(pointerof(mask).as(Void*))
         end
 
-        def take_parks(count : Int64) : Nil
+        def take_parks(count: Int64) -> Nil
         end
 
-        def release_parks(count : Int64) : Nil
+        def release_parks(count: Int64) -> Nil
           index = 0_i64
           while index < count
             handle = Pointer(Void).new(__tf_load(Threads.line(index)))
             result = LibC.pthread_kill(handle, TF_SIGUSR2)
-            fail("pthread_kill (resume) failed: #{result}") if result != 0
+            bail("pthread_kill (resume) failed: #{result}") if result != 0
             index = index + 1_i64
           end
         end
 
-        def install_parks(count : Int64) : Nil
+        def install_parks(count: Int64) -> Nil
           action_buffer = StaticArray(UInt64, 2).new
           action = pointerof(action_buffer).as(Pointer(UInt64))
           action[0] = __tf_resume_handler_address
           action[1] = TF_SA_WORD
           result = LibC.sigaction(TF_SIGUSR2, action.as(Void*), Pointer(Void).new(0_u64))
-          fail("sigaction (resume) failed: #{result}") if result != 0
+          bail("sigaction (resume) failed: #{result}") if result != 0
         end
       {% elsif flag?(:tf_park_lock) %}
-        def park(line : UInt64) : Nil
+        def park(line: UInt64) -> Nil
           LibC.os_unfair_lock_lock(park_word(line))
           LibC.os_unfair_lock_unlock(park_word(line))
         end
 
-        def take_parks(count : Int64) : Nil
+        def take_parks(count: Int64) -> Nil
           index = 0_i64
           while index < count
             LibC.os_unfair_lock_lock(park_word(Threads.line(index)))
@@ -1020,7 +1020,7 @@
           end
         end
 
-        def release_parks(count : Int64) : Nil
+        def release_parks(count: Int64) -> Nil
           index = 0_i64
           while index < count
             LibC.os_unfair_lock_unlock(park_word(Threads.line(index)))
@@ -1028,35 +1028,35 @@
           end
         end
 
-        def install_parks(count : Int64) : Nil
+        def install_parks(count: Int64) -> Nil
         end
       {% else %}
-        def park(line : UInt64) : Nil
+        def park(line: UInt64) -> Nil
           byte = uninitialized UInt8
           fd = (__tf_load(line + TF_PARK) & 0xFFFFFFFF_u64).to_i32
           while LibC.read(fd, pointerof(byte).as(Void*), 1_u64) != 1_i64
           end
         end
 
-        def take_parks(count : Int64) : Nil
+        def take_parks(count: Int64) -> Nil
         end
 
-        def release_parks(count : Int64) : Nil
+        def release_parks(count: Int64) -> Nil
           byte = 1_u8
           index = 0_i64
           while index < count
             fd = __tf_load(Threads.line(index) + TF_PARK).unsafe_shr(32_u64).to_i32
-            fail("write (resume) failed") if LibC.write(fd, pointerof(byte).as(Void*), 1_u64) != 1_i64
+            bail("write (resume) failed") if LibC.write(fd, pointerof(byte).as(Void*), 1_u64) != 1_i64
             index = index + 1_i64
           end
         end
 
-        def install_parks(count : Int64) : Nil
+        def install_parks(count: Int64) -> Nil
           fds_buffer = StaticArray(Int32, 2).new
           fds = pointerof(fds_buffer).as(Pointer(Int32))
           index = 0_i64
           while index < count
-            fail("pipe failed") if LibC.pipe(fds) != 0
+            bail("pipe failed") if LibC.pipe(fds) != 0
             __tf_store(Threads.line(index) + TF_PARK, fds[1].to_i64.to_u64.unsafe_shl(32_u64) | fds[0].to_i64.to_u64)
             index = index + 1_i64
           end
@@ -1066,7 +1066,7 @@
       # The interrupted sp is at most a few frames below the first frame's
       # local, and 64 KiB is well inside the 512 KiB a pthread's stack is,
       # so a neighbour's stack cannot pass.
-      def stack_holds(line : UInt64, sp : UInt64) : Bool
+      def stack_holds(line: UInt64, sp: UInt64) -> Bool
         reference = __tf_load(line + 48_u64)
         sp <= reference && reference &- sp < 65536_u64
       end
@@ -1090,7 +1090,7 @@
         0_u64
       end
 
-      def install_stop_handler : Nil
+      def install_stop_handler -> Nil
         action_buffer = StaticArray(UInt64, 2).new
         action = pointerof(action_buffer).as(Pointer(UInt64))
         action[0] = __tf_stop_handler_address
@@ -1100,7 +1100,7 @@
           action[1] = TF_SA_WORD
         {% end %}
         result = LibC.sigaction(TF_SIGUSR1, action.as(Void*), Pointer(Void).new(0_u64))
-        fail("sigaction failed: #{result}") if result != 0
+        bail("sigaction failed: #{result}") if result != 0
         install_parks(Threads.count)
       end
 
@@ -1108,7 +1108,7 @@
       # every handler has counted itself in, then release every park and
       # wait until every handler has counted itself out. Answers the two
       # pause halves in ns.
-      def stop_the_world : Tuple(Int64, Int64)
+      def stop_the_world -> Tuple(Int64, Int64)
         __tf_store(Threads.suspended, 0_u64)
         __tf_store(Threads.resumed, 0_u64)
         count = Threads.count
@@ -1119,7 +1119,7 @@
         while index < count
           handle = Pointer(Void).new(__tf_load(Threads.line(index)))
           result = LibC.pthread_kill(handle, TF_SIGUSR1)
-          fail("pthread_kill failed: #{result}") if result != 0
+          bail("pthread_kill failed: #{result}") if result != 0
           index = index + 1_i64
         end
         while __tf_load(Threads.suspended) < count.to_u64
@@ -1138,43 +1138,43 @@
 
     {% end %}
 
-    def describe_threads : String
+    def describe_threads -> String
       "started by pthread_create, each with a thread id of its own"
     end
 
-    def describe_join : String
+    def describe_join -> String
       "every thread exited and was joined by pthread_join"
     end
 
-    def describe_context : String
+    def describe_context -> String
       "libSystem's ucontext"
     end
 
-    def describe_thread_local : String
+    def describe_thread_local -> String
       "dyld's block per pthread, read through __tlv_bootstrap's thunk; every slot stayed its owner's"
     end
   {% end %}
 
   class Plain
-    @@slot : UInt64 = 0_u64
+    @@slot: UInt64 = 0_u64
 
-    def self.slot : UInt64
+    def self.slot -> UInt64
       @@slot
     end
 
-    def self.slot=(value : UInt64) : Nil
+    def self.slot=(value: UInt64) -> Nil
       @@slot = value
     end
   end
 
   @[NoInline]
-  def bump_plain : UInt64
+  def bump_plain -> UInt64
     Plain.slot = Plain.slot &+ 1_u64
     Plain.slot
   end
 
   @[NoInline]
-  def bump_thread_local : UInt64
+  def bump_thread_local -> UInt64
     Tls.slot = Tls.slot &+ 1_u64
     Tls.slot
   end
@@ -1185,7 +1185,7 @@
   args = Program.args
   count = args.size > 0 ? args[0].to_i.to_i64 : 4_i64
   rounds = args.size > 1 ? args[1].to_i.to_i64 : 200_i64
-  fail("at least one thread") if count < 1_i64
+  bail("at least one thread") if count < 1_i64
   # The collector's trigger off: this probe's stop is its own, on the
   # collector's signal, with a handler of its own installed under it. A
   # collection the trigger ran would register the main thread and put
@@ -1200,7 +1200,7 @@
   # The main thread's block is the loader's: its seed must be the image's
   # 7 too, and its slot is claimed now so a thread that wrote into it
   # would be caught below.
-  fail("main thread's seed is #{Tls.seed.to_i64}, not the image's 7") if Tls.seed != 7_u64
+  bail("main thread's seed is #{Tls.seed.to_i64}, not the image's 7") if Tls.seed != 7_u64
   Tls.slot = own_tid.to_u64
   Plain.slot = own_tid.to_u64
 
@@ -1221,8 +1221,8 @@
     end
     seen = __tf_load(line + 8_u64).to_i64
     named = thread_id_of(index)
-    fail("thread #{index} read tid #{seen} for itself but its parent's handle names #{named}") if seen != named
-    fail("thread #{index} has the main thread's tid") if seen == own_tid
+    bail("thread #{index} read tid #{seen} for itself but its parent's handle names #{named}") if seen != named
+    bail("thread #{index} has the main thread's tid") if seen == own_tid
     index = index + 1_i64
   end
   puts "threads: #{count} #{describe_threads}"
@@ -1261,23 +1261,23 @@
   while index < count
     join_thread(index)
     own = __tf_load(Threads.line(index) + 16_u64)
-    fail("thread #{index} never ran its loop") if own == 0_u64
+    bail("thread #{index} never ran its loop") if own == 0_u64
     turns = turns &+ own
     seed = __tf_load(Threads.line(index) + 24_u64)
-    fail("thread #{index} found #{seed.to_i64} in its thread-local seed, not the image's 7") if seed != 7_u64
-    fail("thread #{index} saw another thread's value in its own thread-local slot") if __tf_load(Threads.line(index) + 32_u64) != 0_u64
+    bail("thread #{index} found #{seed.to_i64} in its thread-local seed, not the image's 7") if seed != 7_u64
+    bail("thread #{index} saw another thread's value in its own thread-local slot") if __tf_load(Threads.line(index) + 32_u64) != 0_u64
     index = index + 1_i64
   end
   puts "joined: #{describe_join}"
   shared = __tf_load(Threads.shared)
-  fail("shared counter: #{count} threads added #{turns.to_i64} times to one word and it holds #{shared.to_i64}, so #{(turns &- shared).to_i64} updates were lost") if shared != turns
+  bail("shared counter: #{count} threads added #{turns.to_i64} times to one word and it holds #{shared.to_i64}, so #{(turns &- shared).to_i64} updates were lost") if shared != turns
   puts "atomic: #{turns.to_i64} contended adds from #{count} threads landed as #{shared.to_i64}, none lost"
   {% if !flag?(:tf_mach) %}
     # Every handler read a context whose sp was its own thread's stack, and
     # the deepest any handler ran below the interrupted sp is the budget a
     # fiber stack must keep spare for a signal, or the case for a
     # `sigaltstack`.
-    fail("#{__tf_load(Threads.astray).to_i64} handlers read a context whose sp was not their thread's stack") if __tf_load(Threads.astray) != 0_u64
+    bail("#{__tf_load(Threads.astray).to_i64} handlers read a context whose sp was not their thread's stack") if __tf_load(Threads.astray) != 0_u64
     deepest = 0_u64
     index = 0_i64
     while index < count
@@ -1285,10 +1285,10 @@
       deepest = depth if depth > deepest
       index = index + 1_i64
     end
-    fail("no handler recorded its depth") if deepest == 0_u64
+    bail("no handler recorded its depth") if deepest == 0_u64
     puts "held: every handler read its thread's sp and pc from #{describe_context}, sp on that thread's stack; a handler runs #{deepest.to_i64} bytes below the interrupted sp"
   {% end %}
-  fail("the main thread's thread-local slot was overwritten") if Tls.slot != own_tid.to_u64
+  bail("the main thread's thread-local slot was overwritten") if Tls.slot != own_tid.to_u64
   puts "thread-local: #{describe_thread_local}"
 
   # ── What a touch costs ──────────────────────────────────────────────────
@@ -1316,7 +1316,7 @@
     index = index + 1_i64
   end
   local_ns = __iyi_monotonic_ns - started
-  fail("the main thread's thread-local slot did not count") if Tls.slot != own_tid.to_u64 &+ touches.to_u64
+  bail("the main thread's thread-local slot did not count") if Tls.slot != own_tid.to_u64 &+ touches.to_u64
   puts "touch: plain class variable #{plain_ns * 100_i64 // touches} / 100 ns, thread-local #{local_ns * 100_i64 // touches} / 100 ns, over #{touches} read-modify-writes"
   puts "every property held"
 {% else %}

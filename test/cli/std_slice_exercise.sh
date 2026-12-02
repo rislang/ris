@@ -118,7 +118,7 @@ import std/slice::{Slice}
 
 alias Bytes = Std::Slice::Bytes
 
-def main : Nil
+def main -> Nil
   $code
 end
 
@@ -213,7 +213,7 @@ prove_fails "broken overlapping move" "fail_move" "move_from overlapping right: 
 
 # 3. Broken reverse: if reverse does nothing
 prove_fails "broken reverse" "fail_rev" "reverse: Slice\[8, 4, 6, 2\]" \
-  's/def reverse : self/def reverse : self; return self/'
+  's/def reverse -> self/def reverse -> self; return self/'
 
 # 4. Broken reversed range: the count taken before the end is known to be
 #    past the start goes negative, and a reversed range reads nil again
@@ -234,7 +234,7 @@ prove_fails "read-only dup filled through copy_from" "fail_ro_dup" "cannot write
 #    trait's, and a grid of slices runs together again
 prove_fails "a hash that clusters" "fail_hash" "hash spread: a 150 by 150 grid of slices had" \
   '/^  # And hashing follows equality, or the `==` above buys nothing/i\
-  def hash : Int32\
+  def hash -> Int32\
     h = @size\
     i = 0\
     while i < @size\

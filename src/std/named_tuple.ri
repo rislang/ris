@@ -8,47 +8,47 @@ import std/tuple
 
 struct ::NamedTuple
   # Creates a named tuple from keyword options.
-  def self.new(**options : **T)
+  def self.new(**options: **T)
     options
   end
 
   # Returns the value for *key*, or panics if missing.
-  def [](key : Symbol)
+  def [](key: Symbol)
     fetch(key) { raise "Missing named tuple key: #{key.inspect}" }
   end
 
   # Returns the value for string *key*, or panics if missing.
-  def [](key : String)
+  def [](key: String)
     fetch(key) { raise "Missing named tuple key: #{key.inspect}" }
   end
 
   # Returns the value for *key*, or nil if missing.
-  def []?(key : Symbol)
+  def []?(key: Symbol)
     fetch(key, nil)
   end
 
-  def []?(key : String)
+  def []?(key: String)
     fetch(key, nil)
   end
 
   # Fetches value for *key*, returning *default_value* if missing.
-  def fetch(key : Symbol, default_value)
+  def fetch(key: Symbol, default_value)
     fetch(key) { default_value }
   end
 
-  def fetch(key : String, default_value)
+  def fetch(key: String, default_value)
     fetch(key) { default_value }
   end
 
   # Fetches value for *key*, or yields to block if missing.
-  def fetch(key : Symbol, &block)
+  def fetch(key: Symbol, &block)
     {% for k in T.keys %}
       return self[{{k.symbolize}}] if key == {{k.symbolize}}
     {% end %}
     yield key
   end
 
-  def fetch(key : String, &block)
+  def fetch(key: String, &block)
     {% for k in T.keys %}
       return self[{{k.symbolize}}] if key == {{k.stringify}}
     {% end %}
@@ -56,7 +56,7 @@ struct ::NamedTuple
   end
 
   # Returns true if the named tuple has the given string key.
-  def has_key?(key : String) : Bool
+  def has_key?(key: String) -> Bool
     {% for k in T.keys %}
       return true if key == {{k.stringify}}
     {% end %}
@@ -64,14 +64,14 @@ struct ::NamedTuple
   end
 
   # Yields each key symbol in order.
-  def each_key(& : Symbol -> Nil) : Nil
+  def each_key(& : Symbol -> Nil) -> Nil
     {% for k in T.keys %}
       yield {{k.symbolize}}
     {% end %}
   end
 
   # Yields each key, value, and integer index.
-  def each_with_index(offset : Int = 0, &) : Nil
+  def each_with_index(offset: Int = 0, &) -> Nil
     i = offset.to_i
     {% for k in T.keys %}
       yield {{k.symbolize}}, self[{{k.symbolize}}], i
@@ -80,11 +80,11 @@ struct ::NamedTuple
   end
 
   # Merges another named tuple with self. Entries in *other* overwrite matching keys.
-  def merge(other : NamedTuple)
+  def merge(other: NamedTuple)
     merge(**other)
   end
 
-  def merge(**other : **U) forall U
+  def merge(**other: **U) forall U
     {% begin %}
       NamedTuple.new(
         {% for k in T.keys %}
@@ -100,7 +100,7 @@ struct ::NamedTuple
   end
 
   # Merges self into other: self's values win on overlapping keys.
-  def reverse_merge(other : NamedTuple)
+  def reverse_merge(other: NamedTuple)
     other.merge(self)
   end
 
@@ -143,7 +143,7 @@ struct ::NamedTuple
   end
 
   # Writes this named tuple into the caller's Hash.
-  def to_h(into : Hash(Symbol, V)) : Hash(Symbol, V) forall V
+  def to_h(into: Hash(Symbol, V)) -> Hash(Symbol, V) forall V
     {% for k in T.keys %}
       into[{{k.symbolize}}] = self[{{k.symbolize}}]
     {% end %}

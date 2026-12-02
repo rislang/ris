@@ -9,21 +9,21 @@
 
 module bench/std_math_exercise
 
-def assert_true(cond : Bool, msg : String) : Nil
+def assert_true(cond: Bool, msg: String) -> Nil
   raise "ASSERTION FAILED: #{msg}" unless cond
 end
 
-def assert_str(expected : String, actual : String, msg : String) : Nil
+def assert_str(expected: String, actual: String, msg: String) -> Nil
   raise "ASSERTION FAILED: #{msg}\n  expected #{expected.inspect}\n  got      #{actual.inspect}" unless expected == actual
 end
 
 # The two print alike: NaN, an infinity, a signed zero and an exact value
 # all come out of the shortest round-tripping decimal.
-def assert_same(expected : Float64, actual : Float64, msg : String) : Nil
+def assert_same(expected: Float64, actual: Float64, msg: String) -> Nil
   assert_str(expected.to_s, actual.to_s, msg)
 end
 
-def assert_close(expected : Float64, actual : Float64, msg : String) : Nil
+def assert_close(expected: Float64, actual: Float64, msg: String) -> Nil
   tolerance = 1.0e-13
   ok = if expected == 0.0
          actual.abs <= 1.0e-300
@@ -40,17 +40,17 @@ import std/float
 # The words of an oracle file, little-endian, read a byte at a time.
 @[OnTape]
 struct Oracle
-  def initialize(@text : String)
+  def initialize(@text: String)
   end
 
-  def [](index : Int32) : UInt64
+  def [](index: Int32) -> UInt64
     at = index * 8
     value = 0_u64
     8.times { |i| value |= @text.byte_at(at + i).to_u64 << (8 * i) }
     value
   end
 
-  def single(index : Int32) : Float32
+  def single(index: Int32) -> Float32
     at = index * 4
     value = 0_u32
     4.times { |i| value |= @text.byte_at(at + i).to_u32 << (8 * i) }
@@ -369,7 +369,7 @@ puts "  they compile without the consumer importing std/float, and overflow to i
 # compiled from `test/cli/libm_oracle`: pairs of doubles, an argument and its
 # answer, for the one-argument functions, and triples, a base, an exponent
 # and the power, for pow. Every answer is required to the last bit.
-def against(path : String, name : String, source : String, least : Int32, & : Float64 -> Float64) : Nil
+def against(path: String, name: String, source: String, least: Int32, & : Float64 -> Float64) -> Nil
   puts "\n== #{name} against #{source} #{name}, bit for bit"
   pairs = File.read(path)
   words = Oracle.new(pairs)
@@ -388,7 +388,7 @@ def against(path : String, name : String, source : String, least : Int32, & : Fl
 end
 
 # The same for a function of two, from a file of (x, y, answer) triples.
-def against_pairs(path : String, name : String, source : String, least : Int32, & : Float64, Float64 -> Float64) : Nil
+def against_pairs(path: String, name: String, source: String, least: Int32, & : Float64, Float64 -> Float64) -> Nil
   puts "\n== #{name} against #{source} #{name}, bit for bit"
   triples = File.read(path)
   words = Oracle.new(triples)

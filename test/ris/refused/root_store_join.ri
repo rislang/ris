@@ -1,7 +1,7 @@
 # spec: 3.1@7e5647c9
 @[OnTape]
 struct StoreHolder
-  property text : String = ""
+  property text: String = ""
 end
 
 class StoreOwner

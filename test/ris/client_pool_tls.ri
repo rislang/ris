@@ -30,9 +30,9 @@ KEY_PEM = "-----BEGIN PRIVATE KEY-----\n" \
           "-----END PRIVATE KEY-----\n"
 
 class Handler
-  getter tls_config : TlsServerConfig
+  getter tls_config: TlsServerConfig
 
-  def initialize(config : Int32)
+  def initialize(config: Int32)
     identity = TlsIdentity.new(LEAF_PEM + ROOT_PEM, KEY_PEM)
     raise identity.error.as(TlsError).message if identity.error
     server = TlsServerConfig.new(identity)
@@ -40,11 +40,11 @@ class Handler
     @tls_config.alpn = ["http/1.1"]
   end
 
-  def listening(port : Int32) : Nil
+  def listening(port: Int32) -> Nil
     RisBoard.post(Ready.new)
   end
 
-  def call(req : Incoming, res : Outgoing) : Nil
+  def call(req: Incoming, res: Outgoing) -> Nil
     res.body << "pooled"
   end
 end

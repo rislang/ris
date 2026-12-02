@@ -383,7 +383,7 @@ puts "    general: %g and %G choose the shorter notation and trim it"
 
 # The sentence a format is refused with, asked of a task of its own so
 # the panic is an outcome rather than the end of this program.
-def refusal(&block : -> String) : String
+def refusal(&block: -> String) -> String
   group do |g|
     attempt = g.spawn { block.call }
     outcome = attempt.value

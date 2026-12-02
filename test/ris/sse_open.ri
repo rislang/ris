@@ -12,22 +12,22 @@ struct Listening
 end
 
 struct Events
-  def initialize(config : Int32)
+  def initialize(config: Int32)
   end
 
-  def listening(port : Int32) : Nil
+  def listening(port: Int32) -> Nil
     RisBoard.post(Listening.new)
   end
 
-  def call(req : Incoming, res : Outgoing) : Nil
+  def call(req: Incoming, res: Outgoing) -> Nil
     Events.answer(res, Events.step(req.header("Last-Event-ID")))
   end
 
-  def self.step(last : String?) : Int32
+  def self.step(last: String?) -> Int32
     last.nil? ? 0 : last == "1" ? 1 : 2
   end
 
-  def self.answer(res : Outgoing, step : Int32) : Nil
+  def self.answer(res: Outgoing, step: Int32) -> Nil
     SSE.stream(res) do |events|
       if step == 0
         events.send("first", id: "1", retry: 10)

@@ -26,11 +26,11 @@ import std/dir::{Dir}
 import std/file::{File}
 import std/tuple
 
-def check(cond : Bool, label : String) : Nil
+def check(cond: Bool, label: String) -> Nil
   raise "ASSERTION FAILED: #{label}" unless cond
 end
 
-def b(hex : String) : Array(UInt8)
+def b(hex: String) -> Array(UInt8)
   p = hex
   Array(UInt8).new(hex.bytesize // 2) do |i|
     hi = p.byte_at(i * 2).to_i32
@@ -41,7 +41,7 @@ def b(hex : String) : Array(UInt8)
   end
 end
 
-def hash_named(name : String) : EcdsaHash
+def hash_named(name: String) -> EcdsaHash
   case name
   when "SHA256" then EcdsaHash::SHA256
   when "SHA384" then EcdsaHash::SHA384
@@ -49,19 +49,19 @@ def hash_named(name : String) : EcdsaHash
   end
 end
 
-def refused(der : String, phrase : String, label : String) : Nil
+def refused(der: String, phrase: String, label: String) -> Nil
   answer = EcdsaPublicKey.from_spki(b(der))
   raise "ASSERTION FAILED: #{label}: accepted" unless answer.is_a?(EcdsaError)
   check answer.message.includes?(phrase), "#{label}: refused with #{answer.message.inspect}, not #{phrase.inspect}"
 end
 
-def read_file(path : String) : Array(UInt8)
+def read_file(path: String) -> Array(UInt8)
   data = File.read(path)
   Array(UInt8).new(data.bytesize) { |i| data.byte_at(i) }
 end
 
 # The hash a certificate's ecdsa-with-SHA* signature algorithm names.
-def certificate_hash(algorithm : Array(DerValue)) : String?
+def certificate_hash(algorithm: Array(DerValue)) -> String?
   case algorithm[0].oid.or_panic
   when "1.2.840.10045.4.3.2" then "SHA256"
   when "1.2.840.10045.4.3.3" then "SHA384"

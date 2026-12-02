@@ -3,16 +3,16 @@
 # Retaining scratch instead of the owner view must stay refused.
 @[OnTape]
 struct Record
-  getter name : String
+  getter name: String
 
-  def initialize(@name : String); end
+  def initialize(@name: String); end
 end
 
 @[OnTape]
 struct Row
-  def initialize(@statement : String, @conn : Connection); end
+  def initialize(@statement: String, @conn: Connection); end
 
-  def text : String
+  def text -> String
     @statement
   end
 end
@@ -20,17 +20,17 @@ end
 class Connection
   @texts = String::Builder.new
 
-  def keep(text : String) : String
+  def keep(text: String) -> String
     at = @texts.bytesize
     @texts << text
     @texts.finish[at, text.bytesize]
   end
 
-  def finish_query(step : Int32) : Nil
+  def finish_query(step: Int32) -> Nil
     nil
   end
 
-  def query_one(& : Row -> T) : T? forall T
+  def query_one(& : Row -> T) -> T? forall T
     row = Row.new("#{1}", self)
     step = 1
     result = step == 1 ? (yield row) : nil
@@ -39,7 +39,7 @@ class Connection
   end
 end
 
-def lookup(conn : Connection) : Record?
+def lookup(conn: Connection) -> Record?
   conn.query_one { |row| Record.new(row.text) }
 end
 

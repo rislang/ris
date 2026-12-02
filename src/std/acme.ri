@@ -131,33 +131,33 @@ import std/uri::{URI}
 # `problem_type` empty, what failed beneath ACME.
 @[OnTape]
 pub struct AcmeError
-  getter problem_type : String
-  getter detail : String
+  getter problem_type: String
+  getter detail: String
   # The HTTP status the problem came with; 0 when there was no answer.
-  getter status : Int32
+  getter status: Int32
   # The identifier a subproblem is about (section 6.7.1), "" otherwise.
-  getter identifier : String
-  getter subproblems : Array::View(AcmeError)?
+  getter identifier: String
+  getter subproblems: Array::View(AcmeError)?
 
   BAD_NONCE = "urn:ietf:params:acme:error:badNonce"
 
-  def initialize(@detail : String, @problem_type : String = "", @status : Int32 = 0, @identifier : String = "",
-                 subproblems : Array(AcmeError)? = nil)
+  def initialize(@detail: String, @problem_type: String = "", @status: Int32 = 0, @identifier: String = "",
+                 subproblems: Array(AcmeError)? = nil)
     @subproblems = subproblems ? subproblems.view : nil
   end
 
   # Whether this came from a problem document.
-  def problem? : Bool
+  def problem? -> Bool
     !@problem_type.empty?
   end
 
-  def to_s : String
+  def to_s -> String
     message
   end
 end
 
 impl Error for AcmeError
-  def message : String
+  def message -> String
     text = ""
     text << (problem? ? "acme: #{@problem_type}: #{@detail}" : "acme: #{@detail}")
     if subproblems = @subproblems
@@ -173,19 +173,19 @@ end
 # The directory's URLs (section 7.1.1).
 @[OnTape]
 pub struct AcmeDirectory
-  getter new_nonce : String
-  getter new_account : String
-  getter new_order : String
-  getter key_change : String?
-  getter revoke_cert : String?
-  getter terms_of_service : String?
-  getter external_account_required : Bool
+  getter new_nonce: String
+  getter new_account: String
+  getter new_order: String
+  getter key_change: String?
+  getter revoke_cert: String?
+  getter terms_of_service: String?
+  getter external_account_required: Bool
 
-  def initialize(@new_nonce : String, @new_account : String, @new_order : String, @key_change : String?,
-                 @revoke_cert : String?, @terms_of_service : String?, @external_account_required : Bool)
+  def initialize(@new_nonce: String, @new_account: String, @new_order: String, @key_change: String?,
+                 @revoke_cert: String?, @terms_of_service: String?, @external_account_required: Bool)
   end
 
-  def self.parse(text : String) : AcmeDirectory | AcmeError
+  def self.parse(text: String) -> AcmeDirectory | AcmeError
     object = AcmeJson.object(text, "the directory")!
     nonce = AcmeJson.text(object, "newNonce")
     account = AcmeJson.text(object, "newAccount")
@@ -215,16 +215,16 @@ end
 # made it invalid.
 @[OnTape]
 pub struct AcmeChallenge
-  getter kind : String
-  getter url : String
-  getter token : String
-  getter status : String
-  getter error : AcmeError?
+  getter kind: String
+  getter url: String
+  getter token: String
+  getter status: String
+  getter error: AcmeError?
 
-  def initialize(@kind : String, @url : String, @token : String, @status : String, @error : AcmeError?)
+  def initialize(@kind: String, @url: String, @token: String, @status: String, @error: AcmeError?)
   end
 
-  def self.from(object : RisJsonFields) : AcmeChallenge | AcmeError
+  def self.from(object: RisJsonFields) -> AcmeChallenge | AcmeError
     kind = AcmeJson.text(object, "type")
     url = AcmeJson.text(object, "url")
     status = AcmeJson.text(object, "status")
@@ -238,7 +238,7 @@ pub struct AcmeChallenge
 
   # The challenge in *object* appended to *into*, or why it cannot be.
   @[NoSpec("from's reading, appended for AcmeAuthorization.from")]
-  def self.read(object : RisJsonFields, into : Array(AcmeChallenge)) : AcmeError?
+  def self.read(object: RisJsonFields, into: Array(AcmeChallenge)) -> AcmeError?
     kind = AcmeJson.text(object, "type")
     url = AcmeJson.text(object, "url")
     status = AcmeJson.text(object, "status")
@@ -258,16 +258,16 @@ end
 # challenges by which it can be proved.
 @[OnTape]
 pub struct AcmeAuthorization
-  getter url : String
-  getter identifier : String
-  getter status : String
-  getter wildcard : Bool
-  getter challenges : Array(AcmeChallenge)
+  getter url: String
+  getter identifier: String
+  getter status: String
+  getter wildcard: Bool
+  getter challenges: Array(AcmeChallenge)
 
-  def initialize(@url : String, @identifier : String, @status : String, @wildcard : Bool, @challenges : Array(AcmeChallenge))
+  def initialize(@url: String, @identifier: String, @status: String, @wildcard: Bool, @challenges: Array(AcmeChallenge))
   end
 
-  def self.from(url : String, object : RisJsonFields) : AcmeAuthorization | AcmeError
+  def self.from(url: String, object: RisJsonFields) -> AcmeAuthorization | AcmeError
     status = AcmeJson.text(object, "status")
     return AcmeError.new("the authorization #{url} has no status") unless status
     identifier = ""
@@ -284,7 +284,7 @@ pub struct AcmeAuthorization
   end
 
   # The challenge of *kind* offered, or why there is none.
-  def challenge(kind : String) : AcmeChallenge | AcmeError
+  def challenge(kind: String) -> AcmeChallenge | AcmeError
     found = @challenges.find { |c| c.kind == kind }
     return found if found
     AcmeError.new("#{@identifier} is offered #{@challenges.map(&.kind).join(", ")}, not #{kind}").copy_to(RisCurrentTape.new)
@@ -295,19 +295,19 @@ end
 # prove, where to finalize it, and, once it is valid, its certificate.
 @[OnTape]
 pub struct AcmeOrder
-  getter url : String
-  getter status : String
-  getter identifiers : Array(String)
-  getter authorizations : Array(String)
-  getter finalize_url : String
-  getter certificate_url : String?
-  getter error : AcmeError?
+  getter url: String
+  getter status: String
+  getter identifiers: Array(String)
+  getter authorizations: Array(String)
+  getter finalize_url: String
+  getter certificate_url: String?
+  getter error: AcmeError?
 
-  def initialize(@url : String, @status : String, @identifiers : Array(String), @authorizations : Array(String),
-                 @finalize_url : String, @certificate_url : String?, @error : AcmeError?)
+  def initialize(@url: String, @status: String, @identifiers: Array(String), @authorizations: Array(String),
+                 @finalize_url: String, @certificate_url: String?, @error: AcmeError?)
   end
 
-  def self.from(url : String, object : RisJsonFields) : AcmeOrder | AcmeError
+  def self.from(url: String, object: RisJsonFields) -> AcmeOrder | AcmeError
     status = AcmeJson.text(object, "status")
     finalize = AcmeJson.text(object, "finalize")
     return AcmeError.new("the order #{url} has no status or finalize URL") unless status && finalize
@@ -334,8 +334,8 @@ pub class AcmeClient
   TEXTS      = 4194304
   USER_AGENT = "iyi-acme"
 
-  @directory : AcmeDirectory? = nil
-  @error : AcmeError? = nil
+  @directory: AcmeDirectory? = nil
+  @error: AcmeError? = nil
   # Whether the directory was read (or given): `error` and `directory`
   # read it on first use, so what the session keeps of the answer is
   # copied into @texts outside the constructor (SPEC 2.2).
@@ -344,39 +344,39 @@ pub class AcmeClient
   # Why the session cannot be used - its directory not read, or a URL
   # given that is not https:// - or nil.
   @[NoSpec("the getter it was, reading the directory first")]
-  def error : AcmeError?
+  def error -> AcmeError?
     load
     @error
   end
 
-  def directory : AcmeDirectory
+  def directory -> AcmeDirectory
     load
     @directory.as(AcmeDirectory)
   end
 
-  getter key : SigningKey
+  getter key: SigningKey
   # The account's URL, the `kid` every request after newAccount carries.
-  getter account_url : String? = nil
+  getter account_url: String? = nil
   # `badNonce` answers sent again, over this session.
-  getter bad_nonce_retries : Int32 = 0
+  getter bad_nonce_retries: Int32 = 0
   # How long to wait between polls when an answer has no Retry-After.
-  property poll_ms : Int32 = 1000
+  property poll_ms: Int32 = 1000
   # The most polls one wait makes, and the most milliseconds it takes.
-  property max_polls : Int32 = 60
-  property wait_ms : Int32 = 300000
+  property max_polls: Int32 = 60
+  property wait_ms: Int32 = 300000
   # Each HTTP exchange's connect, and each read and write in it.
-  property timeout_ms : Int32
-  @directory_url : String
-  @nonce : String? = nil
+  property timeout_ms: Int32
+  @directory_url: String
+  @nonce: String? = nil
   # What the session keeps (URLs, nonces, bodies it parses), as views of
   # this one builder: sized up front, as growing would move it from
   # under the views (`keep` refuses to).
   @texts = String::Builder.new(TEXTS)
   @thumbprint = ""
 
-  @http : HTTPClient?
+  @http: HTTPClient?
 
-  def initialize(@directory_url : String, @key : SigningKey, @directory : AcmeDirectory, @timeout_ms : Int32, @http : HTTPClient? = nil)
+  def initialize(@directory_url: String, @key: SigningKey, @directory: AcmeDirectory, @timeout_ms: Int32, @http: HTTPClient? = nil)
     @loaded = true
   end
 
@@ -386,16 +386,16 @@ pub class AcmeClient
   # session that kept it need not register again. Both are `https://`.
   # Supply a task-owned HTTPClient as http for independent TLS trust
   # and transport state; the caller closes that client after the session.
-  def initialize(@directory_url : String, @key : SigningKey,
-                 @timeout_ms : Int32 = 30000, account_url : String? = nil,
-                 @http : HTTPClient? = nil)
+  def initialize(@directory_url: String, @key: SigningKey,
+                 @timeout_ms: Int32 = 30000, account_url: String? = nil,
+                 @http: HTTPClient? = nil)
     @account_url = account_url
     raise "acme: a timeout must be at least 1 ms" if @timeout_ms < 1
   end
 
   # The directory read, once; what is kept of its answer is copied into
   # @texts, as the answer is freed when this call ends.
-  private def load : Nil
+  private def load -> Nil
     return if @loaded
     @loaded = true
     if account_url = @account_url
@@ -427,7 +427,7 @@ pub class AcmeClient
   # refuses it as *what*: RFC 8555 section 6.1 requires HTTPS of every
   # ACME request, and anything else is plaintext an attacker on the path
   # can answer as the CA.
-  def self.https(url : String, what : String) : AcmeError?
+  def self.https(url: String, what: String) -> AcmeError?
     uri = URI.parse?(url)
     scheme = uri ? uri.scheme : nil
     host = uri ? uri.hostname : nil
@@ -435,29 +435,29 @@ pub class AcmeClient
     AcmeError.new("#{what} #{url.inspect} is not https://, which RFC 8555 section 6.1 requires of ACME").copy_to(RisCurrentTape.new)
   end
 
-  protected def account=(url : String?) : String?
+  protected def account=(url: String?) -> String?
     @account_url = url ? keep(url) : nil
   end
 
   # The account key's JWK thumbprint (RFC 7638), SHA-256 and base64url.
-  def thumbprint : String
+  def thumbprint -> String
     @thumbprint = keep(AcmeJws.thumbprint(@key.public_key)) if @thumbprint.empty?
     @thumbprint
   end
 
   # *token*'s key authorization (section 8.1): `token.thumbprint`.
-  def key_authorization(token : String) : String
+  def key_authorization(token: String) -> String
     "#{token}.#{thumbprint}"
   end
 
   # The dns-01 TXT record's value for *token* (section 8.4).
-  def dns_txt(token : String) : String
+  def dns_txt(token: String) -> String
     AcmeJws.b64u(SHA256.hash_bytes(key_authorization(token)))
   end
 
   # The name dns-01's TXT record is put under for *domain*: a wildcard's
   # base domain, with `_acme-challenge.` before it.
-  def self.dns_name(domain : String) : String
+  def self.dns_name(domain: String) -> String
     "_acme-challenge." + (domain.starts_with?("*.") ? domain[2, domain.bytesize - 2] : domain)
   end
 
@@ -465,7 +465,7 @@ pub class AcmeClient
   # *contact*'s URLs (`mailto:`), the terms agreed to when
   # *terms_agreed* - or only found when *only_existing*: its URL, which
   # every request after this carries as `kid`.
-  def register(contact : Array(String) = [] of String, terms_agreed : Bool = false, only_existing : Bool = false) : String | AcmeError
+  def register(contact: Array(String) = [] of String, terms_agreed: Bool = false, only_existing: Bool = false) -> String | AcmeError
     if directory.external_account_required
       return AcmeError.new("the server requires external account binding (RFC 8555 section 7.3.4), which this does not do")
     end
@@ -493,26 +493,26 @@ pub class AcmeClient
     kept.copy_to(RisCurrentTape.new)
   end
 
-  private def keep(text : String) : String
+  private def keep(text: String) -> String
     raise "acme: a session keeps #{TEXTS} bytes at most" if @texts.bytesize + text.bytesize > TEXTS
     at = @texts.bytesize
     @texts << text
     @texts.finish[at, text.bytesize]
   end
 
-  private def keep?(text : String?) : String?
+  private def keep?(text: String?) -> String?
     text ? keep(text) : nil
   end
 
   # *error* with its texts kept; its subproblems are not.
-  private def kept(error : AcmeError) : AcmeError
+  private def kept(error: AcmeError) -> AcmeError
     AcmeError.new(keep(error.detail), keep(error.problem_type), error.status, keep(error.identifier))
   end
 
   # The account moved to *new_key* (section 7.3.5): keyChange's inner JWS
   # signed by the new key, carrying its `jwk`, inside one the old key
   # signs as the account.
-  def roll_key(new_key : SigningKey) : Nil | AcmeError
+  def roll_key(new_key: SigningKey) -> Nil | AcmeError
     url = directory.key_change
     return AcmeError.new("the directory names no keyChange") unless url
     account = @account_url
@@ -533,7 +533,7 @@ pub class AcmeClient
   end
 
   # A new order for *names*, DNS identifiers (section 7.4).
-  def new_order(names : Array(String)) : AcmeOrder | AcmeError
+  def new_order(names: Array(String)) -> AcmeOrder | AcmeError
     raise "acme: an order for no names" if names.empty?
     payload = JSON.build do |json|
       json.object do
@@ -558,24 +558,24 @@ pub class AcmeClient
   end
 
   # The order at *url*, read (POST-as-GET).
-  def order(url : String) : AcmeOrder | AcmeError
+  def order(url: String) -> AcmeOrder | AcmeError
     AcmeOrder.from(url, AcmeJson.object(keep(post(url, nil)!.body), "the order")!)
   end
 
   # The authorization at *url*, read (POST-as-GET).
-  def authorization(url : String) : AcmeAuthorization | AcmeError
+  def authorization(url: String) -> AcmeAuthorization | AcmeError
     AcmeAuthorization.from(url, AcmeJson.object(keep(post(url, nil)!.body), "the authorization")!)
   end
 
   # Tells the server *challenge* is ready to be checked (section 7.5.1):
   # its URL posted `{}`. Put the answer in place first.
-  def respond(challenge : AcmeChallenge) : AcmeChallenge | AcmeError
+  def respond(challenge: AcmeChallenge) -> AcmeChallenge | AcmeError
     AcmeChallenge.from(AcmeJson.object(keep(post(challenge.url, "{}")!.body), "the challenge")!)
   end
 
   # The authorization at *url* polled until it is no longer pending: the
   # valid authorization, or the error that made it something else.
-  def wait_authorization(url : String) : AcmeAuthorization | AcmeError
+  def wait_authorization(url: String) -> AcmeAuthorization | AcmeError
     what = "the authorization #{url}"
     object = AcmeJson.object(poll(url, post(url, nil)!, ["pending"], what)!, what)!
     authorization = AcmeAuthorization.from(url, object)!
@@ -595,7 +595,7 @@ pub class AcmeClient
   # *key* signs (section 7.4): polled until its authorizations make it
   # ready, finalized, and polled until it is valid, with the certificate's
   # URL; or the error that made it invalid.
-  def finalize_order(order : AcmeOrder, key : SigningKey) : AcmeOrder | AcmeError
+  def finalize_order(order: AcmeOrder, key: SigningKey) -> AcmeOrder | AcmeError
     current = order
     if order.status == "pending"
       read = poll_order(order.url, post(order.url, nil), ["pending"])
@@ -621,7 +621,7 @@ pub class AcmeClient
   # The order at *url* as *answer* - a POST to it or its finalize URL -
   # and the polls after it give it once its status is not one of
   # *waiting*.
-  private def poll_order(url : String, answer : AcmeResponse | AcmeError, waiting : Array(String)) : AcmeOrder | AcmeError
+  private def poll_order(url: String, answer: AcmeResponse | AcmeError, waiting: Array(String)) -> AcmeOrder | AcmeError
     return kept(answer) if answer.is_a?(AcmeError)
     what = "the order #{url}"
     body = poll(url, answer, waiting, what)
@@ -631,7 +631,7 @@ pub class AcmeClient
     AcmeOrder.from(url, object).copy_to(RisCurrentTape.new)
   end
 
-  private def order_failure(order : AcmeOrder) : AcmeError
+  private def order_failure(order: AcmeOrder) -> AcmeError
     if problem = order.error
       return kept(problem)
     end
@@ -640,7 +640,7 @@ pub class AcmeClient
 
   # The certificate chain of a valid *order*, PEM, leaf first (section
   # 7.4.2): every block std/x509 reads, or why one does not read.
-  def certificate(order : AcmeOrder) : String | AcmeError
+  def certificate(order: AcmeOrder) -> String | AcmeError
     url = order.certificate_url
     return AcmeError.new("the order #{order.url} is #{order.status}, with no certificate") unless url
     response = post(url, nil, "application/pem-certificate-chain")!
@@ -655,7 +655,7 @@ pub class AcmeClient
   # *payload* - nil for POST-as-GET - signed and posted to *url*, a
   # `badNonce` answer sent again with the nonce it carried. An answer of
   # 400 or more is its problem, as an error.
-  private def post(url : String, payload : String?, accept : String? = nil, retries : Int32 = 0) : AcmeResponse | AcmeError
+  private def post(url: String, payload: String?, accept: String? = nil, retries: Int32 = 0) -> AcmeResponse | AcmeError
     nonce = take_nonce
     return AcmeError.new(nonce.detail, nonce.problem_type, nonce.status, nonce.identifier) if nonce.is_a?(AcmeError)
     use_jwk = url == directory.new_account
@@ -677,7 +677,7 @@ pub class AcmeClient
 
   # The nonce the last answer carried, dropped as it is taken, or a new
   # one from newNonce.
-  private def take_nonce : String | AcmeError
+  private def take_nonce -> String | AcmeError
     if held = @nonce
       @nonce = nil
       return held
@@ -697,7 +697,7 @@ pub class AcmeClient
   # `wait_ms` at most. Each body is kept in @texts: a round's answer is
   # freed when the round ends (the bodies of one wait, `max_polls` at
   # most).
-  private def poll(url : String, first : AcmeResponse, waiting : Array(String), what : String) : String | AcmeError
+  private def poll(url: String, first: AcmeResponse, waiting: Array(String), what: String) -> String | AcmeError
     started = AcmeClock.ms
     polls = 0
     body = keep(first.body)
@@ -727,7 +727,7 @@ pub class AcmeClient
   # *retry_after* - a Retry-After value - says (RFC 9110 section 10.2.3:
   # seconds, or an HTTP-date, judged against *now*), or *fallback_ms*
   # when there is none or it is neither. A date already past is no wait.
-  def self.delay(retry_after : String?, fallback_ms : Int32, now : Time) : Int64
+  def self.delay(retry_after: String?, fallback_ms: Int32, now: Time) -> Int64
     return fallback_ms.to_i64 unless retry_after
     value = retry_after.strip
     if AcmeJson.digits?(value) && value.bytesize <= 9
@@ -741,19 +741,19 @@ pub class AcmeClient
 
   # One HTTP exchange, its answer read whole up to `MAX_BODY`; nothing
   # sent to a URL that is not `https://`.
-  protected def self.exchange(method : String, url : String, body : String, accept : String?, timeout_ms : Int32, http : HTTPClient? = nil) : AcmeResponse | AcmeError
+  protected def self.exchange(method: String, url: String, body: String, accept: String?, timeout_ms: Int32, http: HTTPClient? = nil) -> AcmeResponse | AcmeError
     exchange_into(method, url, body, accept, timeout_ms, http,
       String::Builder.new)
   end
 
-  private def self.keep(text : String?, into : String::Builder) : String?
+  private def self.keep(text: String?, into: String::Builder) -> String?
     return nil unless text
     at = into.bytesize
     into << text
     into.finish[at, text.bytesize]
   end
 
-  private def self.exchange_into(method : String, url : String, body : String, accept : String?, timeout_ms : Int32, http : HTTPClient?, into : String::Builder) : AcmeResponse | AcmeError
+  private def self.exchange_into(method: String, url: String, body: String, accept: String?, timeout_ms: Int32, http: HTTPClient?, into: String::Builder) -> AcmeResponse | AcmeError
     refused = https(url, method)
     return AcmeError.new(keep(refused.detail, into).as(String)) if refused
     headers = {"User-Agent" => USER_AGENT}
@@ -778,18 +778,18 @@ end
 # An answer: its status, the headers ACME reads, and its body.
 @[OnTape]
 struct AcmeResponse
-  getter status : Int32
-  getter nonce : String?
-  getter location : String?
-  getter retry_after : String?
-  getter content_type : String
-  getter body : String
+  getter status: Int32
+  getter nonce: String?
+  getter location: String?
+  getter retry_after: String?
+  getter content_type: String
+  getter body: String
 
-  def initialize(@status : Int32, @nonce : String?, @location : String?, @retry_after : String?, @content_type : String, @body : String)
+  def initialize(@status: Int32, @nonce: String?, @location: String?, @retry_after: String?, @content_type: String, @body: String)
   end
 
   # The problem this answer is (RFC 7807), or nil for a success.
-  def problem(what : String) : AcmeError?
+  def problem(what: String) -> AcmeError?
     return nil if @status < 400
     object = AcmeJson.object(@body, "#{what}'s answer of #{@status}")
     if object.is_a?(AcmeError)
@@ -802,7 +802,7 @@ end
 # JSON read from an answer, where every field may be missing or of
 # another type and that is an answer, not a panic.
 struct AcmeJson
-  def self.object(text : String, what : String) : RisJsonFields | AcmeError
+  def self.object(text: String, what: String) -> RisJsonFields | AcmeError
     doc = JSON.parse?(text)
     return AcmeError.new("#{what} is not JSON: #{excerpt(text)}") unless doc
     object = doc.as_h?
@@ -810,19 +810,19 @@ struct AcmeJson
     object.copy_to(RisCurrentTape.new)
   end
 
-  def self.text(object : RisJsonFields, key : String) : String?
+  def self.text(object: RisJsonFields, key: String) -> String?
     value = object[key]?
     value ? value.as_s? : nil
   end
 
-  def self.flag(object : RisJsonFields, key : String) : Bool
+  def self.flag(object: RisJsonFields, key: String) -> Bool
     value = object[key]?
     return false unless value
     value.as_bool? || false
   end
 
   # Whether *text* is one or more ASCII digits and nothing else.
-  def self.digits?(text : String) : Bool
+  def self.digits?(text: String) -> Bool
     return false if text.empty?
     i = 0
     while i < text.bytesize
@@ -833,7 +833,7 @@ struct AcmeJson
     true
   end
 
-  def self.texts(object : RisJsonFields, key : String) : Array(String)
+  def self.texts(object: RisJsonFields, key: String) -> Array(String)
     out = [] of String
     if (value = object[key]?) && (list = value.as_a?)
       list.each do |item|
@@ -846,7 +846,7 @@ struct AcmeJson
 
   # Yields each object of the array at *key*, in place: no Array of
   # Hash is built (a Hash grows, so an Array cannot hold it).
-  def self.each_object(object : RisJsonFields, key : String, &) : Nil
+  def self.each_object(object: RisJsonFields, key: String, &) -> Nil
     if (value = object[key]?) && (list = value.as_a?)
       list.each do |item|
         fields = item.as_h?
@@ -859,15 +859,15 @@ struct AcmeJson
   # Its subproblems (RFC 8555 section 6.7.1) are read one level deep, as
   # the RFC defines them: a subproblem's own `subproblems` is not read,
   # so no growing list lives across a recursive call.
-  def self.problem(object : RisJsonFields, status : Int32) : AcmeError
+  def self.problem(object: RisJsonFields, status: Int32) -> AcmeError
     subproblems = [] of AcmeError
     each_object(object, "subproblems") { |sub| subproblems << problem_leaf(sub, status, nil) }
     problem_leaf(object, status, subproblems).copy_to(RisCurrentTape.new)
   end
 
   @[NoSpec("problem's own step, shared with AcmeChallenge.read")]
-  def self.problem_leaf(object : RisJsonFields, status : Int32,
-                        subproblems : Array(AcmeError)?) : AcmeError
+  def self.problem_leaf(object: RisJsonFields, status: Int32,
+                        subproblems: Array(AcmeError)?) -> AcmeError
     kind = text(object, "type") || "about:blank"
     detail = text(object, "detail") || "(no detail)"
     identifier = ""
@@ -878,7 +878,7 @@ struct AcmeJson
   end
 
   # The start of *text*, for an error to quote.
-  def self.excerpt(text : String) : String
+  def self.excerpt(text: String) -> String
     text.bytesize > 200 ? text[0, 200].inspect + "..." : text.inspect
   end
 end
@@ -888,7 +888,7 @@ end
 # form JWA (RFC 7518) gives each algorithm.
 pub struct AcmeJws
   # *data* in base64url without padding (RFC 7515 section 2).
-  def self.b64u(data : String | Array::View(UInt8)) : String
+  def self.b64u(data: String | Array::View(UInt8)) -> String
     text = data.is_a?(String) ? data : String.build(data.size) { |buf| data.each { |byte| buf.push(byte) } }
     encoded = Base64.urlsafe_encode(text)
     cut = encoded.bytesize
@@ -899,7 +899,7 @@ pub struct AcmeJws
   end
 
   # The JWS algorithm *key* signs under: ES256, ES384, RS256 or EdDSA.
-  def self.alg(key : SigningKey) : String
+  def self.alg(key: SigningKey) -> String
     public = key.public_key
     case public
     when EcdsaPublicKey
@@ -914,7 +914,7 @@ pub struct AcmeJws
   # *key* as a JWK holding its required members alone, sorted, without
   # whitespace (RFC 7638 section 3): the text its thumbprint is taken of,
   # and the `jwk` a request carries.
-  def self.jwk(key : RsaPublicKey | EcdsaPublicKey | Ed25519PublicKey) : String
+  def self.jwk(key: RsaPublicKey | EcdsaPublicKey | Ed25519PublicKey) -> String
     case key
     when EcdsaPublicKey
       size = key.curve.size
@@ -931,13 +931,13 @@ pub struct AcmeJws
   end
 
   # *key*'s JWK thumbprint (RFC 7638): base64url of the SHA-256 of `jwk`.
-  def self.thumbprint(key : RsaPublicKey | EcdsaPublicKey | Ed25519PublicKey) : String
+  def self.thumbprint(key: RsaPublicKey | EcdsaPublicKey | Ed25519PublicKey) -> String
     b64u(SHA256.hash_bytes(jwk(key)))
   end
 
   # A big-endian number without its leading zero bytes, as JWA writes
   # one (RFC 7518 section 6.3.1).
-  def self.minimal(bytes : Array(UInt8)) : Array::View(UInt8)
+  def self.minimal(bytes: Array(UInt8)) -> Array::View(UInt8)
     at = 0
     while at < bytes.size - 1 && bytes[at] == 0_u8
       at = at + 1
@@ -947,7 +947,7 @@ pub struct AcmeJws
 
   # The protected header: `alg`, then `jwk` when *kid* is nil and `kid`
   # when it is not, `nonce` when there is one, and `url`.
-  def self.header(key : SigningKey, nonce : String?, url : String, kid : String?) : String
+  def self.header(key: SigningKey, nonce: String?, url: String, kid: String?) -> String
     JSON.build do |json|
       json.object do
         json.field("alg", alg(key))
@@ -964,7 +964,7 @@ pub struct AcmeJws
 
   # The flattened JSON serialization (RFC 7515 section 7.2.2) of *payload*
   # - nil for the empty payload of POST-as-GET - under *header*.
-  def self.sign(key : SigningKey, header : String, payload : String?) : String
+  def self.sign(key: SigningKey, header: String, payload: String?) -> String
     head = b64u(header)
     body = payload ? b64u(payload) : ""
     signed = signature(key, AcmeJws.bytes("#{head}.#{body}"))
@@ -974,7 +974,7 @@ pub struct AcmeJws
   # *key*'s JWS signature of *input*: R || S for ECDSA, each at the
   # curve's width (RFC 7518 section 3.4), where std/p256 and std/p384 sign
   # in X.509's DER; RSA's and Ed25519's as they are.
-  def self.signature(key : SigningKey, input : Array(UInt8)) : Array(UInt8)
+  def self.signature(key: SigningKey, input: Array(UInt8)) -> Array(UInt8)
     signed = key.sign(input)
     public = key.public_key
     return signed unless public.is_a?(EcdsaPublicKey)
@@ -982,7 +982,7 @@ pub struct AcmeJws
   end
 
   # An Ecdsa-Sig-Value's DER as R || S, each *size* bytes.
-  def self.raw(der : Array(UInt8), size : Int32) : Array(UInt8)
+  def self.raw(der: Array(UInt8), size: Int32) -> Array(UInt8)
     fields = Der.parse(der).or_panic.sequence.or_panic
     out = [] of UInt8
     fields.each do |field|
@@ -994,7 +994,7 @@ pub struct AcmeJws
     out
   end
 
-  def self.bytes(text : String) : Array(UInt8)
+  def self.bytes(text: String) -> Array(UInt8)
     Array(UInt8).new(text.bytesize) { |i| text.byte_at(i) }
   end
 end
@@ -1011,27 +1011,27 @@ end
 #     Server.answer("0.0.0.0", 80, config, Handler)
 pub class AcmeHttp01
   PATH = "/.well-known/acme-challenge/"
-  @answers : Hash(String, String) = {} of String => String
+  @answers: Hash(String, String) = {} of String => String
   @texts = String::Builder.new
 
   def initialize
   end
 
-  def add(token : String, key_authorization : String) : Nil
+  def add(token: String, key_authorization: String) -> Nil
     start = @texts.bytesize
     @texts << token << key_authorization
     @answers[@texts.finish[start, token.bytesize]] =
       @texts.finish[start + token.bytesize, key_authorization.bytesize]
   end
 
-  def remove(token : String) : Nil
+  def remove(token: String) -> Nil
     @answers.delete(token)
   end
 
   # Whether *req* was an http-01 challenge, then answered into *res*: the
   # key authorization, 404 for a token not held, 405 for a method not GET
   # or HEAD. False for any other path, which is the handler's to answer.
-  def answer(req : Incoming, res : Outgoing) : Bool
+  def answer(req: Incoming, res: Outgoing) -> Bool
     path = req.path
     return false unless path.starts_with?(PATH)
     unless req.method == "GET" || req.method == "HEAD"
@@ -1062,7 +1062,7 @@ pub struct AcmeTlsAlpn01
   # of the SHA-256 of *key_authorization*; signed by *key*, valid from a
   # day before *now* to a week after. A *domain* past 64 characters is
   # refused, as std/x509 refuses its common name.
-  def self.certificate(domain : String, key_authorization : String, key : SigningKey, now : Time = Time.utc) : Array(UInt8) | AcmeError
+  def self.certificate(domain: String, key_authorization: String, key: SigningKey, now: Time = Time.utc) -> Array(UInt8) | AcmeError
     digest = SHA256.hash_bytes(key_authorization)
     value = [4_u8, digest.size.to_u8] + digest
     extension = X509Extension.new(ACME_IDENTIFIER, true, value)
@@ -1074,7 +1074,7 @@ pub struct AcmeTlsAlpn01
   # The identity a std/tls server shows for *domain*: `certificate`
   # under a P-256 key made for it. Its config is the caller's owner:
   # `config = TlsServerConfig.new(identity)`, its `alpn` [PROTOCOL] alone.
-  def self.identity(*args : *T, **options : **U) : NoReturn forall T, U
+  def self.identity(*args: *T, **options: **U) -> NoReturn forall T, U
     {% raise "ACME identities have an owner: declare prepared =
 " +
              "RisAcmeTlsIdentity.new(domain, key_authorization), check prepared.error,
@@ -1084,10 +1084,10 @@ pub struct AcmeTlsAlpn01
 end
 
 pub class RisAcmeTlsIdentity
-  @identity : TlsIdentity? = nil
-  getter error : AcmeError? = nil
+  @identity: TlsIdentity? = nil
+  getter error: AcmeError? = nil
 
-  def initialize(domain : String, key_authorization : String)
+  def initialize(domain: String, key_authorization: String)
     key = SigningKey.p256
     der = AcmeTlsAlpn01.certificate(domain, key_authorization, key)
     if der.is_a?(AcmeError)
@@ -1103,7 +1103,7 @@ pub class RisAcmeTlsIdentity
     end
   end
 
-  def identity : TlsIdentity
+  def identity -> TlsIdentity
     @identity.as(TlsIdentity)
   end
 end
@@ -1111,7 +1111,7 @@ end
 # The monotonic clock in milliseconds, which a wait's deadline is counted
 # on: a change to the wall clock does not move it.
 struct AcmeClock
-  def self.ms : Int64
+  def self.ms -> Int64
     Time.monotonic.total_milliseconds.to_i64
   end
 end

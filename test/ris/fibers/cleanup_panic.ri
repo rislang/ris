@@ -1,12 +1,12 @@
 module test/ris/fibers/cleanup_panic
 import std/int
 
-def observe(label : String, active : Bool) : Nil
+def observe(label: String, active: Bool) -> Nil
   raise "wrong tape lifetime at #{label}" unless (RisRegion.tape != 0_u64) == active
   puts label
 end
 
-def broken : Int32
+def broken -> Int32
   defer observe("outer panic", true)
   tape do
     defer observe("inner panic", true)

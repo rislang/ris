@@ -9,6 +9,18 @@ before 2026-11-11 were in SPEC_CHANGELOG.md.
 
 ## Unreleased
 
+### 2026-12-02 · 7.7@357b3709
+
+* Changed: the old def signature `def f(x : T) : R` is refused in every
+  file, std/ and src/ris/ included; the error names the new form and
+  carries the edit, which `ris check types --fix` makes (every one of a
+  file at once; `--rewrite-only` stops there). Fields are written
+  `getter x: T`, `property x: T`, `@x: T`; `--fix` rewrites the old
+  field form too. std/, src/ris/, samples/, test/ and the docs moved to
+  the new form; std's private `fail` methods became `bail`.
+  Why: the user's decision (2026-12-02): ris has no users, so there is
+  no transition period. Draft addendum: doc/drafts/def-signatures/.
+
 ### 2026-12-02 · 7.7@b7864842
 
 * New: koja's def signature spelling (SPEC 7.7): `def f(x: T, y: U = v)

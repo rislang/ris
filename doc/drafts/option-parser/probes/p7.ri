@@ -1,20 +1,20 @@
 module p7
 class Keep
-  @blocks : Array((String -> Nil)?)
+  @blocks: Array((String -> Nil)?)
 
   def initialize
     @blocks = [] of (String -> Nil)?
   end
 
-  def on(&block : String -> Nil) : Nil
+  def on(&block: String -> Nil) -> Nil
     @blocks << block
   end
 
-  def on_none : Nil
+  def on_none -> Nil
     @blocks << nil
   end
 
-  def run(args : Array(String)) : Nil
+  def run(args: Array(String)) -> Nil
     args.each_with_index do |a, i|
       b = @blocks[i % @blocks.size]?
       b.call(a) if b

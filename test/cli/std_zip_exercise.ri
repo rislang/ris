@@ -25,29 +25,29 @@ import std/dir::{Dir}
 import std/file_utils::{FileUtils}
 import std/random::{Random}
 
-def assert_true(cond : Bool, msg : String) : Nil
+def assert_true(cond: Bool, msg: String) -> Nil
   raise "ASSERTION FAILED: #{msg}" unless cond
 end
 
-def assert_str(expected : String, actual : String, msg : String) : Nil
+def assert_str(expected: String, actual: String, msg: String) -> Nil
   raise "ASSERTION FAILED: #{msg}\n  expected #{expected.inspect}\n  got      #{actual.inspect}" unless expected == actual
 end
 
 # The archive, or the check that names *label* fails with the sentence.
 # The archive *zip* holds loaded, or the check that names *label* fails
 # with the sentence.
-def opened(zip : ZipReader, label : String) : Nil
+def opened(zip: ZipReader, label: String) -> Nil
   got = zip.load
   raise "ASSERTION FAILED: #{label}: refused with #{got.message.inspect}" if got.is_a?(ZipError)
 end
 
 # The entry *e* of *zip* opened as a stream, or the check fails.
-def opened(r : ZipEntryReader, label : String) : Nil
+def opened(r: ZipEntryReader, label: String) -> Nil
   got = r.open
   raise "ASSERTION FAILED: #{label} would not open: #{got.message}" if got.is_a?(ZipError)
 end
 
-def content(zip : ZipReader, e : ZipEntry, label : String) : String
+def content(zip: ZipReader, e: ZipEntry, label: String) -> String
   got = zip.read(e)
   raise "ASSERTION FAILED: #{label}: #{e.name.inspect} refused with #{got.message.inspect}" if got.is_a?(ZipError)
   got
@@ -55,7 +55,7 @@ end
 
 # One read of *max* appended to *all*; false once the stream is done.
 # A def of its own, so no view of the reader's pieces outlives the read.
-def drain_one(r : ZipEntryReader, max : Int32, label : String, all : String::Builder) : Bool
+def drain_one(r: ZipEntryReader, max: Int32, label: String, all: String::Builder) -> Bool
   piece = r.read(max)
   raise "ASSERTION FAILED: #{label}: refused with #{piece.message.inspect}" if piece.is_a?(ZipError)
   assert_true piece.bytesize <= max, "#{label}: a read of #{max} answered #{piece.bytesize} bytes"
@@ -65,7 +65,7 @@ def drain_one(r : ZipEntryReader, max : Int32, label : String, all : String::Bui
 end
 
 # Every byte of a stream read *max* at a time.
-def drain(r : ZipEntryReader, max : Int32, label : String) : String
+def drain(r: ZipEntryReader, max: Int32, label: String) -> String
   all = ""
   while drain_one(r, max, label, all)
   end
@@ -76,7 +76,7 @@ end
 # The sentence of the first error opening the archive and reading every
 # entry answers, written into *into*: the error views the reader, which
 # ends with this def.
-def first_error(data : String, into : String::Builder, limit : Int64 = ZipReader::NO_LIMIT) : Nil
+def first_error(data: String, into: String::Builder, limit: Int64 = ZipReader::NO_LIMIT) -> Nil
   zip = ZipReader.new(data, limit)
   loaded = zip.load
   if loaded.is_a?(ZipError)
@@ -92,7 +92,7 @@ def first_error(data : String, into : String::Builder, limit : Int64 = ZipReader
   end
 end
 
-def refused(data : String, phrase : String, label : String, limit : Int64 = ZipReader::NO_LIMIT) : Nil
+def refused(data: String, phrase: String, label: String, limit: Int64 = ZipReader::NO_LIMIT) -> Nil
   fault = ""
   first_error(data, fault, limit)
   raise "ASSERTION FAILED: #{label}: read instead of refusing" if fault.empty?
@@ -100,18 +100,18 @@ def refused(data : String, phrase : String, label : String, limit : Int64 = ZipR
   puts "  #{label}: #{fault}"
 end
 
-def le16(s : String, at : Int32) : Int32
+def le16(s: String, at: Int32) -> Int32
   p = s
   p.byte_at(at).to_i32 | (p.byte_at(at + 1).to_i32 << 8)
 end
 
-def le32(s : String, at : Int32) : Int64
+def le32(s: String, at: Int32) -> Int64
   p = s
   p.byte_at(at).to_i64 | (p.byte_at(at + 1).to_i64 << 8) | (p.byte_at(at + 2).to_i64 << 16) | (p.byte_at(at + 3).to_i64 << 24)
 end
 
 # *s* with the bytes at *at* replaced by *values*.
-def patched(s : String, at : Int32, values : Array(Int32)) : String
+def patched(s: String, at: Int32, values: Array(Int32)) -> String
   String.from_bytes(s.bytesize) do |dst|
     (s.bytesize).times { |k_| dst[k_] = s.byte_at(k_) }
     i = 0
@@ -122,16 +122,16 @@ def patched(s : String, at : Int32, values : Array(Int32)) : String
   end
 end
 
-def patched16(s : String, at : Int32, v : Int32) : String
+def patched16(s: String, at: Int32, v: Int32) -> String
   patched(s, at, [v & 255, (v >> 8) & 255])
 end
 
-def patched32(s : String, at : Int32, v : Int64) : String
+def patched32(s: String, at: Int32, v: Int64) -> String
   patched(s, at, [(v & 255).to_i32, ((v >> 8) & 255).to_i32, ((v >> 16) & 255).to_i32, ((v >> 24) & 255).to_i32])
 end
 
 # Every *from* in *s* replaced by *to*, which is as long.
-def replaced(s : String, from : String, to : String) : String
+def replaced(s: String, from: String, to: String) -> String
   out = ""
   at = 0
   while true
@@ -147,7 +147,7 @@ def replaced(s : String, from : String, to : String) : String
 end
 
 # Where the end record and central directory record *i* are.
-def end_record(s : String) : Int32
+def end_record(s: String) -> Int32
   at = s.bytesize - 22
   while at > 0 && le32(s, at) != 0x06054b50_i64
     at = at - 1
@@ -155,7 +155,7 @@ def end_record(s : String) : Int32
   at
 end
 
-def central_record(s : String, i : Int32) : Int32
+def central_record(s: String, i: Int32) -> Int32
   at = le32(s, end_record(s) + 16).to_i32
   k = 0
   while k < i
@@ -165,7 +165,7 @@ def central_record(s : String, i : Int32) : Int32
   at
 end
 
-def ascii?(s : String) : Bool
+def ascii?(s: String) -> Bool
   i = 0
   while i < s.bytesize
     return false if s.byte_at(i) >= 0x80_u8
@@ -174,11 +174,11 @@ def ascii?(s : String) : Bool
   true
 end
 
-def byte(v : Int32) : String
+def byte(v: Int32) -> String
   String.from_bytes(1) { |dst| dst[0] = v.to_u8 }
 end
 
-def hex(s : String) : String
+def hex(s: String) -> String
   digits = "0123456789abcdef"
   String.from_bytes(s.bytesize * 2) do |dst|
     i = 0
@@ -191,11 +191,11 @@ def hex(s : String) : String
   end
 end
 
-def stamp(t : Time) : String
+def stamp(t: Time) -> String
   t.to_s("%F %T")
 end
 
-def bytes_of(n : Int32, seed : Int32) : String
+def bytes_of(n: Int32, seed: Int32) -> String
   rng = Random.new(seed.to_u64)
   String.from_bytes(n) do |dst|
     i = 0
@@ -206,7 +206,7 @@ def bytes_of(n : Int32, seed : Int32) : String
   end
 end
 
-def text_of(n : Int32) : String
+def text_of(n: Int32) -> String
   line = "the quick brown fox jumps over the lazy dog, line "
   out = String::Builder.new(n + 64)
   k = 0
@@ -218,7 +218,7 @@ def text_of(n : Int32) : String
 end
 
 # An archive's entries as the `.expect` lines Python writes for its own.
-def expect_lines(zip : ZipReader, contents : Hash(String, String) | Nil) : String
+def expect_lines(zip: ZipReader, contents: Hash(String, String) | Nil) -> String
   out = ""
   out << "comment\t" << hex(zip.comment) << '\n'
   zip.entries.each do |e|
@@ -327,7 +327,7 @@ puts "  every entry read at 1, 7, 4096 and 65536 bytes a read"
 
 puts "== times"
 
-def time_of(t : Time) : String
+def time_of(t: Time) -> String
   m = Memory.new
   w = ZipWriter.new(m)
   w.add("x", "", ZipMethod::Stored, t)
@@ -561,17 +561,17 @@ assert_true got.is_a?(ZipError) && !File.exists?(bad_dir + "/stored.txt"), "extr
 puts "== other methods"
 
 # Where *e*'s data starts in *s*, by its local header.
-def data_at(s : String, e : ZipEntry) : Int32
+def data_at(s: String, e: ZipEntry) -> Int32
   at = e.offset.to_i32
   at + 30 + le16(s, at + 26) + le16(s, at + 28)
 end
 
 # *s* with the byte at *at* changed.
-def flipped_at(s : String, at : Int32) : String
+def flipped_at(s: String, at: Int32) -> String
   patched(s, at, [s.byte_at(at).to_i32 ^ 0x55])
 end
 
-def method_archive(method : ZipMethod, entries : Array({String, String}), t : Time, zip64 : Bool) : String
+def method_archive(method: ZipMethod, entries: Array({String, String}), t: Time, zip64: Bool) -> String
   m = Memory.new
   w = ZipWriter.new(m, zip64: zip64)
   entries.each { |e| w.add(e[0], e[1], method, t) }
@@ -580,7 +580,7 @@ def method_archive(method : ZipMethod, entries : Array({String, String}), t : Ti
 end
 
 # *e* read whole and streamed, at sizes by its size, each *want*.
-def every_way(zip : ZipReader, e : ZipEntry, want : String, label : String) : Nil
+def every_way(zip: ZipReader, e: ZipEntry, want: String, label: String) -> Nil
   assert_true content(zip, e, label) == want, "#{label}: #{e.name} read whole, as written"
   sizes = e.size > 20000_i64 ? [4096, 65536] : [7, 4096]
   sizes.each do |max|
@@ -625,7 +625,7 @@ assert_true content(fbz, fbz.entries[0], "bzip2 and ZIP64") == text, "bzip2 and 
 puts "  bzip2 with ZIP64 forced: version 4.6"
 
 # What Python's fixtures wrote under each name of the other methods.
-def python_wrote(name : String, big : String, binary : String) : String
+def python_wrote(name: String, big: String, binary: String) -> String
   return big[0, 200000] if name == "wide-22.txt"
   return binary if name == "binary.bin"
   return "hello, world\n" if name == "small.txt"

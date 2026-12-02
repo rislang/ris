@@ -1,6 +1,6 @@
 # Checked tape/local boundaries, including noncontiguous views.
 @[PointerUnsafe("the copy fixture uses only its own stack block")]
-def exercise : Nil
+def exercise -> Nil
   local = uninitialized StaticArray(UInt8, 8)
   bytes = pointerof(local).as(Pointer(UInt8))
   text = "abcdef"

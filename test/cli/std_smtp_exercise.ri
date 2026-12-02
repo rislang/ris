@@ -21,22 +21,22 @@ import std/x509::{RisCertificateStore, Certificate}
 
 # A PEM text's certificates, kept in *store*; a text that does not read
 # panics with the reason.
-def pem_certs(store : RisCertificateStore, text : String) : Array(Certificate)
+def pem_certs(store: RisCertificateStore, text: String) -> Array(Certificate)
   if problem = store.read_pem(text)
     raise problem.message
   end
   store.kept_certificates
 end
 
-def assert_true(cond : Bool, msg : String) : Nil
+def assert_true(cond: Bool, msg: String) -> Nil
   raise "ASSERTION FAILED: #{msg}" unless cond
 end
 
-def assert_str(expected : String, actual : String, msg : String) : Nil
+def assert_str(expected: String, actual: String, msg: String) -> Nil
   raise "ASSERTION FAILED: #{msg}\n  expected #{expected.inspect}\n  got      #{actual.inspect}" unless expected == actual
 end
 
-def hex(text : String) : String
+def hex(text: String) -> String
   digits = "0123456789abcdef"
   io = ""
   p = text
@@ -50,12 +50,12 @@ def hex(text : String) : String
 end
 
 # What a session's step answered, as one line.
-def said(got : SmtpError | Nil) : String
+def said(got: SmtpError | Nil) -> String
   return "ok" unless got
   "#{got.code} #{got.message}#{got.timed_out? ? " (timed out)" : ""}"
 end
 
-def said(got : SmtpClient | SmtpError) : String
+def said(got: SmtpClient | SmtpError) -> String
   got.is_a?(SmtpError) ? said(got.as(SmtpError)) : "connected"
 end
 
@@ -70,13 +70,13 @@ class Scripted
   @read_at = 0
   @out = String::Builder.new(1 << 16)
   @data = String::Builder.new(1 << 20)
-  @socket : IyiSocket
+  @socket: IyiSocket
 
-  def initialize(@socket : IyiSocket)
+  def initialize(@socket: IyiSocket)
   end
 
   # The next line read, its newline kept; nil at the end.
-  def line : String?
+  def line -> String?
     while true
       held = @input.finish[@read_at, @input.bytesize - @read_at]
       nl = held.index('\n')
@@ -92,11 +92,11 @@ class Scripted
     nil
   end
 
-  def hear(got : String) : Nil
+  def hear(got: String) -> Nil
     @out << got.chomp('\n').chomp('\r') << '\n'
   end
 
-  def run(script : Array({String, String})) : Nil
+  def run(script: Array({String, String})) -> Nil
     script.each do |step|
       unless step[0].empty?
         got = line
@@ -132,7 +132,7 @@ class Scripted
   end
 
   # The lines heard, a NUL, then the DATA read.
-  def transcript : String
+  def transcript -> String
     @out.finish.chomp('\n') + "\u0000" + @data.finish
   end
 end
@@ -143,15 +143,15 @@ EHLO_REPLY = "250-test.example greets you\r\n250-SIZE 1000\r\n250-8BITMIME\r\n25
 # viewing the transcript its task answered.
 @[OnTape]
 struct Heard
-  def initialize(@text : String)
+  def initialize(@text: String)
   end
 
-  def heard : Array(String)
+  def heard -> Array(String)
     cut = @text.index('\u0000') || @text.bytesize
     @text[0, cut].split('\n')
   end
 
-  def data : String
+  def data -> String
     cut = @text.index('\u0000') || @text.bytesize
     @text[cut + 1, @text.bytesize - cut - 1]
   end
@@ -163,7 +163,7 @@ STEPS = [] of {String, String}
 
 # *script* served on a port of its own while the block runs as a client
 # of it; the server's lines, a NUL, then the DATA it read.
-def serve(script : Array({String, String}), & : Int32 -> Nil) : String
+def serve(script: Array({String, String}), & : Int32 -> Nil) -> String
   listener = IyiSocket.listen("127.0.0.1", 0)
   port = listener.local_port
   STEPS.clear
@@ -195,7 +195,7 @@ macro smtp_open(port, timeout_ms = 5000)
   %client.connect
 end
 
-def opened(got : SmtpClient | SmtpError) : Nil
+def opened(got: SmtpClient | SmtpError) -> Nil
   raise "ASSERTION FAILED: the session did not open: #{got.message}" if got.is_a?(SmtpError)
 end
 
@@ -207,7 +207,7 @@ macro letter(text)
   %msg
 end
 
-def fill_letter(msg : Mail::Message, text : String) : Nil
+def fill_letter(msg: Mail::Message, text: String) -> Nil
   msg.from = Mail::Address.new("ann@example.com", "Ann").copy_to(Program.tape)
   msg.to << Mail::Address.new("bob@example.org", "Bob").copy_to(Program.tape)
   msg.bcc << Mail::Address.new("eve@example.net").copy_to(Program.tape)
@@ -218,7 +218,7 @@ end
 
 # --- The other end of test/cli/std_smtp_exercise.sh ---
 
-def client(port : Int32, scenario : String, roots : String) : Nil
+def client(port: Int32, scenario: String, roots: String) -> Nil
   config = TlsConfig.new
   pem_store_1 = RisCertificateStore.new
   unless roots.empty?

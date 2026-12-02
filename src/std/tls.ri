@@ -456,12 +456,12 @@ pub struct TlsError
   # The sentence as given; `message` puts "tls: " and the alert's name
   # around it, built when asked, so a refusal holds only what it was
   # handed.
-  @text : String
+  @text: String
   # The alert this refusal sends the peer (`TlsAlert`), or nil: none for a
   # failure of the socket, or for an alert the peer sent.
-  getter alert : UInt8?
-  @timed_out : Bool
-  @cancelled : Bool
+  getter alert: UInt8?
+  @timed_out: Bool
+  @cancelled: Bool
   # The ECHConfigList a server that turned down this client's encrypted
   # ClientHello sent to retry with (RFC 9849 section 6.1.6), once its
   # certificate was checked for the config's public_name: on an
@@ -469,34 +469,34 @@ pub struct TlsError
   # refusal whose server sent none, which turned ECH off for it.
   # Its bytes are held in a String, so the refusal is texts and plain
   # values only, and moves down as a String result does.
-  getter retry_configs : String?
+  getter retry_configs: String?
 
   # *message*, the alert's name after it when there is one: the sentence
   # shows the alert, and the alert is the field, not the sentence.
-  def initialize(@text : String, @alert : UInt8? = nil, @timed_out : Bool = false, @cancelled : Bool = false, @retry_configs : String? = nil)
+  def initialize(@text: String, @alert: UInt8? = nil, @timed_out: Bool = false, @cancelled: Bool = false, @retry_configs: String? = nil)
   end
 
-  private def formatted_message : String
+  private def formatted_message -> String
     (alert = @alert) ? "tls: #{@text} (#{TlsBytes.alert_word(alert)})" : "tls: #{@text}"
   end
 
   # A read that waited past its timeout, or that was cancelled: nothing was
   # lost and the connection is open - read again. Any other error ended it.
-  def timed_out? : Bool
+  def timed_out? -> Bool
     @timed_out
   end
 
-  def cancelled? : Bool
+  def cancelled? -> Bool
     @cancelled
   end
 
-  def to_s : String
+  def to_s -> String
     message
   end
 end
 
 impl Error for TlsError
-  def message : String
+  def message -> String
     formatted_message
   end
 end
@@ -535,31 +535,31 @@ pub class TlsConfig
   # The roots a server's chain must reach; the system's when nil, read
   # at each handshake (`trusted_roots`), which is most of its cost: set
   # them once to skip that.
-  property roots : Array(Certificate)? = nil
+  property roots: Array(Certificate)? = nil
   # Protocols offered by ALPN (RFC 7301), most wanted first: `["h2",
   # "http/1.1"]`. None offered when empty.
-  property alpn : Array(String) = [] of String
+  property alpn: Array(String) = [] of String
   # The time certificates are checked at; now when nil.
-  property now : Time? = nil
+  property now: Time? = nil
   # The certificate and key sent to a server that asks for one (mutual
   # TLS), when the request names its scheme; none sent when nil.
-  property identity : TlsIdentity? = nil
+  property identity: TlsIdentity? = nil
   # The oldest version spoken. TLS 1.3 by default, and then a server that
   # answers in 1.2 is refused as one that does not speak 1.3; `TLS12`
   # offers 1.2 beside it (see the module's header for what it requires).
-  property min_version : TlsVersion = TlsVersion::TLS13
+  property min_version: TlsVersion = TlsVersion::TLS13
   # Whether X25519MLKEM768 is offered, its share sent beside X25519's (the
   # module's header has what it costs). On by default, as OpenSSL 3.5,
   # Chrome and Firefox have it; off, the ClientHello offers X25519 and
   # secp256r1 alone.
-  property post_quantum : Bool = true
+  property post_quantum: Bool = true
   # Whether a server's certificate must come with a stapled OCSP response
   # (RFC 6066's status_request, asked for by every ClientHello): with it,
   # a server that staples none is refused (bad_certificate_status_response),
   # as one whose certificate carries the TLS Feature extension's
   # status_request (RFC 7633, "must staple") always is. Off by default: a
   # staple that comes is checked either way (the module's header).
-  property require_staple : Bool = false
+  property require_staple: Bool = false
   # An ECHConfigList (RFC 9849 section 4) - a DNS HTTPS record's `ech`
   # value, or a refusal's `TlsError#retry_configs` - to encrypt the
   # ClientHello under: the name connected to, ALPN and the ticket go in
@@ -570,29 +570,29 @@ pub class TlsConfig
   # std/hpke has, and whose public_name is a host name, is taken; one list
   # holding none is refused before anything is sent, as is TLS 1.2 beside
   # it (`min_version`). A config is one server's: none when nil.
-  property ech_configs : Array(UInt8)? = nil
+  property ech_configs: Array(UInt8)? = nil
   # Whether a ClientHello without `ech_configs` carries a GREASE
   # encrypted_client_hello (RFC 9849 section 6.2): random bytes of an
   # encrypted one's shape, so that one that is real does not stand out.
   # On by default, as Chrome and Firefox send it.
-  property ech_grease : Bool = true
+  property ech_grease: Bool = true
 
-  @owned_alpn : Array(String) = Array(String).new(4)
-  @owned_names : String::Builder = String::Builder.new(128)
-  @owned_ech : Array(UInt8) = Array(UInt8).new(4096)
+  @owned_alpn: Array(String) = Array(String).new(4)
+  @owned_names: String::Builder = String::Builder.new(128)
+  @owned_ech: Array(UInt8) = Array(UInt8).new(4096)
 
   def initialize
   end
 
-  def initialize(alpn : Array::View(String))
+  def initialize(alpn: Array::View(String))
     @alpn = alpn.to_a
   end
 
   # A reusable configuration owns its protocol texts and ECH bytes. Read
   # the input before resetting: a caller may pass this config's own views.
-  def refill(source : TlsConfig,
-             ech : Array::View(UInt8)? = source.ech_configs.try(&.view),
-             protocols : Array::View(String) = source.alpn.view) : Nil
+  def refill(source: TlsConfig,
+             ech: Array::View(UInt8)? = source.ech_configs.try(&.view),
+             protocols: Array::View(String) = source.alpn.view) -> Nil
     # A writer, not a growing `""`: this body travels in tls's artifact, and
     # a carried body loses the mark that lends a growing local as a writer.
     names = String::Builder.new(64)
@@ -628,18 +628,18 @@ pub class TlsConfig
     nil
   end
 
-  def self.append_name(writer : String::Builder, text : String) : Nil
+  def self.append_name(writer: String::Builder, text: String) -> Nil
     writer << text
     nil
   end
 
-  def self.on_program(*args : *T) : NoReturn forall T
+  def self.on_program(*args: *T) -> NoReturn forall T
     {% raise "Declare config = TlsConfig.new(alpn), then use
 " +
              "config.copy_to(Program.tape), or declare a program constant." %}
   end
 
-  def dup(*args : *T) : NoReturn forall T
+  def dup(*args: *T) -> NoReturn forall T
     {% raise "A config is an owner: declare copy = TlsConfig.new,
 " +
              "then copy.refill(config)." %}
@@ -647,7 +647,7 @@ pub class TlsConfig
 
   # System roots live with this config. Explicit read_system refreshes
   # them; a failed read is retried by the next handshake.
-  def trusted_roots : Array(Certificate) | TlsError
+  def trusted_roots -> Array(Certificate) | TlsError
     held = @roots
     return held if held
     unless system_roots_loaded
@@ -662,100 +662,100 @@ end
 # cipher suite's hash: SHA-384 for TLS_AES_256_GCM_SHA384, SHA-256 for the
 # other two.
 pub class TlsKeySchedule
-  getter hash_size : Int32
+  getter hash_size: Int32
 
-  def initialize(@sha384 : Bool)
+  def initialize(@sha384: Bool)
     @hash_size = @sha384 ? 48 : 32
   end
 
-  def configure(sha384 : Bool) : Nil
+  def configure(sha384: Bool) -> Nil
     @sha384 = sha384
     @hash_size = sha384 ? 48 : 32
   end
 
-  def hash(data : Array::View(UInt8)) : Array(UInt8)
+  def hash(data: Array::View(UInt8)) -> Array(UInt8)
     (@sha384 ? SHA384.hash_bytes(data) : SHA256.hash_bytes(data)).dup
   end
 
-  def extract(salt : Array::View(UInt8), ikm : Array::View(UInt8)) : Array(UInt8)
+  def extract(salt: Array::View(UInt8), ikm: Array::View(UInt8)) -> Array(UInt8)
     @sha384 ? HKDF.extract(SHA384, salt, ikm) : HKDF.extract(SHA256, salt, ikm)
   end
 
-  def hmac(key : Array::View(UInt8), data : Array::View(UInt8)) : Array(UInt8)
+  def hmac(key: Array::View(UInt8), data: Array::View(UInt8)) -> Array(UInt8)
     @sha384 ? HMAC.digest(SHA384, key, data) : HMAC.digest(SHA256, key, data)
   end
 
   # HKDF-Expand-Label: the label prefixed "tls13 ", and the context, in an
   # HkdfLabel.
-  def expand_label(secret : Array::View(UInt8), label : String, context : Array::View(UInt8), length : Int32) : Array(UInt8)
+  def expand_label(secret: Array::View(UInt8), label: String, context: Array::View(UInt8), length: Int32) -> Array(UInt8)
     full = "tls13 " + label
     info = [(length >> 8).to_u8, (length & 0xFF).to_u8, full.bytesize.to_u8] + TlsBytes.of(full) + [context.size.to_u8] + context
     @sha384 ? HKDF.expand(SHA384, secret, info, length) : HKDF.expand(SHA256, secret, info, length)
   end
 
   # Derive-Secret over the messages so far.
-  def derive_secret(secret : Array::View(UInt8), label : String, transcript : Array::View(UInt8)) : Array(UInt8)
+  def derive_secret(secret: Array::View(UInt8), label: String, transcript: Array::View(UInt8)) -> Array(UInt8)
     expand_label(secret, label, hash(transcript), @hash_size).dup
   end
 
-  def zeros : Array(UInt8)
+  def zeros -> Array(UInt8)
     Array(UInt8).new(@hash_size, 0_u8)
   end
 
   # The early secret with no PSK, and the "derived" salt for the next stage.
-  def early_secret : Array(UInt8)
+  def early_secret -> Array(UInt8)
     extract(zeros, zeros)
   end
 
   # The early secret of a resumption, from its PSK.
-  def early_secret(psk : Array::View(UInt8)) : Array(UInt8)
+  def early_secret(psk: Array::View(UInt8)) -> Array(UInt8)
     extract(zeros, psk)
   end
 
   # The handshake secret over the key exchange's *shared* secret, and over
   # *psk* in a resumption.
-  def handshake_secret(shared : Array::View(UInt8), psk : Array(UInt8)? = nil) : Array(UInt8)
+  def handshake_secret(shared: Array::View(UInt8), psk: Array(UInt8)? = nil) -> Array(UInt8)
     early = psk ? early_secret(psk) : early_secret
     extract(derive_secret(early, "derived", [] of UInt8), shared)
   end
 
-  def master_secret(handshake_secret : Array::View(UInt8)) : Array(UInt8)
+  def master_secret(handshake_secret: Array::View(UInt8)) -> Array(UInt8)
     extract(derive_secret(handshake_secret, "derived", [] of UInt8), zeros)
   end
 
   # A PSK binder (section 4.2.11.2): a Finished keyed by the resumption's
   # binder key, over *transcript* - the messages before the ClientHello and
   # the ClientHello up to its binders.
-  def binder(psk : Array::View(UInt8), transcript : Array::View(UInt8)) : Array(UInt8)
+  def binder(psk: Array::View(UInt8), transcript: Array::View(UInt8)) -> Array(UInt8)
     finished(derive_secret(early_secret(psk), "res binder", [] of UInt8), transcript)
   end
 
   # The PSK a NewSessionTicket's *nonce* makes of the resumption master
   # secret (section 4.6.1): one ticket's, and no other's.
-  def resumption_psk(secret : Array::View(UInt8), nonce : Array::View(UInt8)) : Array(UInt8)
+  def resumption_psk(secret: Array::View(UInt8), nonce: Array::View(UInt8)) -> Array(UInt8)
     expand_label(secret, "resumption", nonce, @hash_size)
   end
 
   # The client's early traffic secret (section 7.1), over the ClientHello
   # alone: what 0-RTT data and EndOfEarlyData go under.
-  def early_traffic(psk : Array::View(UInt8), hello : Array::View(UInt8)) : Array(UInt8)
+  def early_traffic(psk: Array::View(UInt8), hello: Array::View(UInt8)) -> Array(UInt8)
     derive_secret(early_secret(psk), "c e traffic", hello)
   end
 
   # A Finished message's verify_data under *secret* (section 4.4.4).
-  def finished(secret : Array::View(UInt8), transcript : Array::View(UInt8)) : Array(UInt8)
+  def finished(secret: Array::View(UInt8), transcript: Array::View(UInt8)) -> Array(UInt8)
     hmac(expand_label(secret, "finished", [] of UInt8, @hash_size), hash(transcript))
   end
 
   # The next generation of a traffic secret (section 7.2).
-  def next_secret(secret : Array::View(UInt8)) : Array(UInt8)
+  def next_secret(secret: Array::View(UInt8)) -> Array(UInt8)
     expand_label(secret, "traffic upd", [] of UInt8, @hash_size)
   end
 
   # TLS 1.2's PRF (RFC 5246 section 5): P_hash over this schedule's hash -
   # SHA-256, or SHA-384 for a suite that names it - keyed by *secret*, over
   # *label* and *seed*, *length* bytes of it.
-  def prf(secret : Array::View(UInt8), label : String, seed : Array::View(UInt8), length : Int32) : Array(UInt8)
+  def prf(secret: Array::View(UInt8), label: String, seed: Array::View(UInt8), length: Int32) -> Array(UInt8)
     labelled = TlsBytes.of(label) + seed
     out = [] of UInt8
     a = labelled.dup
@@ -774,15 +774,15 @@ end
 # traffic secret, and the record sequence number its nonces are made of -
 # or TLS 1.2's, keyed from its key block.
 pub class TlsRecordCipher
-  getter sequence : UInt64 = 0_u64
+  getter sequence: UInt64 = 0_u64
   # Both AEADs, made with the cipher and rekeyed in place; *@uses_gcm*
   # says which one this suite's records use.
-  @gcm : AesGcm
-  @chacha : ChaCha20Poly1305
-  @uses_gcm : Bool = true
-  @iv : Array(UInt8)
+  @gcm: AesGcm
+  @chacha: ChaCha20Poly1305
+  @uses_gcm: Bool = true
+  @iv: Array(UInt8)
   # TLS 1.2's records: the content type in the header, no padding.
-  @tls12 : Bool = false
+  @tls12: Bool = false
 
   # A cipher not yet keyed: `configure` keys it.
   def initialize
@@ -796,8 +796,8 @@ pub class TlsRecordCipher
 
   # TLS_AES_128_GCM_SHA256, TLS_AES_256_GCM_SHA384,
   # TLS_CHACHA20_POLY1305_SHA256, keyed from *secret*, in place.
-  def configure(suite : Int32, schedule : TlsKeySchedule,
-                secret : Array(UInt8)) : Nil
+  def configure(suite: Int32, schedule: TlsKeySchedule,
+                secret: Array(UInt8)) -> Nil
     size = suite == TlsSuites::AES_128_GCM ? 16 : 32
     key = schedule.expand_label(secret, "key", [] of UInt8, size)
     iv = schedule.expand_label(secret, "iv", [] of UInt8, 12)
@@ -806,8 +806,8 @@ pub class TlsRecordCipher
 
   # The same cipher under *secret*'s key and IV, its sequence back at 0:
   # a KeyUpdate (section 4.6.3), in place.
-  def rekey(suite : Int32, schedule : TlsKeySchedule,
-            secret : Array(UInt8)) : Nil
+  def rekey(suite: Int32, schedule: TlsKeySchedule,
+            secret: Array(UInt8)) -> Nil
     configure(suite, schedule, secret)
   end
 
@@ -816,8 +816,8 @@ pub class TlsRecordCipher
   # record's eight-byte explicit nonce is added (RFC 5288 section 3), or
   # ChaCha20-Poly1305's twelve bytes, XORed with the sequence number as TLS
   # 1.3 does it (RFC 7905 section 2). *tls12* false: TLS 1.3's records.
-  def configure(suite : Int32, key : Array::View(UInt8),
-                iv : Array::View(UInt8), tls12 : Bool = true) : Nil
+  def configure(suite: Int32, key: Array::View(UInt8),
+                iv: Array::View(UInt8), tls12: Bool = true) -> Nil
     @iv.clear
     iv.each { |byte| @iv << byte; nil }
     @tls12 = tls12
@@ -832,13 +832,13 @@ pub class TlsRecordCipher
     nil
   end
 
-  def key_iv : Array(UInt8)
+  def key_iv -> Array(UInt8)
     @iv
   end
 
   # The bytes before a record's content where `seal_at` seals it: the
   # header, and TLS 1.2 AES-GCM's explicit nonce.
-  def prefix : Int32
+  def prefix -> Int32
     @tls12 && @uses_gcm ? 13 : 5
   end
 
@@ -848,18 +848,18 @@ pub class TlsRecordCipher
 
   # This record's nonce and TLS 1.2's additional data, rewritten for each
   # record in this cipher's own room: no record makes anything.
-  @nonce : Array(UInt8) = Array(UInt8).new(12, 0_u8)
-  @aad : Array(UInt8) = Array(UInt8).new(13, 0_u8)
+  @nonce: Array(UInt8) = Array(UInt8).new(12, 0_u8)
+  @aad: Array(UInt8) = Array(UInt8).new(13, 0_u8)
 
   # This record's nonce, from the IV and the sequence number.
-  private def set_nonce : Nil
+  private def set_nonce -> Nil
     12.times { |i| @nonce[i] = @iv[i] }
     8.times { |i| @nonce[11 - i] = @nonce[11 - i] ^ ((@sequence >> (8 * i)) & 0xFF_u64).to_u8 }
   end
 
   # TLS 1.2's additional data: the sequence number, then *type*, the
   # version and *length* (RFC 5246 section 6.2.3.3).
-  private def set_aad12(type : UInt8, length : Int32) : Nil
+  private def set_aad12(type: UInt8, length: Int32) -> Nil
     8.times { |i| @aad[i] = ((@sequence >> (8 * (7 - i))) & 0xFF_u64).to_u8 }
     @aad[8] = type
     @aad[9] = 3_u8
@@ -868,7 +868,7 @@ pub class TlsRecordCipher
     @aad[12] = (length & 0xFF).to_u8
   end
 
-  private def seal_with(buffer : Array(UInt8), at : Int32, size : Int32, aad : Array::View(UInt8)) : Nil
+  private def seal_with(buffer: Array(UInt8), at: Int32, size: Int32, aad: Array::View(UInt8)) -> Nil
     if @uses_gcm
       @gcm.seal_at(@nonce, buffer, at, size, aad)
     else
@@ -876,7 +876,7 @@ pub class TlsRecordCipher
     end
   end
 
-  private def open_with(buffer : Array(UInt8), at : Int32, total : Int32, aad : Array::View(UInt8)) : Int32 | AeadError
+  private def open_with(buffer: Array(UInt8), at: Int32, total: Int32, aad: Array::View(UInt8)) -> Int32 | AeadError
     if @uses_gcm
       @gcm.open_at(@nonce, buffer, at, total, aad)
     else
@@ -888,7 +888,7 @@ pub class TlsRecordCipher
   # *buffer*, sealed in place, which has `OVERHEAD` bytes of room past
   # them: the record's length. Nothing is made: a connection seals each
   # record in one buffer of its own.
-  def seal_at(type : UInt8, buffer : Array(UInt8), size : Int32) : Int32
+  def seal_at(type: UInt8, buffer: Array(UInt8), size: Int32) -> Int32
     if !@tls12
       buffer[5 + size] = type
       length = size + 1 + 16
@@ -926,7 +926,7 @@ pub class TlsRecordCipher
   # The protected record at *at* in *record*, its 5-byte header and
   # *length* bytes of body, opened in place: its content type, and where
   # its content now lies past *at* and how long it is.
-  def open_at(record : Array(UInt8), at : Int32, length : Int32) : {UInt8, Int32, Int32} | TlsError
+  def open_at(record: Array(UInt8), at: Int32, length: Int32) -> {UInt8, Int32, Int32} | TlsError
     if !@tls12
       set_nonce
       opened = open_with(record, at + 5, length, record[at, 5])
@@ -964,7 +964,7 @@ pub class TlsRecordCipher
 
   # The whole record that carries *content* of *type*, protected: sealed
   # by `seal_at` in a buffer of its own.
-  def seal(type : UInt8, content : Array::View(UInt8)) : Array(UInt8)
+  def seal(type: UInt8, content: Array::View(UInt8)) -> Array(UInt8)
     at = prefix
     buffer = Array(UInt8).new(at + content.size + OVERHEAD, 0_u8)
     content.each_with_index { |byte, i| buffer[at + i] = byte }
@@ -975,7 +975,7 @@ pub class TlsRecordCipher
 
   # The type and content of a protected record whose 5-byte header is
   # *header* and body *body*: opened by `open_at` in a copy.
-  def open(header : Array::View(UInt8), body : Array::View(UInt8)) : {UInt8, Array(UInt8)} | TlsError
+  def open(header: Array::View(UInt8), body: Array::View(UInt8)) -> {UInt8, Array(UInt8)} | TlsError
     record = Array(UInt8).new(5 + body.size, 0_u8)
     opened = open_into(header, body, record)
     return opened if opened.is_a?(TlsError)
@@ -983,7 +983,7 @@ pub class TlsRecordCipher
   end
 
   # `open` into *into*, the caller's, refilled with the content: its type.
-  def open_into(header : Array::View(UInt8), body : Array::View(UInt8), into : Array(UInt8)) : UInt8 | TlsError
+  def open_into(header: Array::View(UInt8), body: Array::View(UInt8), into: Array(UInt8)) -> UInt8 | TlsError
     into.clear
     5.times { |i| into << header[i] }
     body.each { |byte| into << byte }
@@ -1013,7 +1013,7 @@ struct TlsSuites
   TLS12 = StaticArray[ECDHE_ECDSA_AES_128_GCM, ECDHE_RSA_AES_128_GCM, ECDHE_ECDSA_AES_256_GCM, ECDHE_RSA_AES_256_GCM,
     ECDHE_ECDSA_CHACHA20, ECDHE_RSA_CHACHA20]
 
-  def self.name(suite : Int32) : String
+  def self.name(suite: Int32) -> String
     case suite
     when AES_128_GCM             then "TLS_AES_128_GCM_SHA256"
     when AES_256_GCM             then "TLS_AES_256_GCM_SHA384"
@@ -1029,22 +1029,22 @@ struct TlsSuites
   end
 
   # Whether a TLS 1.2 suite's ServerKeyExchange is signed by RSA.
-  def self.rsa?(suite : Int32) : Bool
+  def self.rsa?(suite: Int32) -> Bool
     suite == ECDHE_RSA_AES_128_GCM || suite == ECDHE_RSA_AES_256_GCM || suite == ECDHE_RSA_CHACHA20
   end
 
-  def self.chacha?(suite : Int32) : Bool
+  def self.chacha?(suite: Int32) -> Bool
     suite == ECDHE_ECDSA_CHACHA20 || suite == ECDHE_RSA_CHACHA20
   end
 
   # Whether a suite's transcript hash is SHA-384 - and in TLS 1.2 its PRF's:
   # TLS_AES_256_GCM_SHA384, and TLS 1.2's AES-256-GCM suites.
-  def self.sha384?(suite : Int32) : Bool
+  def self.sha384?(suite: Int32) -> Bool
     suite == AES_256_GCM || suite == ECDHE_ECDSA_AES_256_GCM || suite == ECDHE_RSA_AES_256_GCM
   end
 
   # A TLS 1.2 suite's key, in bytes.
-  def self.key_size(suite : Int32) : Int32
+  def self.key_size(suite: Int32) -> Int32
     suite == ECDHE_ECDSA_AES_128_GCM || suite == ECDHE_RSA_AES_128_GCM ? 16 : 32
   end
 end
@@ -1063,13 +1063,13 @@ end
 # `TlsServer` are its two ends; each runs its own half of the handshake.
 module RisTlsConnectionState
   include RisCertificateStore::Storage
-  @ocsp_store : RisOcspStore
+  @ocsp_store: RisOcspStore
 
-  def place : String
+  def place -> String
     @place
   end
 
-  protected def reset_connection(socket : IyiSocket) : Nil
+  protected def reset_connection(socket: IyiSocket) -> Nil
     @socket = socket
     @alpn_protocol_size = -1
     @alpn_protocol_text.clear
@@ -1120,15 +1120,15 @@ module RisTlsConnectionState
   end
 
   # The protocol chosen by ALPN, if one was.
-  @alpn_protocol_text : String::Builder = String::Builder.new(64)
-  @alpn_protocol_at : Int32 = 0
-  @alpn_protocol_size : Int32 = -1
+  @alpn_protocol_text: String::Builder = String::Builder.new(64)
+  @alpn_protocol_at: Int32 = 0
+  @alpn_protocol_size: Int32 = -1
 
-  def alpn_protocol : String?
+  def alpn_protocol -> String?
     @alpn_protocol_size < 0 ? nil : @alpn_protocol_text.finish[@alpn_protocol_at, @alpn_protocol_size]
   end
 
-  protected def keep_alpn_protocol(text : String?) : Nil
+  protected def keep_alpn_protocol(text: String?) -> Nil
     @alpn_protocol_size = -1
     return unless text
     @alpn_protocol_at = @alpn_protocol_text.bytesize
@@ -1136,15 +1136,15 @@ module RisTlsConnectionState
     @alpn_protocol_size = text.bytesize
   end
 
-  @cipher_suite_text : String::Builder = String::Builder.new(64)
-  @cipher_suite_at : Int32 = 0
-  @cipher_suite_size : Int32 = 0
+  @cipher_suite_text: String::Builder = String::Builder.new(64)
+  @cipher_suite_at: Int32 = 0
+  @cipher_suite_size: Int32 = 0
 
-  def cipher_suite : String
+  def cipher_suite -> String
     @cipher_suite_text.finish[@cipher_suite_at, @cipher_suite_size]
   end
 
-  protected def keep_cipher_suite(text : String) : Nil
+  protected def keep_cipher_suite(text: String) -> Nil
     @cipher_suite_at = @cipher_suite_text.bytesize
     @cipher_suite_text << text
     @cipher_suite_size = text.bytesize
@@ -1152,20 +1152,20 @@ module RisTlsConnectionState
 
   # The version negotiated: "TLSv1.3", or "TLSv1.2" where one end asked
   # for it and the other spoke nothing newer.
-  getter version : String = "TLSv1.3"
+  getter version: String = "TLSv1.3"
   # The key exchange group the handshake agreed on: "X25519MLKEM768",
   # "X25519", "secp256r1" or "secp384r1". One name for it, the one RFC
   # 8446 gives the field (NamedGroup); `key_exchange`, which the P-384 work
   # first called it, is KeyShareEntry's name for the share's bytes.
-  @named_group_text : String::Builder = String::Builder.new(64)
-  @named_group_at : Int32 = 0
-  @named_group_size : Int32 = 0
+  @named_group_text: String::Builder = String::Builder.new(64)
+  @named_group_at: Int32 = 0
+  @named_group_size: Int32 = 0
 
-  def named_group : String
+  def named_group -> String
     @named_group_text.finish[@named_group_at, @named_group_size]
   end
 
-  protected def keep_named_group(text : String) : Nil
+  protected def keep_named_group(text: String) -> Nil
     @named_group_at = @named_group_text.bytesize
     @named_group_text << text
     @named_group_size = text.bytesize
@@ -1173,28 +1173,28 @@ module RisTlsConnectionState
 
   # The chain the peer's certificate was checked through, leaf first: the
   # server's, for a client; the client's, for a server that asked for one.
-  getter peer_certificates : Array(Certificate) = [] of Certificate
+  getter peer_certificates: Array(Certificate) = [] of Certificate
   # The OCSP response stapled to the server's certificate (RFC 6066, RFC
   # 8446 section 4.4.2.1) and the status it gives - for a client, checked
   # (std/ocsp); for a server, the one it sent. Nil when none was.
-  getter ocsp_response : OcspResponse? = nil
-  getter ocsp_status : OcspCertStatus? = nil
+  getter ocsp_response: OcspResponse? = nil
+  getter ocsp_status: OcspCertStatus? = nil
   # Whether the handshake resumed a session by a ticket's PSK (RFC 8446
   # section 2.2), with no certificate sent: `peer_certificates` are then the
   # ones the first handshake checked.
-  @resumed : Bool = false
+  @resumed: Bool = false
   # The resumption master secret (section 7.1), each ticket's PSK made of
   # it: over the handshake to the client's Finished.
-  @resumption_secret : Array(UInt8) = [] of UInt8
+  @resumption_secret: Array(UInt8) = [] of UInt8
   # Whether the handshake ran on an encrypted ClientHelloInner (RFC 9849):
   # the client's sent under `TlsConfig#ech_configs` and taken by the
   # server, which a client knows by the confirmation in ServerHello.random.
-  @ech_accepted : Bool = false
-  @socket : IyiSocket
+  @ech_accepted: Bool = false
+  @socket: IyiSocket
   # The other end, for a sentence: "the server" or "the client"; and where
   # a failed read or write was going: the host, or "the client".
-  @peer : String
-  @place : String
+  @peer: String
+  @place: String
   # What the socket gave and the records have not taken yet, from
   # `@inbox_at` to `@inbox_end`; handshake bytes not yet a message, from
   # `@handshake_at`. Each is read forward and compacted only when more
@@ -1203,14 +1203,14 @@ module RisTlsConnectionState
   # socket reads into in place; it is made at the first read.
   # Made with the connection, so it is the connection's own; it never
   # grows.
-  @inbox : Array(UInt8) = Array(UInt8).new(INBOX_SIZE, 0_u8)
+  @inbox: Array(UInt8) = Array(UInt8).new(INBOX_SIZE, 0_u8)
   # The sentences of the TlsErrors this connection answers: each copied
   # here, so an error holds the connection's storage, not a call's
   # scratch. It only grows; an error ends the connection or waits.
-  @error_text : String::Builder = String::Builder.new(256)
+  @error_text: String::Builder = String::Builder.new(256)
 
   # A TlsError whose sentence is *text* copied into the connection's own.
-  protected def tls_error(text : String, alert : UInt8? = nil, timed_out : Bool = false, cancelled : Bool = false, retry_configs : Array::View(UInt8)? = nil) : TlsError
+  protected def tls_error(text: String, alert: UInt8? = nil, timed_out: Bool = false, cancelled: Bool = false, retry_configs: Array::View(UInt8)? = nil) -> TlsError
     start = @error_text.bytesize
     @error_text << text
     said = @error_text.finish[start, text.bytesize]
@@ -1223,60 +1223,60 @@ module RisTlsConnectionState
     TlsError.new(said, alert, timed_out, cancelled, retry)
   end
 
-  @inbox_at : Int32 = 0
-  @inbox_end : Int32 = 0
+  @inbox_at: Int32 = 0
+  @inbox_end: Int32 = 0
   # The last record read, its header and body, and its content once
   # opened: refilled for each record, never made anew (SPEC 1.1).
-  @record_header : Array(UInt8) = Array(UInt8).new(5, 0_u8)
-  @record_body : Array(UInt8) = Array(UInt8).new(5 + TlsRecords::MAX_CIPHERTEXT, 0_u8)
-  @record_content : Array(UInt8) = Array(UInt8).new(5 + TlsRecords::MAX_CIPHERTEXT, 0_u8)
-  @handshake : Array(UInt8) = [] of UInt8
-  @handshake_at : Int32 = 0
+  @record_header: Array(UInt8) = Array(UInt8).new(5, 0_u8)
+  @record_body: Array(UInt8) = Array(UInt8).new(5 + TlsRecords::MAX_CIPHERTEXT, 0_u8)
+  @record_content: Array(UInt8) = Array(UInt8).new(5 + TlsRecords::MAX_CIPHERTEXT, 0_u8)
+  @handshake: Array(UInt8) = [] of UInt8
+  @handshake_at: Int32 = 0
   # ChangeCipherSpec records passed over: a peer sends one (appendix D.4).
-  @ccs_seen : Int32 = 0
+  @ccs_seen: Int32 = 0
   # When what is being read must be in by (monotonic ns), or 0: the whole
   # handshake under its deadline, and one `read` under the socket's read
   # timeout - which bounds each wait of the socket, where one record a
   # byte at a time is many waits.
-  @deadline_ns : Int64 = 0_i64
-  @transcript_data : Array(UInt8) = Array(UInt8).new(65536)
-  @transcript_start : Int32 = 0
+  @deadline_ns: Int64 = 0_i64
+  @transcript_data: Array(UInt8) = Array(UInt8).new(65536)
+  @transcript_start: Int32 = 0
 
-  protected def transcript : Array::View(UInt8)
+  protected def transcript -> Array::View(UInt8)
     @transcript_data[@transcript_start, @transcript_data.size - @transcript_start]
   end
 
-  @schedule : TlsKeySchedule = TlsKeySchedule.new(false)
-  @read_cipher : TlsRecordCipher
-  @write_cipher : TlsRecordCipher
-  @reader : TlsRecordCipher? = nil
-  @writer : TlsRecordCipher? = nil
-  @read_secret : Array(UInt8) = [] of UInt8
-  @write_secret : Array(UInt8) = [] of UInt8
-  @suite : Int32 = 0
-  @closed : Bool = false
-  @eof : Bool = false
+  @schedule: TlsKeySchedule = TlsKeySchedule.new(false)
+  @read_cipher: TlsRecordCipher
+  @write_cipher: TlsRecordCipher
+  @reader: TlsRecordCipher? = nil
+  @writer: TlsRecordCipher? = nil
+  @read_secret: Array(UInt8) = [] of UInt8
+  @write_secret: Array(UInt8) = [] of UInt8
+  @suite: Int32 = 0
+  @closed: Bool = false
+  @eof: Bool = false
   # This side's close_notify sent and the socket's sending half shut
   # (`close_write`): reads go on, writes are refused.
-  @write_closed : Bool = false
+  @write_closed: Bool = false
   # From the first hello until the peer's Finished: a ChangeCipherSpec of
   # 0x01 may come and is passed over (appendix D.4), and so may a plaintext
   # alert.
-  @handshaking : Bool = true
+  @handshaking: Bool = true
   # Bytes of early data still to pass over: a server that does not take
   # 0-RTT skips the client's early records (section 4.2.10). Zero for a
   # client.
-  @early_left : Int32 = 0
+  @early_left: Int32 = 0
   # TLS 1.2: records keep their content type in the header,
   # ChangeCipherSpec is the key change, and there is no KeyUpdate.
-  @tls12 : Bool = false
+  @tls12: Bool = false
   # TLS 1.2's master secret and the two hellos' randoms, client's first,
   # for the exporter (RFC 5705).
-  @master12 : Array(UInt8) = [] of UInt8
-  @randoms12 : Array(UInt8) = [] of UInt8
+  @master12: Array(UInt8) = [] of UInt8
+  @randoms12: Array(UInt8) = [] of UInt8
   # A HelloRequest read and not yet answered: TLS 1.2's renegotiation, which
   # a client refuses with a no_renegotiation warning before its next write.
-  @renegotiation_refused : Bool = false
+  @renegotiation_refused: Bool = false
 
   HELLO_RETRY = "cf21ad74e59a6111be1d8c021e65b891c2a211167abb8c5e079e09e2c8a8339c"
   # The downgrade sentinels (RFC 8446 section 4.1.3) a server that speaks
@@ -1314,7 +1314,7 @@ module RisTlsConnectionState
   HYBRID_CLIENT_SHARE = 1216
   HYBRID_SERVER_SHARE = 1120
 
-  def self.group_name(group : Int32) : String
+  def self.group_name(group: Int32) -> String
     case group
     when GROUP_X25519MLKEM768 then "X25519MLKEM768"
     when GROUP_X25519         then "X25519"
@@ -1324,14 +1324,14 @@ module RisTlsConnectionState
     end
   end
 
-  private def group_name(group : Int32) : String
+  private def group_name(group: Int32) -> String
     RisTlsConnectionState.group_name(group)
   end
 
   # An ephemeral key in *group*, secp256r1 or secp384r1: d drawn until it
   # is in [1, n - 1], which all but about one draw in 2^32 (P-256) or
   # 2^194 (P-384) is.
-  private def ec_ephemeral(group : Int32) : P256PrivateKey | P384PrivateKey
+  private def ec_ephemeral(group: Int32) -> P256PrivateKey | P384PrivateKey
     if group == GROUP_SECP384R1
       P384PrivateKey.new(RisTlsConnectionState.ec_secret(true))
     else
@@ -1340,7 +1340,7 @@ module RisTlsConnectionState
   end
 
   # A private scalar's bytes, drawn into one buffer until they are a key.
-  def self.ec_secret(wide : Bool) : Array(UInt8)
+  def self.ec_secret(wide: Bool) -> Array(UInt8)
     bytes = Array(UInt8).new(wide ? 48 : 32, 0_u8)
     while true
       Random::Secure.random_bytes(bytes)
@@ -1350,11 +1350,11 @@ module RisTlsConnectionState
   end
 
   # Whether this is the server's end.
-  abstract def server_side? : Bool
+  abstract def server_side? -> Bool
 
   # Up to *max* bytes the peer sent: "" once it has closed with
   # close_notify. The socket's read timeout bounds the whole call.
-  def read(max : Int32 = 16384) : String | TlsError
+  def read(max: Int32 = 16384) -> String | TlsError
     got = take(max)
     return got if got.is_a?(TlsError)
     from, at, n = got
@@ -1367,7 +1367,7 @@ module RisTlsConnectionState
   # Up to *max* bytes the peer sent, onto the end of *writer*, the
   # caller's tape: how many, 0 once it has closed with close_notify. The
   # record is opened where it came in, and only its content is copied.
-  def read(writer : String::Builder, max : Int32 = 16384) : Int32 | TlsError
+  def read(writer: String::Builder, max: Int32 = 16384) -> Int32 | TlsError
     got = take(max)
     return got if got.is_a?(TlsError)
     from, at, n = got
@@ -1379,7 +1379,7 @@ module RisTlsConnectionState
   # (std/http's `Conn`): as `read`, with no string made between.
   # Migration: std/http's Conn still hands a malloc'd pointer.
   @[PointerUnsafe("migration for std/http's malloc'd connection buffer")]
-  def read(buffer : Pointer(UInt8), count : Int32) : Int32 | TlsError
+  def read(buffer: Pointer(UInt8), count: Int32) -> Int32 | TlsError
     got = take(count)
     return got if got.is_a?(TlsError)
     from, at, n = got
@@ -1388,7 +1388,7 @@ module RisTlsConnectionState
   end
 
   # Up to *count* bytes the peer sent into *buffer* from *at*.
-  def read(buffer : Array(UInt8), at : Int32, count : Int32) : Int32 | TlsError
+  def read(buffer: Array(UInt8), at: Int32, count: Int32) -> Int32 | TlsError
     got = take(count)
     return got if got.is_a?(TlsError)
     from, start, n = got
@@ -1396,7 +1396,7 @@ module RisTlsConnectionState
     n
   end
 
-  private def take(max : Int32) : {Array(UInt8), Int32, Int32} | TlsError
+  private def take(max: Int32) -> {Array(UInt8), Int32, Int32} | TlsError
     # "" is the peer's close: a read of nothing would look like one.
     raise "a TLS read of #{max} bytes: at least 1" if max < 1
     timeout = @socket.read_timeout_ms
@@ -1404,7 +1404,7 @@ module RisTlsConnectionState
   end
 
   # *block* under a deadline *ms* from now (none when 0), cleared after.
-  protected def within(ms : Int32, & : -> T) : T forall T
+  protected def within(ms: Int32, & : -> T) -> T forall T
     @deadline_ns = ms > 0 ? Time.monotonic_nanoseconds.to_i64 + ms.to_i64 * 1000000_i64 : 0_i64
     answer = yield
     @deadline_ns = 0_i64
@@ -1413,7 +1413,7 @@ module RisTlsConnectionState
 
   # The milliseconds left of the deadline `within` set, 0 once it has
   # passed; nil when there is none.
-  protected def left_ms : Int32?
+  protected def left_ms -> Int32?
     return nil if @deadline_ns == 0_i64
     left = (@deadline_ns - Time.monotonic_nanoseconds.to_i64) // 1000000_i64
     left > 0_i64 ? left.to_i32 : 0
@@ -1423,19 +1423,19 @@ module RisTlsConnectionState
   # lies - in the inbox, where the record was opened, or in `@plain_kept`
   # for a record read the slow way - and how much is left. The inbox is
   # not filled again until it is taken.
-  @plain_in : Array(UInt8) = [] of UInt8
-  @plain_at : Int32 = 0
-  @plain_left : Int32 = 0
+  @plain_in: Array(UInt8) = [] of UInt8
+  @plain_at: Int32 = 0
+  @plain_left: Int32 = 0
 
   # *content*, application data read the slow way, held for the reads.
-  private def keep_plain(content : Array(UInt8)) : Nil
+  private def keep_plain(content: Array(UInt8)) -> Nil
     @plain_in = content
     @plain_at = 0
     @plain_left = content.size
   end
 
   # At most *max* of what is left, taken: where it lies and how much.
-  private def plain(max : Int32) : {Array(UInt8), Int32, Int32}
+  private def plain(max: Int32) -> {Array(UInt8), Int32, Int32}
     n = @plain_left < max ? @plain_left : max
     from = @plain_at
     @plain_at = @plain_at + n
@@ -1447,7 +1447,7 @@ module RisTlsConnectionState
   # once the peer's close_notify came. An application data record after
   # the handshake is opened in the inbox; anything else is read the slow
   # way, by `next_record`.
-  private def take_now(max : Int32) : {Array(UInt8), Int32, Int32} | TlsError
+  private def take_now(max: Int32) -> {Array(UInt8), Int32, Int32} | TlsError
     return plain(max) if @plain_left > 0
     return {@plain_in, 0, 0} if @eof
     return tls_error("the connection is closed") if closed?
@@ -1458,15 +1458,15 @@ module RisTlsConnectionState
         return read_failed(filled) if filled
         inbox = inbox_room
         if inbox[@inbox_at] == TlsRecords::APPLICATION_DATA
-          return fail(tls_error("a record with version #{inbox[@inbox_at + 1]}.#{inbox[@inbox_at + 2]}", TlsAlert::DECODE_ERROR)) unless inbox[@inbox_at + 1] == 3_u8
+          return bail(tls_error("a record with version #{inbox[@inbox_at + 1]}.#{inbox[@inbox_at + 2]}", TlsAlert::DECODE_ERROR)) unless inbox[@inbox_at + 1] == 3_u8
           length = (inbox[@inbox_at + 3].to_i32 << 8) | inbox[@inbox_at + 4].to_i32
-          return fail(tls_error("a record of #{length} bytes, past the 2^14 + 256 allowed", TlsAlert::RECORD_OVERFLOW)) if length > TlsRecords::MAX_CIPHERTEXT
+          return bail(tls_error("a record of #{length} bytes, past the 2^14 + 256 allowed", TlsAlert::RECORD_OVERFLOW)) if length > TlsRecords::MAX_CIPHERTEXT
           filled = fill(5 + length)
           return read_failed(filled) if filled
           record = @inbox_at
           @inbox_at = @inbox_at + 5 + length
           opened = reader.open_at(inbox, record, length)
-          return fail(opened) if opened.is_a?(TlsError)
+          return bail(opened) if opened.is_a?(TlsError)
           type, offset, size = opened
           if type == TlsRecords::APPLICATION_DATA
             next if size == 0
@@ -1487,7 +1487,7 @@ module RisTlsConnectionState
       content = @record_content
       if type == TlsRecords::APPLICATION_DATA
         cut = cut_message(type)
-        return fail(cut) if cut
+        return bail(cut) if cut
         next if content.empty?
         keep_plain(content)
         return plain(max)
@@ -1501,28 +1501,28 @@ module RisTlsConnectionState
   # A read that failed: a wait past the timeout, or a cancelled one, takes
   # nothing from the stream and leaves the connection open; anything else
   # ends it.
-  private def read_failed(error : TlsError) : TlsError
+  private def read_failed(error: TlsError) -> TlsError
     return error if error.timed_out? || error.cancelled?
-    fail(error)
+    bail(error)
   end
 
   # A record after the handshake that is not application data: a
   # handshake message (a ticket, a KeyUpdate) or an alert. True for the
   # peer's close_notify, an error once the connection failed, else false.
-  private def other_record(type : UInt8, content : Array(UInt8)) : Bool | TlsError
+  private def other_record(type: UInt8, content: Array(UInt8)) -> Bool | TlsError
     case type
     when TlsRecords::HANDSHAKE
       problem = post_handshake(content)
-      return fail(problem) if problem
+      return bail(problem) if problem
       false
     when TlsRecords::ALERT
       # user_canceled after the handshake is a warning (section 6.1): the
       # close_notify meant to follow it is what ends the reading.
       warning = content.size == 2 && content[1] == TlsAlert::USER_CANCELED
       answer = warning ? nil : alert(content)
-      return fail(answer) if answer
+      return bail(answer) if answer
       cut = cut_message(type)
-      return fail(cut) if cut
+      return bail(cut) if cut
       return false if warning
       # close_notify: no more from the peer. This side's own goes out
       # with `close` or `close_write`, never from a read - a task writing
@@ -1534,7 +1534,7 @@ module RisTlsConnectionState
       @eof = true
       true
     else
-      fail(tls_error("a record of type #{type} after the handshake", TlsAlert::UNEXPECTED_MESSAGE))
+      bail(tls_error("a record of type #{type} after the handshake", TlsAlert::UNEXPECTED_MESSAGE))
     end
   end
 
@@ -1542,7 +1542,7 @@ module RisTlsConnectionState
   # another type between its pieces. Without this, the half of a KeyUpdate
   # or NewSessionTicket held while application data or a close_notify went
   # by.
-  private def cut_message(type : UInt8) : TlsError?
+  private def cut_message(type: UInt8) -> TlsError?
     return nil if handshake_left == 0
     tls_error("a record of type #{type} inside a handshake message split across records", TlsAlert::UNEXPECTED_MESSAGE)
   end
@@ -1550,7 +1550,7 @@ module RisTlsConnectionState
   # Sends *data*, in records of at most 2^14 bytes; answers its size.
   # Refused once `close_write` has sent this side's close_notify, and in
   # TLS 1.2 once the peer's has been read (see `other_record`).
-  def write(data : Array(UInt8)) : Int32 | TlsError
+  def write(data: Array(UInt8)) -> Int32 | TlsError
     refused = write_refused
     return refused if refused
     size = data.size
@@ -1569,7 +1569,7 @@ module RisTlsConnectionState
 
   # *data* from the caller's tape, as `write` sends a string: each record's
   # bytes are copied into this connection's outbox and sealed there.
-  def write(data : String) : Int32 | TlsError
+  def write(data: String) -> Int32 | TlsError
     refused = write_refused
     return refused if refused
     size = data.bytesize
@@ -1590,7 +1590,7 @@ module RisTlsConnectionState
     size
   end
 
-  private def write_refused : TlsError?
+  private def write_refused -> TlsError?
     return tls_error("the connection is closed") if closed?
     return tls_error("the connection is closed for writing: close_notify was sent") if @write_closed
     return tls_error("the peer closed the TLS 1.2 connection with close_notify, which ends this side's writing too (RFC 5246 section 7.2.1)") if @tls12 && @eof
@@ -1601,9 +1601,9 @@ module RisTlsConnectionState
   # One record's room, made with the connection (a def's new Array would
   # be freed when it ends): its content goes at the write keys' prefix
   # past the start.
-  @outbox : Array(UInt8) = Array(UInt8).new(OUTBOX_SIZE, 0_u8)
+  @outbox: Array(UInt8) = Array(UInt8).new(OUTBOX_SIZE, 0_u8)
 
-  private def outbox_room : {Array(UInt8), Int32}
+  private def outbox_room -> {Array(UInt8), Int32}
     writer = @writer
     {@outbox, writer ? writer.prefix : 5}
   end
@@ -1611,20 +1611,20 @@ module RisTlsConnectionState
   # The *size* bytes of application data in the outbox sealed and sent,
   # under new keys first when they are due. Only TLS 1.3 changes keys, and
   # its prefix is always the header's 5 bytes, so the bytes stay put.
-  private def seal_out(size : Int32) : TlsError?
+  private def seal_out(size: Int32) -> TlsError?
     keyed = rekey_if_due
-    return fail(keyed) if keyed
+    return bail(keyed) if keyed
     writer = @writer
-    return fail(tls_error("no keys to write with")) unless writer
+    return bail(tls_error("no keys to write with")) unless writer
     outbox, _ = outbox_room
     length = writer.seal_at(TlsRecords::APPLICATION_DATA, outbox, size)
     sent = put_at(outbox, length)
-    return fail(sent) if sent
+    return bail(sent) if sent
     nil
   end
 
   # *count* bytes at *bytes* written, or held with the rest of a flight.
-  private def put_at(bytes : Array(UInt8), count : Int32) : TlsError?
+  private def put_at(bytes: Array(UInt8), count: Int32) -> TlsError?
     if @holding
       held = @held_storage
       count.times { |i| held << bytes[i] }
@@ -1642,25 +1642,25 @@ module RisTlsConnectionState
   # it, the next write moves to new keys first - or, in TLS 1.2, which has
   # no KeyUpdate, is refused, and the connection with it. Settable, for a
   # test.
-  property key_limit : UInt64 = 8388608_u64
+  property key_limit: UInt64 = 8388608_u64
 
   # Moves this side's writes to new keys (section 4.6.3), asking the peer
   # to move its own when *request*: what `write` does by itself at
   # `key_limit`, for a program that wants it sooner. TLS 1.2 has no
   # KeyUpdate: there it is a `TlsError`, and the connection stays open.
-  def key_update(request : Bool = false) : TlsError?
+  def key_update(request: Bool = false) -> TlsError?
     return tls_error("the connection is closed") if closed?
     return tls_error("the connection is closed for writing: close_notify was sent") if @write_closed
     return tls_error("a KeyUpdate asked of a TLS 1.2 connection, which has none") if @tls12
     problem = send_key_update(request)
-    return fail(problem) if problem
+    return bail(problem) if problem
     nil
   end
 
   # A KeyUpdate owed - the peer asked for one, and section 4.6.3 has it go
   # before this side's next application data - or one due at `key_limit`;
   # in TLS 1.2, a HelloRequest's refusal.
-  private def rekey_if_due : TlsError?
+  private def rekey_if_due -> TlsError?
     writer = @writer
     return nil unless writer
     return refuse_renegotiation(writer) if @tls12
@@ -1671,7 +1671,7 @@ module RisTlsConnectionState
   # The no_renegotiation warning (RFC 5246 section 7.2.2) a HelloRequest is
   # owed, and the end of a TLS 1.2 connection whose key has carried
   # `key_limit` records.
-  private def refuse_renegotiation(writer : TlsRecordCipher) : TlsError?
+  private def refuse_renegotiation(writer: TlsRecordCipher) -> TlsError?
     if @renegotiation_refused
       sent = send_protected(TlsRecords::ALERT, [1_u8, TlsAlert::NO_RENEGOTIATION])
       return sent if sent
@@ -1683,7 +1683,7 @@ module RisTlsConnectionState
 
   # The peer's KeyUpdate taken: its next secret and the cipher under it,
   # both refilled in place (a def's new Array is freed when it ends).
-  private def take_key_update : Nil
+  private def take_key_update -> Nil
     RisTlsConnectionState.refill(@read_secret, @schedule.next_secret(@read_secret))
     if reader = @reader
       reader.rekey(@suite, @schedule, @read_secret)
@@ -1691,12 +1691,12 @@ module RisTlsConnectionState
   end
 
   # *into* cleared and refilled with *bytes*.
-  protected def self.refill(into : Array(UInt8), bytes : Array(UInt8)) : Nil
+  protected def self.refill(into: Array(UInt8), bytes: Array(UInt8)) -> Nil
     into.clear
     bytes.each { |byte| into << byte }
   end
 
-  private def send_key_update(request : Bool) : TlsError?
+  private def send_key_update(request: Bool) -> TlsError?
     sent = send_protected(TlsRecords::HANDSHAKE, TlsBytes.message(24, [request ? 1_u8 : 0_u8]))
     return sent if sent
     RisTlsConnectionState.refill(@write_secret, @schedule.next_secret(@write_secret))
@@ -1708,11 +1708,11 @@ module RisTlsConnectionState
   end
 
   # The peer asked this side to move its keys: done before its next write.
-  @update_owed : Bool = false
+  @update_owed: Bool = false
 
   # The exporter's secret (section 7.1), over the handshake to the server's
   # Finished.
-  @exporter_secret : Array(UInt8) = Array(UInt8).new(48)
+  @exporter_secret: Array(UInt8) = Array(UInt8).new(48)
 
   # *length* bytes bound to this connection, for *label* and *context*
   # (RFC 8446 section 7.5, RFC 5705's interface): the same at both ends and
@@ -1720,7 +1720,7 @@ module RisTlsConnectionState
   # on this one. No context is the empty one, as TLS 1.3 has it; in TLS
   # 1.2 (RFC 5705 section 4, over the extended master secret) an empty
   # context is none, as OpenSSL's exporter takes it when told of none.
-  def export_keying_material(label : String, context : Array(UInt8) = [] of UInt8, length : Int32 = 32) : Array(UInt8)
+  def export_keying_material(label: String, context: Array(UInt8) = [] of UInt8, length: Int32 = 32) -> Array(UInt8)
     if @tls12
       seed = context.empty? ? @randoms12 : @randoms12 + TlsBytes.u16(context.size) + context
       return @schedule.prf(@master12, label, seed, length)
@@ -1743,7 +1743,7 @@ module RisTlsConnectionState
   # under the connection; the connection is still to be closed. A flight
   # still held (`hold`) is a handshake cut short, and is dropped, as
   # `fail` drops it: the close_notify goes alone.
-  def close_write : TlsError?
+  def close_write -> TlsError?
     return tls_error("the connection is closed") if @closed
     return nil if @write_closed
     @write_closed = true
@@ -1770,7 +1770,7 @@ module RisTlsConnectionState
   # been read: nothing comes after it. A socket already closed under the
   # connection leaves only the close: no alert, and nothing read. `abort`
   # is the close without any of this.
-  def close : Nil
+  def close -> Nil
     return if @closed
     close_write
     drain unless @eof
@@ -1778,7 +1778,7 @@ module RisTlsConnectionState
   end
 
   # Closes the socket at once: no close_notify, and nothing read past.
-  def abort : Nil
+  def abort -> Nil
     @closed = true
     @socket.close unless @socket.closed?
   end
@@ -1798,7 +1798,7 @@ module RisTlsConnectionState
   DRAIN_GAP_MS =     1000
   DRAIN_MS     =    10000
 
-  private def drain : Nil
+  private def drain -> Nil
     until_ns = Time.monotonic_nanoseconds.to_i64 + DRAIN_MS.to_i64 * 1000000_i64
     left = DRAIN_BYTES
     while left > 0 && !@eof && !closed?
@@ -1818,7 +1818,7 @@ module RisTlsConnectionState
   # after which a read or a write answers that it is closed rather than
   # reaching the socket, whose own read and write refuse a closed socket
   # by panicking.
-  def closed? : Bool
+  def closed? -> Bool
     @closed || @socket.closed?
   end
 
@@ -1827,21 +1827,21 @@ module RisTlsConnectionState
   # close_notify taken. std/http's server asks before it ends a connection
   # between requests (SPEC 5.6).
   @[NoSpec("SPEC 5.6 idle yield; proven by test/cli/std_http_idle_yield.ri")]
-  def pending? : Bool
+  def pending? -> Bool
     @plain_left > 0 || @inbox_end > @inbox_at || @eof
   end
 
   # How long a read or a write of the connection under it may wait.
-  def read_timeout_ms=(ms : Int32?) : Int32?
+  def read_timeout_ms=(ms: Int32?) -> Int32?
     @socket.read_timeout_ms = ms
   end
 
-  def write_timeout_ms=(ms : Int32?) : Int32?
+  def write_timeout_ms=(ms: Int32?) -> Int32?
     @socket.write_timeout_ms = ms
   end
 
   # Whether the handshake resumed a session (see `TlsSession`).
-  def resumed? : Bool
+  def resumed? -> Bool
     @resumed
   end
 
@@ -1849,7 +1849,7 @@ module RisTlsConnectionState
   # ClientHello carried (RFC 9849): the client's ECH taken - so the name,
   # the protocols and the ticket it asked with went encrypted, and the
   # server read them, not the ClientHelloOuter's.
-  def ech_accepted? : Bool
+  def ech_accepted? -> Bool
     @ech_accepted
   end
 
@@ -1858,7 +1858,7 @@ module RisTlsConnectionState
   # a HelloRequest, the only handshake message a server sends after a
   # handshake, is owed its refusal; a ClientHello, the only one a client
   # sends, is refused.
-  private def post_handshake(content : Array(UInt8)) : TlsError?
+  private def post_handshake(content: Array(UInt8)) -> TlsError?
     add_handshake(content)
     while true
       message = take_handshake
@@ -1908,12 +1908,12 @@ module RisTlsConnectionState
   end
 
   # A NewSessionTicket read: the client's to judge and keep.
-  private def ticket_received(message : Array(UInt8)) : TlsError?
+  private def ticket_received(message: Array(UInt8)) -> TlsError?
     nil
   end
 
   # An alert's meaning: nil for close_notify, the error for any other.
-  private def alert(content : Array(UInt8)) : TlsError?
+  private def alert(content: Array(UInt8)) -> TlsError?
     return tls_error("an alert of #{content.size} bytes", TlsAlert::DECODE_ERROR) unless content.size == 2
     return nil if content[1] == 0_u8
     tls_error("#{@peer} sent alert #{TlsBytes.alert_name(content[1])}")
@@ -1930,7 +1930,7 @@ module RisTlsConnectionState
   # with the client's flight unread is a reset, which can take the alert
   # from the client's buffer before it is read - a client refused for its
   # certificate would read "reset", not why.
-  protected def fail(error : TlsError) : TlsError
+  protected def bail(error: TlsError) -> TlsError
     @holding = false
     code = error.alert
     if code && !@closed && !@write_closed && !@socket.closed?
@@ -1949,7 +1949,7 @@ module RisTlsConnectionState
   LINGER_BYTES = 65536
   LINGER_MS    =  1000
 
-  private def linger : Nil
+  private def linger -> Nil
     until_ns = Time.monotonic_nanoseconds.to_i64 + LINGER_MS.to_i64 * 1000000_i64
     left = LINGER_BYTES
     while left > 0
@@ -1965,7 +1965,7 @@ module RisTlsConnectionState
   # CertificateVerify (section 4.4.3) from *side* ("server" or "client"):
   # the leaf's key signed 64 spaces, that side's context string, a zero and
   # the transcript's hash.
-  private def certificate_verify(message : Array(UInt8), leaf : Certificate, side : String) : TlsError?
+  private def certificate_verify(message: Array(UInt8), leaf: Certificate, side: String) -> TlsError?
     reader = RisTlsReader.new(message[4, message.size - 4])
     scheme = reader.u16
     signature = reader.bytes(reader.u16)
@@ -2001,7 +2001,7 @@ module RisTlsConnectionState
   # The peer's ChangeCipherSpec, after its last handshake message in the
   # clear: nothing else, and no handshake bytes left before it, as a key
   # change is not crossed by a message.
-  private def change_cipher_spec12 : TlsError?
+  private def change_cipher_spec12 -> TlsError?
     return tls_error("handshake bytes before #{@peer}'s ChangeCipherSpec", TlsAlert::UNEXPECTED_MESSAGE) unless handshake_left == 0
     record = next_plain_record
     return record if record.is_a?(TlsError)
@@ -2028,7 +2028,7 @@ module RisTlsConnectionState
   # take, *what* naming the message. PKCS #1 v1.5 is taken, as 1.2 permits
   # it there, and ECDSA with the hash the scheme names on the key's own
   # curve: in 1.2 a scheme names a hash and not a curve.
-  private def signed12?(what : String, leaf : Certificate, scheme : Int32, signed : Array::View(UInt8), signature : Array::View(UInt8)) : Bool | TlsError
+  private def signed12?(what: String, leaf: Certificate, scheme: Int32, signed: Array::View(UInt8), signature: Array::View(UInt8)) -> Bool | TlsError
     key = leaf.public_key
     ok = case scheme
          when 0x0401, 0x0501, 0x0601
@@ -2055,7 +2055,7 @@ module RisTlsConnectionState
   # it to the whole handshake against the triple handshake attack - kept
   # with both randoms for the exporter (RFC 5705); and from its key block
   # (RFC 5246 section 6.3) the client's write cipher, then the server's.
-  private def keys12(secret : Array(UInt8), client_random : Array(UInt8), server_random : Array(UInt8), client_cipher : TlsRecordCipher, server_cipher : TlsRecordCipher) : {Array(UInt8), TlsRecordCipher, TlsRecordCipher}
+  private def keys12(secret: Array(UInt8), client_random: Array(UInt8), server_random: Array(UInt8), client_cipher: TlsRecordCipher, server_cipher: TlsRecordCipher) -> {Array(UInt8), TlsRecordCipher, TlsRecordCipher}
     master = @schedule.prf(secret, "extended master secret", @schedule.hash(transcript), 48)
     size = TlsSuites.key_size(@suite)
     iv = TlsSuites.chacha?(@suite) ? 12 : 4
@@ -2071,7 +2071,7 @@ module RisTlsConnectionState
 
   # A TLS 1.2 Finished's verify_data (RFC 5246 section 7.4.9) over the
   # transcript so far: the client's, or the server's.
-  private def finished12(master : Array(UInt8), client : Bool) : Array(UInt8)
+  private def finished12(master: Array(UInt8), client: Bool) -> Array(UInt8)
     @schedule.prf(master, client ? "client finished" : "server finished", @schedule.hash(transcript), 12)
   end
 
@@ -2080,7 +2080,7 @@ module RisTlsConnectionState
   # The next handshake message, whole: from plaintext records before the
   # peer's keys, from protected ones after. ChangeCipherSpec, which a peer
   # may send for middleboxes, is passed over.
-  private def handshake_message(plain : Bool) : Array(UInt8) | TlsError
+  private def handshake_message(plain: Bool) -> Array(UInt8) | TlsError
     while true
       message = take_handshake
       return message if message
@@ -2105,7 +2105,7 @@ module RisTlsConnectionState
     end
   end
 
-  private def handshake_message_into(into : Array(UInt8), plain : Bool) : TlsError?
+  private def handshake_message_into(into: Array(UInt8), plain: Bool) -> TlsError?
     got = handshake_message(plain)
     return got if got.is_a?(TlsError)
     into.concat(got)
@@ -2113,11 +2113,11 @@ module RisTlsConnectionState
   end
 
   # Handshake bytes read and not yet a whole message.
-  private def handshake_left : Int32
+  private def handshake_left -> Int32
     @handshake.size - @handshake_at
   end
 
-  private def add_handshake(content : Array(UInt8)) : Nil
+  private def add_handshake(content: Array(UInt8)) -> Nil
     if @handshake_at > 0
       @handshake.drop_prefix(@handshake_at)
       @handshake_at = 0
@@ -2127,7 +2127,7 @@ module RisTlsConnectionState
 
   # The next whole message read, nil while it is still coming, or why the
   # next is none.
-  private def take_handshake : Array(UInt8) | TlsError | Nil
+  private def take_handshake -> Array(UInt8) | TlsError | Nil
     left = handshake_left
     return nil if left < 4
     length = TlsBytes.u24_at(@handshake, @handshake_at + 1)
@@ -2147,7 +2147,7 @@ module RisTlsConnectionState
   # A ChangeCipherSpec of 0x01, passed over: not before a server has a
   # ClientHello, which is the first thing a client sends, and not past
   # `MAX_CCS` of them.
-  private def pass_over_ccs : TlsError?
+  private def pass_over_ccs -> TlsError?
     return tls_error("a ChangeCipherSpec before the ClientHello", TlsAlert::UNEXPECTED_MESSAGE) if server_side? && transcript.empty?
     @ccs_seen = @ccs_seen + 1
     return tls_error("more than #{MAX_CCS} ChangeCipherSpec records", TlsAlert::UNEXPECTED_MESSAGE) if @ccs_seen > MAX_CCS
@@ -2159,7 +2159,7 @@ module RisTlsConnectionState
   # here, where they come before a second ClientHello. In TLS 1.2 a
   # ChangeCipherSpec is the key change, not passed over: the caller has it.
   # Its type; its content in `@record_content`.
-  private def next_plain_record : UInt8 | TlsError
+  private def next_plain_record -> UInt8 | TlsError
     while true
       raw = read_record
       return raw if raw
@@ -2187,7 +2187,7 @@ module RisTlsConnectionState
   # The next record under the read keys: {inner type, content}; in TLS
   # 1.2, {type, content}.
   # Its type; its content in `@record_content`.
-  private def next_record : UInt8 | TlsError
+  private def next_record -> UInt8 | TlsError
     while true
       raw = read_record
       return raw if raw
@@ -2223,7 +2223,7 @@ module RisTlsConnectionState
   # A TLS 1.2 record after the peer's ChangeCipherSpec: an alert, a
   # handshake message or application data, each under the keys, its type
   # in its header. A second ChangeCipherSpec is refused.
-  private def tls12_record(header : Array(UInt8), body : Array(UInt8)) : UInt8 | TlsError
+  private def tls12_record(header: Array(UInt8), body: Array(UInt8)) -> UInt8 | TlsError
     type = header[0]
     return tls_error("a ChangeCipherSpec after the keys changed", TlsAlert::UNEXPECTED_MESSAGE) if type == TlsRecords::CHANGE_CIPHER_SPEC
     unless type == TlsRecords::ALERT || type == TlsRecords::HANDSHAKE || type == TlsRecords::APPLICATION_DATA
@@ -2236,7 +2236,7 @@ module RisTlsConnectionState
 
   # A record's header and body, as it came.
   # Into `@record_header` and `@record_body`.
-  private def read_record : TlsError?
+  private def read_record -> TlsError?
     filled = fill(5)
     return filled if filled
     inbox = inbox_room
@@ -2259,11 +2259,11 @@ module RisTlsConnectionState
   # At least *size* bytes (a record's, at most) in the inbox past
   # `@inbox_at`.
   # The inbox, made once at the first read; it never grows.
-  private def inbox_room : Array(UInt8)
+  private def inbox_room -> Array(UInt8)
     @inbox
   end
 
-  private def fill(size : Int32) : TlsError?
+  private def fill(size: Int32) -> TlsError?
     inbox = inbox_room
     while @inbox_end - @inbox_at < size
       # What is left moves to the front when the rest of a record would
@@ -2293,7 +2293,7 @@ module RisTlsConnectionState
 
   # One read of the socket into *buffer*, up to *count* bytes, its wait
   # cut to what is left of the deadline.
-  private def read_socket(buffer : Array(UInt8), at : Int32, count : Int32) : Int32 | Cancelled | SocketError | TlsError
+  private def read_socket(buffer: Array(UInt8), at: Int32, count: Int32) -> Int32 | Cancelled | SocketError | TlsError
     return @socket.read(buffer, at, count) if @deadline_ns == 0_i64
     left = (@deadline_ns - Time.monotonic_nanoseconds.to_i64) // 1000000_i64
     return tls_error("#{place} took past the time given to #{@handshaking ? "the handshake" : "the read"}", timed_out: true) if left <= 0
@@ -2311,7 +2311,7 @@ module RisTlsConnectionState
 
   # Handshake messages under the write keys, in records of at most 2^14
   # bytes, written at once: a client's Certificate past 16 KiB is several.
-  private def send_flight(content : Array(UInt8)) : TlsError?
+  private def send_flight(content: Array(UInt8)) -> TlsError?
     writer = @writer
     return tls_error("no keys to write with") unless writer
     records = [] of UInt8
@@ -2325,7 +2325,7 @@ module RisTlsConnectionState
     put(records)
   end
 
-  private def send_plain(type : UInt8, content : Array(UInt8), first : Bool) : TlsError?
+  private def send_plain(type: UInt8, content: Array(UInt8), first: Bool) -> TlsError?
     version = first ? 1_u8 : 3_u8
     record = [type, 3_u8, version] + TlsBytes.u16(content.size) + content
     put(record)
@@ -2333,7 +2333,7 @@ module RisTlsConnectionState
 
   # *content* of *type* as plaintext records of at most 2^14 bytes each:
   # a TLS 1.2 client's flight before its ChangeCipherSpec.
-  private def plain_records(type : UInt8, content : Array(UInt8)) : Array(UInt8)
+  private def plain_records(type: UInt8, content: Array(UInt8)) -> Array(UInt8)
     records = [] of UInt8
     at = 0
     while at < content.size
@@ -2345,7 +2345,7 @@ module RisTlsConnectionState
     records
   end
 
-  private def send_protected(type : UInt8, content : Array(UInt8)) : TlsError?
+  private def send_protected(type: UInt8, content: Array(UInt8)) -> TlsError?
     writer = @writer
     return tls_error("no keys to write with") unless writer
     put(writer.seal(type, content))
@@ -2360,15 +2360,15 @@ module RisTlsConnectionState
   # for the Finished delays: 40 ms on Linux. std/socket now turns Nagle
   # off; this is the other half, fewer writes. `fail` and `close_write`
   # drop what is held, a flight cut short, and send their alert alone.
-  @holding : Bool = false
-  @held_storage : Array(UInt8) = Array(UInt8).new(16384)
+  @holding: Bool = false
+  @held_storage: Array(UInt8) = Array(UInt8).new(16384)
 
-  private def hold : Nil
+  private def hold -> Nil
     @held_storage.clear
     @holding = true
   end
 
-  private def release : TlsError?
+  private def release -> TlsError?
     holding = @holding
     @holding = false
     held = @held_storage
@@ -2381,7 +2381,7 @@ module RisTlsConnectionState
   # connection's end, not a write this side should not have tried:
   # close_notify from a `close` after the socket went, an alert, a
   # KeyUpdate, a released flight, all answer it as a `TlsError`.
-  private def put(bytes : Array(UInt8)) : TlsError?
+  private def put(bytes: Array(UInt8)) -> TlsError?
     put_at(bytes, bytes.size)
   end
 end
@@ -2410,7 +2410,7 @@ pub abstract class TlsConnection
   LINGER_MS            = RisTlsConnectionState::LINGER_MS
   INBOX_SIZE           = RisTlsConnectionState::INBOX_SIZE
 
-  def self.group_name(group : Int32) : String
+  def self.group_name(group: Int32) -> String
     RisTlsConnectionState.group_name(group)
   end
 end
@@ -2418,61 +2418,61 @@ end
 # A connection to a server, its handshake done.
 pub class TlsClient < TlsConnection
   include RisTlsConnectionState
-  @host_text : String::Builder
-  @name_text : String::Builder
+  @host_text: String::Builder
+  @name_text: String::Builder
   # The ServerHello read, refilled per handshake.
-  @reply : TlsServerHello
-  @public_name : Bool = false
-  @early_storage : Array(UInt8)
-  getter config : TlsConfig
+  @reply: TlsServerHello
+  @public_name: Bool = false
+  @early_storage: Array(UInt8)
+  getter config: TlsConfig
   # *host* as server_name carries it and the certificate is checked for
   # (`server_name_for`), set when the handshake starts.
   # Where this connection's tickets are kept and a resumption's was taken
   # from: the caller's, none when nil.
-  @session : TlsSession?
+  @session: TlsSession?
   # The ticket this ClientHello offers, if it offers one: the session's
   # slot copied into the client's own, refilled per handshake, so a
   # resumption takes no program storage.
-  @offered : RisTlsSessionSlot? = nil
-  @offered_slot : RisTlsSessionSlot
+  @offered: RisTlsSessionSlot? = nil
+  @offered_slot: RisTlsSessionSlot
   # With a session, set when the handshake starts: the port the socket is
   # connected to (0 over a unix socket, which has none) and the
   # configuration as it then stood, which the tickets this connection
   # receives are kept under (`TlsSession`).
-  @port : Int32 = 0
-  @made_under : TlsMadeUnder? = nil
-  @made_under_slot : TlsMadeUnder
+  @port: Int32 = 0
+  @made_under: TlsMadeUnder? = nil
+  @made_under_slot: TlsMadeUnder
   # When the certificates this session rests on were checked (monotonic
   # ms): this handshake's, or the full one's that a resumption carries on.
-  @authenticated_ms : Int64 = TlsTime.now_ms
+  @authenticated_ms: Int64 = TlsTime.now_ms
   # What the caller gave to send early, and what came of it: whether the
   # ClientHello offered it (early_data, and the records after it), whether
   # the server's EncryptedExtensions took it, and the key it went under.
-  @has_early : Bool = false
+  @has_early: Bool = false
 
-  private def early_bytes : Array(UInt8)?
+  private def early_bytes -> Array(UInt8)?
     @has_early ? @early_storage : nil
   end
 
-  @early_sent : Bool = false
-  @early_taken : Bool = false
-  @early_cipher : TlsRecordCipher
-  @early_writer : TlsRecordCipher? = nil
+  @early_sent: Bool = false
+  @early_taken: Bool = false
+  @early_cipher: TlsRecordCipher
+  @early_writer: TlsRecordCipher? = nil
   # Whether a HelloRetryRequest came, after which nothing is early.
-  @retried : Bool = false
+  @retried: Bool = false
   # The protocol the early data was sent for: its ticket's.
-  @early_alpn : String? = nil
+  @early_alpn: String? = nil
   # The encrypted ClientHello offered (`TlsConfig#ech_configs`), and what
   # became of it; or whether a GREASE one went instead.
-  @ech : TlsEchOffer? = nil
-  @ech_slot : TlsEchOffer
-  @grease_ech : Bool = false
+  @ech: TlsEchOffer? = nil
+  @ech_slot: TlsEchOffer
+  @grease_ech: Bool = false
   # What became of the early data given to `connect` or `over`.
-  getter early_data : TlsEarlyData = TlsEarlyData::Unused
+  getter early_data: TlsEarlyData = TlsEarlyData::Unused
 
   SIGNATURE_SCHEMES = StaticArray[0x0403, 0x0503, 0x0603, 0x0807, 0x0804, 0x0805, 0x0806, 0x0401, 0x0501, 0x0601]
 
-  def initialize(socket : IyiSocket, host : String, @config : TlsConfig, @session : TlsSession? = nil)
+  def initialize(socket: IyiSocket, host: String, @config: TlsConfig, @session: TlsSession? = nil)
     ocsp_store = RisOcspStore.new
     @ocsp_store = ocsp_store
     @socket = socket
@@ -2499,7 +2499,7 @@ pub class TlsClient < TlsConnection
     @offered_slot = offered_slot
   end
 
-  def initialize(host : String, @config : TlsConfig, @session : TlsSession? = nil)
+  def initialize(host: String, @config: TlsConfig, @session: TlsSession? = nil)
     ocsp_store = RisOcspStore.new
     @ocsp_store = ocsp_store
     @socket = IyiSocket.new(-1)
@@ -2526,23 +2526,23 @@ pub class TlsClient < TlsConnection
     @offered_slot = offered_slot
   end
 
-  def host : String
+  def host -> String
     @host_text.finish
   end
 
   # The name the certificate is checked for: the host's, or the ECH
   # config's public_name after the server turned the inner down.
-  def name : String
+  def name -> String
     offer = @ech
     @public_name && offer ? offer.config.public_name : @name_text.finish
   end
 
-  def place : String
+  def place -> String
     host
   end
 
-  def configure(socket : IyiSocket, host : String, config : TlsConfig,
-                session : TlsSession? = nil) : Nil
+  def configure(socket: IyiSocket, host: String, config: TlsConfig,
+                session: TlsSession? = nil) -> Nil
     reset_connection(socket)
     @host_text.clear
     @host_text << host
@@ -2582,7 +2582,7 @@ pub class TlsClient < TlsConnection
   # with `-servername_fatal`: alert unrecognized_name). An ASCII name keeps
   # its case, as DNS ignores it. A name IDNA refuses, or nothing but a dot,
   # is an error before anything is sent.
-  def self.server_name_for(host : String) : String | TlsError
+  def self.server_name_for(host: String) -> String | TlsError
     # By bytes: `[]` counts them and `size` counts characters, so
     # `host[0, host.size - 1]` cut the last letter of a Unicode name.
     name = host.ends_with?(".") ? host[0, host.bytesize - 1] : host
@@ -2593,7 +2593,7 @@ pub class TlsClient < TlsConnection
     ascii
   end
 
-  def server_side? : Bool
+  def server_side? -> Bool
     false
   end
 
@@ -2608,8 +2608,8 @@ pub class TlsClient < TlsConnection
   # it must not be resent for; `early_data` says which. Early data can be
   # replayed by whoever sees it (section 8): send nothing early that is not
   # safe to run twice.
-  def connect(port : Int32, timeout_ms : Int32 = -1,
-              early_data : String | Array(UInt8) | Nil = nil) : TlsError?
+  def connect(port: Int32, timeout_ms: Int32 = -1,
+              early_data: String | Array(UInt8) | Nil = nil) -> TlsError?
     socket = IyiSocket.connect(host, port, timeout_ms)
     return TlsError.new("could not connect to #{host}:#{port}: #{socket.message}") if socket.is_a?(SocketError)
     return TlsError.new("the connection to #{host}:#{port} was cancelled") unless socket.is_a?(IyiSocket)
@@ -2619,8 +2619,8 @@ pub class TlsClient < TlsConnection
 
   # Construct with the socket, host and config in the caller's scope,
   # then do the handshake without replacing any owner.
-  def over(timeout_ms : Int32 = HANDSHAKE_TIMEOUT_MS,
-           early_data : String | Array(UInt8) | Nil = nil) : TlsError?
+  def over(timeout_ms: Int32 = HANDSHAKE_TIMEOUT_MS,
+           early_data: String | Array(UInt8) | Nil = nil) -> TlsError?
     @has_early = false
     @early_storage.clear
     if early_data
@@ -2632,16 +2632,16 @@ pub class TlsClient < TlsConnection
       @has_early = true
     end
     problem = within(timeout_ms) { handshake }
-    problem ? fail(problem) : nil
+    problem ? bail(problem) : nil
   end
 
-  def self.over(*args : *T, **options : **U) : NoReturn forall T, U
+  def self.over(*args: *T, **options: **U) -> NoReturn forall T, U
     {% raise "TlsClient.over returns no owner: declare client =
 " +
              "TlsClient.new(socket, host, config, session), then client.over(timeout_ms)." %}
   end
 
-  def self.connect(*args : *T, **options : **U) : NoReturn forall T, U
+  def self.connect(*args: *T, **options: **U) -> NoReturn forall T, U
     {% raise "TlsClient.connect returns no owner: declare client =
 " +
              "TlsClient.new(host, config, session), then client.connect(port, timeout_ms)." %}
@@ -2649,7 +2649,7 @@ pub class TlsClient < TlsConnection
 
   # --- The handshake (section 4) ---
 
-  def handshake : TlsError?
+  def handshake -> TlsError?
     name = TlsClient.server_name_for(host)
     return name if name.is_a?(TlsError)
     @name_text.clear
@@ -2663,7 +2663,7 @@ pub class TlsClient < TlsConnection
   # The early data given, after the handshake: nothing more when the
   # server took it, nothing when it refused it for a protocol not the
   # ticket's (section 4.2.10), and written now otherwise.
-  private def deliver_early : TlsError?
+  private def deliver_early -> TlsError?
     data = early_bytes
     return nil unless data
     if @early_taken
@@ -2685,7 +2685,7 @@ pub class TlsClient < TlsConnection
     sent.is_a?(TlsError) ? sent : nil
   end
 
-  private def shake : TlsError?
+  private def shake -> TlsError?
     private_key = Random::Secure.random_bytes(32)
     public_key = TlsBytes.of(X25519.public_key(private_key))
     random = Random::Secure.random_bytes(32)
@@ -3017,7 +3017,7 @@ pub class TlsClient < TlsConnection
   # when there is early data, then the data under the client's early
   # traffic keys - the ticket's suite's, from its PSK over this
   # ClientHello - in records of at most 2^14 bytes.
-  private def send_early(hello : Array(UInt8)) : TlsError?
+  private def send_early(hello: Array(UInt8)) -> TlsError?
     offered = @offered
     data = early_bytes
     return nil unless offered && data
@@ -3040,7 +3040,7 @@ pub class TlsClient < TlsConnection
 
   # The refusal of a handshake whose server turned the encrypted
   # ClientHello down, with the configurations it sent to retry with.
-  private def ech_turned_down : TlsError
+  private def ech_turned_down -> TlsError
     ech = @ech_slot
     configs = ech.retry_configs
     tls_error("#{host} did not take the encrypted ClientHello: the server, its certificate checked for #{ech.config.public_name}, sent " +
@@ -3053,7 +3053,7 @@ pub class TlsClient < TlsConnection
   # its key - or why there is none, before anything is sent. TLS 1.2 beside
   # it is refused: the inner must not offer it (section 6.1), and a server
   # that answered the outer in it would leave no room for a confirmation.
-  private def ech_offer(list : Array(UInt8)) : TlsError?
+  private def ech_offer(list: Array(UInt8)) -> TlsError?
     return tls_error("ech_configs asks for an encrypted ClientHello, which is TLS 1.3's alone, and min_version for TLS 1.2 too") if @config.min_version == TlsVersion::TLS12
     configs = TlsEchConfig.read_list(list)
     return tls_error("ech_configs is not an ECHConfigList: #{configs}") if configs.is_a?(String)
@@ -3075,7 +3075,7 @@ pub class TlsClient < TlsConnection
   # toss, an X25519 key made for it alone as enc (the key_share's would
   # give it away), and as many random bytes as *inner*'s encoding, padded
   # as for a config whose maximum_name_length is 0, would seal to.
-  private def ech_grease(inner : Array(UInt8), into : Array(UInt8)) : Nil
+  private def ech_grease(inner: Array(UInt8), into: Array(UInt8)) -> Nil
     entries = Array({Int32, Int32, Int32}).new(32)
     parts = TlsEch.parts(inner, entries)
     encoded = Array(UInt8).new(2048)
@@ -3103,7 +3103,7 @@ pub class TlsClient < TlsConnection
   # a HelloRetryRequest seals the context's second message, enc empty
   # (section 6.1.5) - or, after one that turned ECH down, carries the
   # first one's extension again, the outer being the handshake's now.
-  private def ech_outer(ech : TlsEchOffer, inner : Array(UInt8)) : Array(UInt8) | TlsError
+  private def ech_outer(ech: TlsEchOffer, inner: Array(UInt8)) -> Array(UInt8) | TlsError
     entries = Array({Int32, Int32, Int32}).new(32)
     parts = TlsEch.parts(inner, entries)
     return tls_error("this client's own ClientHello does not read back", TlsAlert::INTERNAL_ERROR) unless parts
@@ -3134,7 +3134,7 @@ pub class TlsClient < TlsConnection
   # extension allows (none without one). A ticket whose lifetime is zero,
   # or past `TlsSession::MAX_TICKET` bytes, is passed over; a lifetime past
   # seven days, which section 4.6.1 forbids a server, is held to seven.
-  private def ticket_received(message : Array(UInt8)) : TlsError?
+  private def ticket_received(message: Array(UInt8)) -> TlsError?
     reader = RisTlsReader.new(message[4, message.size - 4])
     lifetime = reader.u32
     age_add = reader.u32
@@ -3168,13 +3168,13 @@ pub class TlsClient < TlsConnection
   end
 
   @certificate_request_bytes = Array(UInt8).new(256)
-  @certificate_request : Array(UInt8)? = nil
-  @requested_schemes : Array(Int32) = [] of Int32
+  @certificate_request: Array(UInt8)? = nil
+  @requested_schemes: Array(Int32) = [] of Int32
 
   # A CertificateRequest (section 4.3.2): its context, kept for the
   # answer, and the schemes a CertificateVerify may be made under - its
   # signature_algorithms, which it must carry.
-  private def certificate_request(message : Array(UInt8)) : TlsError?
+  private def certificate_request(message: Array(UInt8)) -> TlsError?
     reader = RisTlsReader.new(message[4, message.size - 4])
     context = reader.bytes(reader.u8)
     list = RisTlsReader.new(reader.bytes(reader.u16))
@@ -3212,7 +3212,7 @@ pub class TlsClient < TlsConnection
   # and Finished, each into the transcript once read; in a resumption,
   # EncryptedExtensions and Finished alone (section 2.2: the PSK is the
   # authentication, and section 4.3.2 keeps a CertificateRequest out).
-  private def server_flight(server_secret : Array(UInt8)) : TlsError?
+  private def server_flight(server_secret: Array(UInt8)) -> TlsError?
     message = handshake_message(plain: false)
     return message if message.is_a?(TlsError)
     return tls_error("#{TlsBytes.handshake_name(message[0])} where EncryptedExtensions belongs", TlsAlert::UNEXPECTED_MESSAGE) unless message[0] == 8_u8
@@ -3249,7 +3249,7 @@ pub class TlsClient < TlsConnection
     server_finished(message, server_secret)
   end
 
-  private def server_finished(message : Array(UInt8), server_secret : Array(UInt8)) : TlsError?
+  private def server_finished(message: Array(UInt8), server_secret: Array(UInt8)) -> TlsError?
     unless message[0] == 20_u8
       return tls_error("#{TlsBytes.handshake_name(message[0])} where Finished belongs#{@resumed ? ", in a resumed handshake" : ""}", TlsAlert::UNEXPECTED_MESSAGE)
     end
@@ -3268,8 +3268,8 @@ pub class TlsClient < TlsConnection
   # ClientHello to its binders (section 4.2.11.2). With *ech*, an
   # encrypted_client_hello of that body before them: the inner one's
   # marker, or GREASE.
-  private def client_hello(random : Array(UInt8), session : Array(UInt8), shares : Array({Int32, Array::View(UInt8)}), cookie : Array(UInt8)?, prefix : Array::View(UInt8),
-                           ech : Array::View(UInt8) | StaticArray(UInt8, 1) | Nil = nil) : Array(UInt8)
+  private def client_hello(random: Array(UInt8), session: Array(UInt8), shares: Array({Int32, Array::View(UInt8)}), cookie: Array(UInt8)?, prefix: Array::View(UInt8),
+                           ech: Array::View(UInt8) | StaticArray(UInt8, 1) | Nil = nil) -> Array(UInt8)
     tls12 = @config.min_version == TlsVersion::TLS12
     body = Array(UInt8).new(512)
     body << 3_u8 << 3_u8
@@ -3353,9 +3353,9 @@ pub class TlsClient < TlsConnection
 
   # The ClientHello offering *offered*'s ticket: its pre_shared_key last,
   # its binder over *prefix* and the ClientHello to its binders.
-  private def psk_hello(offered : RisTlsSessionSlot, body : Array(UInt8),
-                        extensions : Array(UInt8),
-                        prefix : Array::View(UInt8)) : Array(UInt8)
+  private def psk_hello(offered: RisTlsSessionSlot, body: Array(UInt8),
+                        extensions: Array(UInt8),
+                        prefix: Array::View(UInt8)) -> Array(UInt8)
     # The ticket's age as this side counts it, from its arrival, added to
     # its age_add modulo 2^32 (section 4.2.11.1).
     age = (TlsTime.now_ms - offered.received_ms + offered.age_add) & 0xFFFFFFFF_i64
@@ -3382,7 +3382,7 @@ pub class TlsClient < TlsConnection
   # A ServerHello or HelloRetryRequest read (section 4.1.3) - or a TLS 1.2
   # ServerHello (RFC 5246 section 7.4.1.3), which is one with no
   # supported_versions.
-  private def server_hello(message : Array(UInt8), session : Array(UInt8)) : TlsServerHello | TlsError
+  private def server_hello(message: Array(UInt8), session: Array(UInt8)) -> TlsServerHello | TlsError
     return tls_error("#{TlsBytes.handshake_name(message[0])} where ServerHello belongs", TlsAlert::UNEXPECTED_MESSAGE) unless message[0] == 2_u8
     body = message[4, message.size - 4]
     reader = RisTlsReader.new(body)
@@ -3487,8 +3487,8 @@ pub class TlsClient < TlsConnection
   # session id of the server's own, an offered TLS 1.2 suite, and the
   # extended master secret among its extensions, which may answer what was
   # offered and nothing else.
-  private def server_hello12(version : Int32, random : Array::View(UInt8), echo : Array::View(UInt8), suite : Int32, compression : Int32,
-                             extensions : Array({Int32, Array::View(UInt8)}), session : Array(UInt8)) : TlsServerHello | TlsError
+  private def server_hello12(version: Int32, random: Array::View(UInt8), echo: Array::View(UInt8), suite: Int32, compression: Int32,
+                             extensions: Array({Int32, Array::View(UInt8)}), session: Array(UInt8)) -> TlsServerHello | TlsError
     unless version == 0x0303
       return tls_error("the server chose version 0x#{version.to_s(16)}, before TLS 1.2, which this does not speak", TlsAlert::PROTOCOL_VERSION)
     end
@@ -3544,7 +3544,7 @@ pub class TlsClient < TlsConnection
     hello
   end
 
-  private def encrypted_extensions(message : Array(UInt8)) : TlsError?
+  private def encrypted_extensions(message: Array(UInt8)) -> TlsError?
     reader = RisTlsReader.new(message[4, message.size - 4])
     list = RisTlsReader.new(reader.bytes(reader.u16))
     return tls_error("EncryptedExtensions cut short", TlsAlert::DECODE_ERROR) if reader.short? || !reader.done?
@@ -3593,14 +3593,14 @@ pub class TlsClient < TlsConnection
 
   # server_name's acknowledgement (RFC 6066 section 3): empty, and only of
   # a name this client sent - none goes for an address.
-  private def server_name_ack(data : Array::View(UInt8)) : TlsError?
+  private def server_name_ack(data: Array::View(UInt8)) -> TlsError?
     return tls_error("a server_name acknowledgement of a name not sent", TlsAlert::UNSUPPORTED_EXTENSION) if TlsBytes.ip_literal?(self.name)
     return tls_error("a server_name acknowledgement that is not empty", TlsAlert::DECODE_ERROR) unless data.empty?
     nil
   end
 
   # ALPN's answer (RFC 7301 section 3.1): one protocol, one offered.
-  private def alpn_answer(data : Array::View(UInt8)) : TlsError?
+  private def alpn_answer(data: Array::View(UInt8)) -> TlsError?
     return tls_error("an ALPN answer to no offer", TlsAlert::UNSUPPORTED_EXTENSION) if @config.alpn.empty?
     field = RisTlsReader.new(data)
     names = RisTlsReader.new(field.bytes(field.u16))
@@ -3613,7 +3613,7 @@ pub class TlsClient < TlsConnection
 
   # The server's Certificate (section 4.4.2; in TLS 1.2, RFC 5246 section
   # 7.4.2, a bare list), its chain checked for this host.
-  private def certificates(message : Array(UInt8)) : Array(Certificate) | TlsError
+  private def certificates(message: Array(UInt8)) -> Array(Certificate) | TlsError
     reader = RisTlsReader.new(message[4, message.size - 4])
     context = @tls12 ? message[0, 0] : reader.view(reader.u8)
     list = RisTlsReader.new(reader.view(reader.u24))
@@ -3647,15 +3647,15 @@ pub class TlsClient < TlsConnection
   # The OCSP response the leaf's entry carried (TLS 1.3) or a
   # CertificateStatus did (TLS 1.2), until `judge_staple` reads it; and
   # whether a TLS 1.2 ServerHello said one may come.
-  @stapled : Array(UInt8)? = nil
-  @status_acked : Bool = false
+  @stapled: Array(UInt8)? = nil
+  @status_acked: Bool = false
 
   # A certificate entry's extensions (section 4.4.2): each once, and
   # status_request alone, the one this ClientHello asks for (section
   # 4.4.2.1), its CertificateStatus read. The leaf's (*leaf*) is kept for
   # `judge_staple`; another certificate's is read and passed over, as the
   # module's header says.
-  private def entry_status(extensions : Array::View(UInt8), leaf : Bool) : TlsError?
+  private def entry_status(extensions: Array::View(UInt8), leaf: Bool) -> TlsError?
     list = RisTlsReader.new(extensions)
     seen = [] of Int32
     until list.done?
@@ -3674,7 +3674,7 @@ pub class TlsClient < TlsConnection
 
   # A CertificateStatus's body (RFC 6066 section 8): status_type ocsp (1),
   # then the OCSPResponse's DER, which is not empty.
-  def self.certificate_status(data : Array::View(UInt8)) : Array::View(UInt8) | TlsError
+  def self.certificate_status(data: Array::View(UInt8)) -> Array::View(UInt8) | TlsError
     field = RisTlsReader.new(data)
     type = field.u8
     response = field.view(field.u24)
@@ -3683,7 +3683,7 @@ pub class TlsClient < TlsConnection
     response
   end
 
-  private def keep_staple(bytes : Array::View(UInt8)) : Nil
+  private def keep_staple(bytes: Array::View(UInt8)) -> Nil
     @staple_bytes.concat(bytes)
     @stapled = @staple_bytes
     nil
@@ -3697,7 +3697,7 @@ pub class TlsClient < TlsConnection
   # is certificate_revoked; a response that cannot be taken, one that says
   # unknown, and none where `require_staple` or the leaf's TLS Feature
   # extension (RFC 7633) asks for one are bad_certificate_status_response.
-  private def judge_staple : TlsError?
+  private def judge_staple -> TlsError?
     leaf = @peer_certificates[0]
     der = @stapled
     unless der
@@ -3726,14 +3726,14 @@ pub class TlsClient < TlsConnection
   # The certificate types and schemes a TLS 1.2 CertificateRequest asks
   # for; nil when none came.
   @certificate_type_bytes = Array(UInt8).new(256)
-  @certificate_types : Array(UInt8)? = nil
+  @certificate_types: Array(UInt8)? = nil
 
   # The rest of a full TLS 1.2 handshake, from the server's Certificate,
   # its ServerHello read: ECDHE in X25519 or secp256r1, the
   # ServerKeyExchange's signature checked over both randoms and the
   # parameters, the extended master secret over the transcript to the
   # ClientKeyExchange, and the server's Finished checked under its keys.
-  private def handshake12(hello : Array(UInt8), server : Array(UInt8), client_random : Array(UInt8), reply : TlsServerHello) : TlsError?
+  private def handshake12(hello: Array(UInt8), server: Array(UInt8), client_random: Array(UInt8), reply: TlsServerHello) -> TlsError?
     @tls12 = true
     @version = "TLSv1.2"
     @suite = reply.suite
@@ -3870,7 +3870,7 @@ pub class TlsClient < TlsConnection
   # The next TLS 1.2 handshake message in the clear, a HelloRequest passed
   # over: RFC 5246 section 7.4.1.1 has a client ignore one while it is
   # negotiating, and keep it out of the transcript.
-  private def message12 : Array(UInt8) | TlsError
+  private def message12 -> Array(UInt8) | TlsError
     while true
       message = handshake_message(plain: true)
       return message if message.is_a?(TlsError)
@@ -3882,7 +3882,7 @@ pub class TlsClient < TlsConnection
   # A ServerKeyExchange for ECDHE (RFC 8422 section 5.4): a named curve
   # offered, its point, and the server key's signature over the client's
   # random, the server's and those parameters - {group, point}, or why not.
-  private def server_key_exchange(message : Array(UInt8), leaf : Certificate, randoms : Array(UInt8)) : {Int32, Array::View(UInt8)} | TlsError
+  private def server_key_exchange(message: Array(UInt8), leaf: Certificate, randoms: Array(UInt8)) -> {Int32, Array::View(UInt8)} | TlsError
     body = message[4, message.size - 4]
     reader = RisTlsReader.new(body)
     curve_type = reader.u8
@@ -3906,7 +3906,7 @@ pub class TlsClient < TlsConnection
   # A TLS 1.2 CertificateRequest (RFC 5246 section 7.4.4): the certificate
   # types and the schemes the answer may be under; the authorities named
   # are passed over.
-  private def certificate_request12(message : Array(UInt8)) : TlsError?
+  private def certificate_request12(message: Array(UInt8)) -> TlsError?
     reader = RisTlsReader.new(message[4, message.size - 4])
     types = reader.view(reader.u8)
     schemes = TlsBytes.u16_list(reader.view(reader.u16))
@@ -3925,20 +3925,20 @@ end
 # group a share is in or a HelloRetryRequest asks for (0 for none), the
 # share, a cookie, whether it chose TLS 1.2, and its random.
 class TlsServerHello
-  getter retry : Bool = false
-  getter suite : Int32 = 0
-  getter named_group : Int32 = 0
-  getter tls12 : Bool = false
+  getter retry: Bool = false
+  getter suite: Int32 = 0
+  getter named_group: Int32 = 0
+  getter tls12: Bool = false
   # The PSK identity a ServerHello resumes by, -1 when none.
-  property psk_identity : Int32 = -1
+  property psk_identity: Int32 = -1
   # A reply refilled per ServerHello: its byte fields own their storage.
-  @random : Array(UInt8)
-  @share : Array(UInt8)
-  @cookie : Array(UInt8)
-  @confirmation : Array(UInt8)
-  @has_share : Bool = false
-  @has_cookie : Bool = false
-  @has_confirmation : Bool = false
+  @random: Array(UInt8)
+  @share: Array(UInt8)
+  @cookie: Array(UInt8)
+  @confirmation: Array(UInt8)
+  @has_share: Bool = false
+  @has_cookie: Bool = false
+  @has_confirmation: Bool = false
 
   def initialize
     @random = Array(UInt8).new(32)
@@ -3947,26 +3947,26 @@ class TlsServerHello
     @confirmation = Array(UInt8).new(8)
   end
 
-  def random : Array(UInt8)
+  def random -> Array(UInt8)
     @random
   end
 
-  def share : Array(UInt8)?
+  def share -> Array(UInt8)?
     @has_share ? @share : nil
   end
 
-  def cookie : Array(UInt8)?
+  def cookie -> Array(UInt8)?
     @has_cookie ? @cookie : nil
   end
 
   # A HelloRetryRequest's encrypted_client_hello: RFC 9849 section 7.2.1's
   # confirmation, or what stands in its place.
-  def ech_confirmation : Array(UInt8)?
+  def ech_confirmation -> Array(UInt8)?
     @has_confirmation ? @confirmation : nil
   end
 
-  def begin(@retry : Bool, @suite : Int32, @tls12 : Bool,
-            random : Array::View(UInt8)) : Nil
+  def begin(@retry: Bool, @suite: Int32, @tls12: Bool,
+            random: Array::View(UInt8)) -> Nil
     @named_group = 0
     @psk_identity = -1
     @random.clear
@@ -3977,25 +3977,25 @@ class TlsServerHello
     nil
   end
 
-  def named_group=(@named_group : Int32) : Nil
+  def named_group=(@named_group: Int32) -> Nil
     nil
   end
 
-  def share=(bytes : Array::View(UInt8)) : Nil
+  def share=(bytes: Array::View(UInt8)) -> Nil
     @share.clear
     @share.concat(bytes)
     @has_share = true
     nil
   end
 
-  def cookie=(bytes : Array::View(UInt8)) : Nil
+  def cookie=(bytes: Array::View(UInt8)) -> Nil
     @cookie.clear
     @cookie.concat(bytes)
     @has_cookie = true
     nil
   end
 
-  def confirmation=(bytes : Array::View(UInt8)) : Nil
+  def confirmation=(bytes: Array::View(UInt8)) -> Nil
     @confirmation.clear
     @confirmation.concat(bytes)
     @has_confirmation = true
@@ -4027,26 +4027,26 @@ end
 # definition serves std/tls and std/http, so the two cannot come to
 # compare different parts.
 pub class TlsMadeUnder
-  getter config : TlsConfig
-  getter roots : Array(Certificate)?
-  getter identity : TlsIdentity?
-  getter now : Time?
-  getter min_version : TlsVersion
-  getter require_staple : Bool
-  @has_ech : Bool = false
+  getter config: TlsConfig
+  getter roots: Array(Certificate)?
+  getter identity: TlsIdentity?
+  getter now: Time?
+  getter min_version: TlsVersion
+  getter require_staple: Bool
+  @has_ech: Bool = false
 
-  def ech_configs : Array::View(UInt8)?
+  def ech_configs -> Array::View(UInt8)?
     @has_ech ? @ech_storage.view : nil
   end
 
-  getter root_values : Array(UInt8)
-  getter root_offsets : Array(Int32)
+  getter root_values: Array(UInt8)
+  getter root_offsets: Array(Int32)
   # Each root's `store_id`.
-  @root_stores : Array(UInt64)
-  getter roots_generation : UInt64
-  @ech_storage : Array(UInt8)
+  @root_stores: Array(UInt64)
+  getter roots_generation: UInt64
+  @ech_storage: Array(UInt8)
 
-  def initialize(@config : TlsConfig)
+  def initialize(@config: TlsConfig)
     ech_storage = Array(UInt8).new(4096)
     root_values = Array(UInt8).new(4096)
     root_offsets = Array(Int32).new
@@ -4076,7 +4076,7 @@ pub class TlsMadeUnder
     @root_stores = root_stores
   end
 
-  def configure(config : TlsConfig) : Nil
+  def configure(config: TlsConfig) -> Nil
     source = config.ech_configs
     copied = source ? Array(UInt8).new(source.size) { |i| source[i] } : nil
     @config = config
@@ -4105,7 +4105,7 @@ pub class TlsMadeUnder
     end
   end
 
-  def same?(config : TlsConfig) : Bool
+  def same?(config: TlsConfig) -> Bool
     return false unless @config.object_id == config.object_id
     return false unless @roots_generation == config.system_roots_generation
     roots = config.roots
@@ -4119,7 +4119,7 @@ pub class TlsMadeUnder
     @now == config.now && @min_version == config.min_version && @require_staple == config.require_staple
   end
 
-  private def same_root_values?(roots : Array(Certificate)) : Bool
+  private def same_root_values?(roots: Array(Certificate)) -> Bool
     return false unless @root_offsets.size == roots.size + 1
     at = 0
     while at < roots.size
@@ -4134,7 +4134,7 @@ pub class TlsMadeUnder
   end
 
   # Certificates are immutable values; encoded bytes define trust.
-  def self.same_roots?(held : Array(Certificate), roots : Array(Certificate)) : Bool
+  def self.same_roots?(held: Array(Certificate), roots: Array(Certificate)) -> Bool
     return false unless held.size == roots.size
     at = 0
     while at < held.size
@@ -4183,13 +4183,13 @@ pub class TlsSession
   # a fresh key exchange both.
   PSK_DHE_KE = 1_u8
 
-  @slots : Array(RisTlsSessionSlot)
-  @limit : Int32
-  @serial : Int64 = 0_i64
+  @slots: Array(RisTlsSessionSlot)
+  @limit: Int32
+  @serial: Int64 = 0_i64
 
   # A session holding at most *limit* tickets, held to 0 ..
   # `MAX_TICKETS`: std/http's `HTTPClient` keeps fewer for each origin.
-  def initialize(limit : Int32 = MAX_TICKETS)
+  def initialize(limit: Int32 = MAX_TICKETS)
     @limit = limit < 0 ? 0 : (limit > MAX_TICKETS ? MAX_TICKETS : limit)
     slots = Array(RisTlsSessionSlot).new(MAX_TICKETS)
     {% for i in 0...MAX_TICKETS %}
@@ -4199,11 +4199,11 @@ pub class TlsSession
     @slots = slots
   end
 
-  def clear : Nil
+  def clear -> Nil
     @slots.each { |slot| slot.used = false }
   end
 
-  def size : Int32
+  def size -> Int32
     count = 0
     @slots.each { |slot| count += 1 if slot.used }
     count
@@ -4211,28 +4211,28 @@ pub class TlsSession
 
   # Expire old tickets, then consume the newest matching one. Its bytes
   # and parsed chain are rebuilt in the caller, independent of the slot.
-  def take(host : String, port : Int32, config : TlsConfig,
-           now_ms : Int64) : TlsHeldTicket?
+  def take(host: String, port: Int32, config: TlsConfig,
+           now_ms: Int64) -> TlsHeldTicket?
     decode(take_slot(host, port, config, now_ms), config)
   end
 
   # Like `take`, but copy the ticket into *into*, the caller's own slot,
   # refilled each time: true when one was taken. TlsClient uses it, so
   # a resumption takes no program storage.
-  def take_into(host : String, port : Int32, config : TlsConfig,
-                now_ms : Int64, into : RisTlsSessionSlot) : Bool
+  def take_into(host: String, port: Int32, config: TlsConfig,
+                now_ms: Int64, into: RisTlsSessionSlot) -> Bool
     slot = take_slot(host, port, config, now_ms)
     return false unless slot
     into.copy_from(slot)
     true
   end
 
-  private def decode(slot : RisTlsSessionSlot?, config : TlsConfig) : TlsHeldTicket?
+  private def decode(slot: RisTlsSessionSlot?, config: TlsConfig) -> TlsHeldTicket?
     slot ? TlsHeldTicket.new(slot, config) : nil
   end
 
-  private def take_slot(host : String, port : Int32, config : TlsConfig,
-                        now_ms : Int64) : RisTlsSessionSlot?
+  private def take_slot(host: String, port: Int32, config: TlsConfig,
+                        now_ms: Int64) -> RisTlsSessionSlot?
     found = nil.as(RisTlsSessionSlot?)
     checked_at = (config.now || Time.utc).to_unix
     @slots.each do |slot|
@@ -4261,7 +4261,7 @@ pub class TlsSession
 
   # Reuse a free slot, or overwrite the oldest. No ticket allocation is
   # retained from the connection's scratch or on the program tape.
-  def keep(ticket : TlsHeldTicket) : Nil
+  def keep(ticket: TlsHeldTicket) -> Nil
     return if @limit == 0 || ticket.ticket.size > MAX_TICKET ||
               ticket.peer_certificates.size > X509::MAX_CHAIN
     chosen = @slots[0]
@@ -4284,35 +4284,35 @@ end
 # retain their identities and copy mutable settings into reusable fields.
 # No reference into the connection or its trust snapshot is retained.
 pub class RisTlsSessionSlot
-  property used : Bool = false
-  getter serial : Int64 = 0_i64
-  getter ticket : Array(UInt8)
-  getter psk : Array(UInt8)
-  getter host : Array(UInt8)
-  getter alpn : Array(UInt8)
-  getter has_alpn : Bool = false
-  getter chain : Array(UInt8)
-  getter offsets : Array(Int32)
-  getter suite : Int32 = 0
-  getter received_ms : Int64 = 0_i64
-  getter lifetime_ms : Int64 = 0_i64
-  getter authenticated_ms : Int64 = 0_i64
-  getter age_add : Int64 = 0_i64
-  getter port : Int32 = 0
-  getter max_early_data : Int64 = 0_i64
-  getter leaf_expires : Int64? = nil
-  @config_id : UInt64 = 0_u64
-  @root_values : Array(UInt8)
-  @root_offsets : Array(Int32)
-  @roots_generation : UInt64 = 0_u64
-  @has_roots : Bool = false
-  @identity_id : UInt64? = nil
-  @now_seconds : Int64? = nil
-  @now_nanos : Int32 = 0
-  @min_version : TlsVersion = TlsVersion::TLS13
-  @require_staple : Bool = false
-  @ech_configs : Array(UInt8)
-  @has_ech : Bool = false
+  property used: Bool = false
+  getter serial: Int64 = 0_i64
+  getter ticket: Array(UInt8)
+  getter psk: Array(UInt8)
+  getter host: Array(UInt8)
+  getter alpn: Array(UInt8)
+  getter has_alpn: Bool = false
+  getter chain: Array(UInt8)
+  getter offsets: Array(Int32)
+  getter suite: Int32 = 0
+  getter received_ms: Int64 = 0_i64
+  getter lifetime_ms: Int64 = 0_i64
+  getter authenticated_ms: Int64 = 0_i64
+  getter age_add: Int64 = 0_i64
+  getter port: Int32 = 0
+  getter max_early_data: Int64 = 0_i64
+  getter leaf_expires: Int64? = nil
+  @config_id: UInt64 = 0_u64
+  @root_values: Array(UInt8)
+  @root_offsets: Array(Int32)
+  @roots_generation: UInt64 = 0_u64
+  @has_roots: Bool = false
+  @identity_id: UInt64? = nil
+  @now_seconds: Int64? = nil
+  @now_nanos: Int32 = 0
+  @min_version: TlsVersion = TlsVersion::TLS13
+  @require_staple: Bool = false
+  @ech_configs: Array(UInt8)
+  @has_ech: Bool = false
 
   def initialize
     @ticket = Array(UInt8).new(TlsSession::MAX_TICKET)
@@ -4326,7 +4326,7 @@ pub class RisTlsSessionSlot
     @ech_configs = Array(UInt8).new
   end
 
-  def refill(held : TlsHeldTicket, @serial : Int64) : Nil
+  def refill(held: TlsHeldTicket, @serial: Int64) -> Nil
     host = held.host.dup
     protocol = held.alpn
     alpn = protocol ? protocol.dup : nil
@@ -4383,7 +4383,7 @@ pub class RisTlsSessionSlot
   end
 
   # Refill this slot with *other*'s ticket, in place.
-  def copy_from(other : RisTlsSessionSlot) : Nil
+  def copy_from(other: RisTlsSessionSlot) -> Nil
     @used = false
     @serial = other.serial
     @ticket.clear
@@ -4462,12 +4462,12 @@ pub class RisTlsSessionSlot
   end
 
   # The ticket's protocol, nil when it has none.
-  def alpn_text : String?
+  def alpn_text -> String?
     @has_alpn ? @alpn.bytes : nil
   end
 
   # Yield each certificate's DER of the chain, leaf first.
-  def chain_each(& : Array::View(UInt8) ->) : Nil
+  def chain_each(& : Array::View(UInt8) ->) -> Nil
     at = 0
     while at + 1 < @offsets.size
       first = @offsets[at]
@@ -4476,7 +4476,7 @@ pub class RisTlsSessionSlot
     end
   end
 
-  private def same_roots?(roots : Array(Certificate)) : Bool
+  private def same_roots?(roots: Array(Certificate)) -> Bool
     return false unless roots.size + 1 == @root_offsets.size
     at = 0
     while at < roots.size
@@ -4487,7 +4487,7 @@ pub class RisTlsSessionSlot
     true
   end
 
-  def matches?(host : String, port : Int32, config : TlsConfig) : Bool
+  def matches?(host: String, port: Int32, config: TlsConfig) -> Bool
     return false unless @host.bytes == host && @port == port
     return false unless @config_id == config.object_id
     return false unless @roots_generation == config.system_roots_generation
@@ -4514,27 +4514,27 @@ end
 # resumption's tickets carry the first one's), and the most early data it
 # allows (0 for none).
 pub class TlsHeldTicket
-  getter ticket : Array(UInt8)
-  getter psk : Array(UInt8)
-  getter suite : Int32
-  getter received_ms : Int64
-  getter lifetime_ms : Int64
-  getter age_add : Int64
-  getter host : String
-  getter port : Int32
-  getter under : TlsMadeUnder
-  getter alpn : String?
-  getter peer_certificates : Array(Certificate)
-  getter authenticated_ms : Int64
-  getter max_early_data : Int64
+  getter ticket: Array(UInt8)
+  getter psk: Array(UInt8)
+  getter suite: Int32
+  getter received_ms: Int64
+  getter lifetime_ms: Int64
+  getter age_add: Int64
+  getter host: String
+  getter port: Int32
+  getter under: TlsMadeUnder
+  getter alpn: String?
+  getter peer_certificates: Array(Certificate)
+  getter authenticated_ms: Int64
+  getter max_early_data: Int64
 
-  def initialize(@ticket : Array(UInt8), @psk : Array(UInt8), @suite : Int32, @received_ms : Int64, @lifetime_ms : Int64,
-                 @age_add : Int64, @host : String, @port : Int32, @under : TlsMadeUnder, @alpn : String?,
-                 @peer_certificates : Array(Certificate), @authenticated_ms : Int64, @max_early_data : Int64 = 0_i64)
+  def initialize(@ticket: Array(UInt8), @psk: Array(UInt8), @suite: Int32, @received_ms: Int64, @lifetime_ms: Int64,
+                 @age_add: Int64, @host: String, @port: Int32, @under: TlsMadeUnder, @alpn: String?,
+                 @peer_certificates: Array(Certificate), @authenticated_ms: Int64, @max_early_data: Int64 = 0_i64)
   end
 
   # A consumed slot is decoded in the constructor's caller destination.
-  def initialize(slot : RisTlsSessionSlot, config : TlsConfig)
+  def initialize(slot: RisTlsSessionSlot, config: TlsConfig)
     chain = Array(Certificate).new(slot.offsets.size - 1)
     {% for i in 0...X509::MAX_CHAIN %}
       if slot.offsets.size > {{i + 1}}
@@ -4560,7 +4560,7 @@ end
 struct TlsTime
   # Now by the monotonic clock, in milliseconds: what a ticket's age is
   # counted on, which a change to the wall clock does not move.
-  def self.now_ms : Int64
+  def self.now_ms -> Int64
     Time.monotonic_nanoseconds.to_i64 // 1000000_i64
   end
 end
@@ -4582,12 +4582,12 @@ pub class TlsIdentity
     @ocsp_store = ocsp_store
   end
 
-  def read_pem(certificates : String, private_key : String) : TlsError?
+  def read_pem(certificates: String, private_key: String) -> TlsError?
     parsed = TlsIdentity.new(certificates, private_key)
     read_identity(parsed)
   end
 
-  def read_identity(source : TlsIdentity) : TlsError?
+  def read_identity(source: TlsIdentity) -> TlsError?
     @leaf = nil
     @seed = nil
     @p256 = nil
@@ -4632,23 +4632,23 @@ pub class TlsIdentity
     nil
   end
 
-  def identity_point(bytes : Array::View(UInt8)) : Array(UInt8)
+  def identity_point(bytes: Array::View(UInt8)) -> Array(UInt8)
     @identity_point.concat(bytes)
     @identity_point
   end
 
-  def identity_prf(bytes : Array::View(UInt8)) : Array(UInt8)
+  def identity_prf(bytes: Array::View(UInt8)) -> Array(UInt8)
     @identity_prf.concat(bytes)
     @identity_prf
   end
 
-  @ocsp_store : RisOcspStore
+  @ocsp_store: RisOcspStore
   # The chain as sent, leaf first, each certificate's DER.
-  getter chain : (Array(Array(UInt8)) | Array(Array::View(UInt8))) = [] of Array::View(UInt8)
-  @leaf : Certificate? = nil
-  getter error : TlsError? = nil
+  getter chain: (Array(Array(UInt8)) | Array(Array::View(UInt8))) = [] of Array::View(UInt8)
+  @leaf: Certificate? = nil
+  getter error: TlsError? = nil
 
-  def leaf : Certificate
+  def leaf -> Certificate
     @leaf.as(Certificate)
   end
 
@@ -4657,17 +4657,17 @@ pub class TlsIdentity
   # ecdsa_secp384r1_sha384 (0x0503), or for an RSA key rsa_pss_rsae_sha256,
   # -384 and -512 (0x0804 to 0x0806). PKCS #1 v1.5 is never one: RFC 8446
   # section 4.2.3 keeps it out of CertificateVerify.
-  getter schemes : Array(Int32) = Array(Int32).new(6)
-  @seed : Array(UInt8)? = nil
-  @p256 : P256PrivateKey? = nil
-  @p384 : P384PrivateKey? = nil
-  @rsa : RsaPrivateKey? = nil
+  getter schemes: Array(Int32) = Array(Int32).new(6)
+  @seed: Array(UInt8)? = nil
+  @p256: P256PrivateKey? = nil
+  @p384: P384PrivateKey? = nil
+  @rsa: RsaPrivateKey? = nil
   # The OCSP response a server staples for this chain
   # (`TlsServerConfig#staple`),
   # its DER and the SingleResponse for the leaf.
-  getter ocsp_staple : Array(UInt8)? = nil
-  @ocsp_response : OcspResponse? = nil
-  @ocsp_single : OcspSingleResponse? = nil
+  getter ocsp_staple: Array(UInt8)? = nil
+  @ocsp_response: OcspResponse? = nil
+  @ocsp_single: OcspSingleResponse? = nil
 
   ED25519        = 0x0807
   P256           = 0x0403
@@ -4680,7 +4680,7 @@ pub class TlsIdentity
   # sign, for a client that takes no RSA-PSS (`scheme12_for`).
   RSA_PKCS1 = StaticArray[0x0401, 0x0501, 0x0601]
 
-  def initialize(@chain : (Array(Array(UInt8)) | Array(Array::View(UInt8))), @leaf : Certificate, @schemes : Array(Int32), @seed : Array(UInt8)?, @p256 : P256PrivateKey?, @p384 : P384PrivateKey?, @rsa : RsaPrivateKey?)
+  def initialize(@chain: (Array(Array(UInt8)) | Array(Array::View(UInt8))), @leaf: Certificate, @schemes: Array(Int32), @seed: Array(UInt8)?, @p256: P256PrivateKey?, @p384: P384PrivateKey?, @rsa: RsaPrivateKey?)
     ocsp_store = RisOcspStore.new
     @ocsp_store = ocsp_store
   end
@@ -4690,7 +4690,7 @@ pub class TlsIdentity
   # SingleResponse for the leaf - its serial number and its issuer name's
   # hash. Its signature and times are the client's to check; this server
   # only leaves one past its nextUpdate unsent.
-  def staple(der : Array(UInt8)) : TlsError?
+  def staple(der: Array(UInt8)) -> TlsError?
     response = OcspResponse.parse(der, @ocsp_store)
     return TlsError.new("the OCSP response: #{response.message}") if response.is_a?(OcspError)
     single = response.responses.find { |s| s.cert_id.serial == leaf.serial && s.cert_id.issuer_name_hash == s.cert_id.hash.digest(leaf.issuer) }
@@ -4703,7 +4703,7 @@ pub class TlsIdentity
 
   # The response to staple at *now*, with what it says; nil when there is
   # none, or it is past its nextUpdate.
-  def staple_at(now : Time) : {Array(UInt8), OcspResponse, OcspSingleResponse}?
+  def staple_at(now: Time) -> {Array(UInt8), OcspResponse, OcspSingleResponse}?
     der = @ocsp_staple
     response = @ocsp_response
     single = @ocsp_single
@@ -4719,7 +4719,7 @@ pub class TlsIdentity
   # RFC 5915 does, or an RSA one), an EC PRIVATE KEY block (SEC 1) or an
   # RSA PRIVATE KEY block (PKCS #1) - or why they are not a certificate
   # and key.
-  def initialize(certificates : String, private_key : String)
+  def initialize(certificates: String, private_key: String)
     ocsp_store = RisOcspStore.new
     @ocsp_store = ocsp_store
     chain = X509.pem(certificates, "CERTIFICATE")
@@ -4766,18 +4766,18 @@ pub class TlsIdentity
     end
   end
 
-  private def refuse(message : String) : Nil
+  private def refuse(message: String) -> Nil
     @error = TlsError.new(message)
     nil
   end
 
-  def self.from_pem(*args : *T, **options : **U) : NoReturn forall T, U
+  def self.from_pem(*args: *T, **options: **U) -> NoReturn forall T, U
     {% raise "TlsIdentity.from_pem returns no owner: declare identity =
 " +
              "TlsIdentity.new(certificates, private_key), then check identity.error." %}
   end
 
-  def self.from_der(*args : *T, **options : **U) : NoReturn forall T, U
+  def self.from_der(*args: *T, **options: **U) -> NoReturn forall T, U
     {% raise "TlsIdentity.from_der returns no owner: declare identity =
 " +
              "TlsIdentity.new(chain, key), then check identity.error." %}
@@ -4787,8 +4787,8 @@ pub class TlsIdentity
     initialize({{chain}}, {{der}}, {{pkcs8}})
   end
 
-  def initialize(chain : (Array(Array(UInt8)) | Array(Array::View(UInt8))),
-                 der : Array::View(UInt8), pkcs8 : Bool)
+  def initialize(chain: (Array(Array(UInt8)) | Array(Array::View(UInt8))),
+                 der: Array::View(UInt8), pkcs8: Bool)
     ocsp_store = RisOcspStore.new
     @ocsp_store = ocsp_store
     curve = TlsKeys.ec_curve(der, pkcs8)
@@ -4812,7 +4812,7 @@ pub class TlsIdentity
 
   # *chain*'s certificates, leaf first, and the 32-byte Ed25519 *seed*
   # that is the leaf's private key.
-  def initialize(chain : (Array(Array(UInt8)) | Array(Array::View(UInt8))), seed : Array(UInt8))
+  def initialize(chain: (Array(Array(UInt8)) | Array(Array::View(UInt8))), seed: Array(UInt8))
     ocsp_store = RisOcspStore.new
     @ocsp_store = ocsp_store
     return refuse("the private key: an Ed25519 seed is 32 bytes, not #{seed.size}") unless seed.size == 32
@@ -4829,7 +4829,7 @@ pub class TlsIdentity
 
   # *chain*'s certificates, leaf first, and the P-256 *key* that is the
   # leaf's.
-  def initialize(chain : (Array(Array(UInt8)) | Array(Array::View(UInt8))), key : P256PrivateKey)
+  def initialize(chain: (Array(Array(UInt8)) | Array(Array::View(UInt8))), key: P256PrivateKey)
     ocsp_store = RisOcspStore.new
     @ocsp_store = ocsp_store
     leaf = TlsIdentity.leaf_of(chain)
@@ -4847,7 +4847,7 @@ pub class TlsIdentity
 
   # *chain*'s certificates, leaf first, and the P-384 *key* that is the
   # leaf's.
-  def initialize(chain : (Array(Array(UInt8)) | Array(Array::View(UInt8))), key : P384PrivateKey)
+  def initialize(chain: (Array(Array(UInt8)) | Array(Array::View(UInt8))), key: P384PrivateKey)
     ocsp_store = RisOcspStore.new
     @ocsp_store = ocsp_store
     leaf = TlsIdentity.leaf_of(chain)
@@ -4865,7 +4865,7 @@ pub class TlsIdentity
 
   # *chain*'s certificates, leaf first, and the RSA *key* that is the
   # leaf's (2048 bits or more, std/rsa's floor for signing).
-  def initialize(chain : (Array(Array(UInt8)) | Array(Array::View(UInt8))), key : RsaPrivateKey)
+  def initialize(chain: (Array(Array(UInt8)) | Array(Array::View(UInt8))), key: RsaPrivateKey)
     ocsp_store = RisOcspStore.new
     @ocsp_store = ocsp_store
     leaf = TlsIdentity.leaf_of(chain)
@@ -4881,7 +4881,7 @@ pub class TlsIdentity
     initialize(chain, leaf, [RSA_PSS_SHA256, RSA_PSS_SHA384, RSA_PSS_SHA512], nil, nil, nil, key)
   end
 
-  def self.leaf_of(chain : (Array(Array(UInt8)) | Array(Array::View(UInt8)))) : Certificate | TlsError
+  def self.leaf_of(chain: (Array(Array(UInt8)) | Array(Array::View(UInt8)))) -> Certificate | TlsError
     if why = check_chain(chain)
       TlsError.new(why)
     else
@@ -4889,11 +4889,11 @@ pub class TlsIdentity
     end
   end
 
-  private def self.checked_leaf(value : Certificate | X509Error) : Certificate | TlsError
+  private def self.checked_leaf(value: Certificate | X509Error) -> Certificate | TlsError
     value.is_a?(X509Error) ? TlsError.new(value.message) : value
   end
 
-  private def self.check_chain(chain : (Array(Array(UInt8)) | Array(Array::View(UInt8)))) : String?
+  private def self.check_chain(chain: (Array(Array(UInt8)) | Array(Array::View(UInt8)))) -> String?
     return "the certificates: none" if chain.empty?
     chain.each_with_index do |der, i|
       certificate = Certificate.parse(der)
@@ -4906,7 +4906,7 @@ pub class TlsIdentity
   # The scheme to sign under for a peer that takes *offered* (its
   # signature_algorithms, in its order): the first of them this key makes,
   # or nil when it makes none.
-  def scheme_for(offered : Array(Int32)) : Int32?
+  def scheme_for(offered: Array(Int32)) -> Int32?
     offered.find { |scheme| @schemes.includes?(scheme) }
   end
 
@@ -4915,7 +4915,7 @@ pub class TlsIdentity
   # client's order - and for an RSA key whose client takes no RSA-PSS,
   # PKCS #1 v1.5 by its order, which 1.2 permits and which the clients that
   # never moved past it may take alone; nil when the key makes none.
-  def scheme12_for(offered : Array(Int32)) : Int32?
+  def scheme12_for(offered: Array(Int32)) -> Int32?
     pss = scheme_for(offered)
     return pss if pss || @rsa.nil?
     offered.find { |scheme| RSA_PKCS1.includes?(scheme) }
@@ -4923,21 +4923,21 @@ pub class TlsIdentity
 
   # Whether the key is RSA's: a TLS 1.2 server's ECDHE_RSA suites, and not
   # ECDHE_ECDSA's.
-  def rsa? : Bool
+  def rsa? -> Bool
     !@rsa.nil?
   end
 
   # The ClientCertificateType a TLS 1.2 CertificateRequest must list for
   # this key: rsa_sign (1), or ecdsa_sign (64) for P-256, P-384 and, by RFC
   # 8422 section 5.5, Ed25519.
-  def certificate_type : UInt8
+  def certificate_type -> UInt8
     @rsa ? 1_u8 : 64_u8
   end
 
   # The leaf key's signature of *content* under *scheme*, one of
   # `schemes` - or for an RSA key in TLS 1.2, PKCS #1 v1.5's: what
   # CertificateVerify and a ServerKeyExchange carry.
-  def sign(scheme : Int32, content : Array::View(UInt8)) : Array(UInt8)
+  def sign(scheme: Int32, content: Array::View(UInt8)) -> Array(UInt8)
     pkcs1 = @rsa ? RSA_PKCS1.index(scheme) : nil
     raise "tls: a signature under scheme 0x#{scheme.to_s(16)}, which this identity's key does not make" unless @schemes.includes?(scheme) || pkcs1
     if key = @p256
@@ -4955,7 +4955,7 @@ pub class TlsIdentity
   end
 
   # A scheme by the name RFC 8446 gives it.
-  def self.scheme_name(scheme : Int32) : String
+  def self.scheme_name(scheme: Int32) -> String
     case scheme
     when P256           then "ecdsa_secp256r1_sha256"
     when P384           then "ecdsa_secp384r1_sha384"
@@ -4971,7 +4971,7 @@ pub class TlsIdentity
   end
 
   # Schemes by name, for a sentence: "a, b or c".
-  def self.scheme_names(schemes : Array(Int32)) : String
+  def self.scheme_names(schemes: Array(Int32)) -> String
     names = schemes.map { |scheme| scheme_name(scheme) }
     return names.join("") if names.size < 2
     names[0, names.size - 1].join(", ") + " or " + names[names.size - 1]
@@ -4984,26 +4984,26 @@ end
 # What a server config's `identity_source` is: its `identity_for` is
 # asked for the identity a client is shown (see `identity_source`).
 pub trait TlsIdentitySource
-  abstract def identity_for(server_name : String?, alpn : Array(String)?, left_ms : Int32?) : TlsIdentity | TlsError | Nil
+  abstract def identity_for(server_name: String?, alpn: Array(String)?, left_ms: Int32?) -> TlsIdentity | TlsError | Nil
 end
 
 pub class TlsServerConfig
-  getter identity : TlsIdentity
+  getter identity: TlsIdentity
   # Protocols this server speaks by ALPN (RFC 7301), most wanted first; a
   # client that offers some and none of these is refused. None when empty.
-  property alpn : Array(String) = [] of String
+  property alpn: Array(String) = [] of String
   # When set, the server asks for a client's certificate (a
   # CertificateRequest) and checks it as std/x509 checks a client's
   # (clientAuth) against these roots, then its CertificateVerify; a client
   # that sends none is refused (certificate_required; in TLS 1.2,
   # handshake_failure) while `client_required`. Not asked when nil.
-  property client_roots : Array(Certificate)? = nil
-  property client_required : Bool = true
+  property client_roots: Array(Certificate)? = nil
+  property client_required: Bool = true
   # The time a client's certificate is checked at; now when nil.
-  property now : Time? = nil
+  property now: Time? = nil
   # More identities, each shown to a client that asks by server_name (RFC
   # 6066) for a host its certificate names; `identity` to any other.
-  getter others : Array(TlsIdentity) = [] of TlsIdentity
+  getter others: Array(TlsIdentity) = [] of TlsIdentity
   # Asked first, in TLS 1.3 and 1.2, for the identity a client is shown:
   # given the host the client named by server_name (nil when it named
   # none), the protocols its ALPN offered (nil when it offered none), and
@@ -5023,9 +5023,9 @@ pub class TlsServerConfig
   # connection past the deadline. Not asked when nil.
   # The source is a `TlsIdentitySource`, whose `identity_for` the
   # checker follows: a proc's effects it cannot see.
-  property identity_source : TlsIdentitySource? = nil
+  property identity_source: TlsIdentitySource? = nil
 
-  def identity_source=(source : Proc) : Nil
+  def identity_source=(source: Proc) -> Nil
     {% raise "TlsServerConfig#identity_source= takes no proc.\n" +
              "Give it a value whose type has\n" +
              "`impl TlsIdentitySource for T` and\n" +
@@ -5038,25 +5038,25 @@ pub class TlsServerConfig
   # answers a client that offers 1.2 and not 1.3 in 1.2, held to what the
   # module's header says. A client that offers 1.3 is answered in it
   # either way.
-  property min_version : TlsVersion = TlsVersion::TLS13
+  property min_version: TlsVersion = TlsVersion::TLS13
   # NewSessionTickets sent after each handshake, for a client to resume
   # by (RFC 8446 section 4.6.1); none when 0, and at most `MAX_TICKETS`.
-  property tickets : Int32 = 2
+  property tickets: Int32 = 2
   # How long a ticket may be resumed by, in seconds, from 1 to seven days
   # (604800, section 4.6.1's most); the period the ticket key turns over
   # in, too (`TlsTicketKeys`).
-  property ticket_lifetime : Int32 = 7200
+  property ticket_lifetime: Int32 = 7200
   # The keys this server's tickets are sealed under.
-  getter ticket_keys : TlsTicketKeys
+  getter ticket_keys: TlsTicketKeys
   # The most early data (0-RTT, RFC 8446 section 2.3) a ticket lets a
   # client send with its ClientHello, which `TlsServer#read_early` reads
   # apart from what `read` does: none when 0, as unless set, and at most
   # `MAX_EARLY_DATA`. Early data can be replayed: `replay_guard` refuses
   # what it can (see `TlsReplayGuard` for what it does not), and what
   # comes early must still be safe to act on twice.
-  property max_early_data : Int32 = 0
+  property max_early_data: Int32 = 0
   # What refuses early data a server has taken before (RFC 8446 section 8).
-  getter replay_guard : TlsReplayGuard
+  getter replay_guard: TlsReplayGuard
   # The keys an encrypted ClientHello (RFC 9849) is opened with, as a
   # client-facing server in shared mode, which is its own backend: one
   # whose ECHClientHello names a key's config_id and suite and opens under
@@ -5064,7 +5064,7 @@ pub class TlsServerConfig
   # ClientHelloOuter, for the public_name, with `ech_config_list` as
   # retry_configs. Several for rotation (`TlsEchKey`). None when empty: an
   # encrypted_client_hello is then passed over, unread past its type.
-  property ech_keys : Array(TlsEchKey) = [] of TlsEchKey
+  property ech_keys: Array(TlsEchKey) = [] of TlsEchKey
   # The key exchange groups a TLS 1.3 handshake takes, by the names
   # `named_group` gives them, most wanted first: X25519MLKEM768, X25519,
   # secp256r1 and secp384r1 unless set. The first of them a client lists is
@@ -5073,10 +5073,10 @@ pub class TlsServerConfig
   # otherwise; a client that sent a share in none of them it lists is asked
   # for the first it lists. A name this module has no group of is passed
   # over. TLS 1.2's groups are its own, as the module's header says.
-  property groups : Array(String) = ["X25519MLKEM768", "X25519", "secp256r1", "secp384r1"]
+  property groups: Array(String) = ["X25519MLKEM768", "X25519", "secp256r1", "secp384r1"]
 
   # `groups`' code points, those this module has, once each.
-  def group_codes : Array(Int32)
+  def group_codes -> Array(Int32)
     codes = [] of Int32
     @groups.each do |name|
       code = RisTlsConnectionState::GROUPS.find { |group| RisTlsConnectionState.group_name(group) == name }
@@ -5095,7 +5095,7 @@ pub class TlsServerConfig
   MAX_EARLY_DATA = 16 * TlsRecords::MAX_PLAINTEXT
 
   # `max_early_data`, held to 0 .. `MAX_EARLY_DATA`.
-  def early_limit : Int64
+  def early_limit -> Int64
     limit = @max_early_data.to_i64
     limit = 0_i64 if limit < 0
     limit = MAX_EARLY_DATA.to_i64 if limit > MAX_EARLY_DATA
@@ -5105,12 +5105,12 @@ pub class TlsServerConfig
   # The ECHConfigList of the `ech_keys` whose `retry` is set, in their
   # order: what this server publishes for clients (a DNS HTTPS record's
   # `ech`) and sends as retry_configs; nil when there are none.
-  def ech_config_list : Array(UInt8)?
+  def ech_config_list -> Array(UInt8)?
     keys = @ech_keys.select { |key| key.retry }
     keys.empty? ? nil : TlsEchKey.config_list(keys)
   end
 
-  def initialize(@identity : TlsIdentity)
+  def initialize(@identity: TlsIdentity)
     keys = TlsTicketKeys.new
     @ticket_keys = keys
     replay_guard = TlsReplayGuard.new
@@ -5118,7 +5118,7 @@ pub class TlsServerConfig
   end
 
   # *identity* shown to a client asking for a host its certificate names.
-  def add_identity(identity : TlsIdentity) : TlsServerConfig
+  def add_identity(identity: TlsIdentity) -> TlsServerConfig
     @others << identity
     self
   end
@@ -5128,7 +5128,7 @@ pub class TlsServerConfig
   # 1.3 the leaf's CertificateEntry carries it, in 1.2 a CertificateStatus):
   # see `TlsIdentity#staple` for what is refused. A later call replaces it,
   # as a server fetching fresh responses would.
-  def staple(der : Array(UInt8), identity : TlsIdentity = @identity) : TlsError?
+  def staple(der: Array(UInt8), identity: TlsIdentity = @identity) -> TlsError?
     identity.staple(der)
   end
 
@@ -5136,7 +5136,7 @@ pub class TlsServerConfig
   # *schemes*, is shown: the first of `others` that names the host and
   # signs under a scheme the client takes, else `identity` if it does; nil
   # when none of them does.
-  def identity_for(name : String?, schemes : Array(Int32)) : TlsIdentity?
+  def identity_for(name: String?, schemes: Array(Int32)) -> TlsIdentity?
     if name
       @others.each { |other| return other if other.leaf.matches_host?(name) && other.scheme_for(schemes) }
     end
@@ -5146,20 +5146,20 @@ pub class TlsServerConfig
 
   # The place of *identity* among this server's, which a ticket carries:
   # 0 for `identity`, then `others` in order.
-  def identity_index(identity : TlsIdentity) : Int32
+  def identity_index(identity: TlsIdentity) -> Int32
     @others.each_with_index { |other, i| return i + 1 if other == identity }
     0
   end
 
   # The identity at *index*, as `identity_index` counts; nil past them.
-  def identity_at(index : Int32) : TlsIdentity?
+  def identity_at(index: Int32) -> TlsIdentity?
     return @identity if index == 0
     return nil if index < 0 || index > @others.size
     @others[index - 1]
   end
 
   # The ticket lifetime in milliseconds, held to 1 s .. seven days.
-  def lifetime_ms : Int64
+  def lifetime_ms -> Int64
     seconds = @ticket_lifetime.to_i64
     seconds = 1_i64 if seconds < 1
     seconds = TlsSession::MAX_LIFETIME if seconds > TlsSession::MAX_LIFETIME
@@ -5181,15 +5181,15 @@ pub class TlsServerConfig
              "and then config = TlsServerConfig.new(identity)." %}
   end
 
-  def chain : (Array(Array(UInt8)) | Array(Array::View(UInt8)))
+  def chain -> (Array(Array(UInt8)) | Array(Array::View(UInt8)))
     @identity.chain
   end
 
-  def leaf : Certificate
+  def leaf -> Certificate
     @identity.leaf
   end
 
-  def schemes : Array(Int32)
+  def schemes -> Array(Int32)
     @identity.schemes
   end
 end
@@ -5205,16 +5205,16 @@ end
 # in this process: a ticket outlives neither a restart nor a move to
 # another server, which would need the keys shared and is not offered.
 pub class TlsTicketKeys
-  @name : Array(UInt8)
-  @key : ChaCha20Poly1305
-  @made_ms : Int64
-  @key_bytes : Array(UInt8)
-  @previous_name_storage : Array(UInt8)
-  @previous_key : ChaCha20Poly1305
-  @previous_name : Array(UInt8)? = nil
-  @previous : ChaCha20Poly1305? = nil
+  @name: Array(UInt8)
+  @key: ChaCha20Poly1305
+  @made_ms: Int64
+  @key_bytes: Array(UInt8)
+  @previous_name_storage: Array(UInt8)
+  @previous_key: ChaCha20Poly1305
+  @previous_name: Array(UInt8)? = nil
+  @previous: ChaCha20Poly1305? = nil
 
-  def initialize(now_ms : Int64 = TlsTime.now_ms)
+  def initialize(now_ms: Int64 = TlsTime.now_ms)
     @name = Random::Secure.random_bytes(8)
     key_bytes = Random::Secure.random_bytes(32)
     @key = ChaCha20Poly1305.new(key_bytes)
@@ -5226,7 +5226,7 @@ pub class TlsTicketKeys
 
   # *state* sealed at *now_ms* (monotonic) under the current key - a new
   # one first, when *period_ms* has passed since it was made.
-  def seal(state : Array(UInt8), now_ms : Int64, period_ms : Int64) : Array(UInt8)
+  def seal(state: Array(UInt8), now_ms: Int64, period_ms: Int64) -> Array(UInt8)
     rotate_if_due(now_ms, period_ms)
     nonce = Random::Secure.random_bytes(12)
     @name + nonce + TlsBytes.of(@key.seal(nonce, state, @name))
@@ -5234,7 +5234,7 @@ pub class TlsTicketKeys
 
   # The state *ticket* seals, when a key still held at *now_ms* opens it;
   # nil for any other bytes.
-  def open(ticket : Array::View(UInt8), now_ms : Int64, period_ms : Int64) : Array(UInt8)?
+  def open(ticket: Array::View(UInt8), now_ms: Int64, period_ms: Int64) -> Array(UInt8)?
     rotate_if_due(now_ms, period_ms)
     return nil if ticket.size < 8 + 12 + 16
     name = ticket[0, 8]
@@ -5252,7 +5252,7 @@ pub class TlsTicketKeys
 
   # A new key from *now_ms*: what the one before sealed still opens, and
   # what the one before that sealed no longer does.
-  def rotate(now_ms : Int64 = TlsTime.now_ms) : Nil
+  def rotate(now_ms: Int64 = TlsTime.now_ms) -> Nil
     8.times { |i| @previous_name_storage[i] = @name[i]; nil }
     @previous_key.rekey(@key_bytes)
     @previous_name = @previous_name_storage
@@ -5263,7 +5263,7 @@ pub class TlsTicketKeys
     @made_ms = now_ms
   end
 
-  private def rotate_if_due(now_ms : Int64, period_ms : Int64) : Nil
+  private def rotate_if_due(now_ms: Int64, period_ms: Int64) -> Nil
     age = now_ms - @made_ms
     return if age < period_ms
     rotate(now_ms)
@@ -5299,27 +5299,27 @@ end
 # that has not seen it - none, here.
 pub class TlsReplayGuard
   WINDOW_MS = 10000_i64
-  getter capacity : Int32
+  getter capacity: Int32
   # The binders held, oldest first from `@head`, each with when it was
   # recorded; and the same as a set.
-  @binders : Array(String) = [] of String
-  @times : Array(Int64) = [] of Int64
-  @head : Int32 = 0
-  @held : Hash(String, Bool) = {} of String => Bool
+  @binders: Array(String) = [] of String
+  @times: Array(Int64) = [] of Int64
+  @head: Int32 = 0
+  @held: Hash(String, Bool) = {} of String => Bool
   @binder_text = String::Builder.new(4096)
 
-  def initialize(@capacity : Int32 = 65536)
+  def initialize(@capacity: Int32 = 65536)
   end
 
   # How many binders are held.
-  def size : Int32
+  def size -> Int32
     @binders.size - @head
   end
 
   # Whether early data may be taken, at *now_ms* (monotonic), for a
   # ClientHello whose PSK binder is *binder*: not one held already, and not
   # past `capacity`. It is recorded when it may.
-  def admit(binder : Array::View(UInt8), now_ms : Int64) : Bool
+  def admit(binder: Array::View(UInt8), now_ms: Int64) -> Bool
     drop(now_ms)
     key = TlsBytes.hex(binder)
     return false if @held.has_key?(key)
@@ -5335,14 +5335,14 @@ pub class TlsReplayGuard
 
   # Whether a ticket age the client gives, *client_ms*, and this server's
   # count since it issued the ticket, *server_ms*, are within the window.
-  def self.fresh?(client_ms : Int64, server_ms : Int64) : Bool
+  def self.fresh?(client_ms: Int64, server_ms: Int64) -> Bool
     gap = server_ms - client_ms
     gap = -gap if gap < 0
     gap <= WINDOW_MS
   end
 
   # The binders recorded two windows ago and more, dropped.
-  private def drop(now_ms : Int64) : Nil
+  private def drop(now_ms: Int64) -> Nil
     while @head < @binders.size && now_ms - @times[@head] > 2_i64 * WINDOW_MS
       @held.delete(@binders[@head])
       @head = @head + 1
@@ -5368,26 +5368,26 @@ end
 # certificates is far past `TlsServerConfig::MAX_TICKET`, which no ticket
 # is sent beyond - keep one byte.
 pub class TlsTicket
-  getter suite : Int32
-  getter issued_ms : Int64
-  getter lifetime : Int64
-  getter age_add : Int64
-  getter psk : Array(UInt8)
-  getter server_name : String?
-  getter alpn : String?
-  getter identity : Int32
-  getter chain : (Array(Array(UInt8)) | Array(Array::View(UInt8)))
-  getter authenticated_ms : Int64
-  getter max_early_data : Int64
+  getter suite: Int32
+  getter issued_ms: Int64
+  getter lifetime: Int64
+  getter age_add: Int64
+  getter psk: Array(UInt8)
+  getter server_name: String?
+  getter alpn: String?
+  getter identity: Int32
+  getter chain: (Array(Array(UInt8)) | Array(Array::View(UInt8)))
+  getter authenticated_ms: Int64
+  getter max_early_data: Int64
 
   VERSION = 2_u8
 
-  def initialize(@suite : Int32, @issued_ms : Int64, @lifetime : Int64, @age_add : Int64, @psk : Array(UInt8),
-                 @server_name : String?, @alpn : String?, @identity : Int32, @chain : (Array(Array(UInt8)) | Array(Array::View(UInt8))), @authenticated_ms : Int64,
-                 @max_early_data : Int64 = 0_i64)
+  def initialize(@suite: Int32, @issued_ms: Int64, @lifetime: Int64, @age_add: Int64, @psk: Array(UInt8),
+                 @server_name: String?, @alpn: String?, @identity: Int32, @chain: (Array(Array(UInt8)) | Array(Array::View(UInt8))), @authenticated_ms: Int64,
+                 @max_early_data: Int64 = 0_i64)
   end
 
-  def encode : Array(UInt8)
+  def encode -> Array(UInt8)
     name = TlsBytes.of(@server_name || "")
     protocol = TlsBytes.of(@alpn || "")
     out = [VERSION] + TlsBytes.u16(@suite) + TlsBytes.u64(@issued_ms) + TlsBytes.u64(@authenticated_ms) + TlsBytes.u32(@lifetime) +
@@ -5402,11 +5402,11 @@ pub class TlsTicket
   end
 
   # The state *bytes* hold, or nil when they are not one this encodes.
-  def self.decode(bytes : Array(UInt8)) : TlsTicket?
+  def self.decode(bytes: Array(UInt8)) -> TlsTicket?
     RisTlsTicketRead.result(RisTlsTicketRead.new(bytes))
   end
 
-  def self.open(keys : TlsTicketKeys, ticket : Array::View(UInt8), now_ms : Int64, period_ms : Int64) : TlsTicket?
+  def self.open(keys: TlsTicketKeys, ticket: Array::View(UInt8), now_ms: Int64, period_ms: Int64) -> TlsTicket?
     RisTlsTicketRead.result(RisTlsTicketRead.new(keys, ticket,
       now_ms, period_ms))
   end
@@ -5416,9 +5416,9 @@ end
 # view the retained plaintext, rather than a decode loop's temporary bytes.
 @[OnTape]
 struct RisTlsTicketRead
-  getter value : TlsTicket? = nil
+  getter value: TlsTicket? = nil
 
-  def initialize(bytes : Array(UInt8))
+  def initialize(bytes: Array(UInt8))
     reader = RisTlsReader.new(bytes)
     version = reader.u8
     suite = reader.u16
@@ -5438,8 +5438,8 @@ struct RisTlsTicketRead
       protocol.empty? ? nil : TlsBytes.text(protocol), identity.to_i32, chain, authenticated, early)
   end
 
-  def initialize(keys : TlsTicketKeys, ticket : Array::View(UInt8),
-                 now_ms : Int64, period_ms : Int64)
+  def initialize(keys: TlsTicketKeys, ticket: Array::View(UInt8),
+                 now_ms: Int64, period_ms: Int64)
     state = keys.open(ticket, now_ms, period_ms)
     return unless state
     parsed = RisTlsTicketRead.new(state)
@@ -5450,7 +5450,7 @@ struct RisTlsTicketRead
     @value = opened
   end
 
-  def self.result(parsed : RisTlsTicketRead) : TlsTicket?
+  def self.result(parsed: RisTlsTicketRead) -> TlsTicket?
     parsed.value
   end
 end
@@ -5458,7 +5458,7 @@ end
 # A PKCS #8 private key read (RFC 5958; RFC 8410 section 7 for Ed25519).
 struct TlsKeys
   # The algorithm a PKCS #8 OneAsymmetricKey names, by its OID.
-  def self.algorithm(der : Array::View(UInt8)) : String | TlsError
+  def self.algorithm(der: Array::View(UInt8)) -> String | TlsError
     top = Der.parse(der)
     return TlsError.new("the private key: #{top.message}") if top.is_a?(Asn1Error)
     fields = top.sequence
@@ -5476,7 +5476,7 @@ struct TlsKeys
   # that names none the curve its private key's width is (48 bytes,
   # P-384's; else P-256's). A key too malformed to say is P-256's, whose
   # reader says what is wrong with it.
-  def self.ec_curve(der : Array::View(UInt8), pkcs8 : Bool) : String | TlsError
+  def self.ec_curve(der: Array::View(UInt8), pkcs8: Bool) -> String | TlsError
     p256 = EcdsaCurve::P256.oid
     top = Der.parse(der)
     return TlsError.new("the private key: #{top.message}") if top.is_a?(Asn1Error)
@@ -5508,7 +5508,7 @@ struct TlsKeys
   # STRING of 32 bytes - inside the privateKey OCTET STRING. Attributes and
   # a public key, which version 1 may carry, are passed over; a public key
   # is checked against the seed's.
-  def self.ed25519_seed(der : Array::View(UInt8)) : Array(UInt8) | TlsError
+  def self.ed25519_seed(der: Array::View(UInt8)) -> Array(UInt8) | TlsError
     top = Der.parse(der)
     return TlsError.new("the private key: #{top.message}") if top.is_a?(Asn1Error)
     fields = top.sequence
@@ -5548,32 +5548,32 @@ end
 # What a client offered, read from its ClientHello: the parts a server
 # chooses by.
 class TlsOffer
-  property session : Array(UInt8)
-  property suites : Array(Int32)
+  property session: Array(UInt8)
+  property suites: Array(Int32)
   # The client's shares for the groups this server has: X25519MLKEM768's
   # (1,216 bytes), X25519's (32), secp256r1's (65, uncompressed) and
   # secp384r1's (97), when it sent them.
-  property hybrid : Array(UInt8)?
-  property x25519 : Array(UInt8)?
-  property p256 : Array(UInt8)?
-  property p384 : Array(UInt8)?
-  property groups : Array(Int32)
-  property alpn : Array(String)?
-  property server_name : String?
-  property early_data : Bool
+  property hybrid: Array(UInt8)?
+  property x25519: Array(UInt8)?
+  property p256: Array(UInt8)?
+  property p384: Array(UInt8)?
+  property groups: Array(Int32)
+  property alpn: Array(String)?
+  property server_name: String?
+  property early_data: Bool
   # pre_shared_key's identities - each a ticket and its obfuscated age -
   # and their binders, and the bytes the binders take at the ClientHello's
   # end; psk_key_exchange_modes; and why no identity of this server's can
   # be shown, when a ticket may still be taken instead.
-  property identities : Array({Array::View(UInt8), Int64}) = [] of {Array::View(UInt8), Int64}
-  property binders : Array(Array::View(UInt8)) = [] of Array::View(UInt8)
-  property binders_size : Int32 = 0
-  property psk_modes : Array(UInt8) = [] of UInt8
+  property identities: Array({Array::View(UInt8), Int64}) = [] of {Array::View(UInt8), Int64}
+  property binders: Array(Array::View(UInt8)) = [] of Array::View(UInt8)
+  property binders_size: Int32 = 0
+  property psk_modes: Array(UInt8) = [] of UInt8
   # Whether the client asked for an OCSP staple (status_request, ocsp).
-  property status_request : Bool = false
+  property status_request: Bool = false
 
-  def initialize(@session : Array(UInt8), @suites : Array(Int32), @hybrid : Array(UInt8)?, @x25519 : Array(UInt8)?, @p256 : Array(UInt8)?,
-                 @p384 : Array(UInt8)?, @groups : Array(Int32), @alpn : Array(String)?, @server_name : String?, @early_data : Bool)
+  def initialize(@session: Array(UInt8), @suites: Array(Int32), @hybrid: Array(UInt8)?, @x25519: Array(UInt8)?, @p256: Array(UInt8)?,
+                 @p384: Array(UInt8)?, @groups: Array(Int32), @alpn: Array(String)?, @server_name: String?, @early_data: Bool)
   end
 
   # The group the server takes a share in, the first of *preferred* (the
@@ -5581,7 +5581,7 @@ class TlsOffer
   # whenever it is listed, asked for by HelloRetryRequest when its share
   # was not sent, as OpenSSL 3.5's server does - or that it sent a share
   # in; 0 when there is none.
-  def chosen_group(preferred : Array(Int32)) : Int32
+  def chosen_group(preferred: Array(Int32)) -> Int32
     preferred.each do |group|
       next unless @groups.includes?(group)
       return group if group == RisTlsConnectionState::GROUP_X25519MLKEM768 || !share(group).nil?
@@ -5591,11 +5591,11 @@ class TlsOffer
 
   # The group a HelloRetryRequest asks for, when no share is taken: the
   # first of *preferred* the client lists.
-  def retry_group(preferred : Array(Int32)) : Int32
+  def retry_group(preferred: Array(Int32)) -> Int32
     preferred.find { |group| @groups.includes?(group) } || 0
   end
 
-  def share(group : Int32) : Array(UInt8)?
+  def share(group: Int32) -> Array(UInt8)?
     case group
     when RisTlsConnectionState::GROUP_X25519MLKEM768 then @hybrid
     when RisTlsConnectionState::GROUP_X25519         then @x25519
@@ -5611,50 +5611,50 @@ end
 # the extensions it judges (extended_master_secret, renegotiation_info,
 # ec_point_formats) as sent, nil when absent.
 class TlsOffer12
-  property random : Array(UInt8)
-  property suites : Array(Int32)
-  property schemes : Array(Int32)?
-  property groups : Array(Int32)?
-  property alpn : Array(String)?
-  property server_name : String?
-  property extended_master_secret : Array(UInt8)?
-  property renegotiation_info : Array(UInt8)?
-  property point_formats : Array(UInt8)?
+  property random: Array(UInt8)
+  property suites: Array(Int32)
+  property schemes: Array(Int32)?
+  property groups: Array(Int32)?
+  property alpn: Array(String)?
+  property server_name: String?
+  property extended_master_secret: Array(UInt8)?
+  property renegotiation_info: Array(UInt8)?
+  property point_formats: Array(UInt8)?
 
-  def initialize(@random : Array(UInt8), @suites : Array(Int32), @schemes : Array(Int32)?, @groups : Array(Int32)?, @alpn : Array(String)?,
-                 @server_name : String?, @extended_master_secret : Array(UInt8)?, @renegotiation_info : Array(UInt8)?, @point_formats : Array(UInt8)?)
+  def initialize(@random: Array(UInt8), @suites: Array(Int32), @schemes: Array(Int32)?, @groups: Array(Int32)?, @alpn: Array(String)?,
+                 @server_name: String?, @extended_master_secret: Array(UInt8)?, @renegotiation_info: Array(UInt8)?, @point_formats: Array(UInt8)?)
   end
 
   # Whether the client asked for an OCSP staple (status_request, ocsp).
-  property status_request : Bool = false
+  property status_request: Bool = false
 end
 
 # Lists and copied bytes retained by an offer live on the handshake's
 # tape, outside the parser's def and its extension loop rounds.
 class RisTlsOfferStorage
-  getter offer : TlsOffer
-  getter offer12 : TlsOffer12
-  @texts : String::Builder
-  getter random : Array(UInt8)
-  getter session : Array(UInt8)
-  getter hybrid : Array(UInt8)
-  getter x25519 : Array(UInt8)
-  getter p256 : Array(UInt8)
-  getter p384 : Array(UInt8)
-  getter modes : Array(UInt8)
-  getter formats : Array(UInt8)
-  getter extended : Array(UInt8)
-  getter renegotiation : Array(UInt8)
-  getter suites : Array(Int32)
-  getter groups : Array(Int32)
-  getter schemes : Array(Int32)
-  getter versions : Array(Int32)
-  getter protocols : Array(String)
+  getter offer: TlsOffer
+  getter offer12: TlsOffer12
+  @texts: String::Builder
+  getter random: Array(UInt8)
+  getter session: Array(UInt8)
+  getter hybrid: Array(UInt8)
+  getter x25519: Array(UInt8)
+  getter p256: Array(UInt8)
+  getter p384: Array(UInt8)
+  getter modes: Array(UInt8)
+  getter formats: Array(UInt8)
+  getter extended: Array(UInt8)
+  getter renegotiation: Array(UInt8)
+  getter suites: Array(Int32)
+  getter groups: Array(Int32)
+  getter schemes: Array(Int32)
+  getter versions: Array(Int32)
+  getter protocols: Array(String)
   # key_share's groups, read in an extension round: each share's bytes
   # go into its group's Array there.
-  getter shares : Hash(Int32, Bool)
+  getter shares: Hash(Int32, Bool)
 
-  def initialize(size : Int32)
+  def initialize(size: Int32)
     random = Array(UInt8).new(size)
     session = Array(UInt8).new(size)
     hybrid = Array(UInt8).new(size)
@@ -5695,13 +5695,13 @@ class RisTlsOfferStorage
     @shares = {} of Int32 => Bool
   end
 
-  def text(bytes : Array::View(UInt8)) : String
+  def text(bytes: Array::View(UInt8)) -> String
     start = @texts.bytesize
     bytes.each { |byte| @texts.write_byte(byte); nil }
     @texts.finish[start, bytes.size]
   end
 
-  def u16_list(bytes : Array::View(UInt8), into : Array(Int32)) : Array(Int32)?
+  def u16_list(bytes: Array::View(UInt8), into: Array(Int32)) -> Array(Int32)?
     return nil if bytes.size.odd?
     i = 0
     while i < bytes.size
@@ -5719,18 +5719,18 @@ end
 pub class TlsServer < TlsConnection
   include RisTlsConnectionState
   # The host the client named (server_name, RFC 6066), if it named one.
-  getter server_name : String? = nil
+  getter server_name: String? = nil
   @server_name_text = String::Builder.new(256)
   # The certificate and key this connection was shown under: the config's
   # `identity`, or one of its `others` the client asked for by name.
-  getter identity : TlsIdentity
-  @config : TlsServerConfig
+  getter identity: TlsIdentity
+  @config: TlsServerConfig
   # Whether a ChangeCipherSpec went out after the first hello (appendix D.4).
-  @sent_ccs : Bool = false
+  @sent_ccs: Bool = false
   # The scheme this side's CertificateVerify is signed under: the first of
   # the client's signature_algorithms the identity's key makes.
-  @scheme : Int32 = 0
-  @unshown_identity : TlsError? = nil
+  @scheme: Int32 = 0
+  @unshown_identity: TlsError? = nil
 
   SUITES = StaticArray[TlsSuites::AES_128_GCM, TlsSuites::AES_256_GCM, TlsSuites::CHACHA20_POLY1305]
   # The early data passed over when a client sends it unasked for: the
@@ -5740,7 +5740,7 @@ pub class TlsServer < TlsConnection
   # without its trailing dot (see where the ClientHello is read).
   MAX_HOST_NAME = 253
 
-  def initialize(socket : IyiSocket, @config : TlsServerConfig)
+  def initialize(socket: IyiSocket, @config: TlsServerConfig)
     ocsp_store = RisOcspStore.new
     @ocsp_store = ocsp_store
     @socket = socket
@@ -5755,7 +5755,7 @@ pub class TlsServer < TlsConnection
     @ech_context_slot = ech_context
   end
 
-  def server_side? : Bool
+  def server_side? -> Bool
     true
   end
 
@@ -5770,7 +5770,7 @@ pub class TlsServer < TlsConnection
   # A server is an owner (SPEC 2.1), made at a named declaration in the
   # scope the connection lives in: `server = TlsServer.new(socket, config)`,
   # then `server.accept(timeout_ms, early_data)`, nil or why not.
-  def accept(timeout_ms : Int32 = HANDSHAKE_TIMEOUT_MS, early_data : Bool = true) : TlsError?
+  def accept(timeout_ms: Int32 = HANDSHAKE_TIMEOUT_MS, early_data: Bool = true) -> TlsError?
     @takes_early = early_data
     within(timeout_ms) { handshake }
   end
@@ -5781,7 +5781,7 @@ pub class TlsServer < TlsConnection
              "and then problem = server.accept(timeout_ms, early_data)." %}
   end
 
-  protected def takes_early=(takes : Bool) : Bool
+  protected def takes_early=(takes: Bool) -> Bool
     @takes_early = takes
   end
 
@@ -5789,44 +5789,44 @@ pub class TlsServer < TlsConnection
   # whether the client's EndOfEarlyData is still to come, and its Finished;
   # what the ticket lets it send, and how much it has; and what came early
   # and is not read yet.
-  @takes_early : Bool = true
-  @early_taken : Bool = false
-  @early_open : Bool = false
-  @awaiting : Bool = false
-  @early_limit : Int64 = 0_i64
-  @early_read : Int64 = 0_i64
-  @early_unread : Array(UInt8) = [] of UInt8
+  @takes_early: Bool = true
+  @early_taken: Bool = false
+  @early_open: Bool = false
+  @awaiting: Bool = false
+  @early_limit: Int64 = 0_i64
+  @early_read: Int64 = 0_i64
+  @early_unread: Array(UInt8) = [] of UInt8
   # The secrets the client's flight is read and checked with, kept while
   # the early data comes.
-  @client_handshake : Array(UInt8) = [] of UInt8
-  @master : Array(UInt8) = [] of UInt8
-  @client_application : Array(UInt8) = [] of UInt8
+  @client_handshake: Array(UInt8) = [] of UInt8
+  @master: Array(UInt8) = [] of UInt8
+  @client_application: Array(UInt8) = [] of UInt8
   # Encrypted Client Hello (RFC 9849), shared mode: the HPKE context the
   # first ClientHelloInner opened in, and the suite and config_id its
   # ClientHelloOuter named, which a second one after a HelloRetryRequest
   # must name again (section 7.1.1); and whether a ClientHelloOuter's was
   # opened by none of the keys, which retry_configs then answers.
-  @ech_context : HpkeRecipient? = nil
-  @ech_context_slot : HpkeRecipient
-  @ech_named : {Int32, Int32, Int32} = {0, 0, 0}
-  @ech_rejected : Bool = false
+  @ech_context: HpkeRecipient? = nil
+  @ech_context_slot: HpkeRecipient
+  @ech_named: {Int32, Int32, Int32} = {0, 0, 0}
+  @ech_rejected: Bool = false
   # The ClientHelloOuter's server_name when its encrypted ClientHelloInner
   # was taken: the public_name the client named in the clear, where
   # `server_name` is the name it asked for inside. Nil otherwise.
-  getter outer_server_name : String? = nil
+  getter outer_server_name: String? = nil
 
   # --- The handshake (section 4), the server's half ---
 
   # The handshake, or why it failed - the client sent that alert first.
-  def handshake : TlsError?
+  def handshake -> TlsError?
     problem = shake
-    fail(problem) if problem
+    bail(problem) if problem
     problem
   end
 
   # Whether the client's early data was taken (0-RTT): `read_early` reads
   # it, and `read` never does.
-  def early_data? : Bool
+  def early_data? -> Bool
     @early_taken
   end
 
@@ -5836,19 +5836,19 @@ pub class TlsServer < TlsConnection
   # what this server refuses and what it cannot), which is why it is read
   # here and never by `read`: a program can tell it from what came after
   # the handshake, and act on it only where twice is safe.
-  def read_early(max : Int32 = 16384) : String | TlsError
+  def read_early(max: Int32 = 16384) -> String | TlsError
     raise "a TLS read of #{max} bytes: at least 1" if max < 1
     timeout = @socket.read_timeout_ms
     within(timeout && timeout > 0 ? timeout : 0) { read_early_now(max) }
   end
 
-  private def read_early_now(max : Int32) : String | TlsError
+  private def read_early_now(max: Int32) -> String | TlsError
     while @early_unread.empty?
       return "" unless @early_open
       got = early_record
       if got.is_a?(TlsError)
         return got if got.timed_out? || got.cancelled?
-        return fail(got)
+        return bail(got)
       end
       @early_unread.concat(got) if got
     end
@@ -5865,28 +5865,28 @@ pub class TlsServer < TlsConnection
   # Finished. Nil once the handshake is done, at once when nothing was
   # early. `read` calls it first; a server that answers early data before
   # the client's Finished calls it before it closes.
-  def finish : TlsError?
+  def finish -> TlsError?
     return nil unless @awaiting
     return tls_error("the connection is closed") if @closed
     timeout = @socket.read_timeout_ms
     within(timeout && timeout > 0 ? timeout : 0) { finish_now }
   end
 
-  private def finish_now : TlsError?
+  private def finish_now -> TlsError?
     while @early_open
       got = early_record
-      return fail(got) if got.is_a?(TlsError)
+      return bail(got) if got.is_a?(TlsError)
       @early_unread.concat(got) if got
     end
     problem = client_flight
-    return fail(problem) if problem
+    return bail(problem) if problem
     @awaiting = false
     nil
   end
 
   # Up to *max* bytes the client sent after the handshake - never its early
   # data, which `read_early` reads - the handshake finished first.
-  def read(max : Int32 = 16384) : String | TlsError
+  def read(max: Int32 = 16384) -> String | TlsError
     problem = finish
     return problem if problem
     super(max)
@@ -5895,7 +5895,7 @@ pub class TlsServer < TlsConnection
   # The next of the client's early records (section 4.2.10): its data,
   # counted against what the ticket allows; or nil at EndOfEarlyData,
   # which ends them and moves the reader to the client's handshake keys.
-  private def early_record : Array(UInt8)? | TlsError
+  private def early_record -> Array(UInt8)? | TlsError
     while true
       record = next_record
       return record if record.is_a?(TlsError)
@@ -5943,7 +5943,7 @@ pub class TlsServer < TlsConnection
     nil
   end
 
-  private def shake : TlsError?
+  private def shake -> TlsError?
     hello = handshake_message(plain: true)
     return hello if hello.is_a?(TlsError)
     return tls_error("#{TlsBytes.handshake_name(hello[0])} where ClientHello belongs", TlsAlert::UNEXPECTED_MESSAGE) unless hello[0] == 1_u8
@@ -6158,7 +6158,7 @@ pub class TlsServer < TlsConnection
   # Certificate is out of place. A resumption asks for none (section
   # 4.3.2): the ticket carries the certificates the first handshake took.
   # Then the application keys, and the tickets.
-  private def client_flight : TlsError?
+  private def client_flight -> TlsError?
     message = handshake_message(plain: false)
     return message if message.is_a?(TlsError)
     if (roots = @config.client_roots) && !@resumed
@@ -6198,7 +6198,7 @@ pub class TlsServer < TlsConnection
   # `EARLY_ALLOWANCE`, more than any ticket allows), and the client sends
   # it again after the handshake. Taken and held to the lower limit, it
   # cut off a client that sent no more than it had been told it could.
-  private def take_early?(ticket : TlsTicket, index : Int32, offer : TlsOffer) : Bool
+  private def take_early?(ticket: TlsTicket, index: Int32, offer: TlsOffer) -> Bool
     return false unless @takes_early && @config.early_limit > 0 && ticket.max_early_data > 0
     return false if ticket.max_early_data > @config.early_limit
     return false unless index == 0
@@ -6212,7 +6212,7 @@ pub class TlsServer < TlsConnection
   # CertificateRequest when a client's certificate is asked for, then
   # Certificate and CertificateVerify: what a full handshake authenticates
   # by, each into the transcript.
-  private def certificate_flight : Array(UInt8)
+  private def certificate_flight -> Array(UInt8)
     request = [] of UInt8
     if @config.client_roots
       request = certificate_request
@@ -6227,7 +6227,7 @@ pub class TlsServer < TlsConnection
 
   # When the certificates a session rests on were last checked (monotonic
   # ms): this handshake's, or the first one's that a resumption carries on.
-  @authenticated_ms : Int64 = TlsTime.now_ms
+  @authenticated_ms: Int64 = TlsTime.now_ms
 
   # The ticket a resumption takes up (section 4.2.11), its place among the
   # client's identities, and the client's certificates it carries: the
@@ -6237,8 +6237,8 @@ pub class TlsServer < TlsConnection
   # name the client asks for now, and offered for psk_dhe_ke. Its binder
   # is checked: one that does not match refuses the handshake. Nil when
   # none is taken, for a full handshake.
-  private def accept_psk(offer : TlsOffer, hello : Array(UInt8),
-                         kept : String::Builder) : Int32 | TlsError | Nil
+  private def accept_psk(offer: TlsOffer, hello: Array(UInt8),
+                         kept: String::Builder) -> Int32 | TlsError | Nil
     return nil if offer.identities.empty?
     # psk_ke alone - every key from the PSK, none from a key exchange, so
     # whoever learns the ticket key reads the session - is declined.
@@ -6285,7 +6285,7 @@ pub class TlsServer < TlsConnection
   # handshake's checks past a lifetime (as section 4.6.1 recommends a
   # limit on): its tickets live what is left of that, and none goes once
   # it is over.
-  private def send_tickets : TlsError?
+  private def send_tickets -> TlsError?
     count = @config.tickets
     count = TlsServerConfig::MAX_TICKETS if count > TlsServerConfig::MAX_TICKETS
     now = TlsTime.now_ms
@@ -6313,7 +6313,7 @@ pub class TlsServer < TlsConnection
 
   # A ChangeCipherSpec after the first hello this side sends, once, when
   # the client asked for middlebox compatibility by sending a session id.
-  private def middlebox_ccs(offer : TlsOffer) : TlsError?
+  private def middlebox_ccs(offer: TlsOffer) -> TlsError?
     return nil if @sent_ccs || offer.session.empty?
     @sent_ccs = true
     send_plain(TlsRecords::CHANGE_CIPHER_SPEC, [1_u8], first: false)
@@ -6328,7 +6328,7 @@ pub class TlsServer < TlsConnection
   # - then marked for retry_configs (section 7.1). Refused: one whose
   # extension does not read or is not of type outer, and one that opens to
   # an encoding section 5.1 or 7.1 refuses.
-  private def ech_open(hello : Array(UInt8)) : Array(UInt8) | TlsError | Nil
+  private def ech_open(hello: Array(UInt8)) -> Array(UInt8) | TlsError | Nil
     entries = Array({Int32, Int32, Int32}).new(32)
     parts = TlsEch.parts(hello, entries)
     # One that does not read is the ClientHello's reading's to refuse.
@@ -6372,7 +6372,7 @@ pub class TlsServer < TlsConnection
   # outer, the same suite and config_id, enc empty (illegal_parameter
   # otherwise), and opening as the context's second message
   # (decrypt_error otherwise).
-  private def ech_reopen(hello : Array(UInt8)) : Array(UInt8) | TlsError
+  private def ech_reopen(hello: Array(UInt8)) -> Array(UInt8) | TlsError
     entries = Array({Int32, Int32, Int32}).new(32)
     parts = TlsEch.parts(hello, entries)
     return tls_error("a second ClientHello cut short", TlsAlert::DECODE_ERROR) unless parts
@@ -6390,7 +6390,7 @@ pub class TlsServer < TlsConnection
     TlsEch.decode_inner(TlsBytes.of(opened), parts)
   end
 
-  private def keep_server_name(name : String?) : Nil
+  private def keep_server_name(name: String?) -> Nil
     if name
       start = @server_name_text.bytesize
       @server_name_text << name
@@ -6402,14 +6402,14 @@ pub class TlsServer < TlsConnection
   end
 
   # The first of this server's protocols the client offers, by ALPN.
-  private def choose_alpn(wanted : Array(String)?) : String?
+  private def choose_alpn(wanted: Array(String)?) -> String?
     return nil unless wanted
     @config.alpn.find { |protocol| wanted.includes?(protocol) }
   end
 
   # The protocol agreed by ALPN, or the refusal of a client that offers
   # protocols and none of this server's (RFC 7301 section 3.2).
-  private def agree_alpn(offered : Array(String)?) : TlsError?
+  private def agree_alpn(offered: Array(String)?) -> TlsError?
     keep_alpn_protocol(choose_alpn(offered))
     if (wanted = offered) && !@config.alpn.empty? && alpn_protocol.nil?
       return tls_error("the client offers #{wanted.join(", ")} by ALPN and this server speaks #{@config.alpn.join(", ")}", TlsAlert::NO_APPLICATION_PROTOCOL)
@@ -6421,7 +6421,7 @@ pub class TlsServer < TlsConnection
   # key's scheme and a group this server has, or why not - or, from a
   # client that offers TLS 1.2 and not 1.3 to a server told to speak 1.2,
   # that offer as read, which `judge12` judges.
-  private def client_hello(message : Array(UInt8), storage : RisTlsOfferStorage) : Bool | TlsError
+  private def client_hello(message: Array(UInt8), storage: RisTlsOfferStorage) -> Bool | TlsError
     offer = storage.offer
     offer12 = storage.offer12
     reader = RisTlsReader.new(message[4, message.size - 4])
@@ -6695,8 +6695,8 @@ pub class TlsServer < TlsConnection
   # resumes by when *psk_identity* is one; or with no share a
   # HelloRetryRequest asking for that group - and, with *ech*, an
   # encrypted_client_hello of it, last (RFC 9849 section 7.2.1).
-  private def server_hello(random : Array(UInt8), session : Array(UInt8), group : Int32, share : Array(UInt8)?, psk_identity : Int32 = -1,
-                           ech = nil) : Array(UInt8)
+  private def server_hello(random: Array(UInt8), session: Array(UInt8), group: Int32, share: Array(UInt8)?, psk_identity: Int32 = -1,
+                           ech = nil) -> Array(UInt8)
     body = [3_u8, 3_u8] + random + [session.size.to_u8] + session + TlsBytes.u16(@suite) + [0_u8]
     extensions = TlsBytes.extension(43, [3_u8, 4_u8])
     if share
@@ -6711,7 +6711,7 @@ pub class TlsServer < TlsConnection
 
   # CertificateRequest (section 4.3.2): an empty context, and the schemes
   # this side checks a CertificateVerify under, as signature_algorithms.
-  private def certificate_request : Array(UInt8)
+  private def certificate_request -> Array(UInt8)
     schemes = [] of UInt8
     TlsClient::SIGNATURE_SCHEMES.each do |scheme|
       schemes.concat(TlsBytes.u16(scheme))
@@ -6726,7 +6726,7 @@ pub class TlsServer < TlsConnection
   # *roots*, then its CertificateVerify - which in TLS 1.2 comes after the
   # ClientKeyExchange, so the chain is kept for it; none sent is refused
   # while `client_required`.
-  private def client_certificate(message : Array(UInt8), roots : Array(Certificate)) : TlsError?
+  private def client_certificate(message: Array(UInt8), roots: Array(Certificate)) -> TlsError?
     return tls_error("#{TlsBytes.handshake_name(message[0])} where the client's Certificate belongs", TlsAlert::UNEXPECTED_MESSAGE) unless message[0] == 11_u8
     reader = RisTlsReader.new(message[4, message.size - 4])
     context = @tls12 ? message[0, 0] : reader.view(reader.u8)
@@ -6774,7 +6774,7 @@ pub class TlsServer < TlsConnection
   # client's early data is taken (section 4.2.10), and retry_configs when
   # its encrypted ClientHello opened under none of the keys (RFC 9849
   # section 7.1) - those whose `retry` is set.
-  private def encrypted_extensions : Array(UInt8)
+  private def encrypted_extensions -> Array(UInt8)
     extensions = alpn_answer
     extensions = extensions + TlsBytes.extension(42, [] of UInt8) if @early_taken
     if @ech_rejected && (configs = @config.ech_config_list)
@@ -6785,7 +6785,7 @@ pub class TlsServer < TlsConnection
 
   # ALPN's answer (RFC 7301 section 3.1): the protocol chosen, in
   # EncryptedExtensions or a TLS 1.2 ServerHello; nothing when none was.
-  private def alpn_answer : Array(UInt8)
+  private def alpn_answer -> Array(UInt8)
     chosen = alpn_protocol
     return [] of UInt8 unless chosen
     name = TlsBytes.of(chosen)
@@ -6796,7 +6796,7 @@ pub class TlsServer < TlsConnection
   # Certificate (section 4.4.2): the identity's chain, the leaf's entry
   # carrying its OCSP staple (section 4.4.2.1) when the client asked for
   # one and there is one current.
-  private def certificate_message : Array(UInt8)
+  private def certificate_message -> Array(UInt8)
     entries = [] of UInt8
     staple = current_staple
     @identity.chain.each_with_index do |der, i|
@@ -6811,11 +6811,11 @@ pub class TlsServer < TlsConnection
   end
 
   # Whether the client asked for an OCSP staple.
-  @status_requested : Bool = false
+  @status_requested: Bool = false
 
   # The identity's OCSP response, when the client asked for one and it is
   # not past its nextUpdate; kept as this connection's when it is sent.
-  private def current_staple : Array(UInt8)?
+  private def current_staple -> Array(UInt8)?
     return nil unless @status_requested
     held = @identity.staple_at(@config.now || Time.utc)
     return nil unless held
@@ -6826,7 +6826,7 @@ pub class TlsServer < TlsConnection
 
   # CertificateVerify (section 4.4.3) under the key's scheme: 64 spaces,
   # the server's context string, a zero and the transcript's hash, signed.
-  private def certificate_verify : Array(UInt8)
+  private def certificate_verify -> Array(UInt8)
     signed = Array(UInt8).new(64, 0x20_u8) + TlsBytes.of("TLS 1.3, server CertificateVerify") + [0_u8] + @schedule.hash(transcript)
     signature = @identity.sign(@scheme, signed)
     TlsBytes.message(15, TlsBytes.u16(@scheme) + TlsBytes.u16(signature.size) + signature)
@@ -6836,7 +6836,7 @@ pub class TlsServer < TlsConnection
 
   # The client's chain, checked, kept from its Certificate for its
   # CertificateVerify, which comes after the ClientKeyExchange.
-  @chain12 : Array(Certificate) = [] of Certificate
+  @chain12: Array(Certificate) = [] of Certificate
 
   # A full TLS 1.2 handshake with a client that offered 1.2 and not 1.3,
   # from its ClientHello (*hello*, read as *offer*): ServerHello, the
@@ -6847,7 +6847,7 @@ pub class TlsServer < TlsConnection
   # the client's ChangeCipherSpec and Finished checked under its keys, and
   # this side's ChangeCipherSpec and Finished. No session id is given and
   # no ticket: there is no resumption.
-  private def handshake12(hello : Array(UInt8), offer : TlsOffer12) : TlsError?
+  private def handshake12(hello: Array(UInt8), offer: TlsOffer12) -> TlsError?
     @tls12 = true
     @version = "TLSv1.2"
     judged = judge12(offer)
@@ -6964,7 +6964,7 @@ pub class TlsServer < TlsConnection
   # The TLS 1.2 offer judged: the identity, the suite, the group and the
   # scheme the ServerKeyExchange is signed under ({group, scheme}), or why
   # the client is refused.
-  private def judge12(offer : TlsOffer12) : {Int32, Int32} | TlsError
+  private def judge12(offer: TlsOffer12) -> {Int32, Int32} | TlsError
     # RFC 7507: TLS_FALLBACK_SCSV is a client trying an older version after
     # a newer one failed; this server speaks 1.3, so something between
     # made that one fail.
@@ -7016,7 +7016,7 @@ pub class TlsServer < TlsConnection
   # The identity a TLS 1.2 offer is answered under: the first of the
   # config's `others` that names the host asked for and can answer it, else
   # `identity` if it can; or why the client is refused.
-  private def identity12(offer : TlsOffer12, schemes : Array(Int32)) : TlsIdentity | TlsError
+  private def identity12(offer: TlsOffer12, schemes: Array(Int32)) -> TlsIdentity | TlsError
     if source = @config.identity_source
       given = source.identity_for(offer.server_name, offer.alpn, left_ms)
       return given if given.is_a?(TlsError)
@@ -7039,7 +7039,7 @@ pub class TlsServer < TlsConnection
   # client's groups when it names any (RFC 8422 section 5.1.1: the
   # certificate's curve is one the client names). Ed25519's is no curve of
   # supported_groups (section 5.5).
-  private def refusal12(identity : TlsIdentity, offer : TlsOffer12, schemes : Array(Int32)) : String?
+  private def refusal12(identity: TlsIdentity, offer: TlsOffer12, schemes: Array(Int32)) -> String?
     unless offer.suites.any? { |s| TlsSuites::TLS12.includes?(s) && TlsSuites.rsa?(s) == identity.rsa? }
       return "the client offers no #{identity.rsa? ? "ECDHE_RSA" : "ECDHE_ECDSA"} suite with AES-GCM or ChaCha20-Poly1305, which this server's key for it needs in TLS 1.2"
     end
@@ -7060,7 +7060,7 @@ pub class TlsServer < TlsConnection
   # under which an Ed25519 key is asked for too (RFC 8422 section 5.5) -
   # and rsa_sign, the schemes a CertificateVerify is checked under, and no
   # authorities named.
-  private def request12 : Array(UInt8)
+  private def request12 -> Array(UInt8)
     schemes = [] of UInt8
     TlsClient::SIGNATURE_SCHEMES.each do |scheme|
       schemes.concat(TlsBytes.u16(scheme))
@@ -7072,7 +7072,7 @@ pub class TlsServer < TlsConnection
   # A client's TLS 1.2 CertificateVerify (RFC 5246 section 7.4.8): its
   # leaf's signature of the handshake so far, under a scheme the
   # CertificateRequest named.
-  private def certificate_verify12(message : Array(UInt8), leaf : Certificate) : TlsError?
+  private def certificate_verify12(message: Array(UInt8), leaf: Certificate) -> TlsError?
     reader = RisTlsReader.new(message[4, message.size - 4])
     scheme = reader.u16
     signature = reader.bytes(reader.u16)
@@ -7099,31 +7099,31 @@ pub struct TlsEchConfig
   VERSION = 0xfe0d
   # The whole ECHConfig - version, length and contents - as it came: what
   # the HPKE info is made of (section 6.1), and a list of them.
-  getter raw : Array::View(UInt8)
-  getter config_id : Int32
-  getter kem_id : Int32
-  getter public_key : Array::View(UInt8)
+  getter raw: Array::View(UInt8)
+  getter config_id: Int32
+  getter kem_id: Int32
+  getter public_key: Array::View(UInt8)
   # The HPKE KDF and AEAD a client may seal under, by their code points.
-  getter suites : Array::View({Int32, Int32})
-  getter maximum_name_length : Int32
-  getter public_name : String
+  getter suites: Array::View({Int32, Int32})
+  getter maximum_name_length: Int32
+  getter public_name: String
   # Its extensions (section 4.2), each its type and data.
-  getter extensions : Array::View({Int32, Array::View(UInt8)})
+  getter extensions: Array::View({Int32, Array::View(UInt8)})
 
-  @why : String = ""
+  @why: String = ""
 
-  def self.parse_list(list : Array(UInt8)) : Array(TlsEchConfig) | TlsError
+  def self.parse_list(list: Array(UInt8)) -> Array(TlsEchConfig) | TlsError
     RisTlsEchConfigList.parsed(RisTlsEchConfigList.new(list))
   end
 
-  def self.read_list(list : Array(UInt8)) : Array(TlsEchConfig) | String
+  def self.read_list(list: Array(UInt8)) -> Array(TlsEchConfig) | String
     RisTlsEchConfigList.read(RisTlsEchConfigList.new(list))
   end
 
-  def initialize(@raw : Array::View(UInt8), contents : Array::View(UInt8),
-                 suites : Array({Int32, Int32}),
-                 extensions : Array({Int32, Array::View(UInt8)}),
-                 text : String::Builder)
+  def initialize(@raw: Array::View(UInt8), contents: Array::View(UInt8),
+                 suites: Array({Int32, Int32}),
+                 extensions: Array({Int32, Array::View(UInt8)}),
+                 text: String::Builder)
     @config_id = 0
     @kem_id = 0
     @maximum_name_length = 0
@@ -7165,10 +7165,10 @@ pub struct TlsEchConfig
     @extensions = extensions[first_extension, extensions.size - first_extension]
   end
 
-  def initialize(source : TlsEchConfig, raw : Array(UInt8),
-                 bytes : Array(UInt8), suites : Array({Int32, Int32}),
-                 extensions : Array({Int32, Array::View(UInt8)}),
-                 text : String::Builder)
+  def initialize(source: TlsEchConfig, raw: Array(UInt8),
+                 bytes: Array(UInt8), suites: Array({Int32, Int32}),
+                 extensions: Array({Int32, Array::View(UInt8)}),
+                 text: String::Builder)
     snapshot = source.copy_to(RisCurrentTape.new)
     @raw = raw.view
     @config_id = snapshot.config_id
@@ -7193,11 +7193,11 @@ pub struct TlsEchConfig
     @extensions = extensions.view
   end
 
-  def why : String
+  def why -> String
     @why
   end
 
-  private def refuse(text : String::Builder, message : String) : Nil
+  private def refuse(text: String::Builder, message: String) -> Nil
     start = text.bytesize
     text << message
     @why = text.finish[start, message.bytesize]
@@ -7209,7 +7209,7 @@ pub struct TlsEchConfig
   # public_name that is not a host name (section 6.1.7), an extension
   # twice, or a mandatory one - its type's high bit set - which this does
   # not know (section 4.2; none is defined yet).
-  def hpke_suite : HpkeSuite?
+  def hpke_suite -> HpkeSuite?
     return nil unless TlsEchConfig.public_name?(@public_name)
     seen = [] of Int32
     @extensions.each do |extension|
@@ -7229,7 +7229,7 @@ pub struct TlsEchConfig
   # end of one, joined by dots, 255 bytes at most - and its last label
   # neither all digits nor "0x" and hexadecimal digits, which a URL parser
   # reads as an IPv4 address.
-  def self.public_name?(name : String) : Bool
+  def self.public_name?(name: String) -> Bool
     return false if name.empty? || name.bytesize > 255
     labels = name.split('.')
     labels.each do |label|
@@ -7251,10 +7251,10 @@ end
 
 @[OnTape]
 struct RisTlsEchConfigList
-  getter configs : Array(TlsEchConfig)
-  getter why : String
+  getter configs: Array(TlsEchConfig)
+  getter why: String
 
-  def initialize(bytes : Array(UInt8))
+  def initialize(bytes: Array(UInt8))
     configs = Array(TlsEchConfig).new(4)
     @why = ""
     suites = Array({Int32, Int32}).new(8)
@@ -7297,11 +7297,11 @@ struct RisTlsEchConfigList
     @configs = configs
   end
 
-  def self.read(list : RisTlsEchConfigList) : Array(TlsEchConfig) | String
+  def self.read(list: RisTlsEchConfigList) -> Array(TlsEchConfig) | String
     list.why.empty? ? list.configs : list.why
   end
 
-  def self.parsed(list : RisTlsEchConfigList) : Array(TlsEchConfig) | TlsError
+  def self.parsed(list: RisTlsEchConfigList) -> Array(TlsEchConfig) | TlsError
     if list.why.empty?
       list.configs
     else
@@ -7316,15 +7316,15 @@ end
 # still hold from DNS, each with a config_id of its own (section 4.1), so
 # that a ClientHello names the one to open it with.
 pub class TlsEchKey
-  getter config : TlsEchConfig
-  getter private_key : HpkePrivateKey
+  getter config: TlsEchConfig
+  getter private_key: HpkePrivateKey
   # Whether the config goes in retry_configs, to a client whose encrypted
   # ClientHello this server turns down (section 7.1): true unless set; a
   # key kept only to open what holders of its old config still send is
   # set false, so that no client is told to retry with it.
-  property retry : Bool = true
+  property retry: Bool = true
 
-  def initialize(@config : TlsEchConfig, @private_key : HpkePrivateKey)
+  def initialize(@config: TlsEchConfig, @private_key: HpkePrivateKey)
   end
 
   # A new key and its ECHConfig: *public_name* the name the server
@@ -7337,9 +7337,9 @@ pub class TlsEchKey
   # longest name it serves, which clients pad the name they ask for to
   # (section 6.1.3; 0 when not known). Its `config.raw` and
   # `private_key.bytes` are what `from_bytes` reads back.
-  def self.generate(public_name : String, config_id : Int32? = nil, kem : HpkeKem = HpkeKem::X25519Sha256,
-                    suites : Array({HpkeKdf, HpkeAead}) = [{HpkeKdf::HkdfSha256, HpkeAead::Aes128Gcm}, {HpkeKdf::HkdfSha256, HpkeAead::ChaCha20Poly1305}],
-                    maximum_name_length : Int32 = 0) : TlsEchKey | TlsError
+  def self.generate(public_name: String, config_id: Int32? = nil, kem: HpkeKem = HpkeKem::X25519Sha256,
+                    suites: Array({HpkeKdf, HpkeAead}) = [{HpkeKdf::HkdfSha256, HpkeAead::Aes128Gcm}, {HpkeKdf::HkdfSha256, HpkeAead::ChaCha20Poly1305}],
+                    maximum_name_length: Int32 = 0) -> TlsEchKey | TlsError
     return TlsError.new("#{public_name.inspect} is no public_name: a host name, its last label not a number (RFC 9849 section 6.1.7)") unless TlsEchConfig.public_name?(public_name)
     id = config_id || Random::Secure.random_bytes(1)[0].to_i32
     return TlsError.new("a config_id of #{id}, where it is one byte") unless id >= 0 && id <= 255
@@ -7364,7 +7364,7 @@ pub class TlsEchKey
   # ECHConfig, not a list, of version 0xfe0d and a KEM std/hpke has, that
   # a client may use; and the KEM's private key (RFC 9180 section 7.1.2)
   # for the public key in it - or why not.
-  def self.from_bytes(config : Array(UInt8), private_key : Array(UInt8)) : TlsEchKey | TlsError
+  def self.from_bytes(config: Array(UInt8), private_key: Array(UInt8)) -> TlsEchKey | TlsError
     read = TlsEchConfig.read_list(TlsBytes.u16(config.size) + config)
     return TlsError.new("an ECHConfig: #{read}") if read.is_a?(String)
     return TlsError.new("not one ECHConfig of version 0xfe0d") unless read.size == 1 && read[0].raw == config
@@ -7380,7 +7380,7 @@ pub class TlsEchKey
 
   # The ECHConfigList of *keys*' configs, in their order: what a DNS HTTPS
   # record's `ech` carries (RFC 9848), and a client's `ech_configs`.
-  def self.config_list(keys : Array(TlsEchKey)) : Array(UInt8)
+  def self.config_list(keys: Array(TlsEchKey)) -> Array(UInt8)
     body = [] of UInt8
     keys.each { |key| body.concat(key.config.raw) }
     TlsBytes.u16(body.size) + body
@@ -7389,21 +7389,21 @@ end
 
 # An encrypted ClientHello a client offered, and what came of it.
 class TlsEchOffer
-  @config : TlsEchConfig? = nil
-  @suite : HpkeSuite? = nil
-  getter sender : HpkeSender
-  getter outer_random : Array(UInt8)
-  getter extension : Array(UInt8)
-  @raw : Array(UInt8)
-  @config_bytes : Array(UInt8)
-  @suites : Array({Int32, Int32})
-  @extensions : Array({Int32, Array::View(UInt8)})
-  @names : String::Builder
-  @retry : Array(UInt8)
-  property hrr_accepted : Bool = false
-  property accepted : Bool = false
-  property rejected : Bool = false
-  getter retry_configs : Array::View(UInt8)? = nil
+  @config: TlsEchConfig? = nil
+  @suite: HpkeSuite? = nil
+  getter sender: HpkeSender
+  getter outer_random: Array(UInt8)
+  getter extension: Array(UInt8)
+  @raw: Array(UInt8)
+  @config_bytes: Array(UInt8)
+  @suites: Array({Int32, Int32})
+  @extensions: Array({Int32, Array::View(UInt8)})
+  @names: String::Builder
+  @retry: Array(UInt8)
+  property hrr_accepted: Bool = false
+  property accepted: Bool = false
+  property rejected: Bool = false
+  getter retry_configs: Array::View(UInt8)? = nil
 
   def initialize
     @raw = Array(UInt8).new(4096)
@@ -7418,8 +7418,8 @@ class TlsEchOffer
     @sender = sender
   end
 
-  def configure(config : TlsEchConfig, suite : HpkeSuite,
-                key : HpkePublicKey) : HpkeError?
+  def configure(config: TlsEchConfig, suite: HpkeSuite,
+                key: HpkePublicKey) -> HpkeError?
     snapshot = config.copy_to(RisCurrentTape.new)
     @config = nil
     @suites.clear
@@ -7442,15 +7442,15 @@ class TlsEchOffer
       Random::Secure.random_bytes(suite.kem.private_key_size))
   end
 
-  def config : TlsEchConfig
+  def config -> TlsEchConfig
     @config.as(TlsEchConfig)
   end
 
-  def suite : HpkeSuite
+  def suite -> HpkeSuite
     @suite.as(HpkeSuite)
   end
 
-  def retry_configs=(bytes : Array::View(UInt8)?) : Nil
+  def retry_configs=(bytes: Array::View(UInt8)?) -> Nil
     @retry_configs = nil
     if bytes
       at = @retry.size
@@ -7464,27 +7464,27 @@ end
 # what a ClientHelloOuter is built from and read by.
 @[OnTape]
 struct TlsHelloParts
-  getter message : Array::View(UInt8)
-  getter version : Array::View(UInt8)
-  getter random : Array::View(UInt8)
-  getter session : Array::View(UInt8)
-  getter suites : Array::View(UInt8)
-  getter compression : Array::View(UInt8)
+  getter message: Array::View(UInt8)
+  getter version: Array::View(UInt8)
+  getter random: Array::View(UInt8)
+  getter session: Array::View(UInt8)
+  getter suites: Array::View(UInt8)
+  getter compression: Array::View(UInt8)
   # Each extension's type, and where its data starts in `message` and how
   # many bytes it is.
-  getter extensions : Array({Int32, Int32, Int32})
+  getter extensions: Array({Int32, Int32, Int32})
 
-  def initialize(@message : Array::View(UInt8), @version : Array::View(UInt8), @random : Array::View(UInt8), @session : Array::View(UInt8), @suites : Array::View(UInt8),
-                 @compression : Array::View(UInt8), @extensions : Array({Int32, Int32, Int32}))
+  def initialize(@message: Array::View(UInt8), @version: Array::View(UInt8), @random: Array::View(UInt8), @session: Array::View(UInt8), @suites: Array::View(UInt8),
+                 @compression: Array::View(UInt8), @extensions: Array({Int32, Int32, Int32}))
   end
 
-  def data(index : Int32) : Array::View(UInt8)
+  def data(index: Int32) -> Array::View(UInt8)
     entry = @extensions[index]
     @message[entry[1], entry[2]]
   end
 
   # Where the first extension of *type* is among them.
-  def index(type : Int32) : Int32?
+  def index(type: Int32) -> Int32?
     @extensions.index { |entry| entry[0] == type }
   end
 end
@@ -7504,13 +7504,13 @@ struct TlsEch
   COMPRESSED = StaticArray[10, 13, 5, 43, 51]
 
   # The HPKE info (section 6.1): "tls ech", a zero, the ECHConfig.
-  def self.info(config : TlsEchConfig) : Array(UInt8)
+  def self.info(config: TlsEchConfig) -> Array(UInt8)
     TlsBytes.of("tls ech") + [0_u8] + config.raw
   end
 
   # *message*, a ClientHello, taken apart, its extensions listed in
   # *extensions* (emptied first); nil when it does not read.
-  def self.parts(message : Array(UInt8), extensions : Array({Int32, Int32, Int32})) : TlsHelloParts?
+  def self.parts(message: Array(UInt8), extensions: Array({Int32, Int32, Int32})) -> TlsHelloParts?
     extensions.clear
     size = message.size
     return nil if size < 4 + 35 || message[0] != 1_u8 || TlsBytes.u24_at(message, 1) != size - 4
@@ -7553,7 +7553,7 @@ struct TlsEch
   # after it - the name padded to *longest* bytes (or as much as a
   # server_name of that many bytes takes, where there is none), then the
   # whole to a multiple of 32 bytes.
-  def self.encode_inner(inner : TlsHelloParts, longest : Int32, into : Array(UInt8)) : Nil
+  def self.encode_inner(inner: TlsHelloParts, longest: Int32, into: Array(UInt8)) -> Nil
     extensions = Array(UInt8).new(2048)
     named = Array(UInt8).new(16)
     at = -1
@@ -7608,8 +7608,8 @@ struct TlsEch
   # ticket, its psk_key_exchange_modes and a GREASE pre_shared_key
   # (section 6.1.2) - random identities, ages and binders of the inner's
   # lengths. The inner's protocols (ALPN) stay in it alone.
-  def self.outer_extensions(inner : TlsHelloParts, public_name : String,
-                            before : Array(UInt8), after : Array(UInt8)) : Nil
+  def self.outer_extensions(inner: TlsHelloParts, public_name: String,
+                            before: Array(UInt8), after: Array(UInt8)) -> Nil
     name = TlsBytes.of(public_name)
     entry = [0_u8] + TlsBytes.u16(name.size) + name
     before.concat(TlsBytes.extension(0, TlsBytes.u16(entry.size) + entry))
@@ -7631,7 +7631,7 @@ struct TlsEch
   end
 
   # A pre_shared_key's body as *offered*'s is shaped, its bytes random.
-  private def self.grease_psk(offered : Array::View(UInt8)) : Array(UInt8)
+  private def self.grease_psk(offered: Array::View(UInt8)) -> Array(UInt8)
     field = RisTlsReader.new(offered)
     named = RisTlsReader.new(field.bytes(field.u16))
     bound = RisTlsReader.new(field.bytes(field.u16))
@@ -7652,7 +7652,7 @@ struct TlsEch
   end
 
   # A ClientHelloOuter: *inner*'s fields, *random*, *extensions*.
-  def self.outer_message(inner : TlsHelloParts, random : Array(UInt8), extensions : Array(UInt8)) : Array(UInt8)
+  def self.outer_message(inner: TlsHelloParts, random: Array(UInt8), extensions: Array(UInt8)) -> Array(UInt8)
     TlsBytes.message(1, inner.version + random + [inner.session.size.to_u8] + inner.session + TlsBytes.u16(inner.suites.size) + inner.suites +
                         [inner.compression.size.to_u8] + inner.compression + TlsBytes.u16(extensions.size) + extensions)
   end
@@ -7663,11 +7663,11 @@ struct TlsEch
   # (decode_error) or is of type inner, which a server that decrypts never
   # takes from the network (section 7), or of no type there is
   # (illegal_parameter).
-  def self.read_outer(parts : TlsHelloParts, index : Int32) : {Int32, Int32, Int32, Array(UInt8), Int32, Int32} | TlsError
+  def self.read_outer(parts: TlsHelloParts, index: Int32) -> {Int32, Int32, Int32, Array(UInt8), Int32, Int32} | TlsError
     read_outer(parts, index, Array(UInt8).new(256))
   end
 
-  def self.read_outer(parts : TlsHelloParts, index : Int32, enc : Array(UInt8)) : {Int32, Int32, Int32, Array(UInt8), Int32, Int32} | TlsError
+  def self.read_outer(parts: TlsHelloParts, index: Int32, enc: Array(UInt8)) -> {Int32, Int32, Int32, Array(UInt8), Int32, Int32} | TlsError
     field = RisTlsReader.new(parts.data(index))
     type = field.u8
     return TlsError.new("an empty encrypted_client_hello", TlsAlert::DECODE_ERROR) if field.short?
@@ -7690,7 +7690,7 @@ struct TlsEch
 
   # ClientHelloOuterAAD (section 5.2): the ClientHello without its
   # message header, the payload's *size* bytes at *at* zero.
-  def self.aad(message : Array(UInt8), at : Int32, size : Int32) : Array(UInt8)
+  def self.aad(message: Array(UInt8), at: Int32, size: Int32) -> Array(UInt8)
     aad = Array(UInt8).new(message.size - 4) { |i| message[4 + i] }
     aad.fill(0_u8, at - 4, size)
     aad
@@ -7706,7 +7706,7 @@ struct TlsEch
   # once for all of them, which is section 5.1's missing, named twice and
   # out of order each, in linear time - and, section 7.1, a ClientHelloInner
   # without the inner encrypted_client_hello or offering TLS 1.2 or older.
-  def self.decode_inner(encoded : Array(UInt8), outer : TlsHelloParts) : Array(UInt8) | TlsError
+  def self.decode_inner(encoded: Array(UInt8), outer: TlsHelloParts) -> Array(UInt8) | TlsError
     reader = RisTlsReader.new(encoded)
     version = reader.bytes(2)
     random = reader.bytes(32)
@@ -7769,7 +7769,7 @@ struct TlsEch
 
   # Whether supported_versions *data* offers TLS 1.3 and nothing older,
   # GREASE values (RFC 8701's 0x?A?A, both bytes alike) passed over.
-  private def self.tls13_alone?(data : Array::View(UInt8)) : Bool
+  private def self.tls13_alone?(data: Array::View(UInt8)) -> Bool
     field = RisTlsReader.new(data)
     listed = TlsBytes.u16_list(field.bytes(field.u8))
     return false if field.short? || !field.done?
@@ -7784,7 +7784,7 @@ struct TlsEch
   end
 
   # The host *parts*' server_name names, if it names one.
-  def self.server_name(parts : TlsHelloParts) : String?
+  def self.server_name(parts: TlsHelloParts) -> String?
     index = parts.index(0)
     return nil unless index
     data = parts.data(index)
@@ -7799,14 +7799,14 @@ struct TlsEch
   # ClientHelloInner's random) over the hash of *transcript* - the inner
   # handshake to this ServerHello or HelloRetryRequest, its confirmation's
   # bytes zero - eight bytes, under *schedule*'s hash.
-  def self.confirmation(schedule : TlsKeySchedule, inner_random : Array::View(UInt8), transcript : Array::View(UInt8), hrr : Bool) : Array(UInt8)
+  def self.confirmation(schedule: TlsKeySchedule, inner_random: Array::View(UInt8), transcript: Array::View(UInt8), hrr: Bool) -> Array(UInt8)
     secret = schedule.extract(schedule.zeros, inner_random)
     schedule.expand_label(secret, hrr ? "hrr ech accept confirmation" : "ech accept confirmation", schedule.hash(transcript), 8)
   end
 
   # A HelloRetryRequest *message* with its encrypted_client_hello's data
   # zero, as its confirmation is computed over (section 7.2.1).
-  def self.hrr_zeroed(message : Array(UInt8)) : Array(UInt8)
+  def self.hrr_zeroed(message: Array(UInt8)) -> Array(UInt8)
     copy = message.dup
     return copy if copy.size < 39
     # The header (4), version (2) and random (32); the session id's length
@@ -7823,7 +7823,7 @@ struct TlsEch
     copy
   end
 
-  private def self.u16_at(bytes : Array::View(UInt8), at : Int32) : Int32
+  private def self.u16_at(bytes: Array::View(UInt8), at: Int32) -> Int32
     (bytes[at].to_i32 << 8) | bytes[at + 1].to_i32
   end
 end
@@ -7832,57 +7832,57 @@ end
 # answers zeros, so a caller checks once.
 @[OnTape]
 struct RisTlsReader
-  getter short : Bool = false
+  getter short: Bool = false
 
-  def initialize(@data : Array::View(UInt8))
+  def initialize(@data: Array::View(UInt8))
     @at = 0
   end
 
-  def short? : Bool
+  def short? -> Bool
     @short
   end
 
-  def done? : Bool
+  def done? -> Bool
     @at == @data.size
   end
 
-  def u8 : Int32
+  def u8 -> Int32
     return 0 if take(1).nil?
     @data[@at - 1].to_i32
   end
 
-  def u16 : Int32
+  def u16 -> Int32
     return 0 if take(2).nil?
     (@data[@at - 2].to_i32 << 8) | @data[@at - 1].to_i32
   end
 
-  def u24 : Int32
+  def u24 -> Int32
     return 0 if take(3).nil?
     (@data[@at - 3].to_i32 << 16) | (@data[@at - 2].to_i32 << 8) | @data[@at - 1].to_i32
   end
 
   # A 32-bit value, in an Int64 so that it is never negative.
-  def u32 : Int64
+  def u32 -> Int64
     return 0_i64 if take(4).nil?
     (@data[@at - 4].to_i64 << 24) | (@data[@at - 3].to_i64 << 16) | (@data[@at - 2].to_i64 << 8) | @data[@at - 1].to_i64
   end
 
-  def u64 : Int64
+  def u64 -> Int64
     (u32 << 32) | u32
   end
 
-  def view(count : Int32) : Array::View(UInt8)
+  def view(count: Int32) -> Array::View(UInt8)
     start = take(count)
     start ? @data[start, count] : @data[0, 0]
   end
 
-  def bytes(count : Int32) : Array(UInt8)
+  def bytes(count: Int32) -> Array(UInt8)
     start = take(count)
     return [] of UInt8 if start.nil?
     Array(UInt8).new(count) { |i| @data[start + i] }
   end
 
-  private def take(count : Int32) : Int32?
+  private def take(count: Int32) -> Int32?
     if count < 0 || @at + count > @data.size
       @short = true
       @at = @data.size
@@ -7895,33 +7895,33 @@ struct RisTlsReader
 end
 
 struct TlsBytes
-  def self.of(text : String) : Array(UInt8)
+  def self.of(text: String) -> Array(UInt8)
     Array(UInt8).new(text.bytesize) { |i| text[i] }
   end
 
-  def self.text(bytes : Array::View(UInt8)) : String
+  def self.text(bytes: Array::View(UInt8)) -> String
     bytes.bytes
   end
 
-  def self.u16(value : Int32) : Array(UInt8)
+  def self.u16(value: Int32) -> Array(UInt8)
     [((value >> 8) & 0xFF).to_u8, (value & 0xFF).to_u8]
   end
 
-  def self.u24(value : Int32) : Array(UInt8)
+  def self.u24(value: Int32) -> Array(UInt8)
     [((value >> 16) & 0xFF).to_u8, ((value >> 8) & 0xFF).to_u8, (value & 0xFF).to_u8]
   end
 
   # The low 32 bits of *value*, big-endian.
-  def self.u32(value : Int64) : Array(UInt8)
+  def self.u32(value: Int64) -> Array(UInt8)
     [((value >> 24) & 0xFF).to_u8, ((value >> 16) & 0xFF).to_u8, ((value >> 8) & 0xFF).to_u8, (value & 0xFF).to_u8]
   end
 
-  def self.u64(value : Int64) : Array(UInt8)
+  def self.u64(value: Int64) -> Array(UInt8)
     u32(value >> 32) + u32(value & 0xFFFFFFFF_i64)
   end
 
   # A list of 16-bit values, or nil when the bytes are not whole pairs.
-  def self.u16_list(bytes : Array::View(UInt8)) : Array(Int32)?
+  def self.u16_list(bytes: Array::View(UInt8)) -> Array(Int32)?
     return nil if bytes.size.odd?
     values = [] of Int32
     i = 0
@@ -7932,7 +7932,7 @@ struct TlsBytes
     values
   end
 
-  def self.from_hex(hex : String) : Array(UInt8)
+  def self.from_hex(hex: String) -> Array(UInt8)
     Array(UInt8).new(hex.bytesize // 2) do |i|
       hi = hex[i * 2].to_i32
       lo = hex[i * 2 + 1].to_i32
@@ -7940,11 +7940,11 @@ struct TlsBytes
     end
   end
 
-  def self.u24_at(bytes : Array(UInt8), at : Int32) : Int32
+  def self.u24_at(bytes: Array(UInt8), at: Int32) -> Int32
     (bytes[at].to_i32 << 16) | (bytes[at + 1].to_i32 << 8) | bytes[at + 2].to_i32
   end
 
-  def self.extension(type : Int32, data) : Array(UInt8)
+  def self.extension(type: Int32, data) -> Array(UInt8)
     result = Array(UInt8).new(4 + data.size)
     result << ((type >> 8) & 255).to_u8 << (type & 255).to_u8
     result << ((data.size >> 8) & 255).to_u8 << (data.size & 255).to_u8
@@ -7954,17 +7954,17 @@ struct TlsBytes
 
   # A handshake message's header onto *into*: its type and a 24-bit
   # length.
-  def self.put_message(into : Array(UInt8), type : Int32, size : Int32) : Nil
+  def self.put_message(into: Array(UInt8), type: Int32, size: Int32) -> Nil
     into << type.to_u8 << ((size >> 16) & 0xFF).to_u8 << ((size >> 8) & 0xFF).to_u8 << (size & 0xFF).to_u8
     nil
   end
 
   # A handshake message: its type, a 24-bit length, the body.
-  def self.message(type : Int32, body : Array(UInt8)) : Array(UInt8)
+  def self.message(type: Int32, body: Array(UInt8)) -> Array(UInt8)
     [type.to_u8, ((body.size >> 16) & 0xFF).to_u8, ((body.size >> 8) & 0xFF).to_u8, (body.size & 0xFF).to_u8] + body
   end
 
-  def self.hex(bytes : Array::View(UInt8)) : String
+  def self.hex(bytes: Array::View(UInt8)) -> String
     io = ""
     bytes.each do |b|
       io << "0123456789abcdef"[b.to_i32 >> 4]
@@ -7974,13 +7974,13 @@ struct TlsBytes
   end
 
   # An IP address is not a server name (RFC 6066 section 3).
-  def self.ip_literal?(host : String) : Bool
+  def self.ip_literal?(host: String) -> Bool
     return true if host.includes?(":")
     parts = host.split('.')
     parts.size == 4 && parts.all? { |p| !p.empty? && !p.to_i?.nil? }
   end
 
-  def self.handshake_name(type : UInt8) : String
+  def self.handshake_name(type: UInt8) -> String
     case type
     when  0_u8 then "HelloRequest"
     when  1_u8 then "ClientHello"
@@ -8001,7 +8001,7 @@ struct TlsBytes
   end
 
   # Every alert of RFC 8446 section 6, by its name.
-  def self.alert_name(code : UInt8) : String
+  def self.alert_name(code: UInt8) -> String
     name = case code
            when   0_u8 then "close_notify"
            when  10_u8 then "unexpected_message"
@@ -8038,7 +8038,7 @@ struct TlsBytes
   end
 
   # An alert's name alone: "decode_error".
-  def self.alert_word(code : UInt8) : String
+  def self.alert_word(code: UInt8) -> String
     name = alert_name(code)
     name[0, name.size - " (#{code})".size]
   end

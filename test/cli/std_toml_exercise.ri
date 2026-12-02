@@ -18,17 +18,17 @@ import std/toml::{TOML, TapeAny, TapeMap, TapePair, TOMLError, TOMLDateTime, tom
 import std/yaml::{YAML, yaml_serializable}
 import std/json::{JSON, serializable}
 
-def assert_true(cond : Bool, msg : String) : Nil
+def assert_true(cond: Bool, msg: String) -> Nil
   raise "ASSERTION FAILED: #{msg}" unless cond
 end
 
-def assert_str(expected : String, actual : String, msg : String) : Nil
+def assert_str(expected: String, actual: String, msg: String) -> Nil
   raise "ASSERTION FAILED: #{msg}\n  expected #{expected.inspect}\n  got      #{actual.inspect}" unless expected == actual
 end
 
 HEX_DIGITS = "0123456789abcdef"
 
-def hex(text : String) : String
+def hex(text: String) -> String
   out = ""
   p = text
   i = 0
@@ -41,7 +41,7 @@ def hex(text : String) : String
 end
 
 # A JSON string: `"` and `\` escaped, controls as \u00XX, the rest raw.
-def json_string(text : String) : String
+def json_string(text: String) -> String
   out = ""
   out << "\""
   text.each_char do |c|
@@ -60,11 +60,11 @@ def json_string(text : String) : String
   out.to_s
 end
 
-def tagged(type : String, value : String) : String
+def tagged(type: String, value: String) -> String
   "{\"type\":#{json_string(type)},\"value\":#{json_string(value)}}"
 end
 
-def pad(value : Int32, width : Int32) : String
+def pad(value: Int32, width: Int32) -> String
   value.to_s.rjust(width, '0')
 end
 
@@ -72,11 +72,11 @@ end
 # `tomllib` reads: every scalar its type and its text, a float by its
 # bits (or nan, inf, -inf), a date or time to the microsecond, which is
 # as far as Python's `datetime` goes.
-def canon(v : TapeAny) : String
+def canon(v: TapeAny) -> String
   String.build { |writer| canon(v, writer) }
 end
 
-def canon(v : TapeAny, writer : String::Builder) : Nil
+def canon(v: TapeAny, writer: String::Builder) -> Nil
   if v.kind == TapeAny::KIND_TABLE
     writer << "{"
     first = true
@@ -99,7 +99,7 @@ def canon(v : TapeAny, writer : String::Builder) : Nil
   end
 end
 
-def canon_scalar(v : TapeAny) : String
+def canon_scalar(v: TapeAny) -> String
   k = v.kind
   if k == TapeAny::KIND_STRING
     tagged("string", v.as_s)
@@ -138,28 +138,28 @@ def canon_scalar(v : TapeAny) : String
 end
 
 # The document `text` holds, or a failed assertion naming `msg`.
-def reads(text : String, msg : String) : TapeAny
+def reads(text: String, msg: String) -> TapeAny
   checked(TOML.parse(text), msg)
 end
 
-def checked(answer : TapeAny | TOMLError, msg : String) : TapeAny
+def checked(answer: TapeAny | TOMLError, msg: String) -> TapeAny
   raise "ASSERTION FAILED: #{msg}: refused with #{answer.message}" if answer.is_a?(TOMLError)
   answer
 end
 
 # Read, and recorded for Python to read the same bytes to the same value.
-def corpus(text : String, msg : String) : TapeAny
+def corpus(text: String, msg: String) -> TapeAny
   recorded(reads(text, msg), text)
 end
 
-def recorded(v : TapeAny, text : String) : TapeAny
+def recorded(v: TapeAny, text: String) -> TapeAny
   puts "CORPUS #{hex(text)}\t#{canon(v)}"
   v
 end
 
 # Refused with exactly `sentence`, `parse?` nil too; recorded for Python,
 # which must refuse it as well.
-def refused(text : String, sentence : String) : Nil
+def refused(text: String, sentence: String) -> Nil
   answer = TOML.parse(text)
   raise "ASSERTION FAILED: accepted #{text.inspect}" unless answer.is_a?(TOMLError)
   assert_str(sentence, answer.message, "refusal of #{text.inspect}")
@@ -169,7 +169,7 @@ end
 
 # Refused here where `tomllib` reads it (an integer past Int64, which the
 # spec says must be refused and Python's integers hold).
-def own_refusal(text : String, sentence : String) : Nil
+def own_refusal(text: String, sentence: String) -> Nil
   answer = TOML.parse(text)
   raise "ASSERTION FAILED: accepted #{text.inspect}" unless answer.is_a?(TOMLError)
   assert_str(sentence, answer.message, "refusal of #{text.inspect}")
@@ -178,7 +178,7 @@ end
 
 # Refused for nesting past DEPTH_LIMIT, a bound of this reader's and not
 # of the format: `tomllib` reads it.
-def beyond_limit(text : String, sentence : String) : Nil
+def beyond_limit(text: String, sentence: String) -> Nil
   answer = TOML.parse(text)
   raise "ASSERTION FAILED: accepted #{text.size} bytes nested past DEPTH_LIMIT" unless answer.is_a?(TOMLError)
   assert_str(sentence, answer.message, "a refusal past DEPTH_LIMIT")
@@ -186,7 +186,7 @@ def beyond_limit(text : String, sentence : String) : Nil
 end
 
 # The sentence `action` panicked with, or what it answered when it did not.
-def panic_of(action : Proc(String)) : String
+def panic_of(action: Proc(String)) -> String
   said = ""
   group do |g|
     task = g.spawn { action.call }
@@ -198,7 +198,7 @@ def panic_of(action : Proc(String)) : String
 end
 
 # `dump` of `v` reads back to `v`; recorded for Python to read too.
-def round_trip(v : TapeAny, msg : String) : String
+def round_trip(v: TapeAny, msg: String) -> String
   text = TOML.dump(v)
   back = reads(text, "#{msg}: the dump reads back")
   assert_true(back == v, "#{msg}: the dump reads back equal\n#{text}")
@@ -210,12 +210,12 @@ end
 # A small generator of its own (xorshift64*), so the random documents are
 # the same on every run and every target.
 class Rng
-  @state : UInt64
+  @state: UInt64
 
-  def initialize(@state : UInt64)
+  def initialize(@state: UInt64)
   end
 
-  def draw : UInt64
+  def draw -> UInt64
     x = @state
     x = x ^ x.unsafe_shr(12)
     x = x ^ x.unsafe_shl(25)
@@ -224,15 +224,15 @@ class Rng
     x &* 0x2545F4914F6CDD1D_u64
   end
 
-  def below(n : Int32) : Int32
+  def below(n: Int32) -> Int32
     (draw % n.to_u64).to_i32
   end
 
-  def chance(n : Int32) : Bool
+  def chance(n: Int32) -> Bool
     below(n) == 0
   end
 
-  def pick(items : Array(String)) : String
+  def pick(items: Array(String)) -> String
     items[below(items.size)]
   end
 end
@@ -246,14 +246,14 @@ TRICKY = ["\"", "'", "\\", "\n", "\r", "\t", "\b", "\f", "\u0000", "\u0001", "\u
 PLAIN = ["a", "b", "c", "x", "y", "key", "name", "value", "1", "42", "-", "_", "Z", "dog", "ʎǝʞ"]
 WORDS = ["a", "b", "site", "fruit", "x", "1234", "bare-key", "under_score", "A", "-", "_", "0"]
 
-def gen_string(rng : Rng) : String
+def gen_string(rng: Rng) -> String
   n = rng.below(9)
   out = ""
   n.times { out << (rng.chance(2) ? rng.pick(TRICKY) : rng.pick(PLAIN)) }
   out.to_s
 end
 
-def gen_key(rng : Rng) : String
+def gen_key(rng: Rng) -> String
   r = rng.below(8)
   return rng.pick(WORDS) if r < 4
   return rng.pick(WORDS) + rng.pick(WORDS) if r == 4
@@ -265,19 +265,19 @@ INT_SPECIALS   = [0_i64, 1_i64, -1_i64, 9223372036854775807_i64, -92233720368547
 FLOAT_SPECIALS = [0.0, -0.0, 0.1, 1.5, -2.5e-3, 5.0e-324, 2.2250738585072014e-308, 1.7976931348623157e308,
                   1.0e20, 1.0e-7, 123456789012345680.0, 0.30000000000000004, 1.0 / 0.0, -1.0 / 0.0, 0.0 / 0.0]
 
-def gen_int(rng : Rng) : Int64
+def gen_int(rng: Rng) -> Int64
   return INT_SPECIALS[rng.below(INT_SPECIALS.size)] if rng.chance(3)
   v = rng.draw.unsafe_shr(1 + rng.below(63)).to_i64
   rng.chance(2) ? -v : v
 end
 
-def gen_float(rng : Rng) : Float64
+def gen_float(rng: Rng) -> Float64
   return FLOAT_SPECIALS[rng.below(FLOAT_SPECIALS.size)] if rng.chance(3)
   mantissa = (rng.below(2000001) - 1000000).to_f64
   mantissa * (10.0 ** (rng.below(61) - 30))
 end
 
-def gen_datetime(rng : Rng) : TOMLDateTime
+def gen_datetime(rng: Rng) -> TOMLDateTime
   year = 1 + rng.below(9999)
   month = 1 + rng.below(12)
   day = 1 + rng.below(TOMLDateTime.days_in_month(year, month))
@@ -299,13 +299,13 @@ def gen_datetime(rng : Rng) : TOMLDateTime
   end
 end
 
-def keep_text(text : String, into : String::Builder) : String
+def keep_text(text: String, into: String::Builder) -> String
   from = into.bytesize
   into << text
   into.finish[from, text.bytesize]
 end
 
-def gen_scalar(rng : Rng, texts : String::Builder) : TapeAny
+def gen_scalar(rng: Rng, texts: String::Builder) -> TapeAny
   r = rng.below(6)
   return TapeAny.new(keep_text(gen_string(rng), texts)) if r < 2
   return TapeAny.new(gen_int(rng)) if r == 2
@@ -314,18 +314,18 @@ def gen_scalar(rng : Rng, texts : String::Builder) : TapeAny
   TapeAny.new(gen_datetime(rng))
 end
 
-def gen_table(rng : Rng, depth : Int32, least : Int32,
-              arrays : SlicePool(TapeAny),
-              maps : SlicePool(TapePair(TapeAny)?),
-              texts : String::Builder) : TapeMap(TapeAny)
+def gen_table(rng: Rng, depth: Int32, least: Int32,
+              arrays: SlicePool(TapeAny),
+              maps: SlicePool(TapePair(TapeAny)?),
+              texts: String::Builder) -> TapeMap(TapeAny)
   gen_table_into(TapeMap(TapeAny).new(maps), rng, depth, least,
     arrays, maps, texts)
 end
 
-def gen_table_into(pairs : TapeMap(TapeAny), rng : Rng, depth : Int32,
-                   least : Int32, arrays : SlicePool(TapeAny),
-                   maps : SlicePool(TapePair(TapeAny)?),
-                   texts : String::Builder) : TapeMap(TapeAny)
+def gen_table_into(pairs: TapeMap(TapeAny), rng: Rng, depth: Int32,
+                   least: Int32, arrays: SlicePool(TapeAny),
+                   maps: SlicePool(TapePair(TapeAny)?),
+                   texts: String::Builder) -> TapeMap(TapeAny)
   n = least + rng.below(5)
   tries = 0
   while pairs.size < n && tries < 20
@@ -338,9 +338,9 @@ def gen_table_into(pairs : TapeMap(TapeAny), rng : Rng, depth : Int32,
   pairs
 end
 
-def gen_value(rng : Rng, depth : Int32, arrays : SlicePool(TapeAny),
-              maps : SlicePool(TapePair(TapeAny)?),
-              texts : String::Builder) : TapeAny
+def gen_value(rng: Rng, depth: Int32, arrays: SlicePool(TapeAny),
+              maps: SlicePool(TapePair(TapeAny)?),
+              texts: String::Builder) -> TapeAny
   r = rng.below(20)
   return gen_scalar(rng, texts) if r < 10 || depth > 4
   if r < 13
@@ -364,22 +364,22 @@ end
 # format allows for it, so that what the reader is held to is the
 # value, not one writer's habits.
 class Scribe
-  @rng : Rng
-  @out : String::Builder
-  @paths : SlicePool(String)
-  @value_pairs : SlicePool(Tuple(SlicePool::Run(String), TapeAny))
+  @rng: Rng
+  @out: String::Builder
+  @paths: SlicePool(String)
+  @value_pairs: SlicePool(Tuple(SlicePool::Run(String), TapeAny))
 
-  def initialize(@rng : Rng)
+  def initialize(@rng: Rng)
     @out = String::Builder.new
     @paths = SlicePool(String).new
     @value_pairs = SlicePool(Tuple(SlicePool::Run(String), TapeAny)).new
   end
 
-  def text : String
+  def text -> String
     @out.to_s
   end
 
-  def blanks : String
+  def blanks -> String
     r = @rng.below(6)
     return " " if r < 3
     return "" if r == 3
@@ -387,11 +387,11 @@ class Scribe
     "  \t "
   end
 
-  def newline : String
+  def newline -> String
     @rng.chance(4) ? "\r\n" : "\n"
   end
 
-  def comment_text : String
+  def comment_text -> String
     out = ""
     out << "#"
     @rng.below(6).times { out << @rng.pick(["a", " ", "\t", "#", "\"", "'", "é", "😀", "=", "[", "\\"]) }
@@ -400,7 +400,7 @@ class Scribe
 
   # The end of a statement's line, and now and then a blank line or a
   # comment line after it.
-  def line_end : Nil
+  def line_end -> Nil
     @out << blanks
     @out << comment_text if @rng.chance(4)
     @out << newline
@@ -411,7 +411,7 @@ class Scribe
     end
   end
 
-  def bare?(key : String) : Bool
+  def bare?(key: String) -> Bool
     return false if key.empty?
     key.each_char do |c|
       return false unless (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '_' || c == '-'
@@ -419,20 +419,20 @@ class Scribe
     true
   end
 
-  def control?(c : Char) : Bool
+  def control?(c: Char) -> Bool
     code = c.ord
     (code < 32 && c != '\t') || code == 127
   end
 
   # Holds nothing a literal string cannot.
-  def literal_ok?(text : String) : Bool
+  def literal_ok?(text: String) -> Bool
     text.each_char do |c|
       return false if c == '\'' || control?(c)
     end
     true
   end
 
-  def hex_escape(c : Char) : String
+  def hex_escape(c: Char) -> String
     code = c.ord
     if code <= 0xFFFF && @rng.chance(2)
       "\\u" + code.to_s(16).rjust(4, '0')
@@ -443,7 +443,7 @@ class Scribe
 
   # One character inside a basic string, escaped as it must be or, now
   # and then, as it may be.
-  def basic_char(c : Char) : String
+  def basic_char(c: Char) -> String
     return "\\\"" if c == '"'
     return "\\\\" if c == '\\'
     if control?(c) || (c == '\t' && @rng.chance(2))
@@ -461,7 +461,7 @@ class Scribe
     c.to_s
   end
 
-  def basic(text : String) : String
+  def basic(text: String) -> String
     out = ""
     out << "\""
     text.each_char { |c| out << basic_char(c) }
@@ -469,14 +469,14 @@ class Scribe
     out.to_s
   end
 
-  def literal(text : String) : String
+  def literal(text: String) -> String
     "'" + text + "'"
   end
 
   # A multi-line basic string: line breaks raw (LF or CRLF) or escaped,
   # a quote escaped whenever two raw ones came before it, and line-ending
   # backslashes dropped in where the next thing written is not blank.
-  def multiline_basic(text : String) : String
+  def multiline_basic(text: String) -> String
     out = ""
     out << "\"\"\""
     first = true
@@ -525,7 +525,7 @@ class Scribe
   # Holds nothing a multi-line literal string cannot: no `'''`, no
   # control but tab and LF (a CR would come back as part of a CRLF read
   # as LF, or not at all).
-  def multiline_literal_ok?(text : String) : Bool
+  def multiline_literal_ok?(text: String) -> Bool
     return false if text.includes?("'''")
     text.each_char do |c|
       return false if control?(c) && c != '\n'
@@ -533,7 +533,7 @@ class Scribe
     true
   end
 
-  def multiline_literal(text : String) : String
+  def multiline_literal(text: String) -> String
     out = ""
     out << "'''"
     out << "\n" if text.starts_with?('\n') || @rng.chance(3)
@@ -548,7 +548,7 @@ class Scribe
     out.to_s
   end
 
-  def string_text(text : String) : String
+  def string_text(text: String) -> String
     r = @rng.below(4)
     return literal(text) if r == 1 && literal_ok?(text)
     return multiline_basic(text) if r == 2
@@ -556,13 +556,13 @@ class Scribe
     basic(text)
   end
 
-  def key_part(key : String) : String
+  def key_part(key: String) -> String
     return key if bare?(key) && !@rng.chance(5)
     return literal(key) if literal_ok?(key) && @rng.chance(2)
     basic(key)
   end
 
-  def key_path(parts : Array(String) | SlicePool::Run(String)) : String
+  def key_path(parts: Array(String) | SlicePool::Run(String)) -> String
     out = ""
     parts.each_with_index do |part, i|
       if i > 0
@@ -574,7 +574,7 @@ class Scribe
   end
 
   # `_` between two digits, now and then.
-  def underscored(digits : String) : String
+  def underscored(digits: String) -> String
     out = ""
     last_digit = false
     digits.each_char do |c|
@@ -585,7 +585,7 @@ class Scribe
     out.to_s
   end
 
-  def int_text(v : Int64) : String
+  def int_text(v: Int64) -> String
     r = @rng.below(5)
     if v >= 0 && r >= 2
       base = r == 2 ? 16 : (r == 3 ? 8 : 2)
@@ -601,7 +601,7 @@ class Scribe
     underscored(text)
   end
 
-  def float_text(f : Float64) : String
+  def float_text(f: Float64) -> String
     return @rng.pick(["nan", "+nan", "-nan"]) if f != f
     return @rng.pick(["inf", "+inf"]) if f > 1.7976931348623157e308
     return "-inf" if f < -1.7976931348623157e308
@@ -619,7 +619,7 @@ class Scribe
     out.to_s
   end
 
-  def datetime_text(d : TOMLDateTime) : String
+  def datetime_text(d: TOMLDateTime) -> String
     out = ""
     unless d.local_time?
       out << d.year.to_s.rjust(4, '0') << "-" << d.month.to_s.rjust(2, '0') << "-" << d.day.to_s.rjust(2, '0')
@@ -653,7 +653,7 @@ class Scribe
   end
 
   # Between two array items: blanks, and line breaks and comments.
-  def array_space : String
+  def array_space -> String
     out = ""
     out << blanks if @rng.chance(2)
     while @rng.chance(4)
@@ -663,8 +663,8 @@ class Scribe
     out.to_s
   end
 
-  def path_with(prefix : Array(String) | SlicePool::Run(String),
-                key : String) : SlicePool::Run(String)
+  def path_with(prefix: Array(String) | SlicePool::Run(String),
+                key: String) -> SlicePool::Run(String)
     path = @paths.alloc_slice(prefix.size + 1)
     prefix.each_with_index { |part, i| path[i] = part }
     path[prefix.size] = key
@@ -673,7 +673,7 @@ class Scribe
 
   # A table's pairs as dotted keys: a sub-table with something in it
   # spread into longer keys, now and then.
-  def flatten(pairs : TapeMap(TapeAny), prefix : Array(String) | SlicePool::Run(String), into : Array(Tuple(SlicePool::Run(String), TapeAny))) : Nil
+  def flatten(pairs: TapeMap(TapeAny), prefix: Array(String) | SlicePool::Run(String), into: Array(Tuple(SlicePool::Run(String), TapeAny))) -> Nil
     pairs.each do |key, item|
       parts = path_with(prefix, key)
       if item.kind == TapeAny::KIND_TABLE && item.size > 0 && @rng.chance(2)
@@ -684,7 +684,7 @@ class Scribe
     end
   end
 
-  def value_pairs(v : TapeAny) : SlicePool::Run(Tuple(SlicePool::Run(String), TapeAny))
+  def value_pairs(v: TapeAny) -> SlicePool::Run(Tuple(SlicePool::Run(String), TapeAny))
     pairs = [] of Tuple(SlicePool::Run(String), TapeAny)
     flatten(v.as_h, [] of String, pairs)
     empty_path = @paths.alloc_slice(0, "")
@@ -693,11 +693,11 @@ class Scribe
     run
   end
 
-  def value_text(v : TapeAny) : String
+  def value_text(v: TapeAny) -> String
     String.build { |writer| value_text(v, writer) }
   end
 
-  def value_text(v : TapeAny, writer : String::Builder) : Nil
+  def value_text(v: TapeAny, writer: String::Builder) -> Nil
     k = v.kind
     if k == TapeAny::KIND_STRING
       writer << string_text(v.as_s)
@@ -732,7 +732,7 @@ class Scribe
     end
   end
 
-  def array_of_tables?(v : TapeAny) : Bool
+  def array_of_tables?(v: TapeAny) -> Bool
     return false unless v.kind == TapeAny::KIND_ARRAY && v.size > 0
     v.as_a.each { |item| return false unless item.kind == TapeAny::KIND_TABLE }
     true
@@ -741,7 +741,7 @@ class Scribe
   # One table section: its pairs, in a shuffled order (dotted keys may
   # come out of order), then the tables and arrays of tables chosen to
   # go under headers of their own.
-  def section(pairs : TapeMap(TapeAny), path : Array(String) | SlicePool::Run(String)) : Nil
+  def section(pairs: TapeMap(TapeAny), path: Array(String) | SlicePool::Run(String)) -> Nil
     lines = [] of Tuple(SlicePool::Run(String), TapeAny)
     headed = [] of Tuple(String, TapeAny)
     pairs.each do |key, item|
@@ -1146,10 +1146,10 @@ refusals = [
 # corpus hand Python the same value as JSON.
 @[OnTape]
 struct Inner
-  getter x : Int32
-  getter label : String?
+  getter x: Int32
+  getter label: String?
 
-  def initialize(@x : Int32, @label : String?)
+  def initialize(@x: Int32, @label: String?)
   end
 
   derive serializable, yaml_serializable, toml_serializable
@@ -1157,23 +1157,23 @@ end
 
 @[OnTape]
 struct Record
-  getter name : String
-  getter tags : Array(String)
-  getter weights : Hash(String, Float64)
-  getter count : Int64
-  getter small : UInt8
-  getter big : UInt64
-  getter ratio : Float64
-  getter flag : Bool
-  getter note : String?
-  getter inner : Inner
-  getter inners : Array(Inner)
-  getter maybe : Inner?
+  getter name: String
+  getter tags: Array(String)
+  getter weights: Hash(String, Float64)
+  getter count: Int64
+  getter small: UInt8
+  getter big: UInt64
+  getter ratio: Float64
+  getter flag: Bool
+  getter note: String?
+  getter inner: Inner
+  getter inners: Array(Inner)
+  getter maybe: Inner?
 
   # No Array(Array(Int32)): a round's array is freed with the round, so
   # TOML refuses to read an array of arrays into a type (SPEC 1.9).
 
-  def initialize(@name : String, @tags : Array(String), @weights : Hash(String, Float64), @count : Int64, @small : UInt8, @big : UInt64, @ratio : Float64, @flag : Bool, @note : String?, @inner : Inner, @inners : Array(Inner), @maybe : Inner?)
+  def initialize(@name: String, @tags: Array(String), @weights: Hash(String, Float64), @count: Int64, @small: UInt8, @big: UInt64, @ratio: Float64, @flag: Bool, @note: String?, @inner: Inner, @inners: Array(Inner), @maybe: Inner?)
   end
 
   derive serializable, yaml_serializable, toml_serializable
@@ -1181,12 +1181,12 @@ end
 
 @[OnTape]
 struct Stamped
-  getter at : TOMLDateTime
-  getter days : Array(TOMLDateTime)
-  getter extra : TapeAny
-  getter by_name : Hash(String, Inner)
+  getter at: TOMLDateTime
+  getter days: Array(TOMLDateTime)
+  getter extra: TapeAny
+  getter by_name: Hash(String, Inner)
 
-  def initialize(@at : TOMLDateTime, @days : Array(TOMLDateTime), @extra : TapeAny, @by_name : Hash(String, Inner))
+  def initialize(@at: TOMLDateTime, @days: Array(TOMLDateTime), @extra: TapeAny, @by_name: Hash(String, Inner))
   end
 
   derive toml_serializable
@@ -1194,9 +1194,9 @@ end
 
 @[OnTape]
 struct Spot
-  getter x : Float64
-  getter name : String
-  getter note : String?
+  getter x: Float64
+  getter name: String
+  getter note: String?
 
   derive toml_serializable
 end
@@ -1204,11 +1204,11 @@ end
 # Fields with defaults, as the json and yaml exercises' `Listener` has them.
 @[OnTape]
 struct Listener
-  @port : Int32 = 8080
-  @host : String? = "localhost"
+  @port: Int32 = 8080
+  @host: String? = "localhost"
   getter port
   getter host
-  getter name : String
+  getter name: String
 
   derive toml_serializable
 end

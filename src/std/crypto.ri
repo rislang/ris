@@ -35,14 +35,14 @@ import std/digest::{Digest}
 
 @[OnTape]
 pub class HMAC
-  @inner : Digest
-  @outer : Digest
-  @inner_start : Digest
-  @outer_start : Digest
-  @hashed : Array::View(UInt8)
-  @finished : Bool
+  @inner: Digest
+  @outer: Digest
+  @inner_start: Digest
+  @outer_start: Digest
+  @hashed: Array::View(UInt8)
+  @finished: Bool
 
-  def initialize(algorithm : H.class, key : String | Array::View(UInt8)) forall H
+  def initialize(algorithm: H.class, key: String | Array::View(UInt8)) forall H
     @inner = algorithm.new
     @outer = algorithm.new
     @inner_start = algorithm.new
@@ -76,26 +76,26 @@ pub class HMAC
     @outer.copy_from(@outer_start)
   end
 
-  def self.digest(algorithm : H.class, key : String | Array::View(UInt8), data : String | Array::View(UInt8)) : Array(UInt8) forall H
+  def self.digest(algorithm: H.class, key: String | Array::View(UInt8), data: String | Array::View(UInt8)) -> Array(UInt8) forall H
     HMAC.new(algorithm, key).update(data).final
   end
 
-  def self.hexdigest(algorithm : H.class, key : String | Array::View(UInt8), data : String | Array::View(UInt8)) : String forall H
+  def self.hexdigest(algorithm: H.class, key: String | Array::View(UInt8), data: String | Array::View(UInt8)) -> String forall H
     HMAC.new(algorithm, key).update(data).hexfinal
   end
 
   # Bytes in a MAC: the hash's digest size.
-  def digest_size : Int32
+  def digest_size -> Int32
     @hashed.size
   end
 
-  def update(data : String | Array::View(UInt8)) : self
+  def update(data: String | Array::View(UInt8)) -> self
     raise "HMAC: update after final; reset first" if @finished
     @inner.update(data)
     self
   end
 
-  def update(data : String | Array::View(UInt8), count : Int32) : self
+  def update(data: String | Array::View(UInt8), count: Int32) -> self
     raise "HMAC: update after final; reset first" if @finished
     @inner.update(data, count)
     self
@@ -103,7 +103,7 @@ pub class HMAC
 
   # The MAC, into the first `digest_size` bytes of *dst*, with nothing
   # allocated.
-  def final(dst : Array(UInt8)) : Nil
+  def final(dst: Array(UInt8)) -> Nil
     raise "HMAC: final called twice; reset first" if @finished
     raise "HMAC: #{dst.size} bytes cannot hold a #{digest_size}-byte MAC" if dst.size < digest_size
     @inner.final(@hashed)
@@ -112,18 +112,18 @@ pub class HMAC
     @finished = true
   end
 
-  def final : Array(UInt8)
+  def final -> Array(UInt8)
     mac = Array(UInt8).new(digest_size, 0_u8)
     final(mac)
     mac
   end
 
-  def hexfinal : String
+  def hexfinal -> String
     CryptoBytes.hex(final)
   end
 
   # Ready for the next message under the same key.
-  def reset : Nil
+  def reset -> Nil
     @inner.copy_from(@inner_start)
     @outer.copy_from(@outer_start)
     @finished = false
@@ -136,13 +136,13 @@ end
 # An empty salt is the RFC's default, a hash's length of zeros, which is
 # the same key to HMAC.
 pub struct HKDF
-  def self.extract(algorithm : H.class, salt : String | Array::View(UInt8), ikm : String | Array::View(UInt8)) : Array(UInt8) forall H
+  def self.extract(algorithm: H.class, salt: String | Array::View(UInt8), ikm: String | Array::View(UInt8)) -> Array(UInt8) forall H
     HMAC.digest(algorithm, salt, ikm)
   end
 
   # At most 255 hashes' worth of bytes, which is what a one-byte block
   # counter can number.
-  def self.expand(algorithm : H.class, prk : String | Array::View(UInt8), info : String | Array::View(UInt8), length : Int32) : Array(UInt8) forall H
+  def self.expand(algorithm: H.class, prk: String | Array::View(UInt8), info: String | Array::View(UInt8), length: Int32) -> Array(UInt8) forall H
     mac = HMAC.new(algorithm, prk)
     size = mac.digest_size
     if length < 0 || length > 255 * size
@@ -168,7 +168,7 @@ pub struct HKDF
     okm
   end
 
-  def self.derive(algorithm : H.class, ikm : String | Array::View(UInt8), salt : String | Array::View(UInt8), info : String | Array::View(UInt8), length : Int32) : Array(UInt8) forall H
+  def self.derive(algorithm: H.class, ikm: String | Array::View(UInt8), salt: String | Array::View(UInt8), info: String | Array::View(UInt8), length: Int32) -> Array(UInt8) forall H
     expand(algorithm, extract(algorithm, salt, ikm), info, length)
   end
 end
@@ -177,7 +177,7 @@ end
 # from a password, made deliberately slow by *iterations*. OWASP's figure
 # for HMAC-SHA256 is 600,000.
 pub struct PBKDF2
-  def self.derive(algorithm : H.class, password : String | Array::View(UInt8), salt : String | Array::View(UInt8), iterations : Int32, length : Int32) : Array(UInt8) forall H
+  def self.derive(algorithm: H.class, password: String | Array::View(UInt8), salt: String | Array::View(UInt8), iterations: Int32, length: Int32) -> Array(UInt8) forall H
     raise "PBKDF2: the iteration count must be at least 1, not #{iterations}" if iterations < 1
     raise "PBKDF2: the key length must be at least 1 byte, not #{length}" if length < 1
     mac = HMAC.new(algorithm, password)
@@ -225,7 +225,7 @@ pub struct Subtle
   # differences are gathered with `|` rather than tested one at a time.
   # Byte strings of different sizes answer false at once, so the size is
   # not a secret this keeps.
-  def self.constant_time_compare(a : String | Array::View(UInt8), b : String | Array::View(UInt8)) : Bool
+  def self.constant_time_compare(a: String | Array::View(UInt8), b: String | Array::View(UInt8)) -> Bool
     pa, na = CryptoBytes.of(a)
     pb, nb = CryptoBytes.of(b)
     return false if na != nb
@@ -242,11 +242,11 @@ end
 struct CryptoBytes
   alias Data = String | Array::View(UInt8)
 
-  def self.of(data : Data) : Tuple(Data, Int32)
+  def self.of(data: Data) -> Tuple(Data, Int32)
     {data, data.is_a?(String) ? data.bytesize : data.size}
   end
 
-  def self.hex(bytes : Array(UInt8)) : String
+  def self.hex(bytes: Array(UInt8)) -> String
     String.new(bytes.size * 2) do |buf|
       i = 0
       while i < bytes.size
@@ -258,7 +258,7 @@ struct CryptoBytes
     end
   end
 
-  private def self.nibble(n : Int32) : UInt8
+  private def self.nibble(n: Int32) -> UInt8
     n < 10 ? (48 + n).to_u8 : (87 + n).to_u8
   end
 end

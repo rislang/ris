@@ -51,7 +51,7 @@ module constants
 
 VALUES = Array(Int32).new(2) { |i| i + 20 }
 
-pub def answer : Int32
+pub def answer -> Int32
   VALUES[0] + VALUES[1] + 1
 end
 
@@ -67,12 +67,12 @@ cat > derived.ri <<'EOF'
 module derived
 
 pub trait Answer
-  abstract def answer : Int32
+  abstract def answer -> Int32
 end
 
 pub macro own(declaration)
   impl ::Derived::Answer for {{ declaration[:name].id }}
-    def answer : Int32
+    def answer -> Int32
       42
     end
   end
@@ -96,11 +96,11 @@ module conditional
 {% if true %}
   pub struct Value
     {% if true %}
-      def answer : Int32
+      def answer -> Int32
         42
       end
     {% else %}
-      def answer : Int32
+      def answer -> Int32
         41
       end
     {% end %}
@@ -118,11 +118,11 @@ mkdir proj
 cat > proj/m.ri <<'EOF'
 module m
 
-pub def greet(name : String) : String
+pub def greet(name: String) -> String
   "hello " + name
 end
 
-private def answer : Int32
+private def answer -> Int32
   41 + 1
 end
 
@@ -154,7 +154,7 @@ spec 1.1
   answer == 42
 end
 
-private def boom : Nil
+private def boom -> Nil
   raise "the block panics here"
 end
 EOF
@@ -162,7 +162,7 @@ EOF
 cat > proj/t.ri <<'EOF'
 module t
 
-private def two : Int32
+private def two -> Int32
   2
 end
 
@@ -256,7 +256,7 @@ end" "spec 1.1 at bad/n.ri:3 checks nothing; add a line that is a Bool"
 
 refused n2.ri "module n2
 
-private def one : Int32
+private def one -> Int32
   1
 end
 
@@ -266,7 +266,7 @@ end" "spec 1.1 at bad/n2.ri:7 checks nothing; add a line that is a Bool"
 
 refused q.ri "module q
 
-private def maybe(flag : Bool) : Bool?
+private def maybe(flag: Bool) -> Bool?
   flag ? true : nil
 end
 
@@ -283,7 +283,7 @@ end" "nothing runs after \`todo\`; move it to the end of the block"
 
 refused o.ri "module o
 
-private def later : Nil
+private def later -> Nil
   todo \"no\"
 end
 

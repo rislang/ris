@@ -2,13 +2,13 @@
 module test/ris/refused/yield_class_store
 
 class Box
-  getter v : Int32
+  getter v: Int32
 
-  def initialize(@v : Int32)
+  def initialize(@v: Int32)
   end
 end
 
-def each_box(& : Box -> Nil) : Nil
+def each_box(& : Box -> Nil) -> Nil
   3.times { |i| yield Box.new(i); nil }
   nil
 end

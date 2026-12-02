@@ -6,14 +6,14 @@ module calc/ast
 # or propagates with `!`.
 @[OnTape]
 pub struct UnknownName
-  getter name : String
+  getter name: String
 
-  def initialize(@name : String)
+  def initialize(@name: String)
   end
 end
 
 impl Error for UnknownName
-  def message : String
+  def message -> String
     "unknown name '#{name}'"
   end
 end
@@ -24,7 +24,7 @@ pub struct DividedByZero
 end
 
 impl Error for DividedByZero
-  def message : String
+  def message -> String
     "divided by zero"
   end
 end
@@ -32,48 +32,48 @@ end
 # The one thing every node can do. A trait rather than a base class, because
 # there is nothing to inherit and R-3 has no opinion to break here.
 pub trait Node
-  abstract def evaluate(scope : Hash(String, Int32)) : Int32 | UnknownName | DividedByZero
+  abstract def evaluate(scope: Hash(String, Int32)) -> Int32 | UnknownName | DividedByZero
 end
 
 pub struct Number
-  getter value : Int32
+  getter value: Int32
 
-  def initialize(@value : Int32)
+  def initialize(@value: Int32)
   end
 end
 
 impl Node for Number
-  def evaluate(scope : Hash(String, Int32)) : Int32 | UnknownName | DividedByZero
+  def evaluate(scope: Hash(String, Int32)) -> Int32 | UnknownName | DividedByZero
     value
   end
 end
 
 @[OnTape]
 pub struct Name
-  getter name : String
+  getter name: String
 
-  def initialize(@name : String)
+  def initialize(@name: String)
   end
 end
 
 impl Node for Name
-  def evaluate(scope : Hash(String, Int32)) : Int32 | UnknownName | DividedByZero
+  def evaluate(scope: Hash(String, Int32)) -> Int32 | UnknownName | DividedByZero
     return UnknownName.new(name) unless scope.has_key?(name)
     scope[name]
   end
 end
 
 pub class Binary
-  getter op : Char
-  getter left : Number | Name | Binary
-  getter right : Number | Name | Binary
+  getter op: Char
+  getter left: Number | Name | Binary
+  getter right: Number | Name | Binary
 
-  def initialize(@op : Char, @left : Number | Name | Binary, @right : Number | Name | Binary)
+  def initialize(@op: Char, @left: Number | Name | Binary, @right: Number | Name | Binary)
   end
 end
 
 impl Node for Binary
-  def evaluate(scope : Hash(String, Int32)) : Int32 | UnknownName | DividedByZero
+  def evaluate(scope: Hash(String, Int32)) -> Int32 | UnknownName | DividedByZero
     a = left.evaluate(scope)!
     b = right.evaluate(scope)!
 

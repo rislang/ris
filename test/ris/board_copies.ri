@@ -1,6 +1,6 @@
 # spec: 5.6@10d17e95
 @[PointerUnsafe("gate reads container capacity without exposing a new API")]
-def board_capacity(value : T) : UInt64 forall T
+def board_capacity(value: T) -> UInt64 forall T
   state = pointerof(value.@state).value
   (state + 2_i64).value
 end
@@ -12,16 +12,16 @@ end
 
 @[OnTape]
 struct BoardNested
-  getter text : String
-  getter items : Array(String)
-  getter tree : RisTree(String)
-  getter color : BoardColor
-  getter choice : String | Int64
-  getter again : Array(String)
+  getter text: String
+  getter items: Array(String)
+  getter tree: RisTree(String)
+  getter color: BoardColor
+  getter choice: String | Int64
+  getter again: Array(String)
 
-  def initialize(@text : String, @items : Array(String), @tree : RisTree(String),
-                 @color : BoardColor, @choice : String | Int64,
-                 @again : Array(String))
+  def initialize(@text: String, @items: Array(String), @tree: RisTree(String),
+                 @color: BoardColor, @choice: String | Int64,
+                 @again: Array(String))
   end
 end
 

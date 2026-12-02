@@ -1,23 +1,23 @@
 # spec: 2.3@91ca936c
 class Leaf
-  property n : Int32
+  property n: Int32
 
-  def initialize(@n : Int32)
+  def initialize(@n: Int32)
   end
 end
 
 class Pair
-  getter a : Leaf
-  getter b : Leaf
+  getter a: Leaf
+  getter b: Leaf
 
-  def initialize(@a : Leaf, @b : Leaf)
+  def initialize(@a: Leaf, @b: Leaf)
   end
 end
 
 class Child < Pair
-  getter extra : Leaf
+  getter extra: Leaf
 
-  def initialize(a : Leaf, b : Leaf, @extra : Leaf)
+  def initialize(a: Leaf, b: Leaf, @extra: Leaf)
     super(a, b)
   end
 end
@@ -33,15 +33,15 @@ values[0].n = 10
 raise "array sharing" unless values[1].n == 8 && leaf.n == 8
 
 class TextHolder
-  getter text : String
-  getter values : Array(String)
+  getter text: String
+  getter values: Array(String)
 
-  def initialize(@text : String, @values : Array(String))
+  def initialize(@text: String, @values: Array(String))
   end
 end
 
 class RetainedClassCopy
-  @@value : TextHolder? = nil
+  @@value: TextHolder? = nil
 
   def self.make
     tape do

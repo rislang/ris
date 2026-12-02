@@ -89,18 +89,18 @@ import std/uri::{URI}
 # a pattern. `Router#handle` panics with its `message`.
 @[OnTape]
 pub struct RouterError
-  getter reason : String
+  getter reason: String
 
-  def initialize(@reason : String)
+  def initialize(@reason: String)
   end
 
-  def to_s : String
+  def to_s -> String
     "Router: " + @reason
   end
 end
 
 impl Error for RouterError
-  def message : String
+  def message -> String
     "Router: " + @reason
   end
 end
@@ -108,35 +108,35 @@ end
 # A wildcard's name and value, as `Pattern#match_pieces` reads them.
 @[OnTape]
 pub struct Capture
-  getter name : String
-  getter value : String
+  getter name: String
+  getter value: String
 
-  def initialize(@name : String, @value : String)
+  def initialize(@name: String, @value: String)
   end
 end
 
 @[OnTape]
 pub struct Captures
-  getter entries : Array(Capture)
+  getter entries: Array(Capture)
 
   def initialize
     @entries = Array(Capture).new
   end
 
-  def add(name : String, value : String) : Nil
+  def add(name: String, value: String) -> Nil
     @entries << Capture.new(name, value)
   end
 
-  def clear : Nil
+  def clear -> Nil
     @entries.clear
   end
 
-  def [](name : String) : String
+  def [](name: String) -> String
     @entries.each { |entry| return entry.value if entry.name == name }
     raise "no route capture #{name}"
   end
 
-  def to_h : Hash(String, String)
+  def to_h -> Hash(String, String)
     result = {} of String => String
     @entries.each { |entry| result[entry.name] = entry.value }
     result
@@ -165,30 +165,30 @@ pub struct Pattern
   DISJOINT      = 3
   OVERLAPS      = 4
 
-  getter method : String
-  getter host : String
-  @text : String
+  getter method: String
+  getter host: String
+  @text: String
   # The path, a view of the text: its segments are read from it each time
   # (a literal percent-decoded as it is compared), so a Pattern holds no
   # data of its own and an Array(Pattern) is flat (SPEC 2.1).
-  @path : String
+  @path: String
   # How many segments the path has, and the kind of its last.
-  @count : Int32
-  @last : Int32
+  @count: Int32
+  @last: Int32
 
-  protected def path : String
+  protected def path -> String
     @path
   end
 
-  protected def count : Int32
+  protected def count -> Int32
     @count
   end
 
-  protected def initialize(@text : String, @method : String, @host : String, @path : String, @count : Int32, @last : Int32)
+  protected def initialize(@text: String, @method: String, @host: String, @path: String, @count: Int32, @last: Int32)
   end
 
   # The pattern as it was written.
-  def to_s : String
+  def to_s -> String
     @text
   end
 
@@ -198,7 +198,7 @@ pub struct Pattern
   # segment, `{$}` or `{name...}` before the end, a name that is not an
   # identifier or is used twice, a malformed percent escape. The Pattern
   # views *text*.
-  def self.parse(text : String) : Pattern | RouterError
+  def self.parse(text: String) -> Pattern | RouterError
     return refused(text, "it is empty") if text.empty?
     p = text
     n = text.bytesize
@@ -260,7 +260,7 @@ pub struct Pattern
 
   # Where the segment starting at the `/` at *at* of *path* ends: the next
   # `/` or the end; a trailing slash ends at once.
-  protected def self.segment_end(path : String, at : Int32) : Int32
+  protected def self.segment_end(path: String, at: Int32) -> Int32
     size = path.bytesize
     stop = at + 1
     return stop if stop == size
@@ -272,7 +272,7 @@ pub struct Pattern
 
   # The kind of the segment between *at* and *stop*: a trailing slash is
   # MULTI; `{$}`, `{name...}`, `{...}` by their braces; else a literal.
-  protected def self.kind_of(path : String, at : Int32, stop : Int32) : Int32
+  protected def self.kind_of(path: String, at: Int32, stop: Int32) -> Int32
     return MULTI if at + 1 == path.bytesize
     return LITERAL unless path[at + 1] == 123_u8
     length = stop - at - 1
@@ -283,7 +283,7 @@ pub struct Pattern
 
   # The segment's text: a literal still encoded, a wildcard's name, ""
   # for a trailing slash and `{$}`. A view of *path*.
-  protected def self.name_of(path : String, at : Int32, stop : Int32, kind : Int32) : String
+  protected def self.name_of(path: String, at: Int32, stop: Int32, kind: Int32) -> String
     length = stop - at - 1
     return path[at + 1, length] if kind == LITERAL
     return path[at + 2, length - 2] if kind == WILD
@@ -292,7 +292,7 @@ pub struct Pattern
   end
 
   # Whether a wildcard before *upto* in *path* is named *name*.
-  protected def self.named_before?(path : String, upto : Int32, name : String) : Bool
+  protected def self.named_before?(path: String, upto: Int32, name: String) -> Bool
     at = 0
     while at < upto
       stop = Pattern.segment_end(path, at)
@@ -304,7 +304,7 @@ pub struct Pattern
   end
 
   # Whether every `%` in *segment* starts a two-digit hex escape.
-  protected def self.escapes_ok?(segment : String) : Bool
+  protected def self.escapes_ok?(segment: String) -> Bool
     i = 0
     size = segment.bytesize
     while i < size
@@ -321,13 +321,13 @@ pub struct Pattern
 
   # The byte of the encoded *raw* at *i* decoded, and where the next one
   # starts; *raw*'s escapes were checked by `parse`.
-  protected def self.decoded_at(raw : String, i : Int32) : {UInt8, Int32}
+  protected def self.decoded_at(raw: String, i: Int32) -> {UInt8, Int32}
     return {raw[i], i + 1} unless raw[i] == 37_u8
     {(hex_value(raw[i + 1]) * 16 + hex_value(raw[i + 2])).to_u8, i + 3}
   end
 
   # Whether the encoded literal *raw* decodes to *decoded*.
-  protected def self.decodes_to?(raw : String, decoded : String) : Bool
+  protected def self.decodes_to?(raw: String, decoded: String) -> Bool
     i = 0
     j = 0
     while i < raw.bytesize
@@ -340,7 +340,7 @@ pub struct Pattern
   end
 
   # Whether two encoded literals decode to the same text.
-  protected def self.same_literal?(a : String, b : String) : Bool
+  protected def self.same_literal?(a: String, b: String) -> Bool
     i = 0
     j = 0
     while i < a.bytesize && j < b.bytesize
@@ -351,12 +351,12 @@ pub struct Pattern
     i == a.bytesize && j == b.bytesize
   end
 
-  private def self.refused(text : String, reason : String) : RouterError
+  private def self.refused(text: String, reason: String) -> RouterError
     RouterError.new("#{text.inspect} is not a pattern: #{reason}")
   end
 
   # A wildcard's name: an ASCII letter or `_`, then letters, digits, `_`.
-  def self.identifier?(name : String) : Bool
+  def self.identifier?(name: String) -> Bool
     p = name
     i = 0
     while i < name.bytesize
@@ -369,7 +369,7 @@ pub struct Pattern
   end
 
   # Whether a request of *method* is one this pattern's method takes.
-  def matches_method?(method : String) : Bool
+  def matches_method?(method: String) -> Bool
     @method.empty? || @method == method || (@method == "GET" && method == "HEAD")
   end
 
@@ -379,7 +379,7 @@ pub struct Pattern
   # *text* as `pieces` writes them; the wildcards' values, viewing them,
   # are added to *found*. False when it does not match: *found* may then
   # hold some.
-  def match(path : String, pieces : Array(String), text : String::Builder, found : Captures?) : Bool
+  def match(path: String, pieces: Array(String), text: String::Builder, found: Captures?) -> Bool
     return false unless Pattern.pieces(path, pieces, text)
     match_pieces(pieces, text.to_s, found)
   end
@@ -390,7 +390,7 @@ pub struct Pattern
   # The pieces are appended to *into*, viewing *text*, an empty builder
   # where they are written decoded and joined by `/`. False when *path*
   # is not rooted or holds a malformed escape.
-  def self.pieces(path : String, into : Array(String), text : String::Builder) : Bool
+  def self.pieces(path: String, into: Array(String), text: String::Builder) -> Bool
     return false unless path.starts_with?("/")
     size = path.bytesize
     at = 0
@@ -411,7 +411,7 @@ pub struct Pattern
 
   # `match` on a path already cut into `pieces`, whose text is *joined*.
   # The wildcards' values go to *found*, unless it is nil.
-  def match_pieces(pieces : Array(String), joined : String, found : Captures?) : Bool
+  def match_pieces(pieces: Array(String), joined: String, found: Captures?) -> Bool
     size = @path.bytesize
     at = 0
     j = 0
@@ -449,7 +449,7 @@ pub struct Pattern
     whole || j == pieces.size
   end
 
-  private def self.hex_value(byte : UInt8) : Int32
+  private def self.hex_value(byte: UInt8) -> Int32
     return byte.to_i32 - 48 if byte >= 48_u8 && byte <= 57_u8
     return byte.to_i32 - 87 if byte >= 97_u8 && byte <= 102_u8
     return byte.to_i32 - 55 if byte >= 65_u8 && byte <= 70_u8
@@ -459,21 +459,21 @@ pub struct Pattern
   # Whether this pattern matched *pieces* without its trailing wildcard
   # taking anything: `/x/` on `/x/`, not on `/x/y`. What decides whether
   # `/x` is redirected to `/x/`.
-  def exact?(pieces : Array(String)) : Bool
+  def exact?(pieces: Array(String)) -> Bool
     return true unless @last == MULTI
     pieces.size == @count && pieces.last.empty?
   end
 
   # Whether this pattern matches a strict subset of *other*'s requests,
   # methods and paths together; hosts are not compared.
-  def more_specific?(other : Pattern) : Bool
+  def more_specific?(other: Pattern) -> Bool
     relation(other) == MORE_SPECIFIC
   end
 
   # How this pattern's requests relate to *other*'s, methods and paths
   # together: `EQUIVALENT`, `MORE_GENERAL`, `MORE_SPECIFIC`, `DISJOINT` or
   # `OVERLAPS`.
-  def relation(other : Pattern) : Int32
+  def relation(other: Pattern) -> Int32
     methods = compare_methods(other)
     return DISJOINT if methods == DISJOINT
     Pattern.combine(methods, compare_paths(other))
@@ -483,7 +483,7 @@ pub struct Pattern
   # can be registered together: when they have the same host and match
   # the same requests, or some requests in common with neither more
   # specific. It names both and a request both match.
-  def conflict(other : Pattern) : String?
+  def conflict(other: Pattern) -> String?
     return nil unless @host == other.host
     methods = compare_methods(other)
     return nil if methods == DISJOINT
@@ -504,7 +504,7 @@ pub struct Pattern
     end
   end
 
-  private def compare_methods(other : Pattern) : Int32
+  private def compare_methods(other: Pattern) -> Int32
     return EQUIVALENT if @method == other.method
     return MORE_GENERAL if @method.empty?
     return MORE_SPECIFIC if other.method.empty?
@@ -513,7 +513,7 @@ pub struct Pattern
     DISJOINT
   end
 
-  private def compare_paths(other : Pattern) : Int32
+  private def compare_paths(other: Pattern) -> Int32
     theirs = other.path
     their_count = other.count
     mine_multi = @last == MULTI
@@ -542,12 +542,12 @@ pub struct Pattern
     DISJOINT
   end
 
-  protected def last_kind : Int32
+  protected def last_kind -> Int32
     @last
   end
 
   # One segment beside the one at the same place in another pattern.
-  private def compare_segments(kind : Int32, name : String, their_kind : Int32, their_name : String) : Int32
+  private def compare_segments(kind: Int32, name: String, their_kind: Int32, their_name: String) -> Int32
     return EQUIVALENT if kind == MULTI && their_kind == MULTI
     return MORE_GENERAL if kind == MULTI
     return MORE_SPECIFIC if their_kind == MULTI
@@ -562,7 +562,7 @@ pub struct Pattern
   # Two relations of parts (methods, then each segment) as the relation
   # of the whole: a superset in one part and a subset in another is
   # neither, an overlap.
-  def self.combine(first : Int32, second : Int32) : Int32
+  def self.combine(first: Int32, second: Int32) -> Int32
     case first
     when EQUIVALENT
       second
@@ -581,7 +581,7 @@ pub struct Pattern
   # segment the literal of whichever has one, else a wildcard by its name
   # (a trailing wildcard taking nothing), and what the longer has left
   # after the shorter's trailing wildcard.
-  private def common_path(other : Pattern) : String
+  private def common_path(other: Pattern) -> String
     theirs = other.path
     text = String::Builder.new
     at = 0
@@ -614,7 +614,7 @@ pub struct Pattern
 
   # A segment of a request both match: a literal decoded, a wildcard by
   # its name.
-  protected def self.write_segment(text : String::Builder, kind : Int32, name : String) : Nil
+  protected def self.write_segment(text: String::Builder, kind: Int32, name: String) -> Nil
     text << "/"
     if kind == LITERAL
       URI.decode?(name, text)
@@ -639,9 +639,9 @@ end
 # writes a 307 (to the cleaned path, or to a subtree's `/`), a 405 with
 # `Allow`, a 400 for a malformed escape, a 404 into *res*.
 pub class Router
-  @patterns : Array(Pattern)
-  @handlers : Array(Proc(Incoming, Outgoing, Hash(String, String), Nil))
-  @answering : Bool
+  @patterns: Array(Pattern)
+  @handlers: Array(Proc(Incoming, Outgoing, Hash(String, String), Nil))
+  @answering: Bool
 
   def initialize
     @patterns = [] of Pattern
@@ -651,7 +651,7 @@ pub class Router
 
   # Sends the requests *pattern* matches to the block, with the request,
   # the answer to write and the wildcards' values by name.
-  def handle(pattern : String, &handler : Incoming, Outgoing, Hash(String, String) -> Nil) : Nil
+  def handle(pattern: String, &handler: Incoming, Outgoing, Hash(String, String) -> Nil) -> Nil
     raise "Router: #{pattern.inspect} is registered after the router answered a request; patterns are registered before it serves" if @answering
     parsed = Pattern.parse(pattern).or_panic
     @patterns.each do |known|
@@ -664,13 +664,13 @@ pub class Router
   end
 
   # The patterns registered, in the order they were.
-  def patterns : Array(Pattern)
+  def patterns -> Array(Pattern)
     @patterns.dup
   end
 
   # The answer to *req*, written into *res*: its handler's, or the
   # router's own 307, 400, 404 or 405.
-  def call(req : Incoming, res : Outgoing) : Nil
+  def call(req: Incoming, res: Outgoing) -> Nil
     @answering = true
     raw = req.path
     # What answers, decided before anything is written into *res*: the
@@ -737,7 +737,7 @@ pub class Router
   # The index of the pattern that takes the request: of the host's
   # own patterns if one matches, else of those with no host, the one more
   # specific than every other that matches; -1 when none does.
-  private def find(host : String, method : String, pieces : Array(String), joined : String) : Int32
+  private def find(host: String, method: String, pieces: Array(String), joined: String) -> Int32
     unless host.empty?
       found = best(host, method, pieces, joined)
       return found if found >= 0
@@ -745,7 +745,7 @@ pub class Router
     best("", method, pieces, joined)
   end
 
-  private def best(host : String, method : String, pieces : Array(String), joined : String) : Int32
+  private def best(host: String, method: String, pieces: Array(String), joined: String) -> Int32
     chosen = -1
     i = 0
     while i < @patterns.size
@@ -765,7 +765,7 @@ pub class Router
   # slash added counts too - the request the redirect above would have
   # been, had the method matched - so `POST /x` beside `GET /x/` is 405
   # rather than 404.
-  private def allowed(host : String, path : String, pieces : Array(String), joined : String) : Array(String)
+  private def allowed(host: String, path: String, pieces: Array(String), joined: String) -> Array(String)
     slashed = [] of String
     text = String::Builder.new(path.bytesize + 1)
     Pattern.pieces(path + "/", slashed, text) unless path.ends_with?("/")
@@ -784,12 +784,12 @@ pub class Router
   # *path* - rooted - with `.` and empty segments dropped and `..` taking
   # the one before it off, its trailing slash kept: Go's `cleanPath`.
 
-  def self.clean(path : String) : String
+  def self.clean(path: String) -> String
     String.build { |w| clean(path, w) }
   end
 
-  def self.clean(path : String,
-                 writer : String::Builder) : Nil
+  def self.clean(path: String,
+                 writer: String::Builder) -> Nil
     kept = Array(String).new
     path.split('/').each do |segment|
       if segment == ".."
@@ -807,7 +807,7 @@ pub class Router
 
   # A `Host` value without its port, as Go's `stripHostPort` has it: an
   # IPv6 address in brackets loses the brackets with the port.
-  def self.host_of(value : String) : String
+  def self.host_of(value: String) -> String
     if value.starts_with?("[")
       close = value.index(']')
       return value unless close && close + 1 < value.bytesize && value[close + 1] == 58_u8
@@ -820,7 +820,7 @@ pub class Router
   end
 
   # A 307 to *path* and *query*, written into *res*.
-  def self.redirect(res : Outgoing, path : String, query : String?) : Nil
+  def self.redirect(res: Outgoing, path: String, query: String?) -> Nil
     res.status = 307
     res.header("Location") do |w|
       w << path
@@ -831,7 +831,7 @@ pub class Router
   end
 
   # *status* with *text* as a plain body, written into *res*.
-  def self.plain(res : Outgoing, status : Int32, text : String) : Nil
+  def self.plain(res: Outgoing, status: Int32, text: String) -> Nil
     res.status = status
     res.header("Content-Type", "text/plain; charset=utf-8")
     res.body << text

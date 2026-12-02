@@ -8,12 +8,12 @@ module std/tuple
 
 struct ::Tuple
   # Creates a new Tuple containing the given arguments.
-  def self.new(*args : *T)
+  def self.new(*args: *T)
     args
   end
 
   # Returns true when the tuple contains zero elements.
-  def empty? : Bool
+  def empty? -> Bool
     {{ T.size == 0 }}
   end
 
@@ -54,19 +54,19 @@ struct ::Tuple
   end
 
   # Value identity.
-  def same?(other : self) : Bool
+  def same?(other: self) -> Bool
     self == other
   end
 
   # Yields each element sequentially.
-  def each(&) : Nil
+  def each(&) -> Nil
     {% for i in 0...T.size %}
       yield self[{{i}}]
     {% end %}
   end
 
   # Yields each element alongside its index.
-  def each_with_index(&) : Nil
+  def each_with_index(&) -> Nil
     {% for i in 0...T.size %}
       yield self[{{i}}], {{i}}
     {% end %}
@@ -109,7 +109,7 @@ struct ::Tuple
   end
 
   # Concatenates two tuples.
-  def +(other : Tuple(*U)) forall U
+  def +(other: Tuple(*U)) forall U
     {% begin %}
       Tuple.new(
         {% for i in 0...T.size %}
@@ -142,7 +142,7 @@ struct ::NamedTuple
   # key, because `==` matches by name: `{x: 1, y: 2} == {y: 2, x: 1}`, so
   # the two have to hash alike although their types list the keys in
   # another order.
-  def hash : Int32
+  def hash -> Int32
     value = 0x9E3779B97F4A7C15_u64
     {% for key in T.keys.sort_by { |k| k.stringify } %}
       value = (value ^ self[{{key.symbolize}}].hash.to_i64.unsafe_to_u64) &* 0x100000001B3_u64
@@ -152,12 +152,12 @@ struct ::NamedTuple
   end
 
   # Number of key-value pairs in the named tuple.
-  def size : Int32
+  def size -> Int32
     {{ T.keys.size }}
   end
 
   # Returns true when the named tuple contains zero entries.
-  def empty? : Bool
+  def empty? -> Bool
     {{ T.keys.size == 0 }}
   end
 
@@ -168,7 +168,7 @@ struct ::NamedTuple
   # that way is `:content-type`, a symbol minus a call, or `:x y`, which
   # does not parse, so every one of these methods failed to compile for
   # such a key. `std/named_tuple` already wrote them this way.
-  def has_key?(key : Symbol) : Bool
+  def has_key?(key: Symbol) -> Bool
     {% for k in T.keys %}
       return true if key == {{k.symbolize}}
     {% end %}
@@ -182,7 +182,7 @@ struct ::NamedTuple
   # where one type holds the other. `self` took `{a: 1, b: 2}` for `{a: 1,
   # b: y}` (y : Int32?) and not back, so the pair answered true one way and
   # false the other, and `case` over them did not match.
-  def ==(other : NamedTuple) : Bool
+  def ==(other: NamedTuple) -> Bool
     sorted_keys == other.sorted_keys && sorted_values == other.sorted_values
   end
 
@@ -209,19 +209,19 @@ struct ::NamedTuple
   end
 
   # Value identity.
-  def same?(other : self) : Bool
+  def same?(other: self) -> Bool
     self == other
   end
 
   # Yields each key symbol and corresponding value.
-  def each(&) : Nil
+  def each(&) -> Nil
     {% for key in T.keys %}
       yield {{key.symbolize}}, self[{{key.symbolize}}]
     {% end %}
   end
 
   # Yields each value in order.
-  def each_value(&) : Nil
+  def each_value(&) -> Nil
     {% for key in T.keys %}
       yield self[{{key.symbolize}}]
     {% end %}
@@ -253,7 +253,7 @@ struct ::NamedTuple
 
   # String representation: `{name: "Alice", age: 30}`. A key that is not a
   # name is quoted, as it is written: `{"content-type": "text/plain"}`.
-  def to_s : String
+  def to_s -> String
     parts = [] of String
     {% for key in T.keys %}
       parts << quoted_key({{key.stringify}}) + ": " + self[{{key.symbolize}}].inspect
@@ -265,7 +265,7 @@ struct ::NamedTuple
   # states: a key needs quotes when it is empty or `_`, starts with a digit,
   # or holds any byte that is not an ASCII letter, digit or `_` - a
   # non-ASCII letter included, so `{"é": 1}` prints with its quotes.
-  private def quoted_key(key : String) : String
+  private def quoted_key(key: String) -> String
     return key.inspect if key.empty? || key == "_"
     i = 0
     while i < key.bytesize
@@ -279,7 +279,7 @@ struct ::NamedTuple
     key
   end
 
-  def inspect : String
+  def inspect -> String
     to_s
   end
 end

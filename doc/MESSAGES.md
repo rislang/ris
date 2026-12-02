@@ -7,11 +7,11 @@ thread, global-copy or abort model. Main and all tasks use one board.
 ## Operations and identity
 
 ```crystal
-RisBoard.post(v) : Bool
-RisBoard.take(T) : T | Cancelled
-RisBoard.take(T, ms : Int64) : {T?, Bool} | Cancelled
-RisBoard.poll(T) : {T?, Bool} | Cancelled
-RisBoard.limit(T, n : Int64) : Nil
+RisBoard.post(v) -> Bool
+RisBoard.take(T) -> T | Cancelled
+RisBoard.take(T, ms: Int64) -> {T?, Bool} | Cancelled
+RisBoard.poll(T) -> {T?, Bool} | Cancelled
+RisBoard.limit(T, n: Int64) -> Nil
 ```
 
 Goose's counterparts are qput, qget, timed qget, qpoll and qlimit.
@@ -253,7 +253,7 @@ Part B of the autocert port covers the test/cli exercise and its driver.
 Many readers of one completion use a retained IyiTask result and value,
 subject to task-handle Share checks. Results are copied to each reader's
 tape; this is completion broadcast, not a consuming message or a timed
-wait. `IyiTask#wait(ms : Int32)` observes completion without consuming its
+wait. `IyiTask#wait(ms: Int32)` observes completion without consuming its
 result: Nil means Done, including panic or cancellation; TimedOut means
 this reader's deadline expired; Cancelled means this reader was cancelled.
 Cancellation wins over completion, then completion wins over timeout.

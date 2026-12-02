@@ -1,6 +1,6 @@
 # spec: 1.7@1e464b38
 class Node
-  getter children : Array(Node)
+  getter children: Array(Node)
 
   def initialize
     @children = Array(Node).new(1)

@@ -1,6 +1,6 @@
 @[OnTape]
 struct GrowingField
-  getter values : Array(Int32)
+  getter values: Array(Int32)
 
   def initialize
     @values = Array(Int32).new

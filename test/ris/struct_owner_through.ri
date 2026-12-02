@@ -4,15 +4,15 @@
 # Silent on success.
 @[OnTape]
 struct Account
-  getter id : String
+  getter id: String
 
-  def initialize(name : String, sb : String::Builder)
+  def initialize(name: String, sb: String::Builder)
     sb << name
     @id = sb.finish
   end
 end
 
-def all(names : Array(String)) : Int32
+def all(names: Array(String)) -> Int32
   sb = String::Builder.new(64)
   list = [] of Account
   names.each do |name|

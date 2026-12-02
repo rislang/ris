@@ -99,18 +99,18 @@ import std/traits::{Comparable}
 # Why a text is not an address or a prefix: `message` names the text.
 @[OnTape]
 pub struct NetipError
-  getter message : String
+  getter message: String
 
-  def initialize(@message : String)
+  def initialize(@message: String)
   end
 
-  def to_s : String
+  def to_s -> String
     @message
   end
 end
 
 impl Error for NetipError
-  def message : String
+  def message -> String
     @message
   end
 end
@@ -122,12 +122,12 @@ pub struct IP
   # alignment, which an array's buffer past a few pages does not get, and
   # an optimised build then reads it with an aligned load and faults -
   # 65,536 subnets in an array, read back, ended in SIGSEGV under --release.
-  @high : UInt64
-  @low : UInt64
-  @v6 : ::Bool
-  @zone : String
+  @high: UInt64
+  @low: UInt64
+  @v6: ::Bool
+  @zone: String
 
-  protected def initialize(*, value : UInt128, v6 : ::Bool, zone : String)
+  protected def initialize(*, value: UInt128, v6: ::Bool, zone: String)
     @high = (value >> 64).to_u64
     @low = (value & 0xFFFFFFFFFFFFFFFF_u128).to_u64
     @v6 = v6
@@ -135,23 +135,23 @@ pub struct IP
   end
 
   # The IPv4 address *a*.*b*.*c*.*d*.
-  def self.v4(a : UInt8, b : UInt8, c : UInt8, d : UInt8) : IP
+  def self.v4(a: UInt8, b: UInt8, c: UInt8, d: UInt8) -> IP
     new(value: (a.to_u128 << 24) | (b.to_u128 << 16) | (c.to_u128 << 8) | d.to_u128, v6: false, zone: "")
   end
 
   # The IPv4 address whose 32 bits, network order, are *value*.
-  def self.v4(value : UInt32) : IP
+  def self.v4(value: UInt32) -> IP
     new(value: value.to_u128, v6: false, zone: "")
   end
 
   # The IPv6 address whose 128 bits, network order, are *value*.
-  def self.v6(value : UInt128) : IP
+  def self.v6(value: UInt128) -> IP
     new(value: value, v6: true, zone: "")
   end
 
   # Four bytes are an IPv4 address and sixteen an IPv6 one, network order,
   # as `bytes` answers them.
-  def self.from_bytes(bytes : Array(UInt8)) : IP
+  def self.from_bytes(bytes: Array(UInt8)) -> IP
     raise "IP: #{bytes.size} bytes are no address; IPv4 is 4 and IPv6 is 16" unless bytes.size == 4 || bytes.size == 16
     value = 0_u128
     bytes.each { |byte| value = (value << 8) | byte.to_u128 }
@@ -161,29 +161,29 @@ pub struct IP
   # Either family, as Python's `ip_address` reads it: IPv4 when it is
   # IPv4, else IPv6. Text with a colon can only be IPv6 and text without
   # one only IPv4, so the refusal is the one family's that applies.
-  def self.parse(text : String) : IP | NetipError
+  def self.parse(text: String) -> IP | NetipError
     v6_answer(text, NetipBits.ip_read(text))
   end
 
   # Dotted decimal, four octets, Python's `IPv4Address`. The text is
   # read into bits or the refusal's message, which moves down to the
   # caller (SPEC 1.5); the answer only wraps it.
-  def self.parse_v4(text : String) : IP | NetipError
+  def self.parse_v4(text: String) -> IP | NetipError
     v4_answer(NetipBits.v4_read(text))
   end
 
-  def self.v4_answer(read : UInt128 | String) : IP | NetipError
+  def self.v4_answer(read: UInt128 | String) -> IP | NetipError
     return NetipError.new(read) if read.is_a?(String)
     new(value: read, v6: false, zone: "")
   end
 
   # RFC 4291 text with an optional `%zone`, Python's `IPv6Address`.
-  def self.parse_v6(text : String) : IP | NetipError
+  def self.parse_v6(text: String) -> IP | NetipError
     v6_answer(text, NetipBits.v6_read(text))
   end
 
   # IPv6 if *text* has a colon; the zone is a view of *text*.
-  def self.v6_answer(text : String, read : UInt128 | String) : IP | NetipError
+  def self.v6_answer(text: String, read: UInt128 | String) -> IP | NetipError
     return NetipError.new(read) if read.is_a?(String)
     v6 = NetipBits.find(text, 58_u8, 0) >= 0
     percent = v6 ? NetipBits.find(text, 37_u8, 0) : -1
@@ -191,32 +191,32 @@ pub struct IP
     new(value: read, v6: v6, zone: zone)
   end
 
-  def v4? : ::Bool
+  def v4? -> ::Bool
     !@v6
   end
 
-  def v6? : ::Bool
+  def v6? -> ::Bool
     @v6
   end
 
   # 32 or 128.
-  def bit_length : Int32
+  def bit_length -> Int32
     @v6 ? 128 : 32
   end
 
   # The address's bits, network order, in the low 32 for IPv4.
-  def to_u128 : UInt128
+  def to_u128 -> UInt128
     (@high.to_u128 << 64) | @low.to_u128
   end
 
   # The zone, or nil for none (and always for IPv4).
-  def zone : String?
+  def zone -> String?
     @zone.empty? ? nil : @zone
   end
 
   # This address in *zone*, or with none for `""`. Python's rules for a
   # zone hold: no `%` in it. IPv4 has no zones.
-  def with_zone(zone : String) : IP
+  def with_zone(zone: String) -> IP
     raise "IP: #{to_s} is IPv4, which has no zones" unless @v6 || zone.empty?
     why = zone.empty? ? nil : NetipBits.zone_refused(zone)
     raise "IP: #{why}" if why
@@ -224,7 +224,7 @@ pub struct IP
   end
 
   # Four or sixteen bytes, network order.
-  def bytes : Array(UInt8)
+  def bytes -> Array(UInt8)
     count = @v6 ? 16 : 4
     result = Array(UInt8).new(count)
     index = count - 1
@@ -236,49 +236,49 @@ pub struct IP
   end
 
   # The IPv4 address inside an IPv4-mapped one (`::ffff:a.b.c.d`), or nil.
-  def ipv4_mapped : IP?
+  def ipv4_mapped -> IP?
     return nil unless @v6 && (to_u128 >> 32) == 0xFFFF_u128
     IP.new(value: to_u128 & 0xFFFFFFFF_u128, v6: false, zone: "")
   end
 
   # The IPv4 address inside an IPv4-mapped one, any other address itself.
-  def unmap : IP
+  def unmap -> IP
     ipv4_mapped || self
   end
 
   # `::ffff:a.b.c.d` for an IPv4 address (RFC 4291 section 2.5.5.2).
-  def ipv6_mapped : IP
+  def ipv6_mapped -> IP
     raise "IP: #{to_s} is IPv6 already; ipv6_mapped maps IPv4" if @v6
     IP.new(value: to_u128 | (0xFFFF_u128 << 32), v6: true, zone: "")
   end
 
   # The address after this one, nil after the family's last.
-  def next : IP?
+  def next -> IP?
     return nil if to_u128 == max_value
     IP.new(value: to_u128 &+ 1_u128, v6: @v6, zone: @zone)
   end
 
   # The address before this one, nil before the family's first.
-  def prev : IP?
+  def prev -> IP?
     return nil if to_u128 == 0_u128
     IP.new(value: to_u128 &- 1_u128, v6: @v6, zone: @zone)
   end
 
   # The prefix of *length* bits holding this address, its host bits
   # cleared and its zone left behind.
-  def prefix(length : Int32) : Prefix
+  def prefix(length: Int32) -> Prefix
     NetipBits.check_length(self, length)
     Prefix.new(IP.new(value: to_u128 & NetipBits.netmask(@v6, length), v6: @v6, zone: ""), length)
   end
 
-  protected def max_value : UInt128
+  protected def max_value -> UInt128
     @v6 ? ~0_u128 : 0xFFFFFFFF_u128
   end
 
   # --- classification ---
 
   # 127.0.0.0/8, ::1.
-  def loopback? : ::Bool
+  def loopback? -> ::Bool
     if v4 = v4_view
       return NetipBits.within(v4, 0x7F000000_u128, 8, 32)
     end
@@ -286,7 +286,7 @@ pub struct IP
   end
 
   # 0.0.0.0, ::.
-  def unspecified? : ::Bool
+  def unspecified? -> ::Bool
     if v4 = v4_view
       return v4 == 0_u128
     end
@@ -294,7 +294,7 @@ pub struct IP
   end
 
   # 169.254.0.0/16 (RFC 3927), fe80::/10.
-  def link_local? : ::Bool
+  def link_local? -> ::Bool
     if v4 = v4_view
       return NetipBits.within(v4, 0xA9FE0000_u128, 16, 32)
     end
@@ -302,7 +302,7 @@ pub struct IP
   end
 
   # 224.0.0.0/4, ff00::/8.
-  def multicast? : ::Bool
+  def multicast? -> ::Bool
     if v4 = v4_view
       return NetipBits.within(v4, 0xE0000000_u128, 4, 32)
     end
@@ -311,7 +311,7 @@ pub struct IP
 
   # 240.0.0.0/4 (RFC 1112's class E), and for IPv6 the blocks RFC 4291
   # section 2.4 leaves unassigned: Python's `is_reserved`.
-  def reserved? : ::Bool
+  def reserved? -> ::Bool
     if v4 = v4_view
       return NetipBits.within(v4, 0xF0000000_u128, 4, 32)
     end
@@ -320,13 +320,13 @@ pub struct IP
 
   # fec0::/10, deprecated by RFC 3879; read off the IPv6 bits alone, as
   # Python reads it, and never IPv4.
-  def site_local? : ::Bool
+  def site_local? -> ::Bool
     @v6 && NetipBits.within(to_u128, 0xFEC0_u128 << 112, 10, 128)
   end
 
   # RFC 1918 (10/8, 172.16/12, 192.168/16) and RFC 4193 (fc00::/7): the
   # networks people number their own machines from, Go's `IsPrivate`.
-  def private? : ::Bool
+  def private? -> ::Bool
     if v4 = v4_view
       return NetipBits.within(v4, 0x0A000000_u128, 8, 32) || NetipBits.within(v4, 0xAC100000_u128, 12, 32) || NetipBits.within(v4, 0xC0A80000_u128, 16, 32)
     end
@@ -335,7 +335,7 @@ pub struct IP
 
   # Globally reachable by the IANA special-purpose registries, as Python
   # 3.14's `is_global` reads them.
-  def global? : ::Bool
+  def global? -> ::Bool
     if v4 = v4_view
       return false if NetipBits.within(v4, 0x64400000_u128, 10, 32)
       return !NetipBits.listed(v4, NetipBits::NOT_GLOBAL_V4, 32) || NetipBits.listed(v4, NetipBits::GLOBAL_V4, 32)
@@ -345,7 +345,7 @@ pub struct IP
 
   # The 32 bits a predicate reads for IPv4: the address's own, or the
   # ones inside an IPv4-mapped address; nil for any other IPv6.
-  private def v4_view : UInt128?
+  private def v4_view -> UInt128?
     return to_u128 unless @v6
     return to_u128 & 0xFFFFFFFF_u128 if (to_u128 >> 32) == 0xFFFF_u128
     nil
@@ -353,7 +353,7 @@ pub struct IP
 
   # --- text ---
 
-  def to_s : String
+  def to_s -> String
     return NetipBits.dotted(to_u128) unless @v6
     text = if (to_u128 >> 32) == 0xFFFF_u128
              "::ffff:" + NetipBits.dotted(to_u128 & 0xFFFFFFFF_u128)
@@ -363,17 +363,17 @@ pub struct IP
     @zone.empty? ? text : text + "%" + @zone
   end
 
-  def to_s(io : IO) : Nil
+  def to_s(io: IO) -> Nil
     io.write(to_s)
   end
 
-  def inspect : String
+  def inspect -> String
     to_s
   end
 
   # Every IPv6 group in four digits (an IPv4-mapped tail kept dotted, as
   # Python writes it); IPv4 as `to_s` writes it.
-  def exploded : String
+  def exploded -> String
     return NetipBits.dotted(to_u128) unless @v6
     # An IPv4-mapped address ends in its dotted quad, written in place of
     # the last two hextets rather than over a copy of them.
@@ -395,7 +395,7 @@ pub struct IP
 
   # The name a PTR record for this address is under: `4.3.2.1.in-addr.arpa`,
   # or thirty-two nibbles and `ip6.arpa`.
-  def reverse_pointer : String
+  def reverse_pointer -> String
     io = ""
     if @v6
       index = 0
@@ -420,7 +420,7 @@ pub struct IP
   # --- comparison ---
 
   # IPv4 first, then by value, then by zone (none first).
-  def <=>(other : IP) : Int32
+  def <=>(other: IP) -> Int32
     return @v6 ? 1 : -1 if @v6 != other.v6?
     return to_u128 < other.to_u128 ? -1 : 1 if to_u128 != other.to_u128
     mine = @zone
@@ -429,11 +429,11 @@ pub struct IP
     mine < theirs ? -1 : 1
   end
 
-  def ==(other : IP) : ::Bool
+  def ==(other: IP) -> ::Bool
     @v6 == other.v6? && to_u128 == other.to_u128 && @zone == (other.zone || "")
   end
 
-  def hash : Int32
+  def hash -> Int32
     mix = to_u128.hash
     mix = (mix &* 31) &+ (@v6 ? 1 : 0)
     (mix &* 31) &+ @zone.hash
@@ -441,7 +441,7 @@ pub struct IP
 end
 
 impl Comparable for IP
-  def <=>(other : self) : Int32
+  def <=>(other: self) -> Int32
     self <=> other
   end
 end
@@ -450,24 +450,24 @@ end
 # host bits as it was given them.
 @[OnTape]
 pub struct Prefix
-  getter ip : IP
-  getter length : Int32
+  getter ip: IP
+  getter length: Int32
 
   # *ip* and *length* as they are, host bits and all; `IP#prefix` clears
   # them. A zoned address is refused: a block has no zone.
-  def initialize(@ip : IP, @length : Int32)
+  def initialize(@ip: IP, @length: Int32)
     NetipBits.check_length(@ip, @length)
     raise "Prefix: #{@ip} has a zone, and a prefix has none" if @ip.zone
   end
 
   # Python's `ip_network(text, strict: !mask)`, a zone refused. The
   # text is read into the length or the refusal's message first.
-  def self.parse(text : String, mask : ::Bool = false) : Prefix | NetipError
+  def self.parse(text: String, mask: ::Bool = false) -> Prefix | NetipError
     answer(text, NetipBits.prefix_read(text, mask), mask)
   end
 
   # *read* is the length, the text already checked.
-  def self.answer(text : String, read : Int32 | String, mask : ::Bool) : Prefix | NetipError
+  def self.answer(text: String, read: Int32 | String, mask: ::Bool) -> Prefix | NetipError
     return NetipError.new(read) if read.is_a?(String)
     slash = NetipBits.find(text, 47_u8, 0)
     address = slash < 0 ? text : text[0, slash]
@@ -477,75 +477,75 @@ pub struct Prefix
     Prefix.new(IP.new(value: mask ? clear : bits, v6: v6, zone: ""), read)
   end
 
-  def v4? : ::Bool
+  def v4? -> ::Bool
     @ip.v4?
   end
 
-  def v6? : ::Bool
+  def v6? -> ::Bool
     @ip.v6?
   end
 
   # 32 or 128.
-  def bit_length : Int32
+  def bit_length -> Int32
     @ip.bit_length
   end
 
   # This prefix with the address's host bits cleared.
-  def masked : Prefix
+  def masked -> Prefix
     @ip.prefix(@length)
   end
 
   # The block's first address (Python's `network_address`).
-  def first : IP
+  def first -> IP
     NetipBits.ip(@ip.v6?, @ip.to_u128 & NetipBits.netmask(@ip.v6?, @length))
   end
 
   # The block's last address (Python's `broadcast_address`).
-  def last : IP
+  def last -> IP
     mask = NetipBits.netmask(@ip.v6?, @length)
     NetipBits.ip(@ip.v6?, (@ip.to_u128 & mask) | (NetipBits.all_ones(@ip.v6?) & ~mask))
   end
 
   # The length as an address: `255.255.255.0` for a /24.
-  def netmask : IP
+  def netmask -> IP
     NetipBits.ip(@ip.v6?, NetipBits.netmask(@ip.v6?, @length))
   end
 
   # The host bits as an address: `0.0.0.255` for a /24.
-  def hostmask : IP
+  def hostmask -> IP
     NetipBits.ip(@ip.v6?, NetipBits.all_ones(@ip.v6?) & ~NetipBits.netmask(@ip.v6?, @length))
   end
 
   # Whether *ip* is in the block: never across families, the zone not read.
-  def contains?(ip : IP) : ::Bool
+  def contains?(ip: IP) -> ::Bool
     return false if ip.v6? != @ip.v6?
     mask = NetipBits.netmask(@ip.v6?, @length)
     (ip.to_u128 & mask) == (@ip.to_u128 & mask)
   end
 
   # Whether all of *other* is in this block (Python's `supernet_of`).
-  def contains?(other : Prefix) : ::Bool
+  def contains?(other: Prefix) -> ::Bool
     other.v6? == @ip.v6? && other.length >= @length && contains?(other.ip)
   end
 
   # Whether every address of this block is in *other*.
-  def subnet_of?(other : Prefix) : ::Bool
+  def subnet_of?(other: Prefix) -> ::Bool
     other.contains?(self)
   end
 
   # Whether the two blocks share an address: as blocks nest or are
   # apart, one holds the other's first address or neither shares any.
-  def overlaps?(other : Prefix) : ::Bool
+  def overlaps?(other: Prefix) -> ::Bool
     other.v6? == @ip.v6? && (contains?(other.ip) || other.contains?(@ip))
   end
 
   # The block one bit shorter; a /0 is its own.
-  def supernet : Prefix
+  def supernet -> Prefix
     @length == 0 ? masked : supernet(@length - 1)
   end
 
   # The block of *new_length* holding this one.
-  def supernet(new_length : Int32) : Prefix
+  def supernet(new_length: Int32) -> Prefix
     raise "Prefix: a supernet of #{self} is shorter, and /#{new_length} is not" if new_length > @length || new_length < 0
     @ip.prefix(new_length)
   end
@@ -555,7 +555,7 @@ pub struct Prefix
   MAX_SUBNETS = 65536
 
   # The /*new_length* blocks this one splits into, in order.
-  def subnets(new_length : Int32) : Array(Prefix)
+  def subnets(new_length: Int32) -> Array(Prefix)
     check_subnet_length(new_length)
     if new_length - @length > 16
       raise "Prefix: #{self} into /#{new_length} is 2^#{new_length - @length} subnets, past the #{MAX_SUBNETS} subnets answers at once; subnet(new_length, index) reaches any one"
@@ -571,7 +571,7 @@ pub struct Prefix
   end
 
   # The *index*th /*new_length* block of this one, from 0.
-  def subnet(new_length : Int32, index : UInt128) : Prefix
+  def subnet(new_length: Int32, index: UInt128) -> Prefix
     check_subnet_length(new_length)
     room = new_length - @length
     if room < 128 && index >= (1_u128 << room)
@@ -581,27 +581,27 @@ pub struct Prefix
     Prefix.new(NetipBits.ip(@ip.v6?, base | (index << (bit_length - new_length))), new_length)
   end
 
-  private def check_subnet_length(new_length : Int32) : Nil
+  private def check_subnet_length(new_length: Int32) -> Nil
     if new_length < @length || new_length > bit_length
       raise "Prefix: a subnet of #{self} is /#{@length} to /#{bit_length}, and /#{new_length} is not"
     end
   end
 
-  def to_s : String
+  def to_s -> String
     "#{@ip}/#{@length}"
   end
 
-  def to_s(io : IO) : Nil
+  def to_s(io: IO) -> Nil
     io.write(to_s)
   end
 
-  def inspect : String
+  def inspect -> String
     to_s
   end
 
   # IPv4 first, then by first address, then shorter first, then by the
   # address as held - Python's order of networks, host bits after.
-  def <=>(other : Prefix) : Int32
+  def <=>(other: Prefix) -> Int32
     return v6? ? 1 : -1 if v6? != other.v6?
     mine = first.to_u128
     theirs = other.first.to_u128
@@ -610,17 +610,17 @@ pub struct Prefix
     @ip <=> other.ip
   end
 
-  def ==(other : Prefix) : ::Bool
+  def ==(other: Prefix) -> ::Bool
     @length == other.length && @ip == other.ip
   end
 
-  def hash : Int32
+  def hash -> Int32
     (@ip.hash &* 31) &+ @length
   end
 end
 
 impl Comparable for Prefix
-  def <=>(other : self) : Int32
+  def <=>(other: self) -> Int32
     self <=> other
   end
 end
@@ -631,10 +631,10 @@ end
 # lets `collapsed` decide a node from its children in one backward pass.
 # A removed prefix leaves its nodes behind, unmarked.
 pub class PrefixSet
-  @zero : Array(Int32)
-  @one : Array(Int32)
-  @member : Array(::Bool)
-  @size : Int32
+  @zero: Array(Int32)
+  @one: Array(Int32)
+  @member: Array(::Bool)
+  @size: Int32
 
   def initialize
     @zero = [-1, -1]
@@ -644,21 +644,21 @@ pub class PrefixSet
   end
 
   # Fill a named set after its storage has been constructed.
-  def add_all(prefixes : Array(Prefix)) : Nil
+  def add_all(prefixes: Array(Prefix)) -> Nil
     prefixes.each { |prefix| add(prefix); nil }
   end
 
   # How many prefixes the set holds.
-  def size : Int32
+  def size -> Int32
     @size
   end
 
-  def empty? : ::Bool
+  def empty? -> ::Bool
     @size == 0
   end
 
   # Adds *prefix*, masked; false when it was there.
-  def add(prefix : Prefix) : ::Bool
+  def add(prefix: Prefix) -> ::Bool
     node = prefix.v6? ? 1 : 0
     value = prefix.ip.to_u128
     top = prefix.bit_length - 1
@@ -687,7 +687,7 @@ pub class PrefixSet
   end
 
   # Removes *prefix*, masked; false when it was not there.
-  def delete(prefix : Prefix) : ::Bool
+  def delete(prefix: Prefix) -> ::Bool
     node = find(prefix)
     return false if node < 0 || !@member[node]
     @member[node] = false
@@ -697,25 +697,25 @@ pub class PrefixSet
 
   # Whether *prefix*, masked, is one of the set's - this prefix, not one
   # holding it; `lookup(prefix.first)` asks that.
-  def includes?(prefix : Prefix) : ::Bool
+  def includes?(prefix: Prefix) -> ::Bool
     node = find(prefix)
     node >= 0 && @member[node]
   end
 
   # Whether some prefix of the set holds *ip*.
-  def contains?(ip : IP) : ::Bool
+  def contains?(ip: IP) -> ::Bool
     deepest(ip) >= 0
   end
 
   # The longest prefix of the set holding *ip*, or nil.
-  def lookup(ip : IP) : Prefix?
+  def lookup(ip: IP) -> Prefix?
     depth = deepest(ip)
     return nil if depth < 0
     ip.prefix(depth)
   end
 
   # Every prefix of the set, IPv4 first, in `Prefix` order.
-  def prefixes : Array(Prefix)
+  def prefixes -> Array(Prefix)
     result = [] of Prefix
     collect(0, 0, 0_u128, false, result, nil)
     collect(1, 0, 0_u128, true, result, nil)
@@ -724,7 +724,7 @@ pub class PrefixSet
 
   # The fewest prefixes holding exactly the addresses the set's do,
   # IPv4 first, in order: Python's `collapse_addresses`, per family.
-  def collapsed : Array(Prefix)
+  def collapsed -> Array(Prefix)
     full = Array(::Bool).new(@member.size, false)
     node = @member.size - 1
     while node >= 0
@@ -740,7 +740,7 @@ pub class PrefixSet
   end
 
   # The node of *prefix*, masked, or -1.
-  private def find(prefix : Prefix) : Int32
+  private def find(prefix: Prefix) -> Int32
     node = prefix.v6? ? 1 : 0
     value = prefix.ip.to_u128
     top = prefix.bit_length - 1
@@ -753,7 +753,7 @@ pub class PrefixSet
   end
 
   # The length of the longest member holding *ip*, or -1.
-  private def deepest(ip : IP) : Int32
+  private def deepest(ip: IP) -> Int32
     node = ip.v6? ? 1 : 0
     value = ip.to_u128
     bits = ip.bit_length
@@ -770,7 +770,7 @@ pub class PrefixSet
 
   # Members (or, given *full*, the highest full nodes) below *node*, in
   # order: a node before its children, the 0 side first.
-  private def collect(node : Int32, depth : Int32, value : UInt128, v6 : ::Bool, result : Array(Prefix), full : Array(::Bool)?) : Nil
+  private def collect(node: Int32, depth: Int32, value: UInt128, v6: ::Bool, result: Array(Prefix), full: Array(::Bool)?) -> Nil
     bits = v6 ? 128 : 32
     if full
       if full[node]
@@ -844,40 +844,40 @@ struct NetipBits
 
   # The tables above as prefixes, read by the module's own reader: text
   # as the registries and Python write it, rather than bits by hand.
-  def self.blocks(texts : Array(String)) : Array(Prefix)
+  def self.blocks(texts: Array(String)) -> Array(Prefix)
     texts.map { |text| Prefix.parse(text).or_panic }
   end
 
   # Whether *value* is in the block *base*/*length* of a *bits*-bit family.
-  def self.within(value : UInt128, base : UInt128, length : Int32, bits : Int32) : ::Bool
+  def self.within(value: UInt128, base: UInt128, length: Int32, bits: Int32) -> ::Bool
     (value >> (bits - length)) == (base >> (bits - length))
   end
 
-  def self.listed(value : UInt128, blocks : Array(Prefix), bits : Int32) : ::Bool
+  def self.listed(value: UInt128, blocks: Array(Prefix), bits: Int32) -> ::Bool
     blocks.any? { |block| within(value, block.ip.to_u128, block.length, bits) }
   end
 
-  def self.all_ones(v6 : ::Bool) : UInt128
+  def self.all_ones(v6: ::Bool) -> UInt128
     v6 ? ~0_u128 : 0xFFFFFFFF_u128
   end
 
   # The first *length* bits of the family set.
-  def self.netmask(v6 : ::Bool, length : Int32) : UInt128
+  def self.netmask(v6: ::Bool, length: Int32) -> UInt128
     all_ones(v6) & ~(all_ones(v6) >> length)
   end
 
-  def self.ip(v6 : ::Bool, value : UInt128) : IP
+  def self.ip(v6: ::Bool, value: UInt128) -> IP
     v6 ? IP.v6(value) : IP.v4(value.to_u32)
   end
 
-  def self.check_length(ip : IP, length : Int32) : Nil
+  def self.check_length(ip: IP, length: Int32) -> Nil
     if length < 0 || length > ip.bit_length
       raise "Prefix: /#{length} for #{ip.v6? ? "an IPv6" : "an IPv4"} address; its length is 0 to #{ip.bit_length}"
     end
   end
 
   # The byte offset of *byte* in *text* from *from*, or -1.
-  def self.find(text : String, byte : UInt8, from : Int32) : Int32
+  def self.find(text: String, byte: UInt8, from: Int32) -> Int32
     raw = text
     index = from
     while index < text.bytesize
@@ -888,7 +888,7 @@ struct NetipBits
   end
 
   # The bits of an IPv4 address, or the message refusing *text*.
-  def self.v4_read(text : String) : UInt128 | String
+  def self.v4_read(text: String) -> UInt128 | String
     return "netip: an empty string is not an address" if text.empty?
     if find(text, 47_u8, 0) >= 0
       return "netip: #{text.inspect} is not an address: it holds a '/', which a prefix has and Prefix.parse reads"
@@ -899,7 +899,7 @@ struct NetipBits
   end
 
   # The bits of an IPv6 address, or the message refusing *text*.
-  def self.v6_read(text : String) : UInt128 | String
+  def self.v6_read(text: String) -> UInt128 | String
     return "netip: an empty string is not an address" if text.empty?
     if find(text, 47_u8, 0) >= 0
       return "netip: #{text.inspect} is not an address: it holds a '/', which a prefix has and Prefix.parse reads"
@@ -918,18 +918,18 @@ struct NetipBits
   end
 
   # Either family, as IP.parse reads it.
-  def self.ip_read(text : String) : UInt128 | String
+  def self.ip_read(text: String) -> UInt128 | String
     find(text, 58_u8, 0) >= 0 ? v6_read(text) : v4_read(text)
   end
 
   # An address already read once: its bits.
-  def self.address_bits(text : String) : UInt128
+  def self.address_bits(text: String) -> UInt128
     read = find(text, 58_u8, 0) >= 0 ? v6_read(text) : v4_read(text)
     read.is_a?(String) ? 0_u128 : read
   end
 
   # The prefix length of *text*, or the message refusing it.
-  def self.prefix_read(text : String, mask : ::Bool) : Int32 | String
+  def self.prefix_read(text: String, mask: ::Bool) -> Int32 | String
     slash = find(text, 47_u8, 0)
     address = slash < 0 ? text : text[0, slash]
     tail = slash < 0 ? nil : text[slash + 1, text.bytesize - slash - 1]
@@ -954,12 +954,12 @@ struct NetipBits
   end
 
   # A refusal's sentence without its `netip: ` head, to be part of another.
-  def self.reason(message : String) : String
+  def self.reason(message: String) -> String
     message.starts_with?("netip: ") ? message[7, message.bytesize - 7] : message
   end
 
   # Why a zone is refused, or nil: Python's `_split_scope_id`.
-  def self.zone_refused(zone : String) : String?
+  def self.zone_refused(zone: String) -> String?
     return "the zone after '%' is empty" if zone.empty?
     return "the zone #{zone.inspect} holds a '%'" if find(zone, 37_u8, 0) >= 0
     nil
@@ -968,7 +968,7 @@ struct NetipBits
   # Four octets, Python's `_parse_octet` for each: ASCII digits, one to
   # three of them, no leading zero, at most 255. The answer is the 32
   # bits, or why not.
-  def self.read_v4(text : String) : UInt128 | String
+  def self.read_v4(text: String) -> UInt128 | String
     raw = text
     size = text.bytesize
     return "an empty string is not an address" if size == 0
@@ -1005,7 +1005,7 @@ struct NetipBits
 
   # RFC 4291 text, zone already taken off: Python's
   # `_BaseV6._ip_int_from_string`, step for step.
-  def self.read_v6(text : String) : UInt128 | String
+  def self.read_v6(text: String) -> UInt128 | String
     return "the address before '%' is empty" if text.empty?
     return "#{text.bytesize} characters, past the 45 an IPv6 address is written in" if text.bytesize > 45
     parts = text.split(':')
@@ -1074,7 +1074,7 @@ struct NetipBits
   end
 
   # One group: one to four hex digits.
-  def self.read_hextet(text : String) : UInt128 | String
+  def self.read_hextet(text: String) -> UInt128 | String
     return "an empty group" if text.empty?
     raw = text
     value = 0_u128
@@ -1101,7 +1101,7 @@ struct NetipBits
   # digits alone (leading zeros allowed), at most the family's width; or,
   # for IPv4, a dotted netmask (ones, then zeros) or hostmask (zeros, then
   # ones), the two ambiguous masks read as netmasks. -1 when it is none.
-  def self.read_length(text : String, v6 : ::Bool) : Int32
+  def self.read_length(text: String, v6: ::Bool) -> Int32
     bits = v6 ? 128 : 32
     raw = text
     digits = text.bytesize > 0
@@ -1125,7 +1125,7 @@ struct NetipBits
   end
 
   # The length of a 32-bit netmask, or -1 when the ones are not first.
-  private def self.contiguous(mask : UInt128) : Int32
+  private def self.contiguous(mask: UInt128) -> Int32
     length = 0
     while length < 32 && ((mask >> (31 - length)) & 1_u128) == 1_u128
       length = length + 1
@@ -1133,18 +1133,18 @@ struct NetipBits
     (mask & 0xFFFFFFFF_u128) == netmask(false, length) ? length : -1
   end
 
-  def self.dotted(value : UInt128) : String
+  def self.dotted(value: UInt128) -> String
     "#{(value >> 24) & 255_u128}.#{(value >> 16) & 255_u128}.#{(value >> 8) & 255_u128}.#{value & 255_u128}"
   end
 
   # Group *index*, 0 to 7, of a 128-bit value.
-  def self.hextet(value : UInt128, index : Int32) : Int32
+  def self.hextet(value: UInt128, index: Int32) -> Int32
     ((value >> (112 - 16 * index)) & 0xFFFF_u128).to_i32
   end
 
   # RFC 5952 section 4.2: the longest run of two or more zero groups as
   # `::`, the first of equal runs.
-  def self.hextets(value : UInt128) : String
+  def self.hextets(value: UInt128) -> String
     best = -1
     best_size = 1
     start = -1
@@ -1177,7 +1177,7 @@ struct NetipBits
   end
 end
 
-def show(text : String) : Nil
+def show(text: String) -> Nil
   got = IP.parse(text)
   if got.is_a?(IP)
     puts "#{text} -> #{got} private=#{got.private?} loopback=#{got.loopback?}"

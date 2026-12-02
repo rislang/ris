@@ -1,6 +1,6 @@
 @[OnTape]
 struct Counter
-  property value : Int32
+  property value: Int32
 
   def initialize(@value)
   end

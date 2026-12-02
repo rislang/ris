@@ -3,9 +3,9 @@ class Base
 end
 
 class Child < Base
-  property parent : Base?
+  property parent: Base?
 
-  def initialize(@parent : Base? = nil)
+  def initialize(@parent: Base? = nil)
   end
 end
 

@@ -30,25 +30,25 @@ module bench/std_io_exercise
 import std/io::{Memory, Sized, Delimited, MultiWriter, Hexdump, ByteFormat}
 import std/file
 
-def assert_true(cond : Bool, msg : String) : Nil
+def assert_true(cond: Bool, msg: String) -> Nil
   if !cond
     raise "ASSERTION FAILED: #{msg}"
   end
 end
 
-def assert_str(expected : String, actual : String, msg : String) : Nil
+def assert_str(expected: String, actual: String, msg: String) -> Nil
   if expected != actual
     raise "ASSERTION FAILED: #{msg} (expected #{expected.inspect}, got #{actual.inspect})"
   end
 end
 
-def assert_int(expected : Int64, actual : Int64, msg : String) : Nil
+def assert_int(expected: Int64, actual: Int64, msg: String) -> Nil
   if expected != actual
     raise "ASSERTION FAILED: #{msg} (expected #{expected}, got #{actual})"
   end
 end
 
-def hex_of(bytes : String) : String
+def hex_of(bytes: String) -> String
   digits = "0123456789abcdef"
   hexed = ""
   i = 0

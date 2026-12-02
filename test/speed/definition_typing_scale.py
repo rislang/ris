@@ -61,7 +61,7 @@ CLASSES_SMALL, CLASSES_LARGE = 300, 1200
 
 def program(count: int) -> str:
     return "".join(
-        f"struct W{i}\n  def label(x : Int32) : Int32\n    x + {i}\n  end\nend\n"
+        f"struct W{i}\n  def label(x: Int32) -> Int32\n    x + {i}\n  end\nend\n"
         for i in range(count)
     ) + "puts 1\n"
 

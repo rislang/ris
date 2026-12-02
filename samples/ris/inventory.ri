@@ -13,14 +13,14 @@
 module samples/inventory
 
 struct Item
-  property name : String
-  property price : Float64
-  property quantity : Int32
+  property name: String
+  property price: Float64
+  property quantity: Int32
 
-  def initialize(@name : String, @price : Float64, @quantity : Int32)
+  def initialize(@name: String, @price: Float64, @quantity: Int32)
   end
 
-  def total : Float64
+  def total -> Float64
     price * quantity
   end
 end

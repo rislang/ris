@@ -1,7 +1,7 @@
 module p3
 import std/option_parser::{OptionParser}
 class Opts
-  property ext : String = ""
+  property ext: String = ""
 end
 
 opts = Opts.new

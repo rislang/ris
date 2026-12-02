@@ -1,5 +1,5 @@
 # A runtime body is opaque, but its lexical callback can reenter the cycle.
-def descend(n : Int32) : Int32
+def descend(n: Int32) -> Int32
   local = Array(Int32).new
   local << n
   local.each do |value|

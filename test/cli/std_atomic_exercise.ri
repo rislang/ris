@@ -8,9 +8,9 @@ import std/atomic
 # A word four threads share: an `Atomic(T)` in a class's field lives at
 # one address, and every thread's instruction lands on it.
 class Shared
-  getter count : Atomic(Int64)
-  getter flag : Atomic(UInt8)
-  getter payload : Atomic(UInt64)
+  getter count: Atomic(Int64)
+  getter flag: Atomic(UInt8)
+  getter payload: Atomic(UInt64)
 
   def initialize
     @count = Atomic(Int64).new(0_i64)

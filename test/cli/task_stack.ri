@@ -12,7 +12,7 @@ def twice(&)
   yield 2
 end
 
-def wide : Int32
+def wide -> Int32
   sum = 0
   twice { |a| twice { |b| twice { |c| twice { |d| twice { |e|
     twice { |f| twice { |g| twice { |h| twice { |i| twice { |j|

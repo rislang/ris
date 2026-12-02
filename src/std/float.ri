@@ -77,22 +77,22 @@ import std/number
 
   struct ::Float32
     @[::Primitive(:convert)]
-    def to_f : Float64
+    def to_f -> Float64
     end
 
     @[::Primitive(:convert)]
-    def to_f64 : Float64
+    def to_f64 -> Float64
     end
 
     @[::Primitive(:convert)]
-    def to_f32 : Float32
+    def to_f32 -> Float32
     end
 
     # Truncated first, then refused if the truncation does not fit:
     # `255.5_f32.to_u8` is 255 and `(-0.5_f32).to_u8` is 0. The instruction
     # is std/int's, on the double every single is exactly.
     {% for conv in int_convs %}
-      def {{ conv[0].id }} : {{ conv[1].id }}
+      def {{ conv[0].id }} -> {{ conv[1].id }}
         wide = to_f64
         if wide != wide || {{ float_refuse_low[conv[1]].id }} || wide >= {{ float_limits[conv[1]].id }}
           raise "arithmetic overflow"
@@ -104,7 +104,7 @@ import std/number
     {% for num in %w(Float64 Float32) %}
       {% for op in %w(== != < <= > >=) %}
         @[::Primitive(:binary)]
-        def {{ op.id }}(other : {{ num.id }}) : Bool
+        def {{ op.id }}(other: {{ num.id }}) -> Bool
         end
       {% end %}
     {% end %}
@@ -117,7 +117,7 @@ import std/number
     {% for int in ints %}
       {% if wide_ints.includes?(int) %}
         {% for pair in [{"==", "c == 0"}, {"!=", "c != 0"}, {"<", "c == 1"}, {"<=", "c == 1 || c == 0"}, {">", "c == -1"}, {">=", "c == -1 || c == 0"}] %}
-          def {{ pair[0].id }}(other : {{ int.id }}) : Bool
+          def {{ pair[0].id }}(other: {{ int.id }}) -> Bool
             # IEEE against NaN: only `!=` is true. `<=>` places NaN for
             # sorting and would answer the wrong way here.
             return {{ pair[0] == "!=" }} if nan?
@@ -127,7 +127,7 @@ import std/number
         {% end %}
       {% else %}
         {% for op in %w(== != < <= > >=) %}
-          def {{ op.id }}(other : {{ int.id }}) : Bool
+          def {{ op.id }}(other: {{ int.id }}) -> Bool
             to_f64 {{ op.id }} other.to_f64
           end
         {% end %}
@@ -137,17 +137,17 @@ import std/number
     {% for num in nums + %w(Float32) %}
       {% for op in %w(+ - *) %}
         @[::Primitive(:binary)]
-        def {{ op.id }}(other : {{ num.id }}) : self
+        def {{ op.id }}(other: {{ num.id }}) -> self
         end
       {% end %}
 
       @[::Primitive(:binary)]
-      def fdiv(other : {{ num.id }}) : self
+      def fdiv(other: {{ num.id }}) -> self
       end
     {% end %}
 
     @[::Primitive(:binary)]
-    def /(other : Float32) : Float32
+    def /(other: Float32) -> Float32
     end
   end
 
@@ -158,44 +158,44 @@ import std/number
         # narrows to the infinity of its sign, as `Float32::MAX * 2.0_f32`
         # answers. It used to panic "arithmetic overflow" here alone.
         @[::Primitive(:unchecked_convert)]
-        def to_f32 : Float32
+        def to_f32 -> Float32
         end
 
         {% for op in %w(== != < <= > >=) %}
           @[::Primitive(:binary)]
-          def {{ op.id }}(other : Float32) : Bool
+          def {{ op.id }}(other: Float32) -> Bool
           end
         {% end %}
 
         {% for op in %w(+ - *) %}
           @[::Primitive(:binary)]
-          def {{ op.id }}(other : Float32) : self
+          def {{ op.id }}(other: Float32) -> self
           end
         {% end %}
 
         @[::Primitive(:binary)]
-        def fdiv(other : Float32) : self
+        def fdiv(other: Float32) -> self
         end
       {% else %}
         @[::Primitive(:convert)]
         @[Raises]
-        def to_f32 : Float32
+        def to_f32 -> Float32
         end
 
         # The single's exact comparison, with the sides swapped.
         {% for pair in [{"==", "=="}, {"!=", "!="}, {"<", ">"}, {"<=", ">="}, {">", "<"}, {">=", "<="}] %}
-          def {{ pair[0].id }}(other : Float32) : Bool
+          def {{ pair[0].id }}(other: Float32) -> Bool
             other {{ pair[1].id }} self
           end
         {% end %}
 
         {% for op in %w(+ - *) %}
           @[::Primitive(:binary)]
-          def {{ op.id }}(other : Float32) : Float32
+          def {{ op.id }}(other: Float32) -> Float32
           end
         {% end %}
 
-        def /(other : Float32) : Float32
+        def /(other: Float32) -> Float32
           to_f32 / other
         end
 
@@ -204,7 +204,7 @@ import std/number
         # without a cast: beside `/(Float64)` and the `/(Float32)` above,
         # the literal in `7 / 2` cast to both, and importing this module
         # made that line "ambiguous call" where it had printed 3.5.
-        def /(other : ::Int) : Float64
+        def /(other: ::Int) -> Float64
           to_f64 / other.to_f64
         end
       {% end %}
@@ -230,12 +230,12 @@ import std/number
         MIN_POSITIVE =  2.2250738585072014e-308
       {% end %}
 
-      def nan? : Bool
+      def nan? -> Bool
         self != self
       end
 
       # 1 for +Infinity, -1 for -Infinity, nil for anything finite or NaN.
-      def infinite? : Int32?
+      def infinite? -> Int32?
         if self == INFINITY
           1
         elsif self == -INFINITY
@@ -245,19 +245,19 @@ import std/number
         end
       end
 
-      def finite? : Bool
+      def finite? -> Bool
         !nan? && infinite?.nil?
       end
 
       # Multiplied rather than subtracted from zero, so `-(0.0)` is `-0.0`.
-      def - : {{ name.id }}
+      def - -> {{ name.id }}
         -1.0{{ sfx.id }} * self
       end
 
       # A total order, so `Comparable` holds and a list of floats sorts:
       # NaN is after everything and equal to NaN. `<` and `==` keep IEEE's
       # answer, false against NaN; this is the one place NaN is placed.
-      def <=>(other : {{ name.id }}) : Int32
+      def <=>(other: {{ name.id }}) -> Int32
         if nan?
           other.nan? ? 0 : 1
         elsif other.nan?
@@ -270,7 +270,7 @@ import std/number
       # The remainder of the truncated division, the dividend's sign (C's
       # `fmod`), computed exactly: the divisor is doubled up to the dividend
       # and subtracted, and every such difference is exact.
-      def remainder(other : {{ name.id }}) : {{ name.id }}
+      def remainder(other: {{ name.id }}) -> {{ name.id }}
         raise "modulo by zero" if other == 0.0{{ sfx.id }}
         return NAN if nan? || other.nan? || !infinite?.nil?
         return self if !other.infinite?.nil?
@@ -292,7 +292,7 @@ import std/number
       # The floored modulo, the divisor's sign: `-7.5 % 2.0` is 0.5,
       # `7.5 % -2.0` is -0.5, and a zero takes the divisor's sign too -
       # `-0.0 % 1.0` is `0.0` - where it used to keep the dividend's.
-      def %(other : {{ name.id }}) : {{ name.id }}
+      def %(other: {{ name.id }}) -> {{ name.id }}
         r = remainder(other)
         if r == 0.0{{ sfx.id }}
           return other < 0.0{{ sfx.id }} ? -0.0{{ sfx.id }} : 0.0{{ sfx.id }}
@@ -314,7 +314,7 @@ import std/number
       # floored to the next integer: `-170277296.0_f32 // -13.303335_f32`
       # was 12799595.0 for 12799594.0, and `divmod`'s q * y + r missed x by
       # 13.3.
-      def //(other : {{ name.id }}) : {{ name.id }}
+      def //(other: {{ name.id }}) -> {{ name.id }}
         {% if name == "Float32" %}
           (to_f64 // other.to_f64).to_f32
         {% else %}
@@ -335,7 +335,7 @@ import std/number
       # answered as it is; NaN and the infinities likewise. A zero keeps the
       # sign of what was truncated - `(-0.5).trunc` is -0.0, as `floor` and
       # `ceil` answer - where the conversion through an integer lost it.
-      def trunc : {{ name.id }}
+      def trunc -> {{ name.id }}
         return self if self != self || abs >= {{ f[3].id }}
         {% if name == "Float32" %}
           whole = to_i64.to_f32
@@ -353,35 +353,35 @@ struct ::Float32
   # single: the prelude's `Float64` roundings are exact for it.
   # The sign cleared, by `Float64#abs`: a single widens to a double and
   # back exactly, and a comparison left `(-0.0_f32).abs` at `-0.0`.
-  def abs : Float32
+  def abs -> Float32
     to_f64.abs.to_f32
   end
 
-  def floor : Float32
+  def floor -> Float32
     to_f64.floor.to_f32
   end
 
-  def ceil : Float32
+  def ceil -> Float32
     to_f64.ceil.to_f32
   end
 
-  def round : Float32
+  def round -> Float32
     to_f64.round.to_f32
   end
 
-  def round(digits : Int32) : Float32
+  def round(digits: Int32) -> Float32
     to_f64.round(digits).to_f32
   end
 
-  def **(exponent : Int32) : Float32
+  def **(exponent: Int32) -> Float32
     (to_f64 ** exponent).to_f32
   end
 
-  def to_s : String
+  def to_s -> String
     Std::Float::Float32Text.text(Std::Float::Float32Text.bits_of(self))
   end
 
-  def hash : Int32
+  def hash -> Int32
     bits = Std::Float::Float32Text.bits_of(self == 0.0_f32 ? 0.0_f32 : self)
     (bits & 2147483647_u32).to_i32 ^ (bits.unsafe_shr(31)).to_i32
   end
@@ -395,16 +395,16 @@ end
 # prelude's `Float64#to_s`'s.
 module Float32Text
   @[PointerUnsafe("bitcast a local Float32 without allocating storage")]
-  def self.bits_of(value : Float32) : UInt32
+  def self.bits_of(value: Float32) -> UInt32
     pointerof(value).as(Pointer(UInt32)).value
   end
 
   @[PointerUnsafe("bitcast local bits without allocating storage")]
-  def self.from_bits(bits : UInt32) : Float32
+  def self.from_bits(bits: UInt32) -> Float32
     pointerof(bits).as(Pointer(Float32)).value
   end
 
-  def self.text(bits32 : UInt32) : String
+  def self.text(bits32: UInt32) -> String
     bits = bits32.to_u64
     negative = bits.unsafe_shr(31_u64) != 0_u64
     exponent_bits = bits.unsafe_shr(23_u64) & 255_u64
@@ -515,7 +515,7 @@ module Float32Text
 end
 
 struct ::Float32
-  def round(mode : Std::Number::RoundingMode) : Float32
+  def round(mode: Std::Number::RoundingMode) -> Float32
     to_f64.round(mode).to_f32
   end
 end

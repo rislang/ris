@@ -3,10 +3,10 @@
 # out as bytes and loaded back, each link and span checked on load.
 @[Tape::Flat]
 struct Node
-  getter key : Int32
-  getter name : String::Span
-  property left : Array::Link(Node, UInt16)
-  property right : Array::Link(Node, UInt16)
+  getter key: Int32
+  getter name: String::Span
+  property left: Array::Link(Node, UInt16)
+  property right: Array::Link(Node, UInt16)
 
   def initialize(@key, @name)
     @left = Array::Link(Node, UInt16).none
@@ -14,7 +14,7 @@ struct Node
   end
 end
 
-def insert(nodes : Array(Node), key : Int32, name : String::Span) : Nil
+def insert(nodes: Array(Node), key: Int32, name: String::Span) -> Nil
   link = nodes.next_link(UInt16)
   nodes.push(Node.new(key, name))
   return if link.index == 0
@@ -41,7 +41,7 @@ end
 
 alias NodeLink = Array::Link(Node, UInt16)
 
-def walk(nodes : Array(Node), names : String, at : NodeLink) : Nil
+def walk(nodes: Array(Node), names: String, at: NodeLink) -> Nil
   return if at.none?
   node = nodes[at]
   walk(nodes, names, node.left)

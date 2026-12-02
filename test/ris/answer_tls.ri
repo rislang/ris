@@ -40,9 +40,9 @@ KEY_PEM = "-----BEGIN PRIVATE KEY-----\n" \
           "-----END PRIVATE KEY-----\n"
 
 class TlsHandler
-  getter tls_config : TlsServerConfig
+  getter tls_config: TlsServerConfig
 
-  def initialize(config : Int32)
+  def initialize(config: Int32)
     identity = TlsIdentity.new(LEAF_PEM + ROOT_PEM, KEY_PEM)
     raise identity.error.as(TlsError).message if identity.error
     server = TlsServerConfig.new(identity)
@@ -50,33 +50,33 @@ class TlsHandler
     @tls_config.alpn = ["h2", "http/1.1"]
   end
 
-  def listening(port : Int32) : Nil
+  def listening(port: Int32) -> Nil
     RisBoard.post(Ready.new)
   end
 
-  def call(req : Incoming, res : Outgoing) : Nil
+  def call(req: Incoming, res: Outgoing) -> Nil
     Answers.call(req, res)
   end
 
-  def take_over(socket, leftover : String, res : Outgoing) : Nil
+  def take_over(socket, leftover: String, res: Outgoing) -> Nil
   end
 end
 
 struct PlainHandler
-  def initialize(config : Int32)
+  def initialize(config: Int32)
   end
 
-  def listening(port : Int32) : Nil
+  def listening(port: Int32) -> Nil
     RisBoard.post(Ready.new)
   end
 
-  def call(req : Incoming, res : Outgoing) : Nil
+  def call(req: Incoming, res: Outgoing) -> Nil
     Answers.call(req, res)
   end
 end
 
 struct Answers
-  def self.call(req : Incoming, res : Outgoing) : Nil
+  def self.call(req: Incoming, res: Outgoing) -> Nil
     case req.path
     when "/stream"
       res.stream do |w|
@@ -94,8 +94,8 @@ end
 
 # The answer's body to an HTTP/1.0 GET of *path* over a new TLS
 # connection under *session*.
-def fetch(port : Int32, config : TlsConfig, session : TlsSession,
-          path : String) : String
+def fetch(port: Int32, config: TlsConfig, session: TlsSession,
+          path: String) -> String
   tls = TlsClient.new("localhost", config, session)
   if problem = tls.connect(port)
     return problem.message
@@ -113,7 +113,7 @@ def fetch(port : Int32, config : TlsConfig, session : TlsSession,
 end
 
 # One HTTP/2 frame: its 9-byte head and *payload*.
-def frame(kind : Int32, flags : Int32, id : Int32, payload : String) : String
+def frame(kind: Int32, flags: Int32, id: Int32, payload: String) -> String
   text = ""
   size = payload.bytesize
   text << (size >> 16).unsafe_chr << ((size >> 8) & 255).unsafe_chr <<
@@ -126,7 +126,7 @@ end
 
 # A GET of *path*'s HPACK block: :method GET, :scheme http, :authority h
 # from the static table and literals, *path* a literal never indexed.
-def get_block(path : String) : String
+def get_block(path: String) -> String
   text = ""
   text << "\x82\x86\x41\x01h\x04" << path.bytesize.unsafe_chr << path
   text
@@ -136,7 +136,7 @@ end
 # (prior knowledge): whether the statuses are 200 and 200 (:status
 # indexed), the upgrade's stream reset with HTTP_1_1_REQUIRED (13), and
 # each stream's DATA.
-def h2c(port : Int32) : String
+def h2c(port: Int32) -> String
   socket = IyiSocket.connect("127.0.0.1", port).or_panic
   socket.read_timeout_ms = 5000
   text = "PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n"
@@ -189,7 +189,7 @@ def h2c(port : Int32) : String
   "h2c statuses #{ok}: #{d1} | #{d3}"
 end
 
-def free_port : Int32
+def free_port -> Int32
   probe = IyiSocket.listen(0)
   port = probe.local_port
   probe.close

@@ -2,51 +2,51 @@
 
 @[NoSpec("compiler runtime predates spec-required; proofs follow")]
 struct Char
-  def ascii_letter? : Bool
+  def ascii_letter? -> Bool
     (self >= 'a' && self <= 'z') || (self >= 'A' && self <= 'Z')
   end
 
-  def ascii_number? : Bool
+  def ascii_number? -> Bool
     self >= '0' && self <= '9'
   end
 
-  def ascii_lowercase? : Bool
+  def ascii_lowercase? -> Bool
     self >= 'a' && self <= 'z'
   end
 
-  def ascii_uppercase? : Bool
+  def ascii_uppercase? -> Bool
     self >= 'A' && self <= 'Z'
   end
 
-  def ascii_alphanumeric? : Bool
+  def ascii_alphanumeric? -> Bool
     ascii_letter? || ascii_number?
   end
 
-  def ascii_whitespace? : Bool
+  def ascii_whitespace? -> Bool
     self == ' ' || self == '\t' || self == '\n' || self == '\r' || self == '\v' || self == '\f'
   end
 
-  def upcase : Char
+  def upcase -> Char
     (self >= 'a' && self <= 'z') ? (ord - 32).unsafe_chr : self
   end
 
-  def downcase : Char
+  def downcase -> Char
     (self >= 'A' && self <= 'Z') ? (ord + 32).unsafe_chr : self
   end
 
-  def to_i : Int32
+  def to_i -> Int32
     to_i(10)
   end
 
-  def to_i? : Int32?
+  def to_i? -> Int32?
     to_i?(10)
   end
 
-  def to_i(base : Int32) : Int32
+  def to_i(base: Int32) -> Int32
     to_i?(base) || raise "not a digit in base #{base}: #{inspect}"
   end
 
-  def to_i?(base : Int32) : Int32?
+  def to_i?(base: Int32) -> Int32?
     raise "base #{base} out of range (2..36)" if base < 2 || base > 36
     o = ord
     digit = -1
@@ -65,7 +65,7 @@ struct Char
 end
 
 struct String
-  private def point_at(at : Int32, width : Int32) : Int32
+  private def point_at(at: Int32, width: Int32) -> Int32
     lead = self[at].to_i32
     return lead < 128 ? lead : -1 if width == 1
     point = lead & (0x7F >> width)
@@ -77,7 +77,7 @@ struct String
     point
   end
 
-  private def each_point(& : Int32, Int32 -> _) : Nil
+  private def each_point(& : Int32, Int32 -> _) -> Nil
     at = 0
     while at < bytesize
       width = point_width(at)
@@ -86,14 +86,14 @@ struct String
     end
   end
 
-  private def space_end : Int32
+  private def space_end -> Int32
     each_point do |point, at|
       return at if point < 0 || !point.unsafe_chr.whitespace?
     end
     bytesize
   end
 
-  private def space_start(first : Int32) : Int32
+  private def space_start(first: Int32) -> Int32
     stop = bytesize
     while stop > first
       at = char_start(stop)
@@ -107,11 +107,11 @@ struct String
   # The whitespace `blank?`, `lstrip` and `rstrip` look through is the
   # prelude's `Char#whitespace?`, decoded, so `strip` with no argument agrees
   # with these and with the other library: `"\u3000".blank?` was false.
-  def blank? : Bool
+  def blank? -> Bool
     space_end == bytesize
   end
 
-  def presence : String?
+  def presence -> String?
     blank? ? nil : self
   end
 
@@ -119,7 +119,7 @@ struct String
   # to one with a checked convert: `"a☃b".index('☃', 0)` panicked with
   # "arithmetic overflow", and so did nine of its siblings. Each asks the
   # character's own bytes now, which is what the string holds.
-  def lstrip(char : Char) : String
+  def lstrip(char: Char) -> String
     text = char.to_s
     at = 0
     while at + text.bytesize <= bytesize && byte_run?(at, text)
@@ -131,7 +131,7 @@ struct String
   # Characters of *chars*, not bytes: a byte mask built from `"©"` (C2 A9)
   # took the last byte of `é` (C3 A9) with it and answered a lone C3, which
   # is not a string. ASCII is the mask; a wider character is looked up whole.
-  def lstrip(chars : String) : String
+  def lstrip(chars: String) -> String
     return self if chars.empty?
     mask = ascii_mask(chars)
     at = 0
@@ -144,7 +144,7 @@ struct String
   end
 
   # The ASCII bytes of *chars*, as a 256-entry mask.
-  private def ascii_mask(chars : String) : Array(Bool)
+  private def ascii_mask(chars: String) -> Array(Bool)
     mask = Array(Bool).new(256, false)
     i = 0
     while i < 256
@@ -165,7 +165,7 @@ struct String
   # begins no character is U+FFFD, as `each_char` reads it and as `delete`
   # looks it up, and so is one in *chars*: neither was ever named, even by a
   # set holding that very byte.
-  private def named_at?(at : Int32, width : Int32, mask : Array(Bool), chars : String) : Bool
+  private def named_at?(at: Int32, width: Int32, mask: Array(Bool), chars: String) -> Bool
     return mask[self[at].to_i] if self[at] < 0x80_u8
     return chars.chars.includes?('\uFFFD') if width == 1 || (width == 3 && byte_run?(at, "\uFFFD"))
     !chars.index(byte_slice(at, width)).nil?
@@ -175,7 +175,7 @@ struct String
   # byte that begins no character. Counting the `10xxxxxx` bytes after a
   # lead instead read an overlong form, a surrogate or a stray continuation
   # byte as part of the character before it.
-  private def point_width(at : Int32) : Int32
+  private def point_width(at: Int32) -> Int32
     lead = self[at].to_i32
     width = lead < 0xC2 || lead > 0xF4 ? 1 : lead < 0xE0 ? 2 : lead < 0xF0 ? 3 : 4
     return 1 if width == 1 || at + width > bytesize
@@ -194,7 +194,7 @@ struct String
   # Where the character that ends at *stop* starts, by the same rule: a
   # lead whose own width reaches exactly to *stop*, or else the last byte
   # alone.
-  private def char_start(stop : Int32) : Int32
+  private def char_start(stop: Int32) -> Int32
     start = stop - 1
     while start > 0 && stop - start < 4 && (self[start] & 0xC0_u8) == 0x80_u8
       start = start - 1
@@ -203,12 +203,12 @@ struct String
   end
 
   # Whether every byte is part of a character.
-  private def well_formed? : Bool
+  private def well_formed? -> Bool
     each_point { |point| return false if point < 0 }
     true
   end
 
-  def rstrip(char : Char) : String
+  def rstrip(char: Char) -> String
     text = char.to_s
     last = bytesize
     while last >= text.bytesize && byte_run?(last - text.bytesize, text)
@@ -218,7 +218,7 @@ struct String
   end
 
   # *text*'s bytes at *at*, which is the one question the family shares.
-  private def byte_run?(at : Int32, text : String) : Bool
+  private def byte_run?(at: Int32, text: String) -> Bool
     return false if at < 0 || at + text.bytesize > bytesize
     matched = 0
     while matched < text.bytesize && self[at + matched] == text[matched]
@@ -227,7 +227,7 @@ struct String
     matched == text.bytesize
   end
 
-  def rstrip(chars : String) : String
+  def rstrip(chars: String) -> String
     return self if chars.empty?
     mask = ascii_mask(chars)
     last = bytesize
@@ -239,23 +239,23 @@ struct String
     byte_slice(0, last)
   end
 
-  def strip(char : Char) : String
+  def strip(char: Char) -> String
     lstrip(char).rstrip(char)
   end
 
-  def strip(chars : String) : String
+  def strip(chars: String) -> String
     lstrip(chars).rstrip(chars)
   end
 
   # `"\n"` is every line ending, as `chomp` with no argument reads it and as
   # the other library answers: `"a\r\n".chomp("\n")` is `"a"`.
-  def chomp(suffix : String) : String
+  def chomp(suffix: String) -> String
     return chomp if suffix == "\n"
     return self unless ends_with?(suffix)
     byte_slice(0, bytesize - suffix.bytesize)
   end
 
-  def chop : String
+  def chop -> String
     return "" if empty?
     if bytesize >= 2 && self[bytesize - 2] == 13_u8 && self[bytesize - 1] == 10_u8
       return byte_slice(0, bytesize - 2)
@@ -272,7 +272,7 @@ struct String
   # stood for none: `"a,b".split(",", -1)` was `["a", "b"]` here and
   # `["a,b"]` there. An empty string is one empty piece whatever the
   # limit, as it is without one: `"".split(",", -1)` was `[]`.
-  def split(separator : String, limit : Int32?) : Array(String)
+  def split(separator: String, limit: Int32?) -> Array(String)
     return [self] if empty? || (limit && limit <= 1)
     limit = limit || 0
 
@@ -304,11 +304,11 @@ struct String
     pieces
   end
 
-  def split(separator : Char, limit : Int32?) : Array(String)
+  def split(separator: Char, limit: Int32?) -> Array(String)
     split(separator.to_s, limit)
   end
 
-  def split(limit : Int32?) : Array(String)
+  def split(limit: Int32?) -> Array(String)
     return [self] if limit && limit <= 1
     limit = limit || 0
     pieces = [] of String
@@ -346,15 +346,15 @@ struct String
     pieces
   end
 
-  def rindex(char : Char, offset : Int32) : Int32?
+  def rindex(char: Char, offset: Int32) -> Int32?
     rindex(char.to_s, offset)
   end
 
-  def rindex(char : Char) : Int32?
+  def rindex(char: Char) -> Int32?
     rindex(char.to_s)
   end
 
-  def rindex(search : String, offset : Int32) : Int32?
+  def rindex(search: String, offset: Int32) -> Int32?
     offset = bytesize + offset if offset < 0
     return nil if offset < 0
     s_len = search.bytesize
@@ -414,19 +414,19 @@ struct String
     end
   end
 
-  def rindex(search : String) : Int32?
+  def rindex(search: String) -> Int32?
     rindex(search, bytesize - search.bytesize)
   end
 
-  def sub(search : Char, replacement : Char) : String
+  def sub(search: Char, replacement: Char) -> String
     sub(search.to_s, replacement.to_s)
   end
 
-  def sub(search : Char, replacement : String) : String
+  def sub(search: Char, replacement: String) -> String
     sub(search.to_s, replacement)
   end
 
-  def sub(search : String, & : String -> String) : String
+  def sub(search: String, & : String -> String) -> String
     idx = index(search)
     return self unless idx
     repl = yield search
@@ -435,7 +435,7 @@ struct String
 
   # The character's own bytes, as the non-block form asks: narrowed to one
   # byte, `'☃'` panicked with "arithmetic overflow" and `'é'` matched nothing.
-  def sub(search : Char, & : Char -> String) : String
+  def sub(search: Char, & : Char -> String) -> String
     text = search.to_s
     idx = index(text)
     return self unless idx
@@ -448,15 +448,15 @@ struct String
   # other library's answer, where it was `"abc"`. A byte that begins no
   # character is kept, a unit of its own.
 
-  def gsub(search : Char, replacement : Char) : String
+  def gsub(search: Char, replacement: Char) -> String
     gsub(search.to_s, replacement.to_s)
   end
 
-  def gsub(search : Char, replacement : String) : String
+  def gsub(search: Char, replacement: String) -> String
     gsub(search.to_s, replacement)
   end
 
-  def gsub(search : String, & : String -> String) : String
+  def gsub(search: String, & : String -> String) -> String
     # The empty search of `gsub("", replacement)` above.
     if search.empty?
       return String.build(bytesize + 16) do |io|
@@ -485,7 +485,7 @@ struct String
     end
   end
 
-  def gsub(search : Char, & : Char -> String) : String
+  def gsub(search: Char, & : Char -> String) -> String
     text = search.to_s
     idx = index(text)
     return self unless idx
@@ -502,7 +502,7 @@ struct String
     end
   end
 
-  def tr(from : String, to : String) : String
+  def tr(from: String, to: String) -> String
     return self if from.empty?
     sources = tr_set(from)
     targets = tr_set(to)
@@ -523,7 +523,7 @@ struct String
   # The byte table: -1 keeps a byte, -2 deletes it, anything else is the
   # byte it becomes. The first time a source names a byte is the one that
   # counts, as `index` found it before.
-  private def tr_bytes(sources : Array(Char), targets : Array(Char)) : String
+  private def tr_bytes(sources: Array(Char), targets: Array(Char)) -> String
     table = Array(Int32).new(256, -1)
     i = 0
     while i < 256
@@ -566,7 +566,7 @@ struct String
   # The characters *set* names, one string each: a `-` between two of them
   # is the run from the first to the second, and one that runs backwards
   # is a mistake rather than an empty run.
-  private def tr_set(set : String) : Array(Char)
+  private def tr_set(set: String) -> Array(Char)
     chars = set.chars
     named = [] of Char
     i = 0
@@ -593,19 +593,19 @@ struct String
     named
   end
 
-  def delete(char : Char) : String
+  def delete(char: Char) -> String
     deleted { |c| c == char }
   end
 
   # The characters in every one of *sets*, as `count` reads them. Characters,
   # not bytes: a 256-entry byte mask cannot hold a character above ASCII,
   # and deleting one byte of one leaves the rest behind.
-  def delete(*sets : String) : String
+  def delete(*sets: String) -> String
     compiled = compiled_sets(sets)
     deleted { |c| in_sets?(c.ord, compiled) }
   end
 
-  private def deleted(& : Char -> Bool) : String
+  private def deleted(& : Char -> Bool) -> String
     String.build(bytesize) do |io|
       each_char { |c| io << c unless yield c }
     end
@@ -617,7 +617,7 @@ struct String
   # as it was. A byte at a time, `"耀".squeeze` (E8 80 80) dropped a
   # continuation byte and answered two bytes that are not a string, and
   # `"éé"` stayed two.
-  def squeeze : String
+  def squeeze -> String
     String.build(bytesize) do |io|
       previous = -1
       each_point do |point|
@@ -628,19 +628,19 @@ struct String
     end
   end
 
-  def squeeze(char : Char) : String
+  def squeeze(char: Char) -> String
     squeezed { |c| c == char }
   end
 
   # A run of the same character in every one of *sets* becomes one of it.
   # Compared per character, so a multi-byte one is a run rather than three
   # bytes that never match.
-  def squeeze(*sets : String) : String
+  def squeeze(*sets: String) -> String
     compiled = compiled_sets(sets)
     squeezed { |c| in_sets?(c.ord, compiled) }
   end
 
-  private def squeezed(& : Char -> Bool) : String
+  private def squeezed(& : Char -> Bool) -> String
     String.build(bytesize) do |io|
       started = false
       previous = ' '
@@ -653,7 +653,7 @@ struct String
     end
   end
 
-  def count(char : Char) : Int32
+  def count(char: Char) -> Int32
     total = 0
     each_char { |c| total = total + 1 if c == char }
     total
@@ -665,14 +665,14 @@ struct String
   # `"banana".count("an")` was 2 here and 5 there, and a range or a `^`
   # was text: `count("a-z")` was 0, and `delete` and `squeeze` took the
   # set as a list of the characters written.
-  def count(*sets : String) : Int32
+  def count(*sets: String) -> Int32
     compiled = compiled_sets(sets)
     total = 0
     each_char { |c| total = total + 1 if in_sets?(c.ord, compiled) }
     total
   end
 
-  private def compiled_sets(sets : Tuple) : Array(Array(Int32))
+  private def compiled_sets(sets: Tuple) -> Array(Array(Int32))
     compiled = Array(Array(Int32)).new(sets.size)
     i = 0
     while i < sets.size
@@ -689,7 +689,7 @@ struct String
   # itself, and a `\` makes the `^` or `-` after it itself. That reader
   # answers at the first spelling a character matches, which is why the
   # order is kept: `"^-a"` is the run `^-a`, not a negation.
-  private def set_runs(set : String) : Array(Int32)
+  private def set_runs(set: String) -> Array(Int32)
     runs = [] of Int32
     kept = 1
     ranging = false
@@ -726,7 +726,7 @@ struct String
 
   # Whether *point* is in every compiled set: the first run holding it
   # answers for its set, and the set's last entry answers otherwise.
-  private def in_sets?(point : Int32, compiled : Array(Array(Int32))) : Bool
+  private def in_sets?(point: Int32, compiled: Array(Array(Int32))) -> Bool
     s = 0
     while s < compiled.size
       runs = compiled[s]
@@ -751,11 +751,11 @@ struct String
   # back seven characters wide on one side and eight long in all. The pad
   # travels as its own bytes, so a multi-byte one is a character rather than
   # its first byte three times.
-  def center(width : Int32, pad : Char = ' ') : String
+  def center(width: Int32, pad: Char = ' ') -> String
     center(width, pad.to_s)
   end
 
-  def center(width : Int32, pad : String) : String
+  def center(width: Int32, pad: String) -> String
     raise "empty padding" if pad.empty?
     count = size
     return self if width <= count
@@ -767,7 +767,7 @@ struct String
   # *count* characters of *pad*, repeating: `"hello".center(12, "-=")` is
   # `"-=-hello-=-="`, which is the pad cycled rather than whole copies of it.
   # Characters, so a multi-byte pad is one unit of width.
-  private def cycled(pad : String, count : Int32) : String
+  private def cycled(pad: String, count: Int32) -> String
     return "" if count <= 0
     String.build do |io|
       taken = 0
@@ -782,7 +782,7 @@ struct String
     end
   end
 
-  def bytes : Array(UInt8)
+  def bytes -> Array(UInt8)
     arr = [] of UInt8
     i = 0
     while i < bytesize
@@ -792,7 +792,7 @@ struct String
     arr
   end
 
-  def to_i?(base : Int32) : Int32?
+  def to_i?(base: Int32) -> Int32?
     raise "base #{base} out of range (2..36)" if base < 2 || base > 36
     index = space_end
     stop = space_start(index)
@@ -841,19 +841,19 @@ struct String
   # The unsigned 64-bit reading, for the checksums and hashes a port keeps
   # in `UInt64`: digits in *base*, an optional `+`, and nil for a sign,
   # anything that is not a digit, or a value past 18446744073709551615.
-  def to_u64 : UInt64
+  def to_u64 -> UInt64
     to_u64? || raise "not a number: #{inspect}"
   end
 
-  def to_u64(base : Int32) : UInt64
+  def to_u64(base: Int32) -> UInt64
     to_u64?(base) || raise "not a number in base #{base}: #{inspect}"
   end
 
-  def to_u64? : UInt64?
+  def to_u64? -> UInt64?
     to_u64?(10)
   end
 
-  def to_u64?(base : Int32) : UInt64?
+  def to_u64?(base: Int32) -> UInt64?
     raise "base #{base} out of range (2..36)" if base < 2 || base > 36
     index = space_end
     stop = space_start(index)
@@ -882,7 +882,7 @@ struct String
 
   # `s[1..3]`, `s[-3..-1]`: the bytes a range names, its ends counted from
   # the back when negative, as `[](start, count)` counts them.
-  def [](range : Range(Int32, Int32)) : String
+  def [](range: Range(Int32, Int32)) -> String
     # In 64 bits: `0..Int32::MAX` overflowed counting its bytes, and so did
     # an exclusive end of `Int32::MIN`.
     first = (range.begin < 0 ? bytesize + range.begin : range.begin).to_i64
@@ -892,7 +892,7 @@ struct String
     self[range.begin, count < 0 ? 0 : (count > bytesize ? bytesize : count.to_i32)]
   end
 
-  def to_f? : Float64?
+  def to_f? -> Float64?
     bytes = self
     first = space_end
     stop = space_start(first)
@@ -948,7 +948,7 @@ struct String
   end
 
   # Whether the bytes at *at* spell *word*, which is lower-case, in any case.
-  private def word_at?(at : Int32, stop : Int32, word : String) : Bool
+  private def word_at?(at: Int32, stop: Int32, word: String) -> Bool
     return false if at + word.bytesize > stop
     i = 0
     while i < word.bytesize
@@ -959,7 +959,7 @@ struct String
   end
 
   # A `(...)` of letters, digits and `_` running to *stop*.
-  private def nan_payload?(at : Int32, stop : Int32) : Bool
+  private def nan_payload?(at: Int32, stop: Int32) -> Bool
     return false unless stop - at >= 2 && self[at] == 40_u8 && self[stop - 1] == 41_u8
     i = at + 1
     while i < stop - 1
@@ -978,7 +978,7 @@ struct String
   # It decoded the whole string into an array of `Char`s first - four
   # bytes each, 520 MB to reverse 130 MB of ASCII.
 
-  def partition(separator : String) : Tuple(String, String, String)
+  def partition(separator: String) -> Tuple(String, String, String)
     idx = index(separator)
     if idx
       {byte_slice(0, idx), separator, byte_slice(idx + separator.bytesize, bytesize - idx - separator.bytesize)}
@@ -987,11 +987,11 @@ struct String
     end
   end
 
-  def partition(separator : Char) : Tuple(String, String, String)
+  def partition(separator: Char) -> Tuple(String, String, String)
     partition(separator.to_s)
   end
 
-  def rpartition(separator : String) : Tuple(String, String, String)
+  def rpartition(separator: String) -> Tuple(String, String, String)
     idx = rindex(separator)
     if idx
       {byte_slice(0, idx), separator, byte_slice(idx + separator.bytesize, bytesize - idx - separator.bytesize)}
@@ -1000,16 +1000,16 @@ struct String
     end
   end
 
-  def rpartition(separator : Char) : Tuple(String, String, String)
+  def rpartition(separator: Char) -> Tuple(String, String, String)
     rpartition(separator.to_s)
   end
 
-  def self.join(items : Array(String), separator : String = "") : String
+  def self.join(items: Array(String), separator: String = "") -> String
     items.join(separator)
   end
 
   # Into one builder, as `Enumerable#join` is and for its reason.
-  def self.join(items, separator : String = "") : String
+  def self.join(items, separator: String = "") -> String
     String.build do |io|
       first = true
       items.each do |item|

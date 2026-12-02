@@ -1,13 +1,13 @@
 @[OnTape]
 class ConditionalTextHolder
-  @kept : String = ""
+  @kept: String = ""
 
-  def keep(text : String)
+  def keep(text: String)
     @kept = text
     nil
   end
 
-  def forget(flag : Bool)
+  def forget(flag: Bool)
     @kept = "" if flag
     nil
   end

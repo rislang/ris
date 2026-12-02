@@ -1,6 +1,6 @@
 @[OnTape]
 struct InnerView
-  property text : String
+  property text: String
 
   def initialize(@text)
   end
@@ -8,7 +8,7 @@ end
 
 @[OnTape]
 struct OuterView
-  getter inner : InnerView
+  getter inner: InnerView
 
   def initialize(@inner)
   end

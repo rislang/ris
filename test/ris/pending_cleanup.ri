@@ -2,7 +2,7 @@ module test/ris/pending_cleanup
 
 # Inject a panic at the same native-slot boundary as result placement.
 @[PointerUnsafe("exercise pending-result cleanup during a panic")]
-def pending_failure : NoReturn
+def pending_failure -> NoReturn
   head = 0_u64
   depth = 0
   saved = RisRegion.tape
@@ -27,6 +27,6 @@ group do |g|
 end
 puts "PASS: pending panic restores caller and releases staging"
 
-def check_pending_restored(saved : UInt64) : Nil
+def check_pending_restored(saved: UInt64) -> Nil
   raise "pending cleanup lost caller" unless RisRegion.tape == saved
 end

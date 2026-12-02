@@ -27,7 +27,7 @@ import std/int
 
 # The bytes one call allocates, with the collector held back so that the
 # word the trigger reads counts every one of them.
-def bytes_for(& : -> _) : UInt64
+def bytes_for(& : -> _) -> UInt64
   before = RisRegion.tape_bytes(1_u64)
   yield
   after = RisRegion.tape_bytes(1_u64)
@@ -182,7 +182,7 @@ end
 # 2232 bits and dividends from just under them to 32 bits over, a divisor
 # whose top limb is 2^31 or 2^32 - 1, and the largest quotient,
 # b 2^32 - 1 over b.
-def shift_divmod(a : BigInt, b : BigInt) : {BigInt, BigInt}
+def shift_divmod(a: BigInt, b: BigInt) -> {BigInt, BigInt}
   q = 0_i64
   r = a
   k = 32
@@ -324,7 +324,7 @@ puts "    round trips: 200-digit decimal and 100-digit hex verified byte for byt
 # The square-and-multiply with a division per step that `pow_mod` was
 # for every modulus: the reference the Montgomery path is held to, and the
 # "before" of the timings below.
-def square_and_multiply(base : BigInt, exp : BigInt, mod : BigInt) : BigInt
+def square_and_multiply(base: BigInt, exp: BigInt, mod: BigInt) -> BigInt
   return BigInt.zero.copy_to(Program.tape) if mod == 1
   b = base % mod
   b = b + mod if b.negative?
@@ -339,12 +339,12 @@ def square_and_multiply(base : BigInt, exp : BigInt, mod : BigInt) : BigInt
 end
 
 class PowCases
-  @state : UInt64
+  @state: UInt64
 
-  def initialize(@state : UInt64)
+  def initialize(@state: UInt64)
   end
 
-  def next : UInt64
+  def next -> UInt64
     x = @state
     x = x ^ x.unsafe_shr(12_u64)
     x = x ^ x.unsafe_shl(25_u64)
@@ -353,12 +353,12 @@ class PowCases
     x &* 0x2545F4914F6CDD1D_u64
   end
 
-  def below(n : Int32) : Int32
+  def below(n: Int32) -> Int32
     (self.next % n.to_u64).to_i64.to_i32
   end
 
   # A value of exactly *count* bits, its top bit set; zero for none.
-  def bits(count : Int32) : BigInt
+  def bits(count: Int32) -> BigInt
     return BigInt.zero.copy_to(Program.tape) if count <= 0
     limbs = Array(UInt64).new((count + 31) // 32, 0_u64)
     i = 0
@@ -373,7 +373,7 @@ class PowCases
   end
 
   # An odd modulus of *count* bits, at least 3.
-  def odd(count : Int32) : BigInt
+  def odd(count: Int32) -> BigInt
     m = bits(count < 2 ? 2 : count)
     (m.even? ? m + 1 : m).copy_to(Program.tape)
   end
@@ -570,13 +570,13 @@ puts "    modular exponentiation: pow_mod against square-and-multiply modulo #{r
 
 # 9. Algebraic Identities Sweep Over 5000 Random Pairs
 class TestPrng
-  @state : UInt64
+  @state: UInt64
 
-  def initialize(seed : UInt64)
+  def initialize(seed: UInt64)
     @state = seed
   end
 
-  def next_u64 : UInt64
+  def next_u64 -> UInt64
     x = @state
     x = x ^ (x.unsafe_shl(13_u64))
     x = x ^ (x.unsafe_shr(7_u64))
@@ -585,7 +585,7 @@ class TestPrng
     x
   end
 
-  def random_big(max_limbs : Int32) : BigInt
+  def random_big(max_limbs: Int32) -> BigInt
     count = (next_u64 % max_limbs.to_u64).to_i32 + 1
     limbs = Array(UInt64).new(count)
     i = 0
@@ -895,7 +895,7 @@ puts "    long print: 3 ** 600000 prints and parses back"
 # pair of signs, either side of the divisor's 65,536 bits and the
 # quotient's 16,384 where it switches, a divisor of all ones and a power of
 # two, and a value many times its divisor's length.
-def exact_bits(bits : Int32, seed : UInt64) : BigInt
+def exact_bits(bits: Int32, seed: UInt64) -> BigInt
   s = seed
   low = begin
     io = ""
@@ -991,7 +991,7 @@ assert_panics("is not a finite number") { BigFloat.new(0.0 / 0.0); nil }
 class FloatCases
   @state = 0x2545F4914F6CDD1D_u64
 
-  def next : UInt64
+  def next -> UInt64
     x = @state
     x = x ^ x.unsafe_shr(12_u64)
     x = x ^ x.unsafe_shl(25_u64)
@@ -1000,13 +1000,13 @@ class FloatCases
     x &* 0x2545F4914F6CDD1D_u64
   end
 
-  def below(n : Int32) : Int32
+  def below(n: Int32) -> Int32
     (self.next % n.to_u64).to_i64.to_i32
   end
 
   # A value of up to ten bits more than *precision*, rounded to it, times
   # a power of two, now and then zero or negative.
-  def float(precision : Int32) : BigFloat
+  def float(precision: Int32) -> BigFloat
     return BigFloat.new(0, precision).copy_to(Program.tape) if below(20) == 0
     m = BigInt.zero
     ((precision + 72) // 63).times { m = ((m << 63) + BigInt.new(self.next.unsafe_shr(1_u64).to_i64)).copy_to(Program.tape) }
@@ -1017,7 +1017,7 @@ class FloatCases
     (below(2) == 0 ? -x : x).copy_to(Program.tape)
   end
 
-  def decimal : String
+  def decimal -> String
     begin
       io = ""
       io << "-" if below(2) == 0

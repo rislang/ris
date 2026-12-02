@@ -15,7 +15,7 @@ import std/int
 
 import std/number_format::{BinaryPrefixFormat}
 
-def assert_true(cond : Bool, msg : String) : Nil
+def assert_true(cond: Bool, msg: String) -> Nil
   raise "ASSERTION FAILED: #{msg}" unless cond
 end
 
@@ -23,7 +23,7 @@ end
 class Cases
   @state = 0x9E3779B97F4A7C15_u64
 
-  def next : UInt64
+  def next -> UInt64
     x = @state
     x = x ^ x.unsafe_shr(12_u64)
     x = x ^ x.unsafe_shl(25_u64)
@@ -32,13 +32,13 @@ class Cases
     x &* 0x2545F4914F6CDD1D_u64
   end
 
-  def below(n : Int32) : Int32
+  def below(n: Int32) -> Int32
     (self.next % n.to_u64).to_i64.to_i32
   end
 
   # A finite double: a random significand under a random exponent, mostly
   # within q..Q and past it, now and then a subnormal.
-  def double : UInt64
+  def double -> UInt64
     sign = self.next & 0x8000000000000000_u64
     fraction = self.next & 4503599627370495_u64
     exponent = below(10) == 0 ? below(2046).to_u64 : (1023 - 130 + below(280)).to_u64
@@ -46,12 +46,12 @@ class Cases
   end
 end
 
-def double_of(bits : UInt64) : Float64
+def double_of(bits: UInt64) -> Float64
   IyiFloatText.from_bits(bits)
 end
 
 @[PointerUnsafe("bitcast local bits without allocating storage")]
-def single_of(bits : UInt32) : Float32
+def single_of(bits: UInt32) -> Float32
   pointerof(bits).as(Pointer(Float32)).value
 end
 

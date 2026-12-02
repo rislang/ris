@@ -5,23 +5,23 @@ module std/log_text
 
 @[OnTape]
 pub struct LogField
-  getter key : String
-  getter value : String
+  getter key: String
+  getter value: String
 
-  def initialize(@key : String, @value : String)
+  def initialize(@key: String, @value: String)
   end
 
-  def self.text(value : String) : String
+  def self.text(value: String) -> String
     value.as_tape
   end
 
-  def self.text(value : T) : String forall T
+  def self.text(value: T) -> String forall T
     w = ""
     w << value
     w
   end
 
-  def self.set(fields : Array(LogField), key : String, value : String) : Nil
+  def self.set(fields: Array(LogField), key: String, value: String) -> Nil
     i = 0
     while i < fields.size
       if fields[i].key == key
@@ -35,8 +35,8 @@ pub struct LogField
 end
 
 pub struct LogText
-  def self.write(source : String, severity : String, message : String,
-                 fields : Array(LogField), writer : String::Builder) : Nil
+  def self.write(source: String, severity: String, message: String,
+                 fields: Array(LogField), writer: String::Builder) -> Nil
     writer << " " << severity << " - "
     writer << source << ": " unless source.empty?
     writer << message

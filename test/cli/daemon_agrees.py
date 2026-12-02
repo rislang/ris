@@ -46,7 +46,7 @@ RIS = os.path.join(ROOT, "bin", "ris")
 
 BASE = """module app/base
 
-pub def value : Int32
+pub def value -> Int32
   42
 end
 """
@@ -55,7 +55,7 @@ MID = """module app/mid
 
 import app/base::{value}
 
-pub def doubled : Int32
+pub def doubled -> Int32
   value * 2
 end
 """
@@ -164,7 +164,7 @@ def package_workspace(where):
     with open(os.path.join(lib, "ris.mod"), "w") as f:
         f.write("module example.test/user/liba\n")
     with open(os.path.join(lib, "liba.ri"), "w") as f:
-        f.write('module liba\n\npub def greeting : String\n'
+        f.write('module liba\n\npub def greeting -> String\n'
                 '  "hello from liba"\nend\n')
     for args in (("-C", lib, "add", "-A"), ("-C", lib, "commit", "-qm", "one"),
                  ("-C", lib, "tag", "v1.0.0")):

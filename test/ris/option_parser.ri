@@ -5,7 +5,7 @@ import std/option_parser::{OptionParser, RisOptions, RisFlag}
 # std/option_parser: flags registered, parsed, then read through RisFlag
 # handles. Each case prints one line; check.sh compares them whole.
 
-def shown(found : RisOptions, flag : RisFlag) : String
+def shown(found: RisOptions, flag: RisFlag) -> String
   value = found[flag]?
   return "-" unless value
   "[#{value}]"

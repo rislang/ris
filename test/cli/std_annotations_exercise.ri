@@ -5,15 +5,15 @@
 
 module bench/std_annotations_exercise
 
-def assert_true(cond : Bool, msg : String) : Nil
+def assert_true(cond: Bool, msg: String) -> Nil
   raise "ASSERTION FAILED: #{msg}" unless cond
 end
 
-def assert_str(expected : String, actual : String, msg : String) : Nil
+def assert_str(expected: String, actual: String, msg: String) -> Nil
   raise "ASSERTION FAILED: #{msg}\n  expected #{expected.inspect}\n  got      #{actual.inspect}" unless expected == actual
 end
 
-def assert_int(expected : Int64, actual : Int64, msg : String) : Nil
+def assert_int(expected: Int64, actual: Int64, msg: String) -> Nil
   raise "ASSERTION FAILED: #{msg}\n  expected #{expected}\n  got      #{actual}" unless expected == actual
 end
 
@@ -31,7 +31,7 @@ end
 @[Deprecated("legacy class")]
 class DeprecatedGreeter
   @[Deprecated("legacy method")]
-  def legacy_say : String
+  def legacy_say -> String
     "hello from legacy"
   end
 end
@@ -40,7 +40,7 @@ end
 @[Experimental("preview api")]
 class ExperimentalWorker
   @[Experimental("unstable method")]
-  def run_experiment : String
+  def run_experiment -> String
     "running experiment"
   end
 end
@@ -48,12 +48,12 @@ end
 # 4. TargetFeature on methods
 class TargetFeatureOps
   @[TargetFeature("+sse2")]
-  def vector_add(a : Int32, b : Int32) : Int32
+  def vector_add(a: Int32, b: Int32) -> Int32
     a + b
   end
 
   @[TargetFeature(cpu: "generic")]
-  def generic_scale(a : Int32, b : Int32) : Int32
+  def generic_scale(a: Int32, b: Int32) -> Int32
     a * b
   end
 end

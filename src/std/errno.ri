@@ -165,7 +165,7 @@ pub enum Errno
     EREMOTE         =  66
   {% end %}
 
-  def message : String
+  def message -> String
     case self
     when NONE            then "Success"
     when EPERM           then "Operation not permitted"

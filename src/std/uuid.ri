@@ -23,13 +23,13 @@ import std/time::{Time}
 
 @[OnTape]
 pub struct UUID
-  getter bytes : String
+  getter bytes: String
 
-  def initialize(@bytes : String)
+  def initialize(@bytes: String)
     raise "UUID: need 16 bytes" unless @bytes.bytesize == 16
   end
 
-  def initialize(bytes : Array::View(UInt8))
+  def initialize(bytes: Array::View(UInt8))
     raise "UUID: need 16 bytes" unless bytes.size == 16
     @bytes = String.build(16) do |writer|
       bytes.each { |byte| writer.push(byte) }
@@ -42,13 +42,13 @@ pub struct UUID
   # the generator's 127 bits of state, and PCG makes no promise that its
   # outputs do not give that state away, where a version 4 UUID promises
   # 122 bits nobody can predict.
-  def self.v4 : UUID
+  def self.v4 -> UUID
     UUID.new(v4_bytes)
   end
 
   # The bytes are one flat String, which moves down to the caller
   # (SPEC 1.5); the UUID only wraps them.
-  def self.v4_bytes : String
+  def self.v4_bytes -> String
     bytes = Random::Secure.random_bytes(16)
     bytes[6] = (bytes[6] & 0x0f_u8) | 0x40_u8
     bytes[8] = (bytes[8] & 0x3f_u8) | 0x80_u8
@@ -78,11 +78,11 @@ pub struct UUID
   # therefore sorts after the one before it, as bytes and as text; the
   # 62 bits after the counter are random every time, so two processes in
   # one millisecond still do not collide.
-  def self.v7 : UUID
+  def self.v7 -> UUID
     UUID.new(v7_bytes)
   end
 
-  def self.v7_bytes : String
+  def self.v7_bytes -> String
     bytes = Random::Secure.random_bytes(16)
     now = Time.utc.to_unix_ms
     if now > @@v7_ms
@@ -112,11 +112,11 @@ pub struct UUID
     end
   end
 
-  def self.parse(text : String) : UUID
+  def self.parse(text: String) -> UUID
     UUID.new(parse_bytes(text))
   end
 
-  def self.parse_bytes(text : String) : String
+  def self.parse_bytes(text: String) -> String
     n = text.bytesize
     unless n == 32 || (n == 36 && text[8] == 45_u8 &&
            text[13] == 45_u8 && text[18] == 45_u8 && text[23] == 45_u8)
@@ -137,15 +137,15 @@ pub struct UUID
     end
   end
 
-  def to_s : String
+  def to_s -> String
     to_tape
   end
 
-  def to_tape : String
+  def to_tape -> String
     String.build(36) { |w| write(w) }
   end
 
-  def write(writer : String::Builder) : Nil
+  def write(writer: String::Builder) -> Nil
     digits = "0123456789abcdef"
     i = 0
     while i < 16
@@ -157,7 +157,7 @@ pub struct UUID
     end
   end
 
-  def ==(other : UUID) : Bool
+  def ==(other: UUID) -> Bool
     theirs = other.stored
     i = 0
     while i < 16
@@ -167,7 +167,7 @@ pub struct UUID
     true
   end
 
-  protected def stored : String
+  protected def stored -> String
     @bytes
   end
 
@@ -175,15 +175,15 @@ pub struct UUID
   # Without it every UUID hashed to its type, so the all-zero and the all-f
   # UUIDs hashed alike and a table of 16,000 UUID keys took 2.0 s to fill
   # where the same UUIDs as strings took 5 ms.
-  def hash : Int32
+  def hash -> Int32
     @bytes.hash
   end
 
-  def version : Int32
+  def version -> Int32
     (@bytes[6].to_i32 >> 4) & 15
   end
 
-  private def self.nibble(ch : Char) : Int32
+  private def self.nibble(ch: Char) -> Int32
     o = ch.ord
     return o - 48 if o >= 48 && o <= 57
     return o - 97 + 10 if o >= 97 && o <= 102

@@ -330,7 +330,7 @@ prove_fails_primitives "class === is equality" class_case "class: === is members
   's/^    other.is_a?(self)$/    self == other/'
 
 prove_fails "tuple === is equality" tuple_case "tuple: a tuple of types matches member by member" \
-  's/^  def ===(other : Tuple(\*U)) : Bool forall U$/  def unused_case_equality(other : Tuple(*U)) : Bool forall U/'
+  's/^  def ===(other: Tuple(\*U)) -> Bool forall U$/  def unused_case_equality(other: Tuple(*U)) -> Bool forall U/'
 
 # A character that steps by two: the walk skips every other letter.
 prove_fails_primitives "a character plus one is two on" char_step "range: characters walk by one" \

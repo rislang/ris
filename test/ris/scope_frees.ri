@@ -3,7 +3,7 @@
 # build text, in a loop, in a def's loop and through a def that makes a
 # fresh String, keep resident memory and the mapping count flat.
 
-def scope_resident : Int64
+def scope_resident -> Int64
   text = File.read("/proc/self/statm")
   at = 0
   while text[at] != 32_u8
@@ -18,7 +18,7 @@ def scope_resident : Int64
   pages * 4096
 end
 
-def scope_mappings : Int32
+def scope_mappings -> Int32
   text = File.read("/proc/self/maps")
   count = 0
   text.each_byte { |b| count += 1 if b == 10_u8 }
@@ -27,7 +27,7 @@ end
 
 # PASS when the rounds left resident memory within 4 MiB and the mapping
 # count as it was.
-def scope_flat(name : String, rss : Int64, maps : Int32) : Nil
+def scope_flat(name: String, rss: Int64, maps: Int32) -> Nil
   grown = scope_resident - rss
   more = scope_mappings - maps
   if grown < 4_194_304 && more <= 0
@@ -37,7 +37,7 @@ def scope_flat(name : String, rss : Int64, maps : Int32) : Nil
   end
 end
 
-def first_rounds(a : Array(Int32), n : Int32) : Int32
+def first_rounds(a: Array(Int32), n: Int32) -> Int32
   i = 0
   sum = 0
   while i < n
@@ -49,7 +49,7 @@ def first_rounds(a : Array(Int32), n : Int32) : Int32
   sum
 end
 
-def fwd(s : String) : String
+def fwd(s: String) -> String
   s + "x"
 end
 

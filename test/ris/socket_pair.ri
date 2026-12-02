@@ -5,7 +5,7 @@ module socket_pair
 
 import std/socket::{IyiSocket}
 
-def read_all(socket : IyiSocket, count : Int32) : String
+def read_all(socket: IyiSocket, count: Int32) -> String
   writer = String::Builder.new(count)
   while writer.length < count
     got = socket.read(writer, count - writer.length).or_panic

@@ -2,24 +2,24 @@ module p5
 # Mini parser: keeps the caller's flag text as views, answers values
 # that view args; nothing is a proc.
 class Mini
-  @names : Array(String)
-  @help : Array({String, String})
+  @names: Array(String)
+  @help: Array({String, String})
 
   def initialize
     @names = [] of String
     @help = [] of {String, String}
   end
 
-  def on(flag : String, description : String) : Nil
+  def on(flag: String, description: String) -> Nil
     @names << flag.split(' ')[0]
     @help << {flag, description}
   end
 
-  def help(io : String::Builder) : Nil
+  def help(io: String::Builder) -> Nil
     @help.each { |e| io << "  " << e[0] << "  " << e[1] << "\n" }
   end
 
-  def parse(args : Array(String), found : Array({String, String})) : Nil
+  def parse(args: Array(String), found: Array({String, String})) -> Nil
     i = 0
     while i < args.size
       a = args[i]

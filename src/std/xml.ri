@@ -94,11 +94,11 @@ pub enum NodeType
   ProcessingInstruction
   Document
 
-  def cdata? : Bool
+  def cdata? -> Bool
     self == NodeType::CData
   end
 
-  def pi? : Bool
+  def pi? -> Bool
     self == NodeType::ProcessingInstruction
   end
 end
@@ -110,39 +110,39 @@ XMLNS_NAMESPACE = "http://www.w3.org/2000/xmlns/"
 
 @[OnTape]
 struct TapeMap(K, V)
-  @keys : Array(K)
-  @values : Array(V)
+  @keys: Array(K)
+  @values: Array(V)
 
   def initialize
     @keys = Array(K).new
     @values = Array(V).new
   end
 
-  def empty? : Bool
+  def empty? -> Bool
     @keys.empty?
   end
 
-  def size : Int32
+  def size -> Int32
     @keys.size
   end
 
-  def []?(key : K) : V?
+  def []?(key: K) -> V?
     @keys.each_with_index do |item, i|
       return @values[i] if item == key
     end
     nil
   end
 
-  def [](key : K) : V
+  def [](key: K) -> V
     self[key]? || raise "missing YAML key"
   end
 
-  def has_key?(key : K) : Bool
+  def has_key?(key: K) -> Bool
     @keys.each { |item| return true if item == key }
     false
   end
 
-  def []=(key : K, value : V) : Nil
+  def []=(key: K, value: V) -> Nil
     @keys.each_with_index do |item, i|
       if item == key
         @values[i] = value
@@ -153,17 +153,17 @@ struct TapeMap(K, V)
     @values << value
   end
 
-  def each(& : K, V -> _) : Nil
+  def each(& : K, V -> _) -> Nil
     @keys.each_with_index { |key, i| yield key, @values[i] }
   end
 end
 
 @[OnTape]
 pub struct TapeNamespace
-  getter prefix : String
-  getter uri : String
+  getter prefix: String
+  getter uri: String
 
-  def initialize(prefix : String | String, uri : String)
+  def initialize(prefix: String | String, uri: String)
     @prefix = tape_view(prefix)
     @uri = uri
   end
@@ -171,21 +171,21 @@ end
 
 @[OnTape]
 pub struct TapeAttribute
-  getter name : String
-  getter value : String
-  getter namespace_uri : String
+  getter name: String
+  getter value: String
+  getter namespace_uri: String
 
-  def initialize(@name : String, @value : String,
-                 namespace_uri : String | String = "")
+  def initialize(@name: String, @value: String,
+                 namespace_uri: String | String = "")
     @namespace_uri = tape_view(namespace_uri)
   end
 
-  def prefix : String
+  def prefix -> String
     colon = @name.index(':')
     colon ? @name[0, colon] : "".as_tape
   end
 
-  def local_name : String
+  def local_name -> String
     colon = @name.index(':')
     colon ? @name[colon + 1, @name.bytesize - colon - 1] : @name
   end
@@ -197,19 +197,19 @@ end
 # and namespace declarations are a range of the tree's flat arrays.
 @[OnTape]
 struct XmlNodeData
-  property node_type : NodeType
-  property name : String
-  property content : String
-  property parent : Int32
-  property first_child : Int32
-  property last_child : Int32
-  property next_sibling : Int32
-  property attr_first : Int32
-  property attr_last : Int32
-  property ns_first : Int32
-  property ns_last : Int32
+  property node_type: NodeType
+  property name: String
+  property content: String
+  property parent: Int32
+  property first_child: Int32
+  property last_child: Int32
+  property next_sibling: Int32
+  property attr_first: Int32
+  property attr_last: Int32
+  property ns_first: Int32
+  property ns_last: Int32
 
-  def initialize(@node_type : NodeType, @name : String, @content : String)
+  def initialize(@node_type: NodeType, @name: String, @content: String)
     @parent = -1
     @first_child = -1
     @last_child = -1
@@ -225,10 +225,10 @@ end
 # node's next one (-1 after the last).
 @[OnTape]
 struct XmlLink(T)
-  getter item : T
-  property next : Int32
+  getter item: T
+  property next: Int32
 
-  def initialize(@item : T)
+  def initialize(@item: T)
     @next = -1
   end
 end
@@ -236,9 +236,9 @@ end
 # What the XML declaration says, one per tree.
 @[OnTape]
 struct XmlDeclaration
-  property version : String
-  property encoding : String
-  property standalone : Bool?
+  property version: String
+  property encoding: String
+  property standalone: Bool?
 
   def initialize
     @version = "1.0".as_tape
@@ -253,13 +253,13 @@ end
 # whole tree, as it holds no reference to itself.
 @[OnTape]
 pub class XmlTree
-  getter nodes : Array(XmlNodeData)
-  getter attributes : Array(XmlLink(TapeAttribute))
-  getter namespaces : Array(XmlLink(TapeNamespace))
-  getter declaration : Array(XmlDeclaration)
+  getter nodes: Array(XmlNodeData)
+  getter attributes: Array(XmlLink(TapeAttribute))
+  getter namespaces: Array(XmlLink(TapeNamespace))
+  getter declaration: Array(XmlDeclaration)
   # The texts of the tree's names, contents and attributes, copied here:
   # they live as long as the tree, whatever scope made them.
-  @texts : String::Builder
+  @texts: String::Builder
 
   def initialize
     @texts = String::Builder.new(256)
@@ -270,18 +270,18 @@ pub class XmlTree
       "".as_tape)]
   end
 
-  def document : TapeNode
+  def document -> TapeNode
     TapeNode.new(self, 0)
   end
 
-  def add(kind : NodeType, name : String | String,
-          content : String | String) : TapeNode
+  def add(kind: NodeType, name: String | String,
+          content: String | String) -> TapeNode
     @nodes << XmlNodeData.new(kind, keep(name), keep(content))
     TapeNode.new(self, @nodes.size - 1)
   end
 
   # *text* copied into the tree's own texts: a view of them.
-  def keep(text : String) : String
+  def keep(text: String) -> String
     return "" if text.bytesize == 0
     from = @texts.bytesize
     @texts << text
@@ -294,57 +294,57 @@ end
 # and its kin belongs to its tree before it is appended anywhere.
 @[OnTape]
 pub struct TapeNode
-  getter tree : XmlTree
-  getter index : Int32
+  getter tree: XmlTree
+  getter index: Int32
 
-  def initialize(@tree : XmlTree, @index : Int32)
+  def initialize(@tree: XmlTree, @index: Int32)
   end
 
   # The document view of the caller's named tree.
-  def self.document(tree : XmlTree) : TapeNode
+  def self.document(tree: XmlTree) -> TapeNode
     tree.document
   end
 
-  def ==(other : TapeNode) : Bool
+  def ==(other: TapeNode) -> Bool
     @index == other.index && @tree.object_id == other.tree.object_id
   end
 
-  def !=(other : TapeNode) : Bool
+  def !=(other: TapeNode) -> Bool
     !(self == other)
   end
 
-  private def data : XmlNodeData
+  private def data -> XmlNodeData
     @tree.nodes[@index]
   end
 
-  private def at(index : Int32) : TapeNode
+  private def at(index: Int32) -> TapeNode
     TapeNode.new(@tree, index)
   end
 
   # Nodes of this node's tree, not yet in it: append each where it goes.
-  def new_element(name : String | String) : TapeNode
+  def new_element(name: String | String) -> TapeNode
     unless TapeParser.name_shaped?(name)
       raise "<#{name}> is not an XML element name"
     end
     @tree.add(NodeType::Element, name, "")
   end
 
-  def new_text(text : String | String) : TapeNode
+  def new_text(text: String | String) -> TapeNode
     @tree.add(NodeType::Text, "", text)
   end
 
-  def new_comment(text : String | String) : TapeNode
+  def new_comment(text: String | String) -> TapeNode
     if text.includes?("--") || text.ends_with?("-")
       raise "an XML comment cannot hold '--' or end in '-'"
     end
     @tree.add(NodeType::Comment, "", text)
   end
 
-  def new_cdata(text : String | String) : TapeNode
+  def new_cdata(text: String | String) -> TapeNode
     @tree.add(NodeType::CData, "", text)
   end
 
-  def new_pi(name : String | String, text : String | String) : TapeNode
+  def new_pi(name: String | String, text: String | String) -> TapeNode
     if !TapeParser.name_shaped?(name) || name.includes?(':') ||
        tape_lower(name) == "xml"
       raise "'#{name}' is not a processing instruction target"
@@ -354,57 +354,57 @@ pub struct TapeNode
   end
 
   # A new element appended to this node, answered.
-  def add_element(name : String | String) : TapeNode
+  def add_element(name: String | String) -> TapeNode
     append(new_element(name))
   end
 
-  def add_text(text : String | String) : TapeNode
+  def add_text(text: String | String) -> TapeNode
     append(new_text(text))
   end
 
-  def node_type : NodeType
+  def node_type -> NodeType
     data.node_type
   end
 
-  def name : String
+  def name -> String
     data.name
   end
 
-  def content : String
+  def content -> String
     data.content
   end
 
-  def version : String
+  def version -> String
     @tree.declaration[0].version
   end
 
-  def version=(value : String | String) : Nil
+  def version=(value: String | String) -> Nil
     decl = @tree.declaration[0]
     decl.version = tape_view(value)
     @tree.declaration[0] = decl
   end
 
-  def encoding : String
+  def encoding -> String
     @tree.declaration[0].encoding
   end
 
-  def encoding=(value : String | String) : Nil
+  def encoding=(value: String | String) -> Nil
     decl = @tree.declaration[0]
     decl.encoding = tape_view(value)
     @tree.declaration[0] = decl
   end
 
-  def standalone : Bool?
+  def standalone -> Bool?
     @tree.declaration[0].standalone
   end
 
-  def standalone=(value : Bool?) : Nil
+  def standalone=(value: Bool?) -> Nil
     decl = @tree.declaration[0]
     decl.standalone = value
     @tree.declaration[0] = decl
   end
 
-  def each_child(& : TapeNode -> _) : Nil
+  def each_child(& : TapeNode -> _) -> Nil
     child = data.first_child
     while child >= 0
       yield at(child)
@@ -412,43 +412,43 @@ pub struct TapeNode
     end
   end
 
-  def children : Array(TapeNode)
+  def children -> Array(TapeNode)
     list = Array(TapeNode).new
     each_child { |child| list << child }
     list
   end
 
-  def children? : Bool
+  def children? -> Bool
     data.first_child >= 0
   end
 
-  def first_child : TapeNode?
+  def first_child -> TapeNode?
     first = data.first_child
     first < 0 ? nil : at(first)
   end
 
-  def last_child : TapeNode?
+  def last_child -> TapeNode?
     last = data.last_child
     last < 0 ? nil : at(last)
   end
 
-  def next_sibling : TapeNode?
+  def next_sibling -> TapeNode?
     following = data.next_sibling
     following < 0 ? nil : at(following)
   end
 
-  def first_element_child : TapeNode?
+  def first_element_child -> TapeNode?
     each_child { |child| return child if child.node_type.element? }
     nil
   end
 
-  def element_children : Array(TapeNode)
+  def element_children -> Array(TapeNode)
     list = Array(TapeNode).new
     each_child { |child| list << child if child.node_type.element? }
     list
   end
 
-  def each_attribute(& : TapeAttribute -> _) : Nil
+  def each_attribute(& : TapeAttribute -> _) -> Nil
     i = data.attr_first
     while i >= 0
       link = @tree.attributes[i]
@@ -457,13 +457,13 @@ pub struct TapeNode
     end
   end
 
-  def attributes : Array(TapeAttribute)
+  def attributes -> Array(TapeAttribute)
     list = Array(TapeAttribute).new
     each_attribute { |attr| list << attr }
     list
   end
 
-  def each_namespace(& : TapeNamespace -> _) : Nil
+  def each_namespace(& : TapeNamespace -> _) -> Nil
     i = data.ns_first
     while i >= 0
       link = @tree.namespaces[i]
@@ -472,7 +472,7 @@ pub struct TapeNode
     end
   end
 
-  def namespaces : Array(TapeNamespace)
+  def namespaces -> Array(TapeNamespace)
     list = Array(TapeNamespace).new
     each_namespace { |ns| list << ns }
     list
@@ -480,7 +480,7 @@ pub struct TapeNode
 
   # Adds an attribute; a name already there is not checked (the parser
   # checks it, `set_attribute` replaces it).
-  def add_attribute(attr : TapeAttribute) : Nil
+  def add_attribute(attr: TapeAttribute) -> Nil
     d = data
     list = @tree.attributes
     list << XmlLink(TapeAttribute).new(TapeAttribute.new(@tree.keep(attr.name), @tree.keep(attr.value), @tree.keep(attr.namespace_uri)))
@@ -497,7 +497,7 @@ pub struct TapeNode
   end
 
   # Sets the attribute `name` (no namespace), replacing one given before.
-  def set_attribute(name : String | String, value : String | String) : Nil
+  def set_attribute(name: String | String, value: String | String) -> Nil
     # The attribute found first, replaced after the walk: nothing made in
     # a round of it is stored.
     found = -1
@@ -517,7 +517,7 @@ pub struct TapeNode
     add_attribute(TapeAttribute.new(tape_view(name), tape_view(value)))
   end
 
-  def add_namespace(ns : TapeNamespace) : Nil
+  def add_namespace(ns: TapeNamespace) -> Nil
     d = data
     list = @tree.namespaces
     list << XmlLink(TapeNamespace).new(TapeNamespace.new(@tree.keep(ns.prefix), @tree.keep(ns.uri)))
@@ -533,19 +533,19 @@ pub struct TapeNode
     @tree.nodes[@index] = d
   end
 
-  def parent : TapeNode?
+  def parent -> TapeNode?
     up = data.parent
     up < 0 ? nil : at(up)
   end
 
-  def parent=(node : TapeNode) : Nil
+  def parent=(node: TapeNode) -> Nil
     d = data
     d.parent = node.index
     @tree.nodes[@index] = d
   end
 
   # Appends `child`, a node of this tree not yet in it, and answers it.
-  def append(child : TapeNode) : TapeNode
+  def append(child: TapeNode) -> TapeNode
     unless child.tree.object_id == @tree.object_id && child.index > 0
       raise "an XML node joins the tree it was made in"
     end
@@ -568,26 +568,26 @@ pub struct TapeNode
     child
   end
 
-  def append_parsed(node : TapeNode) : Nil
+  def append_parsed(node: TapeNode) -> Nil
     append(node)
   end
 
-  def root : TapeNode
+  def root -> TapeNode
     each_child { |child| return child if child.node_type.element? }
     raise "document has no root element"
   end
 
-  def prefix : String
+  def prefix -> String
     colon = name.index(':')
     colon ? name[0, colon] : "".as_tape
   end
 
-  def local_name : String
+  def local_name -> String
     colon = name.index(':')
     colon ? name[colon + 1, name.bytesize - colon - 1] : name
   end
 
-  def resolve_namespace_prefix(prefix : String | String) : TapeNamespace?
+  def resolve_namespace_prefix(prefix: String | String) -> TapeNamespace?
     each_namespace { |ns| return ns if ns.prefix == prefix }
     up = parent
     return up.resolve_namespace_prefix(prefix) if up
@@ -598,28 +598,28 @@ pub struct TapeNode
   end
 
   # The uri of this element's namespace: of its prefix, or the default.
-  def namespace_uri : String
+  def namespace_uri -> String
     found = resolve_namespace_prefix(prefix)
     found ? found.uri : "".as_tape
   end
 
-  def []?(key : String | String) : String?
+  def []?(key: String | String) -> String?
     each_attribute { |attr| return attr.value if attr.name == key }
     nil
   end
 
-  def [](key : String | String) : String
+  def [](key: String | String) -> String
     found = self[key]?
     raise "no XML attribute #{key}" if found.nil?
     found
   end
 
-  def has_attribute?(key : String | String) : Bool
+  def has_attribute?(key: String | String) -> Bool
     !self[key]?.nil?
   end
 
   # The first element under this node (depth first) named `name`.
-  def find(name : String | String) : TapeNode?
+  def find(name: String | String) -> TapeNode?
     each_child do |child|
       next unless child.node_type.element?
       return child if child.name == name
@@ -630,13 +630,13 @@ pub struct TapeNode
   end
 
   # Every element under this node named `name`, in document order.
-  def find_all(name : String | String) : Array(TapeNode)
+  def find_all(name: String | String) -> Array(TapeNode)
     list = Array(TapeNode).new
     find_all(name, list)
     list
   end
 
-  def find_all(name : String | String, list : Array(TapeNode)) : Nil
+  def find_all(name: String | String, list: Array(TapeNode)) -> Nil
     each_child do |child|
       next unless child.node_type.element?
       list << child if child.name == name
@@ -644,7 +644,7 @@ pub struct TapeNode
     end
   end
 
-  def text(writer : String::Builder) : Nil
+  def text(writer: String::Builder) -> Nil
     if node_type.text? || node_type.cdata?
       writer << content
     else
@@ -654,18 +654,18 @@ pub struct TapeNode
     end
   end
 
-  def text : String
+  def text -> String
     String.build { |w| text(w) }
   end
 
-  def to_xml(writer : String::Builder) : Nil
+  def to_xml(writer: String::Builder) -> Nil
     ascii = node_type.document? &&
             (tape_lower(encoding) == "us-ascii" || tape_lower(encoding) == "ascii")
     serialize(writer, ascii)
   end
 
-  protected def serialize(writer : String::Builder,
-                          ascii : Bool) : Nil
+  protected def serialize(writer: String::Builder,
+                          ascii: Bool) -> Nil
     if node_type.document?
       writer << "<?xml version=\"" << version << "\""
       unless encoding.empty?
@@ -734,20 +734,20 @@ pub struct TapeNode
     nil
   end
 
-  def to_xml : String
+  def to_xml -> String
     String.build { |w| to_xml(w) }
   end
 end
 
-private def tape_view(text : String) : String
+private def tape_view(text: String) -> String
   text
 end
 
-private def tape_view(text : String) : String
+private def tape_view(text: String) -> String
   text.as_tape
 end
 
-private def tape_lower(text : String) : String
+private def tape_lower(text: String) -> String
   String.build do |w|
     text.each_byte do |byte|
       byte += 32_u8 if byte >= 65_u8 && byte <= 90_u8
@@ -761,51 +761,51 @@ end
 # order they were declared; the first declaration of a name holds.
 @[OnTape]
 struct XmlAttributeDecl
-  getter element : String
-  getter name : String
-  getter value : String
-  @tokenized : Bool
-  @default : Bool
+  getter element: String
+  getter name: String
+  getter value: String
+  @tokenized: Bool
+  @default: Bool
 
-  def initialize(@element : String, @name : String, @tokenized : Bool,
-                 @default : Bool, @value : String)
+  def initialize(@element: String, @name: String, @tokenized: Bool,
+                 @default: Bool, @value: String)
   end
 
-  def tokenized? : Bool
+  def tokenized? -> Bool
     @tokenized
   end
 
-  def default? : Bool
+  def default? -> Bool
     @default
   end
 end
 
 @[OnTape]
 pub struct TapeParser
-  @input : String
-  @len : Int32
-  @pos : Int32
-  @line : Int32
-  @col : Int32
-  @max_depth : Int32
-  @depth : Int32
-  @entities : TapeMap(String, String)
+  @input: String
+  @len: Int32
+  @pos: Int32
+  @line: Int32
+  @col: Int32
+  @max_depth: Int32
+  @depth: Int32
+  @entities: TapeMap(String, String)
   # What the internal subset's attribute-list declarations say, by element
   # name: whether each declared attribute's type is other than CDATA, and
   # the defaults, in the order they were declared.
-  @attribute_decls : Array(XmlAttributeDecl)
-  @expansions : Int32
-  @max_expansions : Int32
+  @attribute_decls: Array(XmlAttributeDecl)
+  @expansions: Int32
+  @max_expansions: Int32
   # Bytes of replacement text copied so far, and how many a document may
   # have: 100 times its own size, and never less than 8 MiB.
-  @expanded_bytes : Int64
-  @max_expanded_bytes : Int64
-  @error : String
-  @bad_at : Int32
-  @bad_message : String
-  @tree : XmlTree
+  @expanded_bytes: Int64
+  @max_expanded_bytes: Int64
+  @error: String
+  @bad_at: Int32
+  @bad_message: String
+  @tree: XmlTree
 
-  def initialize(input : String, @max_depth : Int32 = 256, @max_expansions : Int32 = 1000)
+  def initialize(input: String, @max_depth: Int32 = 256, @max_expansions: Int32 = 1000)
     tree = XmlTree.new
     @tree = tree
     @input = TapeParser.normalize_line_ends(input)
@@ -827,23 +827,23 @@ pub struct TapeParser
   end
 
   # The sentence the last parse failed with, or "" when it did not.
-  def error : String
+  def error -> String
     @error
   end
 
-  def parse? : TapeNode?
+  def parse? -> TapeNode?
     parse_document
     @error.empty? ? @tree.document : nil
   end
 
-  def parse : TapeNode
+  def parse -> TapeNode
     parse_document
     raise @error unless @error.empty?
     @tree.document
   end
 
   # `\r\n` and a lone `\r` both mean `\n` (XML 1.0, 2.11).
-  protected def self.normalize_line_ends(input : String) : String
+  protected def self.normalize_line_ends(input: String) -> String
     return input unless input.includes?('\r')
     String.build do |w|
       i = 0
@@ -862,30 +862,30 @@ pub struct TapeParser
 
   # -- the cursor ----------------------------------------------------------
 
-  private def failed? : Bool
+  private def failed? -> Bool
     !@error.empty?
   end
 
-  private def fail(message : String) : Nil
+  private def bail(message: String) -> Nil
     fail_at(@line, @col, message)
   end
 
-  private def fail_at(line : Int32, col : Int32, message : String) : Nil
+  private def fail_at(line: Int32, col: Int32, message: String) -> Nil
     return unless @error.empty?
     @error = @tree.keep("#{message} at line #{line}, column #{col}")
     @pos = @len
   end
 
-  private def byte_at(i : Int32) : UInt8
+  private def byte_at(i: Int32) -> UInt8
     @input[i]
   end
 
   # One byte on; a column is a character, so a continuation byte is not one.
   # Every byte the parser reads passes here, so the first one that is not
   # part of an XML character is refused where it stands, in document order.
-  private def step : Nil
+  private def step -> Nil
     if @pos == @bad_at
-      fail(@bad_message)
+      bail(@bad_message)
       return
     end
     b = @input[@pos]
@@ -904,7 +904,7 @@ pub struct TapeParser
   # this a byte that is not UTF-8, an encoded surrogate, U+FFFE and U+FFFF
   # were read and written back, while their character references were
   # refused. With *ascii*, any byte past 0x7F is one.
-  protected def self.first_bad_character(input : String, from : Int32, ascii : Bool) : Tuple(Int32, String)
+  protected def self.first_bad_character(input: String, from: Int32, ascii: Bool) -> Tuple(Int32, String)
     ptr = input
     len = input.bytesize
     i = from
@@ -934,7 +934,7 @@ pub struct TapeParser
     {-1, ""}
   end
 
-  private def skip_whitespace : Bool
+  private def skip_whitespace -> Bool
     skipped = false
     while @pos < @len
       b = byte_at(@pos)
@@ -945,7 +945,7 @@ pub struct TapeParser
     skipped
   end
 
-  private def match?(literal : String) : Bool
+  private def match?(literal: String) -> Bool
     n = literal.bytesize
     return false if @pos + n > @len
     ptr = @input[@pos, n]
@@ -958,7 +958,7 @@ pub struct TapeParser
     true
   end
 
-  private def consume(literal : String) : Bool
+  private def consume(literal: String) -> Bool
     return false unless match?(literal)
     i = 0
     while i < literal.bytesize
@@ -968,21 +968,21 @@ pub struct TapeParser
     true
   end
 
-  private def slice_from(from : Int32) : String
+  private def slice_from(from: Int32) -> String
     @input[from, @pos - from]
   end
 
-  private def control?(b : UInt8) : Bool
+  private def control?(b: UInt8) -> Bool
     b < 32_u8 && b != 9_u8 && b != 10_u8
   end
 
-  private def fail_control(b : UInt8) : Nil
-    fail("control character U+#{TapeParser.hex4(b.to_i32)} is not allowed")
+  private def fail_control(b: UInt8) -> Nil
+    bail("control character U+#{TapeParser.hex4(b.to_i32)} is not allowed")
   end
 
   # One or more digits, a dot, then digits: the version numbers the other
   # library reads (`1.0`, `1.1`, `1.`).
-  protected def self.version_number?(value : String) : Bool
+  protected def self.version_number?(value: String) -> Bool
     ptr = value
     len = value.bytesize
     i = 0
@@ -997,7 +997,7 @@ pub struct TapeParser
     i == len
   end
 
-  protected def self.hex4(value : Int32) : String
+  protected def self.hex4(value: Int32) -> String
     digits = value.to_s(16).upcase
     # Grown in place and returned where it is.
     text = ""
@@ -1009,7 +1009,7 @@ pub struct TapeParser
   # -- the document --------------------------------------------------------
 
   # The document read into the tree; `@error` says why not.
-  private def parse_document : Nil
+  private def parse_document -> Nil
     doc = @tree.document
     # A UTF-16 file opens with its byte order mark, FF FE or FE FF - what
     # Windows PowerShell 5.1's `Out-File`, `>` and `Export-Clixml` write -
@@ -1035,34 +1035,34 @@ pub struct TapeParser
         doc.append_parsed(parse_pi)
       elsif match?("<!DOCTYPE")
         if has_root
-          fail("DOCTYPE must come before the root element")
+          bail("DOCTYPE must come before the root element")
         elsif seen_doctype
-          fail("a second DOCTYPE")
+          bail("a second DOCTYPE")
         else
           seen_doctype = true
           parse_doctype
         end
       elsif match?("<![CDATA[")
-        fail("CDATA is only allowed inside an element")
+        bail("CDATA is only allowed inside an element")
       elsif match?("</")
-        fail("closing tag outside the root element")
+        bail("closing tag outside the root element")
       elsif match?("<")
         if has_root
-          fail("a second root element")
+          bail("a second root element")
         else
           doc.append_parsed(parse_element(doc))
           has_root = true
         end
       else
-        fail("text outside the root element")
+        bail("text outside the root element")
       end
     end
 
-    fail("document has no root element") if !has_root && !failed?
+    bail("document has no root element") if !has_root && !failed?
     nil
   end
 
-  private def whitespace_byte?(b : UInt8) : Bool
+  private def whitespace_byte?(b: UInt8) -> Bool
     b == 32_u8 || b == 9_u8 || b == 10_u8
   end
 
@@ -1070,7 +1070,7 @@ pub struct TapeParser
   # first required and each at most once (XML 1.0, production [23]): taking
   # any of them in any order, or none, read `<?xml ?>` and
   # `<?xml standalone="yes" version="1.0"?>` as declarations.
-  private def parse_xml_declaration(doc : TapeNode) : Nil
+  private def parse_xml_declaration(doc: TapeNode) -> Nil
     start_line = @line
     start_col = @col
     consume("<?xml")
@@ -1083,7 +1083,7 @@ pub struct TapeParser
         return
       end
       if !had_space
-        fail("expected whitespace in the XML declaration")
+        bail("expected whitespace in the XML declaration")
         return
       end
       attr_line = @line
@@ -1092,7 +1092,7 @@ pub struct TapeParser
       return if failed?
       skip_whitespace
       if !consume("=")
-        fail("expected '=' after '#{attr_name}' in the XML declaration")
+        bail("expected '=' after '#{attr_name}' in the XML declaration")
         return
       end
       skip_whitespace
@@ -1141,12 +1141,12 @@ pub struct TapeParser
         elsif attr_val == "no"
           doc.standalone = false
         else
-          fail("standalone must be 'yes' or 'no', not '#{attr_val}'")
+          bail("standalone must be 'yes' or 'no', not '#{attr_val}'")
           return
         end
         stage = 3
       else
-        fail("'#{attr_name}' is not an XML declaration attribute")
+        bail("'#{attr_name}' is not an XML declaration attribute")
         return
       end
     end
@@ -1155,20 +1155,20 @@ pub struct TapeParser
 
   # -- the DTD -------------------------------------------------------------
 
-  private def parse_doctype : Nil
+  private def parse_doctype -> Nil
     start_line = @line
     start_col = @col
     consume("<!DOCTYPE")
     # `<!DOCTYPEa>` is no DOCTYPE: the name follows whitespace.
     if !skip_whitespace
-      fail("expected whitespace after <!DOCTYPE")
+      bail("expected whitespace after <!DOCTYPE")
       return
     end
     parse_name
     return if failed?
     skip_whitespace
     if match?("SYSTEM") || match?("PUBLIC")
-      fail("external DTD subset refused: no SYSTEM or PUBLIC identifier is read")
+      bail("external DTD subset refused: no SYSTEM or PUBLIC identifier is read")
       return
     end
     if consume("[")
@@ -1183,7 +1183,7 @@ pub struct TapeParser
     fail_at(start_line, start_col, "unclosed DOCTYPE") unless consume(">")
   end
 
-  private def parse_internal_subset : Nil
+  private def parse_internal_subset -> Nil
     while @pos < @len
       skip_whitespace
       return if match?("]")
@@ -1200,9 +1200,9 @@ pub struct TapeParser
       elsif match?("<!NOTATION")
         parse_notation_decl
       elsif match?("%")
-        fail("parameter entity references are not supported")
+        bail("parameter entity references are not supported")
       else
-        fail("unexpected text in the DOCTYPE internal subset")
+        bail("unexpected text in the DOCTYPE internal subset")
       end
       return if failed?
     end
@@ -1217,27 +1217,27 @@ pub struct TapeParser
   # Whitespace inside a markup declaration. A `%` after it starts a
   # parameter entity reference, which the internal subset does not allow
   # there: it is named as unsupported rather than as an unexpected byte.
-  private def declaration_space : Bool
+  private def declaration_space -> Bool
     skipped = skip_whitespace
-    fail("parameter entity references are not supported") if match?("%")
+    bail("parameter entity references are not supported") if match?("%")
     skipped
   end
 
   # The `>` that ends a declaration: at the end of the input the
   # declaration is unclosed, and anything else is refused where it stands.
-  private def end_declaration(what : String, line : Int32, col : Int32) : Nil
+  private def end_declaration(what: String, line: Int32, col: Int32) -> Nil
     declaration_space
     return if consume(">")
     if @pos >= @len
       fail_at(line, col, "unclosed #{what}")
     else
-      fail("expected '>' to end the #{what}")
+      bail("expected '>' to end the #{what}")
     end
   end
 
   # An element or attribute name in a declaration, held to the same shape
   # as one in the document.
-  private def declared_name : String
+  private def declared_name -> String
     line = @line
     col = @col
     name = parse_name
@@ -1247,19 +1247,19 @@ pub struct TapeParser
 
   # `<!ELEMENT name EMPTY|ANY|(...)>` ([45]-[51]): checked, and not kept,
   # as nothing is validated.
-  private def parse_element_decl : Nil
+  private def parse_element_decl -> Nil
     start_line = @line
     start_col = @col
     consume("<!ELEMENT")
     if !declaration_space
-      fail("expected whitespace after <!ELEMENT")
+      bail("expected whitespace after <!ELEMENT")
       return
     end
     name = declared_name
     return if failed?
     what = "<!ELEMENT #{name}> declaration"
     if !declaration_space
-      fail("expected whitespace after the element name '#{name}'")
+      bail("expected whitespace after the element name '#{name}'")
       return
     end
     if match?("(")
@@ -1281,7 +1281,7 @@ pub struct TapeParser
   # by `,` or by `|` - never both in one group - each with an optional `?`,
   # `*` or `+`. Each open group's separator is kept on a list rather than
   # the call stack, so no depth of nesting runs the stack out.
-  private def parse_content_model(element : String) : Nil
+  private def parse_content_model(element: String) -> Nil
     what = "content model of element '#{element}'"
     consume("(")
     declaration_space
@@ -1298,7 +1298,7 @@ pub struct TapeParser
           return
         end
         if !consume("|")
-          fail("expected '|' or ')' in the #{what}")
+          bail("expected '|' or ')' in the #{what}")
           return
         end
         declaration_space
@@ -1319,7 +1319,7 @@ pub struct TapeParser
           name_col = @col
           name = parse_name?
           if name.nil?
-            fail("expected a name or '(' in the #{what}")
+            bail("expected a name or '(' in the #{what}")
             return
           end
           return unless qualified_name?(name, name_line, name_col)
@@ -1335,11 +1335,11 @@ pub struct TapeParser
         else
           b = @pos < @len ? byte_at(@pos) : 0_u8
           if b != 44_u8 && b != 124_u8
-            fail("expected ',', '|' or ')' in the #{what}")
+            bail("expected ',', '|' or ')' in the #{what}")
             return
           end
           if groups.last != 0_u8 && groups.last != b
-            fail("',' and '|' cannot join one group in the #{what}")
+            bail("',' and '|' cannot join one group in the #{what}")
             return
           end
           groups[groups.size - 1] = b
@@ -1352,7 +1352,7 @@ pub struct TapeParser
   end
 
   # The `?`, `*` or `+` after a content particle, if there is one.
-  private def skip_occurrence : Nil
+  private def skip_occurrence -> Nil
     return if @pos >= @len
     b = byte_at(@pos)
     step if b == 63_u8 || b == 42_u8 || b == 43_u8
@@ -1363,12 +1363,12 @@ pub struct TapeParser
   # are trimmed and their spaces collapsed, and its default, which an
   # element without the attribute is given (3.3.2, 3.3.3). The first
   # declaration of an attribute is the one that counts (3.3).
-  private def parse_attlist_decl : Nil
+  private def parse_attlist_decl -> Nil
     start_line = @line
     start_col = @col
     consume("<!ATTLIST")
     if !declaration_space
-      fail("expected whitespace after <!ATTLIST")
+      bail("expected whitespace after <!ATTLIST")
       return
     end
     element = declared_name
@@ -1385,11 +1385,11 @@ pub struct TapeParser
     end
   end
 
-  private def parse_attribute_definition(element : String, what : String) : Nil
+  private def parse_attribute_definition(element: String, what: String) -> Nil
     name = declared_name
     return if failed?
     if !declaration_space
-      fail("expected whitespace after the attribute name '#{name}' " \
+      bail("expected whitespace after the attribute name '#{name}' " \
            "in the #{what}")
       return
     end
@@ -1407,11 +1407,11 @@ pub struct TapeParser
         tokenized = false
       elsif type == "NOTATION"
         if !declaration_space
-          fail("expected whitespace after NOTATION in the #{what}")
+          bail("expected whitespace after NOTATION in the #{what}")
           return
         end
         if !match?("(")
-          fail("expected '(' after NOTATION in the #{what}")
+          bail("expected '(' after NOTATION in the #{what}")
           return
         end
         parse_value_list(name, true, what)
@@ -1430,12 +1430,12 @@ pub struct TapeParser
     default_col = @col
     b = @pos < @len ? byte_at(@pos) : 0_u8
     if b != 35_u8 && b != 34_u8 && b != 39_u8
-      fail("expected #REQUIRED, #IMPLIED, #FIXED or a quoted default for " \
+      bail("expected #REQUIRED, #IMPLIED, #FIXED or a quoted default for " \
            "attribute '#{name}' in the #{what}")
       return
     end
     if !had_space
-      fail("expected whitespace before the default of attribute " \
+      bail("expected whitespace before the default of attribute " \
            "'#{name}' in the #{what}")
       return
     end
@@ -1452,7 +1452,7 @@ pub struct TapeParser
                                            "the #{what}")
         return
       elsif !declaration_space
-        fail("expected whitespace after #FIXED in the #{what}")
+        bail("expected whitespace after #FIXED in the #{what}")
         return
       end
     end
@@ -1469,19 +1469,19 @@ pub struct TapeParser
 
   # The `(a|b)` of an enumerated type, name tokens, or of a NOTATION type,
   # names.
-  private def parse_value_list(attribute : String, notation : Bool, what : String) : Nil
+  private def parse_value_list(attribute: String, notation: Bool, what: String) -> Nil
     consume("(")
     while !failed?
       declaration_space
       if parse_name?(!notation).nil?
-        fail("expected a #{notation ? "name" : "name token"} in the values " \
+        bail("expected a #{notation ? "name" : "name token"} in the values " \
              "of attribute '#{attribute}' in the #{what}")
         return
       end
       declaration_space
       return if consume(")")
       if !consume("|")
-        fail("expected '|' or ')' in the values of attribute " \
+        bail("expected '|' or ')' in the values of attribute " \
              "'#{attribute}' in the #{what}")
         return
       end
@@ -1490,12 +1490,12 @@ pub struct TapeParser
 
   # `<!NOTATION name SYSTEM "..."|PUBLIC "..." ["..."]>` ([82], [75], [83]):
   # checked, and not kept. Its identifiers name nothing that is read.
-  private def parse_notation_decl : Nil
+  private def parse_notation_decl -> Nil
     start_line = @line
     start_col = @col
     consume("<!NOTATION")
     if !declaration_space
-      fail("expected whitespace after <!NOTATION")
+      bail("expected whitespace after <!NOTATION")
       return
     end
     name_line = @line
@@ -1510,18 +1510,18 @@ pub struct TapeParser
     end
     what = "<!NOTATION #{notation}> declaration"
     if !declaration_space
-      fail("expected whitespace after the notation name '#{notation}'")
+      bail("expected whitespace after the notation name '#{notation}'")
       return
     end
     if consume("SYSTEM")
       if !declaration_space
-        fail("expected whitespace after SYSTEM in the #{what}")
+        bail("expected whitespace after SYSTEM in the #{what}")
         return
       end
       parse_identifier_literal(false)
     elsif consume("PUBLIC")
       if !declaration_space
-        fail("expected whitespace after PUBLIC in the #{what}")
+        bail("expected whitespace after PUBLIC in the #{what}")
         return
       end
       parse_identifier_literal(true)
@@ -1529,7 +1529,7 @@ pub struct TapeParser
         parse_identifier_literal(false)
       end
     else
-      fail("expected SYSTEM or PUBLIC in the #{what}")
+      bail("expected SYSTEM or PUBLIC in the #{what}")
       return
     end
     return if failed?
@@ -1539,13 +1539,13 @@ pub struct TapeParser
   # A system literal, any characters in quotes, or with *public_id* a
   # public identifier, which holds only the characters production [13]
   # lists.
-  private def parse_identifier_literal(public_id : Bool) : Nil
+  private def parse_identifier_literal(public_id: Bool) -> Nil
     kind = public_id ? "public" : "system"
     start_line = @line
     start_col = @col
     quote = @pos < @len ? byte_at(@pos) : 0_u8
     if quote != 34_u8 && quote != 39_u8
-      fail("expected a quoted #{kind} identifier")
+      bail("expected a quoted #{kind} identifier")
       return
     end
     step
@@ -1555,7 +1555,7 @@ pub struct TapeParser
         step
         return
       elsif public_id && @pos != @bad_at && !TapeParser.public_id_byte?(b)
-        fail("#{found_here} is not allowed in a public identifier")
+        bail("#{found_here} is not allowed in a public identifier")
         return
       elsif control?(b)
         fail_control(b)
@@ -1568,24 +1568,24 @@ pub struct TapeParser
 
   # Production [13]: space, newline, ASCII letters and digits, and
   # -'()+,./:=?;!*#@$_%
-  protected def self.public_id_byte?(b : UInt8) : Bool
+  protected def self.public_id_byte?(b: UInt8) -> Bool
     return true if (b >= 97_u8 && b <= 122_u8) || (b >= 65_u8 && b <= 90_u8) || (b >= 48_u8 && b <= 57_u8)
     b == 32_u8 || b == 10_u8 || (b >= 39_u8 && b <= 47_u8) || b == 33_u8 || (b >= 35_u8 && b <= 37_u8) ||
       b == 58_u8 || b == 59_u8 || b == 61_u8 || b == 63_u8 || b == 64_u8 || b == 95_u8
   end
 
-  private def parse_entity_decl : Nil
+  private def parse_entity_decl -> Nil
     start_line = @line
     start_col = @col
     consume("<!ENTITY")
     if !skip_whitespace
-      fail("expected whitespace after <!ENTITY")
+      bail("expected whitespace after <!ENTITY")
       return
     end
     parameter = consume("%")
     # `<!ENTITY % p ...>`: the space after the `%` is not optional.
     if parameter && !skip_whitespace
-      fail("expected whitespace after '%' in <!ENTITY")
+      bail("expected whitespace after '%' in <!ENTITY")
       return
     end
     name_line = @line
@@ -1599,11 +1599,11 @@ pub struct TapeParser
       return
     end
     if !skip_whitespace
-      fail("expected whitespace after the entity name '#{name}'")
+      bail("expected whitespace after the entity name '#{name}'")
       return
     end
     if match?("SYSTEM") || match?("PUBLIC")
-      fail("external entity '#{name}' refused: no SYSTEM or PUBLIC " \
+      bail("external entity '#{name}' refused: no SYSTEM or PUBLIC " \
            "identifier is read")
       return
     end
@@ -1619,12 +1619,12 @@ pub struct TapeParser
 
   # The literal in quotes: character references are decoded now, a general
   # entity reference is checked and kept for the moment it is used.
-  private def parse_entity_value(entity : String) : String
+  private def parse_entity_value(entity: String) -> String
     start_line = @line
     start_col = @col
     quote = @pos < @len ? byte_at(@pos) : 0_u8
     if quote != 34_u8 && quote != 39_u8
-      fail("entity value must be quoted")
+      bail("entity value must be quoted")
       return "".as_tape
     end
     step
@@ -1638,13 +1638,13 @@ pub struct TapeParser
         step
         return parts
       elsif b == 60_u8
-        fail("markup inside the value of entity '#{entity}' is not " \
+        bail("markup inside the value of entity '#{entity}' is not " \
              "supported")
         return "".as_tape
       elsif b == 37_u8
         # A `%` here starts a parameter entity reference, which the internal
         # subset does not allow inside a declaration; it was kept as text.
-        fail("parameter entity references are not supported")
+        bail("parameter entity references are not supported")
         return "".as_tape
       elsif b == 38_u8
         parts << slice_from(run_start)
@@ -1664,7 +1664,7 @@ pub struct TapeParser
 
   # -- comments, PIs, CDATA ------------------------------------------------
 
-  private def parse_comment : TapeNode
+  private def parse_comment -> TapeNode
     start_line = @line
     start_col = @col
     consume("<!--")
@@ -1675,7 +1675,7 @@ pub struct TapeParser
         consume("-->")
         return @tree.add(NodeType::Comment, "", body)
       elsif match?("--")
-        fail("'--' is not allowed inside a comment")
+        bail("'--' is not allowed inside a comment")
         return @tree.add(NodeType::Comment, "", "")
       end
       b = byte_at(@pos)
@@ -1689,7 +1689,7 @@ pub struct TapeParser
     @tree.add(NodeType::Comment, "", "")
   end
 
-  private def parse_pi : TapeNode
+  private def parse_pi -> TapeNode
     start_line = @line
     start_col = @col
     consume("<?")
@@ -1709,7 +1709,7 @@ pub struct TapeParser
     end
     return @tree.add(NodeType::ProcessingInstruction, target, "") if consume("?>")
     if !skip_whitespace
-      fail("expected whitespace after the processing instruction target " \
+      bail("expected whitespace after the processing instruction target " \
            "'#{target}'")
       return @tree.add(NodeType::ProcessingInstruction, "", "")
     end
@@ -1731,7 +1731,7 @@ pub struct TapeParser
     @tree.add(NodeType::ProcessingInstruction, "", "")
   end
 
-  private def parse_cdata : TapeNode
+  private def parse_cdata -> TapeNode
     start_line = @line
     start_col = @col
     consume("<![CDATA[")
@@ -1755,7 +1755,7 @@ pub struct TapeParser
 
   # -- elements ------------------------------------------------------------
 
-  private def parse_element(parent : TapeNode) : TapeNode
+  private def parse_element(parent: TapeNode) -> TapeNode
     start_line = @line
     start_col = @col
     step
@@ -1790,7 +1790,7 @@ pub struct TapeParser
         break
       end
       if !had_space
-        fail("expected whitespace before the next attribute of " \
+        bail("expected whitespace before the next attribute of " \
              "<#{name}>")
         return elem
       end
@@ -1808,7 +1808,7 @@ pub struct TapeParser
       seen[attr_name] = true
       skip_whitespace
       if !consume("=")
-        fail("expected '=' after the attribute name '#{attr_name}'")
+        bail("expected '=' after the attribute name '#{attr_name}'")
         return elem
       end
       skip_whitespace
@@ -1949,7 +1949,7 @@ pub struct TapeParser
           return elem if failed?
           skip_whitespace
           if !consume(">")
-            fail("expected '>' to end the closing tag </#{closing}>")
+            bail("expected '>' to end the closing tag </#{closing}>")
             return elem
           end
           if closing != name
@@ -1976,7 +1976,7 @@ pub struct TapeParser
         return elem if failed?
         run_start = @pos
       elsif b == 93_u8 && match?("]]>")
-        fail("']]>' is not allowed in text")
+        bail("']]>' is not allowed in text")
         return elem
       elsif control?(b)
         fail_control(b)
@@ -1991,13 +1991,13 @@ pub struct TapeParser
 
   # Whether the internal subset declares *attribute* of *element* with a
   # type other than CDATA.
-  private def tokenized?(element : String, attribute : String) : Bool
+  private def tokenized?(element: String, attribute: String) -> Bool
     decl = attribute_decl(element, attribute)
     !decl.nil? && decl.tokenized?
   end
 
-  private def attribute_decl(element : String,
-                             attribute : String) : XmlAttributeDecl?
+  private def attribute_decl(element: String,
+                             attribute: String) -> XmlAttributeDecl?
     @attribute_decls.each do |decl|
       return decl if decl.element == element && decl.name == attribute
     end
@@ -2008,7 +2008,7 @@ pub struct TapeParser
   # 3.3.3): the spaces at either end dropped and each run of them made one.
   # Only U+0020 counts; a tab a character reference wrote stays. Values
   # were kept as written: `x="  p   q  "` of an NMTOKENS `x` read as is.
-  protected def self.collapse_spaces(value : String) : String
+  protected def self.collapse_spaces(value: String) -> String
     ptr = value
     start = 0
     stop = value.bytesize
@@ -2034,7 +2034,7 @@ pub struct TapeParser
     end
   end
 
-  private def flush_text(elem : TapeNode, parts : String) : Nil
+  private def flush_text(elem: TapeNode, parts: String) -> Nil
     return if parts.empty?
     text = parts
     elem.append_parsed(@tree.add(NodeType::Text, "", text)) unless text.empty?
@@ -2042,12 +2042,12 @@ pub struct TapeParser
 
   # A quoted value with references decoded and a literal tab or newline
   # read as a space (attribute-value normalisation, XML 1.0 3.3.3).
-  private def parse_attribute_value : String
+  private def parse_attribute_value -> String
     start_line = @line
     start_col = @col
     quote = @pos < @len ? byte_at(@pos) : 0_u8
     if quote != 34_u8 && quote != 39_u8
-      fail("attribute value must be quoted")
+      bail("attribute value must be quoted")
       return "".as_tape
     end
     step
@@ -2061,7 +2061,7 @@ pub struct TapeParser
         step
         return parts
       elsif b == 60_u8
-        fail("raw '<' is not allowed in an attribute value")
+        bail("raw '<' is not allowed in an attribute value")
         return "".as_tape
       elsif b == 38_u8
         parts << slice_from(run_start)
@@ -2085,12 +2085,12 @@ pub struct TapeParser
   end
 
   # A quoted value taken as written: the XML declaration's.
-  private def parse_quoted_literal : String
+  private def parse_quoted_literal -> String
     start_line = @line
     start_col = @col
     quote = @pos < @len ? byte_at(@pos) : 0_u8
     if quote != 34_u8 && quote != 39_u8
-      fail("expected a quoted value")
+      bail("expected a quoted value")
       return "".as_tape
     end
     step
@@ -2113,7 +2113,7 @@ pub struct TapeParser
   # entity reference is checked for shape and answered as written (`&name;`),
   # which is what an entity's own value keeps until it is used. With
   # *in_attribute*, the reference stands in an attribute value.
-  private def parse_reference(depth : Int32, keep_names : Bool = false, in_attribute : Bool = false) : String
+  private def parse_reference(depth: Int32, keep_names: Bool = false, in_attribute: Bool = false) -> String
     ref_line = @line
     ref_col = @col
     ref_start = @pos
@@ -2159,11 +2159,11 @@ pub struct TapeParser
     expand_entity(ref, ref_line, ref_col, depth, in_attribute)
   end
 
-  private def expand_entity(name : String, line : Int32, col : Int32, depth : Int32, in_attribute : Bool) : String
+  private def expand_entity(name: String, line: Int32, col: Int32, depth: Int32, in_attribute: Bool) -> String
     String.build { |w| expand_entity(name, line, col, depth, in_attribute, w) }
   end
 
-  private def expand_entity(name : String, line : Int32, col : Int32, depth : Int32, in_attribute : Bool, text : String::Builder) : Nil
+  private def expand_entity(name: String, line: Int32, col: Int32, depth: Int32, in_attribute: Bool, text: String::Builder) -> Nil
     if name == "lt"
       text << "<"
       return
@@ -2289,7 +2289,7 @@ pub struct TapeParser
   # An entity's replacement text in an attribute value: a tab, newline or
   # carriage return in it is a space, as one written in the value is. One
   # that a character reference in the replacement text names is not.
-  protected def self.attribute_spaces(text : String) : String
+  protected def self.attribute_spaces(text: String) -> String
     ptr = text
     len = text.bytesize
     i = 0
@@ -2307,7 +2307,7 @@ pub struct TapeParser
     end
   end
 
-  protected def self.contains_end?(text : String) : Bool
+  protected def self.contains_end?(text: String) -> Bool
     i = 0
     while i + 2 < text.bytesize
       return true if text[i, 3] == "]]>"
@@ -2318,20 +2318,20 @@ pub struct TapeParser
 
   # -- names ---------------------------------------------------------------
 
-  private def parse_name : String
+  private def parse_name -> String
     name = parse_name?
     return name unless name.nil?
     if @pos >= @len
-      fail("expected a name, found the end of the input")
+      bail("expected a name, found the end of the input")
     else
-      fail("expected a name, found #{found_here}")
+      bail("expected a name, found #{found_here}")
     end
     "".as_tape
   end
 
   # The character at the cursor, for a sentence: `'x'`, or its code point
   # (`U+00B7`) where it does not print as itself.
-  private def found_here : String
+  private def found_here -> String
     cp = code_point_at(@input, @len, @pos)
     cp = byte_at(@pos).to_i32 if cp < 0
     cp >= 32 && cp < 127 ? "'#{cp.unsafe_chr}'" : "U+#{TapeParser.hex4(cp)}"
@@ -2342,7 +2342,7 @@ pub struct TapeParser
   # last, or twice is refused with the name's line and column, and so is a
   # local part that does not start as a name does (`p:-a`, `p:1`), which was
   # taken.
-  private def qualified_name?(name : String, line : Int32, col : Int32) : Bool
+  private def qualified_name?(name: String, line: Int32, col: Int32) -> Bool
     ptr = name
     len = name.bytesize
     colons = 0
@@ -2368,7 +2368,7 @@ pub struct TapeParser
   # name, by code point. Any byte past 0x7F was taken as starting and
   # continuing one, so `<a×b/>` read as an element named "a×b", a no-break
   # space after a name became part of it, and `<·a/>` was an element.
-  protected def self.name_start?(cp : Int32) : Bool
+  protected def self.name_start?(cp: Int32) -> Bool
     return (cp >= 97 && cp <= 122) || (cp >= 65 && cp <= 90) || cp == 95 || cp == 58 if cp < 0xC0
     return cp != 0xD7 && cp != 0xF7 if cp <= 0x2FF
     return cp != 0x37E if cp >= 0x370 && cp <= 0x1FFF
@@ -2379,13 +2379,13 @@ pub struct TapeParser
 
   # Production [4a]: digits, `-`, `.`, U+00B7, the combining marks
   # U+0300-036F and U+203F-2040 continue a name without starting one.
-  protected def self.name_char?(cp : Int32) : Bool
+  protected def self.name_char?(cp: Int32) -> Bool
     return true if name_start?(cp)
     (cp >= 48 && cp <= 57) || cp == 45 || cp == 46 || cp == 0xB7 || (cp >= 0x300 && cp <= 0x36F) || cp == 0x203F || cp == 0x2040
   end
 
   # Whether all of *text* is one name.
-  def self.name_shaped?(text : String) : Bool
+  def self.name_shaped?(text: String) -> Bool
     ptr = text
     len = text.bytesize
     return false if len == 0
@@ -2400,7 +2400,7 @@ pub struct TapeParser
 
   # A name, or with *token* a name token (production [7]), which any
   # character that continues a name may start.
-  private def parse_name?(token : Bool = false) : String?
+  private def parse_name?(token: Bool = false) -> String?
     ptr = @input
     start = @pos
     while @pos < @len
@@ -2424,36 +2424,36 @@ pub struct TapeParser
   end
 end
 
-pub def parse(xml : String, max_depth : Int32 = 256,
-              max_entity_expansions : Int32 = 1000) : TapeNode
+pub def parse(xml: String, max_depth: Int32 = 256,
+              max_entity_expansions: Int32 = 1000) -> TapeNode
   TapeParser.new(xml, max_depth, max_entity_expansions).parse
 end
 
-pub def parse?(xml : String, max_depth : Int32 = 256,
-               max_entity_expansions : Int32 = 1000) : TapeNode?
+pub def parse?(xml: String, max_depth: Int32 = 256,
+               max_entity_expansions: Int32 = 1000) -> TapeNode?
   TapeParser.new(xml, max_depth, max_entity_expansions).parse?
 end
 
-pub def escape(text : String, ascii : Bool = false) : String
+pub def escape(text: String, ascii: Bool = false) -> String
   String.build { |w| escape(text, w, ascii) }
 end
 
-pub def escape(text : String, writer : String::Builder,
-               ascii : Bool = false) : Nil
+pub def escape(text: String, writer: String::Builder,
+               ascii: Bool = false) -> Nil
   escape_bytes(text, false, ascii, writer)
 end
 
-pub def escape_attribute(text : String, ascii : Bool = false) : String
+pub def escape_attribute(text: String, ascii: Bool = false) -> String
   String.build { |w| escape_attribute(text, w, ascii) }
 end
 
-pub def escape_attribute(text : String, writer : String::Builder,
-                         ascii : Bool = false) : Nil
+pub def escape_attribute(text: String, writer: String::Builder,
+                         ascii: Bool = false) -> Nil
   escape_bytes(text, true, ascii, writer)
 end
 
-def escape_bytes(text : String, attribute : Bool, ascii : Bool,
-                 parts : String::Builder) : Nil
+def escape_bytes(text: String, attribute: Bool, ascii: Bool,
+                 parts: String::Builder) -> Nil
   ptr = text
   len = text.bytesize
   run_start = 0
@@ -2508,7 +2508,7 @@ end
 # -- the module's functions --------------------------------------------------
 
 # Whether *cp* is a character XML 1.0 allows in a document (production [2]).
-pub def xml_char?(cp : Int32) : Bool
+pub def xml_char?(cp: Int32) -> Bool
   return true if cp == 9 || cp == 10 || cp == 13
   return true if cp >= 0x20 && cp <= 0xD7FF
   return true if cp >= 0xE000 && cp <= 0xFFFD
@@ -2519,8 +2519,8 @@ end
 # encodes, or -1 where the bytes there are not one (an overlong form and
 # one past U+10FFFF included); the parser refuses those where its cursor
 # reaches them, and `name_shaped?` does not take them for a name.
-def code_point_at(ptr : String, len : Int32,
-                  i : Int32) : Int32
+def code_point_at(ptr: String, len: Int32,
+                  i: Int32) -> Int32
   b = ptr[i]
   return b.to_i32 if b < 0x80_u8
   n = utf8_width(b)
@@ -2538,26 +2538,26 @@ def code_point_at(ptr : String, len : Int32,
 end
 
 # How many bytes the UTF-8 character that starts with *b* takes.
-def utf8_width(b : UInt8) : Int32
+def utf8_width(b: UInt8) -> Int32
   b < 0x80_u8 ? 1 : (b >= 0xF0_u8 ? 4 : (b >= 0xE0_u8 ? 3 : 2))
 end
 
 # The five predefined entities and character references decoded, the same
 # way and with the same refusals as inside a document; nil where `unescape`
 # panics.
-pub def unescape?(text : String) : String?
+pub def unescape?(text: String) -> String?
   result = unescape_or_error(text)
   result[1].empty? ? result[0] : nil
 end
 
-pub def unescape(text : String) : String
+pub def unescape(text: String) -> String
   result = unescape_or_error(text)
   raise result[1] unless result[1].empty?
   result[0]
 end
 
 # The decoded text and "", or "" and the sentence it was refused with.
-def unescape_or_error(text : String) : Tuple(String, String)
+def unescape_or_error(text: String) -> Tuple(String, String)
   return {text, ""} unless text.includes?("&")
   ptr = text
   len = text.bytesize
@@ -2618,14 +2618,14 @@ end
 
 # A byte that cannot be part of a reference, so a reference reaching one
 # without its `;` is unterminated.
-def reference_stop?(b : UInt8) : Bool
+def reference_stop?(b: UInt8) -> Bool
   b == 32_u8 || b == 9_u8 || b == 10_u8 || b == 13_u8 || b == 60_u8 || b == 62_u8 || b == 38_u8 || b == 34_u8 || b == 39_u8
 end
 
 # The code point a character reference names, given the text between its
 # `&` and `;` (`#65`, `#x41`); -1 where that is not digits. Accumulation
 # stops past U+10FFFF, so a long reference is merely too large.
-def char_ref_value(ref : String | String) : Int32
+def char_ref_value(ref: String | String) -> Int32
   ptr = ref
   len = ref.bytesize
   i = 1
@@ -2642,7 +2642,7 @@ def char_ref_value(ref : String | String) : Int32
   cp
 end
 
-def digit_value(b : UInt8, hex : Bool) : Int32
+def digit_value(b: UInt8, hex: Bool) -> Int32
   return (b - 48_u8).to_i32 if b >= 48_u8 && b <= 57_u8
   return -1 unless hex
   return (b - 65_u8).to_i32 + 10 if b >= 65_u8 && b <= 70_u8
@@ -2664,13 +2664,13 @@ struct RisXPathStep
   TEXT   = 4
   ATTR   = 5
 
-  getter test : Int32
-  getter name : String
-  getter deep : Bool
-  getter first : Int32
-  getter count : Int32
+  getter test: Int32
+  getter name: String
+  getter deep: Bool
+  getter first: Int32
+  getter count: Int32
 
-  def initialize(@test : Int32, @name : String, @deep : Bool, @first : Int32, @count : Int32)
+  def initialize(@test: Int32, @name: String, @deep: Bool, @first: Int32, @count: Int32)
   end
 end
 
@@ -2678,12 +2678,12 @@ end
 # presence (`[@id]`) or value (`[@id='x']`).
 @[OnTape]
 struct RisXPathPredicate
-  getter position : Int32
-  getter attribute : String
-  getter value : String
-  getter compare : Bool
+  getter position: Int32
+  getter attribute: String
+  getter value: String
+  getter compare: Bool
 
-  def initialize(@position : Int32, @attribute : String, @value : String, @compare : Bool)
+  def initialize(@position: Int32, @attribute: String, @value: String, @compare: Bool)
   end
 end
 
@@ -2699,30 +2699,30 @@ end
 #     doc.xpath_values("/root/item[1]/@n")   # strings
 @[OnTape]
 pub struct RisXPath
-  getter absolute : Bool
-  getter steps : Array(RisXPathStep)
-  getter predicates : Array(RisXPathPredicate)
+  getter absolute: Bool
+  getter steps: Array(RisXPathStep)
+  getter predicates: Array(RisXPathPredicate)
 
-  def initialize(@absolute : Bool, @steps : Array(RisXPathStep), @predicates : Array(RisXPathPredicate))
+  def initialize(@absolute: Bool, @steps: Array(RisXPathStep), @predicates: Array(RisXPathPredicate))
   end
 
   # The path read, or a panic with why not: one call, as `parse` is.
-  def self.parse_checked(path : String) : RisXPath
+  def self.parse_checked(path: String) -> RisXPath
     checked(parse(path))
   end
 
-  private def self.checked(read : RisXPath | String) : RisXPath
+  private def self.checked(read: RisXPath | String) -> RisXPath
     raise read if read.is_a?(String)
     read
   end
 
   # The path read, or why not; step lists belong to the caller.
-  def self.parse(path : String) : RisXPath | String
+  def self.parse(path: String) -> RisXPath | String
     parsed(path, [] of RisXPathStep, [] of RisXPathPredicate)
   end
 
   # *path* read into *steps* and *predicates*, the caller's.
-  private def self.parsed(path : String, steps : Array(RisXPathStep), predicates : Array(RisXPathPredicate)) : RisXPath | String
+  private def self.parsed(path: String, steps: Array(RisXPathStep), predicates: Array(RisXPathPredicate)) -> RisXPath | String
     size = path.bytesize
     return "XPath: an empty path" if size == 0
     at = 0
@@ -2788,11 +2788,11 @@ pub struct RisXPath
     end
   end
 
-  private def self.step_end?(byte : UInt8) : ::Bool
+  private def self.step_end?(byte: UInt8) -> ::Bool
     byte == 47_u8 || byte == 91_u8
   end
 
-  private def self.name_char?(byte : UInt8) : ::Bool
+  private def self.name_char?(byte: UInt8) -> ::Bool
     (byte >= 97_u8 && byte <= 122_u8) || (byte >= 65_u8 && byte <= 90_u8) ||
       (byte >= 48_u8 && byte <= 57_u8) || byte == 95_u8 || byte == 45_u8 ||
       byte == 46_u8 || byte == 58_u8 || byte >= 128_u8
@@ -2800,7 +2800,7 @@ pub struct RisXPath
 
   # The predicate whose text starts at *at*, past its '[', and where the
   # path goes on after its ']'.
-  private def self.predicate(path : String, at : Int32) : Tuple(RisXPathPredicate, Int32) | String
+  private def self.predicate(path: String, at: Int32) -> Tuple(RisXPathPredicate, Int32) | String
     close = path.index(']', at)
     return "XPath: a '[' at #{at - 1} with no ']'" if close.nil?
     text = path[at, close - at]
@@ -2831,7 +2831,7 @@ pub struct RisXPath
   # once. A path ending in text() answers the text nodes; one ending in
   # an attribute answers the elements that have it.
   # The walk keeps node indexes, two lists cleared and refilled a step.
-  def nodes(context : TapeNode) : Array(TapeNode)
+  def nodes(context: TapeNode) -> Array(TapeNode)
     tree = context.tree
     current = [] of Int32
     found = [] of Int32
@@ -2863,8 +2863,8 @@ pub struct RisXPath
     result
   end
 
-  private def ordered(node : TapeNode, selected : Array(Int32),
-                      result : Array(TapeNode)) : Nil
+  private def ordered(node: TapeNode, selected: Array(Int32),
+                      result: Array(TapeNode)) -> Nil
     result << node if selected.includes?(node.index)
     node.each_child { |child| ordered(child, selected, result) }
   end
@@ -2872,12 +2872,12 @@ pub struct RisXPath
   # The strings the path selects: an attribute's values, text() nodes'
   # text, or each selected node's whole text.
   # One call: the list and its texts are made where the caller keeps them.
-  def values(context : TapeNode) : Array(String)
+  def values(context: TapeNode) -> Array(String)
     values(context, [] of String, String::Builder.new(256))
   end
 
   # The strings, views of *held*, pushed into *texts*: both the caller's.
-  def values(context : TapeNode, texts : Array(String), held : String::Builder) : Array(String)
+  def values(context: TapeNode, texts: Array(String), held: String::Builder) -> Array(String)
     last = @steps.empty? ? nil : @steps[@steps.size - 1]
     nodes(context).each do |node|
       if last && last.test == RisXPathStep::ATTR
@@ -2905,7 +2905,7 @@ pub struct RisXPath
   end
 
   # The step from *node* and from every element under it.
-  private def deep_step(node : TapeNode, step : RisXPathStep, found : Array(Int32)) : Nil
+  private def deep_step(node: TapeNode, step: RisXPathStep, found: Array(Int32)) -> Nil
     one_step(node, step, found)
     node.each_child do |child|
       deep_step(child, step, found) if child.node_type.element?
@@ -2913,7 +2913,7 @@ pub struct RisXPath
   end
 
   # The step from *node*: its matches, the predicates applied in turn.
-  private def one_step(node : TapeNode, step : RisXPathStep, found : Array(Int32)) : Nil
+  private def one_step(node: TapeNode, step: RisXPathStep, found: Array(Int32)) -> Nil
     case step.test
     when RisXPathStep::SELF
       add(found, node.index) if keep?(step, node, 1, 1)
@@ -2956,7 +2956,7 @@ pub struct RisXPath
     matched.each { |at| add(found, at); nil }
   end
 
-  private def match?(step : RisXPathStep, child : TapeNode) : ::Bool
+  private def match?(step: RisXPathStep, child: TapeNode) -> ::Bool
     kind = child.node_type
     case step.test
     when RisXPathStep::TEXT then kind.text? || kind.cdata?
@@ -2967,7 +2967,7 @@ pub struct RisXPath
     end
   end
 
-  private def keep?(step : RisXPathStep, node : TapeNode, place : Int32, size : Int32) : ::Bool
+  private def keep?(step: RisXPathStep, node: TapeNode, place: Int32, size: Int32) -> ::Bool
     index = 0
     while index < step.count
       return false unless holds?(@predicates[step.first + index], node, place, size)
@@ -2976,7 +2976,7 @@ pub struct RisXPath
     true
   end
 
-  private def holds?(predicate : RisXPathPredicate, node : TapeNode, place : Int32, size : Int32) : ::Bool
+  private def holds?(predicate: RisXPathPredicate, node: TapeNode, place: Int32, size: Int32) -> ::Bool
     return place == size if predicate.position == -1
     return place == predicate.position if predicate.position > 0
     value = node.node_type.element? ? node[predicate.attribute]? : nil
@@ -2984,7 +2984,7 @@ pub struct RisXPath
     !predicate.compare || value == predicate.value
   end
 
-  private def add(found : Array(Int32), at : Int32) : Nil
+  private def add(found: Array(Int32), at: Int32) -> Nil
     found.each { |had| return if had == at }
     found << at
     nil
@@ -2994,18 +2994,18 @@ end
 pub struct TapeNode
   # The nodes *path* (`RisXPath`) selects from this one; panics with the
   # reason when the path is not one it reads.
-  def xpath(path : String) : Array(TapeNode)
+  def xpath(path: String) -> Array(TapeNode)
     RisXPath.parse_checked(path).nodes(self)
   end
 
   # The first node *path* selects, or nil.
-  def xpath_first(path : String) : TapeNode?
+  def xpath_first(path: String) -> TapeNode?
     xpath(path).first?
   end
 
   # The strings *path* selects: attribute values for `@name`, text for
   # `text()` or any other last step.
-  def xpath_values(path : String) : Array(String)
+  def xpath_values(path: String) -> Array(String)
     RisXPath.parse_checked(path).values(self)
   end
 end

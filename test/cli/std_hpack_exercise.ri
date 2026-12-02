@@ -5,23 +5,23 @@
 
 module bench/std_hpack_exercise
 
-def assert_true(cond : Bool, msg : String) : Nil
+def assert_true(cond: Bool, msg: String) -> Nil
   raise "ASSERTION FAILED: #{msg}" unless cond
 end
 
-def assert_str(expected : String, actual : String, msg : String) : Nil
+def assert_str(expected: String, actual: String, msg: String) -> Nil
   raise "ASSERTION FAILED: #{msg}\n  expected #{expected.inspect}\n  got      #{actual.inspect}" unless expected == actual
 end
 
-def assert_int(expected : Int32, actual : Int32, msg : String) : Nil
+def assert_int(expected: Int32, actual: Int32, msg: String) -> Nil
   raise "ASSERTION FAILED: #{msg}\n  expected #{expected}\n  got      #{actual}" unless expected == actual
 end
 
-def assert_u8(expected : UInt8, actual : UInt8, msg : String) : Nil
+def assert_u8(expected: UInt8, actual: UInt8, msg: String) -> Nil
   raise "ASSERTION FAILED: #{msg}\n  expected #{expected}\n  got      #{actual}" unless expected == actual
 end
 
-def assert_bytes(expected : Array(UInt8), actual : Array(UInt8) | String, msg : String) : Nil
+def assert_bytes(expected: Array(UInt8), actual: Array(UInt8) | String, msg: String) -> Nil
   if expected.size != actual.size
     raise "ASSERTION FAILED: #{msg}\n  expected size #{expected.size}, got #{actual.size}"
   end
@@ -38,11 +38,11 @@ import std/hpack::{Bytes}
 import std/hpack::{HeaderField, IndexingMode, StaticTable, DynamicTable, Table, Integer, Huffman, Encoder, Decoder, HpackError, TapeHeaders}
 
 # Binary input for the decoder; the caller owns decoded headers separately.
-def put_wire(bytes : Array(UInt8), into : String::Builder) : Nil
+def put_wire(bytes: Array(UInt8), into: String::Builder) -> Nil
   bytes.each { |byte| into.write_byte(byte) }
 end
 
-def wire_text(bytes : Array(UInt8) | String) : String
+def wire_text(bytes: Array(UInt8) | String) -> String
   return bytes if bytes.is_a?(String)
   text = ""
   put_wire(bytes, text)
@@ -604,7 +604,7 @@ puts "\n== decoder refusals on malformed and truncated wire"
 
 dec_ref = Decoder.new
 
-def assert_refusal(dec : Decoder, payload : Bytes, expected_msg : String, label : String) : Nil
+def assert_refusal(dec: Decoder, payload: Bytes, expected_msg: String, label: String) -> Nil
   decoded_15_wire = wire_text(payload)
   decoded_15_reader = dec
   decoded_15_fields = TapeHeaders.new(decoded_15_reader.capacity(decoded_15_wire))

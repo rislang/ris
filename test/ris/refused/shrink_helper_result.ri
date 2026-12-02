@@ -1,4 +1,4 @@
-def view_of(b : String::Builder)
+def view_of(b: String::Builder)
   b.finish
 end
 

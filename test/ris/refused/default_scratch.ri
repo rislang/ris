@@ -6,7 +6,7 @@ struct Nodes
     @names = Array(String).new(8)
   end
 
-  def node(a : Int32 = -1, text : String = "")
+  def node(a: Int32 = -1, text: String = "")
     @names << "a#{a}"
   end
 end

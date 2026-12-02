@@ -122,20 +122,20 @@ module std/toml
 # 1, a column in characters. `message` is "<reason> at line L, column C".
 @[OnTape]
 pub struct TOMLError
-  getter reason : String
-  getter line : Int32
-  getter column : Int32
+  getter reason: String
+  getter line: Int32
+  getter column: Int32
 
-  def initialize(@reason : String, @line : Int32, @column : Int32)
+  def initialize(@reason: String, @line: Int32, @column: Int32)
   end
 
-  def to_s : String
+  def to_s -> String
     message
   end
 end
 
 impl Error for TOMLError
-  def message : String
+  def message -> String
     "#{@reason} at line #{@line}, column #{@column}"
   end
 end
@@ -153,52 +153,52 @@ pub struct TOMLDateTime
   LOCAL_DATE       = 2
   LOCAL_TIME       = 3
 
-  getter kind : Int32
-  getter year : Int32
-  getter month : Int32
-  getter day : Int32
-  getter hour : Int32
-  getter minute : Int32
-  getter second : Int32
-  getter nanosecond : Int32
-  getter offset_minutes : Int32
+  getter kind: Int32
+  getter year: Int32
+  getter month: Int32
+  getter day: Int32
+  getter hour: Int32
+  getter minute: Int32
+  getter second: Int32
+  getter nanosecond: Int32
+  getter offset_minutes: Int32
 
   # Fields that do not make a value of the kind are the caller's mistake,
   # refused with what is wrong; `problem` says it without panicking.
-  def initialize(@kind : Int32, @year : Int32, @month : Int32, @day : Int32,
-                 @hour : Int32, @minute : Int32, @second : Int32, @nanosecond : Int32,
-                 @offset_minutes : Int32)
+  def initialize(@kind: Int32, @year: Int32, @month: Int32, @day: Int32,
+                 @hour: Int32, @minute: Int32, @second: Int32, @nanosecond: Int32,
+                 @offset_minutes: Int32)
     wrong = TOMLDateTime.problem(@kind, @year, @month, @day, @hour, @minute,
       @second, @nanosecond, @offset_minutes)
     raise "TOMLDateTime: #{wrong}" unless wrong.nil?
   end
 
-  def self.offset_date_time(year : Int32, month : Int32, day : Int32,
-                            hour : Int32, minute : Int32, second : Int32, nanosecond : Int32 = 0,
-                            offset_minutes : Int32 = 0) : TOMLDateTime
+  def self.offset_date_time(year: Int32, month: Int32, day: Int32,
+                            hour: Int32, minute: Int32, second: Int32, nanosecond: Int32 = 0,
+                            offset_minutes: Int32 = 0) -> TOMLDateTime
     new(OFFSET_DATE_TIME, year, month, day, hour, minute, second,
       nanosecond, offset_minutes)
   end
 
-  def self.local_date_time(year : Int32, month : Int32, day : Int32,
-                           hour : Int32, minute : Int32, second : Int32, nanosecond : Int32 = 0) : TOMLDateTime
+  def self.local_date_time(year: Int32, month: Int32, day: Int32,
+                           hour: Int32, minute: Int32, second: Int32, nanosecond: Int32 = 0) -> TOMLDateTime
     new(LOCAL_DATE_TIME, year, month, day, hour, minute, second, nanosecond, 0)
   end
 
-  def self.local_date(year : Int32, month : Int32, day : Int32) : TOMLDateTime
+  def self.local_date(year: Int32, month: Int32, day: Int32) -> TOMLDateTime
     new(LOCAL_DATE, year, month, day, 0, 0, 0, 0, 0)
   end
 
-  def self.local_time(hour : Int32, minute : Int32, second : Int32,
-                      nanosecond : Int32 = 0) : TOMLDateTime
+  def self.local_time(hour: Int32, minute: Int32, second: Int32,
+                      nanosecond: Int32 = 0) -> TOMLDateTime
     new(LOCAL_TIME, 0, 0, 0, hour, minute, second, nanosecond, 0)
   end
 
   # Nil when the fields make a value of `kind`, else what is wrong with
   # them, as the reader and `new` both say it.
-  def self.problem(kind : Int32, year : Int32, month : Int32, day : Int32,
-                   hour : Int32, minute : Int32, second : Int32, nanosecond : Int32,
-                   offset_minutes : Int32) : String?
+  def self.problem(kind: Int32, year: Int32, month: Int32, day: Int32,
+                   hour: Int32, minute: Int32, second: Int32, nanosecond: Int32,
+                   offset_minutes: Int32) -> String?
     if kind < OFFSET_DATE_TIME || kind > LOCAL_TIME
       return "the kind #{kind} is none of the four"
     end
@@ -237,11 +237,11 @@ pub struct TOMLDateTime
     nil
   end
 
-  def self.leap_year?(year : Int32) : Bool
+  def self.leap_year?(year: Int32) -> Bool
     (year % 4 == 0 && year % 100 != 0) || year % 400 == 0
   end
 
-  def self.days_in_month(year : Int32, month : Int32) : Int32
+  def self.days_in_month(year: Int32, month: Int32) -> Int32
     return 29 if month == 2 && leap_year?(year)
     return 28 if month == 2
     return 30 if month == 4 || month == 6 || month == 9 || month == 11
@@ -249,11 +249,11 @@ pub struct TOMLDateTime
   end
 
   # `value` in decimal with zeros in front to `width` digits.
-  def self.pad(value : Int32, width : Int32) : String
+  def self.pad(value: Int32, width: Int32) -> String
     padded(value, width)
   end
 
-  protected def self.padded(value : Int32, width : Int32) : String
+  protected def self.padded(value: Int32, width: Int32) -> String
     digits = ""
     digits << value
     padded = ""
@@ -262,23 +262,23 @@ pub struct TOMLDateTime
     padded
   end
 
-  def offset? : Bool
+  def offset? -> Bool
     @kind == OFFSET_DATE_TIME
   end
 
-  def local_date_time? : Bool
+  def local_date_time? -> Bool
     @kind == LOCAL_DATE_TIME
   end
 
-  def local_date? : Bool
+  def local_date? -> Bool
     @kind == LOCAL_DATE
   end
 
-  def local_time? : Bool
+  def local_time? -> Bool
     @kind == LOCAL_TIME
   end
 
-  def kind_name : String
+  def kind_name -> String
     if @kind == OFFSET_DATE_TIME
       "an offset date-time"
     elsif @kind == LOCAL_DATE_TIME
@@ -292,7 +292,7 @@ pub struct TOMLDateTime
 
   # Seconds since 1970-01-01T00:00:00Z of an offset date-time, the
   # fraction left in `nanosecond`. The other three kinds name no instant.
-  def unix_seconds : Int64
+  def unix_seconds -> Int64
     unless offset?
       raise "TOMLDateTime: #{kind_name} names no instant; only an offset " \
             "date-time has unix seconds"
@@ -311,11 +311,11 @@ pub struct TOMLDateTime
   # As TOML writes it (RFC 3339 for an offset date-time): `T` between
   # date and time, `Z` for a zero offset, the fraction with its trailing
   # zeros dropped and left out when it is zero.
-  def to_s : String
+  def to_s -> String
     String.build { |writer| write(writer) }
   end
 
-  def write(text : String::Builder) : Nil
+  def write(text: String::Builder) -> Nil
     if @kind != LOCAL_TIME
       text << TOMLDateTime.padded(@year, 4) << "-" <<
         TOMLDateTime.padded(@month, 2) << "-" << TOMLDateTime.padded(@day, 2)
@@ -346,11 +346,11 @@ pub struct TOMLDateTime
     end
   end
 
-  def inspect : String
+  def inspect -> String
     to_s
   end
 
-  def ==(other : TOMLDateTime) : Bool
+  def ==(other: TOMLDateTime) -> Bool
     @kind == other.kind && @year == other.year && @month == other.month &&
       @day == other.day &&
       @hour == other.hour && @minute == other.minute &&
@@ -358,11 +358,11 @@ pub struct TOMLDateTime
       @nanosecond == other.nanosecond && @offset_minutes == other.offset_minutes
   end
 
-  def !=(other : TOMLDateTime) : Bool
+  def !=(other: TOMLDateTime) -> Bool
     !(self == other)
   end
 
-  def hash : Int32
+  def hash -> Int32
     {@kind, @year, @month, @day, @hour, @minute, @second, @nanosecond,
      @offset_minutes}.hash
   end
@@ -378,33 +378,33 @@ end
 
 @[OnTape]
 pub struct TapePair(T)
-  getter key : String
-  getter value : T
+  getter key: String
+  getter value: T
 
-  def initialize(@key : String, @value : T)
+  def initialize(@key: String, @value: T)
   end
 end
 
 @[OnTape]
 pub struct TapeMap(T)
-  @pairs : SlicePool::List(TapePair(T))
+  @pairs: SlicePool::List(TapePair(T))
 
-  def initialize(pool : SlicePool(TapePair(T)?) = SlicePool(TapePair(T)?).new)
+  def initialize(pool: SlicePool(TapePair(T)?) = SlicePool(TapePair(T)?).new)
     @pairs = SlicePool::List(TapePair(T)).new(pool)
   end
 
-  def []?(key : String | String) : T?
+  def []?(key: String | String) -> T?
     @pairs.each { |pair| return pair.value if pair.key == key }
     nil
   end
 
-  def [](key : String | String) : T
+  def [](key: String | String) -> T
     found = self[key]?
     raise "missing TOML key" if found.nil?
     found
   end
 
-  def []=(key : String, value : T) : T
+  def []=(key: String, value: T) -> T
     at = 0
     while at < @pairs.size
       if @pairs[at].key == key
@@ -417,15 +417,15 @@ pub struct TapeMap(T)
     value
   end
 
-  def size : Int32
+  def size -> Int32
     @pairs.size
   end
 
-  def empty? : Bool
+  def empty? -> Bool
     @pairs.empty?
   end
 
-  def each(& : String, T -> Nil) : Nil
+  def each(& : String, T -> Nil) -> Nil
     @pairs.each { |pair| yield pair.key, pair.value }
   end
 end
@@ -443,19 +443,19 @@ pub struct TapeAny
   alias Type = Bool | Int64 | Float64 | String | TOMLDateTime |
                SlicePool::Run(TapeAny) | TapeMap(TapeAny)
 
-  getter raw : Type
+  getter raw: Type
 
-  def initialize(@raw : Type = false)
+  def initialize(@raw: Type = false)
   end
 
-  def initialize(value : Int32)
+  def initialize(value: Int32)
     @raw = value.to_i64
   end
 
   # Which member of the union `raw` is, as one of the KIND_ constants.
   # Reference types are tested first, for the reason std/yaml's header
   # gives.
-  def kind : Int32
+  def kind -> Int32
     r = @raw
     if r.is_a?(SlicePool::Run(TapeAny))
       KIND_ARRAY
@@ -475,7 +475,7 @@ pub struct TapeAny
   end
 
   # The name of the kind, for the sentences below.
-  def kind_name : String
+  def kind_name -> String
     k = kind
     if k == KIND_ARRAY
       "an array"
@@ -494,79 +494,79 @@ pub struct TapeAny
     end
   end
 
-  def as_bool : Bool
+  def as_bool -> Bool
     raise "expected a boolean, not #{kind_name}" unless kind == KIND_BOOL
     @raw.as(Bool)
   end
 
-  def as_bool? : Bool?
+  def as_bool? -> Bool?
     kind == KIND_BOOL ? @raw.as(Bool) : nil
   end
 
-  def as_i : Int64
+  def as_i -> Int64
     raise "expected an integer, not #{kind_name}" unless kind == KIND_INT
     @raw.as(Int64)
   end
 
-  def as_i? : Int64?
+  def as_i? -> Int64?
     kind == KIND_INT ? @raw.as(Int64) : nil
   end
 
   # A float, or an integer widened to one.
-  def as_f : Float64
+  def as_f -> Float64
     k = kind
     return @raw.as(Float64) if k == KIND_FLOAT
     return @raw.as(Int64).to_f64 if k == KIND_INT
     raise "expected a float, not #{kind_name}"
   end
 
-  def as_f? : Float64?
+  def as_f? -> Float64?
     k = kind
     return @raw.as(Float64) if k == KIND_FLOAT
     return @raw.as(Int64).to_f64 if k == KIND_INT
     nil
   end
 
-  def as_s : String
+  def as_s -> String
     raise "expected a string, not #{kind_name}" unless kind == KIND_STRING
     @raw.as(String)
   end
 
-  def as_s? : String?
+  def as_s? -> String?
     kind == KIND_STRING ? @raw.as(String) : nil
   end
 
-  def as_datetime : TOMLDateTime
+  def as_datetime -> TOMLDateTime
     unless kind == KIND_DATETIME
       raise "expected a date or time, not #{kind_name}"
     end
     @raw.as(TOMLDateTime)
   end
 
-  def as_datetime? : TOMLDateTime?
+  def as_datetime? -> TOMLDateTime?
     kind == KIND_DATETIME ? @raw.as(TOMLDateTime) : nil
   end
 
-  def as_a : SlicePool::Run(TapeAny)
+  def as_a -> SlicePool::Run(TapeAny)
     raise "expected an array, not #{kind_name}" unless kind == KIND_ARRAY
     @raw.as(SlicePool::Run(TapeAny))
   end
 
-  def as_a? : SlicePool::Run(TapeAny)?
+  def as_a? -> SlicePool::Run(TapeAny)?
     kind == KIND_ARRAY ? @raw.as(SlicePool::Run(TapeAny)) : nil
   end
 
-  def as_h : TapeMap(TapeAny)
+  def as_h -> TapeMap(TapeAny)
     raise "expected a table, not #{kind_name}" unless kind == KIND_TABLE
     @raw.as(TapeMap(TapeAny))
   end
 
-  def as_h? : TapeMap(TapeAny)?
+  def as_h? -> TapeMap(TapeAny)?
     kind == KIND_TABLE ? @raw.as(TapeMap(TapeAny)) : nil
   end
 
   # Items of an array, keys of a table, characters of a string.
-  def size : Int32
+  def size -> Int32
     k = kind
     return @raw.as(SlicePool::Run(TapeAny)).size if k == KIND_ARRAY
     return @raw.as(TapeMap(TapeAny)).size if k == KIND_TABLE
@@ -580,54 +580,54 @@ pub struct TapeAny
     raise "#{kind_name} has no size"
   end
 
-  def [](key : String | String) : TapeAny
+  def [](key: String | String) -> TapeAny
     h = as_h
     found = h[key]?
     raise "no such key #{key.inspect}" if found.nil?
     found
   end
 
-  def []?(key : String | String) : TapeAny?
+  def []?(key: String | String) -> TapeAny?
     h = as_h?
     return nil if h.nil?
     h[key]?
   end
 
-  def [](index : Int32) : TapeAny
+  def [](index: Int32) -> TapeAny
     items = as_a
     items[index < 0 ? items.size + index : index]
   end
 
-  def []?(index : Int32) : TapeAny?
+  def []?(index: Int32) -> TapeAny?
     a = as_a?
     return nil if a.nil?
     index += a.size if index < 0
     index >= 0 && index < a.size ? a[index] : nil
   end
 
-  def dig?(key : String | String | Int32) : TapeAny?
+  def dig?(key: String | String | Int32) -> TapeAny?
     step?(key)
   end
 
-  def dig?(key : String | String | Int32, *rest : String | String |
-                                                  Int32) : TapeAny?
+  def dig?(key: String | String | Int32, *rest: String | String |
+                                                Int32) -> TapeAny?
     TapeAny.dig_in?(step?(key), *rest)
   end
 
   # *v* dug into by *rest*: nil when a step finds nothing.
-  protected def self.dig_in?(v : TapeAny?, *rest : String | Int32) : TapeAny?
+  protected def self.dig_in?(v: TapeAny?, *rest: String | Int32) -> TapeAny?
     v.nil? ? nil : v.dig?(*rest)
   end
 
-  def dig(key : String | String | Int32) : TapeAny
+  def dig(key: String | String | Int32) -> TapeAny
     step(key)
   end
 
-  def dig(key : String | String | Int32, *rest : String | String | Int32) : TapeAny
+  def dig(key: String | String | Int32, *rest: String | String | Int32) -> TapeAny
     step(key).dig(*rest)
   end
 
-  protected def step?(key : String | String | Int32) : TapeAny?
+  protected def step?(key: String | String | Int32) -> TapeAny?
     if key.is_a?(String)
       self[key]?
     else
@@ -635,7 +635,7 @@ pub struct TapeAny
     end
   end
 
-  private def step(key : String | String | Int32) : TapeAny
+  private def step(key: String | String | Int32) -> TapeAny
     if key.is_a?(String)
       self[key]
     else
@@ -650,7 +650,7 @@ pub struct TapeAny
   # so the frames a deep value recurses through stay small: with all of
   # it here, comparing two arrays nested 100 deep overflowed a task's
   # stack in a plain build.
-  def ==(other : TapeAny) : Bool
+  def ==(other: TapeAny) -> Bool
     k = kind
     return false unless k == other.kind
     return same_items?(other) if k == KIND_ARRAY
@@ -658,7 +658,7 @@ pub struct TapeAny
     same_scalar?(other, k)
   end
 
-  private def same_items?(other : TapeAny) : Bool
+  private def same_items?(other: TapeAny) -> Bool
     a = @raw.as(SlicePool::Run(TapeAny))
     b = other.raw.as(SlicePool::Run(TapeAny))
     return false unless a.size == b.size
@@ -670,7 +670,7 @@ pub struct TapeAny
     true
   end
 
-  private def same_pairs?(other : TapeAny) : Bool
+  private def same_pairs?(other: TapeAny) -> Bool
     a = @raw.as(TapeMap(TapeAny))
     b = other.raw.as(TapeMap(TapeAny))
     return false unless a.size == b.size
@@ -682,7 +682,7 @@ pub struct TapeAny
     true
   end
 
-  private def same_scalar?(other : TapeAny, k : Int32) : Bool
+  private def same_scalar?(other: TapeAny, k: Int32) -> Bool
     if k == KIND_STRING
       @raw.as(String) == other.raw.as(String)
     elsif k == KIND_DATETIME
@@ -698,14 +698,14 @@ pub struct TapeAny
     end
   end
 
-  def !=(other : TapeAny) : Bool
+  def !=(other: TapeAny) -> Bool
     !(self == other)
   end
 
   # Agrees with `==`: a table's hash does not depend on its order, `0.0`
   # and `-0.0` share one and so do all NaNs. Mixed as std/yaml's `TapeAny`
   # mixes, for the spread that file measured.
-  def hash : Int32
+  def hash -> Int32
     k = kind
     if k == KIND_ARRAY
       items = @raw.as(SlicePool::Run(TapeAny))
@@ -735,13 +735,13 @@ pub struct TapeAny
   end
 
   # A string as itself, anything else as `inspect` writes it.
-  def to_s : String
+  def to_s -> String
     kind == KIND_STRING ? @raw.as(String) : inspect
   end
 
   # A value as TOML writes it inline: strings quoted and escaped, floats
   # as `dump` spells them, tables as inline tables.
-  def inspect : String
+  def inspect -> String
     String.build { |writer| TapeWriter.new(writer).inline(self) }
   end
 end
@@ -752,28 +752,28 @@ pub struct TapeSlot
   TABLE  = 1
   TABLES = 2
 
-  getter kind : Int32
-  getter value : TapeAny
-  getter table : TapeTable?
-  getter tables : SlicePool::List(TapeTable)?
+  getter kind: Int32
+  getter value: TapeAny
+  getter table: TapeTable?
+  getter tables: SlicePool::List(TapeTable)?
 
-  def initialize(@kind : Int32, @value : TapeAny, @table : TapeTable?,
-                 @tables : SlicePool::List(TapeTable)?)
+  def initialize(@kind: Int32, @value: TapeAny, @table: TapeTable?,
+                 @tables: SlicePool::List(TapeTable)?)
   end
 
-  def self.value(value : TapeAny) : TapeSlot
+  def self.value(value: TapeAny) -> TapeSlot
     new(VALUE, value, nil, nil)
   end
 
-  def self.table(table : TapeTable) : TapeSlot
+  def self.table(table: TapeTable) -> TapeSlot
     new(TABLE, TapeAny.new(false), table, nil)
   end
 
-  def self.tables(first : TapeTable, pool : SlicePool(TapeTable?)) : TapeSlot
+  def self.tables(first: TapeTable, pool: SlicePool(TapeTable?)) -> TapeSlot
     new(TABLES, TapeAny.new(false), nil, SlicePool::List(TapeTable).new(pool, first))
   end
 
-  def to_any(scratch : TapeConversionScratch) : TapeAny
+  def to_any(scratch: TapeConversionScratch) -> TapeAny
     t = @table
     return t.to_any(scratch) unless t.nil?
     list = @tables
@@ -801,41 +801,41 @@ end
 # `tomllib`, found no document the two read differently.
 @[OnTape]
 pub struct TapeTable
-  @slots : TapeMap(TapeSlot)
+  @slots: TapeMap(TapeSlot)
 
-  def slots : TapeMap(TapeSlot)
+  def slots -> TapeMap(TapeSlot)
     @slots
   end
 
-  @depth : Int32
+  @depth: Int32
 
-  def depth : Int32
+  def depth -> Int32
     @depth
   end
 
   # Explicit, then dotted. A table outlives the header's round that made it
   # and its copies share these, so they are in the parser's pool.
-  @flags : SlicePool::Run(Bool)
+  @flags: SlicePool::Run(Bool)
 
-  def explicit : Bool
+  def explicit -> Bool
     @flags[0]
   end
 
-  def explicit=(value : Bool) : Bool
+  def explicit=(value: Bool) -> Bool
     @flags[0] = value
   end
 
-  def dotted : Bool
+  def dotted -> Bool
     @flags[1]
   end
 
-  def dotted=(value : Bool) : Bool
+  def dotted=(value: Bool) -> Bool
     @flags[1] = value
   end
 
-  def initialize(depth : Int32, explicit : Bool, dotted : Bool,
-                 pool : SlicePool(TapePair(TapeSlot)?),
-                 flags : SlicePool(Bool))
+  def initialize(depth: Int32, explicit: Bool, dotted: Bool,
+                 pool: SlicePool(TapePair(TapeSlot)?),
+                 flags: SlicePool(Bool))
     @flags = flags.alloc_slice(2, false)
     @flags[0] = explicit
     @flags[1] = dotted
@@ -845,12 +845,12 @@ pub struct TapeTable
 
   # One call: the map's list lives in the scratch's pool, and the value is
   # built where the caller keeps it.
-  def to_any(scratch : TapeConversionScratch) : TapeAny
+  def to_any(scratch: TapeConversionScratch) -> TapeAny
     TapeAny.new(fill(TapeMap(TapeAny).new(scratch.pairs), scratch))
   end
 
   # *pairs*, the caller's, filled with this table's values.
-  private def fill(pairs : TapeMap(TapeAny), scratch : TapeConversionScratch) : TapeMap(TapeAny)
+  private def fill(pairs: TapeMap(TapeAny), scratch: TapeConversionScratch) -> TapeMap(TapeAny)
     @slots.each { |key, slot| pairs[key] = slot.to_any(scratch) }
     pairs
   end
@@ -858,8 +858,8 @@ end
 
 # Conversion arrays are accumulated outside the recursive table walk.
 class TapeConversionScratch
-  getter used : Int32
-  getter pairs : SlicePool(TapePair(TapeAny)?)
+  getter used: Int32
+  getter pairs: SlicePool(TapePair(TapeAny)?)
 
   def initialize
     @items = Array(TapeAny).new
@@ -868,7 +868,7 @@ class TapeConversionScratch
     @used = 0
   end
 
-  def push(item : TapeAny) : Nil
+  def push(item: TapeAny) -> Nil
     if @used < @items.size
       @items[@used] = item
     else
@@ -877,7 +877,7 @@ class TapeConversionScratch
     @used = @used + 1
   end
 
-  def finish(mark : Int32) : SlicePool::Run(TapeAny)
+  def finish(mark: Int32) -> SlicePool::Run(TapeAny)
     items = @pool.alloc_slice(@used - mark)
     index = mark
     while index < @used
@@ -894,12 +894,12 @@ end
 # A fixed view of parser-owned key scratch; recursive values borrow it.
 @[OnTape]
 struct KeySlice(T)
-  getter size : Int32
+  getter size: Int32
 
-  def initialize(@storage : Array(T), @start : Int32, @size : Int32)
+  def initialize(@storage: Array(T), @start: Int32, @size: Int32)
   end
 
-  def [](index : Int32) : T
+  def [](index: Int32) -> T
     raise "key scratch index out of range" if index < 0 || index >= @size
     @storage[@start + index]
   end
@@ -909,21 +909,21 @@ end
 struct TapeReader
   # The document and the offset in it, on the tape so that a copy of the
   # reader moves the same offset.
-  @scan : Pointer(String::Scanner)
+  @scan: Pointer(String::Scanner)
 
-  def bytes : String
+  def bytes -> String
     @scan.value.string
   end
 
-  def size : Int32
+  def size -> Int32
     @scan.value.string.bytesize
   end
 
-  def pos : Int32
+  def pos -> Int32
     @scan.value.offset
   end
 
-  def pos=(value : Int32) : Int32
+  def pos=(value: Int32) -> Int32
     scan = @scan.value
     scan.offset = value
     @scan.value = scan
@@ -931,43 +931,43 @@ struct TapeReader
   end
 
   # *pattern* at the offset, taken: whether it was there.
-  private def skip?(pattern : String | Char) : Bool
+  private def skip?(pattern: String | Char) -> Bool
     scan = @scan.value
     moved = scan.skip(pattern)
     @scan.value = scan
     !moved.nil?
   end
 
-  @root : TapeTable
+  @root: TapeTable
 
-  def root : TapeTable
+  def root -> TapeTable
     @root
   end
 
-  @current : Pointer(TapeTable)
+  @current: Pointer(TapeTable)
 
-  def current : TapeTable
+  def current -> TapeTable
     @current.value
   end
 
-  @key_parts : Array(String)
-  @key_starts : Array(Int32)
-  @key_used : Int32
-  @slot_pool : SlicePool(TapePair(TapeSlot)?)
-  @flag_pool : SlicePool(Bool)
-  @table_pool : SlicePool(TapeTable?)
-  @value_pool : SlicePool(TapeAny)
-  @scratch : TapeConversionScratch
-  @array_items : Array(TapeAny)
-  @array_used : Int32
-  @empty_path : Array(String)
-  @texts : String::Builder
+  @key_parts: Array(String)
+  @key_starts: Array(Int32)
+  @key_used: Int32
+  @slot_pool: SlicePool(TapePair(TapeSlot)?)
+  @flag_pool: SlicePool(Bool)
+  @table_pool: SlicePool(TapeTable?)
+  @value_pool: SlicePool(TapeAny)
+  @scratch: TapeConversionScratch
+  @array_items: Array(TapeAny)
+  @array_used: Int32
+  @empty_path: Array(String)
+  @texts: String::Builder
   # The current header's key, refilled by each header: a header's own
   # `parts` is its def's scratch, and kept here it was read after it was
   # freed (test/ris/toml_header_path.ri).
-  @path : Array(String)
+  @path: Array(String)
 
-  def path : Array(String)
+  def path -> Array(String)
     @path
   end
 
@@ -984,7 +984,7 @@ struct TapeReader
 
   # The current header's key, for the sentences.
 
-  def initialize(text : String)
+  def initialize(text: String)
     @scan = Pointer(String::Scanner).new(
       RisRegion.tape_bytes(sizeof(String::Scanner).to_u64))
     @current = Pointer(TapeTable).new(
@@ -1011,7 +1011,7 @@ struct TapeReader
     @texts = String::Builder.new(text.bytesize + 16)
   end
 
-  def document : TapeAny | TOMLError
+  def document -> TapeAny | TOMLError
     input = bytes
     input_size = size
     utf8!
@@ -1036,7 +1036,7 @@ struct TapeReader
 
   # The error for `reason` at byte `at`: its line, and its column counted
   # in characters (a UTF-8 continuation byte is not one).
-  private def fail(reason : String, at : Int32) : TOMLError
+  private def bail(reason: String, at: Int32) -> TOMLError
     input = bytes
     input_size = size
     at = input_size if at > input_size
@@ -1061,7 +1061,7 @@ struct TapeReader
   end
 
   # What is at byte `at`, for a sentence.
-  private def found(at : Int32) : String
+  private def found(at: Int32) -> String
     input = bytes
     input_size = size
     return "the end of the document" if at >= input_size
@@ -1075,7 +1075,7 @@ struct TapeReader
     "'#{input[at, sequence_size(b)]}'"
   end
 
-  private def sequence_size(b : UInt8) : Int32
+  private def sequence_size(b: UInt8) -> Int32
     return 4 if b >= 0xF0_u8
     return 3 if b >= 0xE0_u8
     2
@@ -1083,12 +1083,12 @@ struct TapeReader
 
   # The whole text is UTF-8 (RFC 3629: no overlong form, no surrogate,
   # nothing past U+10FFFF), and does not start with a byte order mark.
-  private def utf8 : Nil | TOMLError
+  private def utf8 -> Nil | TOMLError
     input = bytes
     input_size = size
     if input_size >= 3 && input[0] == 0xEF_u8 && input[1] == 0xBB_u8 &&
        input[2] == 0xBF_u8
-      return fail("a byte order mark, which a TOML document does not start " \
+      return bail("a byte order mark, which a TOML document does not start " \
                   "with", 0)
     end
     i = 0
@@ -1112,19 +1112,19 @@ struct TapeReader
         low = 0x90_u8 if b == 0xF0_u8
         high = 0x8F_u8 if b == 0xF4_u8
       else
-        return fail("the byte 0x#{b.to_s(16).upcase}, which is not UTF-8", i)
+        return bail("the byte 0x#{b.to_s(16).upcase}, which is not UTF-8", i)
       end
       j = 1
       while j <= need
         if i + j >= input_size
-          return fail("a UTF-8 sequence cut short by the end of the " \
+          return bail("a UTF-8 sequence cut short by the end of the " \
                       "document", i)
         end
         c = input[i + j]
         lo = j == 1 ? low : 0x80_u8
         hi = j == 1 ? high : 0xBF_u8
         if c < lo || c > hi
-          return fail("the byte 0x#{b.to_s(16).upcase} followed by " \
+          return bail("the byte 0x#{b.to_s(16).upcase} followed by " \
                       "0x#{c.to_s(16).upcase}, which is not UTF-8", i)
         end
         j = j + 1
@@ -1134,7 +1134,7 @@ struct TapeReader
     nil
   end
 
-  private def skip_blanks : Nil
+  private def skip_blanks -> Nil
     input = bytes
     input_size = size
     while pos < input_size && (input[pos] == 32_u8 || input[pos] == 9_u8)
@@ -1144,7 +1144,7 @@ struct TapeReader
 
   # A comment from its `#` to the line break, which is left for the
   # caller. A control character but tab is refused in one.
-  private def comment : Nil | TOMLError
+  private def comment -> Nil | TOMLError
     input = bytes
     input_size = size
     self.pos = pos + 1
@@ -1153,7 +1153,7 @@ struct TapeReader
       return nil if b == 10_u8
       return nil if b == 13_u8 && pos + 1 < input_size && input[pos + 1] == 10_u8
       if (b < 32_u8 && b != 9_u8) || b == 127_u8
-        return fail("#{found(pos)} in a comment", pos)
+        return bail("#{found(pos)} in a comment", pos)
       end
       self.pos = pos + 1
     end
@@ -1162,7 +1162,7 @@ struct TapeReader
 
   # Blanks, a comment, and the line break (LF or CRLF) or the end of the
   # document: what must follow a key/value pair or a header.
-  private def line_end : Nil | TOMLError
+  private def line_end -> Nil | TOMLError
     input = bytes
     input_size = size
     skip_blanks
@@ -1178,14 +1178,14 @@ struct TapeReader
       return nil
     end
     if b == 13_u8
-      return fail("a carriage return not followed by a line feed", pos)
+      return bail("a carriage return not followed by a line feed", pos)
     end
-    fail("#{found(pos)} after the end of a statement, where the line should " \
+    bail("#{found(pos)} after the end of a statement, where the line should " \
          "end", pos)
   end
 
   # Blanks, comments and line breaks, as an array may hold between items.
-  private def skip_space : Nil | TOMLError
+  private def skip_space -> Nil | TOMLError
     input = bytes
     input_size = size
     while pos < input_size
@@ -1194,7 +1194,7 @@ struct TapeReader
         self.pos = pos + 1
       elsif b == 13_u8
         unless pos + 1 < input_size && input[pos + 1] == 10_u8
-          return fail("a carriage return not followed by a line feed", pos)
+          return bail("a carriage return not followed by a line feed", pos)
         end
         self.pos = pos + 2
       elsif b == 35_u8
@@ -1206,14 +1206,14 @@ struct TapeReader
     nil
   end
 
-  private def bare?(b : UInt8) : Bool
+  private def bare?(b: UInt8) -> Bool
     (b >= 97_u8 && b <= 122_u8) || (b >= 65_u8 && b <= 90_u8) ||
       (b >= 48_u8 && b <= 57_u8) || b == 95_u8 || b == 45_u8
   end
 
   # A key: its parts, and where each starts, into the two arrays.
-  private def key(parts : Array(String),
-                  starts : Array(Int32)) : Nil | TOMLError
+  private def key(parts: Array(String),
+                  starts: Array(Int32)) -> Nil | TOMLError
     input = bytes
     input_size = size
     while true
@@ -1228,30 +1228,30 @@ struct TapeReader
   end
 
   # A key part copied into `@texts`: it outlives the round that read it.
-  private def held_key(part : String) : String
+  private def held_key(part: String) -> String
     from = @texts.length
     @texts << part
     @texts.finish[from, part.bytesize]
   end
 
-  private def simple_key : String | TOMLError
+  private def simple_key -> String | TOMLError
     input = bytes
     input_size = size
-    return fail("a key expected, and the document ended", pos) if pos >= input_size
+    return bail("a key expected, and the document ended", pos) if pos >= input_size
     b = input[pos]
     if b == 34_u8
       if pos + 2 < input_size && input[pos + 1] == 34_u8 && input[pos + 2] == 34_u8
-        return fail("a multi-line string cannot be a key", pos)
+        return bail("a multi-line string cannot be a key", pos)
       end
       return basic_string
     end
     if b == 39_u8
       if pos + 2 < input_size && input[pos + 1] == 39_u8 && input[pos + 2] == 39_u8
-        return fail("a multi-line string cannot be a key", pos)
+        return bail("a multi-line string cannot be a key", pos)
       end
       return literal_string
     end
-    return fail("#{found(pos)} cannot start a key", pos) unless bare?(b)
+    return bail("#{found(pos)} cannot start a key", pos) unless bare?(b)
     start = pos
     while pos < input_size && bare?(input[pos])
       self.pos = pos + 1
@@ -1260,8 +1260,8 @@ struct TapeReader
   end
 
   # The dotted name of the first `count` parts of `path` + `parts`.
-  private def name(path : Array(String),
-                   parts : Array(String) | KeySlice(String), count : Int32) : String
+  private def name(path: Array(String),
+                   parts: Array(String) | KeySlice(String), count: Int32) -> String
     text = String::Builder.new
     first = true
     path.each do |part|
@@ -1280,7 +1280,7 @@ struct TapeReader
   end
 
   # Why the value in `slot` cannot be gone into as a table.
-  private def closed(slot : TapeSlot, what : String) : String
+  private def closed(slot: TapeSlot, what: String) -> String
     value = slot.value
     if value.kind == TapeAny::KIND_TABLE
       return "the inline table #{what} is closed: no header or " \
@@ -1297,7 +1297,7 @@ struct TapeReader
 
   # Parse into reusable scratch before descending into a value. Its slices
   # remain stable while nested inline tables append their own key parts.
-  private def scratch_key : Nil | TOMLError
+  private def scratch_key -> Nil | TOMLError
     input = bytes
     input_size = size
     while true
@@ -1320,7 +1320,7 @@ struct TapeReader
   end
 
   # `key = value`, into `table`, whose header's key is `path`.
-  private def pair(table : TapeTable, inline : Bool) : Nil | TOMLError
+  private def pair(table: TapeTable, inline: Bool) -> Nil | TOMLError
     # An inline table's keys are named from the table itself. The path is
     # read here, not passed through the value's recursion (SPEC 3.5).
     path = inline ? @empty_path : @path
@@ -1346,10 +1346,10 @@ struct TapeReader
 
   # Puts `item` at the dotted key `parts` (which start at `starts`) of
   # `table`, opening the tables on the way as the rules allow.
-  private def place(table : TapeTable, path : Array(String),
-                    parts : Array(String) | KeySlice(String),
-                    starts : Array(Int32) | KeySlice(Int32),
-                    item : TapeAny) : Nil | TOMLError
+  private def place(table: TapeTable, path: Array(String),
+                    parts: Array(String) | KeySlice(String),
+                    starts: Array(Int32) | KeySlice(Int32),
+                    item: TapeAny) -> Nil | TOMLError
     t = table
     i = 0
     while i < parts.size - 1
@@ -1363,14 +1363,14 @@ struct TapeReader
         if child.nil?
           what = name(path, parts, i + 1)
           if slot.kind == TapeSlot::TABLES
-            return fail("#{what} is an array of tables, which " \
+            return bail("#{what} is an array of tables, which " \
                         "dotted keys " \
                         "do not add to", starts[i])
           end
-          return fail(closed(slot, what), starts[i])
+          return bail(closed(slot, what), starts[i])
         end
         if child.explicit
-          return fail("dotted keys add to the table " \
+          return bail("dotted keys add to the table " \
                       "#{name(path, parts, i + 1)}, which a " \
                       "[#{name(path, parts, i + 1)}] header declared",
             starts[i])
@@ -1382,7 +1382,7 @@ struct TapeReader
     end
     last = parts[parts.size - 1]
     unless t.slots[last]?.nil?
-      return fail("the key #{name(path, parts, parts.size)} is " \
+      return bail("the key #{name(path, parts, parts.size)} is " \
                   "defined " \
                   "twice", starts[parts.size - 1])
     end
@@ -1391,7 +1391,7 @@ struct TapeReader
   end
 
   # `[key]` or `[[key]]`, which the following pairs go into.
-  private def header : Nil | TOMLError
+  private def header -> Nil | TOMLError
     input = bytes
     input_size = size
     start = pos
@@ -1405,12 +1405,12 @@ struct TapeReader
     closer = array ? "]]" : "]"
     unless pos < input_size && input[pos] == 93_u8 && (!array ||
            (pos + 1 < input_size && input[pos + 1] == 93_u8))
-      return fail("#{found(pos)} where the header's #{closer} should be", pos)
+      return bail("#{found(pos)} where the header's #{closer} should be", pos)
     end
     self.pos = pos + closer.bytesize
     empty = Array(String).new
     if parts.size > DEPTH_LIMIT
-      return fail("a header #{parts.size} keys deep, past the " \
+      return bail("a header #{parts.size} keys deep, past the " \
                   "#{DEPTH_LIMIT} levels this reader nests", start)
     end
     t = @root
@@ -1429,7 +1429,7 @@ struct TapeReader
         elsif !list.nil?
           t = list[list.size - 1]
         else
-          return fail(closed(slot, name(empty, parts, i + 1)), starts[i])
+          return bail(closed(slot, name(empty, parts, i + 1)), starts[i])
         end
       end
       i = i + 1
@@ -1448,11 +1448,11 @@ struct TapeReader
           target = TapeTable.new(t.depth + 1, true, false, @slot_pool, @flag_pool)
           list << target
         elsif slot.kind == TapeSlot::TABLE
-          return fail("[[#{whole}]] names the table " \
+          return bail("[[#{whole}]] names the table " \
                       "#{whole}, not an array " \
                       "of tables", starts[parts.size - 1])
         else
-          return fail(closed(slot, whole), starts[parts.size - 1])
+          return bail(closed(slot, whole), starts[parts.size - 1])
         end
       end
     else
@@ -1463,17 +1463,17 @@ struct TapeReader
         child = slot.table
         if child.nil?
           if slot.kind == TapeSlot::TABLES
-            return fail("[#{whole}] names an array of tables, which " \
+            return bail("[#{whole}] names an array of tables, which " \
                         "[[#{whole}]] adds to", starts[parts.size - 1])
           end
-          return fail(closed(slot, whole), starts[parts.size - 1])
+          return bail(closed(slot, whole), starts[parts.size - 1])
         end
         if child.explicit
-          return fail("the table [#{whole}] is declared twice",
+          return bail("the table [#{whole}] is declared twice",
             starts[parts.size - 1])
         end
         if child.dotted
-          return fail("[#{whole}] declares a table dotted keys made",
+          return bail("[#{whole}] declares a table dotted keys made",
             starts[parts.size - 1])
         end
         child.explicit = true
@@ -1489,10 +1489,10 @@ struct TapeReader
   # what reads a scalar is a frame of its own: with the scalars read in
   # this method, a plain build's task overflowed its 256 KB stack at
   # about 80 nested arrays.
-  private def value(depth : Int32) : TapeAny | TOMLError
+  private def value(depth: Int32) -> TapeAny | TOMLError
     input = bytes
     input_size = size
-    return fail("a value expected, and the document ended", pos) if pos >= input_size
+    return bail("a value expected, and the document ended", pos) if pos >= input_size
     if depth > DEPTH_LIMIT
       return too_deep(depth)
     end
@@ -1504,23 +1504,23 @@ struct TapeReader
 
   # The sentences of the methods a nested value recurses through, built
   # here so that their frames do not hold what building them takes.
-  private def too_deep(depth : Int32) : TOMLError
-    fail("a value #{depth} levels deep, past the #{DEPTH_LIMIT} this reader " \
+  private def too_deep(depth: Int32) -> TOMLError
+    bail("a value #{depth} levels deep, past the #{DEPTH_LIMIT} this reader " \
          "nests", pos)
   end
 
-  private def no_equals(path : Array(String),
-                        parts : Array(String) | KeySlice(String)) : TOMLError
-    fail("#{found(pos)} after the key " \
+  private def no_equals(path: Array(String),
+                        parts: Array(String) | KeySlice(String)) -> TOMLError
+    bail("#{found(pos)} after the key " \
          "#{name(path, parts, parts.size)}, " \
          "where '=' should be", pos)
   end
 
-  private def unexpected(rest : String) : TOMLError
-    fail("#{found(pos)}#{rest}", pos)
+  private def unexpected(rest: String) -> TOMLError
+    bail("#{found(pos)}#{rest}", pos)
   end
 
-  private def scalar : TapeAny | TOMLError
+  private def scalar -> TapeAny | TOMLError
     input = bytes
     input_size = size
     b = input[pos]
@@ -1547,27 +1547,27 @@ struct TapeReader
        (b >= 48_u8 && b <= 57_u8)
       return number
     end
-    fail("#{found(pos)} cannot start a value", pos)
+    bail("#{found(pos)} cannot start a value", pos)
   end
 
-  private def word?(text : String) : Bool
+  private def word?(text: String) -> Bool
     skip?(text)
   end
 
-  private def digit?(at : Int32) : Bool
+  private def digit?(at: Int32) -> Bool
     input = bytes
     input_size = size
     at < input_size && input[at] >= 48_u8 && input[at] <= 57_u8
   end
 
-  private def byte?(at : Int32, b : UInt8) : Bool
+  private def byte?(at: Int32, b: UInt8) -> Bool
     input = bytes
     input_size = size
     at < input_size && input[at] == b
   end
 
   # Two (or four) digits at `at`, as a number.
-  private def digits(at : Int32, count : Int32) : Int32
+  private def digits(at: Int32, count: Int32) -> Int32
     input = bytes
     value = 0
     i = 0
@@ -1578,7 +1578,7 @@ struct TapeReader
     value
   end
 
-  private def all_digits?(at : Int32, count : Int32) : Bool
+  private def all_digits?(at: Int32, count: Int32) -> Bool
     i = 0
     while i < count
       return false unless digit?(at + i)
@@ -1588,7 +1588,7 @@ struct TapeReader
   end
 
   # A local date, a local or offset date-time, or a local time.
-  private def date_time : TapeAny | TOMLError
+  private def date_time -> TapeAny | TOMLError
     input = bytes
     start = pos
     year = 0
@@ -1598,7 +1598,7 @@ struct TapeReader
     if byte?(pos + 4, 45_u8)
       unless all_digits?(pos, 4) && all_digits?(pos + 5, 2) &&
              byte?(pos + 7, 45_u8) && all_digits?(pos + 8, 2)
-        return fail("a date is written YYYY-MM-DD", start)
+        return bail("a date is written YYYY-MM-DD", start)
       end
       year = digits(pos, 4)
       month = digits(pos + 5, 2)
@@ -1613,18 +1613,18 @@ struct TapeReader
       else
         wrong = TOMLDateTime.problem(TOMLDateTime::LOCAL_DATE, year, month,
           day, 0, 0, 0, 0, 0)
-        return fail("#{wrong}", start) unless wrong.nil?
+        return bail("#{wrong}", start) unless wrong.nil?
         return TapeAny.new(TOMLDateTime.local_date(year, month, day))
       end
     end
     unless all_digits?(pos, 2) && byte?(pos + 2, 58_u8) &&
            all_digits?(pos + 3, 2)
-      return fail("a time is written HH:MM:SS", pos)
+      return bail("a time is written HH:MM:SS", pos)
     end
     hour = digits(pos, 2)
     minute = digits(pos + 3, 2)
     unless byte?(pos + 5, 58_u8) && all_digits?(pos + 6, 2)
-      return fail("a time without its seconds, which TOML 1.0 does not " \
+      return bail("a time without its seconds, which TOML 1.0 does not " \
                   "allow", pos)
     end
     second = digits(pos + 6, 2)
@@ -1633,7 +1633,7 @@ struct TapeReader
     if byte?(pos, 46_u8)
       self.pos = pos + 1
       unless digit?(pos)
-        return fail("a '.' in a time with no digit after it", pos - 1)
+        return bail("a '.' in a time with no digit after it", pos - 1)
       end
       scale = 100_000_000
       while digit?(pos)
@@ -1652,12 +1652,12 @@ struct TapeReader
         sign = input[pos] == 45_u8 ? -1 : 1
         unless all_digits?(pos + 1, 2) && byte?(pos + 3, 58_u8) &&
                all_digits?(pos + 4, 2)
-          return fail("an offset is written +HH:MM or -HH:MM", pos)
+          return bail("an offset is written +HH:MM or -HH:MM", pos)
         end
         oh = digits(pos + 1, 2)
         om = digits(pos + 4, 2)
-        return fail("the offset hour #{oh} is not 0 to 23", pos) if oh > 23
-        return fail("the offset minute #{om} is not 0 to 59", pos) if om > 59
+        return bail("the offset hour #{oh} is not 0 to 23", pos) if oh > 23
+        return bail("the offset minute #{om} is not 0 to 59", pos) if om > 59
         offset = sign * (oh * 60 + om)
         kind = TOMLDateTime::OFFSET_DATE_TIME
         self.pos = pos + 6
@@ -1665,12 +1665,12 @@ struct TapeReader
     end
     wrong = TOMLDateTime.problem(kind, year, month, day, hour, minute,
       second, nanosecond, offset)
-    return fail("#{wrong}", start) unless wrong.nil?
+    return bail("#{wrong}", start) unless wrong.nil?
     TapeAny.new(TOMLDateTime.new(kind, year, month, day, hour, minute,
       second, nanosecond, offset))
   end
 
-  private def radix_digit(b : UInt8, radix : Int32) : Int32
+  private def radix_digit(b: UInt8, radix: Int32) -> Int32
     d = -1
     if b >= 48_u8 && b <= 57_u8
       d = (b - 48_u8).to_i32
@@ -1685,7 +1685,7 @@ struct TapeReader
   # Where a run of digits in `radix`, an underscore only between two of
   # them, ends after `at`; -1 when there is no digit at `at` or an
   # underscore is out of place.
-  private def digit_run(at : Int32, stop : Int32, radix : Int32) : Int32
+  private def digit_run(at: Int32, stop: Int32, radix: Int32) -> Int32
     input = bytes
     return -1 unless at < stop && radix_digit(input[at], radix) >= 0
     i = at + 1
@@ -1705,7 +1705,7 @@ struct TapeReader
 
   # An integer or a float. The token is every byte a number can hold;
   # what it holds is then checked against the grammar as a whole.
-  private def number : TapeAny | TOMLError
+  private def number -> TapeAny | TOMLError
     input = bytes
     input_size = size
     start = pos
@@ -1740,13 +1740,13 @@ struct TapeReader
        input[i + 1] == 111_u8 || input[i + 1] == 98_u8)
       radix = input[i + 1] == 120_u8 ? 16 : (input[i + 1] == 111_u8 ? 8 : 2)
       if signed
-        return fail("a sign before #{token}, which only a decimal " \
+        return bail("a sign before #{token}, which only a decimal " \
                     "number " \
                     "may have", start)
       end
       finish = digit_run(i + 2, stop, radix)
       unless finish == stop
-        return fail("#{token} is not a number", start)
+        return bail("#{token} is not a number", start)
       end
       value = 0_u64
       j = i + 2
@@ -1754,7 +1754,7 @@ struct TapeReader
         d = radix_digit(input[j], radix)
         if d >= 0
           if value > (9223372036854775807_u64 - d.to_u64) // radix.to_u64
-            return fail("#{token} is past 9223372036854775807, the " \
+            return bail("#{token} is past 9223372036854775807, the " \
                         "largest " \
                         "TOML integer", start)
           end
@@ -1766,9 +1766,9 @@ struct TapeReader
       return TapeAny.new(value.to_i64)
     end
     whole = digit_run(i, stop, 10)
-    return fail("#{token} is not a number", start) if whole < 0
+    return bail("#{token} is not a number", start) if whole < 0
     if input[i] == 48_u8 && whole > i + 1
-      return fail("#{token} has a leading zero, which only 0 may",
+      return bail("#{token} has a leading zero, which only 0 may",
         start)
     end
     j = whole
@@ -1776,7 +1776,7 @@ struct TapeReader
     if j < stop && input[j] == 46_u8
       j = digit_run(j + 1, stop, 10)
       if j < 0
-        return fail("#{token} needs a digit after its '.'", start)
+        return bail("#{token} needs a digit after its '.'", start)
       end
       float = true
     end
@@ -1785,11 +1785,11 @@ struct TapeReader
       j = j + 1 if j < stop && (input[j] == 43_u8 || input[j] == 45_u8)
       j = digit_run(j, stop, 10)
       if j < 0
-        return fail("#{token} needs digits in its exponent", start)
+        return bail("#{token} needs digits in its exponent", start)
       end
       float = true
     end
-    return fail("#{token} is not a number", start) unless j == stop
+    return bail("#{token} is not a number", start) unless j == stop
     self.pos = stop
     if float
       text = String::Builder.new
@@ -1809,7 +1809,7 @@ struct TapeReader
       unless b == 95_u8
         d = (b - 48_u8).to_u64
         if value > (limit - d) // 10_u64
-          return fail("#{token} is outside -9223372036854775808 to " \
+          return bail("#{token} is outside -9223372036854775808 to " \
                       "9223372036854775807, the TOML integers", start)
         end
         value = value * 10_u64 + d
@@ -1825,7 +1825,7 @@ struct TapeReader
 
   # `[`...`]`: values separated by commas, with blanks, line breaks and
   # comments anywhere between them, and a comma after the last allowed.
-  private def array(depth : Int32) : TapeAny | TOMLError
+  private def array(depth: Int32) -> TapeAny | TOMLError
     input = bytes
     input_size = size
     start = pos
@@ -1833,7 +1833,7 @@ struct TapeReader
     mark = @array_used
     while true
       skip_space!
-      return fail("an array that does not close", start) if pos >= input_size
+      return bail("an array that does not close", start) if pos >= input_size
       if input[pos] == 93_u8
         self.pos = pos + 1
         break
@@ -1846,7 +1846,7 @@ struct TapeReader
       end
       @array_used = @array_used + 1
       skip_space!
-      return fail("an array that does not close", start) if pos >= input_size
+      return bail("an array that does not close", start) if pos >= input_size
       b = input[pos]
       if b == 44_u8
         self.pos = pos + 1
@@ -1872,7 +1872,7 @@ struct TapeReader
   # comma after the last. Its keys follow the rules a table section's
   # keys do (dotted keys may build tables in it), and once closed it is a
   # value: nothing adds to it.
-  private def inline_table(depth : Int32) : TapeAny | TOMLError
+  private def inline_table(depth: Int32) -> TapeAny | TOMLError
     input = bytes
     input_size = size
     start = pos
@@ -1885,17 +1885,17 @@ struct TapeReader
     end
     while true
       skip_blanks
-      return fail("an inline table that does not close", start) if pos >= input_size
+      return bail("an inline table that does not close", start) if pos >= input_size
       if input[pos] == 10_u8 || input[pos] == 13_u8
-        return fail("a line break in an inline table, which stays on one " \
+        return bail("a line break in an inline table, which stays on one " \
                     "line", pos)
       end
       if input[pos] == 125_u8
-        return fail("a comma after the last pair of an inline table", pos)
+        return bail("a comma after the last pair of an inline table", pos)
       end
       pair(table, true)!
       skip_blanks
-      return fail("an inline table that does not close", start) if pos >= input_size
+      return bail("an inline table that does not close", start) if pos >= input_size
       b = input[pos]
       if b == 44_u8
         self.pos = pos + 1
@@ -1903,7 +1903,7 @@ struct TapeReader
         self.pos = pos + 1
         break
       elsif b == 10_u8 || b == 13_u8
-        return fail("a line break in an inline table, which stays on one " \
+        return bail("a line break in an inline table, which stays on one " \
                     "line", pos)
       else
         return unexpected(" between the pairs of an inline table, where ',' " \
@@ -1913,13 +1913,13 @@ struct TapeReader
     table.to_any(@scratch)
   end
 
-  private def control?(b : UInt8) : Bool
+  private def control?(b: UInt8) -> Bool
     (b < 32_u8 && b != 9_u8) || b == 127_u8
   end
 
   # The `count` hexadecimal digits at `at`, -1 when they are not; eight
   # of them can pass Int32, so the sum is an Int64.
-  private def hex_value(at : Int32, count : Int32) : Int64
+  private def hex_value(at: Int32, count: Int32) -> Int64
     input = bytes
     input_size = size
     value = 0_i64
@@ -1934,7 +1934,7 @@ struct TapeReader
     value
   end
 
-  private def write_codepoint(text : String::Builder, point : Int32) : Nil
+  private def write_codepoint(text: String::Builder, point: Int32) -> Nil
     if point < 0x80
       text.push(point.to_u8)
     elsif point < 0x800
@@ -1953,10 +1953,10 @@ struct TapeReader
   end
 
   # The escape at `pos` (its backslash), written to `text`.
-  private def escape(text : String::Builder) : Nil | TOMLError
+  private def escape(text: String::Builder) -> Nil | TOMLError
     input = bytes
     input_size = size
-    return fail("a string that does not close", pos) if pos + 1 >= input_size
+    return bail("a string that does not close", pos) if pos + 1 >= input_size
     e = input[pos + 1]
     simple = 0_u8
     if e == 98_u8
@@ -1983,11 +1983,11 @@ struct TapeReader
       count = e == 117_u8 ? 4 : 8
       point = hex_value(pos + 2, count)
       if point < 0
-        return fail("\\#{e.unsafe_chr} takes #{count} hexadecimal digits", pos)
+        return bail("\\#{e.unsafe_chr} takes #{count} hexadecimal digits", pos)
       end
       if (point >= 0xD800 && point <= 0xDFFF) || point > 0x10FFFF
         shown = input[pos + 2, count]
-        return fail("\\#{e.unsafe_chr}#{shown} is not a Unicode " \
+        return bail("\\#{e.unsafe_chr}#{shown} is not a Unicode " \
                     "scalar value", pos)
       end
       write_codepoint(text, point.to_i32)
@@ -1996,11 +1996,11 @@ struct TapeReader
     end
     shown = e >= 33_u8 && e < 127_u8 ? "\\#{e.unsafe_chr}" : "'\\' followed " \
                                                              "by #{found(pos + 1)}"
-    fail("#{shown} is not an escape TOML has", pos)
+    bail("#{shown} is not an escape TOML has", pos)
   end
 
   # `"`...`"`, escapes read.
-  private def basic_string : String | TOMLError
+  private def basic_string -> String | TOMLError
     input = bytes
     input_size = size
     start = pos
@@ -2012,7 +2012,7 @@ struct TapeReader
     escaped = false
     run = pos
     while true
-      return fail("a string that does not close", start) if pos >= input_size
+      return bail("a string that does not close", start) if pos >= input_size
       b = input[pos]
       if b == 34_u8
         self.pos = pos + 1
@@ -2027,9 +2027,9 @@ struct TapeReader
         escaped = true
         run = pos
       elsif b == 10_u8 || b == 13_u8
-        return fail("a line break in a single-line string", pos)
+        return bail("a line break in a single-line string", pos)
       elsif control?(b)
-        return fail("#{found(pos)} in a string, where it must be escaped", pos)
+        return bail("#{found(pos)} in a string, where it must be escaped", pos)
       else
         self.pos = pos + 1
       end
@@ -2037,21 +2037,21 @@ struct TapeReader
   end
 
   # `'`...`'`, as written.
-  private def literal_string : String | TOMLError
+  private def literal_string -> String | TOMLError
     input = bytes
     input_size = size
     start = pos
     self.pos = pos + 1
     while true
-      return fail("a string that does not close", start) if pos >= input_size
+      return bail("a string that does not close", start) if pos >= input_size
       b = input[pos]
       if b == 39_u8
         self.pos = pos + 1
         return input[start + 1, pos - start - 2]
       elsif b == 10_u8 || b == 13_u8
-        return fail("a line break in a single-line string", pos)
+        return bail("a line break in a single-line string", pos)
       elsif control?(b)
-        return fail("#{found(pos)} in a literal string, which cannot hold " \
+        return bail("#{found(pos)} in a literal string, which cannot hold " \
                     "it", pos)
       end
       self.pos = pos + 1
@@ -2059,13 +2059,13 @@ struct TapeReader
   end
 
   # After an opening `"""` or `'''`: a line break right there is dropped.
-  private def skip_first_break : Nil
+  private def skip_first_break -> Nil
     skip?('\n') || skip?("\r\n")
   end
 
   # At a run of `quote`: how many, and whether they close the string
   # (three or more; one or two of them may be the string's own).
-  private def quote_run(quote : UInt8) : Int32
+  private def quote_run(quote: UInt8) -> Int32
     input = bytes
     input_size = size
     n = 0
@@ -2076,7 +2076,7 @@ struct TapeReader
   end
 
   # `"""`...`"""`.
-  private def multiline_basic : String | TOMLError
+  private def multiline_basic -> String | TOMLError
     input = bytes
     input_size = size
     start = pos
@@ -2086,14 +2086,14 @@ struct TapeReader
     from = text.length
     while true
       if pos >= input_size
-        return fail("a multi-line string that does not close", start)
+        return bail("a multi-line string that does not close", start)
       end
       b = input[pos]
       if b == 34_u8
         n = quote_run(34_u8)
         if n >= 3
           if n > 5
-            return fail("#{n} quotes closing a multi-line string, where " \
+            return bail("#{n} quotes closing a multi-line string, where " \
                         "five is the most", pos)
           end
           i = 3
@@ -2139,12 +2139,12 @@ struct TapeReader
         self.pos = pos + 1
       elsif b == 13_u8
         unless byte?(pos + 1, 10_u8)
-          return fail("a carriage return not followed by a line feed", pos)
+          return bail("a carriage return not followed by a line feed", pos)
         end
         text.push(10_u8)
         self.pos = pos + 2
       elsif control?(b)
-        return fail("#{found(pos)} in a string, where it must be escaped", pos)
+        return bail("#{found(pos)} in a string, where it must be escaped", pos)
       else
         run = pos
         while pos < input_size
@@ -2159,7 +2159,7 @@ struct TapeReader
   end
 
   # `'''`...`'''`.
-  private def multiline_literal : String | TOMLError
+  private def multiline_literal -> String | TOMLError
     input = bytes
     input_size = size
     start = pos
@@ -2169,14 +2169,14 @@ struct TapeReader
     from = text.length
     while true
       if pos >= input_size
-        return fail("a multi-line string that does not close", start)
+        return bail("a multi-line string that does not close", start)
       end
       b = input[pos]
       if b == 39_u8
         n = quote_run(39_u8)
         if n >= 3
           if n > 5
-            return fail("#{n} apostrophes closing a multi-line literal " \
+            return bail("#{n} apostrophes closing a multi-line literal " \
                         "string, where five is the most", pos)
           end
           i = 3
@@ -2198,12 +2198,12 @@ struct TapeReader
         self.pos = pos + 1
       elsif b == 13_u8
         unless byte?(pos + 1, 10_u8)
-          return fail("a carriage return not followed by a line feed", pos)
+          return bail("a carriage return not followed by a line feed", pos)
         end
         text.push(10_u8)
         self.pos = pos + 2
       elsif control?(b)
-        return fail("#{found(pos)} in a literal string, which cannot hold " \
+        return bail("#{found(pos)} in a literal string, which cannot hold " \
                     "it", pos)
       else
         run = pos
@@ -2220,14 +2220,14 @@ end
 
 @[OnTape]
 struct TapeWriter
-  @out : String::Builder
-  @start : Int32
+  @out: String::Builder
+  @start: Int32
 
-  def initialize(@out : String::Builder)
+  def initialize(@out: String::Builder)
     @start = @out.length
   end
 
-  def document(value : TapeAny) : Nil
+  def document(value: TapeAny) -> Nil
     unless value.kind == TapeAny::KIND_TABLE
       raise "TOML.dump: a document is a table, not #{value.kind_name}"
     end
@@ -2235,7 +2235,7 @@ struct TapeWriter
   end
 
   # A key bare where the bare set allows, else a basic string.
-  def key(key : String | String) : Nil
+  def key(key: String | String) -> Nil
     return TapeWriter.quoted(view(key), @out) if key.empty?
     bytes = key
     i = 0
@@ -2253,8 +2253,8 @@ struct TapeWriter
   # A basic string: `"` and `\` escaped, every control character too
   # (the five with a short escape by it, the rest as `\u00XX`), the rest
   # as it is.
-  def self.quoted(text : String,
-                  output : String::Builder) : Nil
+  def self.quoted(text: String,
+                  output: String::Builder) -> Nil
     output.push(34_u8)
     bytes = text
     run = 0
@@ -2295,8 +2295,8 @@ struct TapeWriter
   # A float as the reader reads it back: the prelude's shortest
   # round-tripping text (`1.5`, `1.0e+20`, `5.0e-324`, always a point or an
   # exponent), and TOML's spellings of the three that are not numbers.
-  def self.float_text(value : Float64,
-                      writer : String::Builder) : Nil
+  def self.float_text(value: Float64,
+                      writer: String::Builder) -> Nil
     if value != value
       writer << "nan"
     elsif value > 1.7976931348623157e308
@@ -2310,7 +2310,7 @@ struct TapeWriter
 
   # An array written as `[[...]]` entries: one with items, every one a
   # table.
-  private def table_array?(value : TapeAny) : Bool
+  private def table_array?(value: TapeAny) -> Bool
     return false unless value.kind == TapeAny::KIND_ARRAY
     items = value.as_a
     return false if items.empty?
@@ -2320,15 +2320,15 @@ struct TapeWriter
     true
   end
 
-  private def view(text : String) : String
+  private def view(text: String) -> String
     text.as_tape
   end
 
-  private def view(text : String) : String
+  private def view(text: String) -> String
     text
   end
 
-  private def header(path : Array(String)) : Nil
+  private def header(path: Array(String)) -> Nil
     path.each_with_index do |part, i|
       @out << '.' if i > 0
       key(part)
@@ -2337,8 +2337,8 @@ struct TapeWriter
 
   # A table's own pairs, then its sub-tables and arrays of tables, each
   # under its header.
-  private def section(pairs : TapeMap(TapeAny),
-                      path : Array(String)) : Nil
+  private def section(pairs: TapeMap(TapeAny),
+                      path: Array(String)) -> Nil
     pairs.each do |key, value|
       next if value.kind == TapeAny::KIND_TABLE || table_array?(value)
       self.key(key)
@@ -2369,7 +2369,7 @@ struct TapeWriter
     end
   end
 
-  def inline(value : TapeAny) : Nil
+  def inline(value: TapeAny) -> Nil
     k = value.kind
     if k == TapeAny::KIND_ARRAY
       @out << "["
@@ -2414,7 +2414,7 @@ end
 # types: a value whose type implements it, as a `derive
 # toml_serializable` type does.
 pub trait ToTOML
-  abstract def to_toml_any(items : SlicePool(TapeAny), pairs : SlicePool(TapePair(TapeAny)?)) : TapeAny
+  abstract def to_toml_any(items: SlicePool(TapeAny), pairs: SlicePool(TapePair(TapeAny)?)) -> TapeAny
 end
 
 # `derive toml_serializable`, in a struct or class whose fields are written
@@ -2445,17 +2445,17 @@ end
 pub macro toml_serializable(declaration)
   impl ::Std::Toml::ToTOML for {{ declaration[:name].id }}
     # One call: the table is built in pools of the caller's.
-    def to_toml_any : ::Std::Toml::TapeAny
+    def to_toml_any -> ::Std::Toml::TapeAny
       to_toml_any(::SlicePool(::Std::Toml::TapeAny).new, ::SlicePool(::Std::Toml::TapePair(::Std::Toml::TapeAny)?).new)
     end
 
     # The table, its arrays in *items* and its tables in *pairs*.
-    def to_toml_any(items : ::SlicePool(::Std::Toml::TapeAny), pairs : ::SlicePool(::Std::Toml::TapePair(::Std::Toml::TapeAny)?)) : ::Std::Toml::TapeAny
+    def to_toml_any(items: ::SlicePool(::Std::Toml::TapeAny), pairs: ::SlicePool(::Std::Toml::TapePair(::Std::Toml::TapeAny)?)) -> ::Std::Toml::TapeAny
       ::Std::Toml::TapeAny.new(to_toml_pairs(::Std::Toml::TapeMap(::Std::Toml::TapeAny).new(pairs), items, pairs))
     end
 
     # *toml_pairs*, the caller's, filled with the fields that are set.
-    def to_toml_pairs(toml_pairs : ::Std::Toml::TapeMap(::Std::Toml::TapeAny), items : ::SlicePool(::Std::Toml::TapeAny), pairs : ::SlicePool(::Std::Toml::TapePair(::Std::Toml::TapeAny)?)) : ::Std::Toml::TapeMap(::Std::Toml::TapeAny)
+    def to_toml_pairs(toml_pairs: ::Std::Toml::TapeMap(::Std::Toml::TapeAny), items: ::SlicePool(::Std::Toml::TapeAny), pairs: ::SlicePool(::Std::Toml::TapePair(::Std::Toml::TapeAny)?)) -> ::Std::Toml::TapeMap(::Std::Toml::TapeAny)
       {% for field in declaration[:fields] %}
         unless {{ field[:name].id }}.nil?
           toml_pairs[{{ field[:name][1..] }}] = ::Std::Toml::TOML.to_any({{ field[:name].id }}, items, pairs)
@@ -2465,7 +2465,7 @@ pub macro toml_serializable(declaration)
     end
   end
 
-  def to_toml : String
+  def to_toml -> String
     ::Std::Toml::TOML.dump(to_toml_any)
   end
 
@@ -2481,7 +2481,7 @@ pub macro toml_serializable(declaration)
     {% end %}
   end
 
-  def initialize(toml : ::Std::Toml::TapeAny)
+  def initialize(toml: ::Std::Toml::TapeAny)
     toml_pairs = toml.as_h? || raise "expected a table for #{ {{ declaration[:name] }} }, not #{toml.kind_name}"
     # As std/yaml's derive: each field's type is asked of the field
     # (`typeof`), and whether it has a default is asked of the type when
@@ -2517,30 +2517,30 @@ end
 
 pub struct TOML
   # The document `text` holds, a table, or what is wrong with it.
-  def self.parse(text : String) : TapeAny | TOMLError
+  def self.parse(text: String) -> TapeAny | TOMLError
     TapeReader.new(text).document
   end
 
-  def self.parse?(text : String) : TapeAny?
+  def self.parse?(text: String) -> TapeAny?
     parsed_or_nil(parse(text))
   end
 
-  private def self.parsed_or_nil(parsed : TapeAny | TOMLError) : TapeAny?
+  private def self.parsed_or_nil(parsed: TapeAny | TOMLError) -> TapeAny?
     parsed.is_a?(TOMLError) ? nil : parsed
   end
 
   # TOML for a table, ending in a line break unless the table is empty.
-  def self.dump(value : TapeAny) : String
+  def self.dump(value: TapeAny) -> String
     String.build { |writer| dump(value, writer) }
   end
 
-  def self.dump(value : TapeAny,
-                writer : String::Builder) : Nil
+  def self.dump(value: TapeAny,
+                writer: String::Builder) -> Nil
     TapeWriter.new(writer).document(value)
   end
 
   # TOML for any table `to_any` makes of `obj`, as `dump` writes it.
-  def self.to_toml(obj : T) : String forall T
+  def self.to_toml(obj: T) -> String forall T
     dump(to_any(obj))
   end
 
@@ -2550,7 +2550,7 @@ pub struct TOML
   # `Hash(String, _)` of those. Text that is not TOML panics with the
   # `TOMLError`'s sentence; a value of another kind, or an integer outside
   # the type, is refused.
-  def self.from_toml(text : String, type : T.class) : T forall T
+  def self.from_toml(text: String, type: T.class) -> T forall T
     read_value(parse(text).or_panic, type)
   end
 
@@ -2559,13 +2559,13 @@ pub struct TOML
   # this far. Taken out before the rest dispatches, for the reason
   # std/json's `write_or_null` gives.
   # One call: the pools are made where the caller keeps the value.
-  def self.to_any(val : T) : TapeAny forall T
+  def self.to_any(val: T) -> TapeAny forall T
     to_any(val, SlicePool(TapeAny).new, SlicePool(TapePair(TapeAny)?).new)
   end
 
   # The value, its arrays in *items* and its tables in *pairs*: pools the
   # caller owns, so nothing it holds is this def's scratch.
-  def self.to_any(val : T, items : SlicePool(TapeAny), pairs : SlicePool(TapePair(TapeAny)?)) : TapeAny forall T
+  def self.to_any(val: T, items: SlicePool(TapeAny), pairs: SlicePool(TapePair(TapeAny)?)) -> TapeAny forall T
     if val.nil?
       raise "TOML has no null, so a nil cannot be written"
     else
@@ -2573,24 +2573,24 @@ pub struct TOML
     end
   end
 
-  def self.write_value(val : Bool, items : SlicePool(TapeAny), pairs : SlicePool(TapePair(TapeAny)?)) : TapeAny
+  def self.write_value(val: Bool, items: SlicePool(TapeAny), pairs: SlicePool(TapePair(TapeAny)?)) -> TapeAny
     TapeAny.new(val)
   end
 
-  def self.write_value(val : Int32, items : SlicePool(TapeAny), pairs : SlicePool(TapePair(TapeAny)?)) : TapeAny
+  def self.write_value(val: Int32, items: SlicePool(TapeAny), pairs: SlicePool(TapePair(TapeAny)?)) -> TapeAny
     TapeAny.new(val.to_i64)
   end
 
-  def self.write_value(val : Int64, items : SlicePool(TapeAny), pairs : SlicePool(TapePair(TapeAny)?)) : TapeAny
+  def self.write_value(val: Int64, items: SlicePool(TapeAny), pairs: SlicePool(TapePair(TapeAny)?)) -> TapeAny
     TapeAny.new(val)
   end
 
-  def self.write_value(val : UInt8, items : SlicePool(TapeAny), pairs : SlicePool(TapePair(TapeAny)?)) : TapeAny
+  def self.write_value(val: UInt8, items: SlicePool(TapeAny), pairs: SlicePool(TapePair(TapeAny)?)) -> TapeAny
     TapeAny.new(val.to_i64)
   end
 
   # A TOML integer is an `Int64`: a `UInt64` past it cannot be written.
-  def self.write_value(val : UInt64, items : SlicePool(TapeAny), pairs : SlicePool(TapePair(TapeAny)?)) : TapeAny
+  def self.write_value(val: UInt64, items: SlicePool(TapeAny), pairs: SlicePool(TapePair(TapeAny)?)) -> TapeAny
     if val > 9223372036854775807_u64
       raise "the UInt64 #{val} is past 9223372036854775807, the largest " \
             "TOML integer"
@@ -2598,53 +2598,53 @@ pub struct TOML
     TapeAny.new(val.to_i64)
   end
 
-  def self.write_value(val : Float64, items : SlicePool(TapeAny), pairs : SlicePool(TapePair(TapeAny)?)) : TapeAny
+  def self.write_value(val: Float64, items: SlicePool(TapeAny), pairs: SlicePool(TapePair(TapeAny)?)) -> TapeAny
     TapeAny.new(val)
   end
 
-  def self.write_value(val : String, items : SlicePool(TapeAny), pairs : SlicePool(TapePair(TapeAny)?)) : TapeAny
+  def self.write_value(val: String, items: SlicePool(TapeAny), pairs: SlicePool(TapePair(TapeAny)?)) -> TapeAny
     TapeAny.new(val)
   end
 
-  def self.write_value(val : TOMLDateTime, items : SlicePool(TapeAny), pairs : SlicePool(TapePair(TapeAny)?)) : TapeAny
+  def self.write_value(val: TOMLDateTime, items: SlicePool(TapeAny), pairs: SlicePool(TapePair(TapeAny)?)) -> TapeAny
     TapeAny.new(val)
   end
 
-  def self.write_value(val : TapeAny, items : SlicePool(TapeAny), pairs : SlicePool(TapePair(TapeAny)?)) : TapeAny
+  def self.write_value(val: TapeAny, items: SlicePool(TapeAny), pairs: SlicePool(TapePair(TapeAny)?)) -> TapeAny
     val
   end
 
   # One call: the run is in the caller's pool.
-  def self.write_value(val : Array(T), items : SlicePool(TapeAny), pairs : SlicePool(TapePair(TapeAny)?)) : TapeAny forall T
+  def self.write_value(val: Array(T), items: SlicePool(TapeAny), pairs: SlicePool(TapePair(TapeAny)?)) -> TapeAny forall T
     TapeAny.new(filled(items.alloc_slice(val.size), val, items, pairs))
   end
 
   # *run*, in the caller's pool, filled with *val*'s values.
-  private def self.filled(run : SlicePool::Run(TapeAny), val : Array(T), items : SlicePool(TapeAny), pairs : SlicePool(TapePair(TapeAny)?)) : SlicePool::Run(TapeAny) forall T
+  private def self.filled(run: SlicePool::Run(TapeAny), val: Array(T), items: SlicePool(TapeAny), pairs: SlicePool(TapePair(TapeAny)?)) -> SlicePool::Run(TapeAny) forall T
     val.each_with_index { |item, at| run[at] = to_any(item, items, pairs) }
     run
   end
 
   # TOML keys are strings, so a hash is written when its keys are.
-  def self.write_value(val : Hash(String, V), items : SlicePool(TapeAny), pairs : SlicePool(TapePair(TapeAny)?)) : TapeAny forall V
+  def self.write_value(val: Hash(String, V), items: SlicePool(TapeAny), pairs: SlicePool(TapePair(TapeAny)?)) -> TapeAny forall V
     TapeAny.new(filled(TapeMap(TapeAny).new(pairs), val, items, pairs))
   end
 
   # *map*, over the caller's pool, filled with *val*'s values.
-  private def self.filled(map : TapeMap(TapeAny), val : Hash(String, V), items : SlicePool(TapeAny), pairs : SlicePool(TapePair(TapeAny)?)) : TapeMap(TapeAny) forall V
+  private def self.filled(map: TapeMap(TapeAny), val: Hash(String, V), items: SlicePool(TapeAny), pairs: SlicePool(TapePair(TapeAny)?)) -> TapeMap(TapeAny) forall V
     val.each { |key, item| map[key] = to_any(item, items, pairs) }
     map
   end
 
-  def self.write_value(val : T, items : SlicePool(TapeAny), pairs : SlicePool(TapePair(TapeAny)?)) : TapeAny forall T : ToTOML
+  def self.write_value(val: T, items: SlicePool(TapeAny), pairs: SlicePool(TapePair(TapeAny)?)) -> TapeAny forall T : ToTOML
     val.to_toml_any(items, pairs)
   end
 
-  def self.read_value(value : TapeAny, type : Bool.class) : Bool
+  def self.read_value(value: TapeAny, type: Bool.class) -> Bool
     value.as_bool
   end
 
-  def self.read_value(value : TapeAny, type : Int32.class) : Int32
+  def self.read_value(value: TapeAny, type: Int32.class) -> Int32
     v = value.as_i
     if v < -2147483648_i64 || v > 2147483647_i64
       raise "integer #{v} out of Int32 range"
@@ -2652,40 +2652,40 @@ pub struct TOML
     v.to_i32
   end
 
-  def self.read_value(value : TapeAny, type : Int64.class) : Int64
+  def self.read_value(value: TapeAny, type: Int64.class) -> Int64
     value.as_i
   end
 
-  def self.read_value(value : TapeAny, type : UInt8.class) : UInt8
+  def self.read_value(value: TapeAny, type: UInt8.class) -> UInt8
     v = value.as_i
     raise "integer #{v} out of UInt8 range" if v < 0_i64 || v > 255_i64
     v.to_u8
   end
 
-  def self.read_value(value : TapeAny, type : UInt64.class) : UInt64
+  def self.read_value(value: TapeAny, type: UInt64.class) -> UInt64
     v = value.as_i
     raise "integer #{v} out of UInt64 range" if v < 0_i64
     v.to_u64
   end
 
   # A float, or an integer widened to one: `y = 2` is the Float64 2.0.
-  def self.read_value(value : TapeAny, type : Float64.class) : Float64
+  def self.read_value(value: TapeAny, type: Float64.class) -> Float64
     value.as_f
   end
 
-  def self.read_value(value : TapeAny, type : String.class) : String
+  def self.read_value(value: TapeAny, type: String.class) -> String
     value.as_s
   end
 
-  def self.read_value(value : TapeAny, type : TOMLDateTime.class) : TOMLDateTime
+  def self.read_value(value: TapeAny, type: TOMLDateTime.class) -> TOMLDateTime
     value.as_datetime
   end
 
-  def self.read_value(value : TapeAny, type : TapeAny.class) : TapeAny
+  def self.read_value(value: TapeAny, type: TapeAny.class) -> TapeAny
     value
   end
 
-  def self.read_value(value : TapeAny, type : Array(T).class) : Array(T) forall T
+  def self.read_value(value: TapeAny, type: Array(T).class) -> Array(T) forall T
     {% if !T.union? && (T < ::Array || T < ::Hash) %}
       {% raise "TOML cannot read " + T.stringify + " inside an Array: a round's collection is freed with the round (SPEC 1.9). Read TOML.parse(text) and walk it with as_a, or declare the outer arrays and copy_to(owner)" %}
     {% end %}
@@ -2701,12 +2701,12 @@ pub struct TOML
 
   # A Hash is a class instance, made where it is declared: no def answers
   # one it made (SPEC 1.9).
-  def self.read_value(value : TapeAny, type : Hash(String, V).class) : Hash(String, V) forall V
+  def self.read_value(value: TapeAny, type: Hash(String, V).class) -> Hash(String, V) forall V
     {% raise "TOML cannot answer a Hash: declare h = Hash(String, V).new and call TOML.read_into(value, h)" %}
   end
 
   # The table *value* into *h*, which the caller declared.
-  def self.read_into(value : TapeAny, h : Hash(String, V)) : Nil forall V
+  def self.read_into(value: TapeAny, h: Hash(String, V)) -> Nil forall V
     {% if !V.union? && (V < ::Array || V < ::Hash) %}
       {% raise "TOML cannot read " + V.stringify + " into a Hash: each value is made in a round and freed with it (SPEC 1.9, 2.2). Walk TOML.parse(text) with as_h and as_a, or declare the inner collections and copy_to(owner)" %}
     {% end %}
@@ -2719,7 +2719,7 @@ pub struct TOML
   # A type that reads itself, the `initialize(toml)` a `derive
   # toml_serializable` wrote, made by a tail call in the caller's scope; a
   # nilable type reads its other type (TOML has no null).
-  def self.read_value(value : TapeAny, type : T.class) : T forall T
+  def self.read_value(value: TapeAny, type: T.class) -> T forall T
     {% if T.nilable? %}
       read_value(value, {{ T.union_types.reject { |u| u == ::Nil }.first }})
     {% else %}
@@ -2729,7 +2729,7 @@ pub struct TOML
 end
 
 module TapeNumbers
-  def self.parse(text : String) : Float64
+  def self.parse(text: String) -> Float64
     bytes = text
     size = text.bytesize
     raise "not a number: #{text.inspect}" if size == 0
@@ -2809,7 +2809,7 @@ module TapeNumbers
   # The digits read into a bignum - all of them to 800, which is past the
   # 767 that can decide a double, any beyond only telling whether the rest
   # is zero - and the quotient taken to 54 bits with a sticky remainder.
-  def self.parse_exact(text : String) : Float64
+  def self.parse_exact(text: String) -> Float64
     bytes = text
     size = text.bytesize
     at = 0
@@ -2952,10 +2952,10 @@ end
 
 @[OnTape]
 struct Server
-  getter host : String
-  getter port : Int32
-  getter tags : Array(String)
-  getter ratio : Float64?
+  getter host: String
+  getter port: Int32
+  getter tags: Array(String)
+  getter ratio: Float64?
   derive toml_serializable
 end
 

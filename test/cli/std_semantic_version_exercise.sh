@@ -148,7 +148,7 @@ PY
 
 if [ -n "$PY" ]; then
   caught_at "<=> spelled (other : self), replaced by the impl's own" \
-    'def <=>(other : SemanticVersion) : Int32' 'def <=>(other : self) : Int32' \
+    'def <=>(other: SemanticVersion) -> Int32' 'def <=>(other: self) -> Int32' \
     'stack overflow'
   caught_at "a signed identifier read as a number" \
     'return false unless b >= 48_u8 && b <= 57_u8 }' 'return false unless (b >= 48_u8 && b <= 57_u8) || b == 45_u8 }' \

@@ -2514,7 +2514,7 @@ module Iyi::IyiMod
     inner = indent + "  "
     declaration.macros.each { |source| io.puts "#{inner}#{macro_line(source)}" }
     declaration.assoc_types.each { |name| io.puts "#{inner}type #{name}" }
-    declaration.fields.each { |(name, type, _)| io.puts "#{inner}#{name} : #{type}" }
+    declaration.fields.each { |(name, type, _)| io.puts "#{inner}#{name}: #{type}" }
     declaration.class_vars.each { |class_var| io.puts "#{inner}#{dump_class_var(class_var)}" }
     declaration.types.each { |nested| dump_type_declaration io, nested, inner }
     declaration.methods.each { |signature| io.puts "#{inner}#{render_signature(signature)}" }
@@ -2530,7 +2530,7 @@ module Iyi::IyiMod
   private def self.render_class_var(class_var : ClassVarDecl) : String
     name, type, value = class_var.name, class_var.type, class_var.value
     return "#{name} = #{value}" if value.starts_with?("uninitialized ")
-    value.empty? ? "#{name} : #{type}" : "#{name} : #{type} = #{value}"
+    value.empty? ? "#{name}: #{type}" : "#{name}: #{type} = #{value}"
   end
 
   # The same line for a *dump*, where the annotations go beside it rather than
@@ -2601,7 +2601,7 @@ module Iyi::IyiMod
       # the `@`: `struct Stat; st_dev : UInt64; end`. `std/file` keeps one
       # in its `lib`, and written as an instance variable it was
       # `expecting identifier 'end', not '@st_dev'`.
-      io << inner << (in_lib ? name.lchop('@') : name) << " : " << type
+      io << inner << (in_lib ? name.lchop('@') : name) << (in_lib ? " : " : ": ") << type
       io << " = " << value unless value.empty?
       io << '\n'
     end
@@ -3019,13 +3019,15 @@ module Iyi::IyiMod
       block_parameter = signature.block_parameter
       unless parameters.empty? && block_parameter.empty?
         io << '('
-        parameters.join(io, ", ")
+        # ris: `x: T` and `-> R` (SPEC 7.7).
+        parameters.join(io, ", ") { |parameter, sink| sink << parameter.sub(/\A([*&]*@{0,2}\w+[?!]?(?: \w+)?) : /, "\\1: ") }
+        block_parameter = block_parameter.sub(/\A(&\w+) : /, "\\1: ")
         io << ", " unless parameters.empty? || block_parameter.empty?
         io << block_parameter
         io << ')'
       end
 
-      io << " : " << signature.return_type unless signature.return_type.empty?
+      io << " -> " << signature.return_type unless signature.return_type.empty?
 
       free_variables = signature.free_variables
       unless free_variables.empty?

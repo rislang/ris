@@ -344,8 +344,8 @@ breaks "a DoH status not read" nostatus "a 500" secure_dns.ri \
 breaks "a DoH Content-Type not read" notype "an answer as text/plain" secure_dns.ri \
   'return DnsError.new(DnsError::MALFORMED, "", label, "an answer of #{said.inspect}, not #{MEDIA}") unless media == MEDIA' ''
 breaks "a DoH query with a random ID" doh_id "a POST's query has the ID 0" secure_dns.ri \
-  '  def zero_id? : Bool
-    true' '  def zero_id? : Bool
+  '  def zero_id? -> Bool
+    true' '  def zero_id? -> Bool
     false'
 # std/http.ri holds a runtime-only mark, so a patched copy of it does
 # not build: the DoH client is made without its configuration instead.

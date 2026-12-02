@@ -43,7 +43,7 @@ module bench/http2_exercise
 # one another's lifecycle messages. Stop gives the response time to flush.
 # These exercises still use std's legacy String APIs and assertions.
 # Board messages themselves own copied tape text; this is the heap adapter.
-def ris_heap_text(value : String) : String
+def ris_heap_text(value: String) -> String
   value.to_s
 end
 
@@ -58,40 +58,40 @@ module RisExerciseServer
 
   @[OnTape]
   struct RisConfig(C, H)
-    getter value : C
+    getter value: C
 
     def initialize(@value)
     end
   end
 
-  def self.port : Int32
+  def self.port -> Int32
     probe = IyiSocket.listen("127.0.0.1", 0)
     port = probe.local_port
     probe.close
     port
   end
 
-  def self.ready(handler : H.class) : Nil forall H
+  def self.ready(handler: H.class) -> Nil forall H
     raise "ready queue full" unless RisBoard.post(RisReady(H).new)
   end
 
-  def self.wait(handler : H.class) : Nil forall H
+  def self.wait(handler: H.class) -> Nil forall H
     ready = RisBoard.take(RisReady(H), 10000_i64)
     raise "cancelled before listening" if ready.is_a?(Cancelled)
     raise "server did not listen within 10 s" unless ready[1]
   end
 
-  def self.stop(handler : H.class) : Nil forall H
+  def self.stop(handler: H.class) -> Nil forall H
     raise "stop queue full" unless RisBoard.post(RisStop(H).new)
   end
 
-  def self.answer(port : Int32, config : C, handler : H.class,
-                  stream_bodies : Bool = false, compress : Bool = false,
-                  timeout_ms : Int32 = 60000,
-                  request_timeout_ms : Int32 = Server::REQUEST_TIMEOUT,
-                  max_connections : Int32 = 64,
-                  print_port : Bool = false,
-                  port_file : String? = nil) : Nil forall C, H
+  def self.answer(port: Int32, config: C, handler: H.class,
+                  stream_bodies: Bool = false, compress: Bool = false,
+                  timeout_ms: Int32 = 60000,
+                  request_timeout_ms: Int32 = Server::REQUEST_TIMEOUT,
+                  max_connections: Int32 = 64,
+                  print_port: Bool = false,
+                  port_file: String? = nil) -> Nil forall C, H
     raise "config queue full" unless RisBoard.post(RisConfig(C, H).new(config))
     group do |pool|
       pool.spawn do
@@ -122,16 +122,16 @@ module RisExerciseServer
 end
 
 class RisH2Handler
-  @tls : TlsServerConfig?
-  @identity : TlsIdentity
-  @server_config : TlsServerConfig
-  @roots : RisCertificateStore
-  @roots_text : String
-  @closing : Bool
+  @tls: TlsServerConfig?
+  @identity: TlsIdentity
+  @server_config: TlsServerConfig
+  @roots: RisCertificateStore
+  @roots_text: String
+  @closing: Bool
 
   # Plain HTTP when no chain is given; the identity and config are made
   # either way, as owners are, and used only with a chain.
-  def initialize(config : {String, String, String, Bool})
+  def initialize(config: {String, String, String, Bool})
     @closing = config[3]
     identity = TlsIdentity.new(ris_heap_text(config[0]), ris_heap_text(config[1]))
     @identity = identity
@@ -150,7 +150,7 @@ class RisH2Handler
 
   # The client roots are read here, after construction (SPEC 2.2), and
   # before `Server.answer` reads `tls_config`.
-  def listening(port : Int32) : Nil
+  def listening(port: Int32) -> Nil
     unless @tls.nil? || @roots_text.empty?
       if problem = @roots.read_pem(@roots_text)
         raise problem.message
@@ -160,11 +160,11 @@ class RisH2Handler
     RisExerciseServer.ready(RisH2Handler)
   end
 
-  def tls_config : TlsServerConfig?
+  def tls_config -> TlsServerConfig?
     @tls
   end
 
-  def call(req : Incoming, res : Outgoing) : Nil
+  def call(req: Incoming, res: Outgoing) -> Nil
     if req.path == "/quit"
       RisExerciseServer.stop(RisH2Handler)
       res.body << "bye"
@@ -177,7 +177,7 @@ class RisH2Handler
   end
 
   # An upgrade's connection ends at once: the 101 is what is checked.
-  def take_over(socket : IyiSocket | TlsStream, leftover : String, res : Outgoing) : Nil
+  def take_over(socket: IyiSocket | TlsStream, leftover: String, res: Outgoing) -> Nil
   end
 end
 
@@ -204,12 +204,12 @@ macro roots_from(config, store, text)
   {{config}}.roots = {{store}}.kept_certificates
 end
 
-def check(condition : Bool, what : String) : Nil
+def check(condition: Bool, what: String) -> Nil
   raise "ASSERTION FAILED: #{what}" unless condition
 end
 
 # An answer, or the check named *what* failing with why there was none.
-def fetched(got : Response | HTTPError | SocketError | Cancelled, what : String) : Response
+def fetched(got: Response | HTTPError | SocketError | Cancelled, what: String) -> Response
   return got if got.is_a?(Response)
   raise "ASSERTION FAILED: #{what}: #{got.is_a?(Cancelled) ? "cancelled" : got.message}"
 end
@@ -217,7 +217,7 @@ end
 # 200 GETs of *base*'s /echo on a client of their own, each checked,
 # and how many connections it made. Its own client: the main one's
 # earlier answers still view its storage.
-def one_connection(base : String) : Int32
+def one_connection(base: String) -> Int32
   client = HTTPClient.new(timeout_ms: 20000, prior_knowledge: true)
   200.times do |i|
     one = fetched(client.get("#{base}/echo?i=#{i}"), "request #{i} of 200")
@@ -229,7 +229,7 @@ def one_connection(base : String) : Int32
 end
 
 # Byte i of every test body: a pattern any peer can make and check.
-def pattern(n : Int32) : String
+def pattern(n: Int32) -> String
   String.from_bytes(n) do |b|
     i = 0
     while i < n
@@ -241,7 +241,7 @@ def pattern(n : Int32) : String
 end
 
 # FNV-1a, 64 bits, as hex: a body's identity in one line.
-def fnv(text : String) : String
+def fnv(text: String) -> String
   h = 0xcbf29ce484222325_u64
   text.each_byte do |b|
     h = h ^ b.to_u64
@@ -250,7 +250,7 @@ def fnv(text : String) : String
   h.to_s(16)
 end
 
-def param(req : Incoming, name : String) : Int32
+def param(req: Incoming, name: String) -> Int32
   query = req.query || ""
   query.split('&').each do |pair|
     kv = pair.split('=')
@@ -260,7 +260,7 @@ def param(req : Incoming, name : String) : Int32
 end
 
 # The server every mode runs.
-def answer(req : Incoming, res : Outgoing) : Nil
+def answer(req: Incoming, res: Outgoing) -> Nil
   case req.path
   when "/echo"
     body = req.body
@@ -350,7 +350,7 @@ end
 # The client's own close: one GET on a kept connection to BASE (https://
 # under ROOTS.pem), then `HTTPClient#close`, and how long the close took
 # in milliseconds - a lingering close waits for the server's end.
-def run_close_client(args : Array(String)) : Nil
+def run_close_client(args: Array(String)) -> Nil
   roots = TlsConfig.new
   pem_store_2 = RisCertificateStore.new
   if args.size > 2
@@ -367,7 +367,7 @@ end
 
 run_close_client(args) if mode == "close-client"
 
-def run_tls_get(args : Array(String)) : Nil
+def run_tls_get(args: Array(String)) -> Nil
   base = args[1]
   config = TlsConfig.new
   pem_store_3 = RisCertificateStore.new
@@ -388,7 +388,7 @@ end
 
 run_tls_get(args) if mode == "tls-get"
 
-def run_whoami(args : Array(String)) : Nil
+def run_whoami(args: Array(String)) -> Nil
   base = args[1]
   ["h2,http/1.1", "http/1.1"].each do |alpn|
     config = TlsConfig.new
@@ -444,7 +444,7 @@ end
 
 run_whoami(args) if mode == "whoami"
 
-def run_fetch(args : Array(String)) : Nil
+def run_fetch(args: Array(String)) -> Nil
   base = args[1]
   config = TlsConfig.new
   pem_store_5 = RisCertificateStore.new

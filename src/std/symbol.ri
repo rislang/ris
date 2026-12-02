@@ -6,30 +6,30 @@ import std/io
 
 struct ::Symbol
   # Compares symbol with other based on string ordering.
-  def <=>(other : Symbol) : Int32
+  def <=>(other: Symbol) -> Int32
     s1 = to_s
     s2 = other.to_s
     return 0 if s1 == s2
     s1 < s2 ? -1 : 1
   end
 
-  def <(other : Symbol) : ::Bool
+  def <(other: Symbol) -> ::Bool
     (self <=> other) < 0
   end
 
-  def <=(other : Symbol) : ::Bool
+  def <=(other: Symbol) -> ::Bool
     (self <=> other) <= 0
   end
 
-  def >(other : Symbol) : ::Bool
+  def >(other: Symbol) -> ::Bool
     (self <=> other) > 0
   end
 
-  def >=(other : Symbol) : ::Bool
+  def >=(other: Symbol) -> ::Bool
     (self <=> other) >= 0
   end
 
-  def inspect : String
+  def inspect -> String
     val = to_s
     if Symbol.needs_quotes?(val)
       ":\"" + Symbol.escape_quoted_body(val) + "\""
@@ -38,15 +38,15 @@ struct ::Symbol
     end
   end
 
-  def inspect(io : IyiIO) : ::Nil
+  def inspect(io: IyiIO) -> ::Nil
     io.print(inspect)
   end
 
-  def to_s(io : IyiIO) : ::Nil
+  def to_s(io: IyiIO) -> ::Nil
     io.print(to_s)
   end
 
-  def clone : Symbol
+  def clone -> Symbol
     self
   end
 
@@ -54,7 +54,7 @@ struct ::Symbol
   # Identifiers may end in `?` or `!` (iyi SPEC III.1.7 exempts symbol
   # literals from the identifier bang ban). Operators in the list below
   # are also unquoted.
-  def self.needs_quotes?(string : String) : ::Bool
+  def self.needs_quotes?(string: String) -> ::Bool
     case string
     when "+", "-", "*", "&+", "&-", "&*", "/", "//", "==", "<", "<=", ">", ">=", "!", "!=", "=~", "!~"
       false
@@ -89,7 +89,7 @@ struct ::Symbol
     end
   end
 
-  def self.needs_quotes_for_named_argument?(string : String) : ::Bool
+  def self.needs_quotes_for_named_argument?(string: String) -> ::Bool
     return true if string.empty? || string == "_"
 
     first_byte = string.byte_at(0)
@@ -107,7 +107,7 @@ struct ::Symbol
     false
   end
 
-  def self.quote_for_named_argument(string : String) : String
+  def self.quote_for_named_argument(string: String) -> String
     if needs_quotes_for_named_argument?(string)
       "\"" + escape_quoted_body(string) + "\""
     else
@@ -115,7 +115,7 @@ struct ::Symbol
     end
   end
 
-  def self.quote_for_named_argument(io : IyiIO, string : String) : ::Nil
+  def self.quote_for_named_argument(io: IyiIO, string: String) -> ::Nil
     io << quote_for_named_argument(string)
   end
 
@@ -126,7 +126,7 @@ struct ::Symbol
   # `"`, `\`, `\n`, `\r`, `\t` and NUL were escaped, so `:"a\eb".inspect`
   # carried a raw escape byte and NUL read `\0` where the other says
   # `\u0000`.
-  def self.escape_quoted_body(string : String) : String
+  def self.escape_quoted_body(string: String) -> String
     index = 0
     while index < string.bytesize
       break if escape_at(string, index)
@@ -139,7 +139,7 @@ struct ::Symbol
   end
 
   # The same, written into *io*.
-  def self.escape_quoted_body(string : String, io : String::Builder) : Nil
+  def self.escape_quoted_body(string: String, io: String::Builder) -> Nil
     start = 0
     index = 0
     while index < string.bytesize
@@ -154,7 +154,7 @@ struct ::Symbol
   end
 
   # What the byte at *index* is written as, or nil when it stands as is.
-  private def self.escape_at(string : String, index : Int32) : String?
+  private def self.escape_at(string: String, index: Int32) -> String?
     byte = string.byte_at(index)
     if byte == 34_u8
       "\\\""

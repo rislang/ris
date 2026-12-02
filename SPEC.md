@@ -359,9 +359,11 @@ section; a removed one leaves its number unused.
   union a caller gets; its errors are members that implement `Error`
   (`-> Int32 | ParseError`, `-> Nil | ParseError`), used by iyi III.1 as
   before. `fail x` in a def whose R has an `Error` member returns x,
-  whose type must be one of those members. The old form `x : T` / `: R`
-  parses, warns in `ris check`, and `ris check --fix` rewrites it to
-  `x: T` / `-> R`. 7.3's syntax rule holds except for signatures.
+  whose type must be one of those members. A field is declared the same
+  way: `getter x: T`, `property x: T`, `@x: T`. The old form `x : T` /
+  `: R` of a def is refused in every file, the library's included; the
+  error names the new form and `ris check --fix` rewrites it to `x: T` /
+  `-> R`, fields too. 7.3's syntax rule holds except for signatures.
 
 ## 8. Library
 

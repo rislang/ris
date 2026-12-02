@@ -3,7 +3,7 @@
 module test/ris/stable_growth
 
 @[PointerUnsafe("test element addresses across reserved side growth")]
-def address(a : Array(Int32)) : UInt64
+def address(a: Array(Int32)) -> UInt64
   a.@state.value
 end
 

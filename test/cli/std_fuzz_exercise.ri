@@ -97,11 +97,11 @@ import std/zstd::{Zstd}
 import std/time::{Time}
 import std/file::{File}
 
-def check(cond : Bool, label : String) : Nil
+def check(cond: Bool, label: String) -> Nil
   raise "ASSERTION FAILED: #{label}" unless cond
 end
 
-def unhex(hex : String) : Array(UInt8)
+def unhex(hex: String) -> Array(UInt8)
   p = hex
   Array(UInt8).new(hex.bytesize // 2) do |i|
     hi = p.byte_at(i * 2).to_i32
@@ -114,7 +114,7 @@ end
 
 HEX_DIGITS = "0123456789abcdef"
 
-def hex(bytes : Array(UInt8) | Array::View(UInt8)) : String
+def hex(bytes: Array(UInt8) | Array::View(UInt8)) -> String
   digits = HEX_DIGITS
   String.from_bytes(bytes.size * 2) do |buf|
     i = 0
@@ -127,37 +127,37 @@ def hex(bytes : Array(UInt8) | Array::View(UInt8)) : String
   end
 end
 
-def text(bytes : Array(UInt8) | Array::View(UInt8)) : String
+def text(bytes: Array(UInt8) | Array::View(UInt8)) -> String
   String.from_bytes(bytes.size) { |buf| (bytes.size).times { |k_| buf[k_] = bytes[k_] } }
 end
 
-def bytes_of(s : String) : Array(UInt8)
+def bytes_of(s: String) -> Array(UInt8)
   p = s
   Array(UInt8).new(s.bytesize) { |i| p.byte_at(i) }
 end
 
-def u16(v : Int32) : Array(UInt8)
+def u16(v: Int32) -> Array(UInt8)
   [((v >> 8) & 0xFF).to_u8, (v & 0xFF).to_u8]
 end
 
-def u24(v : Int32) : Array(UInt8)
+def u24(v: Int32) -> Array(UInt8)
   [((v >> 16) & 0xFF).to_u8, ((v >> 8) & 0xFF).to_u8, (v & 0xFF).to_u8]
 end
 
-def u32(v : Int32) : Array(UInt8)
+def u32(v: Int32) -> Array(UInt8)
   [((v >> 24) & 0xFF).to_u8, ((v >> 16) & 0xFF).to_u8, ((v >> 8) & 0xFF).to_u8, (v & 0xFF).to_u8]
 end
 
-def at16(data : Array(UInt8) | Array::View(UInt8), at : Int32) : Int32
+def at16(data: Array(UInt8) | Array::View(UInt8), at: Int32) -> Int32
   (data[at].to_i32 << 8) | data[at + 1].to_i32
 end
 
-def at24(data : Array(UInt8) | Array::View(UInt8), at : Int32) : Int32
+def at24(data: Array(UInt8) | Array::View(UInt8), at: Int32) -> Int32
   (data[at].to_i32 << 16) | (data[at + 1].to_i32 << 8) | data[at + 2].to_i32
 end
 
 # Where *needle* first is in *hay*, or -1.
-def find_bytes(hay : Array(UInt8) | Array::View(UInt8), needle : Array(UInt8)) : Int32
+def find_bytes(hay: Array(UInt8) | Array::View(UInt8), needle: Array(UInt8)) -> Int32
   return -1 if needle.empty? || needle.size > hay.size
   i = 0
   last = hay.size - needle.size
@@ -176,7 +176,7 @@ def find_bytes(hay : Array(UInt8) | Array::View(UInt8), needle : Array(UInt8)) :
 end
 
 # *hay* with the first *mark* in it, if there is one, made *live*.
-def substitute(hay : Array(UInt8), mark : Array(UInt8), live : Array(UInt8)) : Array(UInt8)
+def substitute(hay: Array(UInt8), mark: Array(UInt8), live: Array(UInt8)) -> Array(UInt8)
   at = find_bytes(hay, mark)
   return hay if at < 0
   hay[0, at] + live + hay[at + mark.size, hay.size - at - mark.size]
@@ -185,7 +185,7 @@ end
 # A refusal's sentence with its numbers taken out: two refusals that say
 # the same thing about different offsets are one kind, which is what the
 # count of kinds reached counts.
-def kind_of(message : String) : String
+def kind_of(message: String) -> String
   line = message
   cut = line.index('\n')
   line = line[0, cut] if cut
@@ -208,35 +208,35 @@ NOW = Time.utc(2026, 6, 1)
 # so iteration N of a target is the same input on every run and every
 # machine, however the run is cut into chunks.
 class Mutator
-  getter rng : Random
+  getter rng: Random
 
   INTERESTING = [0x00_u8, 0x01_u8, 0x02_u8, 0x03_u8, 0x7F_u8, 0x80_u8, 0x81_u8, 0x82_u8, 0x84_u8, 0xFE_u8, 0xFF_u8, 0x20_u8, 0x0A_u8, 0x0D_u8, 0x30_u8, 0x3A_u8, 0x2E_u8]
   # What an input may grow to: past a TLS record, an HTTP/2 frame and a
   # DER value's long lengths, and short of what makes a run slow.
   LIMIT = 1 << 17
 
-  def initialize(@rng : Random)
+  def initialize(@rng: Random)
   end
 
-  def below(n : Int32) : Int32
+  def below(n: Int32) -> Int32
     return 0 if n <= 0
     @rng.rand(n)
   end
 
-  def chance(n : Int32) : Bool
+  def chance(n: Int32) -> Bool
     below(n) == 0
   end
 
-  def byte : UInt8
+  def byte -> UInt8
     below(256).to_u8
   end
 
-  def pick(list : Array(Array(UInt8))) : Array(UInt8)
+  def pick(list: Array(Array(UInt8))) -> Array(UInt8)
     list[below(list.size)]
   end
 
   # *data* changed one to a few times, rarely more.
-  def mutate(data : Array(UInt8), corpus : Array(Array(UInt8)), words : Array(Array(UInt8))) : Array(UInt8)
+  def mutate(data: Array(UInt8), corpus: Array(Array(UInt8)), words: Array(Array(UInt8))) -> Array(UInt8)
     res = data
     count = 1 + below(3)
     count = count + below(8) if chance(6)
@@ -244,7 +244,7 @@ class Mutator
     res.size > LIMIT ? res[0, LIMIT].to_a : res
   end
 
-  def once(data : Array(UInt8), corpus : Array(Array(UInt8)), words : Array(Array(UInt8))) : Array(UInt8)
+  def once(data: Array(UInt8), corpus: Array(Array(UInt8)), words: Array(Array(UInt8))) -> Array(UInt8)
     n = data.size
     if n == 0
       return words.empty? ? [byte] : pick(words).dup
@@ -345,7 +345,7 @@ class Mutator
   # A big-endian field of one to four bytes, anywhere, made a length a
   # reader can trip on: one more or less, nothing, everything, or what is
   # left after it.
-  def length_edit(data : Array(UInt8)) : Array(UInt8)
+  def length_edit(data: Array(UInt8)) -> Array(UInt8)
     n = data.size
     width = 1 + below(n < 4 ? n : 4)
     at = below(n - width + 1)
@@ -377,18 +377,18 @@ end
 # lenient reader, the harness's own: what it cannot read is mutated as
 # bytes instead.
 class Tlv
-  property ident : Array(UInt8) | Array::View(UInt8)
-  property content : Array(UInt8) | Array::View(UInt8)
-  property children : Array(Tlv)?
+  property ident: Array(UInt8) | Array::View(UInt8)
+  property content: Array(UInt8) | Array::View(UInt8)
+  property children: Array(Tlv)?
   # 0: the shortest length; 1: long form a byte longer than it needs; 2:
   # indefinite (0x80); 3: one more than the content; 4: one less; 5: four
   # bytes of long form.
-  property style : Int32 = 0
+  property style: Int32 = 0
 
-  def initialize(@ident : Array::View(UInt8), @content : Array::View(UInt8), @children : Array(Tlv)?)
+  def initialize(@ident: Array::View(UInt8), @content: Array::View(UInt8), @children: Array(Tlv)?)
   end
 
-  def self.read(data : Array(UInt8), at : Int32, stop : Int32, depth : Int32) : {Tlv, Int32}?
+  def self.read(data: Array(UInt8), at: Int32, stop: Int32, depth: Int32) -> {Tlv, Int32}?
     return nil if at >= stop
     i = at
     first = data[i]
@@ -436,7 +436,7 @@ class Tlv
     {Tlv.new(ident, content, children), i + length}
   end
 
-  def body : Array(UInt8)
+  def body -> Array(UInt8)
     kids = @children
     return @content.to_a unless kids
     res = [] of UInt8
@@ -444,19 +444,19 @@ class Tlv
     res
   end
 
-  def encode : Array(UInt8)
+  def encode -> Array(UInt8)
     inner = body
     @ident + Tlv.length_bytes(inner.size, @style) + inner
   end
 
-  def self.minimal(n : Int32) : Array(UInt8)
+  def self.minimal(n: Int32) -> Array(UInt8)
     return [n.to_u8] if n < 0x80
     return [0x81_u8, n.to_u8] if n < 0x100
     return [0x82_u8] + u16(n) if n < 0x10000
     [0x83_u8] + u24(n)
   end
 
-  def self.length_bytes(n : Int32, style : Int32) : Array(UInt8)
+  def self.length_bytes(n: Int32, style: Int32) -> Array(UInt8)
     case style
     when 1
       shortest = minimal(n)
@@ -474,7 +474,7 @@ class Tlv
   # value repeated thousands of times inside one repeated thousands of
   # times is millions of bytes written out: the generator of x509 input
   # 2245 ran for an hour on one before this count was asked first.
-  def size(cap : Int32) : Int32
+  def size(cap: Int32) -> Int32
     inner = @content.size
     if kids = @children
       inner = 0
@@ -490,7 +490,7 @@ class Tlv
   # picks from.
   NODES = 100_000
 
-  def collect(into : Array({Tlv, Tlv?}), parent : Tlv?) : Nil
+  def collect(into: Array({Tlv, Tlv?}), parent: Tlv?) -> Nil
     return if into.size >= NODES
     into << {self, parent}
     if kids = @children
@@ -513,7 +513,7 @@ DER_WORDS = [
 # The tree's values changed one to three times: contents, values taken
 # out, copied, swapped, values of other seeds put in, tags changed, values
 # wrapped and nested deep, a length written in a form DER forbids.
-def mutate_der(data : Array(UInt8), corpus : Array(Array(UInt8)), m : Mutator) : Array(UInt8)
+def mutate_der(data: Array(UInt8), corpus: Array(Array(UInt8)), m: Mutator) -> Array(UInt8)
   got = Tlv.read(data, 0, data.size, 0)
   return m.mutate(data, corpus, DER_WORDS) unless got
   root = got[0]
@@ -600,7 +600,7 @@ end
 
 # A PEM text whose blocks may be decoded, changed as DER and written back,
 # so the base64 stays base64 and what is under it is what a mutation hit.
-def mutate_pem(data : Array(UInt8), corpus : Array(Array(UInt8)), words : Array(Array(UInt8)), m : Mutator) : Array(UInt8)
+def mutate_pem(data: Array(UInt8), corpus: Array(Array(UInt8)), words: Array(Array(UInt8)), m: Mutator) -> Array(UInt8)
   return m.mutate(data, corpus, words) if m.chance(2)
   t = text(data)
   begin_at = t.index("-----BEGIN ")
@@ -626,7 +626,7 @@ def mutate_pem(data : Array(UInt8), corpus : Array(Array(UInt8)), words : Array(
   bytes_of(t[0, body_at] + lines + t[end_at, t.bytesize - end_at])
 end
 
-def pem_of(label : String, der : Array(UInt8)) : String
+def pem_of(label: String, der: Array(UInt8)) -> String
   encoded = Base64.encode(text(der))
   begin
     io = ""
@@ -645,7 +645,7 @@ end
 # The seeds, decoded
 # ---------------------------------------------------------------------
 
-def keys_der : Array(Array(UInt8))
+def keys_der -> Array(Array(UInt8))
   KEY_SEEDS.map do |pair|
     pem = text(unhex(pair[1]))
     first = pem.index("\n") || 0
@@ -674,7 +674,7 @@ LEAF_CERT   = Certificate.parse(unhex(FUZZ_LEAF)).or_panic
 HOSTS = ["fuzz.test", "FUZZ.TEST", "fuzz.test.", "a.pss.fuzz.test", "pss.fuzz.test", "x.y.pss.fuzz.test", "192.0.2.7",
          "[2001:db8::7]", "2001:db8::7", "bücher.fuzz.test", "bücher.fuzz.test.", "xn--bcher-kva.fuzz.test", "", ".", "*.fuzz.test", "[]"]
 
-def pem_seeds : Array(Array(UInt8))
+def pem_seeds -> Array(Array(UInt8))
   bundle = begin
     io = ""
     io << "Some prose a bundle carries.\n"
@@ -694,7 +694,7 @@ PEM_WORDS = ["-----BEGIN CERTIFICATE-----\n", "-----END CERTIFICATE-----\n", "--
              "-----BEGIN EC PRIVATE KEY-----\n", "-----BEGIN RSA PRIVATE KEY-----\n", "=", "==", "\r\n", "\n", " ", "\t", "-----", "MII", "A", "/+"].map { |w| bytes_of(w) }
 
 # Which chain a key seed goes with: its certificate, by the seed's name.
-def chain_pem(name : String) : String
+def chain_pem(name: String) -> String
   case name
   when "leaf" then pem_of("CERTIFICATE", unhex(FUZZ_LEAF)) + pem_of("CERTIFICATE", unhex(FUZZ_ROOT))
   when "p256" then pem_of("CERTIFICATE", unhex(FUZZ_P256))
@@ -704,7 +704,7 @@ end
 
 KEY_NAMES = ["leaf", "p256", "pss"]
 
-def key_seeds : Array(Array(UInt8))
+def key_seeds -> Array(Array(UInt8))
   KEY_SEEDS.map { |pair| [(KEY_NAMES.index(pair[0]) || 0).to_u8] + unhex(pair[1]) }
 end
 
@@ -712,13 +712,13 @@ end
 # The pure targets: bytes in, an answer out, nothing else touched
 # ---------------------------------------------------------------------
 
-def refused(error : Error) : String
+def refused(error: Error) -> String
   "refused: " + error.message
 end
 
 # Every typed reader asked of one value: each checks the tag itself, so
 # most answer a refusal, and none may panic.
-def read_every(v : DerValue) : Int32
+def read_every(v: DerValue) -> Int32
   n = 0
   n = n + 1 if v.describe.bytesize > 0
   n = n + v.content.size + v.raw.size
@@ -746,7 +746,7 @@ end
 
 # The top value asked as what its universal tag says it is - what a
 # schema asks of it - and the refusal, if that is the answer.
-def typed(v : DerValue) : String
+def typed(v: DerValue) -> String
   return "" unless v.tag_class == DerClass::Universal
   got = case v.tag
         when 1                              then v.boolean
@@ -763,7 +763,7 @@ def typed(v : DerValue) : String
   got.is_a?(Asn1Error) ? "; as #{v.describe}, refused: #{got.message}" : ""
 end
 
-def run_der(input : Array(UInt8)) : String
+def run_der(input: Array(UInt8)) -> String
   value = Der.parse(input)
   return refused(value) if value.is_a?(Asn1Error)
   count = 0
@@ -784,7 +784,7 @@ end
 # The answer a certificate's host checks give, and a property of them: a
 # host means the same with a final dot, as RFC 6125 and every verifier
 # have it, and in upper case.
-def hosts_of(cert : Certificate) : String?
+def hosts_of(cert: Certificate) -> String?
   asked = HOSTS + cert.dns_names.map { |d| d.starts_with?("*.") ? "a" + d[1, d.bytesize - 1] : d }
   asked.each do |host|
     plain = cert.matches_host?(host)
@@ -799,7 +799,7 @@ def hosts_of(cert : Certificate) : String?
   nil
 end
 
-def run_x509(input : Array(UInt8)) : String
+def run_x509(input: Array(UInt8)) -> String
   cert = Certificate.parse(input)
   return refused(cert) if cert.is_a?(X509Error)
   broken = hosts_of(cert)
@@ -815,7 +815,7 @@ def run_x509(input : Array(UInt8)) : String
   "read"
 end
 
-def run_pem(input : Array(UInt8)) : String
+def run_pem(input: Array(UInt8)) -> String
   t = text(input)
   X509.pem(t, "CERTIFICATE")
   X509.pem(t, "PRIVATE KEY")
@@ -835,7 +835,7 @@ SIGNED = bytes_of("what a CertificateVerify signs, near enough")
 # seed goes with (the input's first byte); every scheme it signs under is
 # then signed with and checked against the certificate's key - a key that
 # reads but signs wrong is RSA's fault attack, a factor in every signature.
-def run_keys(input : Array(UInt8)) : String
+def run_keys(input: Array(UInt8)) -> String
   return "empty" if input.empty?
   chain = chain_pem(KEY_NAMES[input[0] % 3])
   identity = TlsIdentity.new(chain, text(input[1, input.size - 1]))
@@ -861,7 +861,7 @@ end
 
 # A record cipher keyed from fixed secrets: TLS 1.3's three suites, and
 # TLS 1.2's AES-GCM and ChaCha20-Poly1305, by the input's first byte.
-def configure_record(cipher : TlsRecordCipher, pick : Int32) : Nil
+def configure_record(cipher: TlsRecordCipher, pick: Int32) -> Nil
   secret = Array(UInt8).new(48) { |i| ((i * 7 + 1) & 0xFF).to_u8 }
   schedule256 = TlsKeySchedule.new(false)
   schedule384 = TlsKeySchedule.new(true)
@@ -880,7 +880,7 @@ end
 # byte, an inner plaintext - content, type, zero padding (RFC 8446
 # section 5.2) - sealed after it is mutated, so the mutation meets what
 # a record holds once it decrypts.
-def record_seeds : Array(Array(UInt8))
+def record_seeds -> Array(Array(UInt8))
   seeds = [] of Array(UInt8)
   6.times do |pick|
     [{23_u8, bytes_of("hello")}, {22_u8, [24_u8, 0_u8, 0_u8, 1_u8, 1_u8]}, {21_u8, [1_u8, 0_u8]}, {23_u8, [] of UInt8}, {23_u8, Array(UInt8).new(300) { |i| (i & 0xFF).to_u8 }}].each do |pair|
@@ -896,7 +896,7 @@ def record_seeds : Array(Array(UInt8))
   seeds
 end
 
-def run_record(input : Array(UInt8)) : String
+def run_record(input: Array(UInt8)) -> String
   return "empty" if input.size < 2
   pick = (input[0] & 7_u8).to_i32 % 6
   sender = TlsRecordCipher.new
@@ -920,7 +920,7 @@ end
 # readers that panic by design (`HTTP.parse_response`, `decode_chunked`:
 # "this is the text a program has in hand") is a refusal when it is one
 # of their own sentences, and a finding when it is anything else.
-def documented(&work : -> String) : String
+def documented(&work: -> String) -> String
   said = ""
   group do |g|
     task = g.spawn { work.call }
@@ -941,7 +941,7 @@ HTTP_WORDS = ["\r\n", "\r\n\r\n", ": ", ":", " ", "\t", "\n", "\r", "chunked", "
               "Cookie: a=1; b=2\r\n", "Content-Type: multipart/form-data; boundary=XyZ\r\n", "--XyZ\r\n", "--XyZ--\r\n", "Content-Disposition: form-data; name=\"f\"; filename=\"a\"\r\n",
               "Content-Type: application/x-www-form-urlencoded\r\n", "Upgrade: h2c\r\n", "Upgrade: websocket\r\n", "HTTP2-Settings: AAMAAABkAARAAAAAAAIAAAAA\r\n", "\u0000", "\u00ff", "é"].map { |w| bytes_of(w) }
 
-def http1_seeds : Array(Array(UInt8))
+def http1_seeds -> Array(Array(UInt8))
   [
     "GET /a/b?x=1&y=%41 HTTP/1.1\r\nHost: fuzz.test\r\nUser-Agent: fuzz\r\nAccept-Encoding: gzip;q=0.5, zstd\r\nCookie: a=1; b=\"two\"\r\n\r\n",
     "POST /form HTTP/1.1\r\nHost: x\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: 11\r\n\r\na=1&b=%20+c",
@@ -959,7 +959,7 @@ end
 # Everything std/http reads a peer's text with, asked of the same text:
 # a request, a request's head, a response and its head, chunks, fields,
 # cookies, codings, a multipart body and a form.
-def run_http1(input : Array(UInt8)) : String
+def run_http1(input: Array(UInt8)) -> String
   t = text(input)
   verdict = ""
   fields = Array(Field).new(16)
@@ -1010,7 +1010,7 @@ end
 # HPACK blocks, each a 16-bit length and its bytes, decoded by one
 # decoder, so a block may name what an earlier one put in the table; what
 # is left after the last whole one is one block more.
-def hpack_blocks(input : Array(UInt8)) : Array(Array(UInt8))
+def hpack_blocks(input: Array(UInt8)) -> Array(Array(UInt8))
   blocks = [] of Array(UInt8)
   at = 0
   while at + 2 <= input.size
@@ -1023,7 +1023,7 @@ def hpack_blocks(input : Array(UInt8)) : Array(Array(UInt8))
   blocks
 end
 
-def slice_of(bytes : Array(UInt8)) : Bytes
+def slice_of(bytes: Array(UInt8)) -> Bytes
   Bytes.new(bytes.size) { |i| bytes[i] }
 end
 
@@ -1031,7 +1031,7 @@ end
 # the refusal - the same line the differential check below writes. One
 # builder: a string grown by `+` a block at a time was this harness's own
 # square, 1.6 GB and three seconds for 26 KB of small blocks.
-def hpack_decoded(input : Array(UInt8)) : String
+def hpack_decoded(input: Array(UInt8)) -> String
   decoder = Decoder.new
   begin
     io = ""
@@ -1053,7 +1053,7 @@ def hpack_decoded(input : Array(UInt8)) : String
   end
 end
 
-def run_hpack(input : Array(UInt8)) : String
+def run_hpack(input: Array(UInt8)) -> String
   answer = hpack_decoded(input)
   whole = input
   Huffman.decode(whole)
@@ -1064,7 +1064,7 @@ def run_hpack(input : Array(UInt8)) : String
   cut ? answer[cut, answer.bytesize - cut] : "read #{answer.bytesize}"
 end
 
-def hpack_seeds : Array(Array(UInt8))
+def hpack_seeds -> Array(Array(UInt8))
   sets = [
     [{":method", "GET"}, {":scheme", "https"}, {":path", "/"}, {":authority", "fuzz.test"}],
     [{":method", "POST"}, {":scheme", "http"}, {":path", "/upload?x=1"}, {":authority", "fuzz.test"}, {"content-type", "application/json"}, {"content-length", "12"}],
@@ -1120,28 +1120,28 @@ MODULE_WAIT_MS = 3000
 # The scripted peer's view of the stream: bytes as they came, records,
 # and an end.
 class Wire
-  getter socket : IyiSocket
-  @buffer : Array(UInt8) = [] of UInt8
-  @at : Int32 = 0
-  @ended : Bool = false
+  getter socket: IyiSocket
+  @buffer: Array(UInt8) = [] of UInt8
+  @at: Int32 = 0
+  @ended: Bool = false
   # The first bytes the module wrote, HEARD of them, for the verdict.
-  getter heard : Array(UInt8) = [] of UInt8
+  getter heard: Array(UInt8) = [] of UInt8
 
-  def initialize(@socket : IyiSocket)
+  def initialize(@socket: IyiSocket)
     @socket.read_timeout_ms = PEER_WAIT_MS
   end
 
-  def available : Int32
+  def available -> Int32
     @buffer.size - @at
   end
 
-  private def hear(bytes : Array(UInt8)) : Nil
+  private def hear(bytes: Array(UInt8)) -> Nil
     return if @heard.size >= HEARD
     room = HEARD - @heard.size
     @heard.concat(bytes.size > room ? bytes[0, room] : bytes)
   end
 
-  private def more : Bool
+  private def more -> Bool
     return false if @ended
     got = @socket.read(16384)
     unless got.is_a?(String) && got.bytesize > 0
@@ -1162,7 +1162,7 @@ class Wire
     true
   end
 
-  def need(n : Int32) : Bool
+  def need(n: Int32) -> Bool
     while available < n
       return false unless more
     end
@@ -1170,28 +1170,28 @@ class Wire
   end
 
   # Read until *mark* has come, or the module stops.
-  def wait_for(mark : Array(UInt8)) : Bool
+  def wait_for(mark: Array(UInt8)) -> Bool
     while find_bytes(@buffer[@at, available], mark) < 0
       return false unless more
     end
     true
   end
 
-  def take(n : Int32) : Array(UInt8)
+  def take(n: Int32) -> Array(UInt8)
     res = @buffer[@at, n]
     @at = @at + n
     res
   end
 
   # A TLS record: its header and its body.
-  def record : {Array(UInt8), Array(UInt8)}?
+  def record -> {Array(UInt8), Array(UInt8)}?
     return nil unless need(5)
     n = at16(@buffer, @at + 3)
     return nil unless need(5 + n)
     {take(5), take(n)}
   end
 
-  def write(bytes : Array(UInt8)) : Bool
+  def write(bytes: Array(UInt8)) -> Bool
     return true if bytes.empty?
     !@socket.write(text(bytes)).is_a?(SocketError | Cancelled)
   end
@@ -1201,7 +1201,7 @@ class Wire
   # which the peer stops listening. What the module said first, in a
   # phrase: an HTTP/1 status line; or the HTTP/2 frames it began with,
   # by type, a RST_STREAM's and a GOAWAY's with their error code.
-  def finish : String
+  def finish -> String
     # The peer's half ended with `close_write`: what the module reads next
     # is the end of the stream, at once, rather than a wait for its own
     # timeout; the peer then reads what it still sends until it closes. A
@@ -1247,11 +1247,11 @@ HEARD = 4096
 # A panic in a task is an answer of the task's: the module's is a finding
 # by its sentence; the scripted peer's is the harness's own, and a finding
 # all the same, so that it is fixed rather than left to hide one.
-def said(got : String | Panicked) : String
+def said(got: String | Panicked) -> String
   got.is_a?(Panicked) ? "PANIC: " + got.message : got
 end
 
-def peer_panic(peer : String) : String?
+def peer_panic(peer: String) -> String?
   peer.starts_with?("PANIC: ") ? "PANIC: the scripted peer: " + peer[7, peer.bytesize - 7] : nil
 end
 
@@ -1266,7 +1266,7 @@ end
 class Loopback
   @@last = 0
 
-  def self.next : String
+  def self.next -> String
     {% if flag?(:linux) %}
       @@last = @@last % 250 + 1
       "127.0.0.#{@@last}"
@@ -1278,7 +1278,7 @@ end
 
 # One connection the module accepts and serves, the peer dialling it:
 # what the module's side answered, and what the peer heard first.
-def module_serves(serve : IyiSocket -> String, peer : IyiSocket -> String) : {String, String}
+def module_serves(serve: IyiSocket -> String, peer: IyiSocket -> String) -> {String, String}
   host = Loopback.next
   listener = IyiSocket.listen(host, 0)
   port = listener.local_port
@@ -1318,7 +1318,7 @@ end
 # *listener* the same way: a client sends a request the server refused
 # unprocessed again on a new connection (RFC 9113 §8.7), and a peer that
 # answered only the first left the second waiting out its timeout.
-def module_dials(listener : IyiSocket, dial : -> String, peer : IyiSocket -> String) : String
+def module_dials(listener: IyiSocket, dial: -> String, peer: IyiSocket -> String) -> String
   verdict = ""
   heard = ""
   group do |g|
@@ -1376,17 +1376,17 @@ FIN_MARK     = bytes_of("<a live Finished here>")
 # byte a record.
 CHUNKS = [16384, 16384, 37, 1]
 
-def message(type : Int32, body : Array(UInt8)) : Array(UInt8)
+def message(type: Int32, body: Array(UInt8)) -> Array(UInt8)
   [type.to_u8] + u24(body.size) + body
 end
 
-def extension(type : Int32, data : Array(UInt8)) : Array(UInt8)
+def extension(type: Int32, data: Array(UInt8)) -> Array(UInt8)
   u16(type) + u16(data.size) + data
 end
 
 # *data* as records of *type*, at most *chunk* bytes of it each, sealed
 # under *cipher* when there is one.
-def records(type : UInt8, data : Array(UInt8), chunk : Int32, cipher : TlsRecordCipher?) : Array(UInt8)
+def records(type: UInt8, data: Array(UInt8), chunk: Int32, cipher: TlsRecordCipher?) -> Array(UInt8)
   res = [] of UInt8
   at = 0
   while at < data.size
@@ -1405,7 +1405,7 @@ end
 # A template cut where its own lengths cut it - TLS's handshake messages,
 # HTTP/2's frames after the preface - and the bytes after the last whole
 # unit.
-def cut_units(data : Array(UInt8), h2 : Bool) : {Array(Array(UInt8)), Int32, Array(UInt8)}
+def cut_units(data: Array(UInt8), h2: Bool) -> {Array(Array(UInt8)), Int32, Array(UInt8)}
   lead = h2 && data.size >= 24 && data[0, 24] == H2_PREFACE ? 24 : 0
   head = h2 ? 9 : 4
   units = [] of Array(UInt8)
@@ -1425,7 +1425,7 @@ H2_STREAMS = [0, 1, 2, 3, 5, 0x7FFFFFFF]
 # body mutated, a type or flags or stream changed, a unit taken out,
 # repeated, or one of another seed's put in. This is what gets past the
 # framing to the parser of one message or frame.
-def mutate_units(data : Array(UInt8), corpus : Array(Array(UInt8)), words : Array(Array(UInt8)), m : Mutator, h2 : Bool) : Array(UInt8)
+def mutate_units(data: Array(UInt8), corpus: Array(Array(UInt8)), words: Array(Array(UInt8)), m: Mutator, h2: Bool) -> Array(UInt8)
   units, lead, rest = cut_units(data, h2)
   return m.mutate(data, corpus, words) if units.empty?
   head = h2 ? 9 : 4
@@ -1467,7 +1467,7 @@ def mutate_units(data : Array(UInt8), corpus : Array(Array(UInt8)), words : Arra
   res.size > Mutator::LIMIT ? res[0, Mutator::LIMIT].to_a : res
 end
 
-def split_messages(data : Array(UInt8)) : {Array(Array(UInt8)), Array(UInt8)}
+def split_messages(data: Array(UInt8)) -> {Array(Array(UInt8)), Array(UInt8)}
   units, lead, rest = cut_units(data, false)
   {units, rest}
 end
@@ -1475,18 +1475,18 @@ end
 # What a peer reads out of a hello the module sent - which the module
 # made, so it is well formed, and is read with care all the same.
 class HelloFields
-  getter random : Array(UInt8)
-  getter session : Array(UInt8)
-  getter suite : Int32
-  getter shares : Hash(Int32, Array(UInt8))
-  getter tls13 : Bool
-  getter types : Array(Int32)
+  getter random: Array(UInt8)
+  getter session: Array(UInt8)
+  getter suite: Int32
+  getter shares: Hash(Int32, Array(UInt8))
+  getter tls13: Bool
+  getter types: Array(Int32)
 
-  def initialize(@random : Array(UInt8), @session : Array(UInt8), @suite : Int32, @shares : Hash(Int32, Array(UInt8)), @tls13 : Bool, @types : Array(Int32))
+  def initialize(@random: Array(UInt8), @session: Array(UInt8), @suite: Int32, @shares: Hash(Int32, Array(UInt8)), @tls13: Bool, @types: Array(Int32))
   end
 end
 
-def hello_fields(msg : Array(UInt8), server : Bool) : HelloFields?
+def hello_fields(msg: Array(UInt8), server: Bool) -> HelloFields?
   return nil if msg.size < 4 + 35
   b = msg[4, msg.size - 4]
   at = 34
@@ -1538,7 +1538,7 @@ def hello_fields(msg : Array(UInt8), server : Bool) : HelloFields?
 end
 
 # The secret the peer's key and the module's share give, in their group.
-def shared_with(group : Int32, peer : Array(UInt8) | Array::View(UInt8)) : Array(UInt8)?
+def shared_with(group: Int32, peer: Array(UInt8) | Array::View(UInt8)) -> Array(UInt8)?
   if group == 0x1D
     got = X25519.shared(SCRIPT_X25519, peer)
     return got.is_a?(CurveError) ? nil : bytes_of(got)
@@ -1558,7 +1558,7 @@ def shared_with(group : Int32, peer : Array(UInt8) | Array::View(UInt8)) : Array
   nil
 end
 
-def signature(scheme : Int32, seed : Array(UInt8), content : Array(UInt8)) : Array(UInt8)?
+def signature(scheme: Int32, seed: Array(UInt8), content: Array(UInt8)) -> Array(UInt8)?
   return bytes_of(Ed25519.sign(seed, content)) if scheme == 0x0807
   return SCRIPT_P256.sign(EcdsaHash::SHA256, content) if scheme == 0x0403
   nil
@@ -1566,7 +1566,7 @@ end
 
 # A TLS 1.3 CertificateVerify or Finished of the template as the peer
 # would send it at this point of the handshake.
-def live13(m : Array(UInt8), schedule : TlsKeySchedule, transcript : Array(UInt8), secret : Array(UInt8), server : Bool) : Array(UInt8)
+def live13(m: Array(UInt8), schedule: TlsKeySchedule, transcript: Array(UInt8), secret: Array(UInt8), server: Bool) -> Array(UInt8)
   if m[0] == 15_u8 && m.size >= 8 && find_bytes(m, SIG_MARK) >= 0
     scheme = at16(m, 4)
     content = Array(UInt8).new(64, 0x20_u8) + bytes_of(server ? "TLS 1.3, server CertificateVerify" : "TLS 1.3, client CertificateVerify") + [0_u8] + schedule.hash(transcript)
@@ -1579,7 +1579,7 @@ end
 
 # A TLS 1.2 ServerKeyExchange of the template signed over the two hellos'
 # randoms and its own parameters.
-def live12(m : Array(UInt8), client_random : Array(UInt8), server_random : Array(UInt8)) : Array(UInt8)
+def live12(m: Array(UInt8), client_random: Array(UInt8), server_random: Array(UInt8)) -> Array(UInt8)
   return m unless m[0] == 12_u8 && m.size > 8 && find_bytes(m, SIG_MARK) >= 0
   body = m[4, m.size - 4]
   params = 4 + body[3].to_i32
@@ -1593,12 +1593,12 @@ end
 # records, then from records under *cipher* once it is set - or, for TLS
 # 1.2, under *after_ccs* from the ChangeCipherSpec on.
 class HandshakeIn
-  property cipher : TlsRecordCipher? = nil
-  property after_ccs : TlsRecordCipher? = nil
-  @tls12 : Bool = false
-  @pending : Array(UInt8) = [] of UInt8
+  property cipher: TlsRecordCipher? = nil
+  property after_ccs: TlsRecordCipher? = nil
+  @tls12: Bool = false
+  @pending: Array(UInt8) = [] of UInt8
 
-  def message(wire : Wire) : Array(UInt8)?
+  def message(wire: Wire) -> Array(UInt8)?
     while true
       if @pending.size >= 4
         n = at24(@pending, 1)
@@ -1640,7 +1640,7 @@ end
 # stepping them; then a record of application data. *hello* is the
 # transcript to the ServerHello, which the handshake keys hang on;
 # *transcript* is where the handshake is now.
-def send13(wire : Wire, chunk : Int32, suite : Int32, secret : Array(UInt8), hello : Array(UInt8), transcript : Array(UInt8), msgs : Array(Array(UInt8)), rest : Array(UInt8), server : Bool) : Nil
+def send13(wire: Wire, chunk: Int32, suite: Int32, secret: Array(UInt8), hello: Array(UInt8), transcript: Array(UInt8), msgs: Array(Array(UInt8)), rest: Array(UInt8), server: Bool) -> Nil
   schedule = TlsKeySchedule.new(suite == 0x1302)
   hs = schedule.handshake_secret(secret)
   mine = schedule.derive_secret(hs, server ? "s hs traffic" : "c hs traffic", hello)
@@ -1685,7 +1685,7 @@ end
 # HelloRetryRequest answered by the second hello, the rest sealed under
 # keys made with the client's share; or, for TLS 1.2, in the clear with
 # the ServerKeyExchange signed for the two randoms.
-def script_tls_server(socket : IyiSocket, opt : UInt8, template : Array(UInt8)) : String
+def script_tls_server(socket: IyiSocket, opt: UInt8, template: Array(UInt8)) -> String
   wire = Wire.new(socket)
   chunk = CHUNKS[(opt >> 2) & 3_u8]
   incoming = HandshakeIn.new
@@ -1760,8 +1760,8 @@ SUITES12 = [0xC02B, 0xC02C, 0xCCA9]
 # exchange read and its secret made, the client's Finished read under
 # the client's keys, then the server's ChangeCipherSpec and Finished, and
 # *after* and *rest* under its own keys, application data, close_notify.
-def finish12(wire : Wire, incoming : HandshakeIn, chunk : Int32, suite : Int32, group : Int32, transcript : Array(UInt8),
-             client_random : Array(UInt8), server_random : Array(UInt8), ems : Bool, after : Array(Array(UInt8)), rest : Array(UInt8)) : Nil
+def finish12(wire: Wire, incoming: HandshakeIn, chunk: Int32, suite: Int32, group: Int32, transcript: Array(UInt8),
+             client_random: Array(UInt8), server_random: Array(UInt8), ems: Bool, after: Array(Array(UInt8)), rest: Array(UInt8)) -> Nil
   return unless SUITES12.includes?(suite)
   exchange = nil.as(Array(UInt8)?)
   while m = incoming.message(wire)
@@ -1805,7 +1805,7 @@ end
 # the keys its share gives, then sends the rest of the template - its
 # Certificate, CertificateVerify and Finished made live - and what comes
 # after under its application keys.
-def script_tls_client(socket : IyiSocket, opt : UInt8, template : Array(UInt8)) : String
+def script_tls_client(socket: IyiSocket, opt: UInt8, template: Array(UInt8)) -> String
   wire = Wire.new(socket)
   chunk = CHUNKS[(opt >> 2) & 3_u8]
   incoming = HandshakeIn.new
@@ -1885,7 +1885,7 @@ CLIENT_CONFIGS = [0, 1, 2, 3].map do |pick|
 end
 
 # What a connection the handshake made reads: records to the peer's end.
-def read_all(conn : TlsServer | TlsClient) : String
+def read_all(conn: TlsServer | TlsClient) -> String
   conn.read_timeout_ms = MODULE_WAIT_MS
   total = 0
   64.times do
@@ -1901,7 +1901,7 @@ def read_all(conn : TlsServer | TlsClient) : String
   "handshake, then #{total} bytes"
 end
 
-def run_tls_server(input : Array(UInt8)) : String
+def run_tls_server(input: Array(UInt8)) -> String
   return "empty" if input.empty?
   opt = input[0]
   template = input[1, input.size - 1]
@@ -1912,7 +1912,7 @@ def run_tls_server(input : Array(UInt8)) : String
   }, ->(socket : IyiSocket) { script_tls_client(socket, opt, template) })[0]
 end
 
-def run_tls_client(input : Array(UInt8)) : String
+def run_tls_client(input: Array(UInt8)) -> String
   return "empty" if input.empty?
   opt = input[0]
   template = input[1, input.size - 1]
@@ -1937,7 +1937,7 @@ def run_tls_client(input : Array(UInt8)) : String
 end
 
 # A ClientHello of the peer's own: its shares are the peer's keys.
-def client_hello(session : Array(UInt8), groups : Array(Int32), shares : Array(Int32)) : Array(UInt8)
+def client_hello(session: Array(UInt8), groups: Array(Int32), shares: Array(Int32)) -> Array(UInt8)
   share_list = [] of UInt8
   shares.each do |g|
     key = g == 0x1D ? SCRIPT_X25519_PUBLIC : SCRIPT_P256.public_point
@@ -1959,7 +1959,7 @@ end
 
 # A client's flight after the server's: a Certificate and CertificateVerify
 # when it has one, and Finished.
-def client_flight(cert : Bool) : Array(UInt8)
+def client_flight(cert: Bool) -> Array(UInt8)
   res = [] of UInt8
   if cert
     entries = [] of UInt8
@@ -1976,7 +1976,7 @@ end
 # certificate and without, with only a secp256r1 share, and one with no
 # share, which a HelloRetryRequest answers, with the second hello after
 # it.
-def tls_server_seeds : Array(Array(UInt8))
+def tls_server_seeds -> Array(Array(UInt8))
   seeds = [] of Array(UInt8)
   CLIENT_HELLOS.each do |record|
     hello = unhex(record)
@@ -2002,13 +2002,13 @@ def tls_server_seeds : Array(Array(UInt8))
   seeds
 end
 
-def server_hello13(suite : Int32, group : Int32) : Array(UInt8)
+def server_hello13(suite: Int32, group: Int32) -> Array(UInt8)
   key = group == 0x1D ? SCRIPT_X25519_PUBLIC : SCRIPT_P256.public_point
   exts = extension(43, [3_u8, 4_u8]) + extension(51, u16(group) + u16(key.size) + key)
   message(2, [3_u8, 3_u8] + Array(UInt8).new(32) { |i| (i * 5 + 1).to_u8 } + [32_u8] + SESSION_MARK + u16(suite) + [0_u8] + u16(exts.size) + exts)
 end
 
-def certificate13(ders : Array(Array(UInt8))) : Array(UInt8)
+def certificate13(ders: Array(Array(UInt8))) -> Array(UInt8)
   entries = [] of UInt8
   ders.each { |der| entries.concat(u24(der.size) + der + [0_u8, 0_u8]) }
   message(11, [0_u8] + u24(entries.size) + entries)
@@ -2018,7 +2018,7 @@ end
 # suite and group named, EncryptedExtensions, perhaps a
 # CertificateRequest, the chain, a CertificateVerify and Finished; then a
 # NewSessionTicket and a KeyUpdate under the application keys.
-def server_flight13(suite : Int32, group : Int32, request : Bool, p256 : Bool) : Array(UInt8)
+def server_flight13(suite: Int32, group: Int32, request: Bool, p256: Bool) -> Array(UInt8)
   ee = extension(16, u16(3) + [2_u8] + bytes_of("h2")) + extension(0, [] of UInt8)
   res = server_hello13(suite, group) + message(8, u16(ee.size) + ee)
   if request
@@ -2038,7 +2038,7 @@ end
 # HelloRetryRequest for secp256r1 and the flight in it; the recorded
 # ServerHellos as they came; and the recorded TLS 1.2 flights, their
 # signatures made the peer's.
-def tls_client_seeds : Array(Array(UInt8))
+def tls_client_seeds -> Array(Array(UInt8))
   seeds = [] of Array(UInt8)
   seeds << [0_u8] + server_flight13(0x1301, 0x1D, false, false)
   seeds << [2_u8] + server_flight13(0x1302, 0x1D, true, false)
@@ -2074,7 +2074,7 @@ def tls_client_seeds : Array(Array(UInt8))
 end
 
 # A ServerHello with one extension taken out.
-def without_extension(m : Array(UInt8), type : Int32) : Array(UInt8)
+def without_extension(m: Array(UInt8), type: Int32) -> Array(UInt8)
   at = 4 + 34
   at = at + 1 + m[at].to_i32 + 3
   others = [] of UInt8
@@ -2110,7 +2110,7 @@ HANDLER = ->(req : Incoming, res : Outgoing) {
 
 # The server's answer as the peer heard it: a 4xx or 5xx, or HTTP/2's
 # GOAWAY with an error, is a refusal; anything else is a read.
-def run_h_server(input : Array(UInt8)) : String
+def run_h_server(input: Array(UInt8)) -> String
   return "empty" if input.empty?
   opt = input[0]
   bytes = input[1, input.size - 1]
@@ -2132,7 +2132,7 @@ end
 
 CRLF2 = bytes_of("\r\n\r\n")
 
-def run_h_client(input : Array(UInt8), h2 : Bool) : String
+def run_h_client(input: Array(UInt8), h2: Bool) -> String
   return "empty" if input.empty?
   opt = input[0]
   bytes = input[1, input.size - 1]
@@ -2152,11 +2152,11 @@ def run_h_client(input : Array(UInt8), h2 : Bool) : String
   })
 end
 
-def frame(type : Int32, flags : Int32, id : Int32, payload : Array(UInt8) | Array::View(UInt8)) : Array(UInt8)
+def frame(type: Int32, flags: Int32, id: Int32, payload: Array(UInt8) | Array::View(UInt8)) -> Array(UInt8)
   u24(payload.size) + [type.to_u8, flags.to_u8] + u32(id) + payload
 end
 
-def hpack_block(fields : Array({String, String}), huffman : Bool) : Array(UInt8)
+def hpack_block(fields: Array({String, String}), huffman: Bool) -> Array(UInt8)
   block = Encoder.new(use_huffman: huffman).encode(fields.map { |f| HeaderField.new(f[0], f[1], false) })
   Array(UInt8).new(block.size) { |i| block[i] }
 end
@@ -2167,7 +2167,7 @@ H2_PREFACE = bytes_of("PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n")
 # the option byte first: requests with and without bodies, a head cut
 # into CONTINUATION, padding, priority, a reset stream, trailers, two
 # streams, and the frames a connection carries besides.
-def h2_server_seeds : Array(Array(UInt8))
+def h2_server_seeds -> Array(Array(UInt8))
   get = hpack_block([{":method", "GET"}, {":scheme", "http"}, {":path", "/"}, {":authority", "fuzz.test"}], false)
   post = hpack_block([{":method", "POST"}, {":scheme", "http"}, {":path", "/up?x=1"}, {":authority", "fuzz.test"}, {"content-length", "5"}, {"content-type", "text/plain"}], true)
   trailers = hpack_block([{"x-checksum", "abc"}], false)
@@ -2189,7 +2189,7 @@ end
 # first: a 200 with its body, an interim 103 before it and trailers after,
 # a head in CONTINUATION, padded DATA, a PUSH_PROMISE the client turned
 # off, a reset and a GOAWAY, a gzip body, and an answer to a HEAD.
-def h2_client_seeds : Array(Array(UInt8))
+def h2_client_seeds -> Array(Array(UInt8))
   ok = hpack_block([{":status", "200"}, {"content-type", "text/plain"}, {"content-length", "5"}], false)
   early = hpack_block([{":status", "103"}, {"link", "</a.css>; rel=preload"}], true)
   plain = hpack_block([{":status", "200"}, {"server", "fuzz"}], true)
@@ -2213,7 +2213,7 @@ end
 # What a server answers an `HTTPClient` with over HTTP/1.1: bodies by
 # length, by chunks and by the close, an interim answer, a 304, bodies
 # in gzip, zstd and deflate, and a redirect not followed.
-def h1_client_seeds : Array(Array(UInt8))
+def h1_client_seeds -> Array(Array(UInt8))
   gz = Gzip.compress("hello, hello, hello, a body that compresses")
   zs = Zstd.compress("hello, hello, hello, a body that compresses")
   df = Zlib.compress("hello, hello, hello, a body that compresses")
@@ -2261,14 +2261,14 @@ H2_CLIENT_SEEDS = h2_client_seeds
 # Certificates the x509 target starts from: the seeds, and the machine's
 # roots when `roots FILE` hands them in.
 class CertPool
-  @@certs : Array(Array(UInt8)) = [] of Array(UInt8)
+  @@certs: Array(Array(UInt8)) = [] of Array(UInt8)
 
-  def self.certs : Array(Array(UInt8))
+  def self.certs -> Array(Array(UInt8))
     @@certs = CERT_SEEDS.dup if @@certs.empty?
     @@certs
   end
 
-  def self.add(der : Array(UInt8)) : Nil
+  def self.add(der: Array(UInt8)) -> Nil
     certs << der
   end
 end
@@ -2279,7 +2279,7 @@ TARGETS   = PURE + CONNECTED
 
 # Bytes of an input a minimisation keeps: the option byte a target reads
 # from its front.
-def kept(target : String) : Int32
+def kept(target: String) -> Int32
   target == "keys" || target == "record" || CONNECTED.includes?(target) ? 1 : 0
 end
 
@@ -2287,7 +2287,7 @@ end
 # byte, and its template mutated - a unit at a time when *units* says how
 # the template is cut (1, TLS messages; 2, HTTP/2 frames), as bytes
 # otherwise.
-def connected_input(seeds : Array(Array(UInt8)), words : Array(Array(UInt8)), m : Mutator, units : Int32) : Array(UInt8)
+def connected_input(seeds: Array(Array(UInt8)), words: Array(Array(UInt8)), m: Mutator, units: Int32) -> Array(UInt8)
   seed = m.pick(seeds)
   opt = m.chance(8) ? m.byte : seed[0]
   corpus = seeds.map { |s| s[1, s.size - 1] }
@@ -2296,7 +2296,7 @@ def connected_input(seeds : Array(Array(UInt8)), words : Array(Array(UInt8)), m 
   [opt] + changed
 end
 
-def make_input(target : String, m : Mutator) : Array(UInt8)
+def make_input(target: String, m: Mutator) -> Array(UInt8)
   case target
   when "der"
     seed = m.pick(DER_SEEDS)
@@ -2328,7 +2328,7 @@ def make_input(target : String, m : Mutator) : Array(UInt8)
   end
 end
 
-def run_target(target : String, input : Array(UInt8)) : String
+def run_target(target: String, input: Array(UInt8)) -> String
   case target
   when "der"        then run_der(input)
   when "x509"       then run_x509(input)
@@ -2349,7 +2349,7 @@ end
 
 # Iteration *index* of *target* under *seed*: its own generator, so any
 # input can be made again alone.
-def input_for(target : String, seed : UInt64, index : Int32) : Array(UInt8)
+def input_for(target: String, seed: UInt64, index: Int32) -> Array(UInt8)
   stream = ((TARGETS.index(target) || 0) + 1).to_u64 &* 0x9E3779B97F4A7C15_u64
   make_input(target, Mutator.new(Random.new(seed ^ stream, index.to_u64)))
 end
@@ -2361,12 +2361,12 @@ end
 # What one input did: its answer, whether that answer is a finding (a
 # panic, or a property broken), how long it took and what it allocated.
 class Outcome
-  getter verdict : String
-  getter finding : Bool
-  getter ms : Int64
-  getter allocated : UInt64
+  getter verdict: String
+  getter finding: Bool
+  getter ms: Int64
+  getter allocated: UInt64
 
-  def initialize(@verdict : String, @finding : Bool, @ms : Int64, @allocated : UInt64)
+  def initialize(@verdict: String, @finding: Bool, @ms: Int64, @allocated: UInt64)
   end
 end
 
@@ -2375,19 +2375,19 @@ end
 # connection's carries a handshake or an exchange, and stays under
 # MODULE_WAIT_MS: the peer always ends its half, so a module that waits
 # out its own timeout has not heard the end.
-def time_limit_ms(target : String) : Int64
+def time_limit_ms(target: String) -> Int64
   CONNECTED.includes?(target) ? 2500_i64 : 1500_i64
 end
 
 # Allocation: 64 MB, and 4 KB for every byte of input on top.
-def alloc_limit(target : String, size : Int32) : UInt64
+def alloc_limit(target: String, size: Int32) -> UInt64
   64_000_000_u64 + 4096_u64 * size.to_u64
 end
 
 # *input* run in a task of its own: a panic is caught there and is an
 # answer here, and the collector is held off so what the input allocated
 # is what the count moved by.
-def attempt(target : String, input : Array(UInt8)) : Outcome
+def attempt(target: String, input: Array(UInt8)) -> Outcome
   verdict = ""
   finding = false
   before = RisRegion.tape_bytes(1_u64)
@@ -2412,7 +2412,7 @@ end
 # by its sentence, a slow or large input by its kind. A slow or large one
 # is run again and counts only if it is slow or large again, so a pause
 # of the machine's is not a finding.
-def fault_of(target : String, input : Array(UInt8), outcome : Outcome, confirm : Bool) : String?
+def fault_of(target: String, input: Array(UInt8), outcome: Outcome, confirm: Bool) -> String?
   return kind_of(outcome.verdict) if outcome.finding
   if outcome.ms > time_limit_ms(target)
     return "slow: past #{time_limit_ms(target)} ms" unless confirm
@@ -2434,7 +2434,7 @@ end
 # the long run for 40 minutes.
 MINIMISE_SECONDS = 60_i64
 
-def minimise(target : String, input : Array(UInt8), fault : String) : Array(UInt8)
+def minimise(target: String, input: Array(UInt8), fault: String) -> Array(UInt8)
   best = input
   keep = kept(target)
   tries = 0
@@ -2462,16 +2462,16 @@ def minimise(target : String, input : Array(UInt8), fault : String) : Array(UInt
 end
 
 class Tally
-  getter inputs : Int32 = 0
-  getter refused : Int32 = 0
-  getter kinds : Hash(String, Int32) = {} of String => Int32
-  getter slowest : Int64 = -1_i64
-  getter slowest_at : Int32 = 0
-  getter largest : UInt64 = 0_u64
-  getter largest_at : Int32 = 0
-  getter findings : Hash(String, Int32) = {} of String => Int32
+  getter inputs: Int32 = 0
+  getter refused: Int32 = 0
+  getter kinds: Hash(String, Int32) = {} of String => Int32
+  getter slowest: Int64 = -1_i64
+  getter slowest_at: Int32 = 0
+  getter largest: UInt64 = 0_u64
+  getter largest_at: Int32 = 0
+  getter findings: Hash(String, Int32) = {} of String => Int32
 
-  def add(index : Int32, outcome : Outcome) : Nil
+  def add(index: Int32, outcome: Outcome) -> Nil
     @inputs = @inputs + 1
     if outcome.verdict.starts_with?("refused: ")
       @refused = @refused + 1
@@ -2489,7 +2489,7 @@ class Tally
   end
 end
 
-def megabytes(n : UInt64) : String
+def megabytes(n: UInt64) -> String
   tenths = (n * 10_u64 + 500_000_u64) // 1_000_000_u64
   "#{tenths // 10}.#{tenths % 10} MB"
 end
@@ -2498,7 +2498,7 @@ end
 # bounds, and every new way of failing them minimised and printed with
 # the iteration that made it. With *timings* the slowest and largest are
 # said too, which no two runs agree on.
-def fuzz(target : String, seed : UInt64, from : Int32, count : Int32, timings : Bool) : Bool
+def fuzz(target: String, seed: UInt64, from: Int32, count: Int32, timings: Bool) -> Bool
   tally = Tally.new
   clean = true
   index = from
@@ -2547,7 +2547,7 @@ REGRESSIONS = [
   {"x509", X509_SEEDS[3].gsub("c0000200ffffff00", "c0000200ff00ff00"), "an iPAddress constraint whose mask is not a CIDR prefix"},
 ]
 
-def regressions : Bool
+def regressions -> Bool
   clean = true
   REGRESSIONS.each do |entry|
     target, input, phrase = entry
@@ -2561,7 +2561,7 @@ def regressions : Bool
   clean
 end
 
-def seeds_of(target : String) : Array(Array(UInt8))
+def seeds_of(target: String) -> Array(Array(UInt8))
   case target
   when "tls-server" then TLS_SERVER_SEEDS
   when "tls-client" then TLS_CLIENT_SEEDS
@@ -2587,7 +2587,7 @@ SEED_GOALS = {
   "h2-client" => ["read 200, 5 bytes", "read 200, 4 bytes", "read 200, 5 bytes", "a PUSH_PROMISE, where push was not offered", "read 200, 19 bytes", "read 200, 0 bytes"],
 }
 
-def seeds_hold : Bool
+def seeds_hold -> Bool
   ok = true
   CONNECTED.each do |t|
     goals = SEED_GOALS[t]? || [] of String
@@ -2610,7 +2610,7 @@ end
 
 # A connection's input costs a loopback connection and, for TLS, a
 # handshake: a quarter of a pure target's count.
-def connected_share(n : Int32) : Int32
+def connected_share(n: Int32) -> Int32
   (n + 3) // 4
 end
 

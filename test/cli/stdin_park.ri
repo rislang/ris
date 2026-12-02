@@ -25,7 +25,7 @@ pub struct TaskFailed
 end
 
 impl Error for TaskFailed
-  def message : String
+  def message -> String
     "the failing task's error"
   end
 end
@@ -35,32 +35,32 @@ end
 record BenchText, text : String
 record BenchNumber, n : Int64
 
-def note(text : String) : Nil
+def note(text: String) -> Nil
   RisBoard.post(BenchText.new(String.build { |w| w.append(text) }))
 end
 
-def hear : String
+def hear -> String
   event = RisBoard.take(BenchText)
   raise "missing task observation" unless event.is_a?(BenchText)
   event.text
 end
 
-def number(n : Int64) : Nil
+def number(n: Int64) -> Nil
   RisBoard.post(BenchNumber.new(n))
 end
 
-def read_number : Int64
+def read_number -> Int64
   event = RisBoard.take(BenchNumber)
   raise "missing task number" unless event.is_a?(BenchNumber)
   event.n
 end
 
-def fail(message : String) : Nil
+def bail(message: String) -> Nil
   print "FAIL: #{message}\n"
   __iyi_exit(1)
 end
 
-def elapsed_ms(started : Int64) : Int64
+def elapsed_ms(started: Int64) -> Int64
   (__iyi_monotonic_ns - started) // 1000000_i64
 end
 
@@ -77,7 +77,7 @@ end
 waited_from = __iyi_monotonic_ns
 early = wait_readable(0, 200)
 waited = elapsed_ms(waited_from)
-fail("a wait on standard input with nothing in it answered #{early} after #{waited} ms, against a 200 ms deadline") unless early == false && waited >= 190
+bail("a wait on standard input with nothing in it answered #{early} after #{waited} ms, against a 200 ms deadline") unless early == false && waited >= 190
 puts "a wait on stdin with nothing in it kept its 200 ms deadline"
 
 # ── 1. The reader parks ──────────────────────────────────────────────────
@@ -110,8 +110,8 @@ first = hear
 end
 ticks_at_read = ticks
 (5 - ticks).times { read_number }
-fail("a fiber reading standard input held the thread: its sibling ticked #{ticks_at_read} times while it waited") if ticks_at_read <= 0
-fail("the first line read #{first.inspect}, not the line sent") unless first == "first\n"
+bail("a fiber reading standard input held the thread: its sibling ticked #{ticks_at_read} times while it waited") if ticks_at_read <= 0
+bail("the first line read #{first.inspect}, not the line sent") unless first == "first\n"
 puts "a fiber reading stdin parked: its sibling ticked #{ticks_at_read} times before the line came"
 
 # ── 2. Cancellation reaches it ───────────────────────────────────────────
@@ -131,10 +131,10 @@ group do |g|
 end
 ended = elapsed_ms(started)
 saw = hear
-fail("cancellation never reached the fiber reading stdin: it #{saw}") unless saw == "cancelled"
-fail("cancelling the fiber reading stdin took #{ended} ms, against a line two seconds away") if ended >= 1000
+bail("cancellation never reached the fiber reading stdin: it #{saw}") unless saw == "cancelled"
+bail("cancelling the fiber reading stdin took #{ended} ms, against a line two seconds away") if ended >= 1000
 second = stdin.gets
-fail("after the cancelled read the next line read #{second.inspect}, not the line sent") unless second == "second\n"
+bail("after the cancelled read the next line read #{second.inspect}, not the line sent") unless second == "second\n"
 puts "a fiber reading stdin was cancelled in #{ended} ms, and the next line came whole"
 
 # ── 3. A withdrawn line read leaves the stream open ─────────────────────
@@ -155,7 +155,7 @@ group do |g|
   end
 end
 withdrawn = hear
-fail("a line read cancelled before its line came answered #{withdrawn.inspect}") unless withdrawn == "nil"
+bail("a line read cancelled before its line came answered #{withdrawn.inspect}") unless withdrawn == "nil"
 # The next line is read by another `IyiThread` while this one's scheduler
 # keeps polling, sleeping in steps until it is done.
 # The thread may not assign a local of this code (III.4.11), so it answers 1
@@ -172,8 +172,8 @@ while third_read.get == 0 && polls < 100
   sleep(100)
   polls = polls + 1
 end
-fail("another thread's read of standard input had not answered in 10 s") if third_read.get == 0
+bail("another thread's read of standard input had not answered in 10 s") if third_read.get == 0
 reader.join
-fail("after a withdrawn line read another thread's read did not answer the line sent") unless third_read.get == 1
+bail("after a withdrawn line read another thread's read did not answer the line sent") unless third_read.get == 1
 puts "a withdrawn line read left the stream open, and another thread read the next line whole"
 puts "every property held"

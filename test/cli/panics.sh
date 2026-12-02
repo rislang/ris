@@ -44,13 +44,13 @@ run() { # file -> captures stdout+stderr, tolerates nonzero exit
 cat > "$work/task.ri" <<'EOF'
 module task
 
-pub def work : Int32
+pub def work -> Int32
   defer puts "task defer ran"
   raise "boom" if true
   1
 end
 
-pub def run_all : Int32
+pub def run_all -> Int32
   defer puts "outer defer ran"
   group do |g|
     g.spawn { work }
@@ -80,7 +80,7 @@ step "a panicking task dies at its boundary, defers ran, sibling cancelled"
 cat > "$work/main.ri" <<'EOF'
 module main
 
-pub def go : Int32
+pub def go -> Int32
   defer puts "first defer"
   defer puts "second defer"
   raise "on main" if true
@@ -104,7 +104,7 @@ step "an unbounded panic exits 1 after its defers, innermost first"
 cat > "$work/leave.ri" <<'EOF'
 module leave
 
-pub def go : Int32
+pub def go -> Int32
   defer puts "first defer"
   defer puts "second defer"
   puts "before exit"
@@ -126,7 +126,7 @@ step "exit ends with its status after the task's defers, innermost first"
 cat > "$work/leave_task.ri" <<'EOF'
 module leave_task
 
-pub def run_all : Int32
+pub def run_all -> Int32
   group do |g|
     g.spawn {
       defer puts "task defer"
@@ -187,12 +187,12 @@ pub struct Boom
 end
 
 impl Error for Boom
-  def message : String
+  def message -> String
     "or_panic fired"
   end
 end
 
-pub def risky(n : Int32) : Int32 | Boom
+pub def risky(n: Int32) -> Int32 | Boom
   return Boom.new if n > 0
   n
 end
@@ -217,7 +217,7 @@ step ".or_panic is a real panic, caught at the boundary"
 cat > "$work/value.ri" <<'EOF'
 module tval
 
-pub def blows : Int32
+pub def blows -> Int32
   raise "task blew" if true
   1
 end
@@ -247,12 +247,12 @@ step "a read panic is a value; the process outlives the bug"
 cat > "$work/nested.ri" <<'EOF'
 module nested
 
-pub def inner_work : Int32
+pub def inner_work -> Int32
   raise "deep" if true
   1
 end
 
-pub def middle : Int32
+pub def middle -> Int32
   group do |g|
     g.spawn { inner_work }
   end
@@ -275,7 +275,7 @@ step "a panic climbs group by group, each boundary named"
 cat > "$work/normal.ri" <<'EOF'
 module normal
 
-pub def with_cleanup(early : Bool) : Int32
+pub def with_cleanup(early: Bool) -> Int32
   defer puts "close a"
   defer puts "close b"
   return 1 if early
@@ -304,26 +304,26 @@ cat > "$work/live.ri" <<'EOF'
 module live
 
 struct Counter
-  getter n : Int32
+  getter n: Int32
 
   def initialize
     @n = 0
   end
 
-  def run : Int32
+  def run -> Int32
     @n = 1
     defer puts "defer saw #{@n}"
     @n = 2
     @n
   end
 
-  def close : Nil
+  def close -> Nil
     defer @n = 100
     @n = 3
   end
 end
 
-def grow(v : Int32 | String, fail : Bool) : Int32
+def grow(v: Int32 | String, fail: Bool) -> Int32
   x = v
   defer puts "x was #{x}"
   if x.is_a?(String)
@@ -335,7 +335,7 @@ end
 
 # One cleanup per iteration, run as each iteration ends, so it reads the
 # counter after that iteration's increment.
-def rounds : Nil
+def rounds -> Nil
   k = 0
   while k < 2
     defer puts "round #{k}"
@@ -370,7 +370,7 @@ step "a defer sees the live struct and keeps its narrowing; the panic walk reads
 cat > "$work/leave_defer.ri" <<'EOF'
 module leave_defer
 
-def answer : Int32
+def answer -> Int32
   defer return 7
   1
 end
@@ -393,21 +393,21 @@ macro cleanup(msg)
   defer puts {{msg}}
 end
 
-def written_by_if : Nil
+def written_by_if -> Nil
   {% if true %}
     defer puts "if cleanup"
   {% end %}
   puts "if body"
 end
 
-def written_by_for : Nil
+def written_by_for -> Nil
   {% for n in [1, 2] %}
     defer puts "for cleanup {{n}}"
   {% end %}
   puts "for body"
 end
 
-def written_by_call(early : Bool) : Int32
+def written_by_call(early: Bool) -> Int32
   defer puts "written cleanup"
   cleanup "call cleanup"
   return 3 if early
@@ -415,7 +415,7 @@ def written_by_call(early : Bool) : Int32
   4
 end
 
-def dies : Int32
+def dies -> Int32
   cleanup "panic-path cleanup"
   raise "after the macro's defer" if true
   0
@@ -449,7 +449,7 @@ step "a defer a macro writes covers the rest of the scope it stands in"
 cat > "$work/narrow_defer.ri" <<'EOF'
 module narrow_defer
 
-def later(flag : Bool, fail : Bool) : Int32
+def later(flag: Bool, fail: Bool) -> Int32
   y = flag ? "s" : 1
   defer puts(y.is_a?(Int32) ? y + 1 : y.bytesize)
   y = 5
@@ -457,7 +457,7 @@ def later(flag : Bool, fail : Bool) : Int32
   0
 end
 
-def kept : Nil
+def kept -> Nil
   y = 1
   defer puts y
   puts y + 1
@@ -487,7 +487,7 @@ step "is_a? narrows inside a cleanup, on the ordinary exit and on the panic walk
 cat > "$work/yield_defer.ri" <<'EOF'
 module yield_defer
 
-def around(&) : Nil
+def around(&) -> Nil
   defer yield
   puts "body"
 end
@@ -505,7 +505,7 @@ step "a yield in a defer is refused as a defer"
 cat > "$work/overflow.ri" <<'EOF'
 module overflow
 
-pub def blows : Int32
+pub def blows -> Int32
   n = 2147483647
   n + 1
 end
@@ -588,7 +588,7 @@ echo "$out" | grep -qE 'at.*src[/\\]std' && fail "a std panic named a library li
 cat > "$work/index.ri" <<'EOF'
 module index
 
-pub def go : Int32
+pub def go -> Int32
   a = [1, 2, 3]
   i = 5
   puts a[i]
@@ -620,7 +620,7 @@ step "a panic the library raises names no library line, prelude or std"
 cat > "$work/inplace.ri" <<'EOF'
 module inplace
 
-def boom(x : Int32) : Nil
+def boom(x: Int32) -> Nil
   {% if 1 == 2 %}
     puts "never"
   {% else %}
@@ -650,7 +650,7 @@ module named
 
 import std/debug
 
-def inner(n : Int32) : Int32
+def inner(n: Int32) -> Int32
   raise "named frames" if n == 2
   inner(n + 1)
 end
@@ -717,7 +717,7 @@ end' ;;
     thread) body='t = IyiThread.start { down(0); nil }
 t.join' ;;
   esac
-  printf 'module deep_%s\n\ndef down(n : Int32) : Int32\n  down(n + 1) + 1\nend\n\n%s\n' "$where" "$body" > "$work/deep_$where.ri"
+  printf 'module deep_%s\n\ndef down(n: Int32) -> Int32\n  down(n + 1) + 1\nend\n\n%s\n' "$where" "$body" > "$work/deep_$where.ri"
   run "$work/deep_$where.ri"
   [ "$code" = 1 ] || fail "stack overflow on the $where stack exited $code, wanted 1 (139 is the signal, unhandled)"
   [ "$out" = "ris: panic: stack overflow: the stack ran out, which is infinite or very deep recursion" ] ||
@@ -789,7 +789,7 @@ module overrun
 
 # 64 KiB of frame, written first at its lowest byte, the one farthest
 # from the frame above.
-def plunge(n : Int32) : Int32
+def plunge(n: Int32) -> Int32
   room = uninitialized StaticArray(UInt8, 65536)
   low = pointerof(room).as(Pointer(UInt8))
   low.value = 1_u8
@@ -800,7 +800,7 @@ end
 {% if flag?(:win32) %}
   # Down in frames under a page, each touched, until a 64 KiB frame from
   # here would end at *target*; then that frame.
-  def descend(target : UInt64) : Int32
+  def descend(target: UInt64) -> Int32
     pad = uninitialized StaticArray(UInt8, 512)
     here = pointerof(pad).as(Pointer(UInt8))
     here.value = 1_u8
@@ -810,7 +810,7 @@ end
 {% else %}
   # A fiber stack of the runtime's shape with 128 KiB of writable floor
   # under its guard page, all one mapping: its base, as the pool holds it.
-  def floored_stack : UInt64
+  def floored_stack -> UInt64
     floor = 131072_u64
     size = floor + IyiFiber::STACK_BYTES
     base = 0_u64
@@ -938,17 +938,17 @@ if [ "$(uname -s)" = Darwin ]; then
   cat > "$work/trace.ri" <<'EOF'
 module trace
 
-def depth3(x : Int32) : Int32
+def depth3(x: Int32) -> Int32
   raise "deep boom" if x > 0
   x
 end
 
-def depth2(x : Int32) : Int32
+def depth2(x: Int32) -> Int32
   depth3(x)
   x + 2
 end
 
-def depth1(x : Int32) : Int32
+def depth1(x: Int32) -> Int32
   depth2(x)
   x + 1
 end
@@ -968,7 +968,7 @@ EOF
 @[Ffi]
 module hook
 
-def format_trace(frames : Pointer(Void*), count : Int32) : Nil
+def format_trace(frames: Pointer(Void*), count: Int32) -> Nil
   print "custom resolver: "
   print count.to_s
   print " frames\n"

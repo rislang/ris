@@ -3,18 +3,18 @@ module test/ris/heap_kinds
 import std/set
 
 class Kept
-  getter value : Int32
+  getter value: Int32
 
-  def initialize(@value : Int32)
+  def initialize(@value: Int32)
   end
 end
 
 # Value construction and direct allocate use stack storage. Neither is a
 # heap site, even when an explicit initializer reaches the primitive.
 struct InlineValue
-  getter value : Int32
+  getter value: Int32
 
-  def initialize(@value : Int32)
+  def initialize(@value: Int32)
   end
 end
 

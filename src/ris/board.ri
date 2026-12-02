@@ -3,28 +3,28 @@
 # release returns unpublished storage on rollback as well as after use.
 @[NoSpec("compiler runtime predates spec-required; proofs follow")]
 private struct RisMessageRecord
-  property free_next : Int32 = -1
-  property recycled : Bool = false
-  property generation : UInt64 = 1_u64
-  property live : Bool = false
-  property pins : Int32 = 0
-  property type_key : Int32 = 0
-  property head : Int32 = -1
-  property tail : Int32 = -1
-  property count : Int64 = 0_i64
-  property limit : Int64 = 9223372036854775807_i64
-  property waiters : UInt64 = 0_u64
-  property claimed : Bool = false
+  property free_next: Int32 = -1
+  property recycled: Bool = false
+  property generation: UInt64 = 1_u64
+  property live: Bool = false
+  property pins: Int32 = 0
+  property type_key: Int32 = 0
+  property head: Int32 = -1
+  property tail: Int32 = -1
+  property count: Int64 = 0_i64
+  property limit: Int64 = 9223372036854775807_i64
+  property waiters: UInt64 = 0_u64
+  property claimed: Bool = false
 
   def initialize
   end
 end
 
 private struct RisMessageImage
-  property live : Bool = false
-  property following : Int32 = -1
-  property text : UInt64 = 0_u64
-  property length : Int32 = 0
+  property live: Bool = false
+  property following: Int32 = -1
+  property text: UInt64 = 0_u64
+  property length: Int32 = 0
 
   def initialize
   end
@@ -33,17 +33,17 @@ end
 private module RisMessagePool
   RECORDS  =  4096
   MESSAGES = 65536
-  @@record_free : Int32 = 0
-  @@message_free : Int32 = 0
-  @@storage_heads : UInt64 = 0_u64
-  @@storage_maps : UInt64 = 0_u64
-  @@records : UInt64 = 0_u64
-  @@messages : UInt64 = 0_u64
+  @@record_free: Int32 = 0
+  @@message_free: Int32 = 0
+  @@storage_heads: UInt64 = 0_u64
+  @@storage_maps: UInt64 = 0_u64
+  @@records: UInt64 = 0_u64
+  @@messages: UInt64 = 0_u64
 
   {% if flag?(:ris_board_test_panic) || flag?(:ris_board_test_cancel) %}
-    @@copy_faulted : Bool = false
+    @@copy_faulted: Bool = false
 
-    def self.copy_fault : Nil
+    def self.copy_fault -> Nil
       return if @@copy_faulted
       @@copy_faulted = true
       {% if flag?(:ris_board_test_panic) %}
@@ -54,7 +54,7 @@ private module RisMessagePool
     end
   {% end %}
 
-  def self.init : Nil
+  def self.init -> Nil
     return if @@records != 0
     @@records = __iyi_mmap(RECORDS.to_u64 * sizeof(RisMessageRecord)).address
     @@messages = __iyi_mmap(MESSAGES.to_u64 * sizeof(RisMessageImage)).address
@@ -73,25 +73,25 @@ private module RisMessagePool
     end
   end
 
-  def self.record(slot : Int32) : Pointer(RisMessageRecord)
+  def self.record(slot: Int32) -> Pointer(RisMessageRecord)
     Pointer(RisMessageRecord).new(@@records) + slot
   end
 
-  def self.message(slot : Int32) : Pointer(RisMessageImage)
+  def self.message(slot: Int32) -> Pointer(RisMessageImage)
     Pointer(RisMessageImage).new(@@messages) + slot
   end
 
-  def self.valid?(slot : Int32, generation : UInt64) : Bool
+  def self.valid?(slot: Int32, generation: UInt64) -> Bool
     @@records != 0 && slot >= 0 && slot < RECORDS &&
       record(slot).value.live && record(slot).value.generation == generation
   end
 
-  def self.exhausted(bound : Int32) : NoReturn
+  def self.exhausted(bound: Int32) -> NoReturn
     RisRegion.size_error("ris: board storage exhausted; slot bound: ",
       bound.to_u64)
   end
 
-  def self.allocate : Tuple(Int32, UInt64)
+  def self.allocate -> Tuple(Int32, UInt64)
     init
     slot = @@record_free
     exhausted(RECORDS) if slot < 0
@@ -106,7 +106,7 @@ private module RisMessagePool
   end
 
   # Retire only after every private copy has released its pin.
-  def self.retire(slot : Int32, generation : UInt64) : Nil
+  def self.retire(slot: Int32, generation: UInt64) -> Nil
     return unless valid?(slot, generation)
     p = record(slot)
     r = p.value
@@ -116,7 +116,7 @@ private module RisMessagePool
     recycle(p)
   end
 
-  def self.allocate_message : Int32
+  def self.allocate_message -> Int32
     i = @@message_free
     exhausted(MESSAGES) if i < 0
     @@message_free = message(i).value.following
@@ -128,7 +128,7 @@ private module RisMessagePool
 
   # Power-of-two classes 32 bytes through 1 MiB, including the header.
   # Slabs have at least 64 KiB; larger texts map directly.
-  def self.storage_size(length : Int32) : UInt64
+  def self.storage_size(length: Int32) -> UInt64
     size = 32_u64
     needed = length.to_u64 + 16_u64
     while size < needed && size < 1048576_u64
@@ -137,7 +137,7 @@ private module RisMessagePool
     size
   end
 
-  def self.storage_head(size : UInt64) : Pointer(UInt64)
+  def self.storage_head(size: UInt64) -> Pointer(UInt64)
     index = 0
     n = 32_u64
     while n < size
@@ -147,7 +147,7 @@ private module RisMessagePool
     Pointer(UInt64).new(@@storage_heads) + index
   end
 
-  def self.allocate_text(length : Int32) : UInt64
+  def self.allocate_text(length: Int32) -> UInt64
     needed = length.to_u64 + 16_u64
     if needed > 1048576_u64
       @@storage_maps += 1_u64
@@ -171,7 +171,7 @@ private module RisMessagePool
     result
   end
 
-  def self.release(slot : Int32) : Nil
+  def self.release(slot: Int32) -> Nil
     m = message(slot).value
     if m.text != 0
       if m.length.to_u64 + 16_u64 > 1048576_u64
@@ -187,11 +187,11 @@ private module RisMessagePool
     @@message_free = slot
   end
 
-  def self.storage_maps : UInt64
+  def self.storage_maps -> UInt64
     @@storage_maps
   end
 
-  def self.recycle(p : Pointer(RisMessageRecord)) : Nil
+  def self.recycle(p: Pointer(RisMessageRecord)) -> Nil
     r = p.value
     return if r.live || r.pins != 0 || r.recycled
     return if r.generation == 18446744073709551615_u64
@@ -208,17 +208,17 @@ private struct RisBoardCursor
   MAX_BYTES = 16777216_u64
   MAX_COUNT =  1048576_u64
 
-  def initialize(@base : UInt64, @offset : Pointer(UInt64),
-                 @count : Pointer(UInt64))
+  def initialize(@base: UInt64, @offset: Pointer(UInt64),
+                 @count: Pointer(UInt64))
   end
 
-  def entry : Nil
+  def entry -> Nil
     @count.value += 1_u64
     RisRegion.size_error("ris: board count exceeds 1048576: ",
       @count.value) if @count.value > MAX_COUNT
   end
 
-  def bytes(size : UInt64) : UInt64
+  def bytes(size: UInt64) -> UInt64
     start = @offset.value
     RisRegion.size_error("ris: board image exceeds 16777216 bytes: ",
       size) if size > MAX_BYTES || start > MAX_BYTES - size
@@ -226,19 +226,19 @@ private struct RisBoardCursor
     @base == 0 ? 0_u64 : @base + start
   end
 
-  def scalar(value : T) : Nil forall T
+  def scalar(value: T) -> Nil forall T
     at = bytes(sizeof(T).to_u64)
     Pointer(T).new(at).unaligned_value = value if at != 0
   end
 
-  def read_scalar(type : T.class) : T forall T
+  def read_scalar(type: T.class) -> T forall T
     Pointer(T).new(bytes(sizeof(T).to_u64)).unaligned_value
   end
 end
 
 private module RisBoardCodec(T)
   # The ancestor tuple makes rejection terminate even for recursive types.
-  def self.check(path : P.class, ancestors : A.class) : Nil forall P, A
+  def self.check(path: P.class, ancestors: A.class) -> Nil forall P, A
     {% if A.type_vars.includes?(T) %}
       {% raise "RisBoard refuses self-containing type at #{P}; use RisTree or " +
                "Array nodes with checked integer indices" %}
@@ -280,7 +280,7 @@ private module RisBoardCodec(T)
     {% end %}
   end
 
-  def self.write(value : T, cursor : RisBoardCursor) : Nil
+  def self.write(value: T, cursor: RisBoardCursor) -> Nil
     cursor.entry
     {% if T == String %}
       cursor.scalar(value.bytesize)
@@ -325,7 +325,7 @@ private module RisBoardCodec(T)
     {% end %}
   end
 
-  def self.read(cursor : RisBoardCursor) : T
+  def self.read(cursor: RisBoardCursor) -> T
     cursor.entry
     {% if T == String %}
       count = cursor.read_scalar(Int32)
@@ -380,26 +380,26 @@ private module RisBoardCodec(T)
 end
 
 struct RisTree(T)
-  def __ris_board_stop(index : Int32) : Int32
+  def __ris_board_stop(index: Int32) -> Int32
     slot(index).value.stop
   end
 
-  def __ris_board_put(value : T, stop : Int32) : Nil
+  def __ris_board_put(value: T, stop: Int32) -> Nil
     put(value, stop)
   end
 end
 
 private struct RisBoardWait
-  property following : UInt64 = 0_u64
-  getter fiber : IyiFiber
-  getter nonce : UInt64
+  property following: UInt64 = 0_u64
+  getter fiber: IyiFiber
+  getter nonce: UInt64
 
-  def initialize(@fiber : IyiFiber, @nonce : UInt64)
+  def initialize(@fiber: IyiFiber, @nonce: UInt64)
   end
 end
 
 private struct RisBoardQueue(T)
-  def self.check : Nil
+  def self.check -> Nil
     {% if T.union? %}
       {% raise "RisBoard refuses bare union keys; use a nominal struct " +
                "with a union field" %}
@@ -412,7 +412,7 @@ private struct RisBoardQueue(T)
 
   # Called only under the scheduler lock; allocate the type's registry slot
   # on first use. Generic specialization supplies the canonical type key.
-  def self.init : Pointer(RisMessageRecord)
+  def self.init -> Pointer(RisMessageRecord)
     RisMessagePool.init
     key = T.crystal_type_id
     index = 0
@@ -427,7 +427,7 @@ private struct RisBoardQueue(T)
     record
   end
 
-  def self.limit(n : Int64) : Nil
+  def self.limit(n: Int64) -> Nil
     check
     RisRegion.size_error("ris: board limit must be positive: ",
       n.unsafe_to_u64) if n <= 0
@@ -437,7 +437,7 @@ private struct RisBoardQueue(T)
     pointerof(queue.value.@limit).value = n
   end
 
-  def self.release_unpublished(slot : Int32, published : Pointer(Bool)) : Nil
+  def self.release_unpublished(slot: Int32, published: Pointer(Bool)) -> Nil
     unless published.value
       IyiSchedLock.lock unless IyiSchedLock.held_here?
       RisMessagePool.release(slot)
@@ -445,8 +445,8 @@ private struct RisBoardQueue(T)
     end
   end
 
-  def self.finish_take(queue : Pointer(RisMessageRecord),
-                       mark : RisScopeMark, committed : Pointer(Bool)) : Nil
+  def self.finish_take(queue: Pointer(RisMessageRecord),
+                       mark: RisScopeMark, committed: Pointer(Bool)) -> Nil
     unless committed.value
       __iyi_scope_reset(mark)
       {% if flag?(:ris_board_test_panic) || flag?(:ris_board_test_cancel) %}
@@ -464,7 +464,7 @@ private struct RisBoardQueue(T)
     IyiSchedLock.release_held
   end
 
-  def self.wake(queue : Pointer(RisMessageRecord)) : Nil
+  def self.wake(queue: Pointer(RisMessageRecord)) -> Nil
     at = queue.value.waiters
     while at != 0
       waiter = Pointer(RisBoardWait).new(at).value
@@ -477,7 +477,7 @@ private struct RisBoardQueue(T)
     end
   end
 
-  def self.post(value : T) : Bool
+  def self.post(value: T) -> Bool
     check
     offset = 0_u64
     count = 0_u64
@@ -511,7 +511,7 @@ private struct RisBoardQueue(T)
     true
   end
 
-  def self.unlink(queue : Pointer(RisMessageRecord), address : UInt64) : Nil
+  def self.unlink(queue: Pointer(RisMessageRecord), address: UInt64) -> Nil
     at = queue.value.waiters
     previous = 0_u64
     while at != 0
@@ -529,7 +529,7 @@ private struct RisBoardQueue(T)
     end
   end
 
-  def self.take(ms : Int64, forever : Bool) : Tuple(T?, Bool) | Cancelled
+  def self.take(ms: Int64, forever: Bool) -> Tuple(T?, Bool) | Cancelled
     check
     fiber = IyiScheduler.current
     now = __iyi_monotonic_ns
@@ -570,7 +570,7 @@ private struct RisBoardQueue(T)
 
   # The claim survives panic_current releasing the scheduler lock. Cleanup
   # restores the destination before making the unchanged head available.
-  def self.consume(queue : Pointer(RisMessageRecord)) : Tuple(T?, Bool) | Cancelled
+  def self.consume(queue: Pointer(RisMessageRecord)) -> Tuple(T?, Bool) | Cancelled
     mark = __iyi_scope_mark(true)
     committed = false
     pointerof(queue.value.@claimed).value = true
@@ -594,23 +594,23 @@ private struct RisBoardQueue(T)
 end
 
 module RisBoard
-  def self.post(value : T) : Bool forall T
+  def self.post(value: T) -> Bool forall T
     RisBoardQueue(T).post(value)
   end
 
-  def self.limit(type : T.class, n : Int64) : Nil forall T
+  def self.limit(type: T.class, n: Int64) -> Nil forall T
     RisBoardQueue(T).limit(n)
   end
 
-  def self.poll(type : T.class) : Tuple(T?, Bool) | Cancelled forall T
+  def self.poll(type: T.class) -> Tuple(T?, Bool) | Cancelled forall T
     RisBoardQueue(T).take(0_i64, false)
   end
 
-  def self.take(type : T.class, ms : Int64) : Tuple(T?, Bool) | Cancelled forall T
+  def self.take(type: T.class, ms: Int64) -> Tuple(T?, Bool) | Cancelled forall T
     RisBoardQueue(T).take(ms, false)
   end
 
-  def self.take(type : T.class) : T | Cancelled forall T
+  def self.take(type: T.class) -> T | Cancelled forall T
     answer = RisBoardQueue(T).take(0_i64, true)
     return answer if answer.is_a?(Cancelled)
     value = answer[0]
@@ -623,10 +623,10 @@ end
 # retains the packed bytes until every reader ends; each read constructs
 # independent values on the reading task's tape. No resource is packed.
 struct RisTaskConfig
-  @address : UInt64
-  @length : UInt64
+  @address: UInt64
+  @length: UInt64
 
-  def initialize(value : T) forall T
+  def initialize(value: T) forall T
     RisBoardCodec(T).check(Tuple(T), Tuple())
     offset = 0_u64
     count = 0_u64
@@ -640,14 +640,14 @@ struct RisTaskConfig
       RisBoardCursor.new(@address, pointerof(offset), pointerof(count)))
   end
 
-  def read(type : T.class) : T forall T
+  def read(type: T.class) -> T forall T
     offset = 0_u64
     count = 0_u64
     RisBoardCodec(T).read(
       RisBoardCursor.new(@address, pointerof(offset), pointerof(count)))
   end
 
-  def close : Nil
+  def close -> Nil
     __iyi_munmap(@address, @length)
   end
 end

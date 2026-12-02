@@ -1,28 +1,28 @@
 class Holder
-  getter bytes : String::Builder
-  property view : String
+  getter bytes: String::Builder
+  property view: String
 
-  def initialize(@view : String)
+  def initialize(@view: String)
     bytes = String::Builder.new(16)
     bytes << "abc"
     @bytes = bytes
   end
 
-  def head : String
+  def head -> String
     @bytes.finish
   end
 
-  def wipe : Nil
+  def wipe -> Nil
     @bytes.clear
   end
 
-  def wipe_using(borrowed : String) : Int32
+  def wipe_using(borrowed: String) -> Int32
     @bytes.clear
     borrowed.bytesize
   end
 end
 
-def put(holder : Holder, text : String, pick : Bool) : Nil
+def put(holder: Holder, text: String, pick: Bool) -> Nil
   made = ""
   made << "made"
   holder.view = pick ? text : made

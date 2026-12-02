@@ -2,9 +2,9 @@ module test/ris/cleanup_self
 import std/int
 
 struct Counter
-  getter n : Int32 = 0
+  getter n: Int32 = 0
 
-  def fail : Nil
+  def bail -> Nil
     saved = -> { @n }
     defer puts @n
     defer @n += 1
@@ -13,14 +13,14 @@ struct Counter
     raise "expected"
   end
 
-  def finish : Nil
+  def finish -> Nil
     defer @n = 6
     @n = 3
   end
 end
 
 group do |g|
-  task = g.spawn { Counter.new.fail }
+  task = g.spawn { Counter.new.bail }
   task.value
 end
 counter = Counter.new

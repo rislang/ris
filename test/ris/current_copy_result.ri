@@ -2,21 +2,21 @@
 # caller: the def's own scratch reset must not free it.
 @[OnTape]
 struct Kept
-  getter name : String
-  getter items : Array(Int64)
+  getter name: String
+  getter items: Array(Int64)
 
-  def initialize(@name : String, @items : Array(Int64))
+  def initialize(@name: String, @items: Array(Int64))
   end
 end
 
-def make(n : Int64) : Kept
+def make(n: Int64) -> Kept
   items = [] of Int64
   4.times { |i| items << n + i }
   text = "name-#{n}"
   Kept.new(text, items).copy_to(RisCurrentTape.new)
 end
 
-def make_or_nil(n : Int64) : Kept?
+def make_or_nil(n: Int64) -> Kept?
   return nil if n < 0
   Kept.new("other-#{n}", [n, n]).copy_to(RisCurrentTape.new)
 end

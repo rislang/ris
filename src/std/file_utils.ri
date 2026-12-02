@@ -116,7 +116,7 @@ pub struct FileUtils
 
   # Copies the file *src* to *dst*, its bytes and its permission bits. A
   # *dst* that is a directory receives the file under its own name.
-  def self.cp(src : String | Path, dst : String | Path) : Nil
+  def self.cp(src: String | Path, dst: String | Path) -> Nil
     s = src.to_s
     d = dst.to_s
     info = File.info?(s)
@@ -132,7 +132,7 @@ pub struct FileUtils
   # a directory already at the target is filled, as `cp -R` fills one.
   # `link/`, with its separator, is the directory the link names, as
   # `cp -R link/ x` copies that directory: a copy takes nothing away.
-  def self.cp_r(src : String | Path, dst : String | Path) : Nil
+  def self.cp_r(src: String | Path, dst: String | Path) -> Nil
     s = src.to_s
     d = dst.to_s
     # `link/` is asked of the directory it names. POSIX's lstat does that
@@ -162,7 +162,7 @@ pub struct FileUtils
 
   # Removes *path*: a file, a link (not what it names), or a directory
   # and everything under it. A path that is not there is refused.
-  def self.rm_r(path : String | Path) : Nil
+  def self.rm_r(path: String | Path) -> Nil
     p = bare(path.to_s)
     info = File.info?(p, follow_symlinks: false)
     raise "Cannot remove #{p}: it does not exist" unless info
@@ -170,7 +170,7 @@ pub struct FileUtils
   end
 
   # `rm_r`, with a path that is not there accepted.
-  def self.rm_rf(path : String | Path) : Nil
+  def self.rm_rf(path: String | Path) -> Nil
     p = bare(path.to_s)
     info = File.info?(p, follow_symlinks: false)
     remove_entry(p, info) if info
@@ -180,7 +180,7 @@ pub struct FileUtils
   # across two. A *dst* that is a directory receives *src* under its own
   # name. `link/` moves the link, as `rm_r` removes it: moving takes the
   # source away, and the directory a link names is not the caller's.
-  def self.mv(src : String | Path, dst : String | Path) : Nil
+  def self.mv(src: String | Path, dst: String | Path) -> Nil
     s = bare(src.to_s)
     d = dst.to_s
     info = File.info?(s, follow_symlinks: false)
@@ -225,7 +225,7 @@ pub struct FileUtils
 
   # The first directory under *path*, itself included, that holds
   # entries it may not give up; links are not followed.
-  private def self.locked_directory(path : String) : String?
+  private def self.locked_directory(path: String) -> String?
     names = Dir.children(path)
     return nil if names.empty?
     return path unless File.writable?(path)
@@ -243,7 +243,7 @@ pub struct FileUtils
   # Whether the files *a* and *b* hold the same bytes, read a piece at a
   # time up to the first difference.
   @[TapeUnsafe("Borrow NUL-terminated text at the OS boundary")]
-  def self.compare_file(a : String | Path, b : String | Path) : Bool
+  def self.compare_file(a: String | Path, b: String | Path) -> Bool
     pa = a.to_s
     pb = b.to_s
     ia = File.info?(pa)
@@ -278,8 +278,8 @@ pub struct FileUtils
   end
 
   # Paths retained by the traversal borrow one caller-owned backing.
-  private def self.child_path(parent : String, name : String,
-                              paths : String::Builder) : String
+  private def self.child_path(parent: String, name: String,
+                              paths: String::Builder) -> String
     at = paths.length
     paths << File.join(parent, name)
     paths.finish[at, paths.length - at]
@@ -287,7 +287,7 @@ pub struct FileUtils
 
   # Traverse without keeping growing scratch across a recursive call.
   # A second visit restores a directory's mode after copying its children.
-  private def self.copy_entry(from : String, to : String, info : File::Info) : Nil
+  private def self.copy_entry(from: String, to: String, info: File::Info) -> Nil
     paths = String::Builder.new(from.bytesize + to.bytesize)
     pending = [] of {String, String, Int32}
     pending << {from, to, -1}
@@ -328,7 +328,7 @@ pub struct FileUtils
     end
   end
 
-  private def self.remove_entry(path : String, info : File::Info) : Nil
+  private def self.remove_entry(path: String, info: File::Info) -> Nil
     if info.directory?
       # Listed whole first: the listing is not read while it shrinks.
       names = Dir.child_names(path)
@@ -353,7 +353,7 @@ pub struct FileUtils
   # *mode*: a file that was there keeps its own mode through the open, and
   # one that was made got the umask's share of it.
   @[TapeUnsafe("Borrow NUL-terminated text at the OS boundary")]
-  private def self.copy_file(from : String, to : String, mode : Int32) : Nil
+  private def self.copy_file(from: String, to: String, mode: Int32) -> Nil
     source = open_read(from, "Cannot copy #{from} to #{to}")
     sink = __iyi_open_file(c_path(to).to_unsafe, false, true, true, true, false, mode)
     if sink < 0_i64
@@ -387,7 +387,7 @@ pub struct FileUtils
   end
 
   @[TapeUnsafe("Borrow NUL-terminated text at the OS boundary")]
-  private def self.open_read(path : String, doing : String) : Int64
+  private def self.open_read(path: String, doing: String) -> Int64
     fd = __iyi_open_file(c_path(path).to_unsafe, true, false, false, false, false, 0)
     raise "#{doing}: #{path} could not be opened for reading" if fd < 0_i64
     fd
@@ -395,7 +395,7 @@ pub struct FileUtils
 
   # One read, asked again when a signal interrupted it (-4, EINTR, which
   # only the Linux syscall answers as a value).
-  private def self.read_piece(fd : Int64, buffer : Pointer(UInt8)) : Int64
+  private def self.read_piece(fd: Int64, buffer: Pointer(UInt8)) -> Int64
     while true
       got = __iyi_file_read(fd, buffer.as(Void*), PIECE.to_u64)
       return got unless got == -4_i64
@@ -404,7 +404,7 @@ pub struct FileUtils
   end
 
   # *want* bytes, or fewer only at the end of the file.
-  private def self.read_full(fd : Int64, buffer : Pointer(UInt8), want : Int64) : Int64
+  private def self.read_full(fd: Int64, buffer: Pointer(UInt8), want: Int64) -> Int64
     have = 0_i64
     while have < want
       got = __iyi_file_read(fd, (buffer + have).as(Void*), (want - have).to_u64)
@@ -419,7 +419,7 @@ pub struct FileUtils
   # Eight bytes at a time, the rest one at a time: the prelude has no
   # `memcmp`, and a byte loop over 64 MiB is eight times the work.
   # *count* is at most PIECE, so an Int32 indexes it.
-  private def self.equal?(a : Pointer(UInt8), b : Pointer(UInt8), count : Int64) : Bool
+  private def self.equal?(a: Pointer(UInt8), b: Pointer(UInt8), count: Int64) -> Bool
     n = count.to_i32
     words = n // 8
     wa = a.as(Pointer(UInt64))
@@ -440,7 +440,7 @@ pub struct FileUtils
   # *path* without its trailing separators, the root and a Windows drive's
   # `C:\` kept: `link/` is the directory the link names to every call that
   # resolves a path, and `rm_r("link/")` emptied it.
-  private def self.bare(path : String) : String
+  private def self.bare(path: String) -> String
     n = path.bytesize
     bytes = path
     while n > 1 && separator?(bytes[n - 1])
@@ -450,7 +450,7 @@ pub struct FileUtils
     n == path.bytesize ? path : path[0, n]
   end
 
-  private def self.separator?(byte : UInt8) : Bool
+  private def self.separator?(byte: UInt8) -> Bool
     {% if flag?(:win32) %}
       byte == 47_u8 || byte == 92_u8
     {% else %}
@@ -458,7 +458,7 @@ pub struct FileUtils
     {% end %}
   end
 
-  private def self.c_path(path : String) : Array(UInt8)
+  private def self.c_path(path: String) -> Array(UInt8)
     raise "path contains a NUL byte" if path.includes?("\0")
     bytes = Array(UInt8).new(path.bytesize + 1, 0_u8)
     path.bytesize.times { |i| bytes[i] = path[i] }

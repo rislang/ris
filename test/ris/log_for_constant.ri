@@ -8,7 +8,7 @@ DB     = Log.for("db")
 POOL   = Log.for("db.pool")
 ROOTED = Logger.on_program("rooted")
 
-def noise : String
+def noise -> String
   "#{1}-noise-#{2}-noise-#{3}"
 end
 

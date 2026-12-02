@@ -3,14 +3,14 @@
 # that answers it after other work would copy it out (SPEC 1.9).
 @[OnTape]
 struct Msg
-  getter text : String
-  getter nums : Array(Int32)
+  getter text: String
+  getter nums: Array(Int32)
 
-  def initialize(@text : String, @nums : Array(Int32))
+  def initialize(@text: String, @nums: Array(Int32))
   end
 end
 
-def read_msg : Msg
+def read_msg -> Msg
   got = RisBoard.take(Msg)
   raise "cancelled" unless got.is_a?(Msg)
   got

@@ -36,7 +36,7 @@ cd "$WORK" || exit 1
 step() { echo "== $1"; }
 
 cat > math_test.ri <<'RIS'
-def check(name : String, ok : Bool) : Nil
+def check(name: String, ok: Bool) -> Nil
   return if ok
   puts "FAIL: #{name}"
   __iyi_exit(1)
@@ -98,7 +98,7 @@ step "the discount says when it turns itself off"
 # It used to turn off in silence, so a mistyped path produced a full run
 # that read as a selective one.
 mkdir -p calc
-printf 'module calc/add\n\npub def add(a : Int32, b : Int32) : Int32\n  a + b\nend\n' > calc/add.ri
+printf 'module calc/add\n\npub def add(a: Int32, b: Int32) -> Int32\n  a + b\nend\n' > calc/add.ri
 printf 'module main\n\nimport calc/add::{add}\n\nraise "bad" if add(1, 2) != 3\n' > add_test.ri
 printf 'module main\n\nputs "lonely"\n' > lonely_test.ri
 "$RIS" test --affected calc/add.ri . > sel.txt 2>&1
@@ -204,7 +204,7 @@ step "a test that died says what killed it"
 # prints its own. The program says `stack overflow` itself now, and a
 # death the kernel still owns - a `Pointer` at nothing - is named by the
 # verb as the evidence.
-printf 'module deep_test\n\ndef down(n : Int32) : Int32\n  down(n + 1) + 1\nend\n\nputs down(0)\n' > deep_test.ri
+printf 'module deep_test\n\ndef down(n: Int32) -> Int32\n  down(n + 1) + 1\nend\n\nputs down(0)\n' > deep_test.ri
 "$RIS" test deep_test.ri > deep.txt 2>&1
 [ $? -eq 1 ] || { echo "a test that died was not a failure:"; cat deep.txt; exit 1; }
 grep -q 'deep_test.ri: fail' deep.txt || { echo "the dead test is unnamed:"; cat deep.txt; exit 1; }

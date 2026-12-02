@@ -1,7 +1,7 @@
 # Every tape mapping is a whole number of 64 KiB, the largest page or
 # allocation grain ris runs on, and its limit is the mapping's end: the
 # first one and one grown past it, which a nested tape block shares.
-def whole(region : UInt64) : Bool
+def whole(region: UInt64) -> Bool
   length = IyiHeap.read64(region &+ 24_u64)
   length % 65536_u64 == 0_u64 && IyiHeap.read64(region &+ 8_u64) == region &+ length
 end

@@ -23,17 +23,17 @@ pub class Benchmark
   module BM
     @[OnTape]
     struct Tms
-      getter real : Float64
-      getter label : String
+      getter real: Float64
+      getter label: String
 
-      def initialize(@real : Float64, @label : String = "")
+      def initialize(@real: Float64, @label: String = "")
       end
 
-      def to_s(io) : Nil
+      def to_s(io) -> Nil
         io.write(to_s)
       end
 
-      def to_s : String
+      def to_s -> String
         Std::Format.sprintf("(  %.6f)", real)
       end
     end
@@ -44,12 +44,12 @@ pub class Benchmark
         @label_width = 0
       end
 
-      def report(label : String = " ", &block : ->) : Nil
+      def report(label: String = " ", &block: ->) -> Nil
         @label_width = label.size if label.size > @label_width
         @reports << {label, block}
       end
 
-      def execute : Nil
+      def execute -> Nil
         if @label_width > 0
           print " " * @label_width
         end
@@ -73,19 +73,19 @@ pub class Benchmark
     # A struct the job keeps by value: a run writes it back by index.
     @[OnTape]
     struct Entry
-      property label : String
-      property action : ->
-      property cycles : Int32 = 0
-      property size : Int32 = 0
-      property mean : Float64 = 0.0
-      property variance : Float64 = 0.0
-      property stddev : Float64 = 0.0
-      property relative_stddev : Float64 = 0.0
-      property slower : Float64 = 1.0
+      property label: String
+      property action: ->
+      property cycles: Int32 = 0
+      property size: Int32 = 0
+      property mean: Float64 = 0.0
+      property variance: Float64 = 0.0
+      property stddev: Float64 = 0.0
+      property relative_stddev: Float64 = 0.0
+      property slower: Float64 = 1.0
 
-      @ran : Bool = false
+      @ran: Bool = false
 
-      def initialize(@label : String, @action : ->)
+      def initialize(@label: String, @action: ->)
         @cycles = 0
         @size = 0
         @mean = 0.0
@@ -95,15 +95,15 @@ pub class Benchmark
         @slower = 1.0
       end
 
-      def ran? : Bool
+      def ran? -> Bool
         @ran
       end
 
-      def call : Nil
+      def call -> Nil
         action.call
       end
 
-      def call_for_100ms : Nil
+      def call_for_100ms -> Nil
         i = 0
         c = cycles
         while i < c
@@ -112,7 +112,7 @@ pub class Benchmark
         end
       end
 
-      def set_cycles(duration : Std::Time::Span, iterations : UInt64) : Nil
+      def set_cycles(duration: Std::Time::Span, iterations: UInt64) -> Nil
         ms = duration.total_milliseconds
         if ms <= 0.0
           @cycles = 1
@@ -122,7 +122,7 @@ pub class Benchmark
         @cycles = 1 if @cycles <= 0
       end
 
-      def calculate_stats(samples : Array(Float64)) : Nil
+      def calculate_stats(samples: Array(Float64)) -> Nil
         @ran = true
         @size = samples.size
         s = 0.0
@@ -140,7 +140,7 @@ pub class Benchmark
         @relative_stddev = @mean > 0.0 ? (100.0 * (@stddev / @mean)) : 0.0
       end
 
-      def human_mean : String
+      def human_mean -> String
         m = mean
         if m >= 1_000_000_000.0
           Std::Format.sprintf("%7.2fG", m / 1_000_000_000.0)
@@ -156,7 +156,7 @@ pub class Benchmark
         end
       end
 
-      def human_iteration_time : String
+      def human_iteration_time -> String
         m = mean
         return "       -" if m <= 0.0
         it = 1.0 / m
@@ -171,7 +171,7 @@ pub class Benchmark
         end
       end
 
-      def human_compare : String
+      def human_compare -> String
         if slower <= 1.0001 && slower >= 0.9999
           "fastest"
         else
@@ -181,12 +181,12 @@ pub class Benchmark
     end
 
     class Job
-      getter items : Array(Entry)
-      @warmup_time : Std::Time::Span
-      @calculation_time : Std::Time::Span
-      @interactive : Bool
+      getter items: Array(Entry)
+      @warmup_time: Std::Time::Span
+      @calculation_time: Std::Time::Span
+      @interactive: Bool
 
-      def initialize(calculation : Std::Time::Span = Std::Time::Span.seconds(5), warmup : Std::Time::Span = Std::Time::Span.seconds(2), interactive : Bool = false)
+      def initialize(calculation: Std::Time::Span = Std::Time::Span.seconds(5), warmup: Std::Time::Span = Std::Time::Span.seconds(2), interactive: Bool = false)
         @calculation_time = calculation
         @warmup_time = warmup
         @interactive = interactive
@@ -198,31 +198,31 @@ pub class Benchmark
       # `Job.new(1, 1)` did not compile; a length of time is a `Span`. The
       # answer is named: a program built from this module's artifact read
       # a method with none as one that answers nil.
-      def self.new(calculation = 5, warmup = 2, interactive = false) : Job
+      def self.new(calculation = 5, warmup = 2, interactive = false) -> Job
         new(span_of(calculation), span_of(warmup), !!interactive)
       end
 
       # A count of seconds as a span, its fraction kept: narrowed with
       # `to_i64`, `Job.new(0.5, 0.25)` warmed up and measured for no time
       # at all, where the other library's `0.5.seconds` is half a second.
-      private def self.span_of(seconds) : Std::Time::Span
+      private def self.span_of(seconds) -> Std::Time::Span
         return Std::Time::Span.seconds(seconds.to_i64) if seconds.is_a?(Int)
         Std::Time::Span.nanoseconds((seconds.to_f * 1_000_000_000.0).round.to_i64)
       end
 
-      def report(label : String = "", &action : ->) : Entry
+      def report(label: String = "", &action: ->) -> Entry
         item = Entry.new(label, action)
         @items << item
         item
       end
 
-      def execute : Nil
+      def execute -> Nil
         run_warmup
         run_calculation
         run_comparison
       end
 
-      def report : Nil
+      def report -> Nil
         max_label = 0
         @items.each { |it| max_label = it.label.size if it.label.size > max_label }
 
@@ -240,13 +240,13 @@ pub class Benchmark
         end
       end
 
-      private def ran_items : Array(Entry)
+      private def ran_items -> Array(Entry)
         res = [] of Entry
         @items.each { |it| res << it if it.ran? }
         res
       end
 
-      private def run_warmup : Nil
+      private def run_warmup -> Nil
         @items.size.times do |index|
           item = @items[index]
           count = 0_u64
@@ -262,7 +262,7 @@ pub class Benchmark
         end
       end
 
-      private def run_calculation : Nil
+      private def run_calculation -> Nil
         @items.size.times do |index|
           item = @items[index]
           measurements = [] of Float64
@@ -285,7 +285,7 @@ pub class Benchmark
         end
       end
 
-      private def run_comparison : Nil
+      private def run_comparison -> Nil
         fastest_mean = 0.0
         @items.each do |it|
           fastest_mean = it.mean if it.ran? && it.mean > fastest_mean
@@ -300,24 +300,24 @@ pub class Benchmark
     end
   end
 
-  def self.bm(& : BM::Job -> Nil) : Nil
+  def self.bm(& : BM::Job -> Nil) -> Nil
     report = BM::Job.new
     yield report
     report.execute
   end
 
-  def self.ips(calculation : Std::Time::Span = Std::Time::Span.seconds(5), warmup : Std::Time::Span = Std::Time::Span.seconds(2), interactive : Bool = false, & : IPS::Job -> Nil) : Nil
+  def self.ips(calculation: Std::Time::Span = Std::Time::Span.seconds(5), warmup: Std::Time::Span = Std::Time::Span.seconds(2), interactive: Bool = false, & : IPS::Job -> Nil) -> Nil
     job = IPS::Job.new(calculation, warmup, interactive)
     yield job
     job.execute
     job.report
   end
 
-  def self.ips(calculation : Int32 = 5, warmup : Int32 = 2, interactive : Bool = false, & : IPS::Job -> Nil) : Nil
+  def self.ips(calculation: Int32 = 5, warmup: Int32 = 2, interactive: Bool = false, & : IPS::Job -> Nil) -> Nil
     ips(Std::Time::Span.seconds(calculation.to_i64), Std::Time::Span.seconds(warmup.to_i64), !!interactive) { |job| yield job }
   end
 
-  def self.measure(label : String = "", & : -> Nil) : BM::Tms
+  def self.measure(label: String = "", & : -> Nil) -> BM::Tms
     t0 = Std::Time::Time.monotonic
     yield
     t1 = Std::Time::Time.monotonic
@@ -325,7 +325,7 @@ pub class Benchmark
     BM::Tms.new(real, label)
   end
 
-  def self.realtime(& : -> Nil) : Std::Time::Span
+  def self.realtime(& : -> Nil) -> Std::Time::Span
     t0 = Std::Time::Time.monotonic
     yield
     t1 = Std::Time::Time.monotonic

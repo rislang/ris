@@ -7,10 +7,10 @@ import std/yaml::{YAML, TapeValue, yaml_serializable}
 
 @[OnTape]
 pub struct Point
-  getter name : String
-  getter x : Int32
-  getter tags : Array(String)
-  getter scale : Float64?
+  getter name: String
+  getter x: Int32
+  getter tags: Array(String)
+  getter scale: Float64?
   derive yaml_serializable
 end
 

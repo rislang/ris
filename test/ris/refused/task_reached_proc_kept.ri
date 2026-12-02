@@ -4,15 +4,15 @@ class Hooks
   @@hooks = [] of Proc(Int32, Nil)
   @@seen = [] of Int32
 
-  def self.on(&block : Int32 -> Nil) : Nil
+  def self.on(&block: Int32 -> Nil) -> Nil
     @@hooks << block
   end
 
-  def self.fire(n : Int32) : Nil
+  def self.fire(n: Int32) -> Nil
     @@hooks.each { |hook| hook.call(n) }
   end
 
-  def self.note(n : Int32) : Nil
+  def self.note(n: Int32) -> Nil
     @@seen << n
   end
 end

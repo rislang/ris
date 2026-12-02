@@ -1,8 +1,8 @@
 # spec: 5.6@10d17e95
 struct BoardWake
-  getter number : Int32
+  getter number: Int32
 
-  def initialize(@number : Int32)
+  def initialize(@number: Int32)
   end
 end
 

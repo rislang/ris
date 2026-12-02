@@ -2,18 +2,18 @@
 
 class TlsHolder
   @[ThreadLocal]
-  @@value : Int64 = 42_i64
+  @@value: Int64 = 42_i64
 
-  def self.value : Int64
+  def self.value -> Int64
     @@value
   end
 
-  def self.value=(v : Int64)
+  def self.value=(v: Int64)
     @@value = v
   end
 end
 
-def read_teb_tls_slot : UInt64
+def read_teb_tls_slot -> UInt64
   slot = uninitialized UInt64
   {% if flag?(:win32) && flag?(:x86_64) %}
     asm("movq %gs:0x58, $0" : "=r"(slot) ::: "volatile")

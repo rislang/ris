@@ -226,7 +226,7 @@ prove_fails "symmetric difference missing one side" broken_xor "assertion failed
 # Equality as it was, restricted to `Set(T)`: a set of a wider element type
 # is not taken, and `Object#==` answers false for the same members.
 prove_fails "equality restricted to its own element type again" broken_eq_type "assertion failed for == of a wider element type" \
-  "src.replace('def ==(other : Set(U)) : Bool forall U\n    {{ T <= U || U <= T }} && ', 'def ==(other : Set(T)) : Bool\n    ')"
+  "src.replace('def ==(other: Set(U)) -> Bool forall U\n    {{ T <= U || U <= T }} && ', 'def ==(other: Set(T)) -> Bool\n    ')"
 prove_fails "equality across element types one way only" broken_eq_one_way "assertion failed for == of a narrower element type" \
   "src.replace('{{ T <= U || U <= T }}', '{{ T <= U }}')"
 prove_fails "the prelude's - dropping members of a type the other set cannot hold" broken_minus "assertion failed for - of either element type" \

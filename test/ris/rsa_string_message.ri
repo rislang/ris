@@ -1,6 +1,6 @@
 import std/rsa::{RsaPublicKey, RsaHash}
 
-def unhex(hex : String) : Array(UInt8)
+def unhex(hex: String) -> Array(UInt8)
   Array(UInt8).new(hex.bytesize // 2) do |i|
     hex[i * 2, 2].to_i(16).to_u8
   end

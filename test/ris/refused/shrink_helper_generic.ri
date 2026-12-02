@@ -1,4 +1,4 @@
-def reset(b : T) forall T
+def reset(b: T) forall T
   b.clear
 end
 

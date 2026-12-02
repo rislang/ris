@@ -90,24 +90,24 @@ end
 # What `OTPAuth.parse` answers for a URI it cannot read.
 @[OnTape]
 pub struct OTPError
-  getter message : String
+  getter message: String
 
-  def initialize(@message : String)
+  def initialize(@message: String)
   end
 
-  def to_s : String
+  def to_s -> String
     @message
   end
 end
 
 impl Error for OTPError
-  def message : String
+  def message -> String
     @message
   end
 end
 
 pub struct HOTP
-  def self.code(secret : Array(UInt8), counter : Int64, digits : Int32 = 6, algorithm : OTPAlgorithm = OTPAlgorithm::SHA1) : String
+  def self.code(secret: Array(UInt8), counter: Int64, digits: Int32 = 6, algorithm: OTPAlgorithm = OTPAlgorithm::SHA1) -> String
     raise "HOTP: the secret is empty" if secret.size == 0
     raise "HOTP: the counter must not be negative, not #{counter}" if counter < 0
     raise "HOTP: digits must be from 6 to 10, not #{digits}" if digits < 6 || digits > 10
@@ -132,19 +132,19 @@ pub struct HOTP
 end
 
 pub struct TOTP
-  def self.code(secret : Array(UInt8), unix_time : Int64, step : Int32 = 30, digits : Int32 = 6, algorithm : OTPAlgorithm = OTPAlgorithm::SHA1) : String
+  def self.code(secret: Array(UInt8), unix_time: Int64, step: Int32 = 30, digits: Int32 = 6, algorithm: OTPAlgorithm = OTPAlgorithm::SHA1) -> String
     HOTP.code(secret, counter(unix_time, step), digits, algorithm)
   end
 
   # The code for this second by the wall clock.
-  def self.now(secret : Array(UInt8), step : Int32 = 30, digits : Int32 = 6, algorithm : OTPAlgorithm = OTPAlgorithm::SHA1) : String
+  def self.now(secret: Array(UInt8), step: Int32 = 30, digits: Int32 = 6, algorithm: OTPAlgorithm = OTPAlgorithm::SHA1) -> String
     code(secret, Time.utc.to_unix, step, digits, algorithm)
   end
 
   # Whether *code* is the code for *unix_time*'s step or one of the
   # *window* steps either side of it. A code of the wrong length is false
   # at once; the length of the right one is not a secret.
-  def self.verify(secret : Array(UInt8), code : String, unix_time : Int64, window : Int32 = 1, step : Int32 = 30, digits : Int32 = 6, algorithm : OTPAlgorithm = OTPAlgorithm::SHA1) : Bool
+  def self.verify(secret: Array(UInt8), code: String, unix_time: Int64, window: Int32 = 1, step: Int32 = 30, digits: Int32 = 6, algorithm: OTPAlgorithm = OTPAlgorithm::SHA1) -> Bool
     raise "TOTP: the window must not be negative, not #{window}" if window < 0
     at = counter(unix_time, step)
     hits = 0
@@ -160,7 +160,7 @@ pub struct TOTP
     hits > 0
   end
 
-  private def self.counter(unix_time : Int64, step : Int32) : Int64
+  private def self.counter(unix_time: Int64, step: Int32) -> Int64
     raise "TOTP: the step must be at least 1 second, not #{step}" if step < 1
     raise "TOTP: the Unix time must not be negative, not #{unix_time}" if unix_time < 0
     unix_time // step.to_i64
@@ -168,7 +168,7 @@ pub struct TOTP
 end
 
 struct OTPMac
-  def self.digest(algorithm : OTPAlgorithm, secret : Array(UInt8), message : Array(UInt8)) : Array(UInt8)
+  def self.digest(algorithm: OTPAlgorithm, secret: Array(UInt8), message: Array(UInt8)) -> Array(UInt8)
     if algorithm == OTPAlgorithm::SHA256
       HMAC.digest(SHA256, secret, message)
     elsif algorithm == OTPAlgorithm::SHA512
@@ -184,15 +184,15 @@ end
 # `period` is TOTP's step and 30, unused, for HOTP.
 @[OnTape]
 pub struct OTPAuth
-  getter secret : Array(UInt8)
-  getter account : String
-  getter issuer : String
-  getter algorithm : OTPAlgorithm
-  getter digits : Int32
-  getter period : Int32
-  getter counter : Int64?
+  getter secret: Array(UInt8)
+  getter account: String
+  getter issuer: String
+  getter algorithm: OTPAlgorithm
+  getter digits: Int32
+  getter period: Int32
+  getter counter: Int64?
 
-  def initialize(@secret : Array(UInt8), @account : String, @issuer : String, @algorithm : OTPAlgorithm, @digits : Int32, @period : Int32, @counter : Int64?)
+  def initialize(@secret: Array(UInt8), @account: String, @issuer: String, @algorithm: OTPAlgorithm, @digits: Int32, @period: Int32, @counter: Int64?)
     raise "OTPAuth: the secret is empty" if @secret.size == 0
     raise "OTPAuth: the account is empty" if @account.bytesize == 0
     raise "OTPAuth: the account #{@account.inspect} holds a colon, which the label cannot carry" if OTPText.colon?(@account)
@@ -206,19 +206,19 @@ pub struct OTPAuth
 
   # An empty *issuer* is none: the label is the account alone and no
   # `issuer` parameter is written.
-  def self.totp(secret : Array(UInt8), account : String, issuer : String = "", algorithm : OTPAlgorithm = OTPAlgorithm::SHA1, digits : Int32 = 6, period : Int32 = 30) : OTPAuth
+  def self.totp(secret: Array(UInt8), account: String, issuer: String = "", algorithm: OTPAlgorithm = OTPAlgorithm::SHA1, digits: Int32 = 6, period: Int32 = 30) -> OTPAuth
     new(secret, account, issuer, algorithm, digits, period, nil)
   end
 
-  def self.hotp(secret : Array(UInt8), account : String, counter : Int64, issuer : String = "", algorithm : OTPAlgorithm = OTPAlgorithm::SHA1, digits : Int32 = 6) : OTPAuth
+  def self.hotp(secret: Array(UInt8), account: String, counter: Int64, issuer: String = "", algorithm: OTPAlgorithm = OTPAlgorithm::SHA1, digits: Int32 = 6) -> OTPAuth
     new(secret, account, issuer, algorithm, digits, 30, counter)
   end
 
-  def hotp? : Bool
+  def hotp? -> Bool
     !@counter.nil?
   end
 
-  def to_s : String
+  def to_s -> String
     secret = @secret
     bytes = String.build(secret.size) { |w| secret.each { |b| w.push(b) } }
     String.build do |io|
@@ -246,14 +246,14 @@ pub struct OTPAuth
     end
   end
 
-  def self.parse(uri : String) : OTPAuth | OTPError
+  def self.parse(uri: String) -> OTPAuth | OTPError
     uri_answer(OTPText.read(uri))
   end
 
   # What `OTPText.read` wrote: the refusal after a 1 byte, or the URI's
   # fields after a 0. A choice of calls, built in the caller's
   # destination (SPEC 1.5).
-  def self.uri_answer(read : String) : OTPAuth | OTPError
+  def self.uri_answer(read: String) -> OTPAuth | OTPError
     read.byte_at(0) == 1_u8 ? OTPError.new(read[1, read.bytesize - 1]) : new(read)
   end
 
@@ -261,7 +261,7 @@ pub struct OTPAuth
   # byte), digits (a byte), the period and the counter (8 bytes each,
   # little end first, a counter flag byte first), the account's and the
   # issuer's lengths (4 bytes each), then the account, issuer and secret.
-  def self.new(read : String) : OTPAuth
+  def self.new(read: String) -> OTPAuth
     algorithm = OTPAlgorithm.from_value?(read.byte_at(1).to_i32) || OTPAlgorithm::SHA1
     digits = read.byte_at(2).to_i32
     period = OTPText.int_at(read, 3).to_i32
@@ -279,20 +279,20 @@ end
 
 struct OTPText
   # The 8 bytes at *at*, little end first.
-  def self.int_at(text : String, at : Int32) : Int64
+  def self.int_at(text: String, at: Int32) -> Int64
     v = 0_i64
     8.times { |k| v |= text.byte_at(at + k).to_i64 << (8 * k) }
     v
   end
 
-  private def self.put_int(w : String::Builder, v : Int64) : Nil
+  private def self.put_int(w: String::Builder, v: Int64) -> Nil
     8.times { |k| w.push(((v >> (8 * k)) & 255_i64).to_u8) }
   end
 
   # *uri* read: after a 0 byte the fields `OTPAuth.new(read)` takes, or
   # after a 1 the refusal's sentence. One flat String, which moves down
   # to the caller (SPEC 1.5).
-  def self.read(uri : String) : String
+  def self.read(uri: String) -> String
     n = uri.bytesize
     return refusal("otpauth: the URI does not begin with otpauth://") unless n >= 10 && slice(uri, 0, 10).downcase == "otpauth://"
     slash = find(uri, 47_u8, 10, n)
@@ -412,16 +412,16 @@ struct OTPText
     w.finish
   end
 
-  private def self.refusal(sentence : String) : String
+  private def self.refusal(sentence: String) -> String
     "\u0001" + sentence
   end
 
-  def self.colon?(text : String) : Bool
+  def self.colon?(text: String) -> Bool
     find(text, 58_u8, 0, text.bytesize) >= 0
   end
 
   # The first *byte* in *text* from *from* up to *stop*, or -1.
-  def self.find(text : String, byte : UInt8, from : Int32, stop : Int32) : Int32
+  def self.find(text: String, byte: UInt8, from: Int32, stop: Int32) -> Int32
     src = text
     i = from
     while i < stop
@@ -432,12 +432,12 @@ struct OTPText
   end
 
   # The bytes of *text* from *start* up to *stop*.
-  def self.slice(text : String, start : Int32, stop : Int32) : String
+  def self.slice(text: String, start: Int32, stop: Int32) -> String
     text[start, stop - start]
   end
 
   # Every byte but RFC 3986's unreserved ones as `%XX`, upper case.
-  def self.escape(io : String::Builder, text : String) : Nil
+  def self.escape(io: String::Builder, text: String) -> Nil
     hex = "0123456789ABCDEF"
     src = text
     i = 0
@@ -456,8 +456,8 @@ struct OTPText
 
   # *text* unescaped into *w*: a view of it after a 0 byte, or of the
   # refusal's sentence after a 1.
-  def self.unescape(w : String::Builder, text : String, plus : Bool,
-                    what : String) : String
+  def self.unescape(w: String::Builder, text: String, plus: Bool,
+                    what: String) -> String
     src = text
     n = text.bytesize
     from = w.length
@@ -486,7 +486,7 @@ struct OTPText
   end
 
   # A decimal number of ASCII digits, at most *max*, or the refusal.
-  def self.number(text : String, what : String, max : Int64) : Int64 | String
+  def self.number(text: String, what: String, max: Int64) -> Int64 | String
     src = text
     return ("otpauth: #{what} is empty") if text.bytesize == 0
     value = 0_i64
@@ -503,7 +503,7 @@ struct OTPText
     value
   end
 
-  private def self.hex_value(b : UInt8) : Int32
+  private def self.hex_value(b: UInt8) -> Int32
     if b >= 48_u8 && b <= 57_u8
       b.to_i32 - 48
     elsif b >= 65_u8 && b <= 70_u8

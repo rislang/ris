@@ -6,11 +6,11 @@ class Keeper
     @last = ""
   end
 
-  def keep(s : String) : Nil
+  def keep(s: String) -> Nil
     @last = s
   end
 
-  def run : Nil
+  def run -> Nil
     tape do
       s = ""
       s << "abc"
@@ -18,7 +18,7 @@ class Keeper
     end
   end
 
-  def last : String
+  def last -> String
     @last
   end
 end

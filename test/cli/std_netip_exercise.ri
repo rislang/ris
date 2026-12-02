@@ -12,27 +12,27 @@ module bench/std_netip_exercise
 import std/netip::{IP, Prefix, PrefixSet, NetipError}
 import std/int
 
-def check(cond : Bool, msg : String) : Nil
+def check(cond: Bool, msg: String) -> Nil
   raise "ASSERTION FAILED: #{msg}" unless cond
 end
 
-def same(expected : String, actual : String, msg : String) : Nil
+def same(expected: String, actual: String, msg: String) -> Nil
   raise "ASSERTION FAILED: #{msg}\n  expected #{expected.inspect}\n  got      #{actual.inspect}" unless expected == actual
 end
 
-def ip(text : String) : IP
+def ip(text: String) -> IP
   value = IP.parse(text)
   raise "ASSERTION FAILED: #{text.inspect} refused with #{value.message.inspect}" if value.is_a?(NetipError)
   value
 end
 
-def prefix(text : String) : Prefix
+def prefix(text: String) -> Prefix
   value = Prefix.parse(text)
   raise "ASSERTION FAILED: #{text.inspect} refused with #{value.message.inspect}" if value.is_a?(NetipError)
   value
 end
 
-def refused(value : IP | Prefix | NetipError, phrase : String, msg : String) : Nil
+def refused(value: IP | Prefix | NetipError, phrase: String, msg: String) -> Nil
   if value.is_a?(NetipError)
     same phrase, value.message, msg
   else
@@ -40,7 +40,7 @@ def refused(value : IP | Prefix | NetipError, phrase : String, msg : String) : N
   end
 end
 
-def texts(values : Array(Prefix)) : String
+def texts(values: Array(Prefix)) -> String
   values.map { |value| value.to_s }.join(" ")
 end
 

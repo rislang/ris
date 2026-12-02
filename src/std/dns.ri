@@ -80,83 +80,83 @@ pub struct DnsError
   UNREACHABLE    = 7
   INVALID_NAME   = 8
 
-  getter kind : Int32
+  getter kind: Int32
   # The name as the caller wrote it.
-  getter name : String
+  getter name: String
   # The server whose answer this is, `address:port`; empty when no server
   # was asked.
-  getter server : String
-  getter detail : String
+  getter server: String
+  getter detail: String
 
-  def initialize(@kind : Int32, @name : String, @server : String = "", @detail : String = "")
+  def initialize(@kind: Int32, @name: String, @server: String = "", @detail: String = "")
   end
 
   # The same failure, said about *name*: a failure found while reading
   # bytes knows no name, and the resolver that asked does.
-  def about(name : String, server : String) : DnsError
+  def about(name: String, server: String) -> DnsError
     DnsError.new(@kind, name, String.interpolate(server), String.interpolate(@detail))
   end
 
   # The same failure with its texts copied into *into*: what a loop round
   # keeps past the round (the error that is the answer if nothing better
   # comes).
-  def kept(into : String::Builder) : DnsError
+  def kept(into: String::Builder) -> DnsError
     DnsError.new(@kind, DnsError.keep(into, @name), DnsError.keep(into, @server),
       DnsError.keep(into, @detail))
   end
 
-  protected def self.keep(into : String::Builder, text : String) : String
+  protected def self.keep(into: String::Builder, text: String) -> String
     from = into.length
     into << text
     into.finish[from, text.bytesize]
   end
 
   # NXDOMAIN: the name does not exist.
-  def not_found? : ::Bool
+  def not_found? -> ::Bool
     @kind == NOT_FOUND
   end
 
   # The name exists and has no address of the kind asked for (NOERROR
   # with no records, "NODATA").
-  def no_address? : ::Bool
+  def no_address? -> ::Bool
     @kind == NO_ADDRESS
   end
 
   # SERVFAIL from every server asked.
-  def server_failure? : ::Bool
+  def server_failure? -> ::Bool
     @kind == SERVER_FAILURE
   end
 
   # REFUSED, FORMERR or NOTIMP: the server would not answer this query.
-  def refused? : ::Bool
+  def refused? -> ::Bool
     @kind == REFUSED
   end
 
   # No server answered within the timeout, on any attempt.
-  def timed_out? : ::Bool
+  def timed_out? -> ::Bool
     @kind == TIMED_OUT
   end
 
   # An answer that carried the query's ID and question and could not be
   # read: a compression loop, a pointer past the end, a record running off
   # the message, an alias chain that does not end.
-  def malformed? : ::Bool
+  def malformed? -> ::Bool
     @kind == MALFORMED
   end
 
   # The server could not be reached: nothing listens on its port (an ICMP
   # refusal), no route to it, or the TCP connection the truncated answer
   # needed failed.
-  def unreachable? : ::Bool
+  def unreachable? -> ::Bool
     @kind == UNREACHABLE
   end
 
   # Not a host name at all, so nothing was asked.
-  def invalid_name? : ::Bool
+  def invalid_name? -> ::Bool
     @kind == INVALID_NAME
   end
 
-  def reason : String
+  def reason -> String
     said = case @kind
            when NOT_FOUND      then "the name does not exist (NXDOMAIN)"
            when NO_ADDRESS     then @detail.empty? ? "the name has no address" : "the name has #{@detail}"
@@ -173,7 +173,7 @@ pub struct DnsError
 end
 
 impl Error for DnsError
-  def message : String
+  def message -> String
     "cannot resolve #{name}: #{reason}"
   end
 end
@@ -189,12 +189,12 @@ pub struct DnsName
   # all digits (RFC 3696 2: no top-level domain is), so `999.1.1.1` and
   # `1.2.3` stay what the numeric parser refuses rather than becoming
   # questions to a name server.
-  def self.valid?(name : String | String) : ::Bool
+  def self.valid?(name: String | String) -> ::Bool
     why(name).nil?
   end
 
   # Why *name* is not a host name, or nil when it is.
-  def self.why(name : String | String) : String?
+  def self.why(name: String | String) -> String?
     size = name.bytesize
     raw = name.as_tape
     size = size - 1 if size > 1 && raw[size - 1] == 46_u8
@@ -226,14 +226,14 @@ pub struct DnsName
   end
 
   # *name* without the trailing dot that makes it absolute.
-  def self.relative(name : String) : String
+  def self.relative(name: String) -> String
     size = name.bytesize
     size > 1 && name[size - 1] == 46_u8 ? name[0, size - 1] : name
   end
 
   # Two names are the same name in any case (RFC 4343), with or without
   # the trailing dot.
-  def self.same?(a : String, b : String) : ::Bool
+  def self.same?(a: String, b: String) -> ::Bool
     left = relative(a)
     right = relative(b)
     return false unless left.bytesize == right.bytesize
@@ -256,8 +256,8 @@ pub struct DnsName
   # least *ndots* dots is tried as it is first and then under each search
   # domain; one with fewer is tried under each search domain first and as
   # it is last. A candidate longer than a name can be is left out.
-  def self.candidates(name : String, search : Array(String), ndots : Int32,
-                      into : Array(String), text : String::Builder) : Nil
+  def self.candidates(name: String, search: Array(String), ndots: Int32,
+                      into: Array(String), text: String::Builder) -> Nil
     index = 0
     while got = candidate(name, search, ndots, index)
       # Kept in *text*: a round's text is freed with the round.
@@ -273,7 +273,7 @@ pub struct DnsName
   # Place *index* of `candidates`, made on its own: empty for a place left
   # out, nil past the last. A lookup steps through them so, with no Array
   # of them live across the queries it makes.
-  def self.candidate(name : String, search : Array(String), ndots : Int32, index : Int32) : String?
+  def self.candidate(name: String, search: Array(String), ndots: Int32, index: Int32) -> String?
     size = name.bytesize
     if size > 1 && name[size - 1] == 46_u8
       return index == 0 ? relative(name) : nil
@@ -317,17 +317,17 @@ pub struct DnsTapeRecord
   HTTPS = 65
   IN    =  1
 
-  getter name : String
-  getter type : Int32
-  getter record_class : Int32
-  getter ttl : UInt32
+  getter name: String
+  getter type: Int32
+  getter record_class: Int32
+  getter ttl: UInt32
   # The record's data as it came: four bytes for an A record, sixteen for
   # an AAAA, the encoded name for a CNAME.
-  getter data : String
+  getter data: String
   # A CNAME's target, read with compression; empty for any other type.
-  getter target : String
+  getter target: String
 
-  def initialize(@name : String, @type : Int32, @record_class : Int32, @ttl : UInt32, @data : String, @target : String)
+  def initialize(@name: String, @type: Int32, @record_class: Int32, @ttl: UInt32, @data: String, @target: String)
   end
 
   # The character-strings of a TXT record's data (RFC 1035 3.3.14), each
@@ -335,7 +335,7 @@ pub struct DnsTapeRecord
   # one runs past the data. A record holds one or more, and
   # `Resolver#txt` joins them, as SPF (RFC 7208 3.3) and DKIM read a
   # record of several.
-  def self.character_strings(data : String) : Array(String)?
+  def self.character_strings(data: String) -> Array(String)?
     found = [] of String
     at = 0
     while at < data.bytesize
@@ -394,21 +394,21 @@ pub struct SvcbRecord
 
   # The name the record was found at: what a ServiceMode target of "."
   # stands for.
-  getter owner : String
-  getter priority : Int32
-  getter target : String
+  getter owner: String
+  getter priority: Int32
+  getter target: String
   # The keys in their order, which is increasing, and each one's value as
   # it came.
-  getter keys : Array::View(Int32)
-  getter values : Array::View(String)
+  getter keys: Array::View(Int32)
+  getter values: Array::View(String)
 
   # What does not fit, empty when all does (`checked` answers it).
-  @why : String
+  @why: String
 
   # The record in *data*, read by the constructor, which builds in the
   # caller's scope: its target text and key and value Arrays are made
   # here and the record views them.
-  def initialize(data : String, owner : String)
+  def initialize(data: String, owner: String)
     initialize(data, owner, String::Builder.new(data.bytesize + 64),
       Array(Int32).new(8), Array(String).new(8))
   end
@@ -416,8 +416,8 @@ pub struct SvcbRecord
   # The record in *data*, its target and reason put into *text* and its
   # keys and values onto the end of *keys* and *values*, which it views
   # (a `SvcbStore` keeps several records' in one).
-  def initialize(data : String, @owner : String, text : String::Builder,
-                 keys : Array(Int32), values : Array(String))
+  def initialize(data: String, @owner: String, text: String::Builder,
+                 keys: Array(Int32), values: Array(String))
     @priority = 0
     @target = "."
     @why = ""
@@ -429,18 +429,18 @@ pub struct SvcbRecord
 
   # Whether the record read: false when it is malformed, and `why` says
   # why.
-  def read? : ::Bool
+  def read? -> ::Bool
     @why.empty?
   end
 
-  getter why : String
+  getter why: String
 
-  def self.checked(record : SvcbRecord) : SvcbRecord | DnsError
+  def self.checked(record: SvcbRecord) -> SvcbRecord | DnsError
     return record if record.@why.empty?
     DnsTapeMessage.malformed(record.@why)
   end
 
-  private def refuse(text : String::Builder, why : String) : Nil
+  private def refuse(text: String::Builder, why: String) -> Nil
     from = text.length
     text << why
     @why = text.finish[from, why.bytesize]
@@ -448,24 +448,24 @@ pub struct SvcbRecord
   end
 
   # AliasMode: the service is at the target's records of the same type.
-  def alias? : ::Bool
+  def alias? -> ::Bool
     @priority == 0
   end
 
   # The host a ServiceMode record's endpoint is: the target, or the
   # record's owner when the target is "." (section 2.5.2).
-  def endpoint : String
+  def endpoint -> String
     @target == "." ? DnsName.relative(@owner) : @target
   end
 
   # The value of *key*, or nil when the record does not carry it.
-  def value(key : Int32) : String?
+  def value(key: Int32) -> String?
     at = @keys.index(key)
     at ? @values[at] : nil
   end
 
   # The alpn-ids of `alpn` (section 7.1), in their order; none without it.
-  def alpn : Array(String)
+  def alpn -> Array(String)
     ids = [] of String
     if data = value(ALPN)
       at = 0
@@ -480,25 +480,25 @@ pub struct SvcbRecord
 
   # Whether the scheme's default protocols are left out of the record's
   # (section 7.1): http/1.1, for HTTPS.
-  def no_default_alpn? : ::Bool
+  def no_default_alpn? -> ::Bool
     @keys.includes?(NO_DEFAULT_ALPN)
   end
 
   # The port the endpoint is reached on (section 7.2); nil for the
   # origin's own.
-  def port : Int32?
+  def port -> Int32?
     data = value(PORT)
     data ? (data.byte_at(0).to_i32 << 8) | data.byte_at(1).to_i32 : nil
   end
 
   # The ECHConfigList of `ech` (RFC 9848 3), length prefix and all, as
   # std/tls's `TlsConfig#ech_configs` takes it; nil without it.
-  def ech : String?
+  def ech -> String?
     value(ECH)
   end
 
   # The keys `mandatory` lists (section 8); none without it.
-  def mandatory : Array(Int32)
+  def mandatory -> Array(Int32)
     listed = [] of Int32
     if data = value(MANDATORY)
       at = 0
@@ -512,22 +512,22 @@ pub struct SvcbRecord
 
   # The addresses of `ipv4hint` and `ipv6hint` (section 7.3), four bytes
   # and sixteen each, as they came.
-  def ipv4hint : Array(String)
+  def ipv4hint -> Array(String)
     SvcbRecord.split(value(IPV4HINT), 4)
   end
 
-  def ipv6hint : Array(String)
+  def ipv6hint -> Array(String)
     SvcbRecord.split(value(IPV6HINT), 16)
   end
 
   # The record in *data*, found at *owner*; or why it is malformed (see
   # the struct).
-  def self.parse(data : String, owner : String = "") : SvcbRecord | DnsError
+  def self.parse(data: String, owner: String = "") -> SvcbRecord | DnsError
     checked(new(data, owner))
   end
 
-  private def read(data : String, text : String::Builder,
-                   keys : Array(Int32), values : Array(String), start : Int32) : Nil
+  private def read(data: String, text: String::Builder,
+                   keys: Array(Int32), values: Array(String), start: Int32) -> Nil
     from = text.bytesize
     size = data.bytesize
     return refuse(text, "a service binding of #{size} bytes, shorter than a priority and a target") if size < 3
@@ -588,7 +588,7 @@ pub struct SvcbRecord
 
   # Why *value* is not of *key*'s form, or nil when it is (or the key is
   # not one this module reads).
-  protected def self.fault(key : Int32, value : String) : String?
+  protected def self.fault(key: Int32, value: String) -> String?
     size = value.bytesize
     case key
     when MANDATORY
@@ -629,12 +629,12 @@ pub struct SvcbRecord
 
   # *key*'s name in presentation format: one of `NAMES`, or `keyNNNNN`
   # (section 2.1).
-  def self.key_name(key : Int32) : String
+  def self.key_name(key: Int32) -> String
     key >= 0 && key < NAMES.size ? NAMES[key] : "key#{key}"
   end
 
   # *data* in views of *width* bytes; none for nil.
-  def self.split(data : String?, width : Int32) : Array(String)
+  def self.split(data: String?, width: Int32) -> Array(String)
     pieces = [] of String
     if whole = data
       at = 0
@@ -656,7 +656,7 @@ pub struct SvcbRecord
   # quoted, or alone when it is empty. Inside quotes a byte outside
   # printable ASCII is `\DDD`, in decimal; alpn's ids take a space so too,
   # and the generic form takes it as it is (dig 9.20.24, measured).
-  def to_s : String
+  def to_s -> String
     text = String::Builder.new
     text << @priority.to_s << ' '
     if @target == "."
@@ -703,7 +703,7 @@ pub struct SvcbRecord
 
   # *name*, absolute, as BIND writes one: `"`, `(`, `)`, `;`, `\`, `@`
   # and `$` after a backslash, a byte outside printable ASCII as `\DDD`.
-  def self.write_name(text : String::Builder, name : String) : Nil
+  def self.write_name(text: String::Builder, name: String) -> Nil
     raw = name
     index = 0
     while index < name.bytesize
@@ -725,7 +725,7 @@ pub struct SvcbRecord
 
   # One byte of an alpn-id, inside the quotes: the list's own escapes (RFC
   # 9460 appendix A.1) under the quoted string's.
-  def self.write_alpn_byte(text : String::Builder, byte : UInt8) : Nil
+  def self.write_alpn_byte(text: String::Builder, byte: UInt8) -> Nil
     if byte == 44_u8
       text << "\\\\,"
     elsif byte == 92_u8
@@ -740,7 +740,7 @@ pub struct SvcbRecord
   end
 
   # One byte of a value in the generic form, inside the quotes.
-  def self.write_quoted_byte(text : String::Builder, byte : UInt8) : Nil
+  def self.write_quoted_byte(text: String::Builder, byte: UInt8) -> Nil
     if byte == 34_u8 || byte == 92_u8
       text << '\\'
       text.write_byte(byte)
@@ -751,7 +751,7 @@ pub struct SvcbRecord
     end
   end
 
-  private def self.write_decimal(text : String::Builder, byte : UInt8) : Nil
+  private def self.write_decimal(text: String::Builder, byte: UInt8) -> Nil
     text << '\\' << byte.to_s.rjust(3, '0')
   end
 
@@ -761,7 +761,7 @@ pub struct SvcbRecord
   # groups are zero, or five zero and then ffff, ending in its last four
   # bytes dotted - `::1.2.3.4`, `::ffff:192.0.2.1` - though not `::` and
   # `::1`, whose run of zeros is longer.
-  def self.ipv6_text(address : String) : String
+  def self.ipv6_text(address: String) -> String
     words = Array(Int32).new(8) { |index| (address[index * 2].to_i32 << 8) | address[index * 2 + 1].to_i32 }
     best = -1
     best_length = 0
@@ -818,15 +818,15 @@ pub struct SvcbAnswer
   # malformed, which section 3.1 has a client treat as no record at all.
   MAX_ALIASES = 2
 
-  getter name : String
-  getter aliases : Int32
-  getter records : Array::View(SvcbRecord)
+  getter name: String
+  getter aliases: Int32
+  getter records: Array::View(SvcbRecord)
 
-  def initialize(@name : String, @aliases : Int32, @records : Array::View(SvcbRecord))
+  def initialize(@name: String, @aliases: Int32, @records: Array::View(SvcbRecord))
   end
 
   # An AliasMode record's target was ".": the service says it is not there.
-  def unavailable? : ::Bool
+  def unavailable? -> ::Bool
     @name == "."
   end
 end
@@ -836,10 +836,10 @@ end
 # The answer views it.
 @[OnTape]
 pub class SvcbStore
-  getter records : Array(SvcbRecord)
-  @text : String::Builder
-  @keys : Array(Int32)
-  @values : Array(String)
+  getter records: Array(SvcbRecord)
+  @text: String::Builder
+  @keys: Array(Int32)
+  @values: Array(String)
 
   def initialize
     @records = Array(SvcbRecord).new(8)
@@ -849,7 +849,7 @@ pub class SvcbStore
   end
 
   # *text* kept here.
-  def keep(text : String) : String
+  def keep(text: String) -> String
     from = @text.bytesize
     @text << text
     @text.finish[from, text.bytesize]
@@ -857,7 +857,7 @@ pub class SvcbStore
 
   # The record in *data*, kept here as the last of `records` when it is
   # one; why it is malformed when not.
-  def parse(data : String, owner : String) : DnsError?
+  def parse(data: String, owner: String) -> DnsError?
     record = SvcbRecord.new(data, owner, @text, @keys, @values)
     if record.read?
       @records << record
@@ -868,7 +868,7 @@ pub class SvcbStore
 
   # The records from *first* on by ascending priority, those of one
   # priority shuffled (RFC 9460 2.4.1): *first*.
-  def order(first : Int32) : Int32
+  def order(first: Int32) -> Int32
     index = @records.size - 1
     while index > first
       other = first + Random::Secure.rand(index - first + 1)
@@ -893,7 +893,7 @@ pub class SvcbStore
   end
 
   # The answer: *name*, kept here, and the records from *first* on.
-  def answer(name : String, aliases : Int32, first : Int32) : SvcbAnswer
+  def answer(name: String, aliases: Int32, first: Int32) -> SvcbAnswer
     SvcbAnswer.new(keep(name), aliases, Array::View(SvcbRecord).new(@records, first, @records.size - first))
   end
 end
@@ -937,39 +937,39 @@ pub struct DnsTapeMessage
   # length: what a padded query adds before its padding bytes.
   PADDING_OVERHEAD = 11 + 4
 
-  getter id : UInt16
-  getter flags : Int32
+  getter id: UInt16
+  getter flags: Int32
   # The question the answer repeats; empty with `question_type` 0 when it
   # repeats none.
-  getter question_name : String
-  getter question_type : Int32
-  getter question_class : Int32
-  getter answers : Array::View(DnsTapeRecord)
+  getter question_name: String
+  getter question_type: Int32
+  getter question_class: Int32
+  getter answers: Array::View(DnsTapeRecord)
   # The upper eight bits of the RCODE, from the answer's OPT record (RFC
   # 6891 6.1.3); 0 without one.
-  getter extended_rcode : Int32
+  getter extended_rcode: Int32
 
   # What does not fit, empty when all does: a view of the names' text.
-  @why : String
+  @why: String
 
-  def response? : ::Bool
+  def response? -> ::Bool
     @flags & 0x8000 != 0
   end
 
-  def opcode : Int32
+  def opcode -> Int32
     (@flags >> 11) & 15
   end
 
   # TC: the answer did not fit in the datagram and is to be asked again
   # over TCP. Its records are not read: what is there is a fragment.
-  def truncated? : ::Bool
+  def truncated? -> ::Bool
     @flags & 0x0200 != 0
   end
 
   # The whole twelve-bit RCODE: the header's four bits under the OPT
   # record's eight. An answer that says BADVERS (16) has 0 in its header,
   # and read from the header alone it would be NOERROR without records.
-  def rcode : Int32
+  def rcode -> Int32
     (@extended_rcode << 4) | (@flags & 15)
   end
 
@@ -986,7 +986,7 @@ pub struct DnsTapeMessage
   # it over TCP (RFC 8467 3), so a question pads to the same length over
   # TLS as over HTTPS. With no *block* there is no OPT record: that is the
   # query that goes out in the clear, where RFC 7830 6 forbids padding.
-  def self.query(id : UInt16, name : String, type : Int32, block : Int32 = 0) : String
+  def self.query(id: UInt16, name: String, type: Int32, block: Int32 = 0) -> String
     relative = DnsName.relative(name)
     question = 12 + relative.bytesize + 2 + 4
     size = question
@@ -1048,7 +1048,7 @@ pub struct DnsTapeMessage
 
   # The ID in a message's first two bytes, or -1 when it is too short to
   # be a message: what the resolver reads before it reads anything else.
-  def self.id_of(packet : String) : Int32
+  def self.id_of(packet: String) -> Int32
     return -1 if packet.bytesize < 12
     (packet.byte_at(0).to_i32 << 8) | packet.byte_at(1).to_i32
   end
@@ -1059,7 +1059,7 @@ pub struct DnsTapeMessage
   # stream the frame is the message, so an answer whose frame holds bytes
   # past this point is refused as oversized there (`Resolver`'s encrypted
   # upstreams); a datagram is not held to it.
-  def self.ends_at(packet : String) : Int32
+  def self.ends_at(packet: String) -> Int32
     size = packet.bytesize
     return -1 if size < 12
     questions = u16(packet, 4)
@@ -1091,13 +1091,13 @@ pub struct DnsTapeMessage
   # their records must fit the bytes too; one OPT record at most (RFC 6891
   # 6.1.1), owned by the root. Anything that does not fit the bytes is
   # `DnsError` with `malformed?`, never a read past them.
-  def self.parse(packet : String) : DnsTapeMessage | DnsError
+  def self.parse(packet: String) -> DnsTapeMessage | DnsError
     checked(new(packet))
   end
 
   # The message `new` read, or what does not fit as a malformed
   # `DnsError` (a view of the message's own text).
-  def self.checked(message : DnsTapeMessage) : DnsTapeMessage | DnsError
+  def self.checked(message: DnsTapeMessage) -> DnsTapeMessage | DnsError
     return message if message.@why.empty?
     malformed(message.@why)
   end
@@ -1105,7 +1105,7 @@ pub struct DnsTapeMessage
   # The message in *packet*, read by its constructor, which builds in the
   # caller's scope: names go into its own text, records into its own
   # Array. What does not fit is `@why`, which `checked` answers.
-  def initialize(packet : String)
+  def initialize(packet: String)
     @id = 0_u16
     @flags = 0
     @question_name = ""
@@ -1124,15 +1124,15 @@ pub struct DnsTapeMessage
   end
 
   # *why* the message does not fit, kept in its own text.
-  private def refuse(names : String::Builder, why : String) : Nil
+  private def refuse(names: String::Builder, why: String) -> Nil
     from = names.length
     names << why
     @why = names.finish[from, why.bytesize]
     nil
   end
 
-  private def read(packet : String, names : String::Builder,
-                   records : Array(DnsTapeRecord)) : Nil
+  private def read(packet: String, names: String::Builder,
+                   records: Array(DnsTapeRecord)) -> Nil
     size = packet.bytesize
     return refuse(names, "#{size} bytes, shorter than a header") if size < 12
     id = ((packet.byte_at(0).to_u16 << 8) | packet.byte_at(1).to_u16)
@@ -1224,7 +1224,7 @@ pub struct DnsTapeMessage
   # A refusal of the query (SERVFAIL, REFUSED, FORMERR, NOTIMP) may come
   # without the question, as some servers send it; an answer that says
   # anything about the name - NOERROR or NXDOMAIN - must carry it.
-  def answers?(id : UInt16, name : String, type : Int32) : ::Bool
+  def answers?(id: UInt16, name: String, type: Int32) -> ::Bool
     return false unless response? && opcode == 0 && @id == id
     return rcode != RCODE_NOERROR && rcode != RCODE_NXDOMAIN if @question_type == 0 && @question_name.empty?
     DnsName.same?(@question_name, name) && @question_type == type && @question_class == DnsTapeRecord::IN
@@ -1236,8 +1236,8 @@ pub struct DnsTapeMessage
   # records and a different name is a chain that left this answer before
   # it ended, which the resolver asks about next. A chain of more than *budget*
   # links is malformed.
-  def addresses(name : String, type : Int32, found : Array(String),
-                budget : Int32 = MAX_CNAMES) : Tuple(String, Int32) | DnsError
+  def addresses(name: String, type: Int32, found: Array(String),
+                budget: Int32 = MAX_CNAMES) -> Tuple(String, Int32) | DnsError
     target = name
     links = 0
     while true
@@ -1270,8 +1270,8 @@ pub struct DnsTapeMessage
   # the wire, and each compression pointer must point before the place the
   # name was last read from - RFC 1035 4.1.4's "prior occurrence" - so the
   # positions strictly fall and a loop cannot be written.
-  def self.read_name(packet : String, at : Int32,
-                     text : String::Builder) : Tuple(String, Int32)?
+  def self.read_name(packet: String, at: Int32,
+                     text: String::Builder) -> Tuple(String, Int32)?
     size = packet.bytesize
     from = text.length
     position = at
@@ -1315,11 +1315,11 @@ pub struct DnsTapeMessage
     {text.finish[from, text.length - from], ends}
   end
 
-  def self.malformed(why : String) : DnsError
+  def self.malformed(why: String) -> DnsError
     DnsError.new(DnsError::MALFORMED, "", "", why)
   end
 
-  protected def self.u16(bytes : String, at : Int32) : Int32
+  protected def self.u16(bytes: String, at: Int32) -> Int32
     (bytes.byte_at(at).to_i32 << 8) | bytes.byte_at(at + 1).to_i32
   end
 end
@@ -1333,14 +1333,14 @@ pub struct ResolvConf
   # Each an address as written - IPv4, or IPv6 without a zone - optionally
   # with a port (`192.0.2.1:5353`, `[2001:db8::1]:5353`), which
   # resolv.conf itself never has and a resolver built in a program may.
-  getter nameservers : Array(String)
-  getter search : Array(String)
-  getter ndots : Int32
-  getter timeout_ms : Int32
-  getter attempts : Int32
+  getter nameservers: Array(String)
+  getter search: Array(String)
+  getter ndots: Int32
+  getter timeout_ms: Int32
+  getter attempts: Int32
 
-  def initialize(@nameservers : Array(String) = [] of String, @search : Array(String) = [] of String,
-                 @ndots : Int32 = 1, @timeout_ms : Int32 = 5000, @attempts : Int32 = 2)
+  def initialize(@nameservers: Array(String) = [] of String, @search: Array(String) = [] of String,
+                 @ndots: Int32 = 1, @timeout_ms: Int32 = 5000, @attempts: Int32 = 2)
   end
 
   # The keywords glibc reads: `nameserver`, `domain`, `search` (the later
@@ -1349,14 +1349,14 @@ pub struct ResolvConf
   # 30 and 5. A `#` or `;` starts a comment. Anything else is ignored, as
   # glibc ignores it: a file other programs read too is not this module's
   # to refuse.
-  def self.parse(text : String) : ResolvConf
+  def self.parse(text: String) -> ResolvConf
     new(text)
   end
 
   # Read by the constructor, which builds in the caller's scope: the
   # names are views of *text*, the lists refilled rather than made anew
   # in a line's block.
-  def initialize(text : String)
+  def initialize(text: String)
     nameservers = [] of String
     search = [] of String
     @ndots = 1
@@ -1402,7 +1402,7 @@ pub struct HostsFile
   # The addresses *text* gives *name*, as written and in the file's order:
   # every line whose names include it, in any case and with or without a
   # trailing dot. A line with an address and no name says nothing.
-  def self.lookup(text : String, name : String) : Array(String)
+  def self.lookup(text: String, name: String) -> Array(String)
     found = [] of String
     text.split('\n').each do |line|
       words = DnsText.words(line)
@@ -1423,7 +1423,7 @@ end
 struct DnsText
   # A line's words, split on spaces, tabs and a carriage return (a file
   # written on Windows), to the first `#` or `;`.
-  def self.words(line : String) : Array(String)
+  def self.words(line: String) -> Array(String)
     words = [] of String
     raw = line
     size = line.bytesize

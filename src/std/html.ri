@@ -27,13 +27,13 @@ pub struct HTML
   # Every other byte is copied as it is, by the run: writing each byte as a
   # `Char` wrote a UTF-8 lead or continuation byte as the two-byte encoding
   # of that code point, so "café" came out as "cafÃ©".
-  def self.escape(string : String | String, io : IyiIO) : Nil
+  def self.escape(string: String | String, io: IyiIO) -> Nil
     tape do
       escape(string.as_tape).to_s(io)
     end
   end
 
-  def self.escape(string : String) : String
+  def self.escape(string: String) -> String
     # Fast path: check if any character needs escaping
     raw = string
     len = string.bytesize
@@ -56,18 +56,18 @@ pub struct HTML
   end
 
   # Escape borrowed text on the caller's tape.
-  def self.escape(string : String) : String
+  def self.escape(string: String) -> String
     String.build(string.bytesize + 16) { |writer| escape(string, writer) }
   end
 
   # *string* escaped as `escape` escapes it, written into the caller's
   # *writer* on the tape: nothing on the heap.
-  def self.escape(string : String | String, writer : String::Builder) : Nil
+  def self.escape(string: String | String, writer: String::Builder) -> Nil
     writer.append_html_escaped(string)
   end
 
   # Returns Unicode codepoint for standard HTML named entity, or -1 if unknown.
-  def self.named_entity_codepoint(name : String) : Int32
+  def self.named_entity_codepoint(name: String) -> Int32
     case name
     when "AElig"
       198
@@ -581,7 +581,7 @@ pub struct HTML
   end
 
   # Maps legacy Windows-1252 numeric entity codepoints 0x80..0x9F to Unicode.
-  private def self.map_windows_1252(cp : Int32) : Int32
+  private def self.map_windows_1252(cp: Int32) -> Int32
     case cp
     when 0x80; 0x20AC
     when 0x82; 0x201A
@@ -617,7 +617,7 @@ pub struct HTML
 
   # Appends UTF-8 encoding of codepoint to byte array.
   # Replaces invalid codepoints (surrogates, 0, > 0x10FFFF) with 0xFFFD.
-  private def self.append_codepoint(bytes : Array(UInt8), codepoint : Int32) : Nil
+  private def self.append_codepoint(bytes: Array(UInt8), codepoint: Int32) -> Nil
     cp = codepoint
     # Windows-1252 remap
     if cp >= 0x80 && cp <= 0x9F
@@ -649,7 +649,7 @@ pub struct HTML
     end
   end
 
-  private def self.hex_val(b : UInt8) : Int32
+  private def self.hex_val(b: UInt8) -> Int32
     if b >= 48_u8 && b <= 57_u8
       (b - 48_u8).to_i
     elsif b >= 65_u8 && b <= 70_u8
@@ -664,7 +664,7 @@ pub struct HTML
   # Whether the name for *codepoint* is one HTML5 also reads without its
   # `;`: of this table's names, exactly those of `"`, `&`, `<`, `>` and of
   # U+00A0 to U+00FF, each code point having one name here.
-  private def self.legacy_name?(codepoint : Int32) : Bool
+  private def self.legacy_name?(codepoint: Int32) -> Bool
     codepoint == 34 || codepoint == 38 || codepoint == 60 || codepoint == 62 || (codepoint >= 160 && codepoint <= 255)
   end
 
@@ -677,7 +677,7 @@ pub struct HTML
   # - Bare & that is not an entity is preserved unchanged
   # - Unterminated entities are handled safely
   # - Out of range numeric entities are replaced with U+FFFD
-  def self.unescape(string : String) : String
+  def self.unescape(string: String) -> String
     return string unless string.includes?("&")
 
     raw = string

@@ -172,7 +172,7 @@ site_check() {
 }
 
 error_site_check() {
-  run_program error_site 'module main\n\nstruct Gone\n  def initialize\n  end\nend\n\nimpl Error for Gone\n  def message : String\n    "gone"\n  end\nend\n\ndef fetch : Int32 | Gone\n  Gone.new\nend\n\nvalue = assert_ok { fetch }\nputs value\n'
+  run_program error_site 'module main\n\nstruct Gone\n  def initialize\n  end\nend\n\nimpl Error for Gone\n  def message -> String\n    "gone"\n  end\nend\n\ndef fetch -> Int32 | Gone\n  Gone.new\nend\n\nvalue = assert_ok { fetch }\nputs value\n'
   local code=$?
   [ "$code" -eq 1 ] || { echo "  error site: a failing assert_ok exited $code, not 1"; return 1; }
   has_lines error_site "ris: panic: assert_ok failed" "    actual: Main::Gone (an error: \"gone\")" || return 1

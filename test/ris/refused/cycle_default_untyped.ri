@@ -1,7 +1,7 @@
 # spec: 3.7@64779b1c
 # SPEC 3.7: a class default is made in the cycle def, as at the call.
 class C
-  def initialize(@n : Int32 = 0)
+  def initialize(@n: Int32 = 0)
   end
 end
 
@@ -16,13 +16,13 @@ struct P
     @nodes << v
   end
 
-  def pipe(d : Int32) : Int32
+  def pipe(d: Int32) -> Int32
     return 0 if d > 3
     b = other(d + 1)
     node(b).size
   end
 
-  def other(d : Int32) : Int32
+  def other(d: Int32) -> Int32
     pipe(d)
   end
 end

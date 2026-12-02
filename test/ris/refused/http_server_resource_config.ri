@@ -2,10 +2,10 @@ module test/ris/refused/http_server_resource_config
 import std/http::{Server, Incoming, Outgoing}
 import std/socket::{IyiSocket}
 struct Handler
-  def initialize(config : IyiSocket)
+  def initialize(config: IyiSocket)
   end
 
-  def call(req : Incoming, res : Outgoing) : Nil
+  def call(req: Incoming, res: Outgoing) -> Nil
   end
 end
 

@@ -1,6 +1,6 @@
 # A def that takes a pointer and calls no C says why.
 @[PointerUnsafe("reads the first byte in place")]
-def first(text : String) : UInt8
+def first(text: String) -> UInt8
   text.to_unsafe[0]
 end
 

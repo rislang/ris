@@ -159,7 +159,7 @@ PY
 # `Object#hash`, the type's id, for every value of the type. And the keys
 # taken in the order the type lists them, which `==` does not care about.
 prove_fails "a named tuple hashing to its type's id again" broken_named_hash "ASSERTION FAILED: {a: 1} and {a: 2} hash apart" \
-  '  def hash : Int32' '  def hash_unused : Int32'
+  '  def hash -> Int32' '  def hash_unused -> Int32'
 prove_fails "a named tuple hashed in the order its type lists the keys" broken_named_order "ASSERTION FAILED: hash: one hash whichever order" \
   '{% for key in T.keys.sort_by { |k| k.stringify } %}' '{% for key in T.keys %}'
 # The empty tuple's `reverse` and `map` gaining a member: what the brace

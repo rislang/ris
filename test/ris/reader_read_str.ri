@@ -6,7 +6,7 @@ class BytesReader < Reader
     @at = 0
   end
 
-  def read_byte : UInt8?
+  def read_byte -> UInt8?
     return nil if @at == 3
     byte = "abc"[@at]
     @at += 1

@@ -1,4 +1,4 @@
-def reset(b : String::Builder)
+def reset(b: String::Builder)
   b.clear
 end
 
