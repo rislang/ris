@@ -175,7 +175,8 @@ Messages, each naming the safe form:
 
 ## Migration (one commit, roundtrip gates green)
 
-* `trait X` -> `module X`, `trait A has B` -> `module A has B` (17 lines in src).
+* `trait X` -> `module X`, `trait A has B` -> `module A has B`
+  (17 lines in src).
 * `abstract def` -> `expect def` (36 in src).
 * own-type `impl M for X` -> `include M` + the block's defs moved into
   X's body, by `ris check --fix` (of 132 impl lines in src); foreign-type impls
@@ -184,7 +185,8 @@ Messages, each naming the safe form:
   module type with rules 1-8, including definition typing's witness
   synthesis (definition_typing.cr), which today keys on TraitType.
   `.rimod` records per module: `expect def`s, default methods,
-  instance fields, the include chain, `has` list, associated types. SPEC: a chapter 7 clause; CHANGELOG; UPSTREAM.md
+  instance fields, the include chain, `has` list, associated types.
+  SPEC: a chapter 7 clause; CHANGELOG; UPSTREAM.md
   offers the form to iyi; LEARN.md; editors/vim (`expect`).
 * Gate: test/cli case per rule and per refusal, run by `ris build`.
 
