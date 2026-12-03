@@ -32,6 +32,9 @@ syn region iyiQuotedSymbol start=+\%(:\)\@<!:"+ skip=+\\.+ end=+"+ contains=iyiE
 " symbol: its colon touches the name and a space or the end follows, so
 " `x : Int32`, `a ? b : c` and `Foo::Bar` are not taken.
 syn match iyiNamedArgument "\<[a-zA-Z_][A-Za-z0-9_]*[?!]\?:\ze\%(\s\|$\)"
+" A parameter in a def, macro or fun signature, `def f(size: UInt64)`:
+" a name, not a value, so it is not drawn as a named argument.
+syn match iyiParameter "\%(^\s*\%(\%(pub\|private\|protected\|abstract\)\s\+\)*\%(def\|macro\|fun\)\s.*\)\@<=[(,]\s*\zs[*&]\?[a-z_][A-Za-z0-9_]*\%(\s*:\ze\s\)\@="
 syn match iyiInstanceVariable "@\{1,2}[a-z_][A-Za-z0-9_]*"
 syn match iyiMagic "\<__\%(DIR\|FILE\|LINE\|END_LINE\)__\>"
 syn match iyiMacroDelimiter "{{\|}}\|{%\|%}"
@@ -78,6 +81,7 @@ hi def link iyiNumber Number
 hi def link iyiSymbol Constant
 hi def link iyiQuotedSymbol Constant
 hi def link iyiNamedArgument Constant
+hi def iyiParameter ctermfg=252 guifg=Grey82
 hi def link iyiInstanceVariable Identifier
 hi def link iyiMagic PreProc
 hi def link iyiMacroDelimiter PreProc
