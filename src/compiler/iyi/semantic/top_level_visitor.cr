@@ -52,7 +52,7 @@ class Iyi::TopLevelVisitor < Iyi::SemanticVisitor
   @iyi_impl_traits = Hash(ImplDef, Type).new.compare_by_identity
   # ris: the modules whose body declares an instance field (SPEC 7.8):
   # `impl M for X` can't give another module's type fields.
-  @ris_field_modules = Set(Type).new
+  # moved to Program
 
   @last_doc : String?
 
@@ -683,7 +683,7 @@ class Iyi::TopLevelVisitor < Iyi::SemanticVisitor
     type.private = true if unexported_in_unit?(scope, node.exported?)
 
     resolve_supertraits node, type
-    @ris_field_modules << type if ris_body_has_fields?(node.body)
+    program.ris_field_modules << type if ris_body_has_fields?(node.body)
 
     node.resolved_type = type
 
@@ -796,15 +796,14 @@ class Iyi::TopLevelVisitor < Iyi::SemanticVisitor
     # it has no requirements to satisfy, and R-3 has nothing to check for it.
     trait_type = lookup_type(node.trait)
     unless trait_type.trait?
-      message = "can't implement #{trait_type}, it's a #{trait_type.type_desc}. Only a module that expects methods can be implemented"
+      message = "can't implement #{trait_type}, it's a #{trait_type.type_desc}: `impl M for X` names a module M that expects methods (SPEC 7.8)"
       if trait_type.module?
         message =
-          if @ris_field_modules.includes?(trait_type)
-            "#{trait_type} has instance fields, and a type of another module can't gain fields: " \
-            "write `include #{trait_type}` in a type's own body, in its module (SPEC 7.8)"
+          if program.ris_field_modules.includes?(trait_type) || trait_type.parents.try { |parents| !parents.empty? }
+            "#{trait_type} has instance fields or an `include`, so it is a mixin and can't be implemented: " \
+            "write `include #{trait_type}` in a type's own body (SPEC 7.8)"
           else
-            "#{trait_type} is a mixin or a namespace (an `include`, or no `expect def`), so `impl` can't " \
-            "give it to another module's type: write `include #{trait_type}` in a type's own body (SPEC 7.8)"
+            "#{trait_type} expects nothing, so it can't be implemented: give it an `expect def` (SPEC 7.8)"
           end
       end
       # iyi: `Enumerable` and `Indexable` are modules the compiler itself
@@ -833,7 +832,7 @@ class Iyi::TopLevelVisitor < Iyi::SemanticVisitor
 
     # Checked before `is_a?(ModuleType)`, which a trait would satisfy.
     if target_type.trait?
-      node.target.raise "can't implement #{trait_type} for #{target_type}, it's a trait. A trait is implemented for a type, and a trait is not one — to give every implementer of #{target_type} a default #{trait_type}, ris has no blanket impls (iyi SPEC II.7)"
+      node.target.raise "can't implement #{trait_type} for #{target_type}: #{target_type} is a module, not a type, and ris has no blanket impls — to give each type that includes #{target_type} a #{trait_type}, write `expect #{trait_type}` in #{target_type} (SPEC 7.8)"
     end
 
     # And a module that is not a trait, for the same reason a written
@@ -844,7 +843,7 @@ class Iyi::TopLevelVisitor < Iyi::SemanticVisitor
     # `impl Show for Y` beside it was accepted too, where a second impl is
     # refused everywhere else.
     if target_type.module?
-      node.target.raise "can't implement #{trait_type} for #{target_type}, it's a module. A trait is implemented for a type, and a module is not one: every type that includes #{target_type} would get #{trait_type} with no impl of its own for R-3 to check, which is the `include` hole II.8 refuses — implement #{trait_type} for each type instead (iyi SPEC II.8)"
+      node.target.raise "can't implement #{trait_type} for #{target_type}: #{target_type} is a module, not a type, so each type that includes it would get #{trait_type} unchecked — implement #{trait_type} for each type instead (SPEC 7.8)"
     end
 
     unless target_type.is_a?(ModuleType)
@@ -852,7 +851,6 @@ class Iyi::TopLevelVisitor < Iyi::SemanticVisitor
     end
 
     ris_refuse_own_type_impl node, trait_type, target_type
-    ris_check_impl_module node, trait_type, target_type
 
     check_impl_coherence node, trait_type, target_type
 
@@ -1551,7 +1549,7 @@ class Iyi::TopLevelVisitor < Iyi::SemanticVisitor
     end
 
     node.resolved_type = type
-    @ris_field_modules << type if ris_body_has_fields?(node.body)
+    program.ris_field_modules << type if ris_body_has_fields?(node.body)
 
     attach_doc type, node, annotations
 
@@ -1577,32 +1575,6 @@ class Iyi::TopLevelVisitor < Iyi::SemanticVisitor
       when Call            then exp.obj.nil? && exp.name.in?("getter", "property", "setter") && !exp.args.empty?
       else                      false
       end
-    end
-  end
-
-  # ris: rule 3 of SPEC 7.8 beyond the own type: `impl M for X` gives X
-  # no fields (counted through M's includes) and no module of a third
-  # module, which would reach X from neither its module nor M's.
-  private def ris_check_impl_module(node : ImplDef, trait_type, target_type) : Nil
-    return if node.ris_include?
-    file = node.location.try(&.filename)
-    return unless file.is_a?(String) && file.ends_with?(".ri")
-    generic = trait_type.is_a?(GenericInstanceType) ? trait_type.generic_type : trait_type
-    chain = [generic] + trait_type.ancestors.map { |mod| mod.is_a?(GenericInstanceType) ? mod.generic_type : mod }
-    if with_fields = chain.find { |mod| @ris_field_modules.includes?(mod) }
-      where = with_fields == generic ? "" : " through #{with_fields}"
-      node.raise "#{trait_type} has instance fields#{where}, and a type of another module can't gain fields: " \
-                 "write `include #{trait_type}` in #{target_type}'s own body, in its module (SPEC 7.8)"
-    end
-    home = generic.locations.try(&.first?).try(&.filename)
-    target_base = target_type.is_a?(GenericInstanceType) ? target_type.generic_type : target_type
-    target_home = target_base.locations.try(&.first?).try(&.filename)
-    chain.each do |mod|
-      next if mod == generic || mod.trait?
-      mod_home = mod.locations.try(&.first?).try(&.filename)
-      next if mod_home.nil? || mod_home == home || mod_home == target_home
-      node.raise "#{trait_type} includes #{mod}, a third module's: `impl #{trait_type} for #{target_type}` would " \
-                 "give #{target_type} #{mod}'s methods from neither its module nor #{mod}'s (SPEC 7.8)"
     end
   end
 

@@ -44,10 +44,11 @@ required method).
 | bound                            | `where T has Duck`                |
 
 `trait` and `abstract def` are removed (`abstract class` stays: no
-`new`). Every module may be included, bounded, used as a value type
-and implemented; nothing is inferred from its body except one rule:
-a module with instance fields cannot be given to a type of another
-module with `impl` (fields cannot be added from outside).
+`new`). Every module may be included and used as a value type. A
+module is a contract, which `has` bounds and `impl` gives, only when
+its body has an `expect def`, `expect B` or `type Elem` and no
+instance field and no `include`; any other module is a mixin or a
+namespace, taken only by `include` (decision 2026-12-03, SPEC 7.8).
 
 ## Example
 
@@ -110,10 +111,10 @@ def max -> Elem where Elem has Comparable
    Int32` in M's module.
 3. `impl M for X` is legal only where X is not the module's own type,
    in M's module or X's (R-3). For an own type it is refused, naming
-   `include M` in X's body. M must have no instance fields, counted
-   through M's whole include chain, and M may not include a module
-   from a third module (review 2, Blocker 2): `impl N for X` would
-   give X that module's methods from neither its module nor X's.
+   `include M` in X's body. M must be a contract: no fields and no
+   `include`. This implies the include-chain field check and the
+   third-module include check (review 2, Blocker 2); neither needs
+   a separate check, since any `include` makes M a mixin.
 4. An `expect def` is answered by a method of the type, its
    superclass or an included module, with every parameter and the
    result written (no inference: R-1 needs no body). Default methods
@@ -154,8 +155,10 @@ so each such def is listed by the check.
   include by another road.
 
 `import m::{M}` (selecting the module itself) stays legal, as in iyi.
-II.8's `impl SomeModule for X` refusal is dropped on purpose: every
-module may be implemented (rule 3 bounds it).
+II.8's `impl SomeModule for X` refusal stays for a module that is
+not a contract: if it expects nothing and has no fields or `include`,
+give it an `expect def`; with fields or an `include`, only `include`
+in a type's own body works.
 
 Messages, each naming the safe form:
 

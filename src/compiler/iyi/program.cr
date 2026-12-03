@@ -34,6 +34,29 @@ module Iyi
     # All symbols (:foo, :bar) found in the program
     getter symbols = Set(String).new
 
+    # ris: modules whose body declares instance fields (SPEC 7.8): such a
+    # module is a mixin, never a contract.
+    getter ris_field_modules = Set(Type).new
+
+    # ris: why *type* can't be a bound (SPEC 7.8), naming the safe form.
+    # A module is a contract only when it expects something and has no
+    # instance fields and no `include`.
+    def ris_not_a_bound(name : String, type : Type) : String
+      unless type.module?
+        return "#{type} is a #{type.type_desc}, and a bound is a module " \
+               "that expects methods: write `#{name} has M` with " \
+               "`module M` holding an `expect def` (SPEC 7.8)"
+      end
+      if ris_field_modules.includes?(type) || type.parents.try { |parents| !parents.empty? }
+        "#{type} has instance fields or an `include`, so it is a mixin " \
+        "and can't be a bound: bound #{name} by a module holding only " \
+        "`expect def`, `expect B`, `type Elem` and default methods (SPEC 7.8)"
+      else
+        "#{type} expects nothing, so it can't be a bound: give it an " \
+        "`expect def` (SPEC 7.8)"
+      end
+    end
+
     # Hash that prevents recursive splat expansions. For example:
     #
     # ```

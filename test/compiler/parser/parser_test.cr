@@ -4514,7 +4514,7 @@ end").as(ClassDef)
       end
 
       assert_syntax_error "trait Container\ntype Elem = String\nend",
-        "a trait declares an associated type, it does not answer it"
+        "it does not answer it: write `type"
       assert_syntax_error "impl Container for N\ntype Elem\nend",
         "an impl has to answer the associated type Elem"
       assert_syntax_error "impl Container for N\ntype Elem = String\ntype Elem = Int32\nend",
@@ -4639,7 +4639,7 @@ end").as(ClassDef)
 
       assert_syntax_error "def go : Nil where Elem : Cmp, Elem : Cmp\nend",
         "duplicate `where` bound for Elem"
-      assert_syntax_error "def go : Nil where Elem\nend", "a bound is written `Elem has Trait`"
+      assert_syntax_error "def go : Nil where Elem\nend", "a bound is written `Elem has M`"
       assert_syntax_error "def go : Nil where\nend", "expecting token 'CONST'"
 
       # `!` is not part of a name in iyi (SPEC III.1.7, decision A), so that
@@ -4815,7 +4815,7 @@ end").as(ClassDef)
           "struct U implements Greet\nend\n"                                => "not in its header: `include Greet`",
           "impl Greet, Loud for U\nend\n"                                   => "`impl Greet for U` and `impl Loud for U`",
           "impl Greet for U, V\nend\n"                                      => "`impl Greet for U` and `impl Greet for V`",
-          "impl Point\nend\n"                                               => "`impl Point` has no trait",
+          "impl Point\nend\n"                                               => "`impl Point` names no module",
           "def f : (Int32, String)\n  return 1, \"a\"\nend\n"               => "a tuple, `Tuple(Int32, String)`",
           "def hello(x : T) : String where T has Greet\n  \"\"\nend\n"        => "introduced by `forall`, which takes the same bounds: `forall T has Greet`",
           "puts App::Util::helper(1)\n"                                     => "a module's function is called with `.`: `App::Util.helper`",

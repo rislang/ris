@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# spec: 7.8@cef8c586
+# spec: 7.8@b174f887
 # One module system (SPEC 7.8), through the real verbs: `ris build` takes
 # `module M` with `expect def` and `expect B`, `include M` in a type's own
 # body (generic too, with `type Elem = T`), `impl M for X` for another
@@ -129,6 +129,8 @@ refuses() {
   fi
   grep -qF "$name.ri:$line:" <<<"$log" || fail "$name: not at line $line: $log"
   grep -qF -- "$message" <<<"$log" || fail "$name: no '$message': $log"
+  # ris has no `trait`: only a refusal of the written word may say it.
+  [ "$name" = trait ] || printf '%s\n' "$log" >>"$WORK/refusals.log"
 }
 
 printf 'trait Show\n  def show -> String\n    "s"\n  end\nend\n' >"$WORK/trait.ri"
@@ -219,7 +221,7 @@ impl Store for Int32
   end
 end
 EOF
-refuses impl_fields 6 'Store has instance fields, and a type of another module can'"'"'t gain fields'
+refuses impl_fields 6 'Store has instance fields or an `include`, so it is a mixin'
 
 # Rule 3: nor a module of a third module, through the one it implements.
 mkdir -p "$WORK/third/lib"
@@ -255,7 +257,7 @@ EOF
 if log=$(cd "$WORK/third" && "$RIS" build -o main main.ri 2>&1); then
   fail "third-module include through impl builds"
 fi
-grep -qF 'Tagged is a mixin or a namespace (an `include`' <<<"$log" ||
+grep -qF 'Tagged has instance fields or an `include`, so it is a mixin' <<<"$log" ||
   fail "third: $log"
 
 printf 'module Show\n  expect def show -> String\nend\n\nstruct D\n  extend Show\nend\n' >"$WORK/extend.ri"
@@ -276,6 +278,122 @@ end
 Cow.new
 EOF
 refuses abstract_class 5 '`expect def Animal#sound()` must be implemented by Cow'
+
+# The contract rule: `has` and `impl` take a module that expects
+# something and has no field and no `include`.
+cat >"$WORK/bound_empty.ri" <<'EOF'
+module Greet
+  def hi -> Int32
+    1
+  end
+end
+
+struct P
+  include Greet
+end
+
+def g(x: T) -> Int32 forall T has Greet
+  x.hi
+end
+
+puts g(P.new)
+EOF
+refuses bound_empty 11 'Greet expects nothing, so it can'"'"'t be a bound: give it an `expect def` (SPEC 7.8)'
+
+cat >"$WORK/bound_fields.ri" <<'EOF'
+module Greet
+  @n = 0
+  expect def hi -> Int32
+end
+
+struct P
+  include Greet
+  def hi -> Int32
+    1
+  end
+end
+
+def g(x: T) -> Int32 forall T has Greet
+  x.hi
+end
+
+puts g(P.new)
+EOF
+refuses bound_fields 13 'Greet has instance fields or an `include`, so it is a mixin and can'"'"'t be a bound'
+
+cat >"$WORK/impl_empty.ri" <<'EOF'
+module Greet
+  def hi -> Int32
+    1
+  end
+end
+
+impl Greet for Int32
+end
+EOF
+refuses impl_empty 7 'Greet expects nothing, so it can'"'"'t be implemented: give it an `expect def` (SPEC 7.8)'
+
+cat >"$WORK/impl_include.ri" <<'EOF'
+module Plain
+  def hi -> Int32
+    1
+  end
+end
+
+module Greet
+  include Plain
+end
+
+impl Greet for Int32
+end
+EOF
+refuses impl_include 11 'Greet has instance fields or an `include`, so it is a mixin and can'"'"'t be implemented: write `include Greet` in a type'"'"'s own body (SPEC 7.8)'
+
+# A mixin cannot make its includers satisfy a module dependency yet.
+cat >"$WORK/mixin_expect.ri" <<'EOF'
+module Show
+  expect def show -> String
+end
+
+module Store
+  @n = 0
+  expect Show
+end
+EOF
+refuses mixin_expect 7 'a module with fields or an `include` can'"'"'t `expect Show` yet; its includers write `include Show` themselves (SPEC 7.8)'
+
+cat >"$WORK/impl_module.ri" <<'EOF'
+module Show
+  expect def show -> String
+end
+
+module Plain
+  def hi -> Int32
+    1
+  end
+end
+
+impl Show for Plain
+  def show -> String
+    "p"
+  end
+end
+EOF
+refuses impl_module 11 'Plain is a module, not a type'
+
+cat >"$WORK/where_top.ri" <<'EOF'
+module Show
+  expect def show -> String
+end
+
+def g(x: T) -> String where T has Show
+  x.show
+end
+EOF
+refuses where_top 5 'same bounds: `forall T has Show` (SPEC 7.7)'
+
+! grep -qiw trait "$WORK/refusals.log" ||
+  fail "a refusal says trait: $(grep -iw trait "$WORK/refusals.log")"
 
 # `ris check types --fix` rewrites the old forms.
 cat >"$WORK/old.ri" <<'EOF'

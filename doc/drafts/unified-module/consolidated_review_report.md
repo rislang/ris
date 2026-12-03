@@ -155,3 +155,17 @@ Checked accurate: TlsError / RisTlsConnectionState / TlsClient
 example (tls.ri:455-502, 1064-1066, 1353, 2390, 2419-2420);
 `import m::{M}` (SPEC:1817-1819, top_level_visitor.cr:384-388);
 Steppable legal under rule 3; `extend` refusal (SPEC:1811).
+
+
+## Follow-up: contract refusal corrections (2026-12-03)
+
+Fresh-context EGM design review read the draft, SPEC 7.8 and the
+parser and semantic checks. No blockers in the narrow corrections:
+state contract eligibility before rule 3's implied include-chain and
+third-module restrictions; distinguish empty-module and mixin remedies;
+record the parser's mixin `expect B` refusal, including "yet".
+
+The review suggested retaining redundant checks defensively. Resolution:
+remove the helper instead: non-contracts are refused before it runs, and
+contracts cannot carry fields or includes. CLI probes retain field and
+third-module coverage and add the empty and include-only remedies.

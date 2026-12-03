@@ -1056,7 +1056,7 @@ describe "Semantic: iyi" do
     # trait with no impl of its own, and `struct Y; include M` answered
     # `is_a?(Showable)` true.
     it "refuses to implement a trait for a module" do
-      assert_error <<-CODE, "can't implement Showable for M, it's a module. A trait is implemented for a type"
+      assert_error <<-CODE, "can't implement Showable for M: M is a module, not a type"
         trait Showable
           abstract def show : Int32
         end
@@ -2123,7 +2123,7 @@ describe "Semantic: iyi" do
     end
 
     it "refuses a bound that is not a trait" do
-      assert_error <<-CODE, "can't bound T by App::Helpers, it's a module. A bound is a trait, and nothing else"
+      assert_error <<-CODE, "App::Helpers expects nothing, so it can't be a bound"
         module App
           module Helpers
           end
@@ -2767,7 +2767,7 @@ describe "Semantic: iyi" do
     end
 
     it "refuses a where bound that is not a trait" do
-      assert_error <<-CODE, "can't bound Elem by App::Coll::Helpers, it's a module. A bound is a trait, and nothing else"
+      assert_error <<-CODE, "App::Coll::Helpers expects nothing, so it can't be a bound"
         module App
           module Coll
             module Helpers

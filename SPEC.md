@@ -384,7 +384,13 @@ section; a removed one leaves its number unused.
   body or by an impl. A generic type's `include` holds for all its
   parameters; `type Elem = T` in its body answers M's associated type.
   `impl M for X` stays only where X is another module's type, written
-  in M's module. `where T has M` bounds a parameter. An `abstract
+  in M's module. `where T has M` bounds a parameter. A module is a
+  contract, which `has` and `impl` take, when its body has an `expect
+  def`, `expect B` or `type Elem` and no instance field and no
+  `include`; any other module is a mixin or a namespace, taken only by
+  `include`. Refused, naming the rule: `has M` or `impl M for X` with M
+  expecting nothing (give it an `expect def`) or with fields or an
+  `include` (`include M` in a type's own body). An `abstract
   class` keeps `expect def` for each concrete subclass to answer.
   Refused, naming the form: `trait X` (`module X`), `trait A has B`
   (`expect B` in A), `abstract def` (`expect def`), `impl M for X` with
@@ -392,7 +398,9 @@ section; a removed one leaves its number unused.
   reopening `struct ::X` of another module's type (`impl M for X` in
   M's module), `extend M`, a missing method ("X includes M but has no
   `m`: M expects `def m -> R`") and a module taken before one it
-  expects. `ris check --fix` rewrites the first four; an own-type
+  expects. A mixin writing `expect B` is refused: "a module with fields
+  or an `include` can't `expect B` yet; its includers write `include B`
+  themselves". `ris check --fix` rewrites the first four; an own-type
   impl's comments and methods move to the end of the type's first
   declaration, in the impl's order.
 

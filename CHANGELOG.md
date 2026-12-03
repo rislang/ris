@@ -15,6 +15,17 @@ Breaking syntax: one module system (SPEC 7.8). `trait` is `module`,
 Also one colon form (SPEC 7.7): `fun f(x: T) -> R`, `enum E -> T`, and
 bounds `T has M`.
 
+### 2026-12-03 · 7.8@b174f887
+
+* Changed 7.8: states the rule the compiler keeps: a module is a
+  contract (taken by `has` and `impl`) only when it has an `expect
+  def`, `expect B` or `type Elem` and no instance field and no
+  `include`; any other module is taken only by `include`. The refusals
+  name the rule and the safe form, including a mixin writing `expect
+  B`; no error says "trait" now.
+* Draft: `doc/drafts/unified-module/` (drift 1 closed by this rule).
+* Why: the user's decision (2026-12-03): keep the split, but say it.
+
 ### 2026-12-03 · 7.7@b7cb1364 · 7.8@cef8c586
 
 * Added 7.8: one module system. A module asks a method of its includers

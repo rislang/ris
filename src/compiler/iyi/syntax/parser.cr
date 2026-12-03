@@ -3898,7 +3898,7 @@ module Iyi
       names = nil
       each_assoc_type_decl(body) do |decl, location|
         if decl.value
-          raise "a trait declares an associated type, it does not answer it: write `type #{decl.name}`, and let each impl say what it is", location
+          raise "a module declares `type #{decl.name}`, it does not answer it: write `type #{decl.name}`, and let each type that includes it say what it is (SPEC 7.8)", location
         end
         names ||= [] of String
         if names.includes?(decl.name)
@@ -3966,7 +3966,7 @@ module Iyi
       # as that, and `fmt` died on the `*` the tree did not have.
       type_vars, splat_index = parse_type_vars
       if type_vars && splat_index
-        raise "a trait's type parameter cannot be a splat: write `#{type_vars[splat_index]}`, not `*#{type_vars[splat_index]}`", name_location
+        raise "a module's type parameter cannot be a splat: write `#{type_vars[splat_index]}`, not `*#{type_vars[splat_index]}`", name_location
       end
       skip_space
 
@@ -4046,11 +4046,11 @@ module Iyi
           # named arguments, `Greet(x: Int32)`, were dropped. `fmt` died on
           # both.
           unless name.is_a?(Path) && trait_node.suffix.none? && trait_node.named_args.nil?
-            raise "expected a trait name after `impl`", name_location
+            raise "expected a module name after `impl`: `impl M for X` (SPEC 7.8)", name_location
           end
           {name, trait_node.type_vars}
         else
-          raise "expected a trait name after `impl`", name_location
+          raise "expected a module name after `impl`: `impl M for X` (SPEC 7.8)", name_location
         end
       skip_space
 
@@ -4069,12 +4069,12 @@ module Iyi
           next_token_skip_space
           target_text = parse_union_type.to_s
         end
-        raise "an `impl` names one trait: #{traits.map { |each_trait| "`impl #{each_trait} for #{target_text}`" }.join(" and ")}, " \
-              "each holding that trait's methods", location
+        raise "an `impl` names one module: #{traits.map { |each_trait| "`impl #{each_trait} for #{target_text}`" }.join(" and ")}, " \
+              "each holding that module's methods", location
       end
       if iyi? && !@token.keyword?(:for) && (@token.type.newline? || @token.type.op_semicolon? || @token.type.eof?)
-        raise "`impl #{trait_node}` has no trait: a type's own methods are written inside its declaration, " \
-              "`struct #{trait_node}` ... `end`, and `impl` is only `impl Trait for #{trait_node}` (iyi SPEC R-3)", location
+        raise "`impl #{trait_node}` names no module: a type's own methods are written inside its declaration, " \
+              "`struct #{trait_node}` ... `end`, and `impl` is only `impl M for #{trait_node}` (SPEC 7.8)", location
       end
 
       check_ident :for
@@ -6528,9 +6528,9 @@ module Iyi
           location.line_number, location.column_number, @filename, 5)
       end
       return unless @type_nest == 0
-      refusal = SyntaxException.new("`where` bounds an associated type of the trait a method is written in; " \
+      refusal = SyntaxException.new("`where` bounds a `type Elem` of the module a method is written in; " \
                                     "a method's own type parameter is introduced by `forall`, which takes the " \
-                                    "same bounds: `forall #{name} has #{bound}` (iyi SPEC II.6, II.7)",
+                                    "same bounds: `forall #{name} has #{bound}` (SPEC 7.7)",
         location.line_number, location.column_number, @filename, 5)
       refusal.suggestion = "forall" unless free_vars
       ::raise refusal
@@ -6555,7 +6555,7 @@ module Iyi
 
         # ris: `where Elem has Cmp` (SPEC 7.7).
         unless kind = ris_bound_follows?(name)
-          raise "a bound is written `#{name} has Trait` (SPEC 7.7)", @token
+          raise "a bound is written `#{name} has M` (SPEC 7.7)", @token
         end
         bounds[name] = bound = parse_iyi_bound
         ris_old_bound(kind, name, bound, name_location)
@@ -8533,7 +8533,7 @@ module Iyi
         at = location || @token.location
         if implemented = @iyi_impl_trait
           raise "an `impl` names one type: #{inputs.map { |type| "`impl #{implemented} for #{type}`" }.join(" and ")}, " \
-                "each holding the trait's methods", at
+                "each holding the module's methods", at
         end
         raise "`#{list}` is a list of types, and a type is one: several values are a tuple, `Tuple(#{list})`, " \
               "returned as `{a, b}`; a proc type ends in `->`, `#{list} -> Nil`", at

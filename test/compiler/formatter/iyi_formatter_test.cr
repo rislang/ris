@@ -1,4 +1,4 @@
-# spec: 7.8@cef8c586
+# spec: 7.8@b174f887
 require "spec"
 require "../../../src/compiler/iyi/formatter"
 
@@ -116,10 +116,10 @@ describe "Formatter on iyi" do
   # bug formatting" and check passed or blamed a name the line lacks.
   it "refuses headers the parser used to misread" do
     {
-      "pub trait Num(*T)\nend"              => "a trait's type parameter cannot be a splat",
-      "impl Greet[0] for User\nend"         => "expected a trait name after `impl`",
-      "impl Greet* for User\nend"           => "expected a trait name after `impl`",
-      "impl Greet(x: Int32) for User\nend"  => "expected a trait name after `impl`",
+      "pub trait Num(*T)\nend"              => "a module's type parameter cannot be a splat",
+      "impl Greet[0] for User\nend"         => "expected a module name after `impl`",
+      "impl Greet* for User\nend"           => "expected a module name after `impl`",
+      "impl Greet(x: Int32) for User\nend"  => "expected a module name after `impl`",
       "case\nin\nend"                       => "requires a case expression",
       "def{ f(x : Int32) : Int32\n  x\nend" => "expecting a name after 'def', not '{'",
       "def[ f(x : Int32) : Int32\n  x\nend" => "expecting a name after 'def', not '['",
