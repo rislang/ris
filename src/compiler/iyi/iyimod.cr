@@ -2861,7 +2861,8 @@ module Iyi::IyiMod
   # had compiled from its source.
   def self.render_type_header(declaration : TypeDecl) : String
     String.build do |io|
-      io << declaration.kind.sub("generic ", "") << ' ' << declaration.name
+      # ris: a trait is written `module` (SPEC 7.8).
+      io << declaration.kind.sub("generic ", "").sub("trait", "module") << ' ' << declaration.name
 
       parameters = declaration.type_parameters
       unless parameters.empty?
@@ -2886,10 +2887,9 @@ module Iyi::IyiMod
         io << declaration.superclass
       end
 
-      supertraits = declaration.supertraits
-      unless supertraits.empty?
-        io << " has "
-        supertraits.join(io, ", ")
+      # ris: what it asks of its includers, `expect B`, opens its body.
+      declaration.supertraits.each do |supertrait|
+        io << "\n  expect " << supertrait
       end
 
       # `alias Handler = Context -> String`. The right-hand side is the type
@@ -3010,7 +3010,7 @@ module Iyi::IyiMod
       # Written as the module wrote it: `mod dump` printed `def hidden` for
       # a `private def hidden`, and `protected` was nowhere.
       io << signature.visibility << ' ' unless signature.visibility.empty?
-      io << "abstract " if signature.required
+      io << "expect " if signature.required
       io << "def "
       io << signature.receiver << '.' unless signature.receiver.empty?
       io << signature.name

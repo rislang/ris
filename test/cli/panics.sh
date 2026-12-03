@@ -184,9 +184,7 @@ cat > "$work/orp.ri" <<'EOF'
 module orp
 
 pub struct Boom
-end
-
-impl Error for Boom
+  include Error
   def message -> String
     "or_panic fired"
   end

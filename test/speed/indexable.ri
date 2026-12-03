@@ -4,9 +4,8 @@ import std/indexable::{Indexable}
 pub struct IndexOnly
   def initialize(@data: Array(Int32))
   end
-end
 
-impl Indexable for IndexOnly
+  include Indexable
   type Elem = Int32
 
   def size -> Int32

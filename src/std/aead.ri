@@ -94,9 +94,9 @@ pub struct AeadError
   def to_s -> String
     @message
   end
-end
 
-impl Error for AeadError
+  include Error
+
   def message -> String
     @message
   end

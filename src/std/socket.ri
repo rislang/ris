@@ -378,9 +378,9 @@ pub struct SocketError
       @code == 113 || @code == 101
     {% end %}
   end
-end
 
-impl Error for SocketError
+  include Error
+
   def message -> String
     "cannot #{operation}: #{reason}"
   end
@@ -3773,22 +3773,22 @@ end
 # there because they speak std/tls and std/http, which import this module,
 # and R-1 refuses the cycle - as std/http's `CookieStore` is std/cookie's
 # to implement.
-pub trait DnsUpstream
+pub module DnsUpstream
   # How a message names it: `dns.test (127.0.0.1:853) over TLS`.
-  abstract def label -> String
+  expect def label -> String
   # Whether its queries carry the ID 0: DNS over HTTPS's, which RFC 8484
   # 4.1 asks for so that an HTTP cache sees one request for one question.
   # The answer must carry the ID the query did all the same.
-  abstract def zero_id? -> Bool
+  expect def zero_id? -> Bool
   # The answer to each of *queries*, in their order, each one whole
   # message as it came; or why there are none. *timeout_ms* bounds each
   # wait on the server. An answer is matched to its query by the
   # transport - by ID over one connection, by request over HTTP - and the
   # resolver then reads it as it reads a datagram.
   # The answers are kept in *at* and put into *replies*.
-  abstract def exchange(queries: Array(String), timeout_ms: Int32, at: DnsLookup, replies: Array(String)) -> DnsError | Cancelled | Nil
+  expect def exchange(queries: Array(String), timeout_ms: Int32, at: DnsLookup, replies: Array(String)) -> DnsError | Cancelled | Nil
   # Its connections closed; the next exchange opens new ones.
-  abstract def close -> Nil
+  expect def close -> Nil
 end
 
 # What one lookup reads and keeps: answers, labels and failures' texts,

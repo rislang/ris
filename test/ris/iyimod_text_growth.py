@@ -133,9 +133,9 @@ pub struct KitError
 
   def initialize(@message: String)
   end
-end
 
-impl Error for KitError
+  include Error
+
   def message -> String
     @message
   end

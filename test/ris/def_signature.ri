@@ -1,4 +1,4 @@
-# spec: 7.7@4da6c7f6
+# spec: 7.7@b7cb1364
 # koja's def signature: `x: T`, defaults, `-> R` (errors as union members) and `fail`. Runs
 # silent; a wrong answer exits 1.
 @[OnTape]
@@ -7,9 +7,8 @@ struct ParseError
 
   def initialize(@message: String)
   end
-end
 
-impl Error for ParseError
+  include Error
 end
 
 @[OnTape]
@@ -18,9 +17,8 @@ struct RangeError
 
   def initialize(@message: String)
   end
-end
 
-impl Error for RangeError
+  include Error
 end
 
 def greet(name: String, punctuation: String = "!") -> String

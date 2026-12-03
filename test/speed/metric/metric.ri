@@ -67,11 +67,11 @@ def checksum(v: String) -> UInt32
   hash
 end
 
-trait Bench
-  abstract def name -> String
-  abstract def run -> Nil
-  abstract def result_text -> String
-  abstract def expected_text -> String
+module Bench
+  expect def name -> String
+  expect def run -> Nil
+  expect def result_text -> String
+  expect def expected_text -> String
 end
 
 def ok?(b: Bench) -> Bool
@@ -89,9 +89,9 @@ class Pidigits
     @nn = nn
     @buf = Memory.new(65536)
   end
-end
 
-impl Bench for Pidigits
+  include Bench
+
   def name -> String
     "Pidigits"
   end
@@ -186,9 +186,9 @@ class Binarytrees
     @n = n
     @res = 0
   end
-end
 
-impl Bench for Binarytrees
+  include Bench
+
   def name -> String
     "Binarytrees"
   end
@@ -323,9 +323,9 @@ class Brainfuck
   def initialize
     @res = 0
   end
-end
 
-impl Bench for Brainfuck
+  include Bench
+
   def name -> String
     "Brainfuck"
   end
@@ -448,9 +448,9 @@ class Brainfuck2
   def initialize
     @res = 0
   end
-end
 
-impl Bench for Brainfuck2
+  include Bench
+
   def name -> String
     "Brainfuck2"
   end
@@ -551,9 +551,9 @@ class Fannkuchredux
     end
     {chk, max_flips_count}
   end
-end
 
-impl Bench for Fannkuchredux
+  include Bench
+
   def name -> String
     "Fannkuchredux"
   end
@@ -710,9 +710,9 @@ class Fasta
     make_random_fasta("TWO", "IUB ambiguity codes", IUB, @n * 3)
     make_random_fasta("THREE", "Homo sapiens frequency", HOMO, @n * 5)
   end
-end
 
-impl Bench for Fasta
+  include Bench
+
   def name -> String
     "Fasta"
   end
@@ -785,9 +785,9 @@ class Knuckeotide
     table = fr[1]
     @buf.write("#{table[s].to_s}\t#{s.upcase}\n")
   end
-end
 
-impl Bench for Knuckeotide
+  include Bench
+
   def name -> String
     "Knuckeotide"
   end
@@ -820,9 +820,9 @@ class Mandelbrot
     @n = n
     @buf = Memory.new(1048576)
   end
-end
 
-impl Bench for Mandelbrot
+  include Bench
+
   def name -> String
     "Mandelbrot"
   end
@@ -943,9 +943,9 @@ class Matmul
     end
     a
   end
-end
 
-impl Bench for Matmul
+  include Bench
+
   def name -> String
     "Matmul"
   end
@@ -1114,9 +1114,9 @@ class Nbody
     b.vy = -py / SOLAR_MASS
     b.vz = -pz / SOLAR_MASS
   end
-end
 
-impl Bench for Nbody
+  include Bench
+
   def name -> String
     "Nbody"
   end
@@ -1198,9 +1198,9 @@ class RegexDna
     @clen = seq.size
     @seq = seq.to_s
   end
-end
 
-impl Bench for RegexDna
+  include Bench
+
   def name -> String
     "RegexDna"
   end
@@ -1258,9 +1258,9 @@ class Revcomp
       @buf.write("\n")
     end
   end
-end
 
-impl Bench for Revcomp
+  include Bench
+
   def name -> String
     "Revcomp"
   end
@@ -1331,9 +1331,9 @@ class Spectralnorm
   def eval_ata_times_u(u: Array(Float64)) -> Array(Float64)
     eval_at_times_u(eval_a_times_u(u))
   end
-end
 
-impl Bench for Spectralnorm
+  include Bench
+
   def name -> String
     "Spectralnorm"
   end
@@ -1400,9 +1400,9 @@ class Threadring
     @n = n
     @result = 0
   end
-end
 
-impl Bench for Threadring
+  include Bench
+
   def name -> String
     "Threadring"
   end
@@ -1456,9 +1456,9 @@ class Base64Encode
     @str3 = Base64.decode(@str2)
     @res = ""
   end
-end
 
-impl Bench for Base64Encode
+  include Bench
+
   def name -> String
     "Base64Encode"
   end
@@ -1496,9 +1496,9 @@ class Base64Decode
     @str3 = Base64.decode(@str2)
     @res = ""
   end
-end
 
-impl Bench for Base64Decode
+  include Bench
+
   def name -> String
     "Base64Decode"
   end
@@ -1659,9 +1659,9 @@ class Primes
     end
     result
   end
-end
 
-impl Bench for Primes
+  include Bench
+
   def name -> String
     "Primes"
   end
@@ -1763,9 +1763,9 @@ class JsonGenerate
   def text -> String
     @text
   end
-end
 
-impl Bench for JsonGenerate
+  include Bench
+
   def name -> String
     "JsonGenerate"
   end
@@ -1813,9 +1813,9 @@ class JsonParsePure
 
     Coord.new(x / len, y / len, z / len, "")
   end
-end
 
-impl Bench for JsonParsePure
+  include Bench
+
   def name -> String
     "JsonParsePure"
   end
@@ -1881,9 +1881,9 @@ class JsonParseSerializable
 
     Coord.new(x / len, y / len, z / len, "")
   end
-end
 
-impl Bench for JsonParseSerializable
+  include Bench
+
   def name -> String
     "JsonParseSerializable"
   end
@@ -1941,9 +1941,9 @@ class JsonParsePull
 
     Coord.new(x / len, y / len, z / len, "")
   end
-end
 
-impl Bench for JsonParsePull
+  include Bench
+
   def name -> String
     "JsonParsePull"
   end
@@ -1986,9 +1986,9 @@ class Mandelbrot2
     end
     z
   end
-end
 
-impl Bench for Mandelbrot2
+  include Bench
+
   def name -> String
     "Mandelbrot2"
   end
@@ -2132,9 +2132,9 @@ class Noise
     end
     res
   end
-end
 
-impl Bench for Noise
+  include Bench
+
   def name -> String
     "Noise"
   end
@@ -2384,9 +2384,9 @@ class Sudoku
     end
     out
   end
-end
 
-impl Bench for Sudoku
+  include Bench
+
   def name -> String
     "Sudoku"
   end
@@ -2521,9 +2521,9 @@ class TextRaytracer
     lam2 = clamp(lam1, 0.0, 1.0)
     light.color.scale(lam2 * 0.5) + obj.color.scale(0.3)
   end
-end
 
-impl Bench for TextRaytracer
+  include Bench
+
   def name -> String
     "TextRaytracer"
   end
@@ -2707,9 +2707,9 @@ class NeuralNet
     @n = n
     @res = [] of Float64
   end
-end
 
-impl Bench for NeuralNet
+  include Bench
+
   def name -> String
     "NeuralNet"
   end

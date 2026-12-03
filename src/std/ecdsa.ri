@@ -74,9 +74,9 @@ pub struct EcdsaError
   def to_s -> String
     @message
   end
-end
 
-impl Error for EcdsaError
+  include Error
+
   def message -> String
     @message
   end

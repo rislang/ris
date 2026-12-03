@@ -2670,8 +2670,8 @@ end
 # A type that can write itself as a `TapeValue`. `YAML.to_yaml` and
 # `YAML.to_any` accept any value whose type implements it, as a `derive
 # yaml_serializable` type does.
-pub trait ToYAML
-  abstract def to_yaml_any(pool: SlicePool(TapeValue)) -> TapeValue
+pub module ToYAML
+  expect def to_yaml_any(pool: SlicePool(TapeValue)) -> TapeValue
 end
 
 # `derive yaml_serializable`, in a struct or class whose fields are written

@@ -7,14 +7,42 @@ changed and why. An agent never edits the spec without one. Entries
 before 2026-10-31 name the spec by its old name, TAPE_SPEC.md; entries
 before 2026-11-11 were in SPEC_CHANGELOG.md.
 
-## 0.2.0 (2026-12-03)
+## Unreleased
 
-Breaking syntax: every signature takes the form `name: T` (SPEC 7.7).
-A def is `def f(x: T, y: U = v) -> R`, errors are members of R and
-`fail x` returns one; fields are `getter x: T`; proc literals and blocks
-are `->(x: T)`, `&: T -> R`, `&block: T -> R`. The old forms are
-refused; `ris check --fix` rewrites a project. Samples and syntax
-roundtrips now gate CI.
+Breaking syntax: one module system (SPEC 7.8). `trait` is `module`,
+`abstract def` is `expect def`, and an own type takes a module with
+`include M` in its body; `ris check --fix` rewrites a project.
+Also one colon form (SPEC 7.7): `fun f(x: T) -> R`, `enum E -> T`, and
+bounds `T has M`.
+
+### 2026-12-03 · 7.7@b7cb1364 · 7.8@cef8c586
+
+* Added 7.8: one module system. A module asks a method of its includers
+  with `expect def`, and another module with `expect B` in its body
+  (was `trait A has B`). A type takes a module with `include M` in the
+  declaration that first declares it and answers every expected method
+  there; a generic type's `include` holds for all its parameters, and
+  `type Elem = T` in its body answers an associated type. `impl M for
+  X` stays only for another module's type, in M's module; `where T has
+  M` stays. Refused naming the new form: `trait`, `abstract def`, an
+  own-type impl, `include` in a `struct ::X` reopening of another
+  module's type, `extend M`, a missing expected method ("X includes M
+  but has no `m`: M expects `def m -> R`") and a module taken before
+  one it expects. `ris check --fix` rewrites the old forms and moves an
+  own-type impl's comments and methods to the end of the type's first
+  declaration. Every .ri file in the repo moved.
+* Changed 7.7: a bound stands in `where` and `forall`; the trait
+  header's `has` moved to 7.8's `expect B`.
+* Draft: `doc/drafts/unified-module/`. EGM review 1 dropped a module
+  kind inferred from its body and the import refusal that broke std,
+  and asked for rules on generics, defaults and abstract classes.
+  Review 2 (two Blockers) limited `include` to the type's first
+  declaration (`struct ::X` reopens a type from anywhere) and refused
+  `impl` of a module that includes a third module's module; it asked
+  for the `.rimod` fields, `expect B`'s order and source, and the
+  whole-program checks named as R-1 exceptions.
+* Why: the user's decision (2026-12-03): one `module` a Ruby
+  programmer reads at sight, with iyi's compile rules kept.
 
 ### 2026-12-03 · 7.7@4da6c7f6
 
@@ -35,6 +63,15 @@ roundtrips now gate CI.
   parameter after a bound that the signature never uses to be refused.
   Why: the user's decision (2026-12-03): one colon form, so an agent
   never asks which construct takes which colon.
+
+## 0.2.0 (2026-12-03)
+
+Breaking syntax: every signature takes the form `name: T` (SPEC 7.7).
+A def is `def f(x: T, y: U = v) -> R`, errors are members of R and
+`fail x` returns one; fields are `getter x: T`; proc literals and blocks
+are `->(x: T)`, `&: T -> R`, `&block: T -> R`. The old forms are
+refused; `ris check --fix` rewrites a project. Samples and syntax
+roundtrips now gate CI.
 
 ### 2026-12-03 · 7.7@903def0b
 

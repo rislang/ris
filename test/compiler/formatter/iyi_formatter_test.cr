@@ -1,3 +1,4 @@
+# spec: 7.8@cef8c586
 require "spec"
 require "../../../src/compiler/iyi/formatter"
 
@@ -76,9 +77,9 @@ describe "Formatter on iyi" do
   assert_iyi_format "module m\n\npub enum Colour\n  Red\n  Green\nend"
   assert_iyi_format "module m\n\npub alias Bytes = Slice(UInt8)"
   assert_iyi_format "module m\n\npub annotation Checker\nend"
-  assert_iyi_format "module m\n\npub abstract class Sheet\n  abstract def title : String\nend"
-  assert_iyi_format "module m\n\npub abstract struct Shape\n  abstract def area : Int32\nend"
-  assert_iyi_format "module m\n\npub abstract def title : String"
+  assert_iyi_format "module m\n\npub abstract class Sheet\n  expect def title : String\nend"
+  assert_iyi_format "module m\n\npub abstract struct Shape\n  expect def area : Int32\nend"
+  assert_iyi_format "module m\n\npub expect def title : String"
 
   # A comment after `nil?` is the line's, as after `is_a?(T)`: the comment
   # line under `if x.nil? # c` went to column 3, and the one under `raise
@@ -94,10 +95,11 @@ describe "Formatter on iyi" do
   assert_iyi_format "unless false\n  puts 1\nend unless true"
   assert_iyi_format "if a\n  1\nelse\n  2\nend if b"
 
-  # Traits, their supertraits, and the associated types they declare.
-  assert_iyi_format "module m\n\npub trait Show\n  abstract def show : String\nend"
-  assert_iyi_format "module m\n\npub trait Ord : Cmp\n  abstract def cmp(other : self) : Int32\nend"
-  assert_iyi_format "module m\n\npub trait Each\n  type Elem\n\n  abstract def each(& : (Elem -> Nil)) : Nil\nend"
+  # Modules that expect methods, the modules they expect, and the
+  # associated types they declare (SPEC 7.8).
+  assert_iyi_format "module m\n\npub module Show\n  expect def show : String\nend"
+  assert_iyi_format "module m\n\npub module Ord\n  expect Cmp\n  expect def cmp(other : self) : Int32\nend"
+  assert_iyi_format "module m\n\npub module Each\n  type Elem\n\n  expect def each(& : (Elem -> Nil)) : Nil\nend"
 
   # R-3: an impl, its target, and the binder that introduces the target's
   # parameters.
@@ -130,7 +132,7 @@ describe "Formatter on iyi" do
   # A bound on a name the signature mentions rather than introduces (II.6),
   # inside the trait whose associated type it is - `where` outside every
   # type is refused - and one on a name it introduces (II.7).
-  assert_iyi_format "trait Seq\n  def includes?(value : Elem) : Bool where Elem : Cmp\n    true\n  end\nend"
+  assert_iyi_format "module Seq\n  type Elem\n\n  def includes?(value : Elem) : Bool where Elem : Cmp\n    true\n  end\nend"
   assert_iyi_format "module m\n\npub def announce(item : T) : String forall T : Greet\n  item.greet\nend"
 
   # A comment ending a header: the comment lines under it are the body's,
@@ -141,10 +143,10 @@ describe "Formatter on iyi" do
   assert_iyi_format "module Foo(T) # c\n  # doc\n  def f\n  end\nend"
   assert_iyi_format "def g : Int32 | Nil # c\n  # body\n  nil\nend"
   assert_iyi_format "class A\n  def self.decode(x) : String | Err # c\n    # body\n    nil\n  end\nend"
-  assert_iyi_format "trait Seq\n  def f(x : T) : Nil where T : Foo # c\n    # body\n    nil\n  end\nend"
+  assert_iyi_format "module Seq\n  type T\n\n  def f(x : T) : Nil where T : Foo # c\n    # body\n    nil\n  end\nend"
   assert_iyi_format "impl Show for Box(T) forall T # c\n  # doc\n  def show : String\n    \"x\"\n  end\nend"
   assert_iyi_format "impl Show for Box(T) forall T : Show # c\n  # doc\n  def show : String\n    \"x\"\n  end\nend"
-  assert_iyi_format "pub trait Num : Comparable # c\n  # doc\n  abstract def x : Int32\nend"
+  assert_iyi_format "pub module Num # c\n  # doc\n  expect Comparable\n  expect def x : Int32\nend"
   assert_iyi_format "x = [ # c\n  # first\n  1,\n]"
   assert_iyi_format "h = { # c\n  # first\n  1 => 2,\n}"
 
@@ -189,8 +191,9 @@ describe "Formatter on iyi" do
     # `const` has no keyword in front of it - `pub LIMIT = 42` is the name
     # itself - so it is not in the parser's `case` and is covered by the line
     # above all the same.
-    covered = Set{"trait", "import", "def", "class", "struct", "macro",
+    covered = Set{"trait", "module", "import", "def", "class", "struct", "macro",
                   "enum", "alias", "annotation", "abstract"}
+    # `pub expect def` is a word, not a keyword.
 
     (taken - covered).should be_empty
     (covered - taken).should be_empty

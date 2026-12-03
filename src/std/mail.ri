@@ -128,9 +128,9 @@ pub struct MailError
   def to_s -> String
     "mail: " + @reason
   end
-end
 
-impl Error for MailError
+  include Error
+
   def message -> String
     "mail: " + @reason
   end

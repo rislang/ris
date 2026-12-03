@@ -1,4 +1,4 @@
-# spec: 7.7@4da6c7f6
+# spec: 7.7@b7cb1364
 require "../../support/syntax"
 
 private def regex(string, options = RegexOptions::None)
@@ -4689,7 +4689,7 @@ end").as(ClassDef)
       # requirement wanted `abstract`, and the nested-def report says so.
       it "explains a bodiless def in a trait" do
         expect_raises(SyntaxException, "the `def` above it has no `end`") do
-          parse("trait Shape\n  def area : Float64\n  def name : String\nend", filename: "x.ri")
+          parse("module Shape\n  def area : Float64\n  def name : String\nend", filename: "x.ri")
         end
       end
 
@@ -4768,7 +4768,7 @@ end").as(ClassDef)
         {
           "// say hi\nputs 1\n"                                    => "`//` opens no comment here: a comment starts with `#`",
           "/* say hi */\nputs 1\n"                                 => "`/*` opens no comment here",
-          "trait G\n  def g -> String\nend\nputs 1\n"              => "`def g -> String` has no `end` of its own: it took the trait's `end`",
+          "module G\n  def g -> String\nend\nputs 1\n"             => "`def g -> String` has no `end` of its own: it took the module's `end`",
           "impl G for U {\n  def g -> String\n    \"\"\n  end\n}\n" => "`{` opens no body here",
           "def f -> Int32 | E\n  x = g()?\n  x\nend\n"             => "an error propagates with an attached `!`: `g()!`",
           "fn main() {\n  puts 1\n}\n"                             => "there is no `fn`: a function is `def main(args) -> Type`",
@@ -4781,7 +4781,7 @@ end").as(ClassDef)
           "case 3\nin 1 then puts 1\nend\n"                        => "`in 1` matches a value, and `in` matches types: a value is matched with `when 1 then ...`",
           "x = 3\nmatch x\nin 1 then puts 1\nend\n"                => "`match` at line 2 is a call here",
           "x := 5\n"                                               => "there is no `:=`",
-          "interface Greet\n  abstract def g -> String\nend\n"     => "there is no `interface`: a set of required methods is a `trait`",
+          "interface Greet\n  expect def g -> String\nend\n"       => "there is no `interface`: a set of required methods is a module",
           "xs = Array<Int32>.new\n"                                => "type arguments are written in parentheses: `Array(Int32)`",
           "def first<T>(xs: Array(T)) -> T\n  xs[0]\nend\n"         => "`def first(xs: Array(T)) -> T forall T`",
           "x = Some(1)\n"                                          => "there is no `Some(...)`",
@@ -4811,8 +4811,8 @@ end").as(ClassDef)
           "i = 0\nwhile i < 3 {\n  i += 1\n}\n"                             => "a body is not braced: `while i < 3`",
           "module app/dash-name\n"                                          => "module path segment 'dash-name' has a `-`",
           "module App::Upper\n\npub def hi : String\n  \"\"\nend\n"         => "a file's module header is its lower-case path, `module app/upper`",
-          "struct U : Greet\nend\n"                                         => "not in its header: `impl Greet for U`",
-          "struct U implements Greet\nend\n"                                => "not in its header: `impl Greet for U`",
+          "struct U : Greet\nend\n"                                         => "not in its header: `include Greet`",
+          "struct U implements Greet\nend\n"                                => "not in its header: `include Greet`",
           "impl Greet, Loud for U\nend\n"                                   => "`impl Greet for U` and `impl Loud for U`",
           "impl Greet for U, V\nend\n"                                      => "`impl Greet for U` and `impl Greet for V`",
           "impl Point\nend\n"                                               => "`impl Point` has no trait",
@@ -4835,8 +4835,8 @@ end").as(ClassDef)
           parse("def hello(x : T) : String forall T where T has Greet\n  \"\"\nend\n", filename: "x.ri")
         end
         ex.suggestion.should be_nil
-        expect_raises(SyntaxException, "`where` can't bound a requirement: every impl answers an `abstract def`") do
-          parse("trait Bag\n  type Elem\n  abstract def first : Elem where Elem has Show\nend\n", filename: "x.ri")
+        expect_raises(SyntaxException, "`where` can't bound a requirement: every includer answers an `expect def`") do
+          parse("module Bag\n  type Elem\n  expect def first : Elem where Elem has Show\nend\n", filename: "x.ri")
         end
       end
 

@@ -8,8 +8,8 @@
 @[NoSpec("std API predates spec-required; proofs follow")]
 module std/derives
 
-pub trait Show
-  abstract def show -> String
+pub module Show
+  expect def show -> String
 end
 
 # A type this module exports, implementing a trait this module exports. A derive
@@ -21,9 +21,9 @@ pub struct Name
 
   def initialize(@text: String)
   end
-end
 
-impl Show for Name
+  include Show
+
   def show -> String
     "<" + @text + ">"
   end

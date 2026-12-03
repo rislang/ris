@@ -81,9 +81,9 @@ pub struct PunycodeError
   def to_s -> String
     @message
   end
-end
 
-impl Error for PunycodeError
+  include Error
+
   def message -> String
     @message
   end
@@ -101,9 +101,9 @@ pub struct IdnaError
   def to_s -> String
     @message
   end
-end
 
-impl Error for IdnaError
+  include Error
+
   def message -> String
     @message
   end

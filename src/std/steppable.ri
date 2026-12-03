@@ -132,9 +132,8 @@ pub class NumericStepIterator(T)
     end
     acc
   end
-end
 
-impl Iterator for NumericStepIterator(T) forall T
+  include Iterator
   type Elem = T
 end
 
@@ -149,7 +148,13 @@ struct StepRefusal
   end
 end
 
-pub trait Steppable
+pub module Steppable
+  # What a step needs of a value: NumericStepIterator adds, subtracts and
+  # compares.
+  expect def +(other: self) -> self
+  expect def -(other: self) -> self
+  expect def <=>(other: self) -> Int32
+
   # Iterates from self to limit incrementing by step_val on each iteration.
   def step(*, to limit: self? = nil, by step_val: self, exclusive: ::Bool = false, &: self -> ::Nil) -> ::Nil
     iter = self.step(to: limit, by: step_val, exclusive: exclusive)

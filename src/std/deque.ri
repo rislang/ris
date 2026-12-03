@@ -417,21 +417,18 @@ pub class Deque(T)
       @start = new_start
     end
   end
-end
 
-impl Indexable for Deque(T) forall T
+  include Indexable
   type Elem = T
-end
 
-impl IndexableMutable for Deque(T) forall T
+  include IndexableMutable
   type Elem = T
 
   def unsafe_put(index: Int32, value: T) -> T
     store(slot_of(index), value)
   end
-end
 
-impl Enumerable for Deque(T) forall T
+  include Enumerable
   type Elem = T
 end
 

@@ -162,8 +162,8 @@ import app/std
 import app/reference
 import std/traits
 
-pub trait Show
-  abstract def show -> String
+pub module Show
+  expect def show -> String
 end
 
 impl Show for ::Tuple(*T) forall T
@@ -172,12 +172,13 @@ impl Show for ::Tuple(*T) forall T
   end
 end
 
-pub trait Keyed has ::Std::Traits::Hashable
-  abstract def key -> Int32
+pub module Keyed
+  expect ::Std::Traits::Hashable
+  expect def key -> Int32
 end
 
-pub trait Into(T)
-  abstract def into -> T
+pub module Into(T)
+  expect def into -> T
 end
 
 pub class Oops < ::Reference
@@ -201,25 +202,23 @@ pub class Item
       0
     end
   end
-end
 
-impl ::Std::Traits::Hashable for Item
+  include ::Std::Traits::Hashable
   def hash_key -> Int32
     @pair[0] + @pair[1]
   end
-end
 
-impl Keyed for Item
+  include Keyed
   def key -> Int32
     hash_key * 10
   end
-end
 
-impl Into(String) for Item
+  include Into(String)
   def into -> String
     "item"
   end
 end
+
 RIS
 printf 'import app/lib::{Item, Oops}\n\nitem = Item.new({3, 4})\nputs({1, "x"}.show)\nputs Oops.new.note\nputs item.hash_key\nputs item.key\nputs item.into\nputs Item.last_sum\n' > "$WORK/shadow/m.ri"
 (cd "$WORK/shadow" && "$RIS" build --emit-rimod mods -o from-source m.ri && mv app/lib.ri lib.source &&

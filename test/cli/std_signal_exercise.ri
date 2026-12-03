@@ -34,9 +34,9 @@ import std/socket::{IyiSocket}
 pub struct TimedOut
   def initialize
   end
-end
 
-impl Error for TimedOut
+  include Error
+
   def message -> String
     "a signal did not arrive within five seconds"
   end
@@ -46,9 +46,9 @@ end
 pub struct Handled
   def initialize
   end
-end
 
-impl Error for Handled
+  include Error
+
   def message -> String
     "the handler's task has seen what it waited for"
   end

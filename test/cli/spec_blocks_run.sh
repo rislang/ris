@@ -66,8 +66,8 @@ rm constants.ri
 cat > derived.ri <<'EOF'
 module derived
 
-pub trait Answer
-  abstract def answer -> Int32
+pub module Answer
+  expect def answer -> Int32
 end
 
 pub macro own(declaration)

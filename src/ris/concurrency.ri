@@ -453,9 +453,9 @@ pub struct Panicked
 
   def initialize(@text: String)
   end
-end
 
-impl Error for Panicked
+  include Error
+
   def message -> String
     text
   end

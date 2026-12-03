@@ -1866,7 +1866,7 @@ class Iyi::Call
     if owner.abstract?
       raise "undefined method '#{def_full_name(a_def.owner, a_def)}'"
     else
-      raise "abstract `def #{def_full_name(a_def.owner, a_def)}` must be implemented by #{owner}"
+      raise "`expect def #{def_full_name(a_def.owner, a_def)}` must be implemented by #{owner}"
     end
   end
 

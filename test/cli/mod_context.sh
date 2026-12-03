@@ -466,8 +466,8 @@ cd "$WORK/impls" || exit 1
 cat > geo/shape.ri <<'EOF'
 module geo/shape
 
-pub trait Shape
-  abstract def area -> Int32
+pub module Shape
+  expect def area -> Int32
 end
 
 pub struct Box
@@ -475,14 +475,14 @@ pub struct Box
 
   def initialize(@side: Int32)
   end
-end
 
-impl Shape for Box
+  include Shape
   # The area of a box.
   def area -> Int32
     side * side
   end
 end
+
 EOF
 cat > main.ri <<'EOF'
 import geo/shape::{Box}
@@ -781,10 +781,10 @@ pub struct Outer
   end
 end
 
-pub trait Container
+pub module Container
   type Elem
 
-  abstract def first_elem -> Elem
+  expect def first_elem -> Elem
 end
 
 pub alias Num = Int32 | Float64

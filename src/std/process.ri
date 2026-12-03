@@ -236,9 +236,9 @@ pub struct ProcessError
     {% end %}
     "error #{@code}"
   end
-end
 
-impl Error for ProcessError
+  include Error
+
   def message -> String
     if where = @directory
       "cannot run #{command} in #{where}: #{reason}"
@@ -279,9 +279,9 @@ pub struct ChildInputClosed
 
   def initialize(@pid: Int64)
   end
-end
 
-impl Error for ChildInputClosed
+  include Error
+
   def message -> String
     "process #{@pid} closed its input"
   end

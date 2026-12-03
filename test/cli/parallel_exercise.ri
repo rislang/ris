@@ -106,9 +106,8 @@
   struct Boom
     def initialize
     end
-  end
 
-  impl Error for Boom
+    include Error
     def message -> String
       "boom"
     end

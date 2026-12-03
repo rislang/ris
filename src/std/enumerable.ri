@@ -1,7 +1,7 @@
 # `Enumerable` — iyi SPEC II.6.
 #
 # The load-bearing abstraction of a collections library: 71 method names
-# written against a single `abstract def each`, shared by every type that
+# written against a single `expect def each`, shared by every type that
 # can yield its elements. If traits cannot express this shape, the library
 # cannot be written in the idiom the pitch promises and the ergonomics half
 # of it fails. So this file is the evidence for the claim, not an
@@ -30,7 +30,7 @@
 #
 # What this file corrected in the spec's own sketch:
 #
-#   * II.6 writes `abstract def each(&block: Elem -> Nil)`. That form
+#   * II.6 writes `expect def each(&block: Elem -> Nil)`. That form
 #     *captures* the block into a `Proc`, and a captured block cannot `return`
 #     from the enclosing method — which kills early exit in `find`, `any?`,
 #     `all?`, `none?`, `first`, `take`, `take_while`, `empty?`, `index` and
@@ -47,10 +47,10 @@ module std/enumerable
 
 import std/traits::{Comparable, Num, Hashable}
 
-pub trait Enumerable
+pub module Enumerable
   type Elem
 
-  abstract def each(&: Elem -> Nil) -> Nil
+  expect def each(&: Elem -> Nil) -> Nil
 
   # ---- building ------------------------------------------------------------
 
@@ -806,7 +806,7 @@ end
 
 # The prelude's `Array` is an `Enumerable`, which it was not: `Indexable`
 # has `impl Indexable for Array(T)` and that trait's header claimed its
-# `each` "satisfies Enumerable's abstract def each requirement" — it does
+# `each` "satisfies Enumerable's expect def each requirement" — it does
 # not, and iyi SPEC II.6 says so, prescribing the second impl that answers
 # only `type Elem`. Without this line `slice.zip(array)` did not compile
 # ("Array(Int32) does not implement Enumerable, required by `O` in `zip`"),

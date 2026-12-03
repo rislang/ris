@@ -1,4 +1,4 @@
-# spec: 7.7@4da6c7f6
+# spec: 7.7@b7cb1364
 # A def's errors are members of its return union, not a `! E` part.
 @[OnTape]
 struct ParseError
@@ -6,9 +6,8 @@ struct ParseError
 
   def initialize(@message: String)
   end
-end
 
-impl Error for ParseError
+  include Error
 end
 
 # Generate the invalid signature so the fixture itself can be formatted.

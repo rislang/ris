@@ -103,9 +103,9 @@ pub struct SSEError
   def to_s -> String
     "SSE: " + @reason
   end
-end
 
-impl Error for SSEError
+  include Error
+
   def message -> String
     "SSE: " + @reason
   end

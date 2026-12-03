@@ -22,9 +22,9 @@ struct ReadError
 
   def initialize(@text: String)
   end
-end
 
-impl Error for ReadError
+  include Error
+
   def message -> String
     text
   end

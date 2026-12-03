@@ -368,12 +368,33 @@ section; a removed one leaves its number unused.
   R`, in a `lib` or with a body), a lib struct's or union's fields, a
   `record`'s fields, a typed local (`x: T = v`) and a lib global (`$x:
   T`). An enum's base type is written `enum E -> T`; a bound, in
-  `where`, `forall` or a trait's supertraits, `T has Trait`. Refused in
-  every file, std included, with the error naming the new form, and
-  rewritten by `ris check --fix`: `x : T` and `: R` in a def, `fun`,
-  field, record, local or global; `->(x : T)`, `& : T`, `&block : T`;
-  `enum E : T`; `where T : U`, `forall T : U`, `trait A : B`. 7.3's
-  syntax rule holds except for these forms.
+  `where` or `forall`, `T has M`. Refused in every file, std included,
+  with the error naming the new form, and rewritten by `ris check
+  --fix`: `x : T` and `: R` in a def, `fun`, field, record, local or
+  global; `->(x : T)`, `& : T`, `&block : T`; `enum E : T`; `where T :
+  U`, `forall T : U`. 7.3's syntax rule holds except for these forms.
+* 7.8 One module system (doc/drafts/unified-module; iyi R-1, R-3,
+  II.6-II.8). A module asks a method of its includers with `expect def
+  m(x: T) -> R`, and another module with `expect B` in its body. A type
+  takes module M with `include M` in the declaration that first
+  declares it, in its own module, and answers every `expect def` of M
+  and of the modules M expects with a method of its own, its
+  superclass or an included module, every parameter and the result
+  written. Whoever takes M takes each B M expects, earlier in the same
+  body or by an impl. A generic type's `include` holds for all its
+  parameters; `type Elem = T` in its body answers M's associated type.
+  `impl M for X` stays only where X is another module's type, written
+  in M's module. `where T has M` bounds a parameter. An `abstract
+  class` keeps `expect def` for each concrete subclass to answer.
+  Refused, naming the form: `trait X` (`module X`), `trait A has B`
+  (`expect B` in A), `abstract def` (`expect def`), `impl M for X` with
+  X the module's own type (`include M` in X's body), `include M` in a
+  reopening `struct ::X` of another module's type (`impl M for X` in
+  M's module), `extend M`, a missing method ("X includes M but has no
+  `m`: M expects `def m -> R`") and a module taken before one it
+  expects. `ris check --fix` rewrites the first four; an own-type
+  impl's comments and methods move to the end of the type's first
+  declaration, in the impl's order.
 
 ## 8. Library
 

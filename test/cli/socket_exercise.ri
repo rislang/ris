@@ -332,9 +332,8 @@ puts "duplex: ok"
 #    read blocked the thread, the sibling could never run and the group
 #    could never cancel anything: the program would hang here.
 struct Boom
-end
+  include Error
 
-impl Error for Boom
   def message -> String
     "boom"
   end

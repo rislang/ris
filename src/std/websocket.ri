@@ -177,9 +177,9 @@ pub struct WebSocketError
   def to_s -> String
     "WebSocket: " + @reason
   end
-end
 
-impl Error for WebSocketError
+  include Error
+
   def message -> String
     "WebSocket: " + @reason
   end

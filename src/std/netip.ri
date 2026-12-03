@@ -107,9 +107,9 @@ pub struct NetipError
   def to_s -> String
     @message
   end
-end
 
-impl Error for NetipError
+  include Error
+
   def message -> String
     @message
   end
@@ -438,9 +438,9 @@ pub struct IP
     mix = (mix &* 31) &+ (@v6 ? 1 : 0)
     (mix &* 31) &+ @zone.hash
   end
-end
 
-impl Comparable for IP
+  include Comparable
+
   def <=>(other: self) -> Int32
     self <=> other
   end
@@ -617,9 +617,9 @@ pub struct Prefix
   def hash -> Int32
     (@ip.hash &* 31) &+ @length
   end
-end
 
-impl Comparable for Prefix
+  include Comparable
+
   def <=>(other: self) -> Int32
     self <=> other
   end

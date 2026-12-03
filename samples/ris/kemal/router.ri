@@ -33,8 +33,8 @@ end
 # named — and once it is named, the coercion becomes a bound. The check moves
 # from every request to compile time, and a user can now make their own type
 # returnable by implementing the trait, which Kemal cannot offer.
-pub trait IntoBody
-  abstract def into_body -> String
+pub module IntoBody
+  expect def into_body -> String
 end
 
 impl IntoBody for String
@@ -57,7 +57,7 @@ end
 
 pub abstract class Handler
   @[NoSpec("sample program; its defs are shown, not promised")]
-  abstract def call(ctx: Context) -> String
+  expect def call(ctx: Context) -> String
 end
 
 pub class BodyHandler(B) < Handler

@@ -22,9 +22,8 @@ pub class NaturalNumbers
     @current = 1
     @pulls = 0
   end
-end
 
-impl Iterator for NaturalNumbers
+  include Iterator
   type Elem = Int32
 
   def next -> Int32 | Stop

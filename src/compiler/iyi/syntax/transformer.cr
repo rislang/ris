@@ -279,6 +279,11 @@ module Iyi
       node
     end
 
+    # ris: `expect B` names a module; nothing to rewrite.
+    def transform(node : RisExpect)
+      node
+    end
+
     def transform(node : Propagate)
       node.exp = node.exp.transform(self)
       node

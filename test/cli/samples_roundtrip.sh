@@ -343,23 +343,21 @@ module kit/lib
 
 import std/enumerable::{Enumerable}
 
-pub trait Walk
-  abstract def walk(&: Int32 -> Nil) -> Nil
+pub module Walk
+  expect def walk(&: Int32 -> Nil) -> Nil
 end
 
 pub struct B
   def initialize(@n: Int32)
   end
-end
 
-impl Walk for B
+  include Walk
   def walk(&: Int32 -> Nil) -> Nil
     yield 3
     yield 4
   end
-end
 
-impl Enumerable for B
+  include Enumerable
   type Elem = Int32
 
   def each(&: Int32 -> Nil) -> Nil
@@ -370,6 +368,7 @@ impl Enumerable for B
     end
   end
 end
+
 RIS
 cat > "$TRAVEL/impl_block/main.ri" <<'RIS'
 module main
@@ -385,7 +384,7 @@ cat > "$TRAVEL/abstract_generic/kit/lib.ri" <<'RIS'
 module kit/lib
 
 pub abstract class GA(T)
-  abstract def get -> T
+  expect def get -> T
 end
 
 pub class GC(T) < GA(T)
@@ -600,11 +599,12 @@ mkdir -p "$TRAVEL/supertrait/kit"
 cat > "$TRAVEL/supertrait/kit/lib.ri" <<'RIS'
 module kit/lib
 
-pub trait Cmp(T)
-  abstract def cmp(other: T) -> Int32
+pub module Cmp(T)
+  expect def cmp(other: T) -> Int32
 end
 
-pub trait Ord(T) has Cmp(T)
+pub module Ord(T)
+  expect Cmp(T)
   def gt(other: T) -> Bool
     cmp(other) > 0
   end
@@ -620,15 +620,13 @@ struct N
 
   def initialize(@n: Int32)
   end
-end
 
-impl Cmp(N) for N
+  include Cmp(N)
   def cmp(other: N) -> Int32
     @n - other.n
   end
-end
 
-impl Ord(N) for N
+  include Ord(N)
 end
 
 puts N.new(2).gt(N.new(1))
@@ -679,8 +677,8 @@ mkdir -p "$TRAVEL/forall/kit"
 cat > "$TRAVEL/forall/kit/lib.ri" <<'RIS'
 module kit/lib
 
-pub trait Show
-  abstract def show -> String
+pub module Show
+  expect def show -> String
 end
 
 impl Show for Int32
@@ -689,9 +687,9 @@ impl Show for Int32
   end
 end
 
-pub trait Bag
+pub module Bag
   type Elem
-  abstract def items -> Array(Elem)
+  expect def items -> Array(Elem)
 
   def shown -> String where Elem has Show
     items.map { |x| x.show }.join(",")
@@ -710,9 +708,8 @@ end
 pub struct Two(T)
   def initialize(@a: T, @b: T)
   end
-end
 
-impl Bag for Two(T) forall T
+  include Bag
   type Elem = T
 
   def items -> Array(T)
@@ -874,8 +871,8 @@ cp -r "$PKG/ris.mod" "$PKG/pkg" "$BOUND/"
 cat > "$BOUND/kit/lib.ri" <<'RIS'
 module kit/lib
 
-pub trait Shape
-  abstract def area -> Int32
+pub module Shape
+  expect def area -> Int32
 end
 
 pub def area_of(x: Shape) -> Int32
@@ -895,13 +892,13 @@ pub struct Tri
   def initialize
     @name = Pkg.label
   end
-end
 
-impl Shape for Tri
+  include Shape
   def area -> Int32
     @name.size
   end
 end
+
 RIS
 printf 'module main\n\nimport kit/lib::{area_of}\nimport lib/thing::{Tri}\n\nputs area_of(Tri.new)\n' > "$BOUND/first.ri"
 printf 'module main\n\nimport kit/lib::{area_of}\nimport lib/thing::{Tri}\n\nputs Tri.new.name\n' > "$BOUND/second.ri"

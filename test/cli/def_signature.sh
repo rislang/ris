@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# spec: 7.7@4da6c7f6
+# spec: 7.7@b7cb1364
 # koja's def signature (SPEC 7.7), through the real verbs: `ris run` on a
 # new-form file prints what its `-> T | E` defs answer; `ris run` refuses
 # an old-form file, naming the new form, and `ris check types --fix`
@@ -180,9 +180,8 @@ struct ParseError
 
   def initialize(@message : String)
   end
-end
 
-impl Error for ParseError
+  include Error
 end
 
 class Counter

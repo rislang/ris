@@ -11,9 +11,9 @@ struct RoundError
   def initialize(@detail: String, subs: Array(RoundError)? = nil)
     @subs = subs ? subs.view : nil
   end
-end
 
-impl Error for RoundError
+  include Error
+
   def message -> String
     @detail
   end

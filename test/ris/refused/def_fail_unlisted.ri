@@ -1,4 +1,4 @@
-# spec: 7.7@4da6c7f6
+# spec: 7.7@b7cb1364
 # `fail` returns only an Error member of the def's `-> T`.
 @[OnTape]
 struct ParseError
@@ -6,9 +6,8 @@ struct ParseError
 
   def initialize(@message: String)
   end
-end
 
-impl Error for ParseError
+  include Error
 end
 
 @[OnTape]
@@ -17,9 +16,8 @@ struct RangeError
 
   def initialize(@message: String)
   end
-end
 
-impl Error for RangeError
+  include Error
 end
 
 def parse_age(text: String) -> Int32 | ParseError

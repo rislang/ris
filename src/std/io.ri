@@ -685,7 +685,7 @@ pub abstract class Reader < IyiIO
     super(-1_i64, 16, false)
   end
 
-  abstract def read_byte -> UInt8?
+  expect def read_byte -> UInt8?
 
   def flush -> Nil
   end

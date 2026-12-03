@@ -9,9 +9,9 @@ struct ParseError
 
   def initialize(@reason: String)
   end
-end
 
-impl Error for ParseError
+  include Error
+
   def message -> String
     @reason
   end

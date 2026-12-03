@@ -2531,9 +2531,9 @@ require "./testing"
 pub struct Cancelled
   def initialize
   end
-end
 
-impl Error for Cancelled
+  include Error
+
   def message -> String
     "cancelled"
   end

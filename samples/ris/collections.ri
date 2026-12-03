@@ -20,9 +20,8 @@ import std/enumerable::{Enumerable}
 pub struct Nums
   def initialize(@a: Array(Int32))
   end
-end
 
-impl Enumerable for Nums
+  include Enumerable
   type Elem = Int32
 
   def each(&: Int32 -> Nil) -> Nil
@@ -34,9 +33,8 @@ end
 pub struct Words
   def initialize(@a: Array(String))
   end
-end
 
-impl Enumerable for Words
+  include Enumerable
   type Elem = String
 
   def each(&: String -> Nil) -> Nil

@@ -7,8 +7,8 @@
 @[NoSpec("sample program; its defs are shown, not promised")]
 module app/greeter
 
-pub trait Greet
-  abstract def greet -> String
+pub module Greet
+  expect def greet -> String
 end
 
 pub def polite(name: String) -> String

@@ -29,6 +29,12 @@ a rename after 0.1.0 would break callers (doc/drafts/pool-t, Q5).
   `enum E -> T`, and bounds `T has Trait` in `where`, `forall` and trait
   headers. No tape in it; offer the forms and the `has` bound to iyi.
   Gate: test/cli/colon_forms.sh.
+* one module system (ris SPEC 7.8, doc/drafts/unified-module): `trait`
+  becomes `module`, `abstract def` becomes `expect def`, `trait A has B`
+  becomes `expect B` in A's body, and an own type takes a module with
+  `include M` in its body; `impl M for X` stays for another module's
+  type. No tape in it; offer the forms and the `--fix` rewrite to iyi.
+  Gate: test/cli/unified_module.sh.
 * std/int keeps its type-generation macro inside RisBits, with absolute
   type names. Pure spec blocks then avoid program runners and their
   filesystem imports. Gate: test/ris/check.sh, spec module int.

@@ -49,9 +49,9 @@ struct NotFound
 
   def initialize(@name: String)
   end
-end
 
-impl Error for NotFound
+  include Error
+
   def message -> String
     "no " + name + " here"
   end
@@ -60,9 +60,9 @@ end
 struct Refused
   def initialize
   end
-end
 
-impl Error for Refused
+  include Error
+
   def message -> String
     "refused"
   end

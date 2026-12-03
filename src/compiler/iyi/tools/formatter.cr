@@ -509,6 +509,8 @@ module Iyi
 
     def abstract_def?(node)
       case node
+      when RisExpect
+        true
       when Def
         node.abstract?
       when VisibilityModifier
@@ -1544,7 +1546,15 @@ module Iyi
       @vars.push Set(String).new
 
       write_keyword :pub, " " if node.exported?
-      write_keyword :abstract, " " if node.abstract?
+      if node.abstract?
+        if @token.keyword?(:abstract)
+          write_keyword :abstract, " "
+        else
+          # ris: `expect def` (SPEC 7.8).
+          write "expect "
+          next_token_skip_space_or_newline
+        end
+      end
 
       write_keyword :def, " ", skip_space_or_newline: false
 
@@ -3867,12 +3877,12 @@ module Iyi
 
     def visit(node : TraitDef)
       write_keyword :pub, " " if node.exported?
-      write_keyword :trait, " "
+      write_keyword :module, " "
 
       accept node.name
       format_type_vars node.type_vars, nil
 
-      if supertraits = node.supertraits
+      if (supertraits = node.supertraits) && !node.ris_expects?
         skip_space_or_newline
         ris_bound_word?
         supertraits.each_with_index do |supertrait, i|
@@ -4014,6 +4024,14 @@ module Iyi
       skip_space
       write_token :OP_BANG
 
+      false
+    end
+
+    # ris: `expect Comparable` in a module's body (SPEC 7.8).
+    def visit(node : RisExpect)
+      write "expect "
+      next_token_skip_space_or_newline
+      accept node.name
       false
     end
 

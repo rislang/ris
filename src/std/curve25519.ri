@@ -102,9 +102,9 @@ pub struct CurveError
   def to_s -> String
     @message
   end
-end
 
-impl Error for CurveError
+  include Error
+
   def message -> String
     @message
   end

@@ -50,6 +50,9 @@ class Iyi::TopLevelVisitor < Iyi::SemanticVisitor
   # And the trait each impl included, as the type has it, so a default that
   # meets one of those defs can ask how the two traits stand.
   @iyi_impl_traits = Hash(ImplDef, Type).new.compare_by_identity
+  # ris: the modules whose body declares an instance field (SPEC 7.8):
+  # `impl M for X` can't give another module's type fields.
+  @ris_field_modules = Set(Type).new
 
   @last_doc : String?
 
@@ -290,8 +293,10 @@ class Iyi::TopLevelVisitor < Iyi::SemanticVisitor
 
     attach_doc type, node, annotations
 
+    included_modules = nil
     pushing_type(type) do
       run_hooks(hook_type(superclass), type, :inherited, node) if created_new_type
+      included_modules = ris_take_included_modules(node, type, created_new_type)
       @derive_owners.push node
       begin
         node.body.accept self
@@ -310,7 +315,61 @@ class Iyi::TopLevelVisitor < Iyi::SemanticVisitor
       type.force_add_subclass
     end
 
+    included_modules.try &.each { |impl| impl.accept self }
+
     false
+  end
+
+  # ris: `include M` in a type's body, M a module that expects methods
+  # (SPEC 7.8). Taken out of the body and answered after it as iyi's
+  # `impl M for X` with no methods of its own: the type's methods, written
+  # in the body above, answer M's `expect def`s. Only in the declaration
+  # that first declares the type, in its own module (rule 2): `struct
+  # ::Int32` in another module is refused, naming `impl M for Int32`.
+  private def ris_take_included_modules(node : ClassDef, type : Type, created_new_type : Bool) : Array(ImplDef)?
+    body = node.body
+    return nil unless body.is_a?(Expressions) || body.is_a?(Include)
+    node.body = body = Expressions.new([body] of ASTNode).at(body) if body.is_a?(Include)
+    expressions = body.as(Expressions).expressions
+    impls = nil
+    expressions.each_with_index do |expression, index|
+      next unless expression.is_a?(Include)
+      written = expression.name
+      base = written.is_a?(Generic) ? written.name : written
+      next unless (included = type.lookup_type?(base)) && included.trait?
+      file = node.location.try(&.filename)
+      first = type.locations.try(&.first?).try(&.filename)
+      if !created_new_type && first && file && first != file
+        expression.raise "`include #{written}` stands in the declaration that first declares #{type}, " \
+                         "in its own module; for a type of another module write `impl #{written} for #{type}` " \
+                         "in #{written}'s module (SPEC 7.8)"
+      end
+      target =
+        if type_vars = node.type_vars
+          splat = node.splat_index
+          Generic.new(node.name.clone, type_vars.map_with_index { |var, i| i == splat ? Splat.new(Path.new(var)).as(ASTNode) : Path.new(var).as(ASTNode) }).at(node)
+        else
+          node.name.clone
+        end
+      trait_args = written.is_a?(Generic) ? written.type_vars : nil
+      assoc = nil
+      if included.is_a?(GenericTraitType) && !included.assoc_types.empty?
+        expressions.each do |exp|
+          next unless exp.is_a?(AssocTypeDecl) && (value = exp.value) && included.assoc_types.includes?(exp.name)
+          (assoc ||= {} of String => ASTNode)[exp.name] = value
+        end
+      end
+      impl = ImplDef.new(base.as(Path), target, Nop.new, node.type_vars.try(&.dup), nil, trait_args, assoc)
+      impl.ris_include = true
+      impl.at(expression)
+      (impls ||= [] of ImplDef) << impl
+      expressions[index] = Nop.new.at(expression)
+    end
+    # The associated types were read above; nothing else reads them.
+    expressions.each_with_index do |exp, index|
+      expressions[index] = Nop.new.at(exp) if exp.is_a?(AssocTypeDecl)
+    end
+    impls
   end
 
   # iyi: the scope half of `import app/greeter::*` and
@@ -624,6 +683,7 @@ class Iyi::TopLevelVisitor < Iyi::SemanticVisitor
     type.private = true if unexported_in_unit?(scope, node.exported?)
 
     resolve_supertraits node, type
+    @ris_field_modules << type if ris_body_has_fields?(node.body)
 
     node.resolved_type = type
 
@@ -736,7 +796,17 @@ class Iyi::TopLevelVisitor < Iyi::SemanticVisitor
     # it has no requirements to satisfy, and R-3 has nothing to check for it.
     trait_type = lookup_type(node.trait)
     unless trait_type.trait?
-      message = "can't implement #{trait_type}, it's a #{trait_type.type_desc}. Only a trait can be implemented"
+      message = "can't implement #{trait_type}, it's a #{trait_type.type_desc}. Only a module that expects methods can be implemented"
+      if trait_type.module?
+        message =
+          if @ris_field_modules.includes?(trait_type)
+            "#{trait_type} has instance fields, and a type of another module can't gain fields: " \
+            "write `include #{trait_type}` in a type's own body, in its module (SPEC 7.8)"
+          else
+            "#{trait_type} is a mixin or a namespace (an `include`, or no `expect def`), so `impl` can't " \
+            "give it to another module's type: write `include #{trait_type}` in a type's own body (SPEC 7.8)"
+          end
+      end
       # iyi: `Enumerable` and `Indexable` are modules the compiler itself
       # declares, so in an .ri file without `import std/enumerable` the name
       # found that module and the refusal said "it's a generic module",
@@ -780,6 +850,9 @@ class Iyi::TopLevelVisitor < Iyi::SemanticVisitor
     unless target_type.is_a?(ModuleType)
       node.target.raise "can't implement a trait for #{target_type}, it's a #{target_type.type_desc}"
     end
+
+    ris_refuse_own_type_impl node, trait_type, target_type
+    ris_check_impl_module node, trait_type, target_type
 
     check_impl_coherence node, trait_type, target_type
 
@@ -915,6 +988,24 @@ class Iyi::TopLevelVisitor < Iyi::SemanticVisitor
     false
   end
 
+  # ris: `impl M for X` where this file first declares X (SPEC 7.8): the
+  # type takes the module in its own body. A `.rimod` writes its impls
+  # back as `impl`, and a macro's expansion is the macro's text.
+  private def ris_refuse_own_type_impl(node : ImplDef, trait_type, target_type) : Nil
+    return if node.ris_include?
+    file = node.location.try(&.filename)
+    return unless file.is_a?(String) && file.ends_with?(".ri")
+    base = target_type.is_a?(GenericInstanceType) ? target_type.generic_type : target_type
+    first = base.locations.try(&.first?).try(&.filename)
+    return unless first == file
+    # Definition typing's witness of a module is the compiler's (SPEC 7.8).
+    return if base.to_s.includes?("IyiDefTypeWitness")
+    trait = (trait_args = node.trait_args) ? "#{node.trait}(#{trait_args.join(", ")})" : node.trait.to_s
+    name = base.to_s.split("::").last.sub(/\(.*/, "")
+    node.raise "#{name} is this module's own type: write `include #{trait}` in #{name}'s body, " \
+               "with the impl's methods beside it (SPEC 7.8); `ris check --fix` makes the edit"
+  end
+
   # iyi: the `def`s written directly in an impl's body.
   #
   # Directly: anything deeper belongs to a type declared in there and is not
@@ -931,6 +1022,12 @@ class Iyi::TopLevelVisitor < Iyi::SemanticVisitor
   # iyi: `type Elem` outside a trait or an impl body. The parser marks the ones
   # that sit directly in such a body; anything else reaching here is nested
   # inside a type declared in that body, where it means nothing.
+  # ris: `expect B` was read into the module's requirements when it was
+  # declared (`resolve_supertraits`); it declares nothing more.
+  def visit(node : RisExpect)
+    false
+  end
+
   def visit(node : AssocTypeDecl)
     unless node.in_type_body?
       node.raise "an associated type can only be declared directly in a trait or an impl body"
@@ -1032,6 +1129,11 @@ class Iyi::TopLevelVisitor < Iyi::SemanticVisitor
     missing = required.reject { |supertrait| target_type.implements?(supertrait) }
     return if missing.empty?
 
+    if node.ris_include?
+      names = missing.map { |supertrait| iyi_trait_label(supertrait) }
+      node.raise "#{label} expects #{names.join(", ")}: include #{names.join(", ")} before #{label}, " \
+                 "or write `impl #{names.first} for #{target_type}` in #{names.first}'s module (SPEC 7.8)"
+    end
     node.raise "impl #{label} for #{target_type} needs #{missing.size == 1 ? "an impl" : "impls"} of #{missing.map { |supertrait| iyi_trait_label(supertrait) }.join(", ")} for #{target_type} first: #{label} requires its implementers to implement #{missing.size == 1 ? "it" : "them"} — see iyi SPEC II.6"
   end
 
@@ -1339,10 +1441,22 @@ class Iyi::TopLevelVisitor < Iyi::SemanticVisitor
 
     unless missing.empty?
       missing.sort!
+      if node.ris_include?
+        name = missing.first
+        expected = trait_type.lookup_defs(name.lchop("self.")).find(&.abstract?) ||
+                   trait_type.metaclass.lookup_defs(name.lchop("self.")).find(&.abstract?)
+        signature = expected ? ris_expected_signature(expected) : "def #{name}"
+        node.raise "#{target_type} includes #{trait_type} but has no `#{name}`: #{trait_type} expects `#{signature}`"
+      end
       node.raise "impl #{trait_type} for #{target_type} is missing #{missing.size == 1 ? "a method" : "methods"} required by the trait: #{missing.join(", ")}"
     end
 
     check_impl_answers node, trait_type, target_type
+  end
+
+  # ris: an `expect def` as its includer writes it: `def quack -> String`.
+  private def ris_expected_signature(a_def : Def) : String
+    IyiMod.render_signature(IyiMod.signature(a_def)).sub(/\A(\w+ )?expect /, "")
   end
 
   # iyi: a method of the required name answers a requirement only if it
@@ -1437,6 +1551,7 @@ class Iyi::TopLevelVisitor < Iyi::SemanticVisitor
     end
 
     node.resolved_type = type
+    @ris_field_modules << type if ris_body_has_fields?(node.body)
 
     attach_doc type, node, annotations
 
@@ -1449,6 +1564,46 @@ class Iyi::TopLevelVisitor < Iyi::SemanticVisitor
     end
 
     false
+  end
+
+  # ris: whether a module's body declares an instance field: `@x = v`,
+  # `@x: T`, or a `getter`/`property` with a type (SPEC 7.8).
+  private def ris_body_has_fields?(body : ASTNode) : Bool
+    expressions = body.is_a?(Expressions) ? body.expressions : [body]
+    expressions.any? do |exp|
+      case exp
+      when Assign          then exp.target.is_a?(InstanceVar)
+      when TypeDeclaration then exp.var.is_a?(InstanceVar)
+      when Call            then exp.obj.nil? && exp.name.in?("getter", "property", "setter") && !exp.args.empty?
+      else                      false
+      end
+    end
+  end
+
+  # ris: rule 3 of SPEC 7.8 beyond the own type: `impl M for X` gives X
+  # no fields (counted through M's includes) and no module of a third
+  # module, which would reach X from neither its module nor M's.
+  private def ris_check_impl_module(node : ImplDef, trait_type, target_type) : Nil
+    return if node.ris_include?
+    file = node.location.try(&.filename)
+    return unless file.is_a?(String) && file.ends_with?(".ri")
+    generic = trait_type.is_a?(GenericInstanceType) ? trait_type.generic_type : trait_type
+    chain = [generic] + trait_type.ancestors.map { |mod| mod.is_a?(GenericInstanceType) ? mod.generic_type : mod }
+    if with_fields = chain.find { |mod| @ris_field_modules.includes?(mod) }
+      where = with_fields == generic ? "" : " through #{with_fields}"
+      node.raise "#{trait_type} has instance fields#{where}, and a type of another module can't gain fields: " \
+                 "write `include #{trait_type}` in #{target_type}'s own body, in its module (SPEC 7.8)"
+    end
+    home = generic.locations.try(&.first?).try(&.filename)
+    target_base = target_type.is_a?(GenericInstanceType) ? target_type.generic_type : target_type
+    target_home = target_base.locations.try(&.first?).try(&.filename)
+    chain.each do |mod|
+      next if mod == generic || mod.trait?
+      mod_home = mod.locations.try(&.first?).try(&.filename)
+      next if mod_home.nil? || mod_home == home || mod_home == target_home
+      node.raise "#{trait_type} includes #{mod}, a third module's: `impl #{trait_type} for #{target_type}` would " \
+                 "give #{target_type} #{mod}'s methods from neither its module nor #{mod}'s (SPEC 7.8)"
+    end
   end
 
   private def check_reopened_generic(generic, node, new_type_vars)
@@ -1645,7 +1800,7 @@ class Iyi::TopLevelVisitor < Iyi::SemanticVisitor
 
     if node.abstract?
       if (target_type.class? || target_type.struct?) && !target_type.abstract?
-        node.raise "can't define abstract def on non-abstract #{target_type.type_desc}"
+        node.raise "can't define expect def on non-abstract #{target_type.type_desc}"
       end
       if target_type.metaclass?
         # iyi: a trait may require a class-level method —
@@ -1655,7 +1810,7 @@ class Iyi::TopLevelVisitor < Iyi::SemanticVisitor
         # abstract def on a metaclass has nobody it could oblige, because only
         # a trait has implementers whose class methods are checked.
         unless current_type.trait?
-          node.raise "can't define abstract def on metaclass"
+          node.raise "can't define expect def on metaclass"
         end
       end
     end
@@ -2845,8 +3000,13 @@ class Iyi::TopLevelVisitor < Iyi::SemanticVisitor
     # Checked before the generic branch: a bare `include Into` on a generic
     # trait is a trait mistake, not a missing-type-arguments one.
     if type.trait? && !from_impl
-      directive = kind.extended? ? "extend" : "include"
-      node_name.raise "can't #{directive} #{type}, it's a trait. A type implements a trait by having an `impl #{type} for #{current_type.instance_type}`, which is what lets the orphan rule check it — see iyi SPEC R-3"
+      if kind.extended?
+        node_name.raise "`extend #{type}` is refused: a type takes a module with `include #{type}` in its own body (SPEC 7.8)"
+      end
+      if current_type.module?
+        node_name.raise "a module asks for another with `expect #{type}`: whoever takes #{current_type} takes #{type} too (SPEC 7.8)"
+      end
+      node_name.raise "`include #{type}` stands directly in the body of the declaration that first declares #{current_type.instance_type} (SPEC 7.8)"
     end
 
     case type

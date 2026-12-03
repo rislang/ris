@@ -104,9 +104,9 @@ pub struct SmtpError
   def to_s -> String
     message
   end
-end
 
-impl Error for SmtpError
+  include Error
+
   def message -> String
     return "SMTP: " + @reason if @code == 0
     "SMTP: #{@reason}: #{@code} #{@reply.gsub("\n", " / ")}"

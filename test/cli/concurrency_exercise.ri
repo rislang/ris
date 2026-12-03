@@ -117,9 +117,9 @@ end
 pub struct TaskFailed
   def initialize
   end
-end
 
-impl Error for TaskFailed
+  include Error
+
   def message -> String
     "the failing task's error"
   end

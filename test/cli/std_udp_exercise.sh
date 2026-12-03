@@ -345,9 +345,7 @@ puts "closed under a parked receive: #{closed_answer}"
 # A group cancelled by a sibling's error releases the parked receive too,
 # and the ? variant asked beside a parked sibling answers nil at once.
 struct Boom
-end
-
-impl Error for Boom
+  include Error
   def message -> String
     "boom"
   end

@@ -318,9 +318,8 @@ pub class DnsOverTls
     return DnsError.new(DnsError::TIMED_OUT, "", label) if timed_out
     DnsError.new(DnsError::UNREACHABLE, "", label, why)
   end
-end
 
-impl DnsUpstream for DnsOverTls
+  include DnsUpstream
 end
 
 # DNS over HTTPS to one URL: see the module's header.
@@ -477,7 +476,6 @@ pub class DnsOverHttps
   private def self.oversized(label: String) -> DnsError
     DnsError.new(DnsError::MALFORMED, "", label, "oversized: an answer past #{MAX_ANSWER} bytes, longer than any DNS message")
   end
-end
 
-impl DnsUpstream for DnsOverHttps
+  include DnsUpstream
 end

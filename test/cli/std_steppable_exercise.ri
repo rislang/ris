@@ -44,9 +44,8 @@ pub struct StepInt
   def to_s -> String
     @val.to_s
   end
-end
 
-impl Steppable for StepInt
+  include Steppable
 end
 
 def assert_true(msg: String, cond: Bool) -> Nil

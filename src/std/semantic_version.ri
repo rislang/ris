@@ -210,9 +210,9 @@ pub struct SemanticVersion
     text.each_byte { |b| return false unless b >= 48_u8 && b <= 57_u8 }
     true
   end
-end
 
-impl Comparable for SemanticVersion
+  include Comparable
+
   def <=>(other: self) -> Int32
     self <=> other
   end

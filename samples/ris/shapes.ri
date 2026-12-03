@@ -13,18 +13,18 @@
 @[NoSpec("sample program; its defs are shown, not promised")]
 module samples/shapes
 
-trait Shape
+module Shape
   # A requirement says so: `abstract`. A plain `def` here opens a body.
-  abstract def area -> Float64
-  abstract def name -> String
+  expect def area -> Float64
+  expect def name -> String
 end
 
 struct Circle
   def initialize(@radius: Float64)
   end
-end
 
-impl Shape for Circle
+  include Shape
+
   def area -> Float64
     3.14159 * @radius * @radius
   end
@@ -37,9 +37,9 @@ end
 struct Rect
   def initialize(@width: Float64, @height: Float64)
   end
-end
 
-impl Shape for Rect
+  include Shape
+
   def area -> Float64
     @width * @height
   end

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# spec: 7.7@4da6c7f6
+# spec: 7.7@b7cb1364
 # One colon form (SPEC 7.7), through the real verbs: `ris build` takes
 # `fun f(x: T) -> R`, lib fields `x: T`, `record P, x: T` and
 # `record(P, x: T)`, typed locals `x: T = v`, lib globals `$x: T`,
@@ -35,11 +35,12 @@ enum Level -> Int32
   High
 end
 
-trait Showy
-  abstract def show -> String
+module Showy
+  expect def show -> String
 end
 
-trait Loud has Showy
+module Loud
+  expect Showy
 end
 
 record P, x: Int32, y: Int32
@@ -114,9 +115,10 @@ check_old field 'x: Int32' $'class A\n  getter x : Int32 = 1\nend'
 check_old enum 'enum Level -> Int32' $'enum Level : Int32\n  Low\nend'
 check_old forall 'T has Comparable' \
   $'def big(a: T) -> T forall T : Comparable\n  a\nend'
-check_old trait 'trait Loud has Comparable' $'trait Loud : Comparable\nend'
+check_old trait 'a trait is written `module Loud`, with `expect Comparable`' \
+  $'trait Loud : Comparable\nend'
 check_old where 'Elem has Comparable' \
-  $'trait Box\n  type Elem\n  def top -> Int32 where Elem : Comparable\n    1\n  end\nend'
+  $'module Box\n  type Elem\n  def top -> Int32 where Elem : Comparable\n    1\n  end\nend'
 # The other bound spellings an agent may try.
 for spelling in '< Comparable' 'impl Comparable' 'is Comparable' ':Comparable'; do
   check_old "bound_${#spelling}" 'a bound is written `T has Comparable`' \

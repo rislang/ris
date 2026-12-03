@@ -59,9 +59,9 @@ struct LexError
 
   def initialize(@reason: String, @at: Int32)
   end
-end
 
-impl Error for LexError
+  include Error
+
   def message -> String
     "#{@reason} at byte #{@at}"
   end

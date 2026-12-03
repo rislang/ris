@@ -279,9 +279,9 @@ pub struct Path
       w.finish
     end
   {% end %}
-end
 
-impl Comparable for Path
+  include Comparable
+
   def <=>(other: self) -> Int32
     self <=> other
   end

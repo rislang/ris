@@ -139,9 +139,9 @@ pub struct TimeParseError
   def to_s -> String
     @message
   end
-end
 
-impl Error for TimeParseError
+  include Error
+
   def message -> String
     @message
   end
@@ -388,9 +388,9 @@ pub struct Span
       "#{prefix}#{body}"
     end
   end
-end
 
-impl Comparable for Span
+  include Comparable
+
   def <=>(other: self) -> Int32
     self <=> other
   end
@@ -410,9 +410,9 @@ pub struct LocationError
   def to_s -> String
     @message
   end
-end
 
-impl Error for LocationError
+  include Error
+
   def message -> String
     @message
   end
@@ -4055,9 +4055,9 @@ pub struct Time
       end
     end
   end
-end
 
-impl Comparable for Time
+  include Comparable
+
   def <=>(other: self) -> Int32
     self <=> other
   end

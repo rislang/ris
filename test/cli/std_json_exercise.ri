@@ -444,9 +444,9 @@ struct Point
 
   def initialize(@x: Int32, @y: Float64)
   end
-end
 
-impl ToJSON for Point
+  include ToJSON
+
   def to_json(json: Builder) -> Nil
     json.object do
       json.field("x", @x)

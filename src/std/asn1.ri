@@ -90,9 +90,9 @@ pub struct Asn1Error
   def to_s -> String
     @message
   end
-end
 
-impl Error for Asn1Error
+  include Error
+
   def message -> String
     @message
   end

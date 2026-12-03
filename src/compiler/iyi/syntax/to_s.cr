@@ -489,19 +489,24 @@ module Iyi
 
     def visit(node : TraitDef)
       @str << "pub " if node.exported?
-      @str << "trait "
+      # ris: a module that expects methods (SPEC 7.8); `trait` is gone.
+      @str << "module "
       node.name.accept self
       if type_vars = node.type_vars
         @str << '(' << type_vars.join(", ") << ')'
       end
-      if supertraits = node.supertraits
-        @str << (ris_node?(node) ? " has " : " : ")
-        supertraits.each_with_index do |supertrait, i|
-          @str << ", " if i > 0
-          supertrait.accept self
+      newline
+      # Written in the body as `expect B` when the parser read them there.
+      if (supertraits = node.supertraits) && !node.ris_expects?
+        with_indent do
+          supertraits.each do |supertrait|
+            append_indent
+            @str << "expect "
+            supertrait.accept self
+            newline
+          end
         end
       end
-      newline
       accept_with_indent(node.body)
       append_indent
       @str << "end"
@@ -529,6 +534,12 @@ module Iyi
       else
         @str << ".or_panic"
       end
+      false
+    end
+
+    def visit(node : RisExpect)
+      @str << "expect "
+      node.name.accept self
       false
     end
 
@@ -984,7 +995,8 @@ module Iyi
     end
 
     def visit(node : Def)
-      @str << "abstract " if node.abstract?
+      # ris: a required method is `expect def` (SPEC 7.8).
+      @str << "expect " if node.abstract?
       @str << "def "
       if node_receiver = node.receiver
         node_receiver.accept self

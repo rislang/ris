@@ -153,8 +153,8 @@ end
 
 # A type that can write itself into a `Builder`. `JSON.to_json` accepts any
 # value whose type implements it, as a `derive serializable` type does.
-pub trait ToJSON
-  abstract def to_json(json: Builder) -> Nil
+pub module ToJSON
+  expect def to_json(json: Builder) -> Nil
 end
 
 # `derive serializable`, in a struct or class whose fields are written with
@@ -876,9 +876,9 @@ pub struct Any
   def inspect -> String
     to_json
   end
-end
 
-impl ToJSON for Any
+  include ToJSON
+
   def to_json(json: Builder) -> Nil
     @document.to_json(json, @index)
   end
@@ -4171,8 +4171,8 @@ end
 # A writer on the tape writes a JSON document after what it holds:
 # `w.json { |json| ... }` is `JSON.write(w) { |json| ... }`, with the
 # writer, and so the tape, first on the line.
-pub trait WritesJSON
-  abstract def json(indent: String | Int32 | Nil = nil, ascii_only: Bool = false, &: Writer -> Nil) -> Nil
+pub module WritesJSON
+  expect def json(indent: String | Int32 | Nil = nil, ascii_only: Bool = false, &: Writer -> Nil) -> Nil
 end
 
 impl WritesJSON for String::Builder

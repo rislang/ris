@@ -97,9 +97,9 @@ pub struct RouterError
   def to_s -> String
     "Router: " + @reason
   end
-end
 
-impl Error for RouterError
+  include Error
+
   def message -> String
     "Router: " + @reason
   end

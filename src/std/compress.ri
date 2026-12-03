@@ -63,9 +63,9 @@ pub struct CompressError
   def to_s -> String
     @message
   end
-end
 
-impl Error for CompressError
+  include Error
+
   def message -> String
     @message
   end
