@@ -29,10 +29,10 @@
 # with `roundsd`.
 @[NoSpec("compiler runtime predates spec-required; proofs follow")]
 lib LibIyiRounding
-  fun copysign = "llvm.copysign.f64"(x : Float64, sign : Float64) : Float64
+  fun copysign = "llvm.copysign.f64"(x: Float64, sign: Float64) -> Float64
   {% if (flag?(:aarch64) || flag?(:riscv64)) %}
-    fun floor = "llvm.floor.f64"(x : Float64) : Float64
-    fun ceil = "llvm.ceil.f64"(x : Float64) : Float64
+    fun floor = "llvm.floor.f64"(x: Float64) -> Float64
+    fun ceil = "llvm.ceil.f64"(x: Float64) -> Float64
   {% end %}
 end
 

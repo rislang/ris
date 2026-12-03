@@ -4,6 +4,11 @@
 #     def f : R                     ->  def f -> R
 #     def f(& : T)                  ->  def f(&: T)
 #     ->(x : T) { }                 ->  ->(x: T) { }
+#     fun f(x : T) : R              ->  fun f(x: T) -> R
+#     x : T = v, $x : T, lib fields ->  x: T = v, $x: T, x: T
+#     enum E : T                    ->  enum E -> T
+#     forall T : U, where T : U     ->  forall T has U, where T has U
+#     trait A : B                   ->  trait A has B
 #
 # The old form is refused; the refusal carries this same edit, one def at a
 # time. A file written before the change holds hundreds, so `fix` makes
@@ -23,19 +28,31 @@ module Iyi
     # there is none, or the file does not parse (the compile after says why).
     def self.rewrite(text : String, filename : String) : {String, Int32}?
       return nil unless text.includes?(':')
-      parser = Parser.new(text)
-      parser.filename = filename
-      parser.iyi_source_only = true
-      # The spec section too: its `private def` helpers and blocks follow
-      # the first `spec`, and a build drops them before this sees the tree.
-      parser.ris_keep_spec = true
-      parser.ris_collect_old_params = true
-      nodes = parser.parse
       olds = [] of RisOldSignature
       collector = Collector.new(olds)
-      nodes.accept(collector)
-      procs = parser.ris_old_proc_params
-      return nil if olds.empty? && collector.fields.empty? && procs.empty?
+      procs = [] of ASTNode
+      colons = [] of {Location, String}
+      collect(text, filename, collector, procs, colons)
+      # A `{% if flag?(...) %}` branch is macro text the parse above did not
+      # read. Each is read alone, from a copy of the file blank but for the
+      # branch and with its macro tags blanked, so its locations are the
+      # file's; one that does not parse alone is left to the compile.
+      file_chars = text.chars
+      collector.macro_ifs.each do |macro_if|
+        {macro_if.then, macro_if.else}.each do |branch|
+          next unless range = branch_range(branch, file_chars)
+          blank = blank_except(file_chars, *range)
+          begin
+            collect(blank, filename, collector, procs, colons)
+          rescue CodeError
+            # A branch in a `lib` holds `fun`s and fields: read it as one.
+            if wrapped = in_lib(blank, file_chars, *range)
+              collect(wrapped, filename, collector, procs, colons) rescue nil
+            end
+          end
+        end
+      end
+      return nil if olds.empty? && collector.fields.empty? && procs.empty? && colons.empty?
 
       chars = text.chars
       starts = line_starts(chars)
@@ -58,7 +75,17 @@ module Iyi
           spans << {colon[0], at, ": "}
         end
       end
+      # `fun`, lib fields and globals, locals, `enum E : T`, bounds.
+      colons.each do |(location, written)|
+        next unless location.filename == filename
+        at = offset(starts, location)
+        next unless 0 < at <= chars.size
+        if colon = colon_span(chars, 0, at)
+          spans << {colon[0], at, written}
+        end
+      end
       return nil if spans.empty?
+      spans.uniq!(&.[0])
       spans.sort_by!(&.[0])
       rewritten = String.build do |io|
         at = 0
@@ -75,10 +102,71 @@ module Iyi
       nil
     end
 
+    # The character range of a macro branch: its first node's start to its
+    # last node's end.
+    private def self.branch_range(branch : ASTNode, chars : Array(Char)) : {Int32, Int32}?
+      nodes = branch.is_a?(Expressions) ? branch.expressions : [branch]
+      return nil unless (first = nodes.first?) && (from = first.location) && (to = nodes.last.end_location)
+      starts = line_starts(chars)
+      {offset(starts, from), Math.min(offset(starts, to) + 1, chars.size)}
+    end
+
+    # *chars* with every character outside from...to, and every `{% %}` and
+    # `{{ }}` inside it, a space; newlines stay.
+    private def self.blank_except(chars : Array(Char), from : Int32, to : Int32) : String
+      String.build do |io|
+        i = 0
+        while i < chars.size
+          char = chars[i]
+          if from <= i < to && char == '{' && chars[i + 1]?.in?('%', '{')
+            close = chars[i + 1] == '%' ? '%' : '}'
+            j = i + 2
+            while j < to && !(chars[j] == close && chars[j + 1]? == '}')
+              j += 1
+            end
+            (i..Math.min(j + 1, chars.size - 1)).each { |k| io << (chars[k] == '\n' ? '\n' : ' ') }
+            i = j + 2
+            next
+          end
+          io << (char == '\n' || from <= i < to ? char : ' ')
+          i += 1
+        end
+      end
+    end
+
+    # *blank* with `lib Z` written over the macro tag that opens the branch
+    # at from...to and `end` over the one that closes it; nil when the tags
+    # are too short or not found.
+    private def self.in_lib(blank : String, chars : Array(Char), from : Int32, to : Int32) : String?
+      open = (0...from).reverse_each.find { |i| chars[i] == '{' && chars[i + 1]? == '%' }
+      close = (to...chars.size).find { |i| chars[i] == '{' && chars[i + 1]? == '%' }
+      return nil unless open && close
+      return nil unless chars[open, 6].none?('\n') && chars[close, 3].none?('\n')
+      wrapped = blank.chars
+      "lib Z;".each_char_with_index { |char, i| wrapped[open + i] = char }
+      "end".each_char_with_index { |char, i| wrapped[close + i] = char }
+      wrapped.join
+    end
+
+    private def self.collect(text : String, filename : String, collector : Collector, procs : Array(ASTNode), colons : Array({Location, String})) : Nil
+      parser = Parser.new(text)
+      parser.filename = filename
+      parser.iyi_source_only = true
+      # The spec section too: its `private def` helpers and blocks follow
+      # the first `spec`, and a build drops them before this sees the tree.
+      parser.ris_keep_spec = true
+      parser.ris_collect_old_params = true
+      nodes = parser.parse
+      nodes.accept(collector)
+      procs.concat(parser.ris_old_proc_params)
+      colons.concat(parser.ris_old_colons)
+    end
+
     # Every def the parser read, in a type, a module or at the top level,
     # and every field declared `@x : T` or `getter x : T`: {name, type}.
     class Collector < Visitor
       getter fields = [] of {Location, Location}
+      getter macro_ifs = [] of MacroIf
 
       def initialize(@olds : Array(RisOldSignature))
       end
@@ -88,6 +176,11 @@ module Iyi
           @olds << old
         end
         false
+      end
+
+      def visit(node : MacroIf) : Bool
+        @macro_ifs << node
+        true
       end
 
       def visit(node : TypeDeclaration) : Bool

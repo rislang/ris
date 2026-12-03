@@ -184,7 +184,7 @@ case "$(uname -s)" in
   *) missing_library="-lnosuchlib_annotations_probe" ;;
 esac
 refuses "bogus Link library" bad_lib "$missing_library" \
-  $'@[Link("nosuchlib_annotations_probe")]\nlib LibMissing\n  fun nosuch_annotations_probe_sym : Int32\nend\nputs LibMissing.nosuch_annotations_probe_sym'
+  $'@[Link("nosuchlib_annotations_probe")]\nlib LibMissing\n  fun nosuch_annotations_probe_sym -> Int32\nend\nputs LibMissing.nosuch_annotations_probe_sym'
 
 echo
 echo "== deprecation warning after import"

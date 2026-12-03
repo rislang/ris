@@ -118,7 +118,7 @@ puts "as a type       #{describe(n)} / #{describe(w)}"
 # What this sample would report as an error
 # ---------------------------------------------------------------------------
 #
-# * `Words.new([...]).sum` — `sum` is bounded `where Elem : Num` and
+# * `Words.new([...]).sum` — `sum` is bounded `where Elem has Num` and
 #   `String` implements `Comparable` but not `Num`. The error names the element
 #   type and the bound rather than failing somewhere inside the method body.
 #

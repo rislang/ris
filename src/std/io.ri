@@ -179,10 +179,10 @@ end
   module PipeSys
     {% if flag?(:darwin) %}
       lib LibPipe
-        fun pipe(fds : Int32*) : Int32
-        fun fcntl(fd : Int32, command : Int32, ...) : Int32
-        fun write(fd : Int32, buffer : Void*, count : UInt64) : Int64
-        fun error_location = __error : Int32*
+        fun pipe(fds: Int32*) -> Int32
+        fun fcntl(fd: Int32, command: Int32, ...) -> Int32
+        fun write(fd: Int32, buffer: Void*, count: UInt64) -> Int64
+        fun error_location = __error -> Int32*
       end
 
       def self.make -> {Int32, Int32}

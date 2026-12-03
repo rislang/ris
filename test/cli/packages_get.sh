@@ -572,7 +572,7 @@ import std/http
 {% if flag?(:linux) || !flag?(:linux) %}
   @[Link("m")]
   lib LibM
-    fun cos(x : Float64) : Float64
+    fun cos(x: Float64) -> Float64
   end
 {% end %}
 

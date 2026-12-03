@@ -5,13 +5,13 @@ require "../../../../../src/ris/primitives"
 
 lib LibRisBare
   # The program's tape: 4 KiB in .bss, the linker's to place.
-  $ris_tape : UInt8[4096]
+  $ris_tape: UInt8[4096]
   # newlib's, in every ESP-IDF image: an overflow stops the program.
-  fun abort : NoReturn
+  fun abort -> NoReturn
 end
 
 # What checked arithmetic calls on overflow: no exceptions here, so stop.
-fun __crystal_raise_overflow : NoReturn
+fun __crystal_raise_overflow -> NoReturn
   LibRisBare.abort
 end
 

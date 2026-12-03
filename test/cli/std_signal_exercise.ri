@@ -17,17 +17,17 @@ import std/socket::{IyiSocket}
 
 {% if flag?(:win32) %}
   lib LibKernel32
-    fun FreeConsole : Int32
-    fun AllocConsole : Int32
-    fun SetStdHandle(which : Int32, handle : Void*) : Int32
-    fun GenerateConsoleCtrlEvent(event : Int32, group : Int32) : Int32
+    fun FreeConsole -> Int32
+    fun AllocConsole -> Int32
+    fun SetStdHandle(which: Int32, handle: Void*) -> Int32
+    fun GenerateConsoleCtrlEvent(event: Int32, group: Int32) -> Int32
   end
 {% elsif flag?(:darwin) %}
   # The thread layer's own two, so the exercise adds nothing to the
   # program's floor (test/cli/floor_base.sh).
   lib LibC
-    fun pthread_self : Void*
-    fun pthread_kill(thread : Void*, signal : Int32) : Int32
+    fun pthread_self -> Void*
+    fun pthread_kill(thread: Void*, signal: Int32) -> Int32
   end
 {% end %}
 

@@ -29,8 +29,8 @@ TYPES_PER_MODULE = 10
 def widget_iyi(index):
     return f"""
 pub struct Widget{index}
-  @a : Int32
-  @b : Int32
+  @a: Int32
+  @b: Int32
 
   def initialize(@a: Int32, @b: Int32)
   end
@@ -148,8 +148,8 @@ def main_go(modules):
 def widget_crystal(index):
     return f"""
   struct Widget{index}
-    @a : Int32
-    @b : Int32
+    @a: Int32
+    @b: Int32
 
     def initialize(@a: Int32, @b: Int32)
     end

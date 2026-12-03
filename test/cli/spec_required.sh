@@ -80,7 +80,7 @@ check('uncovered def', {'src/post.ri': POST}, False, err=[
 check('private, protected, lib, @[Ffi]', {
     'src/p.ri': 'class P\n  private def a\n  end\n'
                 '  protected def b\n  end\nend\n',
-    'src/l.ri': 'lib LibX\n  fun x : Int32\nend\n',
+    'src/l.ri': 'lib LibX\n  fun x -> Int32\nend\n',
     'src/f.ri': '@[Ffi]\nclass F\n  def raw\n  end\nend\n'}, True)
 check('@[Ffi] type below the file top',
       {'src/g.ri': 'class G\n  private def a\n  end\nend\n\n'

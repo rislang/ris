@@ -21,7 +21,7 @@
 #   * `forall U` on methods — `map`, `flat_map`, `group_by`, `min_by`,
 #     `reduce`, `accumulate` and eight more. `U` belongs to the method, not to
 #     the trait.
-#   * `where Elem : Comparable` — about a quarter of `Enumerable` is valid
+#   * `where Elem has Comparable` — about a quarter of `Enumerable` is valid
 #     only for some element types. `max`, `min`, `sum`, `product`, `tally`, `sorted`
 #     and `minmax` say so instead of duck-typing. `sum` and
 #     `product` also need `Num` to require `self.zero` and `self.one`: an
@@ -325,7 +325,7 @@ pub trait Enumerable
     false
   end
 
-  def max? -> Elem? where Elem : Comparable
+  def max? -> Elem? where Elem has Comparable
     best = nil
     each do |e|
       current = best
@@ -334,13 +334,13 @@ pub trait Enumerable
     best
   end
 
-  def max -> Elem where Elem : Comparable
+  def max -> Elem where Elem has Comparable
     found = max?
     return found unless found.nil?
     raise "max of an empty collection"
   end
 
-  def min? -> Elem? where Elem : Comparable
+  def min? -> Elem? where Elem has Comparable
     best = nil
     each do |e|
       current = best
@@ -349,40 +349,40 @@ pub trait Enumerable
     best
   end
 
-  def min -> Elem where Elem : Comparable
+  def min -> Elem where Elem has Comparable
     found = min?
     return found unless found.nil?
     raise "min of an empty collection"
   end
 
-  def sum -> Elem where Elem : Num
+  def sum -> Elem where Elem has Num
     acc = Elem.zero
     each { |e| acc = acc.add(e) }
     acc
   end
 
-  def product -> Elem where Elem : Num
+  def product -> Elem where Elem has Num
     acc = Elem.one
     each { |e| acc = acc.mul(e) }
     acc
   end
 
-  def tally -> Hash(Elem, Int32) where Elem : Hashable
+  def tally -> Hash(Elem, Int32) where Elem has Hashable
     tally(Hash(Elem, Int32).new)
   end
 
-  def tally(counts: Hash(Elem, Int32)) -> Hash(Elem, Int32) where Elem : Hashable
+  def tally(counts: Hash(Elem, Int32)) -> Hash(Elem, Int32) where Elem has Hashable
     each { |e| counts[e] = (counts[e]? || 0) + 1 }
     counts
   end
 
-  def sorted -> Array(Elem) where Elem : Comparable
+  def sorted -> Array(Elem) where Elem has Comparable
     to_a.sorted { |a, b| (a <=> b) }
   end
 
   # ---- needing something of the block's result type -------------------------
 
-  def max_by?(&: Elem -> U) -> Elem? forall U : Comparable
+  def max_by?(&: Elem -> U) -> Elem? forall U has Comparable
     max_by_entry { |e| yield e }[0]
   end
 
@@ -391,7 +391,7 @@ pub trait Enumerable
   # `List.new([nil, 1]).max_by { |x| x ? x : 5 }` as empty where
   # `Array#max_by` and the other library answer nil. `min_by` and
   # `minmax_by` read the key the same way.
-  def max_by(&: Elem -> U) -> Elem forall U : Comparable
+  def max_by(&: Elem -> U) -> Elem forall U has Comparable
     entry = max_by_entry { |e| yield e }
     raise "max_by of an empty collection" if entry[1].nil?
     entry[0].as(Elem)
@@ -399,7 +399,7 @@ pub trait Enumerable
 
   # The first element with the largest key, and that key: nil only when
   # there was no element.
-  private def max_by_entry(&: Elem -> U) -> Tuple(Elem?, U?) forall U : Comparable
+  private def max_by_entry(&: Elem -> U) -> Tuple(Elem?, U?) forall U has Comparable
     best = nil
     best_key = nil
     each do |e|
@@ -413,24 +413,24 @@ pub trait Enumerable
     {best, best_key}
   end
 
-  def group_by(&: Elem -> U) -> Hash(U, Array(Elem)) forall U : Hashable
+  def group_by(&: Elem -> U) -> Hash(U, Array(Elem)) forall U has Hashable
     RisGrouped(Elem, U).new(to_a) { |e| yield e }.value
   end
 
-  def index_by(&: Elem -> U) -> Hash(U, Elem) forall U : Hashable
+  def index_by(&: Elem -> U) -> Hash(U, Elem) forall U has Hashable
     index_by(Hash(U, Elem).new) { |e| yield e }
   end
 
-  def index_by(result: Hash(U, Elem), &: Elem -> U) -> Hash(U, Elem) forall U : Hashable
+  def index_by(result: Hash(U, Elem), &: Elem -> U) -> Hash(U, Elem) forall U has Hashable
     each { |e| result[yield e] = e }
     result
   end
 
-  def to_h(&: Elem -> Tuple(K, V)) -> Hash(K, V) forall K : Hashable, V
+  def to_h(&: Elem -> Tuple(K, V)) -> Hash(K, V) forall K has Hashable, V
     to_h(Hash(K, V).new) { |e| yield e }
   end
 
-  def to_h(result: Hash(K, V), &: Elem -> Tuple(K, V)) -> Hash(K, V) forall K : Hashable, V
+  def to_h(result: Hash(K, V), &: Elem -> Tuple(K, V)) -> Hash(K, V) forall K has Hashable, V
     each do |e|
       pair = yield e
       result[pair[0]] = pair[1]
@@ -621,7 +621,7 @@ pub trait Enumerable
     groups
   end
 
-  def zip(other: O) -> Array(Tuple(Elem, O::Elem)) forall O : Enumerable
+  def zip(other: O) -> Array(Tuple(Elem, O::Elem)) forall O has Enumerable
     # iyi SPEC II.6 finding 6: a
     # `zip(*others : Indexable | Iterable | Iterator)` is duck typing left over
     # from having no traits. One bound replaces the union, and `O::Elem` names
@@ -639,17 +639,17 @@ pub trait Enumerable
     result
   end
 
-  def min_by?(&: Elem -> U) -> Elem? forall U : Comparable
+  def min_by?(&: Elem -> U) -> Elem? forall U has Comparable
     min_by_entry { |e| yield e }[0]
   end
 
-  def min_by(&: Elem -> U) -> Elem forall U : Comparable
+  def min_by(&: Elem -> U) -> Elem forall U has Comparable
     entry = min_by_entry { |e| yield e }
     raise "min_by of an empty collection" if entry[1].nil?
     entry[0].as(Elem)
   end
 
-  private def min_by_entry(&: Elem -> U) -> Tuple(Elem?, U?) forall U : Comparable
+  private def min_by_entry(&: Elem -> U) -> Tuple(Elem?, U?) forall U has Comparable
     best = nil
     best_key = nil
     each do |e|
@@ -663,7 +663,7 @@ pub trait Enumerable
     {best, best_key}
   end
 
-  def max_of?(&: Elem -> U) -> U? forall U : Comparable
+  def max_of?(&: Elem -> U) -> U? forall U has Comparable
     best = nil
     each do |e|
       key = yield e
@@ -673,13 +673,13 @@ pub trait Enumerable
     best
   end
 
-  def max_of(&: Elem -> U) -> U forall U : Comparable
+  def max_of(&: Elem -> U) -> U forall U has Comparable
     found = max_of? { |e| yield e }
     return found unless found.nil?
     raise "max_of of an empty collection"
   end
 
-  def min_of?(&: Elem -> U) -> U? forall U : Comparable
+  def min_of?(&: Elem -> U) -> U? forall U has Comparable
     best = nil
     each do |e|
       key = yield e
@@ -689,7 +689,7 @@ pub trait Enumerable
     best
   end
 
-  def min_of(&: Elem -> U) -> U forall U : Comparable
+  def min_of(&: Elem -> U) -> U forall U has Comparable
     found = min_of? { |e| yield e }
     return found unless found.nil?
     raise "min_of of an empty collection"
@@ -699,7 +699,7 @@ pub trait Enumerable
   # collection twice, so a source that can be read once (a pipe, a
   # generator) answered {1, nil} for [3, 1, 4, 1, 5] and `minmax` refused
   # it as empty.
-  def minmax? -> Tuple(Elem?, Elem?) where Elem : Comparable
+  def minmax? -> Tuple(Elem?, Elem?) where Elem has Comparable
     low = nil
     high = nil
     each do |e|
@@ -714,7 +714,7 @@ pub trait Enumerable
   # Refuses under its own name rather than letting `min`'s refusal surface
   # from a call the reader never wrote: `minmax` of an empty collection is
   # `minmax`'s mistake, not `min`'s.
-  def minmax -> Tuple(Elem, Elem) where Elem : Comparable
+  def minmax -> Tuple(Elem, Elem) where Elem has Comparable
     pair = minmax?
     low = pair[0]
     high = pair[1]
@@ -724,12 +724,12 @@ pub trait Enumerable
     {low, high}
   end
 
-  def minmax_by?(&: Elem -> U) -> Tuple(Elem?, Elem?) forall U : Comparable
+  def minmax_by?(&: Elem -> U) -> Tuple(Elem?, Elem?) forall U has Comparable
     entry = minmax_by_entry { |e| yield e }
     {entry[0], entry[1]}
   end
 
-  def minmax_by(&: Elem -> U) -> Tuple(Elem, Elem) forall U : Comparable
+  def minmax_by(&: Elem -> U) -> Tuple(Elem, Elem) forall U has Comparable
     entry = minmax_by_entry { |e| yield e }
     raise "minmax_by of an empty collection" if entry[2].nil?
     {entry[0].as(Elem), entry[1].as(Elem)}
@@ -737,7 +737,7 @@ pub trait Enumerable
 
   # The first smallest and first largest elements, and the smallest key,
   # which is nil only when there was no element.
-  private def minmax_by_entry(&: Elem -> U) -> Tuple(Elem?, Elem?, U?) forall U : Comparable
+  private def minmax_by_entry(&: Elem -> U) -> Tuple(Elem?, Elem?, U?) forall U has Comparable
     min_elem = nil
     max_elem = nil
     min_key = nil
@@ -758,7 +758,7 @@ pub trait Enumerable
     {min_elem, max_elem, min_key}
   end
 
-  def minmax_of?(&: Elem -> U) -> Tuple(U?, U?) forall U : Comparable
+  def minmax_of?(&: Elem -> U) -> Tuple(U?, U?) forall U has Comparable
     low = nil
     high = nil
     each do |e|
@@ -775,7 +775,7 @@ pub trait Enumerable
     {low, high}
   end
 
-  def minmax_of(&: Elem -> U) -> Tuple(U, U) forall U : Comparable
+  def minmax_of(&: Elem -> U) -> Tuple(U, U) forall U has Comparable
     pair = minmax_of? { |e| yield e }
     low = pair[0]
     high = pair[1]
@@ -785,11 +785,11 @@ pub trait Enumerable
     {low, high}
   end
 
-  def tally_by(&: Elem -> U) -> Hash(U, Int32) forall U : Hashable
+  def tally_by(&: Elem -> U) -> Hash(U, Int32) forall U has Hashable
     tally_by(Hash(U, Int32).new) { |e| yield e }
   end
 
-  def tally_by(counts: Hash(U, Int32), &: Elem -> U) -> Hash(U, Int32) forall U : Hashable
+  def tally_by(counts: Hash(U, Int32), &: Elem -> U) -> Hash(U, Int32) forall U has Hashable
     each do |e|
       key = yield e
       counts[key] = (counts[key]? || 0) + 1
@@ -797,7 +797,7 @@ pub trait Enumerable
     counts
   end
 
-  def sum_by(&: Elem -> U) -> U forall U : Num
+  def sum_by(&: Elem -> U) -> U forall U has Num
     acc = U.zero
     each { |e| acc = acc.add(yield e) }
     acc

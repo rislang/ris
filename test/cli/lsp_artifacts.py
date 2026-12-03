@@ -74,7 +74,7 @@ DOTTED = MAIN.replace("  t.name\n", "  t.na\n")
 BASE = """module app/base
 
 pub struct Tag
-  @name : String
+  @name: String
 
   def initialize(@name: String)
   end

@@ -2601,7 +2601,7 @@ module Iyi::IyiMod
       # the `@`: `struct Stat; st_dev : UInt64; end`. `std/file` keeps one
       # in its `lib`, and written as an instance variable it was
       # `expecting identifier 'end', not '@st_dev'`.
-      io << inner << (in_lib ? name.lchop('@') : name) << (in_lib ? " : " : ": ") << type
+      io << inner << (in_lib ? name.lchop('@') : name) << ": " << type
       io << " = " << value unless value.empty?
       io << '\n'
     end
@@ -2888,7 +2888,7 @@ module Iyi::IyiMod
 
       supertraits = declaration.supertraits
       unless supertraits.empty?
-        io << " : "
+        io << " has "
         supertraits.join(io, ", ")
       end
 
@@ -2903,7 +2903,7 @@ module Iyi::IyiMod
       # An enum's base type, written the way it is declared. The same field as
       # an alias's right-hand side, and for the same reason: it is the type this
       # declaration is defined in terms of.
-      io << " : " << declaration.value if declaration.kind == "enum" && !declaration.value.empty?
+      io << " -> " << declaration.value if declaration.kind == "enum" && !declaration.value.empty?
     end
   end
 
@@ -2992,7 +2992,7 @@ module Iyi::IyiMod
         free_variables.join(io, ", ") do |name, inner|
           inner << name
           if bound = bounds[name]?
-            inner << " : " << bound
+            inner << " has " << bound
           end
         end
       end
@@ -3036,7 +3036,7 @@ module Iyi::IyiMod
         free_variables.join(io, ", ") do |name, inner|
           inner << name
           if bound = bounds[name]?
-            inner << " : " << bound
+            inner << " has " << bound
           end
         end
       end
@@ -3044,7 +3044,7 @@ module Iyi::IyiMod
       where_bounds = signature.where_bounds
       unless where_bounds.empty?
         io << " where "
-        where_bounds.join(io, ", ") { |(name, bound), inner| inner << name << " : " << bound }
+        where_bounds.join(io, ", ") { |(name, bound), inner| inner << name << " has " << bound }
       end
     end
   end

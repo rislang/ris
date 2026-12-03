@@ -117,7 +117,7 @@ mkdir -p "$WORK/boundary/mods"
 cat > "$WORK/boundary/level.ri" <<'RIS'
 module level
 
-pub enum Level : Int32
+pub enum Level -> Int32
   Debug = 0
   Warn  = 2
 end

@@ -560,9 +560,9 @@ def traits_disk_and_completion():
     null: each step failed before its fix."""
     root = tempfile.mkdtemp(prefix="iyi-lsp-traits")
     shapes = ("module app/shapes\n\n# Anything with an area.\npub trait Shape\n  abstract def area -> Int32\nend\n\n"
-              "pub class Square\n  getter side : Int32\n\n  def initialize(@side: Int32)\n  end\nend\n\n"
+              "pub class Square\n  getter side: Int32\n\n  def initialize(@side: Int32)\n  end\nend\n\n"
               "impl Shape for Square\n  def area -> Int32\n    @side * @side\n  end\nend\n\n"
-              "pub class Box(T)\n  getter value : T\n\n  def initialize(@value: T)\n  end\nend\n\n"
+              "pub class Box(T)\n  getter value: T\n\n  def initialize(@value: T)\n  end\nend\n\n"
               "pub macro double(x)\n  {{x}} * 2\nend\n\n"
               "pub def total(s: Shape) -> Int32\n  s.area\nend\n")
     main = ("import app/shapes::{Square, Box, total, double}\n\n"
@@ -826,9 +826,9 @@ def fuzz_steps(c, work):
     # its file, and the file of every expansion was "expanded macro:
     # getter", at the same line and column: references to `p.x` listed
     # `p.y` and `n.first`, and a rename rewrote all three.
-    getters = ("module getters\n\nstruct Point\n  getter x : Int32\n  getter y : Int32\n\n"
+    getters = ("module getters\n\nstruct Point\n  getter x: Int32\n  getter y: Int32\n\n"
                "  def initialize(@x: Int32, @y: Int32)\n  end\nend\n\n"
-               "struct Name\n  getter first : String\n\n  def initialize(@first: String)\n  end\nend\n\n"
+               "struct Name\n  getter first: String\n\n  def initialize(@first: String)\n  end\nend\n\n"
                "p = Point.new(1, 2)\nn = Name.new(\"a\")\nputs p.x\nputs p.y\nputs n.first\n")
     uri = opened(c, work, "getters.ri", getters)
     reply = c.send("textDocument/references", {
@@ -1733,7 +1733,7 @@ def main():
     #      method is enough to produce a probe, and the session's other
     #      steps assert over `app.ri` and `greet.ri` by name.
     probe_uri = file_uri(os.path.join(work, "probe.ri"))
-    probe_text = ("struct Point\n  getter x : Int32\n\n"
+    probe_text = ("struct Point\n  getter x: Int32\n\n"
                   "  def initialize(@x: Int32)\n  end\n\n"
                   "  def double -> Int32\n    x * 2\n  end\nend\n\n"
                   "spot = Point.new(2)\nputs spot.double\n")
@@ -2019,7 +2019,7 @@ def main():
     #      name as a method.
     fields = ("module fields\n\n"
               "class Counter\n"
-              "  getter count : Int32\n"
+              "  getter count: Int32\n"
               "\n"
               "  def initialize(@count: Int32)\n"
               "  end\n"

@@ -2837,14 +2837,14 @@ prove_broken "an alert in the clear after the server's keys" "FAIL bad-finished 
 prove_broken "a private key that is not the certificate's taken" "FAIL another key" \
   '    return TlsError.new("the private key is not the certificate'"'"'s") unless TlsBytes.of(Ed25519.public_key(seed)) == key.bytes' '' config
 prove_broken "a secp256r1 share taken before an X25519 one" "FAIL both-shares " \
-  'property groups : Array(String) = ["X25519MLKEM768", "X25519", "secp256r1", "secp384r1"]' 'property groups : Array(String) = ["X25519MLKEM768", "secp256r1", "X25519", "secp384r1"]' server
+  'property groups: Array(String) = ["X25519MLKEM768", "X25519", "secp256r1", "secp384r1"]' 'property groups: Array(String) = ["X25519MLKEM768", "secp256r1", "X25519", "secp384r1"]' server
 # X25519MLKEM768 at the server: preferred, its share's size, the modulus
 # check's alert, and the secret's and the share's order against OpenSSL.
 prove_broken "an X25519 share taken before X25519MLKEM768 is asked for" "FAIL OpenSSL, ed25519, an X25519 share, X25519MLKEM768 listed" \
   '      return group if group == TlsConnection::GROUP_X25519MLKEM768 || !share(group).nil?' \
   '      return group unless share(group).nil?' server-hybrid
 prove_broken "X25519 taken before X25519MLKEM768 when both shares come" "FAIL OpenSSL, ed25519, its default groups" \
-  'property groups : Array(String) = ["X25519MLKEM768", "X25519", "secp256r1", "secp384r1"]' 'property groups : Array(String) = ["X25519", "X25519MLKEM768", "secp256r1", "secp384r1"]' server-hybrid
+  'property groups: Array(String) = ["X25519MLKEM768", "X25519", "secp256r1", "secp384r1"]' 'property groups: Array(String) = ["X25519", "X25519MLKEM768", "secp256r1", "secp384r1"]' server-hybrid
 prove_broken "the server's hybrid secret in the wrong order, X25519's first" "FAIL OpenSSL, ed25519, X25519MLKEM768 alone" \
   '      secret = sent_kem[1] + TlsBytes.of(shared)' '      secret = TlsBytes.of(shared) + sent_kem[1]' server-hybrid
 prove_broken "the server's hybrid share with its X25519 key first" "FAIL OpenSSL, ed25519, X25519MLKEM768 alone" \
@@ -2864,7 +2864,7 @@ prove_broken "a secp384r1 share passed over" "FAIL p384-share " \
 prove_broken "secp384r1 not among the server's groups" "FAIL p384-share " \
   '  GROUPS12 = [GROUP_X25519, GROUP_SECP256R1, GROUP_SECP384R1]' '  GROUPS12 = [GROUP_X25519, GROUP_SECP256R1]' server
 prove_broken "a secp384r1 share taken before a secp256r1 one" "FAIL ec-shares " \
-  'property groups : Array(String) = ["X25519MLKEM768", "X25519", "secp256r1", "secp384r1"]' 'property groups : Array(String) = ["X25519MLKEM768", "X25519", "secp384r1", "secp256r1"]' server
+  'property groups: Array(String) = ["X25519MLKEM768", "X25519", "secp256r1", "secp384r1"]' 'property groups: Array(String) = ["X25519MLKEM768", "X25519", "secp384r1", "secp256r1"]' server
 prove_broken "the server's secp384r1 share made in secp256r1" "FAIL p384-share " \
   '      ephemeral = ec_ephemeral(group)
       got = ephemeral.shared_secret(peer)

@@ -1,4 +1,4 @@
-# spec: 7.7@903def0b
+# spec: 7.7@4da6c7f6
 require "../../support/syntax"
 
 private def regex(string, options = RegexOptions::None)
@@ -2458,7 +2458,7 @@ module Iyi
 
     assert_syntax_error "a = 1; b = 2; a, b += 1, 2"
 
-    assert_syntax_error "lib LibC\n$Errno : Int32\nend", "external variables must start with lowercase, use for example `$errno = Errno : Int32`"
+    assert_syntax_error "lib LibC\n$Errno : Int32\nend", "external variables must start with lowercase, use for example `$errno = Errno: Int32`"
 
     assert_syntax_error "a += 1",
       "'+=' before definition of 'a'"
@@ -4639,7 +4639,7 @@ end").as(ClassDef)
 
       assert_syntax_error "def go : Nil where Elem : Cmp, Elem : Cmp\nend",
         "duplicate `where` bound for Elem"
-      assert_syntax_error "def go : Nil where Elem\nend", "expecting token ':'"
+      assert_syntax_error "def go : Nil where Elem\nend", "a bound is written `Elem has Trait`"
       assert_syntax_error "def go : Nil where\nend", "expecting token 'CONST'"
 
       # `!` is not part of a name in iyi (SPEC III.1.7, decision A), so that
@@ -4817,7 +4817,7 @@ end").as(ClassDef)
           "impl Greet for U, V\nend\n"                                      => "`impl Greet for U` and `impl Greet for V`",
           "impl Point\nend\n"                                               => "`impl Point` has no trait",
           "def f : (Int32, String)\n  return 1, \"a\"\nend\n"               => "a tuple, `Tuple(Int32, String)`",
-          "def hello(x : T) : String where T : Greet\n  \"\"\nend\n"        => "introduced by `forall`, which takes the same bounds: `forall T : Greet`",
+          "def hello(x : T) : String where T has Greet\n  \"\"\nend\n"        => "introduced by `forall`, which takes the same bounds: `forall T has Greet`",
           "puts App::Util::helper(1)\n"                                     => "a module's function is called with `.`: `App::Util.helper`",
         }.each do |code, message|
           expect_raises(SyntaxException, message) { parse(code, filename: "x.ri") }
@@ -4831,12 +4831,12 @@ end").as(ClassDef)
       # let through, and on an `abstract def` it was dropped, so `Elem =
       # Float64` met `where Elem : Show` and the call printed 1.5.
       it "refuses `where` beside a function's forall and on a requirement" do
-        ex = expect_raises(SyntaxException, "introduced by `forall`, which takes the same bounds: `forall T : Greet`") do
-          parse("def hello(x : T) : String forall T where T : Greet\n  \"\"\nend\n", filename: "x.ri")
+        ex = expect_raises(SyntaxException, "introduced by `forall`, which takes the same bounds: `forall T has Greet`") do
+          parse("def hello(x : T) : String forall T where T has Greet\n  \"\"\nend\n", filename: "x.ri")
         end
         ex.suggestion.should be_nil
         expect_raises(SyntaxException, "`where` can't bound a requirement: every impl answers an `abstract def`") do
-          parse("trait Bag\n  type Elem\n  abstract def first : Elem where Elem : Show\nend\n", filename: "x.ri")
+          parse("trait Bag\n  type Elem\n  abstract def first : Elem where Elem has Show\nend\n", filename: "x.ri")
         end
       end
 

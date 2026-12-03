@@ -1963,14 +1963,14 @@ module Iyi
             written = argument.restriction || argument.type?
             # A `fun` parameter may have no name, and written with the
             # colon anyway it is `unexpected token: ":"`.
-            inner << argument.name << " : " unless argument.name.empty?
+            inner << argument.name << ": " unless argument.name.empty?
             inner << written
           end
           io << ", ..." if a_def.varargs?
           io << ')'
         end
         if return_type = a_def.return_type
-          io << " : " << return_type
+          io << " -> " << return_type
         end
       end
     end

@@ -1,4 +1,4 @@
-# spec: 7.7@903def0b
+# spec: 7.7@4da6c7f6
 # `fail` returns only an Error member of the def's `-> T`.
 @[OnTape]
 struct ParseError

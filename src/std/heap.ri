@@ -26,17 +26,17 @@ pub class Heap(T)
     @items.empty?
   end
 
-  def push(value: T) -> Nil where T : Comparable
+  def push(value: T) -> Nil where T has Comparable
     @items << value
     sift_up(@items.size - 1)
   end
 
-  def peek -> T where T : Comparable
+  def peek -> T where T has Comparable
     raise "peek of an empty heap" if empty?
     @items[0]
   end
 
-  def pop -> T where T : Comparable
+  def pop -> T where T has Comparable
     raise "pop of an empty heap" if empty?
     n = @items.size
     top = @items[0]

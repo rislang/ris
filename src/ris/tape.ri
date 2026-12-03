@@ -2432,9 +2432,9 @@ end
 # speed, where a loop is vectorised only to SSE2. What is appended never
 # overlaps where it goes, past the writer's cursor.
 lib LibTapeCopy
-  fun memcpy = "llvm.memcpy.p0.p0.i64"(destination : Pointer(UInt8), source : Pointer(UInt8), count : UInt64, volatile : Bool) : Nil
-  fun memmove = "llvm.memmove.p0.p0.i64"(destination : Pointer(UInt8), source : Pointer(UInt8), count : UInt64, volatile : Bool) : Nil
-  fun memset = "llvm.memset.p0.i64"(destination : Pointer(UInt8), value : UInt8, count : UInt64, volatile : Bool) : Nil
+  fun memcpy = "llvm.memcpy.p0.p0.i64"(destination: Pointer(UInt8), source: Pointer(UInt8), count: UInt64, volatile: Bool) -> Nil
+  fun memmove = "llvm.memmove.p0.p0.i64"(destination: Pointer(UInt8), source: Pointer(UInt8), count: UInt64, volatile: Bool) -> Nil
+  fun memset = "llvm.memset.p0.i64"(destination: Pointer(UInt8), value: UInt8, count: UInt64, volatile: Bool) -> Nil
 end
 
 # Outside the prelude, scopes begin with `__iyi_scope_mark(false)`.
@@ -3245,22 +3245,22 @@ struct UInt8
 end
 
 # Internal closure storage. No environment survives its documented owner.
-fun __ris_task_environment(size : UInt64) : Void*
+fun __ris_task_environment(size: UInt64) -> Void*
   Pointer(Void).new(RisRegion.tape_bytes(size))
 end
 
-fun __ris_program_environment(size : UInt64) : Void*
+fun __ris_program_environment(size: UInt64) -> Void*
   address = 0_u64
   RisRegion.program_scope { address = RisRegion.tape_bytes(size) }
   RisRegion.note_program(size)
   Pointer(Void).new(address)
 end
 
-fun __ris_tape_object(size : UInt64, type_id : UInt64) : Void*
+fun __ris_tape_object(size: UInt64, type_id: UInt64) -> Void*
   Pointer(Void).new(RisRegion.tape_object(size, type_id))
 end
 
-fun __ris_program_object(size : UInt64, type_id : UInt64) : Void*
+fun __ris_program_object(size: UInt64, type_id: UInt64) -> Void*
   Pointer(Void).new(RisRegion.program_bytes(size, true, type_id))
 end
 

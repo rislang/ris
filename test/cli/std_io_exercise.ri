@@ -509,7 +509,7 @@ puts "  MultiWriter puts, <<, write_byte, print, flush, close and use as an IyiI
 puts "\n== a pipe between tasks"
 # Events cross tasks on the board (SPEC 5.1): 1 "written2", 100
 # "reading", then the byte count and 0 for a clean end.
-record PipeEvent, code : Int32
+record PipeEvent, code: Int32
 
 # A reader that starts late: the writer waits while the kernel's room is
 # full, and every byte reaches the reader in order; closing the writer is

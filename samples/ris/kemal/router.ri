@@ -76,21 +76,21 @@ FILTER_METHODS = %w(get post put patch delete options)
 pub class Router
   @[OnTape]
   private record RouteDefinition,
-    method : String,
-    path : String,
-    handler : Handler
+    method: String,
+    path: String,
+    handler: Handler
 
   @[OnTape]
   private record FilterDefinition,
-    kind : Symbol,
-    method : String,
-    path : String,
-    handler : Handler
+    kind: Symbol,
+    method: String,
+    path: String,
+    handler: Handler
 
   @[OnTape]
   private record SubRouter,
-    path : String,
-    router : Router
+    path: String,
+    router: Router
 
   getter prefix: String
 

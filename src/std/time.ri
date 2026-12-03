@@ -956,7 +956,7 @@ pub struct Location
 
   {% if flag?(:win32) %}
     lib LibKernel32
-      fun GetTimeZoneInformation(information : UInt8*) : UInt32
+      fun GetTimeZoneInformation(information: UInt8*) -> UInt32
     end
 
     private def self.windows_local -> Location
@@ -1295,7 +1295,7 @@ pub struct Time
 
   {% if flag?(:darwin) %}
     lib LibSystem
-      fun clock_gettime_nsec_np(clock_id : Int32) : UInt64
+      fun clock_gettime_nsec_np(clock_id: Int32) -> UInt64
     end
 
     def self.wall_clock_nanoseconds -> UInt64
@@ -1538,9 +1538,9 @@ pub struct Time
 
   {% elsif flag?(:windows) %}
     lib LibKernel32
-      fun GetSystemTimePreciseAsFileTime(time : Int64*) : Void
-      fun QueryPerformanceCounter(count : Int64*) : Int32
-      fun QueryPerformanceFrequency(freq : Int64*) : Int32
+      fun GetSystemTimePreciseAsFileTime(time: Int64*) -> Void
+      fun QueryPerformanceCounter(count: Int64*) -> Int32
+      fun QueryPerformanceFrequency(freq: Int64*) -> Int32
     end
 
     def self.wall_clock_nanoseconds -> UInt64
@@ -1572,7 +1572,7 @@ pub struct Time
     end
   {% elsif flag?(:wasm32) %}
     lib LibWasi
-      fun clock_time_get = __wasi_clock_time_get(id : Int32, precision : UInt64, time : UInt64*) : Int32
+      fun clock_time_get = __wasi_clock_time_get(id: Int32, precision: UInt64, time: UInt64*) -> Int32
     end
 
     def self.wall_clock_nanoseconds -> UInt64

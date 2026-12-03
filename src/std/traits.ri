@@ -61,7 +61,7 @@ pub trait Comparable
   end
 end
 
-pub trait Num : Comparable
+pub trait Num has Comparable
   # Class-level requirements. `Enumerable#sum` and `#product` need an additive
   # and a multiplicative identity, and an identity belongs to the type, not to
   # any value of it — there is no element to ask when the collection is empty.

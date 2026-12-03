@@ -7,7 +7,7 @@ end
 
 # A cleanup's event: its code, negative when it saw the wrong tape. The
 # task posts them on the board; the spawner takes them after the group.
-record CleanupEvent, code : Int32
+record CleanupEvent, code: Int32
 
 def note(code: Int32, ok: Bool) -> Nil
   check(RisBoard.post(CleanupEvent.new(ok ? code : -code)))

@@ -182,7 +182,7 @@ assert_str(('é'..'ê').to_a.map { |c| c.to_s }.join, "éê", "range: past ASCII
 # A `record` is a value too, and a block given to it is the struct's own
 # body, as in Crystal: the methods are there. The block used to be dropped
 # without a word, and the first call said the method did not exist.
-record Span, low : Int32, high : Int32 do
+record Span, low: Int32, high: Int32 do
   def record_width -> Int32
     high - low
   end

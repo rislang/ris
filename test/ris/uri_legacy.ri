@@ -2,7 +2,7 @@
 module test/ris/uri_legacy
 import std/uri::{URI}
 
-text : String = "HTTP://u%3A:p%40@EX%aFAMPLE:80/a/./b/../c?q#f"
+text: String = "HTTP://u%3A:p%40@EX%aFAMPLE:80/a/./b/../c?q#f"
 # URI.parse answers a ParsedURI; to_uri makes the URI class under test.
 uri = URI.parse(text).to_uri
 raise "parse" unless uri.user == "u:" && uri.password == "p@"

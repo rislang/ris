@@ -34,8 +34,11 @@ Text parameters take `String` and borrow it; nothing copies it to accept it.
   and `fail x` returns error x (SPEC 7.7). A field is `getter x: T` or
   `@x: T`. Proc and block parameters use the same colon:
   `->(age: Int32) { age >= 18 }`, `&: Int32 -> Nil`,
-  `&block: Int32 -> Nil`. Spaced parameter colons and the old def return
-  `: R` are refused; `ris check types --fix` rewrites them.
+  `&block: Int32 -> Nil`. Every name's type takes it: `fun f(x: T) ->
+  R`, lib fields `x: T`, `record P, x: T`, `x: T = v`, `$x: T`. An enum
+  base is `enum E -> T`; a bound is `T has Trait` (`forall T has Show`,
+  `where Elem has Cmp`, `trait Ord has Eq`). Spaced colons are refused;
+  `ris check types --fix` rewrites them.
 * `pub` exports. Every `pub def` writes all parameter and return types.
 * No reopening: classes are closed; `impl` goes in the trait's or type's module.
 * No pointers: `s[i]`, `s.byte_at(i)`, `s[a, n]`; a C module is `@[Ffi]`, a

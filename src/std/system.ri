@@ -68,15 +68,15 @@ module std/system
   # `sysctlbyname` with the signature src/ris/thread.ri already binds it
   # with: one C symbol bound with two signatures is refused.
   lib LibC
-    fun gethostname(name : UInt8*, length : UInt64) : Int32
-    fun getpagesize : Int32
-    fun sysctlbyname(name : UInt8*, old : Void*, old_size : UInt64*, new : Void*, new_size : UInt64) : Int32
+    fun gethostname(name: UInt8*, length: UInt64) -> Int32
+    fun getpagesize -> Int32
+    fun sysctlbyname(name: UInt8*, old: Void*, old_size: UInt64*, new: Void*, new_size: UInt64) -> Int32
   end
 {% elsif flag?(:win32) %}
   lib LibC
-    fun GetComputerNameExW(format : Int32, buffer : UInt16*, size : Int32*) : Int32
-    fun GetSystemInfo(info : Void*) : Void
-    fun GetProcessAffinityMask(process : Void*, process_mask : UInt64*, system_mask : UInt64*) : Int32
+    fun GetComputerNameExW(format: Int32, buffer: UInt16*, size: Int32*) -> Int32
+    fun GetSystemInfo(info: Void*) -> Void
+    fun GetProcessAffinityMask(process: Void*, process_mask: UInt64*, system_mask: UInt64*) -> Int32
   end
 {% end %}
 

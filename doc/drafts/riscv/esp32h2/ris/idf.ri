@@ -5,10 +5,10 @@ module idf
 
 # ESP-IDF's GPIO driver and FreeRTOS delay, bound at the C edge.
 lib LibIdf
-  fun gpio_reset_pin(pin : Int32) : Int32
-  fun gpio_set_direction(pin : Int32, mode : Int32) : Int32
-  fun gpio_set_level(pin : Int32, level : Int32) : Int32
-  fun v_task_delay = vTaskDelay(ticks : Int32)
+  fun gpio_reset_pin(pin: Int32) -> Int32
+  fun gpio_set_direction(pin: Int32, mode: Int32) -> Int32
+  fun gpio_set_level(pin: Int32, level: Int32) -> Int32
+  fun v_task_delay = vTaskDelay(ticks: Int32)
 end
 
 GPIO_MODE_OUTPUT = 2

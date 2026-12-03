@@ -163,12 +163,12 @@
   # named if it never comes; one worker running all of them still fails.
   # Messages between the tasks below, on the board (SPEC 5.2): one
   # process-wide queue per type, taken once each.
-  record Ping, n : Int32
-  record FanItem, producer : Int32, index : Int32
-  record StageJob, n : Int64, quit : Bool
-  record StageAnswer, n : Int64
-  record WorkItem, n : Int64, quit : Bool
-  record Never, n : Int32
+  record Ping, n: Int32
+  record FanItem, producer: Int32, index: Int32
+  record StageJob, n: Int64, quit: Bool
+  record StageAnswer, n: Int64
+  record WorkItem, n: Int64, quit: Bool
+  record Never, n: Int32
 
   def placement(watch: Int32) -> Nil
     watched("placement", watch) do

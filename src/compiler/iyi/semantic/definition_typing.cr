@@ -245,7 +245,7 @@ module Iyi::DefinitionTyping
       # typed, just not the assignment check.
       returned = a_def.return_type.try { |written| resolve(scope, written) }
       if returned && instantiable?(returned) && nameable?(returned) && !returned.nil_type?
-        lines << "#{VAR_PREFIX}#{serial}_v : #{returned} = #{call}"
+        lines << "#{VAR_PREFIX}#{serial}_v: #{returned} = #{call}"
       else
         lines << call
       end

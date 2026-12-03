@@ -16,6 +16,26 @@ are `->(x: T)`, `&: T -> R`, `&block: T -> R`. The old forms are
 refused; `ris check --fix` rewrites a project. Samples and syntax
 roundtrips now gate CI.
 
+### 2026-12-03 · 7.7@4da6c7f6
+
+* Changed: every name's type takes the colon form `name: T`: a `fun`'s
+  parameters and result (`fun f(x: T) -> R`, in a lib or with a body),
+  lib struct and union fields, `record` fields (`record P, x: T` and
+  `record(P, x: T)`), typed locals (`x: T = v`) and lib globals
+  (`$x: T`). An enum's base type is `enum E -> T`; a bound in `where`,
+  `forall` or a trait header is `T has Trait` (`has` is a keyword only
+  there; `has?` stays a method name). The old spaced forms are refused
+  naming the new form, and `ris check --fix` rewrites them; `T < U`,
+  `T impl U`, `T is U` and `T :U` in a bound are refused naming
+  `T has U`. A `fun`'s `->` stands on its own line; `->(...)` on the
+  next is a proc literal. Every .ri file in the repo moved.
+  Draft: `doc/drafts/colon-forms/`. The EGM review split the `where`
+  and `forall` grammar, made one bound form cover `forall` and trait
+  headers too, added the `has` keyword rule and asked for a bare type
+  parameter after a bound that the signature never uses to be refused.
+  Why: the user's decision (2026-12-03): one colon form, so an agent
+  never asks which construct takes which colon.
+
 ### 2026-12-03 · 7.7@903def0b
 
 * Changed: a proc literal's and a block's parameters take the def form

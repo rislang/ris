@@ -57,7 +57,7 @@ group do |g|
   task = g.spawn do
     Log.with_context(outer: "unwind") do
       Log.with_context(failed: "yes") do
-        message : String = "expected metadata panic"
+        message: String = "expected metadata panic"
         raise message
       end
     end

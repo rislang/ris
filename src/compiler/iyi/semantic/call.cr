@@ -1835,7 +1835,7 @@ class Iyi::Call
       end
 
       unless bound_type.implements?(trait_type)
-        raise "#{bound_type} does not implement #{trait_type}, required by `where #{name} : #{trait_type}` in `#{match.def.name}`"
+        raise "#{bound_type} does not implement #{trait_type}, required by `where #{name} has #{trait_type}` in `#{match.def.name}`"
       end
     end
   end

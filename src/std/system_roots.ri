@@ -62,31 +62,31 @@ import std/file::{File}
   # containers they come in. Every Copy is released.
   @[Link(framework: "Security")]
   lib LibSecurity
-    fun SecTrustCopyAnchorCertificates(anchors : Void**) : Int32
-    fun SecTrustSettingsCopyCertificates(domain : UInt32, certificates : Void**) : Int32
-    fun SecTrustSettingsCopyTrustSettings(certificate : Void*, domain : UInt32, settings : Void**) : Int32
-    fun SecCertificateCopyData(certificate : Void*) : Void*
+    fun SecTrustCopyAnchorCertificates(anchors: Void**) -> Int32
+    fun SecTrustSettingsCopyCertificates(domain: UInt32, certificates: Void**) -> Int32
+    fun SecTrustSettingsCopyTrustSettings(certificate: Void*, domain: UInt32, settings: Void**) -> Int32
+    fun SecCertificateCopyData(certificate: Void*) -> Void*
   end
 
   @[Link(framework: "CoreFoundation")]
   lib LibCoreFoundation
-    fun CFArrayGetCount(array : Void*) : Int64
-    fun CFArrayGetValueAtIndex(array : Void*, index : Int64) : Void*
-    fun CFDataGetLength(data : Void*) : Int64
-    fun CFDataGetBytePtr(data : Void*) : UInt8*
-    fun CFDictionaryGetValue(dictionary : Void*, key : Void*) : Void*
-    fun CFNumberGetValue(number : Void*, type : Int64, value : Void*) : UInt8
-    fun CFStringCreateWithCString(allocator : Void*, text : UInt8*, encoding : UInt32) : Void*
-    fun CFRelease(object : Void*) : Void
+    fun CFArrayGetCount(array: Void*) -> Int64
+    fun CFArrayGetValueAtIndex(array: Void*, index: Int64) -> Void*
+    fun CFDataGetLength(data: Void*) -> Int64
+    fun CFDataGetBytePtr(data: Void*) -> UInt8*
+    fun CFDictionaryGetValue(dictionary: Void*, key: Void*) -> Void*
+    fun CFNumberGetValue(number: Void*, type: Int64, value: Void*) -> UInt8
+    fun CFStringCreateWithCString(allocator: Void*, text: UInt8*, encoding: UInt32) -> Void*
+    fun CFRelease(object: Void*) -> Void
   end
 {% elsif flag?(:win32) %}
   # crypt32 is the certificate store's interface and nothing else's: the
   # stores are not files and kernel32 has no call that opens one.
   @[Link("crypt32")]
   lib LibCrypt32
-    fun CertOpenSystemStoreW(provider : Void*, name : UInt16*) : Void*
-    fun CertEnumCertificatesInStore(store : Void*, previous : Void*) : Void*
-    fun CertCloseStore(store : Void*, flags : UInt32) : Int32
+    fun CertOpenSystemStoreW(provider: Void*, name: UInt16*) -> Void*
+    fun CertEnumCertificatesInStore(store: Void*, previous: Void*) -> Void*
+    fun CertCloseStore(store: Void*, flags: UInt32) -> Int32
   end
 {% end %}
 

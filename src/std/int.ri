@@ -38,9 +38,9 @@ module std/int
 # prelude's types and so cannot see this module's own lib.
 lib LibLLVMBits # llvm.ctpop.iN llvm.ctlz.iN llvm.cttz.iN
   {% for w in [8, 16, 32, 64, 128] %}
-    fun ctpop{{ w }} = "llvm.ctpop.i{{ w }}"(x : Int{{ w }}) : Int{{ w }}
-    fun ctlz{{ w }} = "llvm.ctlz.i{{ w }}"(x : Int{{ w }}, zero_is_undef : Bool) : Int{{ w }}
-    fun cttz{{ w }} = "llvm.cttz.i{{ w }}"(x : Int{{ w }}, zero_is_undef : Bool) : Int{{ w }}
+    fun ctpop{{ w }} = "llvm.ctpop.i{{ w }}"(x: Int{{ w }}) -> Int{{ w }}
+    fun ctlz{{ w }} = "llvm.ctlz.i{{ w }}"(x: Int{{ w }}, zero_is_undef: Bool) -> Int{{ w }}
+    fun cttz{{ w }} = "llvm.cttz.i{{ w }}"(x: Int{{ w }}, zero_is_undef: Bool) -> Int{{ w }}
   {% end %}
 end
 
@@ -149,7 +149,7 @@ pub struct RisBits
           end
 
           @[::Primitive(:unchecked_convert)]
-          def unsafe_{{ conv[0].id }} : {{ to_name.id }}
+          def unsafe_{{ conv[0].id }} -> {{ to_name.id }}
           end
         {% end %}
 
@@ -336,7 +336,7 @@ pub struct RisBits
         # (iyi SPEC III.9) does not link. The mantissa and exponent are
         # read off the bits and shifted into place instead; the caller
         # has already refused what does not fit.
-        def unsafe_{{ conv[0].id }} : {{ conv[1].id }}
+        def unsafe_{{ conv[0].id }} -> {{ conv[1].id }}
           bits = IyiFloatText.bits_of(self)
           biased = ((bits >> 52) & 0x7ff_u64).to_i32
           return 0_{{ conv[1] == "Int128" ? "i128".id : "u128".id }} if biased < 1023
@@ -359,7 +359,7 @@ pub struct RisBits
         # declares the checked one, so declaring it here too would be R-3's
         # duplicate.
         @[::Primitive(:unchecked_convert)]
-        def unsafe_{{ conv[0].id }} : {{ conv[1].id }}
+        def unsafe_{{ conv[0].id }} -> {{ conv[1].id }}
         end
       {% end %}
 

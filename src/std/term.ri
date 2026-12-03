@@ -114,22 +114,22 @@ import std/static_array::{StaticArray}
 
 {% if flag?(:darwin) %}
   lib LibC
-    fun tcgetattr(fd : Int32, termios : Void*) : Int32
-    fun tcsetattr(fd : Int32, actions : Int32, termios : Void*) : Int32
+    fun tcgetattr(fd: Int32, termios: Void*) -> Int32
+    fun tcsetattr(fd: Int32, actions: Int32, termios: Void*) -> Int32
     # Variadic, as Apple declares it: arm64 darwin passes a variadic
     # argument on the stack, where a fixed third parameter would be in a
     # register `ioctl` never reads.
-    fun ioctl(fd : Int32, request : UInt64, ...) : Int32
+    fun ioctl(fd: Int32, request: UInt64, ...) -> Int32
     # std/socket's own spelling: one C symbol bound with two signatures is
     # refused, and a program importing both would not compile.
-    fun error_location = __error : Int32*
+    fun error_location = __error -> Int32*
   end
 {% elsif flag?(:win32) %}
   lib LibKernel32
     # `info` is a CONSOLE_SCREEN_BUFFER_INFO, 22 bytes: dwSize and
     # dwCursorPosition (two COORDs), wAttributes, then srWindow — Left, Top,
     # Right, Bottom, 16 bits each, at byte 10 — and dwMaximumWindowSize.
-    fun GetConsoleScreenBufferInfo(handle : Void*, info : Void*) : Int32
+    fun GetConsoleScreenBufferInfo(handle: Void*, info: Void*) -> Int32
   end
 {% end %}
 

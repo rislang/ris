@@ -4,8 +4,8 @@ module test/ris/signal_flags
 import std/signal::{Signal}
 
 lib SignalTest
-  fun getpid : Int32
-  fun kill(pid : Int32, signal : Int32) : Int32
+  fun getpid -> Int32
+  fun kill(pid: Int32, signal: Int32) -> Int32
 end
 
 group do |g|

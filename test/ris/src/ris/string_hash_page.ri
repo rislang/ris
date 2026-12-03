@@ -4,8 +4,8 @@
 module test/ris/src/ris/string_hash_page
 
 lib LibHashPage
-  fun mmap(addr : Pointer(Void), size : UInt64, prot : Int32, flags : Int32, fd : Int32, offset : Int64) : Pointer(Void)
-  fun mprotect(addr : Pointer(Void), size : UInt64, prot : Int32) : Int32
+  fun mmap(addr: Pointer(Void), size: UInt64, prot: Int32, flags: Int32, fd: Int32, offset: Int64) -> Pointer(Void)
+  fun mprotect(addr: Pointer(Void), size: UInt64, prot: Int32) -> Int32
 end
 
 def hash_at_page_end -> Nil

@@ -68,7 +68,7 @@ private def seed -> Int32
   41
 end
 pub struct Counter
-  @@base : Int32 = seed + 1
+  @@base: Int32 = seed + 1
   def self.value -> Int32
     @@base
   end

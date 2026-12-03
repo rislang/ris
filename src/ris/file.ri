@@ -125,7 +125,7 @@ class File
     end
   {% elsif flag?(:win32) %}
     lib LibFile
-      fun GetFileSizeEx(handle : Void*, size : Int64*) : Int32
+      fun GetFileSizeEx(handle: Void*, size: Int64*) -> Int32
     end
 
     private def self.size_of(fd: Int64) -> Int64

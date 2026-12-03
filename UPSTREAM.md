@@ -24,6 +24,11 @@ a rename after 0.1.0 would break callers (doc/drafts/pool-t, Q5).
   (RisDefSignatureChecker). Proc literal and block parameters also use
   `name: T`, including `&: T`; the fixer migrates spaced forms.
   Gate: test/cli/def_signature.sh.
+* one colon form (ris SPEC 7.7): `fun f(x: T) -> R`, lib fields and
+  `record` fields `x: T`, typed locals `x: T = v`, lib globals `$x: T`,
+  `enum E -> T`, and bounds `T has Trait` in `where`, `forall` and trait
+  headers. No tape in it; offer the forms and the `has` bound to iyi.
+  Gate: test/cli/colon_forms.sh.
 * std/int keeps its type-generation macro inside RisBits, with absolute
   type names. Pure spec blocks then avoid program runners and their
   filesystem imports. Gate: test/ris/check.sh, spec module int.

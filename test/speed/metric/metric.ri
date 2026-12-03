@@ -346,8 +346,8 @@ end
 # ---------------------------------------------------------------------------
 # Brainfuck2
 # ---------------------------------------------------------------------------
-record OpInc, val : Int32
-record OpMove, val : Int32
+record OpInc, val: Int32
+record OpMove, val: Int32
 record OpPrint
 
 alias OpT = OpInc | OpMove | OpPrint | Array(OpT)
@@ -1376,8 +1376,8 @@ end
 # ---------------------------------------------------------------------------
 THREAD_COUNT = 503
 
-record RingToken, holder : Int32, count : Int32, quit : Bool
-record RingAnswer, name : Int32
+record RingToken, holder: Int32, count: Int32, quit: Bool
+record RingAnswer, name: Int32
 
 def ring_loop -> Nil
   while true
@@ -2020,7 +2020,7 @@ end
 NOISE_RANDOM = Random.new(0_u64, 0_u64)
 NOISE_SYM    = [' ', '░', '▒', '▓', '█', '█']
 
-record Vec2, x : Float64, y : Float64
+record Vec2, x: Float64, y: Float64
 
 def noise_lerp(a: Float64, b: Float64, v: Float64) -> Float64
   a * (1.0 - v) + b * v
@@ -2412,7 +2412,7 @@ end
 # ---------------------------------------------------------------------------
 # TextRaytracer
 # ---------------------------------------------------------------------------
-record Vector, x : Float64, y : Float64, z : Float64 do
+record Vector, x: Float64, y: Float64, z: Float64 do
   def scale(s: Float64) -> Vector
     Vector.new(@x * s, @y * s, @z * s)
   end
@@ -2438,9 +2438,9 @@ record Vector, x : Float64, y : Float64, z : Float64 do
   end
 end
 
-record Ray, orig : Vector, dir : Vector
+record Ray, orig: Vector, dir: Vector
 
-record RColor, r : Float64, g : Float64, b : Float64 do
+record RColor, r: Float64, g: Float64, b: Float64 do
   def scale(s: Float64) -> RColor
     RColor.new(@r * s, @g * s, @b * s)
   end
@@ -2450,15 +2450,15 @@ record RColor, r : Float64, g : Float64, b : Float64 do
   end
 end
 
-record Sphere, center : Vector, radius : Float64, color : RColor do
+record Sphere, center: Vector, radius: Float64, color: RColor do
   def get_normal(pt: Vector) -> Vector
     (pt - @center).normalize
   end
 end
 
-record LightSource, position : Vector, color : RColor
+record LightSource, position: Vector, color: RColor
 
-record Hit, obj : Sphere, value : Float64
+record Hit, obj: Sphere, value: Float64
 
 WHITE = RColor.new(1.0, 1.0, 1.0)
 RED   = RColor.new(1.0, 0.0, 0.0)

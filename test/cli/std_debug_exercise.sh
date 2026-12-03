@@ -500,7 +500,7 @@ t = t.replace(anchor, """module std/debug
 
 {% unless flag?(:darwin) %}
   lib LibC
-    fun write(fd : Int32, buf : Void*, count : UInt64) : Int64
+    fun write(fd: Int32, buf: Void*, count: UInt64) -> Int64
   end
 {% end %}
 """, 1)

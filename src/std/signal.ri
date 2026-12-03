@@ -51,14 +51,14 @@ module std/signal
 
 {% if flag?(:darwin) %}
   lib LibC
-    fun pipe(fds : Int32*) : Int32
-    fun fcntl(fd : Int32, command : Int32, ...) : Int32
-    fun sigaction(signal : Int32, action : Void*, previous : Void*) : Int32
+    fun pipe(fds: Int32*) -> Int32
+    fun fcntl(fd: Int32, command: Int32, ...) -> Int32
+    fun sigaction(signal: Int32, action: Void*, previous: Void*) -> Int32
   end
 {% elsif flag?(:win32) %}
   lib LibKernel32
-    fun SetConsoleCtrlHandler(handler : Void*, add : Int32) : Int32
-    fun Sleep(milliseconds : UInt32) : Nil
+    fun SetConsoleCtrlHandler(handler: Void*, add: Int32) -> Int32
+    fun Sleep(milliseconds: UInt32) -> Nil
   end
 {% end %}
 

@@ -224,7 +224,7 @@ compile_refuses "a field never read with neither a default nor nil" unread "a: a
   '  @[JSON::Field(ignore: true)]
   getter a: Int32'
 compile_refuses "a union whose array member would be a guess" two_arrays "JSON cannot read (Array(Int32) | Array(String)): which of Array(Int32) and Array(String) a value is read into would be a guess" \
-  '  getter a : Array(Int32) | Array(String)'
+  '  getter a: Array(Int32) | Array(String)'
 echo
 echo "== proving the checks can fail when a repeated key is accepted"
 if [ -z "$PY" ]; then

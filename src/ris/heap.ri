@@ -87,6 +87,6 @@ class RisHeap
   end
 end
 
-fun __ris_heap_allocation(size : UInt64, site : UInt8*) : Nil
+fun __ris_heap_allocation(size: UInt64, site: UInt8*) -> Nil
   RisHeap.allocation(size, site)
 end

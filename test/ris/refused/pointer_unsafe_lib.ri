@@ -5,7 +5,7 @@ def pid -> Int32
 end
 
 lib LibC4
-  fun getpid : Int32
+  fun getpid -> Int32
 end
 
 puts pid

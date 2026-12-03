@@ -105,7 +105,7 @@ puts "  to_s(io) and inspect(io) write what to_s and inspect answer"
 # A member past Int32 is a member: its hash, `from_value` and `valid?` all
 # went through `to_i32`, which panicked "arithmetic overflow" for it, so an
 # Int64 enum with a large member was no Hash key and no value.
-enum Wide : Int64
+enum Wide -> Int64
   Small =             1
   Huge  = 1099511627776
 end
@@ -121,7 +121,7 @@ puts "  an Int64 member past Int32"
 # With nothing loading std/int, `==` on its values fell to `Object`'s and
 # answered false, `to_s` printed the type's name, and `to_i`/`+`/`<=>` here
 # did not compile.
-enum Tiny : Int8
+enum Tiny -> Int8
   Low  = -128
   Mid  =    0
   High =  127

@@ -32,8 +32,8 @@ end
 
 # Task observations are copied onto the board, in publication order.
 @[OnTape]
-record BenchText, text : String
-record BenchNumber, n : Int64
+record BenchText, text: String
+record BenchNumber, n: Int64
 
 def note(text: String) -> Nil
   RisBoard.post(BenchText.new(String.build { |w| w.append(text) }))

@@ -132,7 +132,7 @@ end
 # for` it. Were it an include, every implementer of `Ord` would satisfy
 # `Comparable` with no impl anywhere — the open class hole R-3 exists to
 # close.
-pub trait Ord : Comparable
+pub trait Ord has Comparable
   type Item
 
   abstract def item -> Item
@@ -144,7 +144,7 @@ pub trait Ord : Comparable
 
   # Valid only when the item type is comparable. `Ranked` answers `Item` with
   # `Score`, which implements `Comparable`, so this one is callable there.
-  def best -> Item where Item : Comparable
+  def best -> Item where Item has Comparable
     item
   end
 end
@@ -220,14 +220,14 @@ puts Ranked.new(7).best.n
 #   decade and it is still unstable, and Java cannot express it at all.
 #   Refusing it is what keeps `Box(T)`'s method set knowable without knowing T.
 #
-# * `impl Show for T forall T : Show` — a blanket impl, refused for the reason
+# * `impl Show for T forall T has Show` — a blanket impl, refused for the reason
 #   open classes are: it lets a distant module add methods to every type.
 #
 # ---------------------------------------------------------------------------
 # Not yet implemented
 # ---------------------------------------------------------------------------
 #
-# * `forall T : Show` parses but is rejected. A bound makes the impl
+# * `forall T has Show` parses but is rejected. A bound makes the impl
 #   conditional, and a conditional impl has to be checked where the type is
 #   instantiated rather than where the impl is written.
 #

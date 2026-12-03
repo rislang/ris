@@ -594,7 +594,7 @@ RIS
 travel annotated "3 0 5 true false"
 
 # And a parameterised supertrait, written into the artifact with the trait's
-# own parameter qualified: `pub trait Ord(T) : ::Kit::Lib::Cmp(::T)`, and
+# own parameter qualified: `pub trait Ord(T) has ::Kit::Lib::Cmp(::T)`, and
 # the consumer stopped on "undefined constant ::T".
 mkdir -p "$TRAVEL/supertrait/kit"
 cat > "$TRAVEL/supertrait/kit/lib.ri" <<'RIS'
@@ -604,7 +604,7 @@ pub trait Cmp(T)
   abstract def cmp(other: T) -> Int32
 end
 
-pub trait Ord(T) : Cmp(T)
+pub trait Ord(T) has Cmp(T)
   def gt(other: T) -> Bool
     cmp(other) > 0
   end
@@ -693,7 +693,7 @@ pub trait Bag
   type Elem
   abstract def items -> Array(Elem)
 
-  def shown -> String where Elem : Show
+  def shown -> String where Elem has Show
     items.map { |x| x.show }.join(",")
   end
 end
@@ -724,7 +724,7 @@ pub def wrap(x: T) -> Box(T) forall T
   Box.new(x)
 end
 
-pub def render(x: T) -> String forall T : Show
+pub def render(x: T) -> String forall T has Show
   x.show
 end
 

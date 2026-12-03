@@ -14,53 +14,53 @@ import std/path::{Path}
 {% if flag?(:darwin) %}
   lib LibC
     struct Timespec
-      tv_sec : Int64
-      tv_nsec : Int64
+      tv_sec: Int64
+      tv_nsec: Int64
     end
 
     struct Stat
-      st_dev : Int32
-      st_mode_nlink : Int32
-      st_ino : UInt64
-      st_uid : Int32
-      st_gid : Int32
-      st_rdev : Int32
-      st_pad : Int32
-      st_atimespec : Timespec
-      st_mtimespec : Timespec
-      st_ctimespec : Timespec
-      st_birthtimespec : Timespec
-      st_size : Int64
-      st_blocks : Int64
-      st_blksize : Int32
-      st_flags : Int32
-      st_gen : Int32
-      st_lspare : Int32
-      st_qspare0 : Int64
-      st_qspare1 : Int64
+      st_dev: Int32
+      st_mode_nlink: Int32
+      st_ino: UInt64
+      st_uid: Int32
+      st_gid: Int32
+      st_rdev: Int32
+      st_pad: Int32
+      st_atimespec: Timespec
+      st_mtimespec: Timespec
+      st_ctimespec: Timespec
+      st_birthtimespec: Timespec
+      st_size: Int64
+      st_blocks: Int64
+      st_blksize: Int32
+      st_flags: Int32
+      st_gen: Int32
+      st_lspare: Int32
+      st_qspare0: Int64
+      st_qspare1: Int64
     end
 
     # `Void*`, as std/process binds the same symbol: one C symbol bound
     # with two signatures is refused, and a program importing both did not
     # compile on darwin.
-    fun stat = stat64(path : UInt8*, buf : Void*) : Int32
-    fun lstat = lstat64(path : UInt8*, buf : Stat*) : Int32
-    fun rename(oldpath : UInt8*, newpath : UInt8*) : Int32
-    fun link(oldpath : UInt8*, newpath : UInt8*) : Int32
-    fun symlink(target : UInt8*, linkpath : UInt8*) : Int32
-    fun readlink(path : UInt8*, buf : UInt8*, bufsiz : UInt64) : Int64
-    fun realpath(path : UInt8*, resolved : UInt8*) : UInt8*
-    fun chmod(path : UInt8*, mode : Int32) : Int32
-    fun chown(path : UInt8*, owner : Int32, group : Int32) : Int32
-    fun truncate(path : UInt8*, length : Int64) : Int32
-    fun ftruncate(fd : Int32, length : Int64) : Int32
-    fun access(path : UInt8*, mode : Int32) : Int32
-    fun utimes(path : UInt8*, times : Void*) : Int32
-    fun arc4random_buf(buffer : Void*, count : UInt64) : Void
-    fun lseek(fd : Int32, offset : Int64, whence : Int32) : Int64
-    fun flock(fd : Int32, operation : Int32) : Int32
+    fun stat = stat64(path: UInt8*, buf: Void*) -> Int32
+    fun lstat = lstat64(path: UInt8*, buf: Stat*) -> Int32
+    fun rename(oldpath: UInt8*, newpath: UInt8*) -> Int32
+    fun link(oldpath: UInt8*, newpath: UInt8*) -> Int32
+    fun symlink(target: UInt8*, linkpath: UInt8*) -> Int32
+    fun readlink(path: UInt8*, buf: UInt8*, bufsiz: UInt64) -> Int64
+    fun realpath(path: UInt8*, resolved: UInt8*) -> UInt8*
+    fun chmod(path: UInt8*, mode: Int32) -> Int32
+    fun chown(path: UInt8*, owner: Int32, group: Int32) -> Int32
+    fun truncate(path: UInt8*, length: Int64) -> Int32
+    fun ftruncate(fd: Int32, length: Int64) -> Int32
+    fun access(path: UInt8*, mode: Int32) -> Int32
+    fun utimes(path: UInt8*, times: Void*) -> Int32
+    fun arc4random_buf(buffer: Void*, count: UInt64) -> Void
+    fun lseek(fd: Int32, offset: Int64, whence: Int32) -> Int64
+    fun flock(fd: Int32, operation: Int32) -> Int32
     # Where this thread's errno is, as std/udp binds it.
-    fun __error : Int32*
+    fun __error -> Int32*
   end
 {% elsif flag?(:win32) %}
   # The calls below name this `Std::File::LibKernel32` in full, the way the
@@ -75,31 +75,31 @@ import std/path::{Path}
   # every field behind it off the layout the kernel writes.
   lib LibKernel32
     struct WIN32_FILE_ATTRIBUTE_DATA
-      dwFileAttributes : UInt32
-      ftCreationTimeLow : UInt32
-      ftCreationTimeHigh : UInt32
-      ftLastAccessTimeLow : UInt32
-      ftLastAccessTimeHigh : UInt32
-      ftLastWriteTimeLow : UInt32
-      ftLastWriteTimeHigh : UInt32
-      nFileSizeHigh : UInt32
-      nFileSizeLow : UInt32
+      dwFileAttributes: UInt32
+      ftCreationTimeLow: UInt32
+      ftCreationTimeHigh: UInt32
+      ftLastAccessTimeLow: UInt32
+      ftLastAccessTimeHigh: UInt32
+      ftLastWriteTimeLow: UInt32
+      ftLastWriteTimeHigh: UInt32
+      nFileSizeHigh: UInt32
+      nFileSizeLow: UInt32
     end
 
     struct BY_HANDLE_FILE_INFORMATION
-      dwFileAttributes : UInt32
-      ftCreationTimeLow : UInt32
-      ftCreationTimeHigh : UInt32
-      ftLastAccessTimeLow : UInt32
-      ftLastAccessTimeHigh : UInt32
-      ftLastWriteTimeLow : UInt32
-      ftLastWriteTimeHigh : UInt32
-      dwVolumeSerialNumber : UInt32
-      nFileSizeHigh : UInt32
-      nFileSizeLow : UInt32
-      nNumberOfLinks : UInt32
-      nFileIndexHigh : UInt32
-      nFileIndexLow : UInt32
+      dwFileAttributes: UInt32
+      ftCreationTimeLow: UInt32
+      ftCreationTimeHigh: UInt32
+      ftLastAccessTimeLow: UInt32
+      ftLastAccessTimeHigh: UInt32
+      ftLastWriteTimeLow: UInt32
+      ftLastWriteTimeHigh: UInt32
+      dwVolumeSerialNumber: UInt32
+      nFileSizeHigh: UInt32
+      nFileSizeLow: UInt32
+      nNumberOfLinks: UInt32
+      nFileIndexHigh: UInt32
+      nFileIndexLow: UInt32
     end
 
     # The `*W` twin of each path call, never the `*A` one: an `*A` entry point
@@ -111,8 +111,8 @@ import std/path::{Path}
     # through the prelude's `__iyi_wide_path`, which is the one conversion and
     # the one place that prefix is put on. The handle calls further down take
     # no path and stay as they are.
-    fun MoveFileExW(oldpath : UInt16*, newpath : UInt16*, flags : UInt32) : Int32
-    fun CreateHardLinkW(newpath : UInt16*, oldpath : UInt16*, sec : Void*) : Int32
+    fun MoveFileExW(oldpath: UInt16*, newpath: UInt16*, flags: UInt32) -> Int32
+    fun CreateHardLinkW(newpath: UInt16*, oldpath: UInt16*, sec: Void*) -> Int32
     # Alone among these, this one answers a BOOLEAN and not a BOOL: one byte,
     # returned in the low eight bits of the register with the rest left as
     # whatever was there. Read as an Int32 it was almost never zero, so a
@@ -120,32 +120,32 @@ import std/path::{Path}
     # without SeCreateSymbolicLinkPrivilege and without Developer Mode
     # answers — came back as success and the failure surfaced later, as a
     # `symlink?` that said no about a link that was never made.
-    fun CreateSymbolicLinkW(linkpath : UInt16*, target : UInt16*, flags : UInt32) : UInt8
+    fun CreateSymbolicLinkW(linkpath: UInt16*, target: UInt16*, flags: UInt32) -> UInt8
     # A DWORD is declared Int32 here, as the prelude declares it: the same 32
     # bits at the ABI, and one signature per symbol is what a program gets.
-    fun GetFileAttributesW(name : UInt16*) : Int32
+    fun GetFileAttributesW(name: UInt16*) -> Int32
     # The one bit of a POSIX mode Windows has: `File.chmod` turns the
     # owner's write bit into FILE_ATTRIBUTE_READONLY with this.
-    fun SetFileAttributesW(name : UInt16*, attributes : Int32) : Int32
-    fun GetFileAttributesExW(path : UInt16*, level : Int32, data : WIN32_FILE_ATTRIBUTE_DATA*) : Int32
-    fun CreateFileW(name : UInt16*, access : Int32, share : Int32, security : Void*,
-                    disposition : Int32, flags : Int32, template : Void*) : Void*
-    fun GetFileInformationByHandle(handle : Void*, info : BY_HANDLE_FILE_INFORMATION*) : Int32
-    fun GetFileInformationByHandleEx(handle : Void*, info_class : Int32, info : Void*, size : UInt32) : Int32
-    fun FindFirstFileW(name : UInt16*, data : Void*) : Void*
-    fun SetFileInformationByHandle(handle : Void*, info_class : Int32, info : Void*, size : UInt32) : Int32
-    fun FindClose(handle : Void*) : Int32
-    fun CloseHandle(handle : Void*) : Int32
-    fun SetFileTime(handle : Void*, creation : Int64*, access : Int64*, write : Int64*) : Int32
-    fun GetSystemTimeAsFileTime(time : Int64*) : Void
-    fun SetFilePointerEx(handle : Void*, distance : Int64, new_pointer : Int64*, method : Int32) : Int32
-    fun SetEndOfFile(handle : Void*) : Int32
+    fun SetFileAttributesW(name: UInt16*, attributes: Int32) -> Int32
+    fun GetFileAttributesExW(path: UInt16*, level: Int32, data: WIN32_FILE_ATTRIBUTE_DATA*) -> Int32
+    fun CreateFileW(name: UInt16*, access: Int32, share: Int32, security: Void*,
+                    disposition: Int32, flags: Int32, template: Void*) -> Void*
+    fun GetFileInformationByHandle(handle: Void*, info: BY_HANDLE_FILE_INFORMATION*) -> Int32
+    fun GetFileInformationByHandleEx(handle: Void*, info_class: Int32, info: Void*, size: UInt32) -> Int32
+    fun FindFirstFileW(name: UInt16*, data: Void*) -> Void*
+    fun SetFileInformationByHandle(handle: Void*, info_class: Int32, info: Void*, size: UInt32) -> Int32
+    fun FindClose(handle: Void*) -> Int32
+    fun CloseHandle(handle: Void*) -> Int32
+    fun SetFileTime(handle: Void*, creation: Int64*, access: Int64*, write: Int64*) -> Int32
+    fun GetSystemTimeAsFileTime(time: Int64*) -> Void
+    fun SetFilePointerEx(handle: Void*, distance: Int64, new_pointer: Int64*, method: Int32) -> Int32
+    fun SetEndOfFile(handle: Void*) -> Int32
     # `IyiIO#flock_*`: a lock over every byte, its offset in the zeroed
     # OVERLAPPED.
-    fun LockFileEx(handle : Void*, flags : UInt32, reserved : UInt32, low : UInt32, high : UInt32, overlapped : Void*) : Int32
-    fun UnlockFileEx(handle : Void*, reserved : UInt32, low : UInt32, high : UInt32, overlapped : Void*) : Int32
+    fun LockFileEx(handle: Void*, flags: UInt32, reserved: UInt32, low: UInt32, high: UInt32, overlapped: Void*) -> Int32
+    fun UnlockFileEx(handle: Void*, reserved: UInt32, low: UInt32, high: UInt32, overlapped: Void*) -> Int32
     # Where Windows says scratch files go, which `Dir.tempdir` asks too.
-    fun GetTempPathW(buffer_count : Int32, buffer : UInt16*) : Int32
+    fun GetTempPathW(buffer_count: Int32, buffer: UInt16*) -> Int32
     # What a link points at, and where a path really goes. Both were
     # missing, and both answers were made up rather than asked for:
     # `readlink` returned the empty string for every link on this
@@ -154,16 +154,16 @@ import std/path::{Path}
     # was told it had succeeded. The reparse point is read raw —
     # `GetFinalPathNameByHandleW` resolves the whole chain, which is
     # `real_path`'s question and not `readlink`'s.
-    fun DeviceIoControl(handle : Void*, code : Int32, in_buffer : Void*, in_size : Int32,
-                        out_buffer : Void*, out_size : Int32, returned : Int32*,
-                        overlapped : Void*) : Int32
-    fun GetFinalPathNameByHandleW(handle : Void*, path : UInt16*, count : Int32, flags : Int32) : Int32
+    fun DeviceIoControl(handle: Void*, code: Int32, in_buffer: Void*, in_size: Int32,
+                        out_buffer: Void*, out_size: Int32, returned: Int32*,
+                        overlapped: Void*) -> Int32
+    fun GetFinalPathNameByHandleW(handle: Void*, path: UInt16*, count: Int32, flags: Int32) -> Int32
     # What the last call's failure was, for a message that says why. A
     # Windows program reads `GetLastError` where a POSIX one reads `errno`,
     # and `FormatMessageW` is the system's own sentence for that number.
-    fun GetLastError : Int32
-    fun FormatMessageW(flags : Int32, source : Void*, message_id : Int32, language_id : Int32,
-                       buffer : UInt16*, size : Int32, arguments : Void*) : Int32
+    fun GetLastError -> Int32
+    fun FormatMessageW(flags: Int32, source: Void*, message_id: Int32, language_id: Int32,
+                       buffer: UInt16*, size: Int32, arguments: Void*) -> Int32
   end
 {% else %}
   # Linux: the kernel's own calls, as `socket` and the prelude make them
@@ -545,7 +545,7 @@ class ::File
     end
   {% end %}
 
-  enum Type : UInt8
+  enum Type -> UInt8
     File            = 0
     Directory       = 1
     Symlink         = 2
@@ -746,7 +746,7 @@ class ::File
     # stat/lstat borrow the NUL-terminated caller-tape path for this call.
     @[TapeUnsafe]
     private def self.metadata_stat(path: String, follow: Bool,
-                                   result : Std::File::LibC::Stat*) : Int32
+                                   result: Std::File::LibC::Stat*) -> Int32
       if follow
         Std::File::LibC.stat(path.to_unsafe, result)
       else

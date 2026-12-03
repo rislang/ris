@@ -363,11 +363,17 @@ section; a removed one leaves its number unused.
   whose type must be one of those members. A field is declared the same
   way: `getter x: T`, `property x: T`, `@x: T`, and so are a proc
   literal's and a block's parameters: `->(age: Int32) { age >= 18 }`,
-  `&: Int32 -> Nil`, `&block: Int32 -> Nil`. The old form `x : T` /
-  `: R` of a def, `->(x : T)`, `& : T` and `&block : T` are refused in
-  every file, the library's included; the error names the new form and
-  `ris check --fix` rewrites it to `x: T` / `-> R`, fields too. 7.3's
-  syntax rule holds except for signatures.
+  `&: Int32 -> Nil`, `&block: Int32 -> Nil`. The same form declares
+  every name's type: a `fun`'s parameters and result (`fun f(x: T) ->
+  R`, in a `lib` or with a body), a lib struct's or union's fields, a
+  `record`'s fields, a typed local (`x: T = v`) and a lib global (`$x:
+  T`). An enum's base type is written `enum E -> T`; a bound, in
+  `where`, `forall` or a trait's supertraits, `T has Trait`. Refused in
+  every file, std included, with the error naming the new form, and
+  rewritten by `ris check --fix`: `x : T` and `: R` in a def, `fun`,
+  field, record, local or global; `->(x : T)`, `& : T`, `&block : T`;
+  `enum E : T`; `where T : U`, `forall T : U`, `trait A : B`. 7.3's
+  syntax rule holds except for these forms.
 
 ## 8. Library
 

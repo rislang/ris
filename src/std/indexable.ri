@@ -426,7 +426,7 @@ end
 # in-place operations follow. In-place variants are spelled `_in_place`;
 # the copies (`rotated`, `reversed`) live on the concrete type, since a
 # trait cannot build one without knowing how.
-pub trait IndexableMutable : Indexable
+pub trait IndexableMutable has Indexable
   type Elem
 
   abstract def unsafe_put(index: Int32, value: Elem) -> Elem

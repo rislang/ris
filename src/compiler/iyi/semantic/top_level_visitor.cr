@@ -1133,7 +1133,7 @@ class Iyi::TopLevelVisitor < Iyi::SemanticVisitor
 
     if bounds = node.type_var_bounds
       names = bounds.keys.join(", ")
-      node.raise "trait bounds on impl type parameters (`forall #{names} : ...`) are not implemented yet"
+      node.raise "trait bounds on impl type parameters (`forall #{names} has ...`) are not implemented yet"
     end
 
     unless target.is_a?(Generic)

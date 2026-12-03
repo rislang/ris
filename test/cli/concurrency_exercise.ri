@@ -18,9 +18,9 @@ import std/static_array
 
 # Task observations are copied onto the board, in publication order.
 @[OnTape]
-record BenchText, text : String
-record BenchNumber, n : Int64
-record BenchMark, index : Int32, at : Int64
+record BenchText, text: String
+record BenchNumber, n: Int64
+record BenchMark, index: Int32, at: Int64
 
 def board_ready(type: T.class) -> Bool forall T
   answer = RisBoard.poll(T)
@@ -62,7 +62,7 @@ end
 # applied to a test probe.
 {% if flag?(:darwin) %}
   lib LibC
-    fun pipe(fds : Int32*) : Int32
+    fun pipe(fds: Int32*) -> Int32
   end
 
   def make_pipe -> StaticArray(Int32, 2)
@@ -74,8 +74,8 @@ end
   # Same as `runtime_exercise`: the prelude's `LibC` is wide-only now, and
   # this pipe name is the exercise's own ASCII.
   lib LibC
-    fun CreateFileA(name : UInt8*, access : Int32, share : Int32, security : Void*,
-                    disposition : Int32, flags : Int32, template : Void*) : Void*
+    fun CreateFileA(name: UInt8*, access: Int32, share: Int32, security: Void*,
+                    disposition: Int32, flags: Int32, template: Void*) -> Void*
   end
 
   def make_pipe -> StaticArray(Int64, 2)
@@ -127,18 +127,18 @@ end
 
 # Messages between the tasks below, on the board (SPEC 5.2): one
 # process-wide queue per type.
-record CPing, n : Int32
-record CPong, n : Int32
-record CRelease, n : Int32
-record CDrain, n : Int32
-record CThere, n : Int32
-record CBack, n : Int32
-record CBusy, n : Int32, quit : Bool
-record CBusyBack, n : Int32
-record CTwin, n : Int32
-record CSpin, n : Int32
-record CStop, n : Int32
-record CByte, n : Int32
+record CPing, n: Int32
+record CPong, n: Int32
+record CRelease, n: Int32
+record CDrain, n: Int32
+record CThere, n: Int32
+record CBack, n: Int32
+record CBusy, n: Int32, quit: Bool
+record CBusyBack, n: Int32
+record CTwin, n: Int32
+record CSpin, n: Int32
+record CStop, n: Int32
+record CByte, n: Int32
 
 # ── 0. Sleepers wake in deadline order, each costing its own insertion ────
 #

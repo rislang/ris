@@ -2905,7 +2905,7 @@ pub struct YAML
     TapeValue.new(pairs.freeze(pool))
   end
 
-  def self.write_value(val: T, pool: SlicePool(TapeValue)) -> TapeValue forall T : ToYAML
+  def self.write_value(val: T, pool: SlicePool(TapeValue)) -> TapeValue forall T has ToYAML
     val.to_yaml_any(pool)
   end
 

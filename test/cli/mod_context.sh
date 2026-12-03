@@ -627,7 +627,7 @@ module m/netty
 
 pub class Box
   lib LibMathy
-    fun abs(x : Int32) : Int32
+    fun abs(x: Int32) -> Int32
   end
 
   def self.c(x: Int32) -> Int32

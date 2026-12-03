@@ -2636,7 +2636,7 @@ pub struct TOML
     map
   end
 
-  def self.write_value(val: T, items: SlicePool(TapeAny), pairs: SlicePool(TapePair(TapeAny)?)) -> TapeAny forall T : ToTOML
+  def self.write_value(val: T, items: SlicePool(TapeAny), pairs: SlicePool(TapePair(TapeAny)?)) -> TapeAny forall T has ToTOML
     val.to_toml_any(items, pairs)
   end
 
