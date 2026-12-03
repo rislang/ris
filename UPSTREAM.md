@@ -13,10 +13,9 @@ a rename after 0.1.0 would break callers (doc/drafts/pool-t, Q5).
 
 ## To take to iyi
 
-* A bare check in the compiler checkout runs its repository test harness,
-  including source-free sample artifacts and parser/formatter roundtrips.
-  Application checks keep their existing steps. Gates: test/ris/check.sh,
-  test/cli/syntax_roundtrip.sh and test/cli/samples_roundtrip.sh.
+* Package reach analysis parses macro bodies as ris source, so new-form
+  def signatures do not hide the C declarations and runtime hooks in
+  std/io. Gate: test/cli/packages_get.sh.
 
 * the def signature, `def f(x: T) -> R | E` (ris SPEC 7.7): no tape
   in it, but the user put ris first. Parser, `fail` with its Error-member

@@ -230,7 +230,8 @@ module Iyi::Mod
           branch.accept(self)
           return
         end
-      read(text, "") unless text.blank?
+      # Macro bodies use the same signature syntax as package source.
+      read(text, "reach_macro.ri") unless text.blank?
     end
   end
 end

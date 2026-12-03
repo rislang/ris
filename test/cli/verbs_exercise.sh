@@ -500,14 +500,14 @@ wait "$twin_a"
 grep -qx a twin_a.out || { echo "  the first of two same-named runs did not finish: $(head -c 200 twin_a.out)"; status=1; }
 # A byte that is not UTF-8 past a module's first character. Only the first
 # was guarded, and the rest answered `Error: while importing "app/lib"` and
-# `Unexpected byte 0xff at position 39`, naming no file and no line.
+# `Unexpected byte 0xff at position 40`, naming no file and no line.
 mkdir -p badbyte/app
 printf 'module app/lib\n\npub def hi -> String\n  "\377"\nend\n' > badbyte/app/lib.ri
 printf 'module app/main\n\nimport app/lib::*\nputs hi\n' > badbyte/app/main.ri
 refuses "a module with a byte that is not text on line 4" \
   "main.ri:3:1" -- "$RIS" check types badbyte/app/main.ri
 refuses "and the sentence names the module" \
-  "lib.ri' is not a valid ris source file: Unexpected byte 0xff at position 39" -- \
+  "lib.ri' is not a valid ris source file: Unexpected byte 0xff at position 40" -- \
   "$RIS" check types badbyte/app/main.ri
 # And a byte that is not UTF-8 in a macro's expansion, which is read back
 # as source: `check` ended in "Unexpected byte 0xff at position 0, malformed
@@ -824,7 +824,8 @@ fmt_gives "ends a literal where the parser does, at a comment after its \\" \
 fmt_gives "sets traits and impls apart by a blank line, as classes are" \
   $'trait A\nend\nimpl A for B\nend\n' $'trait A\nend\n\nimpl A for B\nend\n'
 # The parser's spacing warning named `crystal tool format`, and `iyi fmt`
-# printed it while rewriting exactly that spacing.
+# printed it while rewriting exactly that spacing. Formatting preserves
+# the old signature; `check types --fix` migrates it (def_signature.sh).
 printf 'module colon\n\ndef f(x: Int32): Int32\n  x\nend\n\nputs f(1)\n' > colon.ri
 cp colon.ri colonfmt.ri
 "$RIS" check types colon.ri > colon.out 2>&1
@@ -833,7 +834,7 @@ if ! grep -qF 'space required before colon in return type restriction (run `ris 
   grep -qi crystal colon.out; then
   echo "  a spacing warning from check does not name iyi fmt:"; sed -n '1,6p' colon.out
   status=1
-elif grep -q 'Warning' colonfmt.out || ! grep -qF 'def f(x: Int32) -> Int32' colonfmt.ri; then
+elif grep -q 'Warning' colonfmt.out || ! grep -qF 'def f(x: Int32) : Int32' colonfmt.ri; then
   echo "  fmt on a spacing warning warned about it, or did not fix it:"; sed -n '1,6p' colonfmt.out
   status=1
 else
