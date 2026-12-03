@@ -101,7 +101,8 @@ trait   = "trait" Name ["has" type {"," type}]
   bounded or not. Several bounds on one parameter repeat it: `forall T
   has A, T has B` (a `&` form is a later proposal). A bare parameter
   after a bound that the signature never uses is refused, naming `T
-  has A, T has B` (review 2, Major 1); in `trait A has B, C` commas list supertraits.
+  has A, T has B` (review 2, Major 1). In `trait A has B, C` commas
+  list supertraits.
 * `enum E -> T` reads T with parse_path, as `:` does now; nothing else
   follows an enum name there.
 
