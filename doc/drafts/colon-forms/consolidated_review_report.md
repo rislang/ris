@@ -1,129 +1,107 @@
-# EGM consolidated review: colon-forms draft
+# EGM Review Report (round 2)
 
-Target: `doc/drafts/colon-forms/draft.md` (SPEC 7.7 extension).
-Date: 2026-12-03.
+**Target:** `doc/drafts/colon-forms/draft.md` (revised)
+**Code:** `src/compiler/iyi/syntax/parser.cr` (p:N),
+`src/compiler/iyi/syntax/lexer.cr`
 
-| Reviewer           | Status    |
-|--------------------|-----------|
+## Reviewer Status
+
+| Reviewer | Status |
+| --- | --- |
 | `codebase-details` | completed |
-| `design`           | completed |
+| `design` | completed |
 
-Verdict: not ready. 2 Blockers, 5 Majors, 9 Minors.
-Line refs `p:N` are to src/compiler/iyi/syntax/parser.cr.
+Verdict: nearly ready. 0 Blockers, 2 Majors, 11 Minors.
+
+## Previous findings
+
+- Fixed: B1, B2, M1, M2, M4, M5, Minor 2, Minor 8.
+- Partly fixed: M3 (the `global` rule still lacks `$x = real_name: T`),
+  Minor 3 (counts), Minor 7 (no owner for external copies),
+  Minor 9 (stated, but not tested).
+- Not fixed: Minor 1 (`fun` grammar), Minor 4 (`union`),
+  Minor 5 (tests), Minor 6 (`getter`/`property`).
+
+## The `has` keyword: no collision
+
+- The lexer emits `has` as `IDENT "has"`, the way it emits `forall`
+  and `where` (p:3917, p:6187, p:6194).
+- scan_ident (lexer.cr:1339) reads `has?` as one IDENT, so it never
+  equals `"has"`.
+- The parser reads `has` only right after a CONST in `forall` or
+  `where` (p:3924, p:6324, p:6534) and after a trait header
+  (p:3802). No expression, call or named argument (`has:`) can start
+  in those places.
+- `next_token_skip_space` does not skip newlines, so a body line that
+  starts with `has` is not consumed.
+- Implementation: test `@token.type.ident? && @token.value == "has"`
+  where the parser tests `op_colon?` today (p:3808, p:3929, p:6326,
+  p:6536).
 
 ## Blockers
 
-### B1. `record P, x: Int32` parses as a named argument
-
-Lenses: codebase-details. Draft rows 4, Grammar (lines 66-70).
-`name: T` becomes a type declaration only when `@ris_field_call` is
-set (p:7682). That flag is set (p:7158) for names in
-`RIS_FIELD_MACROS` (p:2692-2694): getter/property/setter only, not
-`record`. So `x: Int32` falls to p:7690 and becomes named argument
-`x` = `Int32`. The claim "never parses as a named argument" is false.
-
-Fix: add `record` to `RIS_FIELD_MACROS`; decide and cover
-`record(P, x: Int32)` (parenthesized path); restrict the Grammar
-sentence to a statement at line start; add a test/cli case.
-
-### B2. Bound forms left out: `forall T : U`, `trait A : B`
-
-Lenses: both. Draft lines 9-10, table 22-34.
-p:3804-3806 says `:` reads "bounded by" in `forall T : Show` and
-`where Elem : Cmp`; supertraits at p:6555, forall at p:6536; the error
-at p:6304 recommends `forall X : Y`. About 36 forall lines live in
-src/std/enumerable.ri alone. Changing only `where` leaves bounds in
-two spellings, the very question the draft removes.
-
-Fix: add rows `forall T impl U` and `trait A impl B, C` (or justify
-each exception); update p:6304; add both to the refused list;
-recount and replace "all eight" (line 76).
+None.
 
 ## Majors
 
-### M1. Bound grammar: comma is ambiguous; answer the open questions
+### M1. Several bounds on one parameter, and commas mean two things
 
-Lenses: both. Lines 63, 83-88.
-Today each `where` bound is one `CONST : parse_generic`, bounds
-separated by `,`; no `+` form (p:6316-6336, p:6561). `impl` is a
-keyword (lexer.cr:836, token.cr:29), so `Elem impl Comparable` is
-unambiguous. But supertraits use `,` for a trait list, and `forall K
-: Hashable, V` (enumerable.ri:429) mixes bounded and bare names.
-Enum: no collision; base type is read by `parse_path` (p:9087), lib
-enums share `parse_enum_def` (p:8706), macro bodies are raw text.
+- **Where:** draft:88-89, 99-100, 124.
+- **Problem:** `tparam = Name ["has" type]` allows only one trait. In
+  a trait header, commas list several supertraits. In `forall`,
+  `forall T has A, B` reads as T bounded by A plus a new bare
+  parameter B. An agent that copies the header form gets no error,
+  only a silent extra parameter.
+- **Fix:** choose how to write several bounds. Either repeat the
+  parameter (`T has A, T has B`) or allow `T has A & B` everywhere,
+  the header included. Refuse an unused bare parameter after a
+  bound, and make the message name the chosen form.
 
-Fix: remove both open questions with these answers; give explicit
-grammar: `bound = Name "impl" Type` with `,` between bounds for
-`where`; `forall` allows bare names; supertraits `trait A impl B {","
-B}`; enum `["->" Path]`.
+### M2. The `where` grammar is wrong
 
-### M2. Top-level `fun ... ->` clashes with a proc on the next line
-
-Lens: codebase-details. Rows 1-2.
-After `)` the parser skips statement ends (p:8833); with no parens it
-skips newlines (p:8766). A body `fun g(x: Int32)` followed by a line
-`->(y: Int32) { ... }` would read as a result type.
-
-Fix: require `->` on the same line as `)` or the name, as def does
-(p:6149); add a test.
-
-### M3. Spacing warnings fire on the new form; messages suggest old
-
-Lens: codebase-details. Rollout step 1.
-Locals warn "space required before colon" (p:7297), also
-`check_type_declaration` (p:2609) and constants (p:2683); only fields
-(p:2660) are exempt. The lib global error (p:8734) suggests
-`$x = X : T`. Forms 3, 5, 6 already parse (p:8801, p:9055, p:8722);
-the work is refusing the old spacing.
-
-Fix: rollout step 1 flips these checks to refuse the spaced form
-(lexer position check like p:7682) and rewrites every message; add
-`$x = real_name: T` (p:8723-8729) to the `global` rule.
-
-### M4. Clause text drops 7.7's refusals and misnames the forms
-
-Lens: design. Lines 43-53.
-Replacing 7.7's last two sentences removes the refusal of
-`->(x : T)`, `& : T`, `&block : T` (SPEC 366-369). Enum bases and
-bounds are not "declarations", so "except for these declarations"
-is wrong.
-
-Fix: keep 7.7's list and extend it exhaustively (`x : T`, `: R`,
-`->(x : T)`, `& : T`, `&block : T`, `enum E : T`, `where T : U`,
-`forall T : U`, `trait A : B`); end with "7.3's syntax rule holds
-except for the forms 7.7 names".
-
-### M5. Upstream and rollout ordering unstated
-
-Lens: design. Lines 72-81.
-Bound syntax is iyi's (iyi SPEC II.6, p:6279, p:6310); none of this
-needs tape, so AGENTS.md/UPSTREAM.md require iyi first or an
-UPSTREAM.md entry. `--fix` must parse the old form it rewrites, and
-the formatter must change in the same commit or roundtrip gates fail.
-
-Fix: add an Upstream section and UPSTREAM.md entry (like 21-26).
-Spell out the one commit: parser accepts both and records old ones;
-checker refuses with new form named; `--fix` rewrites; formatter
-prints only new forms; tree migrated; gates added.
+- **Where:** draft:87-88.
+- **Problem:** `bounds`/`tparam` makes the bound optional in `where`.
+  The parser requires one there (p:6326 `check :OP_COLON`) and allows
+  a bare name only in `forall`.
+- **Fix:** write the two rules apart:
+  - `where = "where" Name "has" generic {"," Name "has" generic}`
+  - `forall = "forall" tparam {"," tparam}`
 
 ## Minors
 
-1. Grammar `fun` incomplete: cname may be a string (p:8774), lib
-   params may be unnamed (p:8817), `...` only last (p:8790). Write
-   the full rule with `param = [name ":"] type`.
-2. Grammar `enum` says `type`; parser reads a Path. Write `Path`.
-3. Counts: row 2 empty, "incl. 2" unexplained, forall missing (52
-   bound lines in src). Recount per form incl. samples/ and test/;
-   give the grep.
-4. Line 41 says lib `union` keeps its shape, line 47 rewrites union
-   fields. State exactly what stays (`type X = Y`).
-5. Tests: name the file (test/cli/colon_forms.sh); require `--fix`
-   idempotent; include an old form inside a macro body/`{% %}`.
-6. Name the DSL cases (`getter x: T`, `property`) next to the
-   named-argument claim and test them.
-7. Line 79: list external copies (ris-bench respond.ri, doc/) and
-   who migrates them.
-8. Line 37: `->` elsewhere means "returns"; acknowledge the overload
-   in one sentence.
-9. Confirmed untouched: `a ? b : c`, `Foo::Bar`, `:sym`, named args
-   in ordinary calls. Say so with the test that proves it.
+1. **`has` rule wording (draft:56-58):** in a trait header `has`
+   follows the trait's name or its `(T)`. In `where` it may follow an
+   associated type. Neither is a type parameter. Fix: "after the
+   bounded name in `forall`/`where`, and after a trait's name and
+   type parameters".
+2. **The `trait` rule (draft:89) lacks type parameters**
+   (`trait Ord(T) has Cmp(T)`, p:3798). Bounds are parsed with
+   `parse_generic` (p:6561). Fix:
+   `trait = "trait" Name ["(" Name {"," Name} ")"]
+   ["has" generic {"," generic}]`. Use `generic` in `tparam` too.
+3. **Refused spellings (draft:61):** `Elem :Comparable` lexes as a
+   SYMBOL. Fix: refuse a CONST followed by a SYMBOL too, and test it.
+   Build the message from the user's own names
+   (`` a bound is written `K has Hashable` ``), not fixed text.
+4. **Stale `:` messages:** p:6304 still suggests `forall X : Y`. More
+   comments teach `:` at p:3804-3806, p:3926, p:6522 and p:6554.
+   Fix: add the rewrite to rollout step 1.
+5. **No tests for `has` (draft:113-115):** add `forall K has
+   Hashable, V`, `trait A(T) has B(T), C`, a `has?` method, a local
+   named `has` and the named argument `has: 1`.
+6. **Tests in general (draft:111-115):** name the file
+   (`test/cli/colon_forms.sh`). Require `--fix` to be idempotent and
+   cover an old form inside `{% %}`. Also check that `getter x: T`,
+   `property x: T`, `a ? b : c`, `:sym` and `f(x: 1)` stay unchanged.
+7. **The `global` rule (draft:85):** add `["=" cname]`.
+8. **The `fun` rule (draft:82):** add a string cname (p:8774), unnamed
+   lib params (p:8817) and `...` allowed only last (p:8790).
+9. **`union` (draft:63 against :69):** one line says lib `union` keeps
+   its shape, the other rewrites its fields. Fix: pick one and say it
+   once.
+10. **Counts and ownership:** explain "incl. 2", give the grep, count
+    test/ too, and name who updates the ris-bench copy. Draft:72-73
+    is garbled: write "Refused in every file, std included".
+11. **Vim and the "has-a" reading (draft:52, 117):** highlight `has`
+    only where it is a bound. Add one sentence on why "has" was taken
+    even though OO writing uses it for "has-a".

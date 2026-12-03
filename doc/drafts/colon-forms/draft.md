@@ -3,7 +3,8 @@
 Status: revised after EGM review (consolidated_review_report.md).
 User decision (2026-12-03): every
 `name : T` left after 7.7 takes `name: T`; `enum E : T` becomes
-`enum E -> T`; `where T : Trait` becomes `where T impl Trait`.
+`enum E -> T`; `where T : Trait` becomes `where T has Trait` (decided 2026-12-03
+after comparing `:`, `<`, `<:`, `impl`, `is`, `includes`).
 
 ## Problem
 
@@ -36,11 +37,11 @@ and a C header never had `x : T` either; nothing is copied verbatim.
 7. enum base type (3):
    `enum Level : Int32` -> `enum Level -> Int32`
 8. where bound (27):
-   `where Elem : Comparable` -> `where Elem impl Comparable`
+   `where Elem : Comparable` -> `where Elem has Comparable`
 9. forall bound (31):
-   `forall U : Comparable` -> `forall U impl Comparable`
+   `forall U : Comparable` -> `forall U has Comparable`
 10. supertrait (3):
-   `trait Ord : Comparable` -> `trait Ord impl Comparable`
+   `trait Ord : Comparable` -> `trait Ord has Comparable`
 
 Counts are from src/std, src/ris and samples (2026-12-03), approximate.
 
@@ -48,8 +49,16 @@ Counts are from src/std, src/ris and samples (2026-12-03), approximate.
   colon form would read as a field (`level: Int32`).
 * 8-10: one bound form everywhere a type is bounded; changing `where`
   alone would leave two spellings of a bound (review Blocker 2).
-* 8: `impl` already means "fulfils the trait" (`impl Comparable for
-  X`). `Elem: Comparable` would read as a named argument.
+* `has` reads "Elem has what Comparable asks": no direction, unlike
+  `<` (taken by inheritance, and a type is narrower as a set of types
+  but wider as a set of methods). `impl` keeps one meaning: `impl T
+  for X` supplies a trait, `has` demands it. `is` reads as `is_a?`,
+  `includes` as `include`/`includes?`. `has` is a keyword only after
+  a type parameter in `where`, `forall` and a trait header; `has?`
+  stays an ordinary method name.
+* Other bound spellings an agent may try (`Elem: Comparable`, `Elem
+  < Comparable`, `Elem impl Comparable`, `Elem is Comparable`) are
+  refused with `a bound is written \`Elem has Comparable\``.
 * A `fun` alias keeps its shape: `fun v_task_delay = vTaskDelay(ticks:
   Int32)`. Variadic `...` and `lib` `union`/`type` keep theirs.
 
@@ -60,7 +69,7 @@ Counts are from src/std, src/ris and samples (2026-12-03), approximate.
 > struct's or union's fields, a `record`'s fields, a typed local
 > (`x: T = v`) and a lib global (`$x: T`). An enum's base type is
 > written `enum E -> T`; a bound, in `where`, `forall` or a trait's
-> supertraits, `T impl Trait`. Refused in every file, the library's
+> supertraits, `T has Trait`. Refused in every file, the library's
 > included, with the error naming the new form, and rewritten by
 > `ris check --fix`: `x : T` and `: R` in a def, `fun`, field, record,
 > local or global; `->(x : T)`, `& : T`, `&block : T`; `enum E : T`;
@@ -73,11 +82,12 @@ Counts are from src/std, src/ris and samples (2026-12-03), approximate.
 fun     = "fun" name ["=" cname] ["(" params ")"] ["->" type]
 field   = name ":" type                    # lib struct/union, record
 local   = name ":" type ["=" expr]
-global  = "$" name ":" type
+global  = "$" name ["=" cname] ":" type
 enum    = "enum" Name ["->" path]
-bounds  = tparam {"," tparam}              # where, forall
-tparam  = Name ["impl" type]
-trait   = "trait" Name ["impl" type {"," type}]
+where   = "where" Name "has" type {"," Name "has" type}
+forall  = "forall" tparam {"," tparam}
+tparam  = Name ["has" type]
+trait   = "trait" Name ["has" type {"," type}]
 ```
 
 * `name: T` needs the colon on the name and a space after, as in 7.7;
@@ -87,8 +97,11 @@ trait   = "trait" Name ["impl" type {"," type}]
 * `x: T = v` as a statement declares a local. `record` joins the field
   macros (RIS_FIELD_MACROS), so `record P, x: Int32` and
   `record(P, x: Int32)` declare fields, not named arguments.
-* `forall K impl Hashable, V`: each comma starts a new type parameter,
-  bounded or not; in `trait A impl B, C` commas list supertraits.
+* `forall K has Hashable, V`: each comma starts a new type parameter,
+  bounded or not. Several bounds on one parameter repeat it: `forall T
+  has A, T has B` (a `&` form is a later proposal). A bare parameter
+  after a bound that the signature never uses is refused, naming `T
+  has A, T has B` (review 2, Major 1); in `trait A has B, C` commas list supertraits.
 * `enum E -> T` reads T with parse_path, as `:` does now; nothing else
   follows an enum name there.
 
