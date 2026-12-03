@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# spec: 7.7@903def0b
+# spec: 7.7@b7cb1364
 # koja's def signature (SPEC 7.7), through the real verbs: `ris run` on a
 # new-form file prints what its `-> T | E` defs answer; `ris run` refuses
 # an old-form file, naming the new form, and `ris check types --fix`
@@ -180,9 +180,8 @@ struct ParseError
 
   def initialize(@message : String)
   end
-end
 
-impl Error for ParseError
+  include Error
 end
 
 class Counter
@@ -222,12 +221,12 @@ EOF
 if refused=$("$RIS" run "$WORK/old.ri" 2>&1); then
   fail "old form runs: $refused"
 fi
-grep -qF 'old def signature: write `def ' <<<"$refused" ||
+grep -qE 'old (def signature: write `def |type declaration: write `)' <<<"$refused" ||
   fail "old form refused without the new form: $refused"
 grep -qF '`ris check --fix` makes the edit' <<<"$refused" ||
   fail "refusal names no fix: $refused"
 checked=$("$RIS" check types "$WORK/old.ri" 2>&1) && fail "old form checks clean: $checked"
-grep -qF 'old def signature' <<<"$checked" || fail "check names no old form: $checked"
+grep -qE 'old (def signature|type declaration)' <<<"$checked" || fail "check names no old form: $checked"
 
 "$RIS" check types --fix "$WORK/old.ri" >/dev/null 2>&1 || true
 for line in \

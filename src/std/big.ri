@@ -2032,9 +2032,9 @@ pub struct BigInt
     end
     ((h ^ h.unsafe_shr(32_u64)) & 0x7FFFFFFF_u64).to_i32
   end
-end
 
-impl Comparable for BigInt
+  include Comparable
+
   def <=>(other: self) -> Int32
     if @sign != other.sign
       return @sign < other.sign ? -1 : 1
@@ -2043,9 +2043,9 @@ impl Comparable for BigInt
     c = cmp_abs(other)
     @sign > 0 ? c : -c
   end
-end
 
-impl Num for BigInt
+  include Num
+
   def self.zero -> self
     BigInt.new(0, Array(UInt64).new)
   end
@@ -2061,9 +2061,9 @@ impl Num for BigInt
   def mul(other: self) -> self
     self * other
   end
-end
 
-impl Hashable for BigInt
+  include Hashable
+
   def hash_key -> Int32
     hash
   end
@@ -3171,9 +3171,9 @@ pub struct BigDecimal
     stripped = strip_zeros(2147483647)
     stripped[0].hash &* 31 &+ (@scale &- stripped[1])
   end
-end
 
-impl Comparable for BigDecimal
+  include Comparable
+
   def <=>(other: self) -> Int32
     if @value.sign != other.value.sign
       return @value.sign < other.value.sign ? -1 : 1
@@ -3190,9 +3190,9 @@ impl Comparable for BigDecimal
     tup = BigDecimal.align(self, other)
     (tup[0] <=> tup[1])
   end
-end
 
-impl Num for BigDecimal
+  include Num
+
   def self.zero -> self
     BigDecimal.new(BigInt.zero, 0)
   end
@@ -3208,9 +3208,9 @@ impl Num for BigDecimal
   def mul(other: self) -> self
     self * other
   end
-end
 
-impl Hashable for BigDecimal
+  include Hashable
+
   def hash_key -> Int32
     hash
   end
@@ -3407,15 +3407,15 @@ pub struct BigRational
   def hash -> Int32
     @numerator.hash &* 31 &+ @denominator.hash
   end
-end
 
-impl Comparable for BigRational
+  include Comparable
+
   def <=>(other: self) -> Int32
     ((@numerator * other.denominator) <=> other.numerator * @denominator)
   end
-end
 
-impl Num for BigRational
+  include Num
+
   def self.zero -> self
     BigRational.new(BigInt.zero, BigInt.one)
   end
@@ -3431,9 +3431,9 @@ impl Num for BigRational
   def mul(other: self) -> self
     self * other
   end
-end
 
-impl Hashable for BigRational
+  include Hashable
+
   def hash_key -> Int32
     hash
   end
@@ -4013,9 +4013,9 @@ pub struct BigFloat
   def ==(other: BigFloat) -> Bool
     (self <=> other) == 0
   end
-end
 
-impl Comparable for BigFloat
+  include Comparable
+
   def <=>(other: self) -> Int32
     return 0 if zero? && other.zero?
     return (other.negative? ? 1 : -1) if zero?
@@ -4029,9 +4029,9 @@ impl Comparable for BigFloat
                 end
     negative? ? 0 - magnitude : magnitude
   end
-end
 
-impl Hashable for BigFloat
+  include Hashable
+
   def hash_key -> Int32
     hash
   end

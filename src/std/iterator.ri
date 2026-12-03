@@ -10,7 +10,7 @@
 # Like `Enumerable`, `Iterator` uses an associated type `type Elem`. The core
 # requirement is a single method:
 #
-#     abstract def next -> Elem | Stop
+#     expect def next -> Elem | Stop
 #
 # Answering `Stop` signals exhaustion. It is no value of any element type,
 # so a nil element is an element: with `next : Elem?` the end was nil, and
@@ -42,7 +42,7 @@
 #
 # ## Why Enumerable does not have #lazy
 #
-# `Enumerable` defines `abstract def each(&: Elem -> Nil) -> Nil`. A push-based
+# `Enumerable` defines `expect def each(&: Elem -> Nil) -> Nil`. A push-based
 # interface cannot be converted to a pull-based iterator without either:
 # 1. Buffering the entire sequence into an array, which destroys laziness and
 #    hangs on infinite sequences, or
@@ -77,10 +77,10 @@ import std/traits::{Comparable, Num}
 pub struct Stop
 end
 
-pub trait Iterator
+pub module Iterator
   type Elem
 
-  abstract def next -> Elem | Stop
+  expect def next -> Elem | Stop
 
   # Convenience constructor for arrays.
   def self.of(array: Array(T)) -> ArrayIterator(T) forall T
@@ -156,15 +156,15 @@ pub trait Iterator
   # Bounded, as `Enumerable#zip` is (iyi SPEC II.6 finding 6). Unbounded, a
   # zip with an array was refused from inside this file, "undefined
   # constant O::Elem" at the line below, and a chain with one from
-  # `ChainIterator#next`; with `forall O : Iterator` the refusal names the
+  # `ChainIterator#next`; with `forall O has Iterator` the refusal names the
   # caller's line, the argument's type and `O`. A chain of two element
   # types yields either, as the other library's does: it was a return-type
   # error inside `ChainIterator`.
-  def zip(other: O) -> ZipIterator(self, Elem, O, O::Elem) forall O : Iterator
+  def zip(other: O) -> ZipIterator(self, Elem, O, O::Elem) forall O has Iterator
     ZipIterator(self, Elem, O, O::Elem).new(self, other)
   end
 
-  def chain(other: O) -> ChainIterator(self, O, Elem | O::Elem) forall O : Iterator
+  def chain(other: O) -> ChainIterator(self, O, Elem | O::Elem) forall O has Iterator
     ChainIterator(self, O, Elem | O::Elem).new(self, other)
   end
 
@@ -314,7 +314,7 @@ pub trait Iterator
     raise "first of an empty collection"
   end
 
-  def max -> Elem where Elem : Comparable
+  def max -> Elem where Elem has Comparable
     best = nil
     each do |e|
       current = best
@@ -329,7 +329,7 @@ pub trait Iterator
   # an empty source has no largest element, so the plain name raising is
   # the common case. This file keeps the same pair for `first?`/`first`,
   # and answers `find` with nil, where not finding is the ordinary outcome.
-  def max? -> Elem? where Elem : Comparable
+  def max? -> Elem? where Elem has Comparable
     best = nil
     each do |e|
       current = best
@@ -338,7 +338,7 @@ pub trait Iterator
     best
   end
 
-  def min -> Elem where Elem : Comparable
+  def min -> Elem where Elem has Comparable
     best = nil
     each do |e|
       current = best
@@ -350,7 +350,7 @@ pub trait Iterator
   end
 
   # And the same pair at the other end.
-  def min? -> Elem? where Elem : Comparable
+  def min? -> Elem? where Elem has Comparable
     best = nil
     each do |e|
       current = best
@@ -359,13 +359,13 @@ pub trait Iterator
     best
   end
 
-  def sum -> Elem where Elem : Num
+  def sum -> Elem where Elem has Num
     acc = Elem.zero
     each { |e| acc = acc.add(e) }
     acc
   end
 
-  def product -> Elem where Elem : Num
+  def product -> Elem where Elem has Num
     acc = Elem.one
     each { |e| acc = acc.mul(e) }
     acc
@@ -384,9 +384,8 @@ pub class EndlessRangeIterator(B)
     @current = val + 1
     val
   end
-end
 
-impl Iterator for EndlessRangeIterator(B) forall B
+  include Iterator
   type Elem = B
 end
 
@@ -425,9 +424,8 @@ pub class ArrayIterator(T)
       Stop.new
     end
   end
-end
 
-impl Iterator for ArrayIterator(T) forall T
+  include Iterator
   type Elem = T
 end
 
@@ -460,9 +458,8 @@ pub class RangeIterator(B, E)
       Stop.new
     end
   end
-end
 
-impl Iterator for RangeIterator(B, E) forall B, E
+  include Iterator
   type Elem = B
 end
 
@@ -487,9 +484,8 @@ pub struct KeyIterator(K, V)
     @index = @index + 1
     key
   end
-end
 
-impl Iterator for KeyIterator(K, V) forall K, V
+  include Iterator
   type Elem = K
 end
 
@@ -510,9 +506,8 @@ pub struct ValueIterator(K, V)
     @index = @index + 1
     val
   end
-end
 
-impl Iterator for ValueIterator(K, V) forall K, V
+  include Iterator
   type Elem = V
 end
 
@@ -535,9 +530,8 @@ pub struct EntryIterator(K, V)
     @index = @index + 1
     entry
   end
-end
 
-impl Iterator for EntryIterator(K, V) forall K, V
+  include Iterator
   type Elem = Tuple(K, V)
 end
 
@@ -554,9 +548,8 @@ pub struct MapIterator(I, T, U)
       @func.call(item)
     end
   end
-end
 
-impl Iterator for MapIterator(I, T, U) forall I, T, U
+  include Iterator
   type Elem = U
 end
 
@@ -573,9 +566,8 @@ pub struct SelectIterator(I, T)
     end
     Stop.new
   end
-end
 
-impl Iterator for SelectIterator(I, T) forall I, T
+  include Iterator
   type Elem = T
 end
 
@@ -592,9 +584,8 @@ pub struct RejectIterator(I, T)
     end
     Stop.new
   end
-end
 
-impl Iterator for RejectIterator(I, T) forall I, T
+  include Iterator
   type Elem = T
 end
 
@@ -617,9 +608,8 @@ pub class TakeIterator(I, T)
       Stop.new
     end
   end
-end
 
-impl Iterator for TakeIterator(I, T) forall I, T
+  include Iterator
   type Elem = T
 end
 
@@ -643,9 +633,8 @@ pub class TakeWhileIterator(I, T)
       end
     end
   end
-end
 
-impl Iterator for TakeWhileIterator(I, T) forall I, T
+  include Iterator
   type Elem = T
 end
 
@@ -667,9 +656,8 @@ pub class SkipIterator(I, T)
     end
     @iter.next
   end
-end
 
-impl Iterator for SkipIterator(I, T) forall I, T
+  include Iterator
   type Elem = T
 end
 
@@ -695,9 +683,8 @@ pub class SkipWhileIterator(I, T)
     end
     @iter.next
   end
-end
 
-impl Iterator for SkipWhileIterator(I, T) forall I, T
+  include Iterator
   type Elem = T
 end
 
@@ -717,9 +704,8 @@ pub struct ZipIterator(I1, T1, I2, T2)
     return Stop.new if item2.is_a?(Stop)
     {item1, item2}
   end
-end
 
-impl Iterator for ZipIterator(I1, T1, I2, T2) forall I1, T1, I2, T2
+  include Iterator
   type Elem = Tuple(T1, T2)
 end
 
@@ -740,9 +726,8 @@ pub class ChainIterator(I1, I2, T)
     end
     @iter2.next
   end
-end
 
-impl Iterator for ChainIterator(I1, I2, T) forall I1, I2, T
+  include Iterator
   type Elem = T
 end
 
@@ -768,9 +753,8 @@ pub struct FlatMapIterator(I, T, U)
       @current_idx = 0
     end
   end
-end
 
-impl Iterator for FlatMapIterator(I, T, U) forall I, T, U
+  include Iterator
   type Elem = U
 end
 
@@ -795,9 +779,8 @@ pub struct SliceIterator(I, T)
       slice
     end
   end
-end
 
-impl Iterator for SliceIterator(I, T) forall I, T
+  include Iterator
   type Elem = Array(T)
 end
 
@@ -831,9 +814,8 @@ pub struct ConsIterator(I, T)
       @window.dup
     end
   end
-end
 
-impl Iterator for ConsIterator(I, T) forall I, T
+  include Iterator
   type Elem = Array(T)
 end
 
@@ -854,9 +836,8 @@ pub class WithIndexIterator(I, T)
       {item, idx}
     end
   end
-end
 
-impl Iterator for WithIndexIterator(I, T) forall I, T
+  include Iterator
   type Elem = Tuple(T, Int32)
 end
 
@@ -891,9 +872,8 @@ pub struct CycleIterator(I, T)
       end
     end
   end
-end
 
-impl Iterator for CycleIterator(I, T) forall I, T
+  include Iterator
   type Elem = T
 end
 
@@ -933,9 +913,8 @@ pub struct CycleNIterator(I, T)
       end
     end
   end
-end
 
-impl Iterator for CycleNIterator(I, T) forall I, T
+  include Iterator
   type Elem = T
 end
 
@@ -963,9 +942,8 @@ pub class StepIterator(I, T)
       @iter.next
     end
   end
-end
 
-impl Iterator for StepIterator(I, T) forall I, T
+  include Iterator
   type Elem = T
 end
 
@@ -983,8 +961,7 @@ pub struct CompactMapIterator(I, T, U)
     end
     Stop.new
   end
-end
 
-impl Iterator for CompactMapIterator(I, T, U) forall I, T, U
+  include Iterator
   type Elem = U
 end

@@ -17,7 +17,7 @@ with tempfile.TemporaryDirectory(prefix="ris-iyimod-text-") as directory:
     library = work / "app/text.ri"
     library.write_text('''module app/text
 pub class Collector
-  getter text : String
+  getter text: String
   def initialize
     @text = ""
   end
@@ -27,7 +27,7 @@ pub class Collector
   end
 end
 pub class Stack(T)
-  @items : Array(T) = [] of T
+  @items: Array(T) = [] of T
   def initialize
   end
   def push(item: T) -> Int32
@@ -75,7 +75,7 @@ end
     main.write_text("""module main
 import app/text
 class Holder
-  @collector : App::Text::Collector
+  @collector: App::Text::Collector
   def initialize
     collector = App::Text::Collector.new
     @collector = collector
@@ -96,7 +96,7 @@ holder = Holder.new
     (work / "app/stack.ri").write_text('''module app/stack
 
 pub class Stack(T)
-  @items : Array(T) = [] of T
+  @items: Array(T) = [] of T
 
   def initialize
   end
@@ -129,13 +129,13 @@ import std/int
 
 @[OnTape]
 pub struct KitError
-  getter message : String
+  getter message: String
 
   def initialize(@message: String)
   end
-end
 
-impl Error for KitError
+  include Error
+
   def message -> String
     @message
   end
@@ -143,7 +143,7 @@ end
 
 @[OnTape]
 pub struct Bag
-  @items : Array(Int32)
+  @items: Array(Int32)
 
   def initialize(from: Array(Int32))
     items = [0]

@@ -572,7 +572,7 @@ import std/http
 {% if flag?(:linux) || !flag?(:linux) %}
   @[Link("m")]
   lib LibM
-    fun cos(x : Float64) : Float64
+    fun cos(x: Float64) -> Float64
   end
 {% end %}
 
@@ -792,8 +792,8 @@ printf 'module example.test/user/kit\n' > ris.mod
 cat > kit.ri <<'EOF'
 module kit
 
-pub trait Shape
-  abstract def area -> Int32
+pub module Shape
+  expect def area -> Int32
 end
 
 pub class Box

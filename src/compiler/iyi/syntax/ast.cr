@@ -2341,6 +2341,9 @@ module Iyi
     # `Eq`'s methods, it insists they have their own `impl Eq for ...`, which
     # is what keeps R-3 the only way a type acquires a trait.
     property supertraits : Array(ASTNode)?
+    # ris: the supertraits were written `expect B` in the body (SPEC 7.8),
+    # where a `RisExpect` node for each still stands.
+    property? ris_expects = false
     property name_location : Location?
     property doc : String?
     property visibility = Visibility::Public
@@ -2358,6 +2361,7 @@ module Iyi
 
     def clone_without_location
       clone = TraitDef.new(@name, @body.clone, @type_vars.clone, @exported, @assoc_types.clone, @supertraits.clone)
+      clone.ris_expects = ris_expects?
       clone.name_location = name_location
       clone
     end
@@ -2486,6 +2490,24 @@ module Iyi
     def_equals_and_hash @name, @value
   end
 
+  # ris: `expect Comparable` in a module's body (SPEC 7.8): whoever takes
+  # the module must take Comparable as well, by its own `include` or an
+  # `impl`. A requirement, not an inclusion. The parser also lists it in
+  # the module's `TraitDef#supertraits`; the node stays in the body so the
+  # formatter and `to_s` write it where it stood.
+  class RisExpect < ASTNode
+    property name : ASTNode
+
+    def initialize(@name)
+    end
+
+    def clone_without_location
+      RisExpect.new(@name.clone)
+    end
+
+    def_equals_and_hash @name
+  end
+
   # iyi: `impl Greet for User ... end`, `impl Greet for Box(T) forall T`
   #
   # Coherence (R-3): must live in the module defining the trait or the type.
@@ -2513,6 +2535,9 @@ module Iyi
     property name_location : Location?
     property doc : String?
     property visibility = Visibility::Public
+    # ris: made by the compiler from an `include M` in the type's own body
+    # (SPEC 7.8), not written; messages name the `include`.
+    property? ris_include = false
 
     def initialize(@trait, @target, body = nil, @type_vars = nil, @type_var_bounds = nil, @trait_args = nil, @assoc_types = nil)
       @body = Expressions.from body

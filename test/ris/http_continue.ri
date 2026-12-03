@@ -8,8 +8,8 @@ import std/tuple
 
 {% if flag?(:linux) %}
   lib ContinueSocket
-    fun setsockopt(fd : Int32, level : Int32, option : Int32,
-                   value : Void*, size : UInt32) : Int32
+    fun setsockopt(fd: Int32, level: Int32, option: Int32,
+                   value: Void*, size: UInt32) -> Int32
   end
 
   # A reset makes the interim write fail before a body read can run.

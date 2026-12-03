@@ -16,8 +16,8 @@ import std/env::{ENV}
 
 # Task observations are copied onto the board, in publication order.
 @[OnTape]
-record BenchText, text : String
-record BenchNumber, n : Int64
+record BenchText, text: String
+record BenchNumber, n: Int64
 
 def note(text: String) -> Nil
   RisBoard.post(BenchText.new(String.build { |w| w.append(text) }))
@@ -39,8 +39,8 @@ def read_number -> Int64
   event.n
 end
 
-record SocketStage, n : Int32
-record SocketDone, n : Int32
+record SocketStage, n: Int32
+record SocketDone, n: Int32
 
 def done? -> Bool
   event = RisBoard.poll(SocketDone)
@@ -332,9 +332,8 @@ puts "duplex: ok"
 #    read blocked the thread, the sibling could never run and the group
 #    could never cancel anything: the program would hang here.
 struct Boom
-end
+  include Error
 
-impl Error for Boom
   def message -> String
     "boom"
   end

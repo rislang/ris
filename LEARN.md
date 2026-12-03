@@ -34,10 +34,19 @@ Text parameters take `String` and borrow it; nothing copies it to accept it.
   and `fail x` returns error x (SPEC 7.7). A field is `getter x: T` or
   `@x: T`. Proc and block parameters use the same colon:
   `->(age: Int32) { age >= 18 }`, `&: Int32 -> Nil`,
-  `&block: Int32 -> Nil`. Spaced parameter colons and the old def return
-  `: R` are refused; `ris check types --fix` rewrites them.
+  `&block: Int32 -> Nil`. Every name's type takes it: `fun f(x: T) ->
+  R`, lib fields `x: T`, `record P, x: T`, `x: T = v`, `$x: T`. An enum
+  base is `enum E -> T`; a bound is `T has M` (`forall T has Show`,
+  `where Elem has Cmp`). Spaced colons are refused;
+  `ris check types --fix` rewrites them.
+* One module system (SPEC 7.8): `module Duck` with `expect def quack ->
+  String` lists what an includer writes, and `expect Comparable` asks
+  for another module. A type takes it with `include Duck` in its own
+  body, beside `def quack`. `impl M for Int32` is only for another
+  module's type, in M's module. `trait` and `abstract def` are gone;
+  `ris check types --fix` rewrites them and moves own-type impls.
 * `pub` exports. Every `pub def` writes all parameter and return types.
-* No reopening: classes are closed; `impl` goes in the trait's or type's module.
+* No reopening: classes are closed; `impl` goes in the module's module.
 * No pointers: `s[i]`, `s.byte_at(i)`, `s[a, n]`; a C module is `@[Ffi]`, a
   def `@[PointerUnsafe("why")]`; `forbid ffi, pointer_unsafe` in ris.mod.
 * Errors are union members, no exceptions to catch:
@@ -48,8 +57,7 @@ pub struct ParseError
   getter message: String
   def initialize(@message: String)
   end
-end
-impl Error for ParseError
+  include Error
 end
 
 pub def parse_age(text: String) -> Int32 | ParseError

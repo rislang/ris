@@ -47,8 +47,8 @@ import "fmt"
 def widget_iyi(index):
     return f"""
 pub struct Widget{index}
-  @a : Int32
-  @b : Int32
+  @a: Int32
+  @b: Int32
 
   def initialize(@a: Int32, @b: Int32)
   end

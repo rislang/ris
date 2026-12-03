@@ -22,8 +22,8 @@ import std/int
 import std/float
 import std/tuple
 
-pub trait Comparable
-  abstract def <=>(other: self) -> Int32
+pub module Comparable
+  expect def <=>(other: self) -> Int32
 
   def <(other: self) -> Bool
     (self <=> other) < 0
@@ -61,19 +61,20 @@ pub trait Comparable
   end
 end
 
-pub trait Num : Comparable
+pub module Num
+  expect Comparable
   # Class-level requirements. `Enumerable#sum` and `#product` need an additive
   # and a multiplicative identity, and an identity belongs to the type, not to
   # any value of it — there is no element to ask when the collection is empty.
-  abstract def self.zero -> self
-  abstract def self.one -> self
+  expect def self.zero -> self
+  expect def self.one -> self
 
-  abstract def add(other: self) -> self
-  abstract def mul(other: self) -> self
+  expect def add(other: self) -> self
+  expect def mul(other: self) -> self
 end
 
-pub trait Hashable
-  abstract def hash_key -> Int32
+pub module Hashable
+  expect def hash_key -> Int32
 end
 
 # Compared, not subtracted: a difference is only a comparison while it

@@ -13,7 +13,7 @@ struct Ctx
 end
 
 def held(vars: Vars, other: Vars)
-  n : Vars? = vars
+  n: Vars? = vars
   i = 0
   while i < vars.vals.size
     if m = n

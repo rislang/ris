@@ -1,12 +1,12 @@
-# Implementing a trait for a generic type — iyi SPEC II.7.
+# A generic type taking a module — SPEC 7.8.
 #
 #   ./bin/ris run samples/ris/generics.ri
 
 @[NoSpec("sample program; its defs are shown, not promised")]
 module samples/generics
 
-pub trait Show
-  abstract def show -> String
+pub module Show
+  expect def show -> String
 end
 
 pub struct Box(T)
@@ -14,13 +14,11 @@ pub struct Box(T)
 
   def initialize(@value: T)
   end
-end
 
-# `forall T` introduces the parameter, and it is required. Without it, whether
-# `T` names a new parameter or a type already in scope would depend on what
-# happens to be imported — so a library could change what this impl means by
-# adding an export. Rust requires the same binder for the same reason.
-impl Show for Box(T) forall T
+  # An `include` in a generic type's body holds for every instantiation:
+  # `Show` for `Box(T)` whatever T is.
+  include Show
+
   def show -> String
     "Box(#{value})"
   end
@@ -32,23 +30,18 @@ pub struct Pair(A, B)
 
   def initialize(@first: A, @second: B)
   end
-end
 
-# `Pair` declared its parameters `A, B`; this impl calls them `X, Y`. The names
-# are the impl's own and bind positionally, so an impl states arity and not
-# vocabulary — what a type chose to call its parameters is its own business.
-# Crystal requires a reopened generic to repeat the declared names; that leaks
-# the declaration's naming into every impl of it.
-impl Show for Pair(X, Y) forall X, Y
+  include Show
+
   def show -> String
     "#{label(first)}, #{label(second)}"
   end
 
-  def label(v: X) -> String
+  def label(v: A) -> String
     "first=#{v}"
   end
 
-  def label(v: Y) -> String
+  def label(v: B) -> String
     "second=#{v}"
   end
 end
@@ -70,12 +63,12 @@ shown.each { |s| puts s.show }
 # collection iterates one way, so its element type is an output of the impl;
 # making it a parameter would leave a call on the collection ambiguous about
 # which impl it meant. This is the shape `Enumerable` needs: 130 methods
-# written against `Elem`, on one `abstract def each`.
+# written against `Elem`, on one `expect def each`.
 
-pub trait Container
+pub module Container
   type Elem
 
-  abstract def first -> Elem
+  expect def first -> Elem
 
   # A default method. `Elem` resolves to whatever the impl answered, so this
   # one body serves every implementer without being written per type.
@@ -87,9 +80,8 @@ end
 pub struct Names
   def initialize
   end
-end
 
-impl Container for Names
+  include Container
   type Elem = String
 
   def first -> String
@@ -100,9 +92,8 @@ end
 pub struct Counts
   def initialize
   end
-end
 
-impl Container for Counts
+  include Container
   type Elem = Int32
 
   def first -> Int32
@@ -122,8 +113,8 @@ puts Counts.new.pair.sum
 # says so. Crystal duck-types these and fails at instantiation naming neither
 # the bound nor the element type.
 
-pub trait Comparable
-  abstract def <=>(other: self) -> Int32
+pub module Comparable
+  expect def <=>(other: self) -> Int32
 end
 
 # `Ord : Comparable` requires an implementer to implement `Comparable` too.
@@ -132,10 +123,11 @@ end
 # for` it. Were it an include, every implementer of `Ord` would satisfy
 # `Comparable` with no impl anywhere — the open class hole R-3 exists to
 # close.
-pub trait Ord : Comparable
+pub module Ord
+  expect Comparable
   type Item
 
-  abstract def item -> Item
+  expect def item -> Item
 
   # `Ord` never declares `<=>`; the requirement is what guarantees it is there.
   def beats(other: self) -> Bool
@@ -144,7 +136,7 @@ pub trait Ord : Comparable
 
   # Valid only when the item type is comparable. `Ranked` answers `Item` with
   # `Score`, which implements `Comparable`, so this one is callable there.
-  def best -> Item where Item : Comparable
+  def best -> Item where Item has Comparable
     item
   end
 end
@@ -154,9 +146,9 @@ pub struct Score
 
   def initialize(@n: Int32)
   end
-end
 
-impl Comparable for Score
+  include Comparable
+
   def <=>(other: self) -> Int32
     n - other.n
   end
@@ -167,15 +159,14 @@ pub struct Ranked
 
   def initialize(@n: Int32)
   end
-end
 
-impl Comparable for Ranked
+  include Comparable
+
   def <=>(other: self) -> Int32
     n - other.n
   end
-end
 
-impl Ord for Ranked
+  include Ord
   type Item = Score
 
   def item -> Score
@@ -220,14 +211,14 @@ puts Ranked.new(7).best.n
 #   decade and it is still unstable, and Java cannot express it at all.
 #   Refusing it is what keeps `Box(T)`'s method set knowable without knowing T.
 #
-# * `impl Show for T forall T : Show` — a blanket impl, refused for the reason
+# * `impl Show for T forall T has Show` — a blanket impl, refused for the reason
 #   open classes are: it lets a distant module add methods to every type.
 #
 # ---------------------------------------------------------------------------
 # Not yet implemented
 # ---------------------------------------------------------------------------
 #
-# * `forall T : Show` parses but is rejected. A bound makes the impl
+# * `forall T has Show` parses but is rejected. A bound makes the impl
 #   conditional, and a conditional impl has to be checked where the type is
 #   instantiated rather than where the impl is written.
 #

@@ -1334,7 +1334,7 @@ pub class URI
 end
 
 spec 8.1  # A std module follows the standard its header names (an RFC, a file…
-  text : String = "HTTP://u%3A:p%40@EX%aFAMPLE:80/a/./b/../c?q#f"
+  text: String = "HTTP://u%3A:p%40@EX%aFAMPLE:80/a/./b/../c?q#f"
   # URI.parse answers a ParsedURI; to_uri makes the URI class under test.
   uri = URI.parse(text).to_uri
   uri.user == "u:" && uri.password == "p@"

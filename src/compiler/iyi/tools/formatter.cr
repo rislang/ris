@@ -509,6 +509,8 @@ module Iyi
 
     def abstract_def?(node)
       case node
+      when RisExpect
+        true
       when Def
         node.abstract?
       when VisibilityModifier
@@ -1544,7 +1546,15 @@ module Iyi
       @vars.push Set(String).new
 
       write_keyword :pub, " " if node.exported?
-      write_keyword :abstract, " " if node.abstract?
+      if node.abstract?
+        if @token.keyword?(:abstract)
+          write_keyword :abstract, " "
+        else
+          # ris: `expect def` (SPEC 7.8).
+          write "expect "
+          next_token_skip_space_or_newline
+        end
+      end
 
       write_keyword :def, " ", skip_space_or_newline: false
 
@@ -1604,9 +1614,7 @@ module Iyi
           # expected the colon.
           if bounds = node.free_var_bounds
             skip_space
-            if @token.type.op_colon?
-              write " : "
-              next_token_skip_space_or_newline
+            if ris_bound_word?
               accept bounds[free_var]
             end
           end
@@ -1630,8 +1638,7 @@ module Iyi
         where_bounds.each_with_index do |(name, bound), i|
           write name
           next_token_skip_space
-          write_token " ", :OP_COLON, " "
-          skip_space_or_newline
+          ris_bound_word?
           accept bound
           # What follows the last bound is the body's: skipped here, a comment
           # ending the line was written with the comment lines under it at the
@@ -1864,8 +1871,7 @@ module Iyi
 
       if return_type = node.return_type
         skip_space
-        write_token " ", :OP_COLON, " "
-        skip_space_or_newline
+        ris_result_word
         accept return_type
       end
 
@@ -3845,17 +3851,40 @@ module Iyi
     end
 
     # iyi: `trait Show`, `pub trait Ord : Eq`
+    # ris: a bound's word as written: `has` (SPEC 7.7), or the old `:`,
+    # which `ris check --fix` rewrites, not format. False at neither.
+    private def ris_bound_word? : Bool
+      if @token.type.ident? && @token.value == "has"
+        write " has "
+      elsif @token.type.op_colon?
+        write " : "
+      else
+        return false
+      end
+      next_token_skip_space_or_newline
+      true
+    end
+
+    # ris: `-> T` of a `fun` or an enum (SPEC 7.7), or the old `: T`.
+    private def ris_result_word : Nil
+      if @token.type.op_minus_gt?
+        write_token " ", :OP_MINUS_GT, " "
+      else
+        write_token " ", :OP_COLON, " "
+      end
+      skip_space_or_newline
+    end
+
     def visit(node : TraitDef)
       write_keyword :pub, " " if node.exported?
-      write_keyword :trait, " "
+      write_keyword :module, " "
 
       accept node.name
       format_type_vars node.type_vars, nil
 
-      if supertraits = node.supertraits
+      if (supertraits = node.supertraits) && !node.ris_expects?
         skip_space_or_newline
-        write_token " ", :OP_COLON, " "
-        skip_space_or_newline
+        ris_bound_word?
         supertraits.each_with_index do |supertrait, i|
           accept supertrait
           # `skip_space` and not `skip_space_or_newline`: what follows the last
@@ -3915,9 +3944,7 @@ module Iyi
           # the `impl`'s indentation.
           next_token
           skip_space(@indent + 2)
-          if @token.type.op_colon?
-            write " : "
-            next_token_skip_space_or_newline
+          if ris_bound_word?
             accept node.type_var_bounds.not_nil![type_var]
             skip_space(@indent + 2)
           end
@@ -3997,6 +4024,14 @@ module Iyi
       skip_space
       write_token :OP_BANG
 
+      false
+    end
+
+    # ris: `expect Comparable` in a module's body (SPEC 7.8).
+    def visit(node : RisExpect)
+      write "expect "
+      next_token_skip_space_or_newline
+      accept node.name
       false
     end
 
@@ -4165,8 +4200,7 @@ module Iyi
 
       if base_type = node.base_type
         skip_space
-        write_token " ", :OP_COLON, " "
-        skip_space_or_newline
+        ris_result_word
         accept base_type
       end
 
@@ -4910,16 +4944,22 @@ module Iyi
     def visit(node : ExternalVar)
       check :GLOBAL
       write @token.value
-      next_token_skip_space_or_newline
+      next_token
+      # ris: `$x: T` (SPEC 7.7) stays as written, and so does `$x : T`.
+      spaced = @token.type.space? || @token.type.newline?
+      skip_space_or_newline
 
       if @token.type.op_eq?
         write " = "
         next_token_skip_space_or_newline
         write @token.value
-        next_token_skip_space_or_newline
+        next_token
+        spaced = @token.type.space? || @token.type.newline?
       end
 
-      write_token " ", :OP_COLON, " "
+      skip_space_or_newline
+      write spaced ? " " : ""
+      write_token :OP_COLON, " "
       skip_space_or_newline
 
       accept node.type_spec

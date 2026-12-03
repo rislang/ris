@@ -139,9 +139,9 @@ pub struct TimeParseError
   def to_s -> String
     @message
   end
-end
 
-impl Error for TimeParseError
+  include Error
+
   def message -> String
     @message
   end
@@ -388,9 +388,9 @@ pub struct Span
       "#{prefix}#{body}"
     end
   end
-end
 
-impl Comparable for Span
+  include Comparable
+
   def <=>(other: self) -> Int32
     self <=> other
   end
@@ -410,9 +410,9 @@ pub struct LocationError
   def to_s -> String
     @message
   end
-end
 
-impl Error for LocationError
+  include Error
+
   def message -> String
     @message
   end
@@ -956,7 +956,7 @@ pub struct Location
 
   {% if flag?(:win32) %}
     lib LibKernel32
-      fun GetTimeZoneInformation(information : UInt8*) : UInt32
+      fun GetTimeZoneInformation(information: UInt8*) -> UInt32
     end
 
     private def self.windows_local -> Location
@@ -1295,7 +1295,7 @@ pub struct Time
 
   {% if flag?(:darwin) %}
     lib LibSystem
-      fun clock_gettime_nsec_np(clock_id : Int32) : UInt64
+      fun clock_gettime_nsec_np(clock_id: Int32) -> UInt64
     end
 
     def self.wall_clock_nanoseconds -> UInt64
@@ -1307,7 +1307,7 @@ pub struct Time
       # CLOCK_MONOTONIC = 6 on Darwin
       LibSystem.clock_gettime_nsec_np(6)
     end
-  {% elsif flag?(:linux) && (flag?(:x86_64) || flag?(:aarch64)) %}
+  {% elsif flag?(:linux) && (flag?(:x86_64) || (flag?(:aarch64) || flag?(:riscv64))) %}
     struct KernelTimeSpec
       property tv_sec: Int64
       property tv_nsec: Int64
@@ -1324,10 +1324,17 @@ pub struct Time
                       : "rcx", "r11", "memory"
                       : "volatile")
       {% else %}
+        {% if flag?(:riscv64) %}
+        asm("ecall" : "={x10}"(result)
+                     : "{x17}"(113_i64), "{x10}"(clock_id), "{x11}"(pointerof(ts).as(Void*))
+                     : "memory"
+                     : "volatile")
+        {% else %}
         asm("svc #0" : "={x0}"(result)
                      : "{x8}"(113_i64), "{x0}"(clock_id), "{x1}"(pointerof(ts).as(Void*))
                      : "memory"
                      : "volatile")
+        {% end %}
       {% end %}
       {ts.tv_sec, ts.tv_nsec}
     end
@@ -1531,9 +1538,9 @@ pub struct Time
 
   {% elsif flag?(:windows) %}
     lib LibKernel32
-      fun GetSystemTimePreciseAsFileTime(time : Int64*) : Void
-      fun QueryPerformanceCounter(count : Int64*) : Int32
-      fun QueryPerformanceFrequency(freq : Int64*) : Int32
+      fun GetSystemTimePreciseAsFileTime(time: Int64*) -> Void
+      fun QueryPerformanceCounter(count: Int64*) -> Int32
+      fun QueryPerformanceFrequency(freq: Int64*) -> Int32
     end
 
     def self.wall_clock_nanoseconds -> UInt64
@@ -1565,7 +1572,7 @@ pub struct Time
     end
   {% elsif flag?(:wasm32) %}
     lib LibWasi
-      fun clock_time_get = __wasi_clock_time_get(id : Int32, precision : UInt64, time : UInt64*) : Int32
+      fun clock_time_get = __wasi_clock_time_get(id: Int32, precision: UInt64, time: UInt64*) -> Int32
     end
 
     def self.wall_clock_nanoseconds -> UInt64
@@ -2074,7 +2081,7 @@ pub struct Time
   def to_rfc3339(fraction_digits: Int32 = 0) -> String
     # Match the prelude: portable targets and collectors have no tape.
     {% if !flag?(:gc_none) && !flag?(:gc_boehm) &&
-            ((flag?(:linux) && (flag?(:x86_64) || flag?(:aarch64))) ||
+            ((flag?(:linux) && (flag?(:x86_64) || (flag?(:aarch64) || flag?(:riscv64)))) ||
               flag?(:darwin) || flag?(:win32)) %}
       String.build { |w| to_rfc3339(fraction_digits, w) }
     {% else %}
@@ -4048,9 +4055,9 @@ pub struct Time
       end
     end
   end
-end
 
-impl Comparable for Time
+  include Comparable
+
   def <=>(other: self) -> Int32
     self <=> other
   end

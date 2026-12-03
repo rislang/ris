@@ -245,9 +245,8 @@ class LocalUpstream
 
   def close -> Nil
   end
-end
 
-impl DnsUpstream for LocalUpstream
+  include DnsUpstream
 end
 
 # What the TLS server saw, and how it is to answer: the configurations the
@@ -257,10 +256,10 @@ class Seen
   property plans = [] of TlsServerConfig
   property offered = "-"
   property connections = 0
-end
 
-# The source notes the ALPN offer and leaves the choice to the config.
-impl TlsIdentitySource for Seen
+  # The source notes the ALPN offer and leaves the choice to the config.
+  include TlsIdentitySource
+
   def identity_for(server_name: String?, alpn: Array(String)?, left_ms: Int32?) -> TlsIdentity | TlsError | Nil
     @offered = alpn ? alpn.join(",") : "-"
     nil

@@ -10,9 +10,9 @@ pub struct UnknownName
 
   def initialize(@name: String)
   end
-end
 
-impl Error for UnknownName
+  include Error
+
   def message -> String
     "unknown name '#{name}'"
   end
@@ -21,9 +21,9 @@ end
 pub struct DividedByZero
   def initialize
   end
-end
 
-impl Error for DividedByZero
+  include Error
+
   def message -> String
     "divided by zero"
   end
@@ -31,8 +31,8 @@ end
 
 # The one thing every node can do. A trait rather than a base class, because
 # there is nothing to inherit and R-3 has no opinion to break here.
-pub trait Node
-  abstract def evaluate(scope: Hash(String, Int32), nodes: Array(Number | Name | Binary)) -> Int32 | UnknownName | DividedByZero
+pub module Node
+  expect def evaluate(scope: Hash(String, Int32), nodes: Array(Number | Name | Binary)) -> Int32 | UnknownName | DividedByZero
 end
 
 pub struct Number
@@ -40,9 +40,9 @@ pub struct Number
 
   def initialize(@value: Int32)
   end
-end
 
-impl Node for Number
+  include Node
+
   def evaluate(scope: Hash(String, Int32), nodes: Array(Number | Name | Binary)) -> Int32 | UnknownName | DividedByZero
     value
   end
@@ -54,9 +54,9 @@ pub struct Name
 
   def initialize(@name: String)
   end
-end
 
-impl Node for Name
+  include Node
+
   def evaluate(scope: Hash(String, Int32), nodes: Array(Number | Name | Binary)) -> Int32 | UnknownName | DividedByZero
     return UnknownName.new(name) unless scope.has_key?(name)
     scope[name]
@@ -71,9 +71,9 @@ pub struct Binary
 
   def initialize(@op: Char, @left: Int32, @right: Int32)
   end
-end
 
-impl Node for Binary
+  include Node
+
   def evaluate(scope: Hash(String, Int32), nodes: Array(Number | Name | Binary)) -> Int32 | UnknownName | DividedByZero
     a = nodes[left].evaluate(scope, nodes)!
     b = nodes[right].evaluate(scope, nodes)!

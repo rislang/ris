@@ -62,9 +62,9 @@ RIS = compiler(os.environ.get("RIS", "./bin/ris"))
 # guess: two Int32s and a reference, which is 0, 4, 8 under iyi's layout
 # and 4, 8, 16 under a layout with the type id in front.
 FIXTURE = """class Shape
-  getter width : Int32
-  getter height : Int32
-  getter name : String
+  getter width: Int32
+  getter height: Int32
+  getter name: String
 
   def initialize(@width: Int32, @height: Int32, @name: String)
   end

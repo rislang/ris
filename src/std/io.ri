@@ -153,7 +153,7 @@ class ::IyiIO
   # the last byte; closing the reader refuses the next write (EPIPE, never
   # SIGPIPE). Other targets keep an in-process queue of writes.
   def self.pipe -> {Std::Io::PipeReader, Std::Io::PipeWriter}
-    {% if flag?(:linux) && (flag?(:x86_64) || flag?(:aarch64)) || flag?(:darwin) %}
+    {% if flag?(:linux) && (flag?(:x86_64) || (flag?(:aarch64) || flag?(:riscv64))) || flag?(:darwin) %}
       pipe_of(Std::Io::PipeSys.make)
     {% else %}
       raise "IyiIO.pipe is only on Linux and macOS"
@@ -161,7 +161,7 @@ class ::IyiIO
     {% end %}
   end
 
-  {% if flag?(:linux) && (flag?(:x86_64) || flag?(:aarch64)) || flag?(:darwin) %}
+  {% if flag?(:linux) && (flag?(:x86_64) || (flag?(:aarch64) || flag?(:riscv64))) || flag?(:darwin) %}
     # Handles over pooled ends: a pipe end may be handed to a task, so
     # it is not on the caller's tape; a closed end goes back to the pool
     # and a handle kept past its close is refused. The handles are built
@@ -173,16 +173,16 @@ class ::IyiIO
   {% end %}
 end
 
-{% if flag?(:linux) && (flag?(:x86_64) || flag?(:aarch64)) || flag?(:darwin) %}
+{% if flag?(:linux) && (flag?(:x86_64) || (flag?(:aarch64) || flag?(:riscv64))) || flag?(:darwin) %}
   # The descriptors under `IyiIO.pipe`: both ends close-on-exec and
   # nonblocking, so a wait parks on the poller.
   module PipeSys
     {% if flag?(:darwin) %}
       lib LibPipe
-        fun pipe(fds : Int32*) : Int32
-        fun fcntl(fd : Int32, command : Int32, ...) : Int32
-        fun write(fd : Int32, buffer : Void*, count : UInt64) : Int64
-        fun error_location = __error : Int32*
+        fun pipe(fds: Int32*) -> Int32
+        fun fcntl(fd: Int32, command: Int32, ...) -> Int32
+        fun write(fd: Int32, buffer: Void*, count: UInt64) -> Int64
+        fun error_location = __error -> Int32*
       end
 
       def self.make -> {Int32, Int32}
@@ -685,7 +685,7 @@ pub abstract class Reader < IyiIO
     super(-1_i64, 16, false)
   end
 
-  abstract def read_byte -> UInt8?
+  expect def read_byte -> UInt8?
 
   def flush -> Nil
   end
@@ -1195,7 +1195,7 @@ pub struct ByteFormat
   # Every architecture the compiler initialises a machine for (x86_64,
   # aarch64, arm, i386, wasm32) stores its low byte first; a big-endian
   # target arriving takes the other branch.
-  {% if flag?(:x86_64) || flag?(:aarch64) || flag?(:arm) || flag?(:i386) || flag?(:wasm32) %}
+  {% if flag?(:x86_64) || (flag?(:aarch64) || flag?(:riscv64)) || flag?(:arm) || flag?(:i386) || flag?(:wasm32) %}
     pub alias SystemEndian = LittleEndian
   {% else %}
     pub alias SystemEndian = BigEndian

@@ -89,7 +89,7 @@ end
 # A completed panic is Done; wait does not consume or catch the panic.
 group do |g|
   task = g.spawn do
-    message : String = "wait panic"
+    message: String = "wait panic"
     raise message
   end
   raise "panic completion" unless task.wait(2000).nil?

@@ -201,9 +201,8 @@ pub class CookieJar
     end
     last == 0 ? "/" : path[0, last]
   end
-end
 
-impl CookieStore for CookieJar
+  include CookieStore
 end
 
 # A Set-Cookie line's fields, retained with the caller's input bytes.

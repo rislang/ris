@@ -493,9 +493,9 @@ pub struct TlsError
   def to_s -> String
     message
   end
-end
 
-impl Error for TlsError
+  include Error
+
   def message -> String
     formatted_message
   end
@@ -1350,7 +1350,7 @@ module RisTlsConnectionState
   end
 
   # Whether this is the server's end.
-  abstract def server_side? -> Bool
+  expect def server_side? -> Bool
 
   # Up to *max* bytes the peer sent: "" once it has closed with
   # close_notify. The socket's read timeout bounds the whole call.
@@ -4983,8 +4983,8 @@ end
 # a client's certificate must chain to.
 # What a server config's `identity_source` is: its `identity_for` is
 # asked for the identity a client is shown (see `identity_source`).
-pub trait TlsIdentitySource
-  abstract def identity_for(server_name: String?, alpn: Array(String)?, left_ms: Int32?) -> TlsIdentity | TlsError | Nil
+pub module TlsIdentitySource
+  expect def identity_for(server_name: String?, alpn: Array(String)?, left_ms: Int32?) -> TlsIdentity | TlsError | Nil
 end
 
 pub class TlsServerConfig

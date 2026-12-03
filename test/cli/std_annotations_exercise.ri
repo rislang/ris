@@ -61,7 +61,7 @@ end
 # 5. Link on lib and class
 @[Link("c")]
 lib LibCInterop
-  fun strlen(s : UInt8*) : UInt64
+  fun strlen(s: UInt8*) -> UInt64
 end
 
 @[Link(ldflags: "-lc")]

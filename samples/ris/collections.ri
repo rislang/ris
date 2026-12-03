@@ -20,9 +20,8 @@ import std/enumerable::{Enumerable}
 pub struct Nums
   def initialize(@a: Array(Int32))
   end
-end
 
-impl Enumerable for Nums
+  include Enumerable
   type Elem = Int32
 
   def each(&: Int32 -> Nil) -> Nil
@@ -34,9 +33,8 @@ end
 pub struct Words
   def initialize(@a: Array(String))
   end
-end
 
-impl Enumerable for Words
+  include Enumerable
   type Elem = String
 
   def each(&: String -> Nil) -> Nil
@@ -118,7 +116,7 @@ puts "as a type       #{describe(n)} / #{describe(w)}"
 # What this sample would report as an error
 # ---------------------------------------------------------------------------
 #
-# * `Words.new([...]).sum` — `sum` is bounded `where Elem : Num` and
+# * `Words.new([...]).sum` — `sum` is bounded `where Elem has Num` and
 #   `String` implements `Comparable` but not `Num`. The error names the element
 #   type and the bound rather than failing somewhere inside the method body.
 #

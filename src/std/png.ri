@@ -88,9 +88,9 @@ pub struct PngError
   def to_s -> String
     @message
   end
-end
 
-impl Error for PngError
+  include Error
+
   def message -> String
     @message
   end
@@ -893,10 +893,10 @@ struct RisPngRead
     seen_plte = false
     trns = ""
     seen_trns = false
-    gamma : Int32? = nil
-    srgb : Int32? = nil
-    icc_name : String? = nil
-    icc : String? = nil
+    gamma: Int32? = nil
+    srgb: Int32? = nil
+    icc_name: String? = nil
+    icc: String? = nil
     texts = Array(PngText).new
     skipped = Array(String).new
     idats = Array({Int32, Int32}).new

@@ -1806,7 +1806,7 @@ class Iyi::Call
       trait_type = lookup_node_type(match.context, bound_node)
 
       unless trait_type.trait?
-        bound_node.raise "can't bound #{name} by #{trait_type}, it's a #{trait_type.type_desc}. A bound is a trait, and nothing else — see iyi SPEC II.7"
+        bound_node.raise program.ris_not_a_bound(name, trait_type)
       end
 
       unless bound_type.implements?(trait_type)
@@ -1831,11 +1831,11 @@ class Iyi::Call
       trait_type = lookup_node_type(match.context, bound_node)
 
       unless trait_type.trait?
-        bound_node.raise "can't bound #{name} by #{trait_type}, it's a #{trait_type.type_desc}. A bound is a trait, and nothing else — see iyi SPEC II.7"
+        bound_node.raise program.ris_not_a_bound(name, trait_type)
       end
 
       unless bound_type.implements?(trait_type)
-        raise "#{bound_type} does not implement #{trait_type}, required by `where #{name} : #{trait_type}` in `#{match.def.name}`"
+        raise "#{bound_type} does not implement #{trait_type}, required by `where #{name} has #{trait_type}` in `#{match.def.name}`"
       end
     end
   end

@@ -3,7 +3,7 @@
 module test/ris/refused/ffi_proc_value
 
 lib LibCbv
-  fun atexit(callback : -> Void) : Int32
+  fun atexit(callback: -> Void) -> Int32
 end
 
 callback = -> { puts "bye" }

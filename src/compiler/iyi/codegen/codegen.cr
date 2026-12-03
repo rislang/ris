@@ -1302,6 +1302,11 @@ module Iyi
       false
     end
 
+    def visit(node : RisExpect)
+      @last = llvm_nil
+      false
+    end
+
     def visit(node : LibDef)
       @in_lib = true
       accept node.body

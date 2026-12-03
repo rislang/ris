@@ -67,9 +67,9 @@ pub struct ShlexError
   def to_s -> String
     @message
   end
-end
 
-impl Error for ShlexError
+  include Error
+
   def message -> String
     @message
   end

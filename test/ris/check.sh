@@ -499,6 +499,22 @@ else
   echo "FAILED   import nested struct: $out"; status=1
 fi
 
+# One colon form (SPEC 7.7): new forms build, old ones are refused.
+out=$(RIS="$RIS" bash test/cli/colon_forms.sh 2>&1)
+if [ "$?" -eq 0 ]; then
+  printf '%s\n' "$out"
+else
+  echo "FAILED   colon forms: $out"; status=1
+fi
+
+# One module system (SPEC 7.8): each rule and refusal, and the rewrite.
+out=$(RIS="$RIS" bash test/cli/unified_module.sh 2>&1)
+if [ "$?" -eq 0 ]; then
+  printf '%s\n' "$out"
+else
+  echo "FAILED   unified module: $out"; status=1
+fi
+
 # Runtime storage has no application API.
 expect message_storage_private 'undefined constant RisMessagePool'
 

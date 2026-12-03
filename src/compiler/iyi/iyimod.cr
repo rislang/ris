@@ -2601,7 +2601,7 @@ module Iyi::IyiMod
       # the `@`: `struct Stat; st_dev : UInt64; end`. `std/file` keeps one
       # in its `lib`, and written as an instance variable it was
       # `expecting identifier 'end', not '@st_dev'`.
-      io << inner << (in_lib ? name.lchop('@') : name) << (in_lib ? " : " : ": ") << type
+      io << inner << (in_lib ? name.lchop('@') : name) << ": " << type
       io << " = " << value unless value.empty?
       io << '\n'
     end
@@ -2861,7 +2861,8 @@ module Iyi::IyiMod
   # had compiled from its source.
   def self.render_type_header(declaration : TypeDecl) : String
     String.build do |io|
-      io << declaration.kind.sub("generic ", "") << ' ' << declaration.name
+      # ris: a trait is written `module` (SPEC 7.8).
+      io << declaration.kind.sub("generic ", "").sub("trait", "module") << ' ' << declaration.name
 
       parameters = declaration.type_parameters
       unless parameters.empty?
@@ -2886,10 +2887,9 @@ module Iyi::IyiMod
         io << declaration.superclass
       end
 
-      supertraits = declaration.supertraits
-      unless supertraits.empty?
-        io << " : "
-        supertraits.join(io, ", ")
+      # ris: what it asks of its includers, `expect B`, opens its body.
+      declaration.supertraits.each do |supertrait|
+        io << "\n  expect " << supertrait
       end
 
       # `alias Handler = Context -> String`. The right-hand side is the type
@@ -2903,7 +2903,7 @@ module Iyi::IyiMod
       # An enum's base type, written the way it is declared. The same field as
       # an alias's right-hand side, and for the same reason: it is the type this
       # declaration is defined in terms of.
-      io << " : " << declaration.value if declaration.kind == "enum" && !declaration.value.empty?
+      io << " -> " << declaration.value if declaration.kind == "enum" && !declaration.value.empty?
     end
   end
 
@@ -2992,7 +2992,7 @@ module Iyi::IyiMod
         free_variables.join(io, ", ") do |name, inner|
           inner << name
           if bound = bounds[name]?
-            inner << " : " << bound
+            inner << " has " << bound
           end
         end
       end
@@ -3010,7 +3010,7 @@ module Iyi::IyiMod
       # Written as the module wrote it: `mod dump` printed `def hidden` for
       # a `private def hidden`, and `protected` was nowhere.
       io << signature.visibility << ' ' unless signature.visibility.empty?
-      io << "abstract " if signature.required
+      io << "expect " if signature.required
       io << "def "
       io << signature.receiver << '.' unless signature.receiver.empty?
       io << signature.name
@@ -3036,7 +3036,7 @@ module Iyi::IyiMod
         free_variables.join(io, ", ") do |name, inner|
           inner << name
           if bound = bounds[name]?
-            inner << " : " << bound
+            inner << " has " << bound
           end
         end
       end
@@ -3044,7 +3044,7 @@ module Iyi::IyiMod
       where_bounds = signature.where_bounds
       unless where_bounds.empty?
         io << " where "
-        where_bounds.join(io, ", ") { |(name, bound), inner| inner << name << " : " << bound }
+        where_bounds.join(io, ", ") { |(name, bound), inner| inner << name << " has " << bound }
       end
     end
   end

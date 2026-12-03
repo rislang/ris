@@ -107,29 +107,29 @@ module std/term
 
 import std/static_array::{StaticArray}
 
-{% unless (flag?(:linux) && (flag?(:x86_64) || flag?(:aarch64))) || flag?(:darwin) || flag?(:win32) %}
+{% unless (flag?(:linux) && (flag?(:x86_64) || (flag?(:aarch64) || flag?(:riscv64)))) || flag?(:darwin) || flag?(:win32) %}
   {% raise "std/term reaches the terminal through Linux's ioctl, darwin's libSystem or Windows' console " \
            "calls, and this target has none of them." %}
 {% end %}
 
 {% if flag?(:darwin) %}
   lib LibC
-    fun tcgetattr(fd : Int32, termios : Void*) : Int32
-    fun tcsetattr(fd : Int32, actions : Int32, termios : Void*) : Int32
+    fun tcgetattr(fd: Int32, termios: Void*) -> Int32
+    fun tcsetattr(fd: Int32, actions: Int32, termios: Void*) -> Int32
     # Variadic, as Apple declares it: arm64 darwin passes a variadic
     # argument on the stack, where a fixed third parameter would be in a
     # register `ioctl` never reads.
-    fun ioctl(fd : Int32, request : UInt64, ...) : Int32
+    fun ioctl(fd: Int32, request: UInt64, ...) -> Int32
     # std/socket's own spelling: one C symbol bound with two signatures is
     # refused, and a program importing both would not compile.
-    fun error_location = __error : Int32*
+    fun error_location = __error -> Int32*
   end
 {% elsif flag?(:win32) %}
   lib LibKernel32
     # `info` is a CONSOLE_SCREEN_BUFFER_INFO, 22 bytes: dwSize and
     # dwCursorPosition (two COORDs), wAttributes, then srWindow — Left, Top,
     # Right, Bottom, 16 bits each, at byte 10 — and dwMaximumWindowSize.
-    fun GetConsoleScreenBufferInfo(handle : Void*, info : Void*) : Int32
+    fun GetConsoleScreenBufferInfo(handle: Void*, info: Void*) -> Int32
   end
 {% end %}
 
@@ -169,9 +169,9 @@ pub struct TermError
     return "standard error" if @fd == 2_i64
     "descriptor #{@fd}"
   end
-end
 
-impl Error for TermError
+  include Error
+
   def message -> String
     "cannot #{operation} on #{stream}: #{reason}"
   end
@@ -460,10 +460,17 @@ pub struct Term
                         : "rcx", "r11", "memory"
                         : "volatile")
         {% else %}
+          {% if flag?(:riscv64) %}
+          asm("ecall" : "={x10}"(result)
+                       : "{x17}"(29_i64), "{x10}"(fd), "{x11}"(request), "{x12}"(argument)
+                       : "memory"
+                       : "volatile")
+          {% else %}
           asm("svc #0" : "={x0}"(result)
                        : "{x8}"(29_i64), "{x0}"(fd), "{x1}"(request), "{x2}"(argument)
                        : "memory"
                        : "volatile")
+          {% end %}
         {% end %}
         result
       end

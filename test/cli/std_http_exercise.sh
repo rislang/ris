@@ -1291,7 +1291,7 @@ PY
   records_breaks "the origin fallen back to past endpoints that all carry ech" \
     '    return failed if reliant && failed' '' "no fallback past ech"
   records_breaks "HTTPS records asked for by default" \
-    'property use_https_records : Bool = false' 'property use_https_records : Bool = true' "off by default"
+    'property use_https_records: Bool = false' 'property use_https_records: Bool = true' "off by default"
   records_breaks "a failed lookup over an encrypted upstream passed over" \
     'found.malformed? || resolver.upstreams.empty?' 'found.malformed? || true' "SERVFAIL over an encrypted upstream"
   records_breaks "a record's configuration made anew for each connection" \

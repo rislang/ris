@@ -11,7 +11,7 @@ syn iskeyword @,48-57,_,192-255,?
 syn keyword iyiKeyword module import pub end if elsif else unless while until
 syn keyword iyiKeyword def macro fun nextgroup=iyiReceiver,iyiFunction skipwhite
 syn keyword iyiKeyword case when in then do begin rescue ensure return break next
-syn keyword iyiKeyword yield struct class trait impl for forall enum lib
+syn keyword iyiKeyword yield struct class impl for forall enum lib
 syn keyword iyiKeyword abstract getter setter property type alias extend include
 syn keyword iyiKeyword require group spawn defer select of as sizeof typeof not
 syn keyword iyiKeyword alignof annotation asm instance_alignof instance_sizeof
@@ -32,6 +32,15 @@ syn region iyiQuotedSymbol start=+\%(:\)\@<!:"+ skip=+\\.+ end=+"+ contains=iyiE
 " symbol: its colon touches the name and a space or the end follows, so
 " `x : Int32`, `a ? b : c` and `Foo::Bar` are not taken.
 syn match iyiNamedArgument "\<[a-zA-Z_][A-Za-z0-9_]*[?!]\?:\ze\%(\s\|$\)"
+" A parameter in a def, macro or fun signature, `def f(size: UInt64)`:
+" a name, not a value, so it is not drawn as a named argument.
+syn match iyiParameter "\%(^\s*\%(\%(pub\|private\|protected\|abstract\|expect\)\s\+\)*\%(def\|macro\|fun\)\s.*\)\@<=[(,]\s*\zs[*&]\?[a-z_][A-Za-z0-9_]*\%(\s*:\ze\s\)\@="
+" A bound, `forall T has Show`, `where Elem has Cmp`:
+" `has` is a keyword only after a bounded name there; `has?` stays a name.
+syn match iyiKeyword "\%(\<\%(forall\|where\)\>.*\<[A-Z][A-Za-z0-9_]*\%(([^)]*)\)\?\s\+\)\@<=has\>"
+" `expect def m` and `expect Comparable` in a module's body (SPEC 7.8);
+" `expect(x)` and `expect = 0` stay names.
+syn match iyiKeyword "\%(^\s*\%(\%(pub\|private\|protected\)\s\+\)\?\)\@<=expect\ze\s\+\%(def\>\|[A-Z]\)"
 syn match iyiInstanceVariable "@\{1,2}[a-z_][A-Za-z0-9_]*"
 syn match iyiMagic "\<__\%(DIR\|FILE\|LINE\|END_LINE\)__\>"
 syn match iyiMacroDelimiter "{{\|}}\|{%\|%}"
@@ -78,6 +87,7 @@ hi def link iyiNumber Number
 hi def link iyiSymbol Constant
 hi def link iyiQuotedSymbol Constant
 hi def link iyiNamedArgument Constant
+hi def iyiParameter ctermfg=252 guifg=Grey82
 hi def link iyiInstanceVariable Identifier
 hi def link iyiMagic PreProc
 hi def link iyiMacroDelimiter PreProc

@@ -24,9 +24,8 @@ pub struct MinimalSeq(T)
 
   def initialize(@data: Array(T))
   end
-end
 
-impl Indexable for MinimalSeq(T) forall T
+  include Indexable
   type Elem = T
 
   def size -> Int32
@@ -36,17 +35,15 @@ impl Indexable for MinimalSeq(T) forall T
   def unsafe_fetch(index: Int32) -> T
     @data.unsafe_fetch(index)
   end
-end
 
-impl IndexableMutable for MinimalSeq(T) forall T
+  include IndexableMutable
   type Elem = T
 
   def unsafe_put(index: Int32, value: T) -> T
     @data.unsafe_put(index, value)
   end
-end
 
-impl Enumerable for MinimalSeq(T) forall T
+  include Enumerable
   type Elem = T
 end
 
@@ -57,9 +54,8 @@ end
 pub struct IndexOnly
   def initialize(@data: Array(Int32))
   end
-end
 
-impl Indexable for IndexOnly
+  include Indexable
   type Elem = Int32
 
   def size -> Int32

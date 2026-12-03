@@ -14,11 +14,11 @@ pub struct IOError
 
   def initialize(@path: String)
   end
-end
 
-# `Error` is not declared here. It is the compiler's, so that `!` can ask
-# whether a member implements it without a name in scope deciding the answer.
-impl Error for IOError
+  # `Error` is not declared here. It is the compiler's, so that `!` can ask
+  # whether a member implements it without a name in scope deciding the answer.
+  include Error
+
   def message -> String
     "no such file: #{path}"
   end
@@ -29,9 +29,9 @@ pub struct ParseError
 
   def initialize(@text: String)
   end
-end
 
-impl Error for ParseError
+  include Error
+
   def message -> String
     "not a number: #{text}"
   end

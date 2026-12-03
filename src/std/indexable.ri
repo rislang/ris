@@ -4,8 +4,8 @@
 # the standard library, sitting under Array, Slice, Deque, and other indexed
 # collections. It requires two methods:
 #
-#   * `abstract def size -> Int32`
-#   * `abstract def unsafe_fetch(index: Int32) -> Elem`
+#   * `expect def size -> Int32`
+#   * `expect def unsafe_fetch(index: Int32) -> Elem`
 #
 # From these two requirements, Indexable supplies:
 #   * Indexed access: `[]` and `[]?` with negative index resolution (e.g. `a[-1]`)
@@ -41,11 +41,11 @@ import std/enumerable::{Enumerable}
 import std/traits::{Comparable, Hashable}
 import std/random::{Random}
 
-pub trait Indexable
+pub module Indexable
   type Elem
 
-  abstract def size -> Int32
-  abstract def unsafe_fetch(index: Int32) -> Elem
+  expect def size -> Int32
+  expect def unsafe_fetch(index: Int32) -> Elem
 
   # ---- iteration -----------------------------------------------------------
 
@@ -426,10 +426,11 @@ end
 # in-place operations follow. In-place variants are spelled `_in_place`;
 # the copies (`rotated`, `reversed`) live on the concrete type, since a
 # trait cannot build one without knowing how.
-pub trait IndexableMutable : Indexable
+pub module IndexableMutable
+  expect Indexable
   type Elem
 
-  abstract def unsafe_put(index: Int32, value: Elem) -> Elem
+  expect def unsafe_put(index: Int32, value: Elem) -> Elem
 
   # Replaces the element at index with what the block answers for it,
   # and answers the new value.

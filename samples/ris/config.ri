@@ -18,9 +18,9 @@ struct ParseError
 
   def initialize(@line: Int32, @message: String)
   end
-end
 
-impl Error for ParseError
+  include Error
+
   def message -> String
     "line #{@line}: #{@message}"
   end

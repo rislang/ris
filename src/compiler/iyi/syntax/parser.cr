@@ -61,6 +61,9 @@ module Iyi
       # is the only place `type Elem` declares an associated type rather than
       # calling a method named `type`.
       @inside_trait_or_impl = false
+      # ris: true while parsing the immediate body of a `module X`, the only
+      # place `expect B` asks for another module (SPEC 7.8).
+      @ris_in_module_body = false
       # iyi: depth of `defer` bodies being parsed, which is where `!` is
       # refused (iyi SPEC III.1.4, Appendix B #7).
       @inside_defer = 0
@@ -203,6 +206,134 @@ module Iyi
     # reads the file to rewrite it (`Iyi::SignatureRewrite`).
     property ris_collect_old_params = false
     getter ris_old_proc_params = [] of ASTNode
+    # ris: the other old colons (SPEC 7.7): where the type after the colon
+    # starts, and what replaces the colon and the space around it (`: `,
+    # ` -> `, ` has `).
+    getter ris_old_colons = [] of {Location, String}
+    # ris: the old module forms (SPEC 7.8), `trait` and `abstract def`:
+    # {line, first column, last line, last column, replacement}, columns
+    # 1-based and the last one inclusive.
+    getter ris_old_module_edits = [] of {Int32, Int32, Int32, Int32, String}
+
+    # ris: whether an old form here is refused or collected: only in a
+    # `.ri` file, not a `.rimod` (the compiler wrote it) nor a macro's text.
+    private def ris_old_form_file? : Bool
+      iyi? && (file = @filename).is_a?(String) && !file.ends_with?(".rimod")
+    end
+
+    # ris: `abstract def` (SPEC 7.8); *location* is the word's.
+    private def ris_old_abstract(location : Location) : Nil
+      return unless ris_old_form_file?
+      if @ris_collect_old_params
+        @ris_old_module_edits << {location.line_number, location.column_number,
+                                  location.line_number, location.column_number + 7, "expect"}
+      else
+        raise "a required method is written `expect def` (SPEC 7.8); " \
+              "`ris check --fix` makes the edit", location
+      end
+    end
+
+    # ris: `trait X has B` (SPEC 7.8): *location* is the word's, *has* the
+    # space before `has` when a requirement follows.
+    private def ris_old_trait(location : Location, name : String, has : Location?, supertraits : Array(ASTNode)?) : Nil
+      return unless ris_old_form_file?
+      expects = supertraits.try(&.map { |supertrait| "expect #{ris_written(supertrait)}" }) || [] of String
+      unless @ris_collect_old_params
+        body = expects.empty? ? "" : ", with `#{expects.join("`, `")}` in its body"
+        raise "a trait is written `module #{name}`#{body} (SPEC 7.8); " \
+              "`ris check --fix` makes the edit", location
+      end
+      @ris_old_module_edits << {location.line_number, location.column_number,
+                                location.line_number, location.column_number + 4, "module"}
+      return unless has && supertraits && (last = supertraits.last.end_location)
+      line = @reader.string.each_line.skip(location.line_number - 1).first? || ""
+      indent = line[0, line.size - line.lstrip.size]
+      lines = expects.map { |expect| "\n#{indent}  #{expect}" }.join
+      @ris_old_module_edits << {has.line_number, has.column_number, last.line_number, last.column_number, lines}
+    end
+
+    # ris: after the word `expect` (SPEC 7.8): `:def` for `expect def`,
+    # `:module` for `expect B` in a module's body; nil for a call or a
+    # variable named `expect`.
+    private def ris_expect_follows? : Symbol?
+      peek_ahead do
+        next_token
+        next nil unless @token.type.space?
+        next_token_skip_space
+        if @token.keyword?(:def)
+          :def
+        elsif (@token.type.const? || @token.type.op_colon_colon?) && @def_nest == 0 && @type_nest > 0
+          :module
+        end
+      end
+    end
+
+    private def parse_ris_expect(kind : Symbol) : ASTNode
+      location = @token.location
+      doc = @token.doc
+      next_token_skip_space
+      if kind == :def
+        return check_not_inside_def("can't use expect") { parse_def is_abstract: true, doc: doc }
+      end
+      unless @ris_in_module_body
+        raise "`expect #{@token.value}` asks for a module in a module's body; " \
+              "a type takes a module with `include #{@token.value}` (SPEC 7.8)", location
+      end
+      name = parse_iyi_bound
+      node = RisExpect.new(name).at(location)
+      node.end_location = name.end_location
+      node
+    end
+
+    # ris: an old spaced colon in a `.ri` file (SPEC 7.7): collected for
+    # `ris check --fix`, else refused with *message*, which names the new
+    # form. A macro expansion is not refused: its text is the macro's.
+    private def ris_old_colon(type : ASTNode, written : String, message : String, location : Location?) : Nil
+      # Nor a `.rimod`'s declarations: the compiler wrote them.
+      return unless iyi? && (file = @filename).is_a?(String) && !file.ends_with?(".rimod")
+      if @ris_collect_old_params
+        if at = type.location
+          @ris_old_colons << {at, written}
+        end
+      else
+        raise "#{message} (SPEC 7.7); `ris check --fix` makes the edit", location || type.location.not_nil!
+      end
+    end
+
+    # ris: a bound is `T has Trait` (SPEC 7.7). At the token after the
+    # bounded *name*: true when a bound follows, the word or old colon read
+    # (an old colon is reported by `ris_old_bound` once the bound is read);
+    # the other spellings an agent may try are refused, naming the form.
+    private def ris_bound_follows?(name : String) : Symbol?
+      if @token.type.ident? && @token.value == "has"
+        next_token_skip_space_or_newline
+        :has
+      elsif @token.type.op_colon?
+        next_token_skip_space_or_newline
+        :colon
+      elsif iyi? && @token.type.symbol? && @token.value.to_s[0]?.try(&.ascii_uppercase?)
+        raise "a bound is written `#{name} has #{@token.value}` (SPEC 7.7)", @token
+      elsif iyi? && (@token.type.op_lt? || (@token.type.ident? && @token.value.to_s.in?("impl", "is")))
+        location = @token.location
+        next_token_skip_space_or_newline
+        bound = parse_iyi_bound
+        raise "a bound is written `#{name} has #{bound}` (SPEC 7.7)", location
+      end
+    end
+
+    # ris: *node* as written, for a message naming the new form: `UInt8**`,
+    # not `::Pointer(::Pointer(UInt8))`.
+    private def ris_written(node : ASTNode) : String
+      from, to = node.location, node.end_location
+      return node.to_s unless from && to && from.line_number == to.line_number
+      line = @reader.string.each_line.skip(from.line_number - 1).first?
+      line.try(&.[from.column_number - 1, to.column_number - from.column_number + 1]?) || node.to_s
+    end
+
+    private def ris_old_bound(kind : Symbol?, name : String, bound : ASTNode, location : Location?) : Nil
+      return unless kind == :colon
+      ris_old_colon(bound, " has ", "old bound: write `#{name} has #{ris_written(bound)}`", location)
+    end
 
     # iyi: the package this file is a module of, when it is one: its modules
     # live under the package's name (`Mod::ModFile.package_name`), so two
@@ -2404,10 +2535,12 @@ module Iyi
             check_type_declaration do
               check_not_inside_def("can't use abstract") do
                 doc = @token.doc
+                abstract_location = @token.location
 
                 next_token_skip_space_or_newline
                 case @token.value
                 when Keyword::DEF
+                  ris_old_abstract(abstract_location)
                   parse_def is_abstract: true, doc: doc
                 when Keyword::CLASS
                   parse_class_def is_abstract: true, doc: doc
@@ -2505,7 +2638,7 @@ module Iyi
             # Outside a trait or an impl this stays what it has always been: a
             # call to a method named `type`. Crystal's own `type X = Y` has its
             # own parse loop inside `lib`, and never reaches here.
-            if @inside_trait_or_impl
+            if @inside_trait_or_impl && peek_ahead { next_token_skip_space; @token.type.const? }
               check_type_declaration do
                 check_not_inside_def("can't declare an associated type") do
                   parse_assoc_type
@@ -2577,6 +2710,8 @@ module Iyi
           else
             set_visibility parse_var_or_call
           end
+        elsif @token.value == "expect" && (expect_kind = ris_expect_follows?)
+          check_type_declaration { parse_ris_expect(expect_kind) }
         elsif iyi? && @token.value == "defer"
           parse_defer
         elsif iyi? && (fail_type = @ris_fail_type) && @token.value == "fail" && !var?("fail")
@@ -2605,21 +2740,24 @@ module Iyi
         name = @token.value.to_s
         var = Var.new(name).at(@token.location).at_end(token_end_location)
         next_token
-        unless @token.type.space?
+        old = @token.type.space?
+        unless old || iyi?
           warnings.add_warning_at(@token.location, "space required before colon in type declaration (run `ris check format --fix` to fix this)")
         end
         skip_space
         check :OP_COLON
-        type_declaration = parse_type_declaration(var)
+        type_declaration = parse_type_declaration(var, old: old)
         set_visibility type_declaration
       else
         yield
       end
     end
 
-    def parse_type_declaration(var, is_const = false)
+    def parse_type_declaration(var, is_const = false, old = false)
       next_token_skip_space_or_newline
       var_type = parse_bare_proc_type
+      # ris: `x: T` declares a field or local (SPEC 7.7); `x : T` is old.
+      ris_old_colon(var_type, ": ", "old type declaration: write `#{var}: #{ris_written(var_type)}`", var.location) if old
       skip_space
       if @token.type.op_eq?
         next_token_skip_space_or_newline
@@ -2660,7 +2798,7 @@ module Iyi
         unless space_after_name || iyi?
           warnings.add_warning_at(@token.location, "space required before colon in type declaration (run `ris check format --fix` to fix this)")
         end
-        parse_type_declaration(var)
+        parse_type_declaration(var, old: space_after_name)
       else
         var
       end
@@ -2691,7 +2829,7 @@ module Iyi
     # ris: the macros whose arguments declare fields, `getter x: T` (SPEC 7.7).
     RIS_FIELD_MACROS = %w(getter getter? getter! property property? property! setter
       class_getter class_getter? class_getter! class_property class_property?
-      class_property! class_setter)
+      class_property! class_setter record)
 
     # iyi: the Rust wrappers, and what is written in their place.
     IYI_RUST_WRAPPERS = {
@@ -3136,9 +3274,9 @@ module Iyi
           break unless @token.type.op_comma?
           next_token_skip_space
         end
-        impls = (traits.empty? ? ["Trait"] : traits).map { |each_trait| "`impl #{each_trait} for #{name}`" }
-        raise "a type implements a trait after its declaration, not in its header: #{impls.join(" and ")}, " \
-              "each holding that trait's methods (iyi SPEC R-3)", location
+        includes = (traits.empty? ? ["M"] : traits).map { |each_trait| "`include #{each_trait}`" }
+        raise "a type takes a module in its body, not in its header: #{includes.join(" and ")} " \
+              "in #{name}'s body, beside the methods it expects (SPEC 7.8)", location
       end
 
       superclass = nil
@@ -3157,7 +3295,18 @@ module Iyi
       skip_statement_end
 
       iyi_opened(is_struct ? "struct" : "class", name_location)
+      # ris: `type Elem = T` in a type's body answers the modules it
+      # includes (SPEC 7.8).
+      old_in_module, old_in_trait = @ris_in_module_body, @inside_trait_or_impl
+      @ris_in_module_body = false
+      @inside_trait_or_impl = true
       body = push_visibility { parse_expressions }
+      @ris_in_module_body, @inside_trait_or_impl = old_in_module, old_in_trait
+      each_assoc_type_decl(body) do |decl, decl_location|
+        unless decl.value
+          raise "a type answers an associated type of a module it includes: write `type #{decl.name} = ...`", decl_location
+        end
+      end
 
       end_location = token_end_location
       check_ident :end
@@ -3582,6 +3731,24 @@ module Iyi
         case @token.value
         when Keyword::TRAIT
           parse_trait_def(exported: true)
+        when Keyword::MODULE
+          # ris: `pub module Comparable` (SPEC 7.8): a module that expects
+          # methods is a type other modules take; a namespace is not.
+          mod = parse_module_def
+          unless mod.is_a?(TraitDef)
+            raise "`pub module` exports a module that expects methods (`expect def`); " \
+                  "a namespace's own `pub def`s are what is exported", pub_location
+          end
+          mod.exported = true
+          mod
+        when "expect"
+          next_token_skip_space_or_newline
+          unless @token.keyword?(:def)
+            raise "`pub expect` takes a def", @token.line_number, @token.column_number
+          end
+          a_def = parse_def is_abstract: true
+          a_def.exported = true
+          a_def
         when Keyword::IMPORT
           # iyi: `pub import x` — the facade form. The import is
           # re-exported: whoever imports this module reaches `x` too.
@@ -3643,6 +3810,7 @@ module Iyi
           # and therefore has to be able to write. Without this the declaration
           # came back as a plain `pub class`, and the requirement inside it was
           # refused with `can't define abstract def on non-abstract class`.
+          abstract_location = @token.location
           next_token_skip_space_or_newline
           case @token.value
           when Keyword::CLASS
@@ -3654,6 +3822,7 @@ module Iyi
             cls.exported = true if cls.is_a?(ClassDef)
             cls
           when Keyword::DEF
+            ris_old_abstract(abstract_location)
             a_def = parse_def is_abstract: true
             a_def.exported = true
             a_def
@@ -3729,7 +3898,7 @@ module Iyi
       names = nil
       each_assoc_type_decl(body) do |decl, location|
         if decl.value
-          raise "a trait declares an associated type, it does not answer it: write `type #{decl.name}`, and let each impl say what it is", location
+          raise "a module declares `type #{decl.name}`, it does not answer it: write `type #{decl.name}`, and let each type that includes it say what it is (SPEC 7.8)", location
         end
         names ||= [] of String
         if names.includes?(decl.name)
@@ -3797,19 +3966,23 @@ module Iyi
       # as that, and `fmt` died on the `*` the tree did not have.
       type_vars, splat_index = parse_type_vars
       if type_vars && splat_index
-        raise "a trait's type parameter cannot be a splat: write `#{type_vars[splat_index]}`, not `*#{type_vars[splat_index]}`", name_location
+        raise "a module's type parameter cannot be a splat: write `#{type_vars[splat_index]}`, not `*#{type_vars[splat_index]}`", name_location
       end
       skip_space
 
-      # iyi: `trait Ord : Eq, Show` — the traits an implementer must already
-      # implement (iyi SPEC II.6). `:` reads as "bounded by" here exactly as it
-      # does in `forall T : Show` and `where Elem : Cmp`.
+      # iyi: `trait Ord has Eq, Show` — the traits an implementer must
+      # already implement (iyi SPEC II.6). `has` reads as "bounded by" here
+      # exactly as it does in `forall T has Show` and `where Elem has Cmp`
+      # (SPEC 7.7); `trait Ord : Eq` is the old form.
       supertraits = nil
-      if @token.type.op_colon?
-        next_token_skip_space_or_newline
+      header = type_vars ? "trait #{name}(#{type_vars.join(", ")})" : "trait #{name}"
+      has_location = @token.location
+      has_location = Location.new(has_location.filename, has_location.line_number, has_location.column_number - 1)
+      if kind = ris_bound_follows?(header)
         supertraits = [] of ASTNode
         loop do
-          supertraits << parse_iyi_bound
+          supertraits << (supertrait = parse_iyi_bound)
+          ris_old_bound(kind, header, supertrait, name_location) if supertraits.size == 1 && !ris_old_form_file?
           skip_space
           break unless @token.type.op_comma?
           next_token_skip_space_or_newline
@@ -3817,6 +3990,7 @@ module Iyi
       end
 
       iyi_check_angle_generic("trait") if @token.type.op_lt?
+      ris_old_trait(location, type_vars ? "#{name}(#{type_vars.join(", ")})" : name.to_s, supertraits ? has_location : nil, supertraits)
       check(StatementEnd) if type_vars || supertraits || !found_space
       check_iyi_braced_body("trait")
       skip_statement_end
@@ -3872,11 +4046,11 @@ module Iyi
           # named arguments, `Greet(x: Int32)`, were dropped. `fmt` died on
           # both.
           unless name.is_a?(Path) && trait_node.suffix.none? && trait_node.named_args.nil?
-            raise "expected a trait name after `impl`", name_location
+            raise "expected a module name after `impl`: `impl M for X` (SPEC 7.8)", name_location
           end
           {name, trait_node.type_vars}
         else
-          raise "expected a trait name after `impl`", name_location
+          raise "expected a module name after `impl`: `impl M for X` (SPEC 7.8)", name_location
         end
       skip_space
 
@@ -3895,12 +4069,12 @@ module Iyi
           next_token_skip_space
           target_text = parse_union_type.to_s
         end
-        raise "an `impl` names one trait: #{traits.map { |each_trait| "`impl #{each_trait} for #{target_text}`" }.join(" and ")}, " \
-              "each holding that trait's methods", location
+        raise "an `impl` names one module: #{traits.map { |each_trait| "`impl #{each_trait} for #{target_text}`" }.join(" and ")}, " \
+              "each holding that module's methods", location
       end
       if iyi? && !@token.keyword?(:for) && (@token.type.newline? || @token.type.op_semicolon? || @token.type.eof?)
-        raise "`impl #{trait_node}` has no trait: a type's own methods are written inside its declaration, " \
-              "`struct #{trait_node}` ... `end`, and `impl` is only `impl Trait for #{trait_node}` (iyi SPEC R-3)", location
+        raise "`impl #{trait_node}` names no module: a type's own methods are written inside its declaration, " \
+              "`struct #{trait_node}` ... `end`, and `impl` is only `impl M for #{trait_node}` (SPEC 7.8)", location
       end
 
       check_ident :for
@@ -3923,13 +4097,14 @@ module Iyi
           type_vars << name
           next_token_skip_space
 
-          # `forall T : Show` — the bound is a trait, and nothing else. There
-          # is no separate constraint language to learn: what you can bound by
-          # is what you can implement.
-          if @token.type.op_colon?
-            next_token_skip_space_or_newline
+          # `forall T has Show` — the bound is a trait, and nothing else.
+          # There is no separate constraint language to learn: what you can
+          # bound by is what you can implement.
+          name_location = @token.location
+          if kind = ris_bound_follows?(name)
             type_var_bounds ||= {} of String => ASTNode
-            type_var_bounds[name] = parse_iyi_bound
+            type_var_bounds[name] = bound = parse_iyi_bound
+            ris_old_bound(kind, name, bound, name_location)
             skip_space
           end
 
@@ -4009,7 +4184,7 @@ module Iyi
         end
         str << " -> " << bodiless.return_type if bodiless.return_type
       end
-      fix = what == "trait" ? "A method a trait requires has no body and says so: `abstract #{signature}` (iyi SPEC II.6)." : "A method in an impl has a body, and its own `end`."
+      fix = what.in?("trait", "module") ? "A method a module expects has no body and says so: `expect #{signature}` (SPEC 7.8)." : "A method in an impl has a body, and its own `end`."
       raise "`#{signature}` has no `end` of its own: it took the #{what}'s `end`, so the #{what} is still open at the end of the file. #{fix}", bodiless.location || @token.location
     end
 
@@ -4044,8 +4219,14 @@ module Iyi
       skip_statement_end
 
       iyi_opened "module", name_location
+      # ris: `expect B` and `type Elem` are read in a module's own body
+      # (SPEC 7.8), not in a type or def inside it.
+      old_in_module, old_in_trait = @ris_in_module_body, @inside_trait_or_impl
+      @ris_in_module_body = @inside_trait_or_impl = true
       body = push_visibility { parse_expressions }
+      @ris_in_module_body, @inside_trait_or_impl = old_in_module, old_in_trait
 
+      check_iyi_left_open(body, "module")
       end_location = token_end_location
       # iyi: `module App::Upper` as a file's first line, the other library's
       # habit, was "expecting 'end' to close the module that began at line
@@ -4061,12 +4242,59 @@ module Iyi
 
       @type_nest -= 1
 
+      # ris: a module that expects a method or a module, or declares an
+      # associated type, is compiled as iyi's trait (SPEC 7.8): its
+      # includers are checked against what it expects.
+      if ris_expecting_module?(body)
+        if type_vars && splat_index
+          raise "a module's type parameter cannot be a splat: write `#{type_vars[splat_index]}`, not `*#{type_vars[splat_index]}`", name_location
+        end
+        expects = body.is_a?(Expressions) ? body.expressions.select(RisExpect) : (body.is_a?(RisExpect) ? [body] : [] of RisExpect)
+        supertraits = expects.empty? ? nil : expects.map(&.name.as(ASTNode))
+        trait_def = TraitDef.new name, body, type_vars, false, collect_trait_assoc_types(body), supertraits
+        trait_def.ris_expects = true
+        trait_def.doc = doc
+        trait_def.name_location = name_location
+        trait_def.end_location = end_location
+        trait_def.at(location)
+        return set_visibility(trait_def)
+      end
+
       module_def = ModuleDef.new name, body, type_vars, splat_index
       module_def.doc = doc
       module_def.name_location = name_location
       module_def.end_location = end_location
       set_visibility module_def
       module_def
+    end
+
+    # ris: whether a module's *body* holds an `expect def`, an `expect B`
+    # or a `type Elem` (SPEC 7.8).
+    #
+    # A module with instance fields or an `include` stays a mixin: its
+    # includers get the fields, and an `expect def` there is checked as
+    # an abstract class's is (rule 8); `expect B` is refused in it.
+    private def ris_expecting_module?(body : ASTNode) : Bool
+      expressions = body.is_a?(Expressions) ? body.expressions : [body]
+      mixin = expressions.any? do |exp|
+        case exp
+        when Include         then true
+        when Assign          then exp.target.is_a?(InstanceVar)
+        when TypeDeclaration then exp.var.is_a?(InstanceVar)
+        else                      false
+        end
+      end
+      if mixin
+        if expect = expressions.find(&.is_a?(RisExpect))
+          raise "a module with fields or an `include` can't `expect #{expect.as(RisExpect).name}` yet; " \
+                "its includers write `include #{expect.as(RisExpect).name}` themselves (SPEC 7.8)", expect.location.not_nil!
+        end
+        return false
+      end
+      expressions.any? do |exp|
+        exp = exp.exp if exp.is_a?(VisibilityModifier)
+        exp.is_a?(RisExpect) || exp.is_a?(AssocTypeDecl) || (exp.is_a?(Def) && exp.abstract?)
+      end
     end
 
     def parse_annotation_def
@@ -6187,6 +6415,7 @@ module Iyi
       if @token.type.ident? && @token.value == "forall"
         next_token_skip_space
         free_vars, free_var_bounds = parse_def_free_vars
+        ris_check_bare_after_bound(free_vars, free_var_bounds, params, return_type) if iyi?
       end
 
       skip_space
@@ -6293,15 +6522,15 @@ module Iyi
       return unless iyi?
       name, bound = bounds.first
       if is_abstract
-        ::raise SyntaxException.new("`where` can't bound a requirement: every impl answers an `abstract def`, whatever its " \
-                                    "associated types are, so `where #{name} : #{bound}` would withhold nothing. `where` goes " \
+        ::raise SyntaxException.new("`where` can't bound a requirement: every includer answers an `expect def`, whatever its " \
+                                    "associated types are, so `where #{name} has #{bound}` would withhold nothing. `where` goes " \
                                     "on a default method, which the types that don't meet it go without (iyi SPEC II.6)",
           location.line_number, location.column_number, @filename, 5)
       end
       return unless @type_nest == 0
-      refusal = SyntaxException.new("`where` bounds an associated type of the trait a method is written in; " \
+      refusal = SyntaxException.new("`where` bounds a `type Elem` of the module a method is written in; " \
                                     "a method's own type parameter is introduced by `forall`, which takes the " \
-                                    "same bounds: `forall #{name} : #{bound}` (iyi SPEC II.6, II.7)",
+                                    "same bounds: `forall #{name} has #{bound}` (SPEC 7.7)",
         location.line_number, location.column_number, @filename, 5)
       refusal.suggestion = "forall" unless free_vars
       ::raise refusal
@@ -6321,12 +6550,15 @@ module Iyi
         if bounds.has_key?(name)
           raise "duplicate `where` bound for #{name}", @token
         end
+        name_location = @token.location
         next_token_skip_space
 
-        check :OP_COLON
-        next_token_skip_space_or_newline
-
-        bounds[name] = parse_iyi_bound
+        # ris: `where Elem has Cmp` (SPEC 7.7).
+        unless kind = ris_bound_follows?(name)
+          raise "a bound is written `#{name} has M` (SPEC 7.7)", @token
+        end
+        bounds[name] = bound = parse_iyi_bound
+        ris_old_bound(kind, name, bound, name_location)
         skip_space
 
         break unless @token.type.op_comma?
@@ -6349,8 +6581,8 @@ module Iyi
       raise <<-MSG, @token
         can't define def inside def: the `def` above it has no `end`
 
-        A method a trait requires of its implementers has no body and says
-        so - `abstract def name -> Type` (iyi SPEC II.6). A `def` with a body
+        A method a module requires of its includers has no body and says
+        so - `expect def name -> Type` (SPEC 7.8). A `def` with a body
         ends with `end`.
         MSG
     end
@@ -6522,6 +6754,25 @@ module Iyi
     # bounded by — `forall B : IntoBody` (iyi SPEC II.7 rule 3). A bound is a
     # trait path and nothing else: there is no separate constraint language,
     # so what you can bound by is what you can implement.
+    # ris: `forall T has A, B` reads as a bare second parameter B, not a
+    # second bound on T (SPEC 7.7). One the signature never names is that
+    # mistake: refused, naming the form that repeats the parameter.
+    private def ris_check_bare_after_bound(free_vars : Array(String), bounds : Hash(String, ASTNode)?, params : Array(Arg), return_type : ASTNode?) : Nil
+      return unless bounds
+      written = String.build do |io|
+        params.each { |param| io << param.restriction << ' ' }
+        io << return_type
+      end
+      free_vars.each_with_index do |name, i|
+        next if i == 0 || bounds.has_key?(name)
+        previous = free_vars[i - 1]
+        next unless bound = bounds[previous]?
+        next if written.matches?(/\b#{Regex.escape(name)}\b/)
+        raise "`forall #{previous} has #{bound}, #{name}`: #{name} is a new type parameter the signature never uses; " \
+              "a parameter takes one bound, `#{previous} has #{bound}`; drop `#{name}` (SPEC 7.7)"
+      end
+    end
+
     def parse_def_free_vars : {Array(String), Hash(String, ASTNode)?}
       free_vars = [] of String
       bounds = nil
@@ -6531,12 +6782,13 @@ module Iyi
         raise "duplicated free variable name: #{free_var}", @token if free_vars.includes?(free_var)
         free_vars << free_var
 
+        name_location = @token.location
         next_token_skip_space
 
-        if @token.type.op_colon?
-          next_token_skip_space_or_newline
+        if kind = ris_bound_follows?(free_var)
           bounds ||= {} of String => ASTNode
-          bounds[free_var] = parse_iyi_bound
+          bounds[free_var] = bound = parse_iyi_bound
+          ris_old_bound(kind, free_var, bound, name_location)
           skip_space
         end
 
@@ -7155,7 +7407,7 @@ module Iyi
       end
 
       outer_field_call = @ris_field_call
-      @ris_field_call = iyi? && !is_var && name_followed_by_space && RIS_FIELD_MACROS.includes?(name)
+      @ris_field_call = iyi? && !is_var && (name_followed_by_space || @token.type.op_lparen?) && RIS_FIELD_MACROS.includes?(name)
       call_args = preserve_stop_on_do(@stop_on_do) { parse_call_args stop_on_do_after_space: @stop_on_do }
       @ris_field_call = outer_field_call
 
@@ -7220,8 +7472,8 @@ module Iyi
         # the `end` under it, "nothing is open for it to close", or a
         # return-type mismatch on a top-level `def area`.
         if iyi? && !is_var && !has_parentheses && name.in?("interface", "protocol") && args && args.size == 1 && (required = args.first).is_a?(Path)
-          raise "there is no `#{name}`: a set of required methods is a `trait` (`trait #{required}` with " \
-                "`abstract def name -> Type` lines), implemented by `impl #{required} for T` (iyi SPEC II.6)", name_location
+          raise "there is no `#{name}`: a set of required methods is a module (`module #{required}` with " \
+                "`expect def name -> Type` lines), taken by `include #{required}` in a type's body (SPEC 7.8)", name_location
         end
 
         # iyi: `export def f` and `async def f`: a call whose argument is a
@@ -7294,10 +7546,10 @@ module Iyi
             end
           else
             if @no_type_declaration == 0 && @token.type.op_colon?
-              unless name_followed_by_space
+              unless name_followed_by_space || iyi?
                 warnings.add_warning_at(@token.location, "space required before colon in type declaration (run `ris check format --fix` to fix this)")
               end
-              declare_var = parse_type_declaration(Var.new(name).at(location).at_end(end_location))
+              declare_var = parse_type_declaration(Var.new(name).at(location).at_end(end_location), old: name_followed_by_space)
               end_location = declare_var.end_location
 
               # Don't declare a local variable if it happens directly as an argument
@@ -7564,7 +7816,12 @@ module Iyi
               return parse_call_block_arg(args, true)
             end
 
-            if named_tuple_start?
+            if @ris_field_call && @token.type.ident? && current_char == ':' && peek_next_char.in?(' ', '\t')
+              # ris: `record(P, x: T)` declares the field (SPEC 7.7).
+              var = Var.new(@token.value.to_s).at(@token.location).at_end(token_end_location)
+              next_token
+              args << parse_type_declaration(var)
+            elsif named_tuple_start?
               return parse_call_args_named_args(@token.location, args, first_name: nil, allow_newline: true)
             else
               arg = parse_call_arg(found_double_splat)
@@ -8276,7 +8533,7 @@ module Iyi
         at = location || @token.location
         if implemented = @iyi_impl_trait
           raise "an `impl` names one type: #{inputs.map { |type| "`impl #{implemented} for #{type}`" }.join(" and ")}, " \
-                "each holding the trait's methods", at
+                "each holding the module's methods", at
         end
         raise "`#{list}` is a list of types, and a type is one: several values are a tuple, `Tuple(#{list})`, " \
               "returned as `{a, b}`; a proc type ends in `->`, `#{list} -> Nil`", at
@@ -8719,19 +8976,29 @@ module Iyi
         doc = @token.doc
         location = @token.location
         name = @token.value.to_s[1..-1]
-        next_token_skip_space_or_newline
+        next_token
+        spaced = @token.type.space? || @token.type.newline?
+        skip_space_or_newline
         if @token.type.op_eq?
           next_token_skip_space
           check IdentOrConst
           real_name = @token.value.to_s
-          next_token_skip_space
+          next_token
+          spaced = @token.type.space?
+          skip_space
         end
         check :OP_COLON
         next_token_skip_space_or_newline
         type = parse_bare_proc_type
 
         if name[0].ascii_uppercase?
-          raise "external variables must start with lowercase, use for example `$#{name.underscore} = #{name} : #{type}`", location
+          raise "external variables must start with lowercase, use for example `$#{name.underscore} = #{name}: #{type}`", location
+        end
+        # ris: a lib global is `$x: T` (SPEC 7.7).
+        if spaced
+          written = ris_written(type)
+          shown = real_name ? "$#{name} = #{real_name}: #{written}" : "$#{name}: #{written}"
+          ris_old_colon(type, ": ", "old lib global: write `#{shown}`", location)
         end
 
         skip_statement_end
@@ -8763,14 +9030,16 @@ module Iyi
                  @token.value.to_s
                end
 
-        next_token_skip_space_or_newline
+        # ris: not past the line: a `->` on the next line opens a proc
+        # literal in the body, not the result (SPEC 7.7).
+        next_token_skip_space
 
         if @token.type.op_eq?
           next_token_skip_space_or_newline
           case @token.type
           when .ident?, .const?
             real_name = @token.value.to_s
-            next_token_skip_space_or_newline
+            next_token_skip_space
           when .delimiter_start?
             real_name = parse_string_without_interpolation("fun name")
             skip_space
@@ -8798,10 +9067,14 @@ module Iyi
               param_name = @token.value.to_s
               param_location = @token.location
 
-              next_token_skip_space_or_newline
+              next_token
+              spaced = @token.type.space? || @token.type.newline?
+              skip_space_or_newline
               check :OP_COLON
               next_token_skip_space_or_newline
               param_type = parse_bare_proc_type
+              # ris: `fun f(x: T)` (SPEC 7.7).
+              ris_old_colon(param_type, ": ", "old fun parameter: write `#{param_name}: #{ris_written(param_type)}`", param_location) if spaced
               skip_space_or_newline
 
               params.each do |param|
@@ -8830,13 +9103,20 @@ module Iyi
             end
           end
           end_location = token_end_location
-          next_token_skip_statement_end
+          next_token_skip_space
         end
 
-        if @token.type.op_colon?
+        # ris: `fun f(x: T) -> R`, the arrow on the line of the `)` or the
+        # name (SPEC 7.7); `: R` is old.
+        if @token.type.op_minus_gt?
           next_token_skip_space_or_newline
           end_location = token_end_location
           return_type = parse_bare_proc_type
+        elsif @token.type.op_colon?
+          next_token_skip_space_or_newline
+          end_location = token_end_location
+          return_type = parse_bare_proc_type
+          ris_old_colon(return_type, " -> ", "old fun result: write `fun #{name}#{params.empty? ? "" : "(...)"} -> #{ris_written(return_type)}`", location)
         end
 
         skip_statement_end
@@ -9052,18 +9332,24 @@ module Iyi
       doc = @token.doc
       vars = [Var.new(@token.value.to_s).at(@token.location).at_end(token_end_location)]
 
-      next_token_skip_space_or_newline
+      next_token
+      spaced = @token.type.space? || @token.type.newline?
+      skip_space_or_newline
 
       while @token.type.op_comma?
         next_token_skip_space_or_newline
         vars << Var.new(check_ident).at(@token.location).at_end(token_end_location)
-        next_token_skip_space_or_newline
+        next_token
+        spaced = @token.type.space? || @token.type.newline?
+        skip_space_or_newline
       end
 
       check :OP_COLON
       next_token_skip_space_or_newline
 
       type = parse_bare_proc_type
+      # ris: a lib struct's or union's field is `x: T` (SPEC 7.7).
+      ris_old_colon(type, ": ", "old lib field: write `#{vars.join(", ")}: #{ris_written(type)}`", vars.last.location) if spaced
 
       skip_statement_end
 
@@ -9082,9 +9368,15 @@ module Iyi
       name = parse_path
       skip_space
 
-      if @token.type.op_colon?
+      # ris: `enum E -> T` (SPEC 7.7); `enum E : T` is old.
+      if ris_arrow_allowed? && @token.type.op_minus_gt?
         next_token_skip_space_or_newline
         base_type = parse_path
+        skip_space
+      elsif @token.type.op_colon?
+        next_token_skip_space_or_newline
+        base_type = parse_path
+        ris_old_colon(base_type, " -> ", "old enum base type: write `enum #{name} -> #{ris_written(base_type)}`", location)
         skip_space
       end
 

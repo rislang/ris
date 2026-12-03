@@ -90,9 +90,9 @@ pub struct XzError
   def to_s -> String
     @message
   end
-end
 
-impl Error for XzError
+  include Error
+
   def message -> String
     @message
   end

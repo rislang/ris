@@ -371,9 +371,9 @@ end
 struct FileSource
   def initialize(@dir: String)
   end
-end
 
-impl TlsIdentitySource for FileSource
+  include TlsIdentitySource
+
   def identity_for(server_name: String?, alpn: Array(String)?, left_ms: Int32?) -> TlsIdentity | TlsError | Nil
     sourced_identity(@dir)
   end

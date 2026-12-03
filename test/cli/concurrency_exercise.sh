@@ -438,9 +438,8 @@ module bang_task
 struct Missing
   def initialize
   end
-end
 
-impl Error for Missing
+  include Error
   def message -> String
     "missing"
   end

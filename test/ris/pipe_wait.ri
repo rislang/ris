@@ -6,7 +6,7 @@ import std/io
 # arrives whole and in order; closing the writer is the reader's end, and
 # a write after the reader closed is refused, not a SIGPIPE.
 # Events on the board: 1 for "all written", 100 for "reading".
-record PipeEvent, code : Int32
+record PipeEvent, code: Int32
 
 pipe_in, pipe_out = IyiIO.pipe
 group do |g|

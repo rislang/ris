@@ -76,9 +76,9 @@ pub struct ZstdError
   def to_s -> String
     @message
   end
-end
 
-impl Error for ZstdError
+  include Error
+
   def message -> String
     @message
   end

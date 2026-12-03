@@ -33,8 +33,8 @@ end
 
 # Task observations are copied onto the board, in publication order.
 @[OnTape]
-record BenchText, text : String
-record BenchNumber, n : Int64
+record BenchText, text: String
+record BenchNumber, n: Int64
 
 def note(text: String) -> Nil
   RisBoard.post(BenchText.new(String.build { |w| w.append(text) }))
@@ -67,7 +67,7 @@ end
 
 {% if flag?(:darwin) %}
   lib LibC
-    fun pipe(fds : Int32*) : Int32
+    fun pipe(fds: Int32*) -> Int32
   end
 
   def make_pipe -> {Int64, Int64}
@@ -81,8 +81,8 @@ end
   # take it. A pipe name is this exercise's own ASCII literal, so it
   # declares the narrow call it wants instead of widening one.
   lib LibC
-    fun CreateFileA(name : UInt8*, access : Int32, share : Int32, security : Void*,
-                    disposition : Int32, flags : Int32, template : Void*) : Void*
+    fun CreateFileA(name: UInt8*, access: Int32, share: Int32, security: Void*,
+                    disposition: Int32, flags: Int32, template: Void*) -> Void*
   end
 
   def make_pipe -> {Int64, Int64}
@@ -111,18 +111,18 @@ end
 pub struct TaskFailed
   def initialize
   end
-end
 
-impl Error for TaskFailed
+  include Error
+
   def message -> String
     "the failing task's error"
   end
 end
 
 # Messages between the tasks below, on the board (SPEC 5.2).
-record RPing, n : Int32
-record RPong, n : Int32
-record RDrain, n : Int32
+record RPing, n: Int32
+record RPong, n: Int32
+record RDrain, n: Int32
 
 # 1. Genuine task interleaving
 slot0 = read_teb_tls_slot

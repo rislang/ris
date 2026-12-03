@@ -378,9 +378,9 @@ pub struct SocketError
       @code == 113 || @code == 101
     {% end %}
   end
-end
 
-impl Error for SocketError
+  include Error
+
   def message -> String
     "cannot #{operation}: #{reason}"
   end
@@ -1078,7 +1078,7 @@ pub struct IyiSocket
     # a failure under the group's policy (iyi SPEC III.4.3), and it would
     # cancel the attempts still racing.
     @[OnTape]
-    private record Attempt, outcome : IyiSocket | Cancelled | SocketError
+    private record Attempt, outcome: IyiSocket | Cancelled | SocketError
 
     # One attempt, a task of the race's group. It captures only copied
     # Share values (SPEC 5.1); the caller reads its answer from the
@@ -1807,7 +1807,7 @@ pub struct IyiSocket
   # Lets this process hold *count* descriptors, raising its soft limit (often
   # 1024) as far as its hard limit allows; false when that is too low.
   def self.ensure_descriptors(count: UInt64) -> Bool
-    {% if flag?(:linux) && (flag?(:x86_64) || flag?(:aarch64)) %}
+    {% if flag?(:linux) && (flag?(:x86_64) || (flag?(:aarch64) || flag?(:riscv64))) %}
       limits = uninitialized StaticArray(UInt64, 2)
       at = pointerof(limits).address.to_i64
       {% if flag?(:x86_64) %}
@@ -2296,25 +2296,25 @@ pub struct IyiSocket
 
   {% if flag?(:darwin) %}
     lib LibC
-      fun socket(domain : Int32, type : Int32, protocol : Int32) : Int32
-      fun bind(fd : Int32, addr : Void*, addrlen : UInt32) : Int32
-      fun listen(fd : Int32, backlog : Int32) : Int32
-      fun accept(fd : Int32, addr : Void*, addrlen : UInt32*) : Int32
-      fun connect(fd : Int32, addr : Void*, addrlen : UInt32) : Int32
-      fun send(fd : Int32, buf : Void*, len : UInt64, flags : Int32) : Int64
-      fun writev(fd : Int32, iov : Void*, iovcnt : Int32) : Int64
-      fun recv(fd : Int32, buf : Void*, len : UInt64, flags : Int32) : Int64
-      fun getsockname(fd : Int32, addr : Void*, addrlen : UInt32*) : Int32
-      fun getpeername(fd : Int32, addr : Void*, addrlen : UInt32*) : Int32
-      fun setsockopt(fd : Int32, level : Int32, optname : Int32, optval : Void*, optlen : UInt32) : Int32
-      fun getsockopt(fd : Int32, level : Int32, optname : Int32, optval : Void*, optlen : UInt32*) : Int32
-      fun fcntl(fd : Int32, cmd : Int32, ...) : Int32
-      fun poll(fds : Void*, nfds : UInt32, timeout : Int32) : Int32
-      fun kqueue : Int32
-      fun kevent(kq : Int32, changelist : Void*, nchanges : Int32, eventlist : Void*, nevents : Int32, timeout : Void*) : Int32
-      fun shutdown(fd : Int32, how : Int32) : Int32
-      fun dup(fd : Int32) : Int32
-      fun error_location = __error : Int32*
+      fun socket(domain: Int32, type: Int32, protocol: Int32) -> Int32
+      fun bind(fd: Int32, addr: Void*, addrlen: UInt32) -> Int32
+      fun listen(fd: Int32, backlog: Int32) -> Int32
+      fun accept(fd: Int32, addr: Void*, addrlen: UInt32*) -> Int32
+      fun connect(fd: Int32, addr: Void*, addrlen: UInt32) -> Int32
+      fun send(fd: Int32, buf: Void*, len: UInt64, flags: Int32) -> Int64
+      fun writev(fd: Int32, iov: Void*, iovcnt: Int32) -> Int64
+      fun recv(fd: Int32, buf: Void*, len: UInt64, flags: Int32) -> Int64
+      fun getsockname(fd: Int32, addr: Void*, addrlen: UInt32*) -> Int32
+      fun getpeername(fd: Int32, addr: Void*, addrlen: UInt32*) -> Int32
+      fun setsockopt(fd: Int32, level: Int32, optname: Int32, optval: Void*, optlen: UInt32) -> Int32
+      fun getsockopt(fd: Int32, level: Int32, optname: Int32, optval: Void*, optlen: UInt32*) -> Int32
+      fun fcntl(fd: Int32, cmd: Int32, ...) -> Int32
+      fun poll(fds: Void*, nfds: UInt32, timeout: Int32) -> Int32
+      fun kqueue -> Int32
+      fun kevent(kq: Int32, changelist: Void*, nchanges: Int32, eventlist: Void*, nevents: Int32, timeout: Void*) -> Int32
+      fun shutdown(fd: Int32, how: Int32) -> Int32
+      fun dup(fd: Int32) -> Int32
+      fun error_location = __error -> Int32*
     end
 
     AF_UNIX  =  1
@@ -2514,7 +2514,7 @@ pub struct IyiSocket
     def self.__sys_dgram_wait(fd: Int32, ms: Int32) -> ::Bool | Cancelled
       IyiSocket.await_readable(fd, ms)
     end
-  {% elsif flag?(:linux) && (flag?(:x86_64) || flag?(:aarch64)) %}
+  {% elsif flag?(:linux) && (flag?(:x86_64) || (flag?(:aarch64) || flag?(:riscv64))) %}
     {% if flag?(:x86_64) %}
       SYS_SOCKET      =  41_i64
       SYS_CONNECT     =  42_i64
@@ -2575,10 +2575,17 @@ pub struct IyiSocket
                       : "rcx", "r11", "memory"
                       : "volatile")
       {% else %}
+        {% if flag?(:riscv64) %}
+        asm("ecall" : "={x10}"(result)
+                     : "{x17}"(number), "{x10}"(a), "{x11}"(b), "{x12}"(c)
+                     : "memory"
+                     : "volatile")
+        {% else %}
         asm("svc #0" : "={x0}"(result)
                      : "{x8}"(number), "{x0}"(a), "{x1}"(b), "{x2}"(c)
                      : "memory"
                      : "volatile")
+        {% end %}
       {% end %}
       result
     end
@@ -2591,10 +2598,17 @@ pub struct IyiSocket
                       : "rcx", "r11", "memory"
                       : "volatile")
       {% else %}
+        {% if flag?(:riscv64) %}
+        asm("ecall" : "={x10}"(result)
+                     : "{x17}"(number), "{x10}"(a), "{x11}"(b), "{x12}"(c), "{x13}"(d), "{x14}"(e)
+                     : "memory"
+                     : "volatile")
+        {% else %}
         asm("svc #0" : "={x0}"(result)
                      : "{x8}"(number), "{x0}"(a), "{x1}"(b), "{x2}"(c), "{x3}"(d), "{x4}"(e)
                      : "memory"
                      : "volatile")
+        {% end %}
       {% end %}
       result
     end
@@ -2607,10 +2621,17 @@ pub struct IyiSocket
                       : "rcx", "r11", "memory"
                       : "volatile")
       {% else %}
+        {% if flag?(:riscv64) %}
+        asm("ecall" : "={x10}"(result)
+                     : "{x17}"(number), "{x10}"(a), "{x11}"(b), "{x12}"(c), "{x13}"(d), "{x14}"(e), "{x15}"(f)
+                     : "memory"
+                     : "volatile")
+        {% else %}
         asm("svc #0" : "={x0}"(result)
                      : "{x8}"(number), "{x0}"(a), "{x1}"(b), "{x2}"(c), "{x3}"(d), "{x4}"(e), "{x5}"(f)
                      : "memory"
                      : "volatile")
+        {% end %}
       {% end %}
       result
     end
@@ -2833,38 +2854,38 @@ pub struct IyiSocket
     # tick — both measured here before this arm was written.
     @[Link("ws2_32")]
     lib LibWs2_32
-      fun WSAStartup(version : UInt16, data : Void*) : Int32
-      fun WSAGetLastError : Int32
-      fun socket(af : Int32, type : Int32, protocol : Int32) : UInt64
-      fun bind(s : UInt64, addr : Void*, namelen : Int32) : Int32
-      fun connect(s : UInt64, addr : Void*, namelen : Int32) : Int32
-      fun listen(s : UInt64, backlog : Int32) : Int32
-      fun accept(s : UInt64, addr : Void*, addrlen : Int32*) : UInt64
-      fun recv(s : UInt64, buf : Void*, len : Int32, flags : Int32) : Int32
-      fun send(s : UInt64, buf : Void*, len : Int32, flags : Int32) : Int32
-      fun shutdown(s : UInt64, how : Int32) : Int32
-      fun closesocket(s : UInt64) : Int32
-      fun getsockname(s : UInt64, addr : Void*, addrlen : Int32*) : Int32
-      fun getpeername(s : UInt64, addr : Void*, addrlen : Int32*) : Int32
-      fun setsockopt(s : UInt64, level : Int32, optname : Int32, optval : Void*, optlen : Int32) : Int32
-      fun getsockopt(s : UInt64, level : Int32, optname : Int32, optval : Void*, optlen : Int32*) : Int32
-      fun ioctlsocket(s : UInt64, cmd : Int32, argp : Int32*) : Int32
-      fun WSASend(s : UInt64, buffers : WSABuf*, count : Int32, sent : Int32*, flags : Int32,
-                  overlapped : Void*, routine : Void*) : Int32
-      fun WSAIoctl(s : UInt64, code : UInt32, inbuf : Void*, inlen : Int32, outbuf : Void*,
-                   outlen : Int32, returned : Int32*, overlapped : Void*, routine : Void*) : Int32
-      fun WSAGetOverlappedResult(s : UInt64, overlapped : Void*, transferred : Int32*,
-                                 wait : Int32, flags : Int32*) : Int32
+      fun WSAStartup(version: UInt16, data: Void*) -> Int32
+      fun WSAGetLastError -> Int32
+      fun socket(af: Int32, type: Int32, protocol: Int32) -> UInt64
+      fun bind(s: UInt64, addr: Void*, namelen: Int32) -> Int32
+      fun connect(s: UInt64, addr: Void*, namelen: Int32) -> Int32
+      fun listen(s: UInt64, backlog: Int32) -> Int32
+      fun accept(s: UInt64, addr: Void*, addrlen: Int32*) -> UInt64
+      fun recv(s: UInt64, buf: Void*, len: Int32, flags: Int32) -> Int32
+      fun send(s: UInt64, buf: Void*, len: Int32, flags: Int32) -> Int32
+      fun shutdown(s: UInt64, how: Int32) -> Int32
+      fun closesocket(s: UInt64) -> Int32
+      fun getsockname(s: UInt64, addr: Void*, addrlen: Int32*) -> Int32
+      fun getpeername(s: UInt64, addr: Void*, addrlen: Int32*) -> Int32
+      fun setsockopt(s: UInt64, level: Int32, optname: Int32, optval: Void*, optlen: Int32) -> Int32
+      fun getsockopt(s: UInt64, level: Int32, optname: Int32, optval: Void*, optlen: Int32*) -> Int32
+      fun ioctlsocket(s: UInt64, cmd: Int32, argp: Int32*) -> Int32
+      fun WSASend(s: UInt64, buffers: WSABuf*, count: Int32, sent: Int32*, flags: Int32,
+                  overlapped: Void*, routine: Void*) -> Int32
+      fun WSAIoctl(s: UInt64, code: UInt32, inbuf: Void*, inlen: Int32, outbuf: Void*,
+                   outlen: Int32, returned: Int32*, overlapped: Void*, routine: Void*) -> Int32
+      fun WSAGetOverlappedResult(s: UInt64, overlapped: Void*, transferred: Int32*,
+                                 wait: Int32, flags: Int32*) -> Int32
       # The resolver's wait on its datagram socket; see `__sys_dgram_wait`.
       # The array is `Void*`, and `std/udp` declares it so too: a `fun` is
       # one symbol for the whole program, so both declarations must say the
       # same thing, and each module's `PollFd` is a type of its own.
-      fun WSAPoll(fdarray : Void*, nfds : Int32, timeout : Int32) : Int32
+      fun WSAPoll(fdarray: Void*, nfds: Int32, timeout: Int32) -> Int32
 
       struct PollFd
-        fd : UInt64
-        events : Int16
-        revents : Int16
+        fd: UInt64
+        events: Int16
+        revents: Int16
       end
 
       # A WSABUF, and the two address slots AcceptEx fills in - each a
@@ -2876,14 +2897,14 @@ pub struct IyiSocket
       # first. `test/cli/server_load.ri` died of a memory fault on exactly
       # that, with the accepted addresses on the heap.
       struct WSABuf
-        len : Int32
-        buf : UInt8*
+        len: Int32
+        buf: UInt8*
       end
 
       # Two slots of an address and the sixteen bytes after it, room for
       # the widest family this file makes.
       struct AcceptAddresses
-        words : UInt64[32]
+        words: UInt64[32]
       end
     end
 
@@ -2898,13 +2919,13 @@ pub struct IyiSocket
     # servers: no new DLL. See `__sys_dns_config` for what is read.
     @[Link("advapi32")]
     lib LibAdvapi32
-      fun RegOpenKeyExW(key : Void*, subkey : UInt16*, options : UInt32, desired : UInt32,
-                        result : Void**) : Int32
-      fun RegEnumKeyExW(key : Void*, index : UInt32, name : UInt16*, name_size : UInt32*,
-                        reserved : Void*, klass : UInt16*, class_size : UInt32*, written : Void*) : Int32
-      fun RegQueryValueExW(key : Void*, name : UInt16*, reserved : Void*, type : UInt32*,
-                           data : UInt8*, size : UInt32*) : Int32
-      fun RegCloseKey(key : Void*) : Int32
+      fun RegOpenKeyExW(key: Void*, subkey: UInt16*, options: UInt32, desired: UInt32,
+                        result: Void**) -> Int32
+      fun RegEnumKeyExW(key: Void*, index: UInt32, name: UInt16*, name_size: UInt32*,
+                        reserved: Void*, klass: UInt16*, class_size: UInt32*, written: Void*) -> Int32
+      fun RegQueryValueExW(key: Void*, name: UInt16*, reserved: Void*, type: UInt32*,
+                           data: UInt8*, size: UInt32*) -> Int32
+      fun RegCloseKey(key: Void*) -> Int32
     end
 
     # The length of an address in the type Winsock's calls want, which is a
@@ -3752,22 +3773,22 @@ end
 # there because they speak std/tls and std/http, which import this module,
 # and R-1 refuses the cycle - as std/http's `CookieStore` is std/cookie's
 # to implement.
-pub trait DnsUpstream
+pub module DnsUpstream
   # How a message names it: `dns.test (127.0.0.1:853) over TLS`.
-  abstract def label -> String
+  expect def label -> String
   # Whether its queries carry the ID 0: DNS over HTTPS's, which RFC 8484
   # 4.1 asks for so that an HTTP cache sees one request for one question.
   # The answer must carry the ID the query did all the same.
-  abstract def zero_id? -> Bool
+  expect def zero_id? -> Bool
   # The answer to each of *queries*, in their order, each one whole
   # message as it came; or why there are none. *timeout_ms* bounds each
   # wait on the server. An answer is matched to its query by the
   # transport - by ID over one connection, by request over HTTP - and the
   # resolver then reads it as it reads a datagram.
   # The answers are kept in *at* and put into *replies*.
-  abstract def exchange(queries: Array(String), timeout_ms: Int32, at: DnsLookup, replies: Array(String)) -> DnsError | Cancelled | Nil
+  expect def exchange(queries: Array(String), timeout_ms: Int32, at: DnsLookup, replies: Array(String)) -> DnsError | Cancelled | Nil
   # Its connections closed; the next exchange opens new ones.
-  abstract def close -> Nil
+  expect def close -> Nil
 end
 
 # What one lookup reads and keeps: answers, labels and failures' texts,

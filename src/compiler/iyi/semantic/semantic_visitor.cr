@@ -1389,7 +1389,7 @@ abstract class Iyi::SemanticVisitor < Iyi::Visitor
       # having an initialiser, and refused three samples that were fine.
       iyi_initialiser?(node.exp)
     when Nop, ModuleHeader, ImportDecl, UsingDecl, Def, Macro, AnnotationDef,
-         Alias, TypeDeclaration, AssocTypeDecl, Annotation, Include, Extend
+         Alias, TypeDeclaration, AssocTypeDecl, RisExpect, Annotation, Include, Extend
       false
     else
       if expansion = iyi_expansion(node)
@@ -1480,7 +1480,7 @@ abstract class Iyi::SemanticVisitor < Iyi::Visitor
       iyi_collect_type_constants node.body, statements, iyi_type_prefix(node, "")
     when TraitDef, ImplDef, LibDef, EnumDef, Nop, ModuleHeader,
          ImportDecl, UsingDecl, Def, Macro, AnnotationDef, Alias,
-         TypeDeclaration, AssocTypeDecl, Annotation, Include, Extend, Require
+         TypeDeclaration, AssocTypeDecl, RisExpect, Annotation, Include, Extend, Require
       # A declaration, or a body this does not reach into.
       #
       # A `lib`'s constants and an `enum`'s members are declarations that
@@ -1736,6 +1736,11 @@ abstract class Iyi::SemanticVisitor < Iyi::Visitor
     false
   end
 
+  def visit(node : RisExpect)
+    node.set_type(@program.nil)
+    false
+  end
+
   def visit(node : AnnotationDef)
     check_outside_exp node, "declare annotation"
     node.set_type(@program.nil)
@@ -1882,7 +1887,7 @@ abstract class Iyi::SemanticVisitor < Iyi::Visitor
          FileNode, TypeDeclaration, Require, AnnotationDef,
     # iyi declarations — like the above, these declare rather than compute,
     # so they must not count as being inside an expression.
-         TraitDef, ImplDef, ModuleHeader, ImportDecl, UsingDecl, AssocTypeDecl
+         TraitDef, ImplDef, ModuleHeader, ImportDecl, UsingDecl, AssocTypeDecl, RisExpect
       false
     else
       true

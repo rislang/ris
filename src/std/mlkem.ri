@@ -109,9 +109,9 @@ pub struct MlKemError
   def to_s -> String
     @message
   end
-end
 
-impl Error for MlKemError
+  include Error
+
   def message -> String
     @message
   end

@@ -24,6 +24,7 @@
 require "../lsp/analysis"
 require "../tools/using_rewrite"
 require "../tools/signature_rewrite"
+require "../tools/module_rewrite"
 
 class Iyi::Command
   @fix_rewrite_only = false
@@ -107,6 +108,7 @@ class Iyi::Command
     # module `a` imported - a file this run did not name.
     rewrites = {} of String => Array({Int32, Int32, String, String})
     signatures_rewritten = {} of String => Int32
+    modules_rewritten = {} of String => Int32
     files.each do |file|
       path = File.expand_path(file)
       source = File.read(path)
@@ -121,13 +123,23 @@ class Iyi::Command
         File.write(path, signatures[0])
         signatures_rewritten[file] = signatures[1]
       end
+      # ris: `trait`, `abstract def`, an own type's impl (SPEC 7.8).
+      if modules = ModuleRewrite.rewrite(source, path)
+        source = modules[0]
+        File.write(path, source)
+        modules_rewritten[file] = modules[1]
+      end
     end
 
     unless json_mode
       signatures_rewritten.each do |file, count|
         puts "fixed #{file}: #{count} old-form colon#{count == 1 ? "" : "s"} written in the new form (SPEC 7.7)"
       end
+      modules_rewritten.each do |file, count|
+        puts "fixed #{file}: #{count} old module form#{count == 1 ? "" : "s"} written in the new form (SPEC 7.8)"
+      end
     end
+    signatures_rewritten.merge!(modules_rewritten) { |_, a, b| a + b }
     if rewrite_only
       puts "#{files.size} files: #{(rewrites.keys + signatures_rewritten.keys).uniq.size} rewritten" unless json_mode
       exit 0

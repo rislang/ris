@@ -57,7 +57,7 @@ import std/base64::{Base64}
   # integers they are.
   @[Link("advapi32")]
   lib LibAdvapi32
-    fun RtlGenRandom = SystemFunction036(buffer : Void*, length : UInt32) : UInt8
+    fun RtlGenRandom = SystemFunction036(buffer: Void*, length: UInt32) -> UInt8
   end
 {% elsif flag?(:darwin) %}
   # libSystem's answer, the one std/file's temp-file names already read:
@@ -65,14 +65,14 @@ import std/base64::{Base64}
   # is the call it offers for bytes nobody can guess. It cannot fail and
   # takes any count, so there is no short read to go back for.
   lib LibC
-    fun arc4random_buf(buffer : Void*, count : UInt64) : Void
+    fun arc4random_buf(buffer: Void*, count: UInt64) -> Void
   end
 {% elsif flag?(:wasm32) %}
   # The host's entropy, through the WASI import made for it, bound by its
   # `__wasi_` name as the prelude binds `fd_write` and std/time binds the
   # clocks. It answers an errno, zero when every byte was written.
   lib LibWasi
-    fun random_get = __wasi_random_get(buffer : UInt8*, length : UInt32) : UInt16
+    fun random_get = __wasi_random_get(buffer: UInt8*, length: UInt32) -> UInt16
   end
 {% end %}
 
@@ -481,10 +481,17 @@ class Random::Secure < Random
                       : "rcx", "r11", "memory"
                       : "volatile")
       {% else %}
+        {% if flag?(:riscv64) %}
+        asm("ecall" : "={x10}"(result)
+                     : "{x17}"(278_i64), "{x10}"(buffer), "{x11}"(count), "{x12}"(0_i64)
+                     : "memory"
+                     : "volatile")
+        {% else %}
         asm("svc #0" : "={x0}"(result)
                      : "{x8}"(278_i64), "{x0}"(buffer), "{x1}"(count), "{x2}"(0_i64)
                      : "memory"
                      : "volatile")
+        {% end %}
       {% end %}
       result
     end
@@ -540,10 +547,17 @@ class Random::Secure < Random
                       : "volatile")
         at = 24
       {% else %}
+        {% if flag?(:riscv64) %}
+        asm("ecall" : "={x10}"(result)
+                     : "{x17}"(80_i64), "{x10}"(fd), "{x11}"(pointerof(stat).as(Void*))
+                     : "memory"
+                     : "volatile")
+        {% else %}
         asm("svc #0" : "={x0}"(result)
                      : "{x8}"(80_i64), "{x0}"(fd), "{x1}"(pointerof(stat).as(Void*))
                      : "memory"
                      : "volatile")
+        {% end %}
         at = 16
       {% end %}
       return false if result != 0_i64

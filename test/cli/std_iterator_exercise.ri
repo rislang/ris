@@ -33,9 +33,8 @@ pub class InfiniteCounter
   def pull_count -> Int32
     @pulls
   end
-end
 
-impl Iterator for InfiniteCounter
+  include Iterator
   type Elem = Int32
 
   def next -> Int32 | Stop

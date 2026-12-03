@@ -43,15 +43,15 @@ import std/traits::{Comparable}
 
 {% if flag?(:win32) %}
   lib LibKernel32
-    fun LCMapStringEx(locale : UInt16*, flags : Int32, source : UInt16*, source_length : Int32,
-                      destination : UInt16*, destination_length : Int32, version : Void*,
-                      reserved : Void*, sort_handle : Int64) : Int32
+    fun LCMapStringEx(locale: UInt16*, flags: Int32, source: UInt16*, source_length: Int32,
+                      destination: UInt16*, destination_length: Int32, version: Void*,
+                      reserved: Void*, sort_handle: Int64) -> Int32
   end
 {% end %}
 
 @[OnTape]
 pub struct Path
-  pub enum Kind : UInt8
+  pub enum Kind -> UInt8
     POSIX   = 0
     WINDOWS = 1
 
@@ -279,9 +279,9 @@ pub struct Path
       w.finish
     end
   {% end %}
-end
 
-impl Comparable for Path
+  include Comparable
+
   def <=>(other: self) -> Int32
     self <=> other
   end

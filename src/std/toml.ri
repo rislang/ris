@@ -132,9 +132,9 @@ pub struct TOMLError
   def to_s -> String
     message
   end
-end
 
-impl Error for TOMLError
+  include Error
+
   def message -> String
     "#{@reason} at line #{@line}, column #{@column}"
   end
@@ -2413,8 +2413,8 @@ end
 # What `TOML.write_value` and `TOML.to_any` take besides the built-in
 # types: a value whose type implements it, as a `derive
 # toml_serializable` type does.
-pub trait ToTOML
-  abstract def to_toml_any(items: SlicePool(TapeAny), pairs: SlicePool(TapePair(TapeAny)?)) -> TapeAny
+pub module ToTOML
+  expect def to_toml_any(items: SlicePool(TapeAny), pairs: SlicePool(TapePair(TapeAny)?)) -> TapeAny
 end
 
 # `derive toml_serializable`, in a struct or class whose fields are written
@@ -2636,7 +2636,7 @@ pub struct TOML
     map
   end
 
-  def self.write_value(val: T, items: SlicePool(TapeAny), pairs: SlicePool(TapePair(TapeAny)?)) -> TapeAny forall T : ToTOML
+  def self.write_value(val: T, items: SlicePool(TapeAny), pairs: SlicePool(TapePair(TapeAny)?)) -> TapeAny forall T has ToTOML
     val.to_toml_any(items, pairs)
   end
 

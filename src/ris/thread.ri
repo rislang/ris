@@ -63,7 +63,7 @@
 # exist only for the collector and are left out.
 
 @[NoSpec("compiler runtime predates spec-required; proofs follow")]
-{% if !flag?(:gc_boehm) && ((flag?(:linux) && (flag?(:x86_64) || flag?(:aarch64))) || (flag?(:darwin) && flag?(:aarch64)) || (!flag?(:gc_none) && ((flag?(:darwin) && flag?(:aarch64)) || (flag?(:win32) && flag?(:x86_64))))) %}
+{% if !flag?(:gc_boehm) && ((flag?(:linux) && (flag?(:x86_64) || (flag?(:aarch64) || flag?(:riscv64)))) || (flag?(:darwin) && (flag?(:aarch64) || flag?(:riscv64))) || (!flag?(:gc_none) && ((flag?(:darwin) && (flag?(:aarch64) || flag?(:riscv64))) || (flag?(:win32) && flag?(:x86_64))))) %}
   # One line per thread, mapped, never heap: a signal handler and a
   # collector both read it, and neither may find it moved or freed.
   IYI_THREAD_LINE       = 512_u64
@@ -140,10 +140,18 @@
       IYI_SA_FLAGS = 0x10000004_u64
       # uc_flags, uc_link, uc_stack, a sigmask padded to 128, sigcontext
       # 16-aligned at 176: fault_address, then x0..x30 at 184, sp, pc.
-      IYI_UC_REGS  = 184_u64
-      IYI_UC_COUNT =  31_u64
-      IYI_UC_SP    = 432_u64
-      IYI_UC_PC    = 440_u64
+      {% if flag?(:riscv64) %}
+        # ris: riscv64's sigcontext at 176 is pc, then x1..x31; sp is x2.
+        IYI_UC_REGS  = 184_u64
+        IYI_UC_COUNT =  31_u64
+        IYI_UC_SP    = 192_u64
+        IYI_UC_PC    = 176_u64
+      {% else %}
+        IYI_UC_REGS  = 184_u64
+        IYI_UC_COUNT =  31_u64
+        IYI_UC_SP    = 432_u64
+        IYI_UC_PC    = 440_u64
+      {% end %}
     {% end %}
 
     # CLONE_VM | CLONE_FS | CLONE_FILES | CLONE_SIGHAND | CLONE_THREAD |
@@ -161,11 +169,11 @@
     # `clone`: they call no C. The thread runs on the stack mapped here
     # (`pthread_attr_setstack`), so its bounds are still the line's.
     lib LibC
-      fun pthread_create(thread : UInt64*, attributes : Void*, start : Void*, argument : Void*) : Int32
-      fun pthread_join(thread : UInt64, value : Void*) : Int32
-      fun pthread_attr_init(attributes : Void*) : Int32
-      fun pthread_attr_setstack(attributes : Void*, stack : Void*, size : UInt64) : Int32
-      fun pthread_attr_destroy(attributes : Void*) : Int32
+      fun pthread_create(thread: UInt64*, attributes: Void*, start: Void*, argument: Void*) -> Int32
+      fun pthread_join(thread: UInt64, value: Void*) -> Int32
+      fun pthread_attr_init(attributes: Void*) -> Int32
+      fun pthread_attr_setstack(attributes: Void*, stack: Void*, size: UInt64) -> Int32
+      fun pthread_attr_destroy(attributes: Void*) -> Int32
     end
     IYI_SIGSTOP_THE_WORLD = 10_i64
     IYI_FUTEX_WAIT = 0_i64
@@ -176,7 +184,7 @@
     # asm: it loads the function and argument the parent left at the top
     # of its stack, calls, and exits with the thread-exit syscall. Verbatim
     # from the probe, which found aarch64's argument order the hard way.
-    fun __iyi_thread_clone(stack_top : UInt64, entry : UInt64, argument : UInt64, tid_word : UInt64, thread_pointer : UInt64) : Int64
+    fun __iyi_thread_clone(stack_top: UInt64, entry: UInt64, argument: UInt64, tid_word: UInt64, thread_pointer: UInt64) -> Int64
       result = uninitialized Int64
       {% if flag?(:x86_64) %}
         asm("leaq -16(%r12), %rsi
@@ -200,6 +208,30 @@
              1:" : "={rax}"(result)
                   : "{r12}"(stack_top), "{r13}"(entry), "{r14}"(argument), "{r15}"(tid_word), "{rbx}"(thread_pointer)
                   : "rdi", "rsi", "rdx", "r10", "r8", "rcx", "r11", "memory", "cc"
+                  : "volatile")
+      {% elsif flag?(:riscv64) %}
+        # ris: the same clone (220, generic order: flags, stack, ptid, tls,
+        # ctid) with the inputs in callee-saved s2-s6.
+        asm("addi a1, s2, -16
+             sd s3, 0(a1)
+             sd s4, 8(a1)
+             li a0, 0x013d0f00
+             mv a2, s5
+             mv a3, s6
+             mv a4, s5
+             li a7, 220
+             ecall
+             bnez a0, 1f
+             ld t1, 0(sp)
+             ld a0, 8(sp)
+             addi sp, sp, 16
+             jalr t1
+             li a7, 93
+             li a0, 0
+             ecall
+             1:" : "={x10}"(result)
+                  : "{x18}"(stack_top), "{x19}"(entry), "{x20}"(argument), "{x21}"(tid_word), "{x22}"(thread_pointer)
+                  : "x1", "x6", "x11", "x12", "x13", "x14", "x17", "memory"
                   : "volatile")
       {% else %}
         asm("sub x1, x19, #16
@@ -246,6 +278,8 @@
         header = uninitialized UInt64
         {% if flag?(:x86_64) %}
           asm("leaq __ehdr_start(%rip), $0" : "=r"(header) ::: "volatile")
+        {% elsif flag?(:riscv64) %}
+          asm("lla $0, __ehdr_start" : "=r"(header) ::: "volatile")
         {% else %}
           asm("adrp $0, __ehdr_start
                add $0, $0, :lo12:__ehdr_start" : "=r"(header) ::: "volatile")
@@ -295,6 +329,11 @@
           pointer = round_up(pointer, 64_u64)
           block = pointer - size
           Pointer(UInt64).new(pointer).value = pointer
+        {% elsif flag?(:riscv64) %}
+          # ris: RISC-V's variant I puts the block at tp itself; the TCB,
+          # which nothing here reads, would sit below it.
+          pointer = round_up(mapping + 64_u64, @@align > 64_u64 ? @@align : 64_u64)
+          block = pointer
         {% else %}
           pointer = round_up(mapping, 64_u64)
           block = pointer + round_up(16_u64, @@align)
@@ -312,14 +351,14 @@
     {% if flag?(:x86_64) %}
       @[NoInline]
       @[Naked]
-      fun __iyi_sigreturn : Nil
+      fun __iyi_sigreturn -> Nil
         asm("movq $$15, %rax
              syscall" :::: "volatile")
       end
 
       @[NoInline]
       @[Naked]
-      fun __iyi_sigreturn_address : UInt64
+      fun __iyi_sigreturn_address -> UInt64
         asm("leaq __iyi_sigreturn(%rip), %rax
              retq" :::: "volatile")
         0_u64
@@ -332,15 +371,15 @@
     # POSIX's list of what a handler may call and `os_unfair_lock_lock`,
     # which measured a little faster, is not.
     lib LibC
-      fun pthread_create(thread : UInt64*, attributes : Void*, start : Void*, argument : Void*) : Int32
-      fun pthread_join(thread : Void*, value : Void*) : Int32
-      fun pthread_kill(thread : Void*, signal : Int32) : Int32
-      fun pthread_self : Void*
-      fun sigaction(signal : Int32, action : Void*, previous : Void*) : Int32
-      fun pipe(fds : Int32*) : Int32
-      fun read(fd : Int32, buffer : Void*, count : UInt64) : Int64
-      fun write(fd : Int32, buffer : Void*, count : UInt64) : Int64
-      fun sysctlbyname(name : UInt8*, old : Void*, old_size : UInt64*, new : Void*, new_size : UInt64) : Int32
+      fun pthread_create(thread: UInt64*, attributes: Void*, start: Void*, argument: Void*) -> Int32
+      fun pthread_join(thread: Void*, value: Void*) -> Int32
+      fun pthread_kill(thread: Void*, signal: Int32) -> Int32
+      fun pthread_self -> Void*
+      fun sigaction(signal: Int32, action: Void*, previous: Void*) -> Int32
+      fun pipe(fds: Int32*) -> Int32
+      fun read(fd: Int32, buffer: Void*, count: UInt64) -> Int64
+      fun write(fd: Int32, buffer: Void*, count: UInt64) -> Int64
+      fun sysctlbyname(name: UInt8*, old: Void*, old_size: UInt64*, new: Void*, new_size: UInt64) -> Int32
     end
 
     IYI_SIGSTOP_THE_WORLD = 30_i32
@@ -361,8 +400,8 @@
     # The rest of kernel32 is declared in prelude.ri; these are asked by
     # `core_count` and `first_written` alone.
     lib LibC
-      fun GetProcessAffinityMask(process : Void*, process_mask : UInt64*, system_mask : UInt64*) : Int32
-      fun VirtualQuery(address : Void*, buffer : Void*, length : UInt64) : UInt64
+      fun GetProcessAffinityMask(process: Void*, process_mask: UInt64*, system_mask: UInt64*) -> Int32
+      fun VirtualQuery(address: Void*, buffer: Void*, length: UInt64) -> UInt64
     end
   {% end %}
 
@@ -1041,7 +1080,11 @@
       {% if flag?(:x86_64) %}
         asm("pause" :::: "volatile")
       {% else %}
+        {% if flag?(:riscv64) %}
+        asm("nop" :::: "volatile")
+        {% else %}
         asm("yield" :::: "volatile")
+        {% end %}
       {% end %}
     end
 
@@ -1056,7 +1099,11 @@
         # scheduler, so a loop around it is a hot spin. Where a thread has
         # nothing to do until somebody tells it, `park_pipe_wait` is the
         # answer; this remains for the short spins.
+        {% if flag?(:riscv64) %}
+        asm("nop" :::: "volatile")
+        {% else %}
         asm("yield" :::: "volatile")
+        {% end %}
       {% end %}
     end
 
@@ -1194,6 +1241,19 @@
              movq %r13, 24($0)
              movq %r14, 32($0)
              movq %r15, 40($0)" :: "{rdi}"(spill) : "memory" : "volatile")
+      {% elsif flag?(:riscv64) %}
+        asm("sd s0, 0($0)
+             sd s1, 8($0)
+             sd s2, 16($0)
+             sd s3, 24($0)
+             sd s4, 32($0)
+             sd s5, 40($0)
+             sd s6, 48($0)
+             sd s7, 56($0)
+             sd s8, 64($0)
+             sd s9, 72($0)
+             sd s10, 80($0)
+             sd s11, 88($0)" :: "{x10}"(spill) : "memory" : "volatile")
       {% else %}
         asm("stp x19, x20, [$0, #0]
              stp x21, x22, [$0, #16]

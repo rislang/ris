@@ -151,9 +151,9 @@ pub struct HpkeError
   def to_s -> String
     @message
   end
-end
 
-impl Error for HpkeError
+  include Error
+
   def message -> String
     @message
   end

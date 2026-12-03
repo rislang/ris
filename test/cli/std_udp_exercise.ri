@@ -254,9 +254,8 @@ puts "  an unbound client's address, and a datagram to [::1]"
 # Windows the receive is a posted operation that takes the datagram, and a
 # cancel answered on the flag alone dropped it - 300 rounds in 300.
 struct SenderFailed
-end
+  include Error
 
-impl Error for SenderFailed
   def message -> String
     "the sender failed after sending"
   end

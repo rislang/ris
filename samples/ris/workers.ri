@@ -87,9 +87,9 @@ end
 struct Timeout
   def initialize(@what: String)
   end
-end
 
-impl Error for Timeout
+  include Error
+
   # Error#message answers a String, built without text of its own; the
   # caller adds the rest where it prints.
   def message -> String

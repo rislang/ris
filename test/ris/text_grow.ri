@@ -112,7 +112,7 @@ raise "local reset reservation" unless reservations == before + 1_u64
 puts "PASS: 10000 local resets: 1 reservation"
 
 before = copies
-typed : String = "typed"
+typed: String = "typed"
 typed << "!"
 raise "typed local" unless typed == "typed!"
 check_count(before, 5_u64)

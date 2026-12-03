@@ -177,9 +177,9 @@ pub struct AutocertError
   def to_s -> String
     message
   end
-end
 
-impl Error for AutocertError
+  include Error
+
   def message -> String
     "autocert: #{@detail}"
   end
@@ -188,10 +188,10 @@ end
 # Where a manager keeps its account key and its certificates: text by
 # key, nil for a key not held. Every value it is given holds a private
 # key.
-pub trait AutocertCache
-  abstract def get(key: String) -> String | AutocertError | Nil
-  abstract def put(key: String, data: String) -> AutocertError?
-  abstract def delete(key: String) -> AutocertError?
+pub module AutocertCache
+  expect def get(key: String) -> String | AutocertError | Nil
+  expect def put(key: String, data: String) -> AutocertError?
+  expect def delete(key: String) -> AutocertError?
 end
 
 # A cache in a directory: an entry a file named by its key. The directory
@@ -212,9 +212,9 @@ pub class AutocertDirCache
     end
     "#{@dir}/#{key}"
   end
-end
 
-impl AutocertCache for AutocertDirCache
+  include AutocertCache
+
   def get(key: String) -> String | AutocertError | Nil
     path = path(key)
     return path if path.is_a?(AutocertError)
@@ -686,6 +686,8 @@ pub class AutocertView
   def self.normalize(host: String) -> String
     RisAutocertViewState.normalize(host)
   end
+
+  include TlsIdentitySource
 end
 
 # Protocol state belongs to this flight alone. Only files cross tasks.
@@ -1066,7 +1068,4 @@ struct AutocertPem
   def self.now_ms -> Int64
     Time.utc.to_unix_ms
   end
-end
-
-impl TlsIdentitySource for AutocertView
 end

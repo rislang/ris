@@ -7,6 +7,6 @@ module OwnerFfi
   end
 
   lib LibLog
-    fun log_size(log : Log) : Int32
+    fun log_size(log: Log) -> Int32
   end
 end

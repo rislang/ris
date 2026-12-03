@@ -170,9 +170,9 @@ pub struct DnsError
            end
     @server.empty? ? said : "#{said}; asked #{@server}"
   end
-end
 
-impl Error for DnsError
+  include Error
+
   def message -> String
     "cannot resolve #{name}: #{reason}"
   end

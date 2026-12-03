@@ -21,21 +21,21 @@ module std/debug
 {% if flag?(:darwin) %}
   lib LibC
     struct DlInfo
-      dli_fname : UInt8*
-      dli_fbase : Void*
-      dli_sname : UInt8*
-      dli_saddr : Void*
+      dli_fname: UInt8*
+      dli_fbase: Void*
+      dli_sname: UInt8*
+      dli_saddr: Void*
     end
 
-    fun dladdr(addr : Void*, info : DlInfo*) : Int32
-    fun _NSGetExecutablePath(buf : UInt8*, bufsize : UInt32*) : Int32
-    fun lseek(fd : Int32, offset : Int64, whence : Int32) : Int64
-    fun mmap(addr : Void*, len : UInt64, prot : Int32, flags : Int32, fd : Int32, offset : Int64) : Void*
-    fun munmap(addr : Void*, len : UInt64) : Int32
-    fun open(path : UInt8*, oflag : Int32, ...) : Int32
-    fun close(fd : Int32) : Int32
-    fun write(fd : Int32, buf : Void*, count : UInt64) : Int64
-    fun _dyld_get_image_vmaddr_slide(index : Int32) : Int64
+    fun dladdr(addr: Void*, info: DlInfo*) -> Int32
+    fun _NSGetExecutablePath(buf: UInt8*, bufsize: UInt32*) -> Int32
+    fun lseek(fd: Int32, offset: Int64, whence: Int32) -> Int64
+    fun mmap(addr: Void*, len: UInt64, prot: Int32, flags: Int32, fd: Int32, offset: Int64) -> Void*
+    fun munmap(addr: Void*, len: UInt64) -> Int32
+    fun open(path: UInt8*, oflag: Int32, ...) -> Int32
+    fun close(fd: Int32) -> Int32
+    fun write(fd: Int32, buf: Void*, count: UInt64) -> Int64
+    fun _dyld_get_image_vmaddr_slide(index: Int32) -> Int64
   end
 {% end %}
 
@@ -55,17 +55,17 @@ module std/debug
   # declares the handle calls it uses. A DWORD is declared Int32, as the
   # prelude declares it: the same 32 bits at the ABI.
   lib LibC
-    fun GetModuleHandleW(name : UInt16*) : Void*
-    fun GetModuleFileNameW(handle : Void*, buffer : UInt16*, size : Int32) : Int32
-    fun GetFileSizeEx(handle : Void*, size : Int64*) : Int32
-    fun CreateFileW(name : UInt16*, access : Int32, share : Int32, security : Void*,
-                    disposition : Int32, flags : Int32, template : Void*) : Void*
-    fun ReadFile(handle : Void*, buffer : Void*, number_of_bytes_to_read : Int32,
-                 number_of_bytes_read : Int32*, overlapped : Void*) : Int32
-    fun CloseHandle(handle : Void*) : Int32
-    fun VirtualAlloc(address : Void*, size : UInt64, allocation_type : Int32,
-                     protect : Int32) : Void*
-    fun VirtualFree(address : Void*, size : UInt64, free_type : Int32) : Int32
+    fun GetModuleHandleW(name: UInt16*) -> Void*
+    fun GetModuleFileNameW(handle: Void*, buffer: UInt16*, size: Int32) -> Int32
+    fun GetFileSizeEx(handle: Void*, size: Int64*) -> Int32
+    fun CreateFileW(name: UInt16*, access: Int32, share: Int32, security: Void*,
+                    disposition: Int32, flags: Int32, template: Void*) -> Void*
+    fun ReadFile(handle: Void*, buffer: Void*, number_of_bytes_to_read: Int32,
+                 number_of_bytes_read: Int32*, overlapped: Void*) -> Int32
+    fun CloseHandle(handle: Void*) -> Int32
+    fun VirtualAlloc(address: Void*, size: UInt64, allocation_type: Int32,
+                     protect: Int32) -> Void*
+    fun VirtualFree(address: Void*, size: UInt64, free_type: Int32) -> Int32
   end
 {% end %}
 
@@ -606,7 +606,7 @@ struct DwarfResolver
     end
 
     def self.pdb_load(wide: Pointer(UInt16), base: Pointer(UInt8), image_size: Int64,
-                      cv : Int64) : ::Bool
+                      cv: Int64) -> ::Bool
       # GENERIC_READ, every share right, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL:
       # the same four the prelude opens a file for reading with.
       handle = LibC.CreateFileW(wide, -2147483648, 7, Pointer(Void).new(0_u64), 3, 128,
@@ -671,7 +671,7 @@ struct DwarfResolver
     # sizes: the raw size is rounded up to the file's alignment and the
     # virtual size is not, and either one can be the bigger.
     def self.section_of_rva(base: Pointer(UInt8), image_size: Int64, rva: Int64,
-                            off_out : Pointer(Int64)) : Int32
+                            off_out: Pointer(Int64)) -> Int32
       off_out.value = 0_i64
       return 0 if rva <= 0_i64 || rva >= image_size
       e_lfanew = u32_at(base, image_size, 0x3C_i64)
@@ -999,7 +999,7 @@ struct DwarfResolver
     end
   {% end %}
 
-  {% if flag?(:linux) && (flag?(:x86_64) || flag?(:aarch64)) %}
+  {% if flag?(:linux) && (flag?(:x86_64) || (flag?(:aarch64) || flag?(:riscv64))) %}
     # ── Linux: the walk, then the names ─────────────────────────────────
     #
     # An iyi function keeps no frame pointer, so the stack is walked by the
@@ -1195,8 +1195,8 @@ struct DwarfResolver
     # row past *target*: the rules then in *state* are *target*'s. False
     # for an instruction it does not know, which ends the walk.
     def self.run_cfa(start: Pointer(UInt8), finish: Pointer(UInt8), target: UInt64, loc_start: UInt64,
-                     code_align : UInt64, data_align : Int64, encoding : Int32,
-                     state : Pointer(Int64), initial : Pointer(Int64)) : ::Bool
+                     code_align: UInt64, data_align: Int64, encoding: Int32,
+                     state: Pointer(Int64), initial: Pointer(Int64)) -> ::Bool
       saved = uninitialized Int64[48]
       stack = pointerof(saved).as(Pointer(Int64))
       depth = 0
@@ -1644,7 +1644,7 @@ struct DwarfResolver
     # offset it starts at. False for a form this does not know, which ends
     # the unit's walk.
     def self.form_value(base: UInt64, size: UInt64, cursor: Pointer(UInt64), form: UInt64,
-                        address_size : UInt64, version : UInt64, value : Pointer(UInt64)) : ::Bool
+                        address_size: UInt64, version: UInt64, value: Pointer(UInt64)) -> ::Bool
       at = cursor.value
       value.value = 0_u64
       width = 0_u64
@@ -1702,8 +1702,8 @@ struct DwarfResolver
     # for every frame. A version 2 to 4 unit is read; others are passed
     # over, and so is a function DWARF gives no name or no single range.
     def self.subprogram_names(base: UInt64, size: UInt64, table: Pointer(UInt64),
-                              addresses : Array(UInt64), names : Array(String),
-                              text : String::Builder) : Nil
+                              addresses: Array(UInt64), names: Array(String),
+                              text: String::Builder) -> Nil
       unit = table[6]
       info_end = table[6] &+ table[7]
       while unit &+ 11_u64 <= info_end
@@ -1722,9 +1722,9 @@ struct DwarfResolver
     end
 
     def self.unit_names(base: UInt64, size: UInt64, table: Pointer(UInt64), start: UInt64, unit_end: UInt64,
-                        abbrevs : UInt64, address_size : UInt64, version : UInt64,
-                        addresses : Array(UInt64), names : Array(String),
-                        text : String::Builder) : Nil
+                        abbrevs: UInt64, address_size: UInt64, version: UInt64,
+                        addresses: Array(UInt64), names: Array(String),
+                        text: String::Builder) -> Nil
       # The unit's abbreviations: each code's tag, and where its attribute
       # and form pairs begin.
       codes = [] of UInt64
@@ -1949,7 +1949,7 @@ struct DwarfResolver
         i = i + 1
       end
       pdb_close
-    {% elsif flag?(:linux) && (flag?(:x86_64) || flag?(:aarch64)) %}
+    {% elsif flag?(:linux) && (flag?(:x86_64) || (flag?(:aarch64) || flag?(:riscv64))) %}
       layout = uninitialized UInt64[2]
       image(pointerof(layout).as(Pointer(UInt64)))
       bias = pointerof(layout).as(Pointer(UInt64))[0]
@@ -2014,7 +2014,7 @@ IyiPanic.resolver = ->(frames: Pointer(Void*), count: Int32) {
   DwarfResolver.resolve_frames(frames, count)
 }
 
-{% if flag?(:linux) && (flag?(:x86_64) || flag?(:aarch64)) %}
+{% if flag?(:linux) && (flag?(:x86_64) || (flag?(:aarch64) || flag?(:riscv64))) %}
   IyiPanic.capturer = ->(frames: Pointer(Void*), limit: Int32, above: UInt64) {
     DwarfResolver.capture(frames, limit, above)
   }

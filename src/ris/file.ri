@@ -103,7 +103,7 @@ class File
     text
   end
 
-  {% if flag?(:linux) && (flag?(:x86_64) || flag?(:aarch64)) %}
+  {% if flag?(:linux) && (flag?(:x86_64) || (flag?(:aarch64) || flag?(:riscv64))) %}
     # The size the file says it has, for `read_all` to read into one string
     # of it; 0 or less where there is no answer - a pipe, a console, a
     # `/proc` file - and the string grows with what comes instead. Here
@@ -115,13 +115,17 @@ class File
       {% if flag?(:x86_64) %}
         asm("syscall" : "={rax}"(result) : "{rax}"(5_i64), "{rdi}"(fd), "{rsi}"(pointerof(stat)) : "rcx", "r11", "memory" : "volatile")
       {% else %}
+        {% if flag?(:riscv64) %}
+        asm("ecall" : "={x10}"(result) : "{x17}"(80_i64), "{x10}"(fd), "{x11}"(pointerof(stat)) : "memory" : "volatile")
+        {% else %}
         asm("svc #0" : "={x0}"(result) : "{x8}"(80_i64), "{x0}"(fd), "{x1}"(pointerof(stat)) : "memory" : "volatile")
+        {% end %}
       {% end %}
       result < 0_i64 ? -1_i64 : pointerof(stat).as(Int64*)[6]
     end
   {% elsif flag?(:win32) %}
     lib LibFile
-      fun GetFileSizeEx(handle : Void*, size : Int64*) : Int32
+      fun GetFileSizeEx(handle: Void*, size: Int64*) -> Int32
     end
 
     private def self.size_of(fd: Int64) -> Int64

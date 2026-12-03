@@ -15,6 +15,12 @@ module Iyi
     @current_arg_type : DefArgType = :none
     @ris_def_args = false
 
+    # ris: a node read from a `.ri` file prints SPEC 7.7's forms: `x: T`,
+    # `fun f -> R`, `enum E -> T`, `T has U`.
+    private def ris_node?(node : ASTNode) : Bool
+      Lexer.iyi_source?(node.location.try(&.filename))
+    end
+
     # Represents the root level `Expressions` instance within a `MacroExpression`.
     @root_level_macro_expressions : Expressions? = nil
 
@@ -483,19 +489,24 @@ module Iyi
 
     def visit(node : TraitDef)
       @str << "pub " if node.exported?
-      @str << "trait "
+      # ris: a module that expects methods (SPEC 7.8); `trait` is gone.
+      @str << "module "
       node.name.accept self
       if type_vars = node.type_vars
         @str << '(' << type_vars.join(", ") << ')'
       end
-      if supertraits = node.supertraits
-        @str << " : "
-        supertraits.each_with_index do |supertrait, i|
-          @str << ", " if i > 0
-          supertrait.accept self
+      newline
+      # Written in the body as `expect B` when the parser read them there.
+      if (supertraits = node.supertraits) && !node.ris_expects?
+        with_indent do
+          supertraits.each do |supertrait|
+            append_indent
+            @str << "expect "
+            supertrait.accept self
+            newline
+          end
         end
       end
-      newline
       accept_with_indent(node.body)
       append_indent
       @str << "end"
@@ -526,6 +537,12 @@ module Iyi
       false
     end
 
+    def visit(node : RisExpect)
+      @str << "expect "
+      node.name.accept self
+      false
+    end
+
     def visit(node : AssocTypeDecl)
       @str << "type " << node.name
       if value = node.value
@@ -541,7 +558,15 @@ module Iyi
       @str << " for "
       node.target.accept self
       if type_vars = node.type_vars
-        @str << " forall " << type_vars.join(", ")
+        @str << " forall "
+        type_vars.each_with_index do |name, i|
+          @str << ", " if i > 0
+          @str << name
+          if (bound = node.type_var_bounds.try(&.[name]?)) && ris_node?(node)
+            @str << " has "
+            bound.accept self
+          end
+        end
       end
       newline
       accept_with_indent(node.body)
@@ -970,7 +995,8 @@ module Iyi
     end
 
     def visit(node : Def)
-      @str << "abstract " if node.abstract?
+      # ris: a required method is `expect def` (SPEC 7.8).
+      @str << "expect " if node.abstract?
       @str << "def "
       if node_receiver = node.receiver
         node_receiver.accept self
@@ -1012,7 +1038,14 @@ module Iyi
 
       if free_vars = node.free_vars
         @str << " forall "
-        free_vars.join(@str, ", ")
+        free_vars.each_with_index do |name, i|
+          @str << ", " if i > 0
+          @str << name
+          if (bound = node.free_var_bounds.try(&.[name]?)) && node.ris_source?
+            @str << " has "
+            bound.accept self
+          end
+        end
       end
 
       newline
@@ -1208,7 +1241,7 @@ module Iyi
         @str << " = "
         @str << real_name
       end
-      @str << " : "
+      @str << (ris_node?(node) ? ": " : " : ")
       node.type_spec.accept self
       false
     end
@@ -1472,7 +1505,7 @@ module Iyi
 
     def visit(node : TypeDeclaration)
       node.var.accept self
-      @str << " : "
+      @str << (ris_node?(node) ? ": " : " : ")
       node.declared_type.accept self
       if value = node.value
         @str << " = "
@@ -1629,7 +1662,7 @@ module Iyi
         @str << '('
         node.args.join(@str, ", ") do |arg|
           if arg_name = arg.name.presence
-            @str << arg_name << " : "
+            @str << arg_name << (ris_node?(node) ? ": " : " : ")
           end
           drop_parens_for_proc_notation(arg) do
             arg.restriction.not_nil!.accept self
@@ -1643,7 +1676,7 @@ module Iyi
         @str << "(...)"
       end
       if node_return_type = node.return_type
-        @str << " : "
+        @str << (ris_node?(node) ? " -> " : " : ")
         node_return_type.accept self
       end
       if body = node.body
@@ -1679,7 +1712,7 @@ module Iyi
       @str << "enum "
       @str << node.name.to_s
       if base_type = node.base_type
-        @str << " : "
+        @str << (ris_node?(node) ? " -> " : " : ")
         base_type.accept self
       end
       newline

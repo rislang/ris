@@ -24,21 +24,21 @@ struct Score
 
   def initialize(@val: Int32)
   end
-end
 
-impl Comparable for Score
+  include Comparable
+
   def <=>(other: self) -> Int32
     @val - other.val
   end
-end
 
-impl Hashable for Score
+  include Hashable
+
   def hash_key -> Int32
     @val
   end
-end
 
-impl Show for Score
+  include Show
+
   def show -> String
     "Score(#{@val})"
   end
@@ -48,9 +48,8 @@ end
 struct SimpleSeq
   def initialize(@items: Array(Int32))
   end
-end
 
-impl Enumerable for SimpleSeq
+  include Enumerable
   type Elem = Int32
 
   def each(&: Int32 -> Nil) -> Nil
@@ -66,9 +65,8 @@ class OnceSeq
   def initialize(@items: Array(Int32))
     @walks = 0
   end
-end
 
-impl Enumerable for OnceSeq
+  include Enumerable
   type Elem = Int32
 
   def each(&: Int32 -> Nil) -> Nil

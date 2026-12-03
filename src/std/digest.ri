@@ -54,19 +54,19 @@ pub abstract class Digest
 
   # Bytes in a digest: 16 for MD5, 20 for SHA-1, 28, 32, 48 and 64 for
   # the SHA-2s.
-  abstract def digest_size -> Int32
+  expect def digest_size -> Int32
 
   # The state the algorithm starts from.
-  private abstract def start -> Nil
+  private expect def start -> Nil
 
   # One block of `block_size` bytes into the state.
-  private abstract def compress(block: String | Array::View(UInt8)) -> Nil
+  private expect def compress(block: String | Array::View(UInt8)) -> Nil
 
   # The first `digest_size` bytes of the state, in the algorithm's order.
-  private abstract def write_state(dst: Array::View(UInt8)) -> Nil
+  private expect def write_state(dst: Array::View(UInt8)) -> Nil
 
   # Another digest's state into this one's, which is the same algorithm.
-  private abstract def take_state(other: Digest) -> Nil
+  private expect def take_state(other: Digest) -> Nil
 
   # MD5 writes its length and its words least significant byte first.
   private def little_endian? -> Bool

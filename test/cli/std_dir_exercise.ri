@@ -507,10 +507,10 @@ puts "  deletion outcomes for empty and non-empty paths"
   # It is made and removed through the wide calls, there being no iyi
   # String that spells it.
   lib LibWideName
-    fun CreateFileW(name : UInt16*, access : Int32, share : Int32, security : Void*,
-                    disposition : Int32, flags : Int32, template : Void*) : Void*
-    fun CloseHandle(handle : Void*) : Int32
-    fun DeleteFileW(name : UInt16*) : Int32
+    fun CreateFileW(name: UInt16*, access: Int32, share: Int32, security: Void*,
+                    disposition: Int32, flags: Int32, template: Void*) -> Void*
+    fun CloseHandle(handle: Void*) -> Int32
+    fun DeleteFileW(name: UInt16*) -> Int32
   end
 
   lone_dir = sandbox + "/lone"

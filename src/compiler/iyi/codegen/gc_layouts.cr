@@ -36,7 +36,7 @@ class Iyi::Program
   def iyi_gc_arena? : Bool
     return false unless iyi_prelude?
     return false if has_flag?("gc_boehm") || has_flag?("gc_none")
-    return false unless (has_flag?("linux") && (has_flag?("x86_64") || has_flag?("aarch64"))) ||
+    return false unless (has_flag?("linux") && (has_flag?("x86_64") || has_flag?("aarch64") || has_flag?("riscv64"))) ||
                         has_flag?("darwin") ||
                         has_flag?("win32") ||
                         has_flag?("wasm32")

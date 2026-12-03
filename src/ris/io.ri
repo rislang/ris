@@ -389,7 +389,7 @@ class IyiIO
   end
 
   private def low_level_read(target_fd: Int64, buffer: Void*, count: UInt64) -> Int64
-    {% if (flag?(:linux) && (flag?(:x86_64) || flag?(:aarch64))) || (flag?(:darwin) && flag?(:aarch64)) %}
+    {% if (flag?(:linux) && (flag?(:x86_64) || (flag?(:aarch64) || flag?(:riscv64)))) || (flag?(:darwin) && (flag?(:aarch64) || flag?(:riscv64))) %}
       if target_fd == 0_i64
         outcome = iyi_read(0, buffer, count)
         # -2: withdrawn, which `fill_buffer` does not take for the end.

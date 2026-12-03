@@ -281,7 +281,7 @@ end
         end
 
         @[::Primitive(:unchecked_convert)]
-        def unsafe_{{ name.id }} : {{ type }}
+        def unsafe_{{ name.id }} -> {{ type }}
         end
 
       {% end %}

@@ -371,8 +371,8 @@ class RisRegion
   def self.release_program -> Nil
     # Readers may still be running when main returns. The OS releases
     # this chain at process exit once kernel threads have been started.
-    {% if (flag?(:linux) && (flag?(:x86_64) || flag?(:aarch64))) ||
-            (flag?(:darwin) && flag?(:aarch64)) ||
+    {% if (flag?(:linux) && (flag?(:x86_64) || (flag?(:aarch64) || flag?(:riscv64)))) ||
+            (flag?(:darwin) && (flag?(:aarch64) || flag?(:riscv64))) ||
             (flag?(:win32) && flag?(:x86_64)) %}
       return if IyiScheduler.shared?
     {% end %}
@@ -711,7 +711,7 @@ class RisRegion
     # libSystem, as the prelude's darwin arm: raw syscalls are no stable ABI.
     # MAP_NORESERVE has no effect there; pages still commit on touch.
     def self.sys_mmap(length: UInt64, flags: Int64,
-                      prot : Int64 = 3_i64) : UInt64
+                      prot: Int64 = 3_i64) -> UInt64
       LibC.mmap(Pointer(Void).new(0_u64), length, 3, 0x1002, -1, 0_i64).address
     end
 
@@ -725,7 +725,7 @@ class RisRegion
     # no libc symbol for its tape (test/cli/floor_base.sh). Each answers
     # what libc's would: an address or all ones, 0 or -1.
     def self.sys_mmap(length: UInt64, flags: Int64,
-                      prot : Int64 = 3_i64) : UInt64
+                      prot: Int64 = 3_i64) -> UInt64
       result = uninitialized Int64
       {% if flag?(:x86_64) %}
         asm("syscall" : "={rax}"(result)
@@ -734,11 +734,19 @@ class RisRegion
                       : "rcx", "r11", "memory"
                       : "volatile")
       {% else %}
+        {% if flag?(:riscv64) %}
+        asm("ecall" : "={x10}"(result)
+                     : "{x17}"(222_i64), "{x10}"(0_i64), "{x11}"(length), "{x12}"(prot),
+                       "{x13}"(flags), "{x14}"(-1_i64), "{x15}"(0_i64)
+                     : "memory"
+                     : "volatile")
+        {% else %}
         asm("svc #0" : "={x0}"(result)
                      : "{x8}"(222_i64), "{x0}"(0_i64), "{x1}"(length), "{x2}"(prot),
                        "{x3}"(flags), "{x4}"(-1_i64), "{x5}"(0_i64)
                      : "memory"
                      : "volatile")
+        {% end %}
       {% end %}
       return 0xFFFFFFFFFFFFFFFF_u64 if result < 0 && result >= -4095
       result.unsafe_to_u64
@@ -752,10 +760,17 @@ class RisRegion
                       : "rcx", "r11", "memory"
                       : "volatile")
       {% else %}
+        {% if flag?(:riscv64) %}
+        asm("ecall" : "={x10}"(result)
+                     : "{x17}"(226_i64), "{x10}"(address), "{x11}"(length), "{x12}"(prot)
+                     : "memory"
+                     : "volatile")
+        {% else %}
         asm("svc #0" : "={x0}"(result)
                      : "{x8}"(226_i64), "{x0}"(address), "{x1}"(length), "{x2}"(prot)
                      : "memory"
                      : "volatile")
+        {% end %}
       {% end %}
       result < 0 ? -1 : 0
     end
@@ -988,8 +1003,8 @@ class RisRegion
     RisHeap.text(", cached regions per kind ")
     RisHeap.number(SPARES)
     RisHeap.text("\nris tape limits: region count has no fixed cap\n")
-    {% if (flag?(:linux) && (flag?(:x86_64) || flag?(:aarch64))) ||
-            (flag?(:darwin) && flag?(:aarch64)) ||
+    {% if (flag?(:linux) && (flag?(:x86_64) || (flag?(:aarch64) || flag?(:riscv64)))) ||
+            (flag?(:darwin) && (flag?(:aarch64) || flag?(:riscv64))) ||
             (flag?(:win32) && flag?(:x86_64)) %}
       RisHeap.text("ris tape limits: live tasks per group ")
       RisHeap.number(RisGroupSlot::MAX_LIVE.to_u64)

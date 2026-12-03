@@ -312,13 +312,13 @@ struct String
     if at < 0 || at > @bytesize - width
       raise "little-endian field out of range"
     end
-    {% if flag?(:x86_64) || flag?(:aarch64) || flag?(:i386) %}
+    {% if flag?(:x86_64) || (flag?(:aarch64) || flag?(:riscv64)) || flag?(:i386) %}
       return (@ptr + at).as(Pointer(I)).unaligned_value
     {% end %}
     value = uninitialized I
     target = pointerof(value).as(Pointer(UInt8))
     target.copy_from(@ptr + at, width)
-    {% unless flag?(:x86_64) || flag?(:aarch64) || flag?(:arm) ||
+    {% unless flag?(:x86_64) || (flag?(:aarch64) || flag?(:riscv64)) || flag?(:arm) ||
                 flag?(:i386) || flag?(:wasm32) %}
       i = 0
       while i < sizeof(I) // 2
@@ -526,7 +526,7 @@ struct String
   @[AlwaysInline]
   def __loop_read_bytes_at(type: I.class, at: Int32, room: Int32) -> I forall I
     return read_bytes_at(type, at) if sizeof(I) > room || at < 0
-    {% if flag?(:x86_64) || flag?(:aarch64) || flag?(:i386) %}
+    {% if flag?(:x86_64) || (flag?(:aarch64) || flag?(:riscv64)) || flag?(:i386) %}
       (@ptr + at).as(Pointer(I)).unaligned_value
     {% else %}
       read_bytes_at(type, at)
@@ -681,7 +681,7 @@ struct String::Builder
     {% end %}
     stored = value
     bytes = pointerof(stored).as(Pointer(UInt8))
-    {% unless flag?(:x86_64) || flag?(:aarch64) || flag?(:arm) ||
+    {% unless flag?(:x86_64) || (flag?(:aarch64) || flag?(:riscv64)) || flag?(:arm) ||
                 flag?(:i386) || flag?(:wasm32) %}
       i = 0
       while i < sizeof(I) // 2
@@ -1355,7 +1355,7 @@ struct Array(T)
     value = uninitialized I
     target = pointerof(value).as(Pointer(UInt8))
     target.copy_from(Pointer(UInt8).new(@state.value) + at, width)
-    {% unless flag?(:x86_64) || flag?(:aarch64) || flag?(:arm) ||
+    {% unless flag?(:x86_64) || (flag?(:aarch64) || flag?(:riscv64)) || flag?(:arm) ||
                 flag?(:i386) || flag?(:wasm32) %}
       i = 0
       while i < sizeof(I) // 2
@@ -1384,7 +1384,7 @@ struct Array(T)
     end
     stored = value
     bytes = pointerof(stored).as(Pointer(UInt8))
-    {% unless flag?(:x86_64) || flag?(:aarch64) || flag?(:arm) ||
+    {% unless flag?(:x86_64) || (flag?(:aarch64) || flag?(:riscv64)) || flag?(:arm) ||
                 flag?(:i386) || flag?(:wasm32) %}
       i = 0
       while i < sizeof(I) // 2
@@ -1420,7 +1420,7 @@ struct Array(T)
     end
     stored = value
     bytes = pointerof(stored).as(Pointer(UInt8))
-    {% unless flag?(:x86_64) || flag?(:aarch64) || flag?(:arm) ||
+    {% unless flag?(:x86_64) || (flag?(:aarch64) || flag?(:riscv64)) || flag?(:arm) ||
                 flag?(:i386) || flag?(:wasm32) %}
       i = 0
       while i < sizeof(I) // 2
@@ -2432,9 +2432,9 @@ end
 # speed, where a loop is vectorised only to SSE2. What is appended never
 # overlaps where it goes, past the writer's cursor.
 lib LibTapeCopy
-  fun memcpy = "llvm.memcpy.p0.p0.i64"(destination : Pointer(UInt8), source : Pointer(UInt8), count : UInt64, volatile : Bool) : Nil
-  fun memmove = "llvm.memmove.p0.p0.i64"(destination : Pointer(UInt8), source : Pointer(UInt8), count : UInt64, volatile : Bool) : Nil
-  fun memset = "llvm.memset.p0.i64"(destination : Pointer(UInt8), value : UInt8, count : UInt64, volatile : Bool) : Nil
+  fun memcpy = "llvm.memcpy.p0.p0.i64"(destination: Pointer(UInt8), source: Pointer(UInt8), count: UInt64, volatile: Bool) -> Nil
+  fun memmove = "llvm.memmove.p0.p0.i64"(destination: Pointer(UInt8), source: Pointer(UInt8), count: UInt64, volatile: Bool) -> Nil
+  fun memset = "llvm.memset.p0.i64"(destination: Pointer(UInt8), value: UInt8, count: UInt64, volatile: Bool) -> Nil
 end
 
 # Outside the prelude, scopes begin with `__iyi_scope_mark(false)`.
@@ -2567,7 +2567,7 @@ struct Pointer(T)
 end
 
 def __iyi_pending_guard(guard: Pointer(RisPendingGuard)) -> Nil
-  {% if (flag?(:linux) && (flag?(:x86_64) || flag?(:aarch64))) || (flag?(:darwin) && flag?(:aarch64)) || (flag?(:win32) && flag?(:x86_64)) %}
+  {% if (flag?(:linux) && (flag?(:x86_64) || (flag?(:aarch64) || flag?(:riscv64)))) || (flag?(:darwin) && (flag?(:aarch64) || flag?(:riscv64))) || (flag?(:win32) && flag?(:x86_64)) %}
     fiber = IyiScheduler.current
     guard.next_node = fiber.defers
     fiber.defers = guard
@@ -2577,7 +2577,7 @@ def __iyi_pending_guard(guard: Pointer(RisPendingGuard)) -> Nil
 end
 
 def __iyi_pending_pop(guard: Pointer(RisPendingGuard)) -> Nil
-  {% if (flag?(:linux) && (flag?(:x86_64) || flag?(:aarch64))) || (flag?(:darwin) && flag?(:aarch64)) || (flag?(:win32) && flag?(:x86_64)) %}
+  {% if (flag?(:linux) && (flag?(:x86_64) || (flag?(:aarch64) || flag?(:riscv64)))) || (flag?(:darwin) && (flag?(:aarch64) || flag?(:riscv64))) || (flag?(:win32) && flag?(:x86_64)) %}
     IyiScheduler.current.defers = guard.next_node
     guard.run
   {% else %}
@@ -3245,22 +3245,22 @@ struct UInt8
 end
 
 # Internal closure storage. No environment survives its documented owner.
-fun __ris_task_environment(size : UInt64) : Void*
+fun __ris_task_environment(size: UInt64) -> Void*
   Pointer(Void).new(RisRegion.tape_bytes(size))
 end
 
-fun __ris_program_environment(size : UInt64) : Void*
+fun __ris_program_environment(size: UInt64) -> Void*
   address = 0_u64
   RisRegion.program_scope { address = RisRegion.tape_bytes(size) }
   RisRegion.note_program(size)
   Pointer(Void).new(address)
 end
 
-fun __ris_tape_object(size : UInt64, type_id : UInt64) : Void*
+fun __ris_tape_object(size: UInt64, type_id: UInt64) -> Void*
   Pointer(Void).new(RisRegion.tape_object(size, type_id))
 end
 
-fun __ris_program_object(size : UInt64, type_id : UInt64) : Void*
+fun __ris_program_object(size: UInt64, type_id: UInt64) -> Void*
   Pointer(Void).new(RisRegion.program_bytes(size, true, type_id))
 end
 

@@ -32,16 +32,16 @@ pub struct User
 
   def initialize(@name: String)
   end
-end
 
-# `Greet` resolves through `import app/greeter::*` above, so `impl` needs no
-# qualification.
-#
-# R-3's orphan rule allows this impl here because `User` is declared here:
-# this is the type's module. It would equally be allowed in `app/greeter`,
-# the trait's module. Nowhere else — a third module that imports both is
-# refused, which is what makes two modules unable to define the same impl.
-impl Greet for User
+  # `Greet` resolves through `import app/greeter::*` above, so `impl` needs no
+  # qualification.
+  #
+  # R-3's orphan rule allows this impl here because `User` is declared here:
+  # this is the type's module. It would equally be allowed in `app/greeter`,
+  # the trait's module. Nowhere else — a third module that imports both is
+  # refused, which is what makes two modules unable to define the same impl.
+  include Greet
+
   def greet -> String
     # `polite` comes from `app/greeter`, `address` from `app/formal`, and
     # `shout` is this module's own function, declared below. All three are

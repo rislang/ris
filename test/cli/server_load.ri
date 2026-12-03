@@ -121,8 +121,8 @@ pub def canaries(rounds: Int32) -> Int32
   bad
 end
 
-record ServerPort, port : Int32
-record ServerTop, top : UInt64
+record ServerPort, port: Int32
+record ServerTop, top: UInt64
 
 def serve_next(listener: IyiSocket) -> Nil
   accepted = listener.accept.or_panic

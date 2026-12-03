@@ -19,9 +19,9 @@ pub struct BadCharacter
 
   def initialize(@at: Int32, @found: UInt8)
   end
-end
 
-impl Error for BadCharacter
+  include Error
+
   def message -> String
     "unexpected character at #{at}"
   end

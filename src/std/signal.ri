@@ -44,21 +44,21 @@
 @[NoSpec("std API predates spec-required; proofs follow")]
 module std/signal
 
-{% unless (flag?(:linux) && (flag?(:x86_64) || flag?(:aarch64))) || (flag?(:darwin) && flag?(:aarch64)) || (flag?(:win32) && flag?(:x86_64)) %}
+{% unless (flag?(:linux) && (flag?(:x86_64) || (flag?(:aarch64) || flag?(:riscv64)))) || (flag?(:darwin) && (flag?(:aarch64) || flag?(:riscv64))) || (flag?(:win32) && flag?(:x86_64)) %}
   {% raise "std/signal parks a fiber until a signal arrives, and this target has no runtime to park it in " \
            "(iyi SPEC III.4): Linux and darwin arm64 and Windows x86_64 have one." %}
 {% end %}
 
 {% if flag?(:darwin) %}
   lib LibC
-    fun pipe(fds : Int32*) : Int32
-    fun fcntl(fd : Int32, command : Int32, ...) : Int32
-    fun sigaction(signal : Int32, action : Void*, previous : Void*) : Int32
+    fun pipe(fds: Int32*) -> Int32
+    fun fcntl(fd: Int32, command: Int32, ...) -> Int32
+    fun sigaction(signal: Int32, action: Void*, previous: Void*) -> Int32
   end
 {% elsif flag?(:win32) %}
   lib LibKernel32
-    fun SetConsoleCtrlHandler(handler : Void*, add : Int32) : Int32
-    fun Sleep(milliseconds : UInt32) : Nil
+    fun SetConsoleCtrlHandler(handler: Void*, add: Int32) -> Int32
+    fun Sleep(milliseconds: UInt32) -> Nil
   end
 {% end %}
 

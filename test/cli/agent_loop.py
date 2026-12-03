@@ -283,7 +283,7 @@ def main():
     write("typos.ri", (
         "module typos\n\n"
         "pub trait Loud\n  abstract def loud -> String\nend\n\n"
-        "@[OnTape]\npub struct Word\n  getter text : String\n\n  def initialize(@text: String)\n  end\nend\n\n"
+        "@[OnTape]\npub struct Word\n  getter text: String\n\n  def initialize(@text: String)\n  end\nend\n\n"
         "impl Loud for Word\n  def loud -> String\n    shut(text)\n  end\nend\n\n"
         "def shout(text: String) -> String\n  text.upcase\nend\n\n"
         "puts Word.new(\"ab\").loud.ljuts(5)\n"

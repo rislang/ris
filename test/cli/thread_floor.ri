@@ -245,7 +245,7 @@
     # stack, calls, and exits with the thread-exit syscall. Only the parent's
     # return falls out of the block. Inputs are pinned to callee-saved
     # registers so the syscall's argument registers are free to be clobbered.
-    fun __tf_clone(stack_top : UInt64, entry : UInt64, argument : UInt64, tid_word : UInt64, thread_pointer : UInt64) : Int64
+    fun __tf_clone(stack_top: UInt64, entry: UInt64, argument: UInt64, tid_word: UInt64, thread_pointer: UInt64) -> Int64
       result = uninitialized Int64
       {% if flag?(:x86_64) %}
         asm("leaq -16(%r12), %rsi
@@ -317,7 +317,7 @@
     # the pointer names, rounded to the segment's alignment.
     @[NoInline]
     @[Naked]
-    fun __tf_ehdr_start : UInt64
+    fun __tf_ehdr_start -> UInt64
       {% if flag?(:x86_64) %}
         asm("leaq __ehdr_start(%rip), %rax
              retq" :::: "volatile")
@@ -436,7 +436,7 @@
       end
     end
 
-    fun __tf_thread_main(line : UInt64) : Nil
+    fun __tf_thread_main(line: UInt64) -> Nil
       tid = __iyi_conc_syscall3(TF_SYS_GETTID, 0_i64, 0_i64, 0_i64)
       Tls.line = line
       Threads.body(line, tid.to_u64)
@@ -445,7 +445,7 @@
     # The address of a `fun`, by asm, for the reason concurrency.ri gives.
     @[NoInline]
     @[Naked]
-    fun __tf_thread_main_address : UInt64
+    fun __tf_thread_main_address -> UInt64
       {% if flag?(:x86_64) %}
         asm("leaq __tf_thread_main(%rip), %rax
              retq" :::: "volatile")
@@ -504,7 +504,7 @@
       sp >= base && sp < base + TF_STACK_BYTES
     end
 
-    fun __tf_stop_handler(signal : Int32, info : Void*, context : Void*) : Nil
+    fun __tf_stop_handler(signal: Int32, info: Void*, context: Void*) -> Nil
       __tf_add(Threads.suspended, 1_u64)
       here = uninitialized UInt64
       Threads.held(Pointer(UInt64).new(context.address + TF_UC_SP).value,
@@ -517,7 +517,7 @@
 
     @[NoInline]
     @[Naked]
-    fun __tf_stop_handler_address : UInt64
+    fun __tf_stop_handler_address -> UInt64
       {% if flag?(:x86_64) %}
         asm("leaq __tf_stop_handler(%rip), %rax
              retq" :::: "volatile")
@@ -532,14 +532,14 @@
     {% if flag?(:x86_64) %}
       @[NoInline]
       @[Naked]
-      fun __tf_sigreturn : Nil
+      fun __tf_sigreturn -> Nil
         asm("movq $$15, %rax
              syscall" :::: "volatile")
       end
 
       @[NoInline]
       @[Naked]
-      fun __tf_sigreturn_address : UInt64
+      fun __tf_sigreturn_address -> UInt64
         asm("leaq __tf_sigreturn(%rip), %rax
              retq" :::: "volatile")
       0_u64
@@ -664,20 +664,20 @@
     # been through a core and stopped, one target after another, where N
     # signals are queued at once and the handlers stop in parallel.
     lib LibC
-      fun pthread_create(thread : UInt64*, attributes : Void*, start : Void*, argument : Void*) : Int32
-      fun pthread_join(thread : Void*, value : Void*) : Int32
-      fun pthread_kill(thread : Void*, signal : Int32) : Int32
-      fun pthread_threadid_np(thread : Void*, id : UInt64*) : Int32
-      fun sigaction(signal : Int32, action : Void*, previous : Void*) : Int32
+      fun pthread_create(thread: UInt64*, attributes: Void*, start: Void*, argument: Void*) -> Int32
+      fun pthread_join(thread: Void*, value: Void*) -> Int32
+      fun pthread_kill(thread: Void*, signal: Int32) -> Int32
+      fun pthread_threadid_np(thread: Void*, id: UInt64*) -> Int32
+      fun sigaction(signal: Int32, action: Void*, previous: Void*) -> Int32
       {% if flag?(:tf_park_sigsuspend) %}
-        fun sigsuspend(mask : Void*) : Int32
+        fun sigsuspend(mask: Void*) -> Int32
       {% elsif flag?(:tf_park_lock) %}
-        fun os_unfair_lock_lock(lock : Void*) : Nil
-        fun os_unfair_lock_unlock(lock : Void*) : Nil
+        fun os_unfair_lock_lock(lock: Void*) -> Nil
+        fun os_unfair_lock_unlock(lock: Void*) -> Nil
       {% else %}
-        fun pipe(fds : Int32*) : Int32
-        fun read(fd : Int32, buffer : Void*, count : UInt64) : Int64
-        fun write(fd : Int32, buffer : Void*, count : UInt64) : Int64
+        fun pipe(fds: Int32*) -> Int32
+        fun read(fd: Int32, buffer: Void*, count: UInt64) -> Int64
+        fun write(fd: Int32, buffer: Void*, count: UInt64) -> Int64
       {% end %}
     end
 
@@ -765,7 +765,7 @@
       id.to_i64
     end
 
-    fun __tf_thread_main(argument : Void*) : Void*
+    fun __tf_thread_main(argument: Void*) -> Void*
       id = uninitialized UInt64
       LibC.pthread_threadid_np(Pointer(Void).new(0_u64), pointerof(id))
       Tls.line = argument.address
@@ -781,7 +781,7 @@
     # Mach-O spells the pair @PAGE/@PAGEOFF and prefixes an underscore.
     @[NoInline]
     @[Naked]
-    fun __tf_thread_main_address : UInt64
+    fun __tf_thread_main_address -> UInt64
       asm("adrp x0, ___tf_thread_main@PAGE
            add x0, x0, ___tf_thread_main@PAGEOFF
            ret" :::: "volatile")
@@ -832,10 +832,10 @@
       # `pthread_kill`, the two lock calls); the numbers say which is the
       # cheaper stop, and test/cli/thread_floor.sh prints both.
       lib LibC
-        fun pthread_mach_thread_np(thread : Void*) : Int32
-        fun thread_suspend(thread : Int32) : Int32
-        fun thread_resume(thread : Int32) : Int32
-        fun thread_get_state(thread : Int32, flavor : Int32, state : Void*, count : Int32*) : Int32
+        fun pthread_mach_thread_np(thread: Void*) -> Int32
+        fun thread_suspend(thread: Int32) -> Int32
+        fun thread_resume(thread: Int32) -> Int32
+        fun thread_get_state(thread: Int32, flavor: Int32, state: Void*, count: Int32*) -> Int32
       end
 
       # The thread's Mach port, on its line at this offset; and the counter
@@ -968,12 +968,12 @@
         # A 32-bit darwin sigset with every signal but SIGUSR2 set.
         TF_SUSPEND_MASK = 0xBFFFFFFF_u64
 
-        fun __tf_resume_handler(signal : Int32, info : Void*, context : Void*) : Nil
+        fun __tf_resume_handler(signal: Int32, info: Void*, context: Void*) -> Nil
         end
 
         @[NoInline]
         @[Naked]
-        fun __tf_resume_handler_address : UInt64
+        fun __tf_resume_handler_address -> UInt64
           asm("adrp x0, ___tf_resume_handler@PAGE
                add x0, x0, ___tf_resume_handler@PAGEOFF
                ret" :::: "volatile")
@@ -1071,7 +1071,7 @@
         sp <= reference && reference &- sp < 65536_u64
       end
 
-      fun __tf_stop_handler(signal : Int32, info : Void*, context : Void*) : Nil
+      fun __tf_stop_handler(signal: Int32, info: Void*, context: Void*) -> Nil
         __tf_add(Threads.suspended, 1_u64)
         here = uninitialized UInt64
         mcontext = Pointer(UInt64).new(context.address + TF_UC_MCONTEXT).value
@@ -1083,7 +1083,7 @@
 
       @[NoInline]
       @[Naked]
-      fun __tf_stop_handler_address : UInt64
+      fun __tf_stop_handler_address -> UInt64
         asm("adrp x0, ___tf_stop_handler@PAGE
              add x0, x0, ___tf_stop_handler@PAGEOFF
              ret" :::: "volatile")

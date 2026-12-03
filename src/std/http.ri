@@ -198,9 +198,9 @@ pub struct HTTPError
   def to_s -> String
     "HTTP: " + @reason
   end
-end
 
-impl Error for HTTPError
+  include Error
+
   def message -> String
     "HTTP: " + @reason
   end
@@ -1772,9 +1772,9 @@ end
 # request to a URL carries, and an answer's `Set-Cookie` lines taken in.
 # std/cookie's `CookieJar` is one; std/http itself reads no clock, so the
 # expiry of a cookie is the store's to keep.
-pub trait CookieStore
-  abstract def header_for(url: String) -> String?
-  abstract def update(url: String, response: Response) -> Nil
+pub module CookieStore
+  expect def header_for(url: String) -> String?
+  expect def update(url: String, response: Response) -> Nil
 end
 
 # A response: what a client is handed - the status, reason and headers,

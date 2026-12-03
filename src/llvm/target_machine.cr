@@ -24,6 +24,10 @@ class LLVM::TargetMachine
     LLVM.string_and_dispose(cpu_c)
   end
 
+  def features : String
+    LLVM.string_and_dispose(LibLLVM.get_target_machine_feature_string(self))
+  end
+
   def emit_obj_to_file(llvm_mod, filename)
     emit_to_file llvm_mod, filename, LLVM::CodeGenFileType::ObjectFile
   end
@@ -61,6 +65,8 @@ class LLVM::TargetMachine
       ABI::ARM.new(self)
     when /avr/
       ABI::AVR.new(self, cpu)
+    when /riscv64/
+      ABI::RISCV64.new(self)
     when /wasm32/
       ABI::Wasm32.new(self)
     else

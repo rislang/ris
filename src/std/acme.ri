@@ -154,9 +154,9 @@ pub struct AcmeError
   def to_s -> String
     message
   end
-end
 
-impl Error for AcmeError
+  include Error
+
   def message -> String
     text = ""
     text << (problem? ? "acme: #{@problem_type}: #{@detail}" : "acme: #{@detail}")

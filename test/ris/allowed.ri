@@ -98,7 +98,7 @@ end
 
 tape do
   owner = Workspace.new
-  optional_new : Workspace? = Workspace.new
+  optional_new: Workspace? = Workspace.new
   other = owner
   other.items << 7
   raise "owner alias" unless owner.items[0] == 7
@@ -107,7 +107,7 @@ tape do
   owners = Array(Workspace).new
   owners << owner
   tuple = {owner, 1}
-  optional : Workspace? = owner
+  optional: Workspace? = owner
   callback = ->(w: Workspace) { w.items.size }
   raise "owner callback" unless callback.call(owner) == 1
   raise "owner field" unless holder.owner.items[0] == 7

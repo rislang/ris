@@ -3,7 +3,7 @@
 module test/ris/refused/std/unsafe_round_store
 
 lib LibProbe
-  fun strlen(text : UInt8*) : UInt64
+  fun strlen(text: UInt8*) -> UInt64
 end
 
 @[TapeUnsafe("hands a path to the OS")]

@@ -21,8 +21,8 @@
 # First, so no other error hides it (SPEC 7.1).
 @[NoSpec("compiler runtime predates spec-required; proofs follow")]
 {% if flag?(:ris_no_gc) && !((flag?(:linux) &&
-        (flag?(:x86_64) || flag?(:aarch64))) ||
-        (flag?(:darwin) && flag?(:aarch64))) %}
+        (flag?(:x86_64) || (flag?(:aarch64) || flag?(:riscv64)))) ||
+        (flag?(:darwin) && (flag?(:aarch64) || flag?(:riscv64)))) %}
   {% raise "ris programs need Linux x86_64 or aarch64, or macOS arm64; " \
            "build for a supported target." %}
 {% end %}
@@ -50,7 +50,7 @@ require "./atomic"
 # platforms that cannot carry the model are given nothing, not a
 # sequential imitation (III.4.8). darwin rides the aarch64 arm through
 # libSystem — its branch below says why — and Linux keeps raw syscalls.
-{% if (flag?(:linux) && (flag?(:x86_64) || flag?(:aarch64))) || (flag?(:darwin) && flag?(:aarch64)) || (flag?(:win32) && flag?(:x86_64)) %}
+{% if (flag?(:linux) && (flag?(:x86_64) || (flag?(:aarch64) || flag?(:riscv64)))) || (flag?(:darwin) && (flag?(:aarch64) || flag?(:riscv64))) || (flag?(:win32) && flag?(:x86_64)) %}
   require "./concurrency"
   # Kernel threads and the stop-the-world over them (GC_DESIGN.md Stage 4).
   require "./thread"
@@ -96,14 +96,18 @@ class IyiRuntimeLock
     spins = 0_i64
     since = 0_u64
     until ((seen = word.value.get) & 1_u64) == 0_u64 && ((seen & 0xFFFE_u64) == 0_u64 || spins != 0) && (spins < 0 ? word.value.compare_and_set(seen, seen &- 1_u64)[1] : (IyiAtomic.rmw(:or, pointerof(@@word), 1_u64, :sequentially_consistent, false) & 1_u64) == 0_u64)
-      {% if !flag?(:gc_boehm) && ((flag?(:linux) && (flag?(:x86_64) || flag?(:aarch64))) || (flag?(:darwin) && flag?(:aarch64)) || (!flag?(:gc_none) && ((flag?(:darwin) && flag?(:aarch64)) || (flag?(:win32) && flag?(:x86_64))))) %}
+      {% if !flag?(:gc_boehm) && ((flag?(:linux) && (flag?(:x86_64) || (flag?(:aarch64) || flag?(:riscv64)))) || (flag?(:darwin) && (flag?(:aarch64) || flag?(:riscv64))) || (!flag?(:gc_none) && ((flag?(:darwin) && (flag?(:aarch64) || flag?(:riscv64))) || (flag?(:win32) && flag?(:x86_64))))) %}
         IyiThread.park_if_requested
         spins, since = IyiThread.lock_turn(word, seen, spins, since)
       {% end %}
       {% if flag?(:x86_64) %}
         asm("pause" :::: "volatile")
-      {% elsif flag?(:aarch64) %}
+      {% elsif (flag?(:aarch64) || flag?(:riscv64)) %}
+        {% if flag?(:riscv64) %}
+        asm("nop" :::: "volatile")
+        {% else %}
         asm("yield" :::: "volatile")
+        {% end %}
       {% end %}
     end
   end
@@ -119,7 +123,7 @@ class IyiRuntimeLock
   end
 end
 
-{% if flag?(:linux) && (flag?(:x86_64) || flag?(:aarch64)) %}
+{% if flag?(:linux) && (flag?(:x86_64) || (flag?(:aarch64) || flag?(:riscv64))) %}
   # iyi: On Linux, libc is not bound at all. The dependency floor (iyi SPEC
   # III.9) named seven undefined symbols in a default program and five of them
   # were libc's; the kernel's syscall ABI is a stable contract, so `write` and
@@ -143,10 +147,17 @@ end
                     : "rcx", "r11", "memory"
                     : "volatile")
     {% else %}
+      {% if flag?(:riscv64) %}
+      asm("ecall" : "={x10}"(result)
+                   : "{x17}"(64_i64), "{x10}"(fd.to_i64), "{x11}"(buffer), "{x12}"(count)
+                   : "memory"
+                   : "volatile")
+      {% else %}
       asm("svc #0" : "={x0}"(result)
                    : "{x8}"(64_i64), "{x0}"(fd.to_i64), "{x1}"(buffer), "{x2}"(count)
                    : "memory"
                    : "volatile")
+      {% end %}
     {% end %}
     result
   end
@@ -161,10 +172,17 @@ end
                     : "rcx", "r11", "memory"
                     : "volatile")
     {% else %}
+      {% if flag?(:riscv64) %}
+      asm("ecall" : "={x10}"(result)
+                   : "{x17}"(63_i64), "{x10}"(fd.to_i64), "{x11}"(buffer), "{x12}"(count)
+                   : "memory"
+                   : "volatile")
+      {% else %}
       asm("svc #0" : "={x0}"(result)
                    : "{x8}"(63_i64), "{x0}"(fd.to_i64), "{x1}"(buffer), "{x2}"(count)
                    : "memory"
                    : "volatile")
+      {% end %}
     {% end %}
     result
   end
@@ -202,11 +220,19 @@ end
                     : "rcx", "r11", "memory"
                     : "volatile")
     {% else %}
+      {% if flag?(:riscv64) %}
+      asm("ecall" : "={x10}"(result)
+                   : "{x17}"(56_i64), "{x10}"(-100_i64), "{x11}"(path),
+                     "{x12}"(flags.to_i64), "{x13}"(mode.to_i64)
+                   : "memory"
+                   : "volatile")
+      {% else %}
       asm("svc #0" : "={x0}"(result)
                    : "{x8}"(56_i64), "{x0}"(-100_i64), "{x1}"(path),
                      "{x2}"(flags.to_i64), "{x3}"(mode.to_i64)
                    : "memory"
                    : "volatile")
+      {% end %}
     {% end %}
     result
   end
@@ -218,7 +244,11 @@ end
     {% if flag?(:x86_64) %}
       asm("syscall" : "={rax}"(result) : "{rax}"(3_i64), "{rdi}"(fd) : "rcx", "r11", "memory" : "volatile")
     {% else %}
+      {% if flag?(:riscv64) %}
+      asm("ecall" : "={x10}"(result) : "{x17}"(57_i64), "{x10}"(fd) : "memory" : "volatile")
+      {% else %}
       asm("svc #0" : "={x0}"(result) : "{x8}"(57_i64), "{x0}"(fd) : "memory" : "volatile")
+      {% end %}
     {% end %}
   end
 
@@ -231,10 +261,17 @@ end
                     : "rcx", "r11", "memory"
                     : "volatile")
     {% else %}
+      {% if flag?(:riscv64) %}
+      asm("ecall" : "={x10}"(result)
+                   : "{x17}"(35_i64), "{x10}"(-100_i64), "{x11}"(path), "{x12}"(0_i64)
+                   : "memory"
+                   : "volatile")
+      {% else %}
       asm("svc #0" : "={x0}"(result)
                    : "{x8}"(35_i64), "{x0}"(-100_i64), "{x1}"(path), "{x2}"(0_i64)
                    : "memory"
                    : "volatile")
+      {% end %}
     {% end %}
     result
   end
@@ -270,11 +307,19 @@ end
                     : "rcx", "r11", "memory"
                     : "volatile")
     {% else %}
+      {% if flag?(:riscv64) %}
+      asm("ecall" : "={x10}"(result)
+                   : "{x17}"(29_i64), "{x10}"(fd.to_i64), "{x11}"(0x5401_i64),
+                     "{x12}"(pointerof(termios).as(Void*))
+                   : "memory"
+                   : "volatile")
+      {% else %}
       asm("svc #0" : "={x0}"(result)
                    : "{x8}"(29_i64), "{x0}"(fd.to_i64), "{x1}"(0x5401_i64),
                      "{x2}"(pointerof(termios).as(Void*))
                    : "memory"
                    : "volatile")
+      {% end %}
     {% end %}
     result >= 0_i64
   end
@@ -291,10 +336,17 @@ end
                     : "rcx", "r11", "memory"
                     : "volatile")
     {% else %}
+      {% if flag?(:riscv64) %}
+      asm("ecall" : "={x10}"(result)
+                   : "{x17}"(17_i64), "{x10}"(buffer), "{x11}"(size)
+                   : "memory"
+                   : "volatile")
+      {% else %}
       asm("svc #0" : "={x0}"(result)
                    : "{x8}"(17_i64), "{x0}"(buffer), "{x1}"(size)
                    : "memory"
                    : "volatile")
+      {% end %}
     {% end %}
     result <= 0_i64 ? -1_i64 : result - 1_i64
   end
@@ -303,7 +355,11 @@ end
     {% if flag?(:x86_64) %}
       asm("syscall" :: "{rax}"(231_i64), "{rdi}"(status.to_i64) : "rcx", "r11", "memory" : "volatile")
     {% else %}
+      {% if flag?(:riscv64) %}
+      asm("ecall" :: "{x17}"(94_i64), "{x10}"(status.to_i64) : "memory" : "volatile")
+      {% else %}
       asm("svc #0" :: "{x8}"(94_i64), "{x0}"(status.to_i64) : "memory" : "volatile")
+      {% end %}
     {% end %}
     while true
     end
@@ -314,24 +370,24 @@ end
   # Binding write, exit, backtrace and backtrace_symbols_fd here is Apple's platform rule rather than a compromise settled for.
   # libSystem ships with macOS, it is not something a person installs, and Go links it on darwin for the exact same reason.
   lib LibC
-    fun write(fd : Int32, buf : Void*, count : UInt64) : Int64
-    fun read(fd : Int32, buf : Void*, count : UInt64) : Int64
-    fun open(path : UInt8*, oflag : Int32, ...) : Int32
-    fun chmod(path : UInt8*, mode : Int32) : Int32
-    fun close(fd : Int32) : Int32
-    fun unlink(path : UInt8*) : Int32
-    fun exit(status : Int32) : NoReturn
-    fun backtrace(buffer : Void**, size : Int32) : Int32
-    fun backtrace_symbols_fd(buffer : Void**, size : Int32, fd : Int32) : Void
+    fun write(fd: Int32, buf: Void*, count: UInt64) -> Int64
+    fun read(fd: Int32, buf: Void*, count: UInt64) -> Int64
+    fun open(path: UInt8*, oflag: Int32, ...) -> Int32
+    fun chmod(path: UInt8*, mode: Int32) -> Int32
+    fun close(fd: Int32) -> Int32
+    fun unlink(path: UInt8*) -> Int32
+    fun exit(status: Int32) -> NoReturn
+    fun backtrace(buffer: Void**, size: Int32) -> Int32
+    fun backtrace_symbols_fd(buffer: Void**, size: Int32, fd: Int32) -> Void
     # `std/colorize` asks whether standard output is a terminal before it
     # writes an escape. Apple's answer is libSystem's, the same as every
     # other call in this block; the Linux arm above makes the `ioctl` by
     # hand because there is no libc there to ask.
-    fun isatty(fd : Int32) : Int32
+    fun isatty(fd: Int32) -> Int32
     # The process's own working directory, for `Program.cwd`. Apple's
     # `getcwd` fills the buffer and answers it, or null when the
     # directory does not fit or has been removed.
-    fun getcwd(buf : UInt8*, size : UInt64) : UInt8*
+    fun getcwd(buf: UInt8*, size: UInt64) -> UInt8*
   end
 
   def __iyi_write(fd: Int32, buffer: Void*, count: UInt64) -> Int64
@@ -437,45 +493,45 @@ end
   @[Link("kernel32")]
   @[Link(ldflags: "msvcrt.lib ucrt.lib vcruntime.lib")]
   lib LibC
-    fun GetStdHandle(n_std_handle : Int32) : Void*
-    fun WriteFile(handle : Void*, buffer : Void*, number_of_bytes_to_write : Int32,
-                  number_of_bytes_written : Int32*, overlapped : Void*) : Int32
-    fun ReadFile(handle : Void*, buffer : Void*, number_of_bytes_to_read : Int32,
-                 number_of_bytes_read : Int32*, overlapped : Void*) : Int32
-    fun CreateFileW(name : UInt16*, access : Int32, share : Int32, security : Void*,
-                    disposition : Int32, flags : Int32, template : Void*) : Void*
-    fun DeleteFileW(name : UInt16*) : Int32
-    fun RemoveDirectoryW(name : UInt16*) : Int32
-    fun FindFirstFileW(name : UInt16*, data : Void*) : Void*
-    fun FindClose(handle : Void*) : Int32
-    fun GetFileAttributesW(name : UInt16*) : Int32
+    fun GetStdHandle(n_std_handle: Int32) -> Void*
+    fun WriteFile(handle: Void*, buffer: Void*, number_of_bytes_to_write: Int32,
+                  number_of_bytes_written: Int32*, overlapped: Void*) -> Int32
+    fun ReadFile(handle: Void*, buffer: Void*, number_of_bytes_to_read: Int32,
+                 number_of_bytes_read: Int32*, overlapped: Void*) -> Int32
+    fun CreateFileW(name: UInt16*, access: Int32, share: Int32, security: Void*,
+                    disposition: Int32, flags: Int32, template: Void*) -> Void*
+    fun DeleteFileW(name: UInt16*) -> Int32
+    fun RemoveDirectoryW(name: UInt16*) -> Int32
+    fun FindFirstFileW(name: UInt16*, data: Void*) -> Void*
+    fun FindClose(handle: Void*) -> Int32
+    fun GetFileAttributesW(name: UInt16*) -> Int32
     # Clearing FILE_ATTRIBUTE_READONLY, which is what stands between a
     # read-only file and `DeleteFileW`: POSIX asks the *directory* for
     # permission to unlink and Windows asks the file, so a program that
     # wrote a file, made it read-only and deleted it died here with
     # "cannot delete" — measured, ERROR_ACCESS_DENIED.
-    fun SetFileAttributesW(name : UInt16*, attributes : Int32) : Int32
-    fun MultiByteToWideChar(code_page : Int32, flags : Int32, bytes : UInt8*,
-                            byte_count : Int32, wide : UInt16*, wide_count : Int32) : Int32
-    fun WideCharToMultiByte(code_page : Int32, flags : Int32, wide : UInt16*,
-                            wide_count : Int32, bytes : UInt8*, byte_count : Int32,
-                            default_char : UInt8*, used_default : Int32*) : Int32
-    fun GetFullPathNameW(name : UInt16*, buffer_count : Int32, buffer : UInt16*,
-                         file_part : UInt16**) : Int32
+    fun SetFileAttributesW(name: UInt16*, attributes: Int32) -> Int32
+    fun MultiByteToWideChar(code_page: Int32, flags: Int32, bytes: UInt8*,
+                            byte_count: Int32, wide: UInt16*, wide_count: Int32) -> Int32
+    fun WideCharToMultiByte(code_page: Int32, flags: Int32, wide: UInt16*,
+                            wide_count: Int32, bytes: UInt8*, byte_count: Int32,
+                            default_char: UInt8*, used_default: Int32*) -> Int32
+    fun GetFullPathNameW(name: UInt16*, buffer_count: Int32, buffer: UInt16*,
+                         file_part: UInt16**) -> Int32
     # The process's own working directory, in UTF-16. `Path#expand` asked
     # `PWD` for it and Windows' shells do not set that variable: measured
     # from cmd, expanding a relative name panicked with "no base given and
     # PWD is not set", and every program that expands a path it was handed
     # went down with it.
-    fun GetCurrentDirectoryW(buffer_count : Int32, buffer : UInt16*) : Int32
-    fun CloseHandle(handle : Void*) : Int32
-    fun ExitProcess(exit_code : Int32) : NoReturn
-    fun TerminateProcess(process : Void*, exit_code : Int32) : Int32
-    fun GetCurrentProcess : Void*
+    fun GetCurrentDirectoryW(buffer_count: Int32, buffer: UInt16*) -> Int32
+    fun CloseHandle(handle: Void*) -> Int32
+    fun ExitProcess(exit_code: Int32) -> NoReturn
+    fun TerminateProcess(process: Void*, exit_code: Int32) -> Int32
+    fun GetCurrentProcess -> Void*
     # C's stdio buffers, every one: what the C runtime's `exit` flushes,
     # which a program that ends in `main` (below) no longer passes through.
     # iyi writes none of them; a bound C library can.
-    fun fflush(stream : Void*) : Int32
+    fun fflush(stream: Void*) -> Int32
   end
 
   # The rest of the kernel32 surface this runtime names: virtual memory,
@@ -488,40 +544,40 @@ end
   # stopped at `undefined fun 'CancelIoEx' for LibC`, since the fiber that
   # cancels an IO exists in every build.
   lib LibC
-    fun VirtualAlloc(lpAddress : Void*, dwSize : UInt64, flAllocationType : Int32, flProtect : Int32) : Void*
-    fun VirtualFree(lpAddress : Void*, dwSize : UInt64, dwFreeType : Int32) : Int32
+    fun VirtualAlloc(lpAddress: Void*, dwSize: UInt64, flAllocationType: Int32, flProtect: Int32) -> Void*
+    fun VirtualFree(lpAddress: Void*, dwSize: UInt64, dwFreeType: Int32) -> Int32
     # A page's protection, changed after it was committed: the fiber
     # stack's guard page is committed like the rest of the stack and then
     # given PAGE_GUARD, because a page that is not committed cannot carry
     # the attribute and a page that is not there raises an access
     # violation with nowhere for the handler to stand
     # (`IyiFiber#map_stack`).
-    fun VirtualProtect(lpAddress : Void*, dwSize : UInt64, flNewProtect : Int32, lpflOldProtect : Int32*) : Int32
-    fun GetModuleHandleA(lpModuleName : UInt8*) : Void*
-    fun GetCurrentThread : Void*
-    fun SuspendThread(hThread : Void*) : Int32
-    fun ResumeThread(hThread : Void*) : Int32
-    fun GetThreadContext(hThread : Void*, lpContext : Void*) : Int32
-    fun QueryPerformanceCounter(lpPerformanceCount : Int64*) : Int32
-    fun QueryPerformanceFrequency(lpFrequency : Int64*) : Int32
-    fun CreateThread(lpThreadAttributes : Void*, dwStackSize : UInt64, lpStartAddress : Void*, lpParameter : Void*, dwCreationFlags : Int32, lpThreadId : Int32*) : Void*
-    fun GetLastError : Int32
-    fun CreateIoCompletionPort(file_handle : Void*, existing_completion_port : Void*, completion_key : UInt64, number_of_concurrent_threads : Int32) : Void*
-    fun GetQueuedCompletionStatus(completion_port : Void*, lp_number_of_bytes_transferred : Int32*, lp_completion_key : UInt64*, lp_overlapped : Void**, dw_milliseconds : Int32) : Int32
-    fun PostQueuedCompletionStatus(completion_port : Void*, dw_number_of_bytes_transferred : Int32, dw_completion_key : UInt64, lp_overlapped : Void*) : Int32
-    fun CancelIoEx(h_file : Void*, lp_overlapped : Void*) : Int32
+    fun VirtualProtect(lpAddress: Void*, dwSize: UInt64, flNewProtect: Int32, lpflOldProtect: Int32*) -> Int32
+    fun GetModuleHandleA(lpModuleName: UInt8*) -> Void*
+    fun GetCurrentThread -> Void*
+    fun SuspendThread(hThread: Void*) -> Int32
+    fun ResumeThread(hThread: Void*) -> Int32
+    fun GetThreadContext(hThread: Void*, lpContext: Void*) -> Int32
+    fun QueryPerformanceCounter(lpPerformanceCount: Int64*) -> Int32
+    fun QueryPerformanceFrequency(lpFrequency: Int64*) -> Int32
+    fun CreateThread(lpThreadAttributes: Void*, dwStackSize: UInt64, lpStartAddress: Void*, lpParameter: Void*, dwCreationFlags: Int32, lpThreadId: Int32*) -> Void*
+    fun GetLastError -> Int32
+    fun CreateIoCompletionPort(file_handle: Void*, existing_completion_port: Void*, completion_key: UInt64, number_of_concurrent_threads: Int32) -> Void*
+    fun GetQueuedCompletionStatus(completion_port: Void*, lp_number_of_bytes_transferred: Int32*, lp_completion_key: UInt64*, lp_overlapped: Void**, dw_milliseconds: Int32) -> Int32
+    fun PostQueuedCompletionStatus(completion_port: Void*, dw_number_of_bytes_transferred: Int32, dw_completion_key: UInt64, lp_overlapped: Void*) -> Int32
+    fun CancelIoEx(h_file: Void*, lp_overlapped: Void*) -> Int32
     # Standard input's reader thread (`IyiStdinReader`): what the handle
     # is - a disk file is read on the spot, a pipe or a console by the
     # thread - and how a read that thread is blocked in is withdrawn.
-    fun GetFileType(h_file : Void*) : Int32
-    fun CancelSynchronousIo(h_thread : Void*) : Int32
+    fun GetFileType(h_file: Void*) -> Int32
+    fun CancelSynchronousIo(h_thread: Void*) -> Int32
     # The mark helpers' waking without the boost Windows gives a thread
     # whose wait is satisfied (`IyiThread.start_helper` says why).
-    fun SetThreadPriorityBoost(h_thread : Void*, disable_priority_boost : Int32) : Int32
-    fun SetFileCompletionNotificationModes(file_handle : Void*, flags : UInt8) : Int32
-    fun WaitForSingleObject(h_handle : Void*, dw_milliseconds : Int32) : Int32
-    fun WaitForMultipleObjects(n_count : Int32, lp_handles : Void*, b_wait_all : Int32,
-                               dw_milliseconds : Int32) : Int32
+    fun SetThreadPriorityBoost(h_thread: Void*, disable_priority_boost: Int32) -> Int32
+    fun SetFileCompletionNotificationModes(file_handle: Void*, flags: UInt8) -> Int32
+    fun WaitForSingleObject(h_handle: Void*, dw_milliseconds: Int32) -> Int32
+    fun WaitForMultipleObjects(n_count: Int32, lp_handles: Void*, b_wait_all: Int32,
+                               dw_milliseconds: Int32) -> Int32
     # The timer the poller's deadline needs. A millisecond timeout given to
     # `GetQueuedCompletionStatus` is rounded up to the system timer tick,
     # which is 15.6 ms unless something on the machine raised it: measured
@@ -530,35 +586,35 @@ end
     # with CREATE_WAITABLE_TIMER_HIGH_RESOLUTION (0x2) takes 1,513 us for
     # that millisecond and 10,393 for ten; the same object without the flag
     # takes 15,879, so it is the flag that does the work.
-    fun CreateWaitableTimerExW(lp_timer_attributes : Void*, lp_timer_name : UInt16*,
-                               dw_flags : Int32, dw_desired_access : Int32) : Void*
-    fun SetWaitableTimer(h_timer : Void*, lp_due_time : Int64*, l_period : Int32,
-                         pfn_completion_routine : Void*, lp_arg_to_completion_routine : Void*,
-                         f_resume : Int32) : Int32
-    fun CancelWaitableTimer(h_timer : Void*) : Int32
-    fun DuplicateHandle(h_source_process_handle : Void*, h_source_handle : Void*, h_target_process_handle : Void*, lp_target_handle : Void**, dw_desired_access : Int32, b_inherit_handle : Int32, dw_options : Int32) : Int32
-    fun SwitchToThread : Int32
+    fun CreateWaitableTimerExW(lp_timer_attributes: Void*, lp_timer_name: UInt16*,
+                               dw_flags: Int32, dw_desired_access: Int32) -> Void*
+    fun SetWaitableTimer(h_timer: Void*, lp_due_time: Int64*, l_period: Int32,
+                         pfn_completion_routine: Void*, lp_arg_to_completion_routine: Void*,
+                         f_resume: Int32) -> Int32
+    fun CancelWaitableTimer(h_timer: Void*) -> Int32
+    fun DuplicateHandle(h_source_process_handle: Void*, h_source_handle: Void*, h_target_process_handle: Void*, lp_target_handle: Void**, dw_desired_access: Int32, b_inherit_handle: Int32, dw_options: Int32) -> Int32
+    fun SwitchToThread -> Int32
     # The mark helpers' park (`IyiMark.wait_generation`): kernel32's own
     # counting semaphore. `WaitOnAddress` would be the futex, and it is
     # imported from a DLL beyond kernel32 that no program here links.
-    fun CreateSemaphoreW(lp_semaphore_attributes : Void*, l_initial_count : Int32,
-                         l_maximum_count : Int32, lp_name : UInt16*) : Void*
-    fun ReleaseSemaphore(h_semaphore : Void*, l_release_count : Int32, lp_previous_count : Int32*) : Int32
-    fun GetActiveProcessorCount(group_number : UInt16) : Int32
-    fun CreateNamedPipeA(lp_name : UInt8*, dw_open_mode : Int32, dw_pipe_mode : Int32, n_max_instances : Int32, n_out_buffer_size : Int32, n_in_buffer_size : Int32, n_default_time_out : Int32, lp_security_attributes : Void*) : Void*
-    fun ConnectNamedPipe(h_named_pipe : Void*, lp_overlapped : Void*) : Int32
+    fun CreateSemaphoreW(lp_semaphore_attributes: Void*, l_initial_count: Int32,
+                         l_maximum_count: Int32, lp_name: UInt16*) -> Void*
+    fun ReleaseSemaphore(h_semaphore: Void*, l_release_count: Int32, lp_previous_count: Int32*) -> Int32
+    fun GetActiveProcessorCount(group_number: UInt16) -> Int32
+    fun CreateNamedPipeA(lp_name: UInt8*, dw_open_mode: Int32, dw_pipe_mode: Int32, n_max_instances: Int32, n_out_buffer_size: Int32, n_in_buffer_size: Int32, n_default_time_out: Int32, lp_security_attributes: Void*) -> Void*
+    fun ConnectNamedPipe(h_named_pipe: Void*, lp_overlapped: Void*) -> Int32
     # The console's own three: whether a handle is one, its mode, and the
     # wide write. `GetConsoleMode` failing is how a pipe is told apart from
     # a terminal here.
-    fun GetConsoleMode(handle : Void*, mode : Int32*) : Int32
-    fun SetConsoleMode(handle : Void*, mode : Int32) : Int32
-    fun WriteConsoleW(handle : Void*, buffer : Void*, count : Int32,
-                      written : Int32*, reserved : Void*) : Int32
-    fun ReadConsoleW(handle : Void*, buffer : Void*, count : Int32,
-                     read : Int32*, control : Void*) : Int32
+    fun GetConsoleMode(handle: Void*, mode: Int32*) -> Int32
+    fun SetConsoleMode(handle: Void*, mode: Int32) -> Int32
+    fun WriteConsoleW(handle: Void*, buffer: Void*, count: Int32,
+                      written: Int32*, reserved: Void*) -> Int32
+    fun ReadConsoleW(handle: Void*, buffer: Void*, count: Int32,
+                     read: Int32*, control: Void*) -> Int32
     # The console's mode put back on Ctrl-C and Ctrl-Break
     # (`__iyi_win_console_ctrl`).
-    fun SetConsoleCtrlHandler(handler : Void*, add : Int32) : Int32
+    fun SetConsoleCtrlHandler(handler: Void*, add: Int32) -> Int32
     # The stack, walked by the kernel's own unwinder. x86-64 Windows has no
     # frame pointer to chase — a frame is described by the unwind data in
     # `.pdata`, which is what `RtlCaptureStackBackTrace` reads — so a panic
@@ -568,19 +624,19 @@ end
     # register unpromised, so the declaration takes the Int32 this file
     # spells a machine word with and the caller masks the low sixteen
     # bits rather than trusting them to be zero.
-    fun RtlCaptureStackBackTrace(frames_to_skip : Int32, frames_to_capture : Int32,
-                                 back_trace : Void**, back_trace_hash : Int32*) : Int32
+    fun RtlCaptureStackBackTrace(frames_to_skip: Int32, frames_to_capture: Int32,
+                                 back_trace: Void**, back_trace_hash: Int32*) -> Int32
     # The command line the kernel kept, in UTF-16. The C runtime's `argv`
     # is the same line put through the active code page, which is lossy
     # for every character the page has no letter for (`Program.args`).
-    fun GetCommandLineW : UInt16*
+    fun GetCommandLineW -> UInt16*
     # The crash path's three, and the only thing a program of this shape
     # asks Windows for at startup: no error dialog, room reserved for the
     # overflow handler, and the handler itself.
-    fun SetErrorMode(mode : Int32) : Int32
-    fun SetThreadStackGuarantee(size : Int32*) : Int32
-    fun SetUnhandledExceptionFilter(filter : Void*) : Void*
-    fun AddVectoredExceptionHandler(first : Int32, handler : Void*) : Void*
+    fun SetErrorMode(mode: Int32) -> Int32
+    fun SetThreadStackGuarantee(size: Int32*) -> Int32
+    fun SetUnhandledExceptionFilter(filter: Void*) -> Void*
+    fun AddVectoredExceptionHandler(first: Int32, handler: Void*) -> Void*
   end
 
   # GetStdHandle's constants, by their Win32 names: STD_INPUT_HANDLE (-10),
@@ -1243,15 +1299,15 @@ end
   # value ever exists in this file to convert.
   lib LibWasi
     struct Ciovec
-      buf : UInt8*
-      buf_len : Int32
+      buf: UInt8*
+      buf_len: Int32
     end
 
-    fun fd_write = __wasi_fd_write(fd : Int32, iovs : Ciovec*,
-                                   iovs_len : Int32, nwritten : Int32*) : Int32
-    fun fd_read = __wasi_fd_read(fd : Int32, iovs : Ciovec*,
-                                 iovs_len : Int32, nread : Int32*) : Int32
-    fun proc_exit = __wasi_proc_exit(code : Int32) : NoReturn
+    fun fd_write = __wasi_fd_write(fd: Int32, iovs: Ciovec*,
+                                   iovs_len: Int32, nwritten: Int32*) -> Int32
+    fun fd_read = __wasi_fd_read(fd: Int32, iovs: Ciovec*,
+                                 iovs_len: Int32, nread: Int32*) -> Int32
+    fun proc_exit = __wasi_proc_exit(code: Int32) -> NoReturn
   end
 
   def __iyi_write(fd: Int32, buffer: Void*, count: UInt64) -> Int64
@@ -1332,7 +1388,7 @@ require "./file"
 
 # Runtime storage is program-owned; collections allocate on their tapes.
 # There is no collector or alternate allocator in the ris prelude.
-{% if (flag?(:linux) && (flag?(:x86_64) || flag?(:aarch64))) || (flag?(:darwin) && flag?(:aarch64)) %}
+{% if (flag?(:linux) && (flag?(:x86_64) || (flag?(:aarch64) || flag?(:riscv64)))) || (flag?(:darwin) && (flag?(:aarch64) || flag?(:riscv64))) %}
 # Runtime ABI storage has an explicit program lifetime. User containers
 # allocate on the caller's tape instead of entering this internal path.
 class IyiHeap
@@ -1360,7 +1416,7 @@ class IyiHeap
 end
 
 {% if flag?(:linux) %}
-fun __iyi_mmap(length : UInt64) : Pointer(Void)
+fun __iyi_mmap(length: UInt64) -> Pointer(Void)
   result = uninitialized Int64
   {% if flag?(:x86_64) %}
     # PROT_READ|PROT_WRITE = 3, MAP_PRIVATE|MAP_ANONYMOUS = 0x22.
@@ -1370,11 +1426,19 @@ fun __iyi_mmap(length : UInt64) : Pointer(Void)
                   : "rcx", "r11", "memory"
                   : "volatile")
   {% else %}
+    {% if flag?(:riscv64) %}
+    asm("ecall" : "={x10}"(result)
+                 : "{x17}"(222_i64), "{x10}"(0_i64), "{x11}"(length), "{x12}"(3_i64),
+                   "{x13}"(34_i64), "{x14}"(-1_i64), "{x15}"(0_i64)
+                 : "memory"
+                 : "volatile")
+    {% else %}
     asm("svc #0" : "={x0}"(result)
                  : "{x8}"(222_i64), "{x0}"(0_i64), "{x1}"(length), "{x2}"(3_i64),
                    "{x3}"(34_i64), "{x4}"(-1_i64), "{x5}"(0_i64)
                  : "memory"
                  : "volatile")
+    {% end %}
   {% end %}
   # A failed raw syscall answers with -errno in the result register rather
   # than a flag: -4095..-1 is errno's whole range.
@@ -1387,15 +1451,15 @@ end
 
 # Codegen emits calls to these by name for every allocation under the
 # __iyi_* ABI.
-fun __iyi_malloc64(size : UInt64) : Void*
+fun __iyi_malloc64(size: UInt64) -> Void*
   IyiHeap.alloc(size)
 end
 
-fun __iyi_malloc_atomic64(size : UInt64) : Void*
+fun __iyi_malloc_atomic64(size: UInt64) -> Void*
   IyiHeap.alloc(size)
 end
 
-fun __iyi_realloc64(pointer : Void*, size : UInt64) : Void*
+fun __iyi_realloc64(pointer: Void*, size: UInt64) -> Void*
   IyiHeap.realloc(pointer, size)
 end
 
@@ -1409,7 +1473,7 @@ end
 # bulk goes eight bytes at a time because every cleared allocation
 # funnels through here; the byte loop carries only the tail, and the
 # pattern word is the byte tiled eight wide.
-fun memset(destination : Void*, value : Int32, count : UInt64) : Void*
+fun memset(destination: Void*, value: Int32, count: UInt64) -> Void*
   byte = value.unsafe_to_u8
   word = byte.to_u64 * 0x0101010101010101_u64
   words = destination.as(Pointer(UInt64))
@@ -1446,13 +1510,14 @@ end
 # overlapping ones a byte at a time through `asm`, from the low end when the
 # destination is below the source and from the high end when it is above.
 # An overlap is only reachable through a pointer cast of the program's own.
-{% if !flag?(:gc_boehm) && ((flag?(:linux) && (flag?(:x86_64) || flag?(:aarch64))) || (flag?(:darwin) && flag?(:aarch64)) || (!flag?(:gc_none) && (flag?(:darwin) || flag?(:win32)))) %}
-  fun memcpy(destination : Void*, source : Void*, count : UInt64) : Void*
+{% if !flag?(:gc_boehm) && ((flag?(:linux) && (flag?(:x86_64) || (flag?(:aarch64) || flag?(:riscv64)))) || (flag?(:darwin) && (flag?(:aarch64) || flag?(:riscv64))) || (!flag?(:gc_none) && (flag?(:darwin) || flag?(:win32)))) %}
+  fun memcpy(destination: Void*, source: Void*, count: UInt64) -> Void*
     to = destination.address
     from = source.address
     done = 0_u64
     # x86_64 and aarch64 load and store a word at any address, so there the
     # ends need no alignment: `unaligned_value` tells LLVM as much.
+    # riscv64 may trap on a misaligned word, so it checks like the rest.
     {% if flag?(:x86_64) || flag?(:aarch64) %}
       aligned = true
     {% else %}
@@ -1492,7 +1557,7 @@ end
     destination
   end
 
-  fun memmove(destination : Void*, source : Void*, count : UInt64) : Void*
+  fun memmove(destination: Void*, source: Void*, count: UInt64) -> Void*
     to = destination.address
     from = source.address
     return destination if to == from
@@ -1500,7 +1565,9 @@ end
     if to < from
       done = 0_u64
       while done < count
-        {% if flag?(:aarch64) %}
+        {% if flag?(:riscv64) %}
+          asm("lbu t0, 0($1)\nsb t0, 0($0)" :: "r"(to &+ done), "r"(from &+ done) : "x5", "memory" : "volatile")
+        {% elsif flag?(:aarch64) %}
           asm("ldrb w9, [$1]\nstrb w9, [$0]" :: "r"(to &+ done), "r"(from &+ done) : "x9", "memory" : "volatile")
         {% else %}
           asm("movb ($1), %al\nmovb %al, ($0)" :: "r"(to &+ done), "r"(from &+ done) : "rax", "memory" : "volatile")
@@ -1511,7 +1578,9 @@ end
       left = count
       while left > 0_u64
         left = left &- 1_u64
-        {% if flag?(:aarch64) %}
+        {% if flag?(:riscv64) %}
+          asm("lbu t0, 0($1)\nsb t0, 0($0)" :: "r"(to &+ left), "r"(from &+ left) : "x5", "memory" : "volatile")
+        {% elsif flag?(:aarch64) %}
           asm("ldrb w9, [$1]\nstrb w9, [$0]" :: "r"(to &+ left), "r"(from &+ left) : "x9", "memory" : "volatile")
         {% else %}
           asm("movb ($1), %al\nmovb %al, ($0)" :: "r"(to &+ left), "r"(from &+ left) : "rax", "memory" : "volatile")
@@ -1552,7 +1621,7 @@ end
   # operation below is the wrapping form, which is exactly the mod 2^64 the
   # algorithm is written in, and the signed result falls out of the two's
   # complement words with no case analysis, the same way compiler-rt's does.
-  fun __multi3(a : Int128, b : Int128) : Int128
+  fun __multi3(a: Int128, b: Int128) -> Int128
     x = a
     y = b
     x_words = pointerof(x).as(Pointer(UInt64))
@@ -1875,28 +1944,28 @@ end
     nil
   end
 
-  fun __udivti3(a : Pointer(UInt128), b : Pointer(UInt128)) : Nil
+  fun __udivti3(a: Pointer(UInt128), b: Pointer(UInt128)) -> Nil
     quotient = uninitialized UInt128
     remainder = uninitialized UInt128
     __iyi_win_udivmod128(a.value, b.value, pointerof(quotient), pointerof(remainder))
     __iyi_win_answer128(pointerof(quotient).as(Void*))
   end
 
-  fun __umodti3(a : Pointer(UInt128), b : Pointer(UInt128)) : Nil
+  fun __umodti3(a: Pointer(UInt128), b: Pointer(UInt128)) -> Nil
     quotient = uninitialized UInt128
     remainder = uninitialized UInt128
     __iyi_win_udivmod128(a.value, b.value, pointerof(quotient), pointerof(remainder))
     __iyi_win_answer128(pointerof(remainder).as(Void*))
   end
 
-  fun __divti3(a : Pointer(Int128), b : Pointer(Int128)) : Nil
+  fun __divti3(a: Pointer(Int128), b: Pointer(Int128)) -> Nil
     quotient = uninitialized Int128
     remainder = uninitialized Int128
     __iyi_win_divmod128_signed(a.value, b.value, pointerof(quotient), pointerof(remainder))
     __iyi_win_answer128(pointerof(quotient).as(Void*))
   end
 
-  fun __modti3(a : Pointer(Int128), b : Pointer(Int128)) : Nil
+  fun __modti3(a: Pointer(Int128), b: Pointer(Int128)) -> Nil
     quotient = uninitialized Int128
     remainder = uninitialized Int128
     __iyi_win_divmod128_signed(a.value, b.value, pointerof(quotient), pointerof(remainder))
@@ -1968,25 +2037,25 @@ end
     __iyi_win_float_bits((0_u64 &- high) &- borrow, 0_u64 &- low, mantissa, bias, top) | sign
   end
 
-  fun __floatuntidf(a : Pointer(UInt128)) : Float64
+  fun __floatuntidf(a: Pointer(UInt128)) -> Float64
     words = a.as(Pointer(UInt64))
     bits = __iyi_win_float_bits((words + 1_i64).value, words.value, 52, 1023, 2047)
     pointerof(bits).as(Pointer(Float64)).value
   end
 
-  fun __floattidf(a : Pointer(Int128)) : Float64
+  fun __floattidf(a: Pointer(Int128)) -> Float64
     bits = __iyi_win_signed_float_bits(a, 52, 1023, 2047, 0x8000000000000000_u64)
     pointerof(bits).as(Pointer(Float64)).value
   end
 
-  fun __floatuntisf(a : Pointer(UInt128)) : Float32
+  fun __floatuntisf(a: Pointer(UInt128)) -> Float32
     words = a.as(Pointer(UInt64))
     bits = __iyi_win_float_bits((words + 1_i64).value, words.value, 23, 127, 255)
     # Little-endian: the low half of the word is the single.
     pointerof(bits).as(Pointer(Float32)).value
   end
 
-  fun __floattisf(a : Pointer(Int128)) : Float32
+  fun __floattisf(a: Pointer(Int128)) -> Float32
     bits = __iyi_win_signed_float_bits(a, 23, 127, 255, 0x80000000_u64)
     # Little-endian: the low half of the word is the single.
     pointerof(bits).as(Pointer(Float32)).value
@@ -2024,14 +2093,14 @@ fun __iyi_personality
   __iyi_exit(1)
 end
 
-fun __iyi_get_exception(exception : Void*) : UInt64
+fun __iyi_get_exception(exception: Void*) -> UInt64
   print "ris: __iyi_get_exception called, which cannot happen\n"
   __iyi_exit(1)
   0_u64
 end
 
 @[Raises]
-fun __iyi_raise(exception : Void*) : NoReturn
+fun __iyi_raise(exception: Void*) -> NoReturn
   print "ris: __iyi_raise called, which cannot happen\n"
   __iyi_exit(1)
 end
@@ -2047,7 +2116,7 @@ end
 # reads another constant not yet initialised. The lock is there only where
 # `thread.ri` is: a `-Dgc_boehm` build has no `IyiThread`
 # to pause with, and no second thread to hold it.
-fun __iyi_once(flag : Bool*, initializer : Void*) : Nil
+fun __iyi_once(flag: Bool*, initializer: Void*) -> Nil
   byte = flag.as(Pointer(UInt8))
   return if IyiAtomic.load(byte, :acquire, false) != 0_u8
   IyiOnce.run(byte, initializer)
@@ -2058,7 +2127,7 @@ class IyiOnce
   @@depth: Int32 = 0
 
   def self.run(flag: Pointer(UInt8), initializer: Void*) -> Nil
-    {% if !flag?(:gc_boehm) && ((flag?(:linux) && (flag?(:x86_64) || flag?(:aarch64))) || (flag?(:darwin) && flag?(:aarch64)) || (!flag?(:gc_none) && ((flag?(:darwin) && flag?(:aarch64)) || (flag?(:win32) && flag?(:x86_64))))) %}
+    {% if !flag?(:gc_boehm) && ((flag?(:linux) && (flag?(:x86_64) || (flag?(:aarch64) || flag?(:riscv64)))) || (flag?(:darwin) && (flag?(:aarch64) || flag?(:riscv64))) || (!flag?(:gc_none) && ((flag?(:darwin) && (flag?(:aarch64) || flag?(:riscv64))) || (flag?(:win32) && flag?(:x86_64))))) %}
       me = IyiScheduler.current.as(Void*).address
       if IyiAtomic.load(pointerof(@@holder), :acquire, false) != me
         until IyiAtomic.cmpxchg(pointerof(@@holder), 0_u64, me, :acquire, :monotonic)[1]
@@ -2074,7 +2143,7 @@ class IyiOnce
       RisRegion.once_scope { pointerof(cell).as(Pointer(Proc(Nil))).value.call }
       IyiAtomic.store(flag, 1_u8, :release, false)
     end
-    {% if !flag?(:gc_boehm) && ((flag?(:linux) && (flag?(:x86_64) || flag?(:aarch64))) || (flag?(:darwin) && flag?(:aarch64)) || (!flag?(:gc_none) && ((flag?(:darwin) && flag?(:aarch64)) || (flag?(:win32) && flag?(:x86_64))))) %}
+    {% if !flag?(:gc_boehm) && ((flag?(:linux) && (flag?(:x86_64) || (flag?(:aarch64) || flag?(:riscv64)))) || (flag?(:darwin) && (flag?(:aarch64) || flag?(:riscv64))) || (!flag?(:gc_none) && ((flag?(:darwin) && (flag?(:aarch64) || flag?(:riscv64))) || (flag?(:win32) && flag?(:x86_64))))) %}
       @@depth = @@depth - 1
       IyiAtomic.store(pointerof(@@holder), 0_u64, :release, false) if @@depth == 0
     {% end %}
@@ -2083,7 +2152,7 @@ end
 
 # Every checked operation names this; the body is the ordinary panic, so an
 # overflow in a task dies at the task boundary like any other bug.
-fun __iyi_raise_overflow : NoReturn
+fun __iyi_raise_overflow -> NoReturn
   raise "arithmetic overflow"
 end
 
@@ -2120,7 +2189,7 @@ end
 
 # User defers and native runtime guards share one LIFO cleanup registry.
 {% if (!flag?(:gc_none) || flag?(:linux) || flag?(:darwin)) && !flag?(:gc_boehm) &&
-        ((flag?(:linux) && (flag?(:x86_64) || flag?(:aarch64))) ||
+        ((flag?(:linux) && (flag?(:x86_64) || (flag?(:aarch64) || flag?(:riscv64)))) ||
           flag?(:darwin) || flag?(:win32) || flag?(:wasm32)) %}
   alias IyiDefer = IyiDeferNode | Pointer(RisPendingGuard)
 {% else %}
@@ -2170,7 +2239,7 @@ class IyiDeferNode
   end
 end
 
-{% unless (flag?(:linux) && (flag?(:x86_64) || flag?(:aarch64))) || (flag?(:darwin) && flag?(:aarch64)) || (flag?(:win32) && flag?(:x86_64)) %}
+{% unless (flag?(:linux) && (flag?(:x86_64) || (flag?(:aarch64) || flag?(:riscv64)))) || (flag?(:darwin) && (flag?(:aarch64) || flag?(:riscv64))) || (flag?(:win32) && flag?(:x86_64)) %}
   # No fibers on this target, so one global stack is exact.
   class IyiDefers
     @@head: IyiDefer?
@@ -2348,8 +2417,8 @@ end
 def raise(message: String, file: String = __FILE__,
           line: Int32 = __LINE__) -> NoReturn
   unwinding = begin
-    {% if (flag?(:linux) && (flag?(:x86_64) || flag?(:aarch64))) ||
-          (flag?(:darwin) && flag?(:aarch64)) ||
+    {% if (flag?(:linux) && (flag?(:x86_64) || (flag?(:aarch64) || flag?(:riscv64)))) ||
+          (flag?(:darwin) && (flag?(:aarch64) || flag?(:riscv64))) ||
           (flag?(:win32) && flag?(:x86_64)) %}
       IyiScheduler.current.unwinding
     {% else %}
@@ -2360,8 +2429,8 @@ def raise(message: String, file: String = __FILE__,
     __iyi_say("ris: fatal: raise during cleanup unwinding\n")
     __iyi_exit(1)
   end
-  {% if (flag?(:linux) && (flag?(:x86_64) || flag?(:aarch64))) ||
-          (flag?(:darwin) && flag?(:aarch64)) ||
+  {% if (flag?(:linux) && (flag?(:x86_64) || (flag?(:aarch64) || flag?(:riscv64)))) ||
+          (flag?(:darwin) && (flag?(:aarch64) || flag?(:riscv64))) ||
           (flag?(:win32) && flag?(:x86_64)) %}
     __ris_foreign_panic(message) if IyiScheduler.current.foreign_depth > 0
   {% end %}
@@ -2375,7 +2444,7 @@ def raise(message: String, file: String = __FILE__,
     # darwin arm asks for, so a resolver written against one works on both.
     callstack = uninitialized Void*[64]
     count = LibC.RtlCaptureStackBackTrace(1, 64, pointerof(callstack).as(Void**), Pointer(Int32).new(0_u64)) & 0xFFFF
-  {% elsif flag?(:linux) && (flag?(:x86_64) || flag?(:aarch64)) %}
+  {% elsif flag?(:linux) && (flag?(:x86_64) || (flag?(:aarch64) || flag?(:riscv64))) %}
     # The walk is `std/debug`'s, when a program imported it. *marker* lives
     # in this function's frame, so the frames whose CFA lies above it are
     # this one and its callers': the capturer's own are below, and the
@@ -2420,14 +2489,14 @@ def raise(message: String, file: String = __FILE__,
       end
     end
   {% end %}
-  {% if flag?(:linux) && (flag?(:x86_64) || flag?(:aarch64)) %}
+  {% if flag?(:linux) && (flag?(:x86_64) || (flag?(:aarch64) || flag?(:riscv64))) %}
     if count > 1
       if r = IyiPanic.resolver
         r.call(pointerof(callstack).as(Void**) + 1, count - 1)
       end
     end
   {% end %}
-  {% if (flag?(:linux) && (flag?(:x86_64) || flag?(:aarch64))) || (flag?(:darwin) && flag?(:aarch64)) || (flag?(:win32) && flag?(:x86_64)) %}
+  {% if (flag?(:linux) && (flag?(:x86_64) || (flag?(:aarch64) || flag?(:riscv64)))) || (flag?(:darwin) && (flag?(:aarch64) || flag?(:riscv64))) || (flag?(:win32) && flag?(:x86_64)) %}
     IyiScheduler.panic_current(message)
   {% else %}
     IyiDefers.drain
@@ -2462,9 +2531,9 @@ require "./testing"
 pub struct Cancelled
   def initialize
   end
-end
 
-impl Error for Cancelled
+  include Error
+
   def message -> String
     "cancelled"
   end
@@ -2532,18 +2601,18 @@ end
 {% if flag?(:win32) %}
   @[Link("kernel32")]
   lib LibIyiEnv
-    fun GetEnvironmentVariableW(name : UInt16*, buffer : UInt16*, size : Int32) : Int32
-    fun SetEnvironmentVariableW(name : UInt16*, value : UInt16*) : Int32
-    fun GetEnvironmentStringsW : UInt16*
-    fun FreeEnvironmentStringsW(block : UInt16*) : Int32
+    fun GetEnvironmentVariableW(name: UInt16*, buffer: UInt16*, size: Int32) -> Int32
+    fun SetEnvironmentVariableW(name: UInt16*, value: UInt16*) -> Int32
+    fun GetEnvironmentStringsW -> UInt16*
+    fun FreeEnvironmentStringsW(block: UInt16*) -> Int32
     # The last-error slot is half of `GetEnvironmentVariableW`'s answer and
     # the call leaves it alone when it succeeds, so it is cleared before
     # asking; `LibC.GetLastError` reads it back.
-    fun SetLastError(error : Int32)
+    fun SetLastError(error: Int32)
   end
 {% elsif !flag?(:wasm32) %}
   lib LibIyiEnv
-    $environ : UInt8**
+    $environ: UInt8**
   end
 {% end %}
 
@@ -2806,7 +2875,7 @@ class Program
       end
       result
     {% elsif (!flag?(:gc_none) || flag?(:linux) || flag?(:darwin)) && !flag?(:gc_boehm) &&
-               ((flag?(:linux) && (flag?(:x86_64) || flag?(:aarch64))) ||
+               ((flag?(:linux) && (flag?(:x86_64) || (flag?(:aarch64) || flag?(:riscv64)))) ||
                  flag?(:darwin) || flag?(:wasm32)) %}
       arguments
     {% else %}
@@ -2893,7 +2962,7 @@ end
 
 lib LibIyiMain
   @[Raises]
-  fun __iyi_main(argc : Int32, argv : UInt8**)
+  fun __iyi_main(argc: Int32, argv: UInt8**)
 end
 
 {% if flag?(:win32) %}
@@ -2950,12 +3019,12 @@ end
   # registered before the program runs, so it is asked last: a
   # `Signal.wait` that takes the event answers it first, and the program
   # goes on with VT processing as it had it.
-  fun __iyi_win_console_ctrl(event : Int32) : Int32
+  fun __iyi_win_console_ctrl(event: Int32) -> Int32
     IyiConsole.restore_vt
     0
   end
 
-  fun __iyi_win_fault(info : Void*) : Int32
+  fun __iyi_win_fault(info: Void*) -> Int32
     record = Pointer(UInt64).new(info.address).value
     code = Pointer(Int32).new(record).value
     handle = LibC.GetStdHandle(-12)
@@ -3003,7 +3072,7 @@ end
       # count 24, parameters from 32 — and the scheduler knows which page
       # belongs to which stack.
       faulting = Pointer(UInt64).new(record + 40_u64).value
-      {% if (flag?(:linux) && (flag?(:x86_64) || flag?(:aarch64))) || (flag?(:darwin) && flag?(:aarch64)) || (flag?(:win32) && flag?(:x86_64)) %}
+      {% if (flag?(:linux) && (flag?(:x86_64) || (flag?(:aarch64) || flag?(:riscv64)))) || (flag?(:darwin) && (flag?(:aarch64) || flag?(:riscv64))) || (flag?(:win32) && flag?(:x86_64)) %}
         if IyiScheduler.fiber_guard_hit?(faulting)
           overflow = "ris: panic: stack overflow: the stack ran out, which is infinite or very deep recursion\n"
           LibC.WriteFile(handle, overflow.to_unsafe.as(Void*), overflow.bytesize, pointerof(written), nil)
@@ -3047,12 +3116,12 @@ end
   end
 {% end %}
 
-fun main(argc : Int32, argv : UInt8**) : Int32
+fun main(argc: Int32, argv: UInt8**) -> Int32
   {% if flag?(:win32) %}
     __iyi_win_install_fault_handler
   {% end %}
   {% if (!flag?(:gc_none) || flag?(:linux) || flag?(:darwin)) && !flag?(:gc_boehm) &&
-          ((flag?(:linux) && (flag?(:x86_64) || flag?(:aarch64))) ||
+          ((flag?(:linux) && (flag?(:x86_64) || (flag?(:aarch64) || flag?(:riscv64)))) ||
             flag?(:darwin) || flag?(:win32) || flag?(:wasm32)) %}
     # Own the main fiber's tape; the guard also runs on panic and exit.
     RisRegion.tape_scope(Tape::CAPACITY) do
@@ -3065,7 +3134,7 @@ fun main(argc : Int32, argv : UInt8**) : Int32
   # Standard stream objects belong to program storage; flush before release.
   __iyi_flush_std
   {% if (!flag?(:gc_none) || flag?(:linux) || flag?(:darwin)) && !flag?(:gc_boehm) &&
-          ((flag?(:linux) && (flag?(:x86_64) || flag?(:aarch64))) ||
+          ((flag?(:linux) && (flag?(:x86_64) || (flag?(:aarch64) || flag?(:riscv64)))) ||
             flag?(:darwin) || flag?(:win32) || flag?(:wasm32)) %}
     RisRegion.release_program
   {% end %}
@@ -3098,7 +3167,7 @@ end
   # here rather than emitted by codegen because the prelude is where this
   # platform's contract already lives, and because `main` above stays exactly as
   # it is for every other target.
-  fun __main_argc_argv(argc : Int32, argv : UInt8**) : Int32
+  fun __main_argc_argv(argc: Int32, argv: UInt8**) -> Int32
     {% if !flag?(:gc_none) && !flag?(:gc_boehm) %}
       RisRegion.tape_scope(Tape::CAPACITY) do
         LibIyiMain.__iyi_main(argc, argv)

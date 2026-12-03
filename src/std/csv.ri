@@ -277,9 +277,9 @@ pub struct CSVError
   def to_s -> String
     @message
   end
-end
 
-impl Error for CSVError
+  include Error
+
   def message -> String
     @message
   end

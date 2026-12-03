@@ -247,7 +247,7 @@ end
 
 pub abstract class Formatter
   # The line, without its line break, written into the caller's *writer*.
-  abstract def format(entry: TapeEntry, writer: String::Builder) -> Nil
+  expect def format(entry: TapeEntry, writer: String::Builder) -> Nil
 
   # The line on the caller's tape.
   def format(entry: TapeEntry) -> String
@@ -303,8 +303,8 @@ end
 
 @[OnTape]
 pub abstract class Backend
-  abstract def write(entry: TapeEntry) -> Nil
-  abstract def close -> Nil
+  expect def write(entry: TapeEntry) -> Nil
+  expect def close -> Nil
 end
 
 @[OnTape]

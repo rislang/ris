@@ -4,7 +4,7 @@
 module test/ris/refused/ffi_to_unsafe_stored
 
 lib LibC4
-  fun strlen(s : UInt8*) : UInt64
+  fun strlen(s: UInt8*) -> UInt64
 end
 
 text = "four"

@@ -378,9 +378,8 @@ assert_true(asked_sorted[0].value == 0 && asked_by[4999].value == asked_sorted[4
 # captured their block to hand it on, and `!` in a captured one was refused
 # as "kept and called later, maybe by a task".
 struct BadKey
-end
+  include Error
 
-impl Error for BadKey
   def message -> String
     "a negative key"
   end

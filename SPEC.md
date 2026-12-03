@@ -363,11 +363,46 @@ section; a removed one leaves its number unused.
   whose type must be one of those members. A field is declared the same
   way: `getter x: T`, `property x: T`, `@x: T`, and so are a proc
   literal's and a block's parameters: `->(age: Int32) { age >= 18 }`,
-  `&: Int32 -> Nil`, `&block: Int32 -> Nil`. The old form `x : T` /
-  `: R` of a def, `->(x : T)`, `& : T` and `&block : T` are refused in
-  every file, the library's included; the error names the new form and
-  `ris check --fix` rewrites it to `x: T` / `-> R`, fields too. 7.3's
-  syntax rule holds except for signatures.
+  `&: Int32 -> Nil`, `&block: Int32 -> Nil`. The same form declares
+  every name's type: a `fun`'s parameters and result (`fun f(x: T) ->
+  R`, in a `lib` or with a body), a lib struct's or union's fields, a
+  `record`'s fields, a typed local (`x: T = v`) and a lib global (`$x:
+  T`). An enum's base type is written `enum E -> T`; a bound, in
+  `where` or `forall`, `T has M`. Refused in every file, std included,
+  with the error naming the new form, and rewritten by `ris check
+  --fix`: `x : T` and `: R` in a def, `fun`, field, record, local or
+  global; `->(x : T)`, `& : T`, `&block : T`; `enum E : T`; `where T :
+  U`, `forall T : U`. 7.3's syntax rule holds except for these forms.
+* 7.8 One module system (doc/drafts/unified-module; iyi R-1, R-3,
+  II.6-II.8). A module asks a method of its includers with `expect def
+  m(x: T) -> R`, and another module with `expect B` in its body. A type
+  takes module M with `include M` in the declaration that first
+  declares it, in its own module, and answers every `expect def` of M
+  and of the modules M expects with a method of its own, its
+  superclass or an included module, every parameter and the result
+  written. Whoever takes M takes each B M expects, earlier in the same
+  body or by an impl. A generic type's `include` holds for all its
+  parameters; `type Elem = T` in its body answers M's associated type.
+  `impl M for X` stays only where X is another module's type, written
+  in M's module. `where T has M` bounds a parameter. A module is a
+  contract, which `has` and `impl` take, when its body has an `expect
+  def`, `expect B` or `type Elem` and no instance field and no
+  `include`; any other module is a mixin or a namespace, taken only by
+  `include`. Refused, naming the rule: `has M` or `impl M for X` with M
+  expecting nothing (give it an `expect def`) or with fields or an
+  `include` (`include M` in a type's own body). An `abstract
+  class` keeps `expect def` for each concrete subclass to answer.
+  Refused, naming the form: `trait X` (`module X`), `trait A has B`
+  (`expect B` in A), `abstract def` (`expect def`), `impl M for X` with
+  X the module's own type (`include M` in X's body), `include M` in a
+  reopening `struct ::X` of another module's type (`impl M for X` in
+  M's module), `extend M`, a missing method ("X includes M but has no
+  `m`: M expects `def m -> R`") and a module taken before one it
+  expects. A mixin writing `expect B` is refused: "a module with fields
+  or an `include` can't `expect B` yet; its includers write `include B`
+  themselves". `ris check --fix` rewrites the first four; an own-type
+  impl's comments and methods move to the end of the type's first
+  declaration, in the impl's order.
 
 ## 8. Library
 

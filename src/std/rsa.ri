@@ -106,9 +106,9 @@ pub struct RsaError
   def to_s -> String
     @message
   end
-end
 
-impl Error for RsaError
+  include Error
+
   def message -> String
     @message
   end

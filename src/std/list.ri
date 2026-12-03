@@ -196,13 +196,12 @@ pub struct List(T)
   def inspect -> String
     to_s
   end
-end
 
-# The whole surface below `each` comes from the trait. `Elem` is bound to the
-# impl's own parameter, which is the associated type doing exactly what II.6
-# said it was for: the element type is an output of the impl, not something a
-# caller picks.
-impl Enumerable for List(T) forall T
+  # The whole surface below `each` comes from the trait. `Elem` is bound to the
+  # impl's own parameter, which is the associated type doing exactly what II.6
+  # said it was for: the element type is an output of the impl, not something a
+  # caller picks.
+  include Enumerable
   type Elem = T
 
   def each(&: T -> Nil) -> Nil
@@ -230,8 +229,7 @@ pub class ListIterator(T)
     @index = @index + 1
     item
   end
-end
 
-impl Iterator for ListIterator(T) forall T
+  include Iterator
   type Elem = T
 end

@@ -15,37 +15,37 @@ import std/file::{File}
 
 {% if flag?(:darwin) %}
   lib LibC
-    fun opendir(name : UInt8*) : Void*
-    fun readdir(dirp : Void*) : Void*
-    fun closedir(dirp : Void*) : Int32
-    fun rewinddir(dirp : Void*) : Void
-    fun getcwd(buf : UInt8*, size : UInt64) : UInt8*
-    fun chdir(path : UInt8*) : Int32
-    fun mkdir(path : UInt8*, mode : Int32) : Int32
-    fun rmdir(path : UInt8*) : Int32
+    fun opendir(name: UInt8*) -> Void*
+    fun readdir(dirp: Void*) -> Void*
+    fun closedir(dirp: Void*) -> Int32
+    fun rewinddir(dirp: Void*) -> Void
+    fun getcwd(buf: UInt8*, size: UInt64) -> UInt8*
+    fun chdir(path: UInt8*) -> Int32
+    fun mkdir(path: UInt8*, mode: Int32) -> Int32
+    fun rmdir(path: UInt8*) -> Int32
   end
 {% elsif flag?(:win32) %}
   lib LibKernel32
-    fun CreateDirectoryW(path : UInt16*, sec : Void*) : Int32
-    fun RemoveDirectoryW(path : UInt16*) : Int32
-    fun SetCurrentDirectoryW(path : UInt16*) : Int32
-    fun FindFirstFileW(pattern : UInt16*, data : Void*) : Void*
-    fun FindNextFileW(handle : Void*, data : Void*) : Int32
-    fun FindClose(handle : Void*) : Int32
+    fun CreateDirectoryW(path: UInt16*, sec: Void*) -> Int32
+    fun RemoveDirectoryW(path: UInt16*) -> Int32
+    fun SetCurrentDirectoryW(path: UInt16*) -> Int32
+    fun FindFirstFileW(pattern: UInt16*, data: Void*) -> Void*
+    fun FindNextFileW(handle: Void*, data: Void*) -> Int32
+    fun FindClose(handle: Void*) -> Int32
     # Where Windows itself says a program may write scratch files. The
     # last resort here was the literal `C:\Windows\Temp`, which a
     # standard user may not write to; this call answers TMP, then TEMP,
     # then the profile directory — measured with both variables cleared,
     # `C:\Users\dogru\`, which the person running the program owns.
-    fun GetTempPathW(buffer_count : Int32, buffer : UInt16*) : Int32
+    fun GetTempPathW(buffer_count: Int32, buffer: UInt16*) -> Int32
     # What a refused removal is asked about. A directory carrying
     # FILE_ATTRIBUTE_READONLY (0x1) refuses `RemoveDirectoryW` with
     # ERROR_ACCESS_DENIED (5) where POSIX's `rmdir` asks the parent and
     # succeeds — measured, a directory `File.chmod 0o444` had marked
     # could not be removed at all.
-    fun GetFileAttributesW(name : UInt16*) : Int32
-    fun SetFileAttributesW(name : UInt16*, attributes : Int32) : Int32
-    fun GetLastError : Int32
+    fun GetFileAttributesW(name: UInt16*) -> Int32
+    fun SetFileAttributesW(name: UInt16*, attributes: Int32) -> Int32
+    fun GetLastError -> Int32
   end
 
   # The `*A` twins of the calls above read a path in the process's active code
@@ -99,10 +99,17 @@ import std/file::{File}
                       : "rcx", "r11", "memory"
                       : "volatile")
       {% else %}
+        {% if flag?(:riscv64) %}
+        asm("ecall" : "={x10}"(result)
+                     : "{x17}"(number), "{x10}"(a), "{x11}"(b), "{x12}"(c)
+                     : "memory"
+                     : "volatile")
+        {% else %}
         asm("svc #0" : "={x0}"(result)
                      : "{x8}"(number), "{x0}"(a), "{x1}"(b), "{x2}"(c)
                      : "memory"
                      : "volatile")
+        {% end %}
       {% end %}
       result
     end

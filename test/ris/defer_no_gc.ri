@@ -13,7 +13,7 @@ def captured(path: String, mode: Int32) -> Nil
   value = mode
   return if mode == 2
   # A static String needs no heap copy when the task retains its panic.
-  message : String = "expected defer panic"
+  message: String = "expected defer panic"
   raise message if mode == 3
 end
 

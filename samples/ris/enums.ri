@@ -19,7 +19,7 @@ module samples/enums
 
 # A level is an order as well as a name, which is why the threshold below
 # works: `Warn >= Info` is the whole reason a program writes one.
-enum Level : Int32
+enum Level -> Int32
   Debug = 0
   Info  = 1
   Warn  = 2

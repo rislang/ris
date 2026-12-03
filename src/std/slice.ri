@@ -479,24 +479,22 @@ pub struct Slice(T)
   # under which `[a, b]` and `[a + 1, b - 31]` collide: a 150 by 150 grid of
   # two-element slices had 4,769 distinct hashes for 22,500 slices, about
   # five slices to a hash where every array had its own.
-end
 
-# The `unsafe_fetch` above has said "required for Indexable" since it was
-# written, and the impl it was written for never was: a `Slice` is a pointer
-# with a size, the most random-access thing in the library, and it had no
-# `last`, `fetch`, `values_at`, `each_index`, `reverse_each`, `bsearch`,
-# `dig`, `equals?`, `rindex` or `sample` while `Array` had all ten through
-# this same trait. Nothing in the file, iyi SPEC or CHANGELOG.md said why.
-impl Indexable for Slice(T) forall T
+  # The `unsafe_fetch` above has said "required for Indexable" since it was
+  # written, and the impl it was written for never was: a `Slice` is a pointer
+  # with a size, the most random-access thing in the library, and it had no
+  # `last`, `fetch`, `values_at`, `each_index`, `reverse_each`, `bsearch`,
+  # `dig`, `equals?`, `rindex` or `sample` while `Array` had all ten through
+  # this same trait. Nothing in the file, iyi SPEC or CHANGELOG.md said why.
+  include Indexable
   type Elem = T
-end
 
-# And the second impl beside it, which is the shape iyi SPEC II.6 prescribes:
-# `Indexable` does not open `Enumerable`'s door by itself, so a type that
-# wants both says both. The `each` here is the struct's own walk rather than
-# the trait's `unsafe_fetch` loop, which is one bounds-free read per element
-# either way.
-impl Enumerable for Slice(T) forall T
+  # And the second impl beside it, which is the shape iyi SPEC II.6 prescribes:
+  # `Indexable` does not open `Enumerable`'s door by itself, so a type that
+  # wants both says both. The `each` here is the struct's own walk rather than
+  # the trait's `unsafe_fetch` loop, which is one bounds-free read per element
+  # either way.
+  include Enumerable
   type Elem = T
 
   def each(&: T -> Nil) -> Nil
@@ -530,8 +528,7 @@ pub class SliceIterator(T)
     @index = @index + 1
     item
   end
-end
 
-impl Iterator for SliceIterator(T) forall T
+  include Iterator
   type Elem = T
 end

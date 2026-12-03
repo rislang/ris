@@ -12,7 +12,7 @@
 
 module bench/enum_exercise
 
-enum Level : Int32
+enum Level -> Int32
   Debug = 0
   Info  = 1
   Warn  = 2
@@ -20,7 +20,7 @@ enum Level : Int32
 end
 
 # Values the author chose, so `from_value?` and `to_s` have a gap to fall in.
-enum Port : Int32
+enum Port -> Int32
   Http  =  80
   Https = 443
 end

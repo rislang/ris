@@ -98,9 +98,9 @@ pub struct OTPError
   def to_s -> String
     @message
   end
-end
 
-impl Error for OTPError
+  include Error
+
   def message -> String
     @message
   end

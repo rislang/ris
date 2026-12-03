@@ -83,7 +83,7 @@ module std/user
 import std/int
 import std/env::{ENV}
 
-{% unless (flag?(:linux) && (flag?(:x86_64) || flag?(:aarch64))) || flag?(:darwin) || flag?(:win32) %}
+{% unless (flag?(:linux) && (flag?(:x86_64) || (flag?(:aarch64) || flag?(:riscv64)))) || flag?(:darwin) || flag?(:win32) %}
   {% raise "std/user asks the operating system who a user is, and this target has none to ask: " \
            "Linux, darwin and Windows do." %}
 {% end %}
@@ -93,13 +93,13 @@ import std/env::{ENV}
   # 64-bit ABI and a struct group 32; the fields are read at their offsets
   # in `UserFiles`.
   lib LibC
-    fun getuid : UInt32
-    fun getgid : UInt32
-    fun getpwuid_r(uid : UInt32, record : Void*, buffer : UInt8*, size : UInt64, result : Void**) : Int32
-    fun getpwnam_r(name : UInt8*, record : Void*, buffer : UInt8*, size : UInt64, result : Void**) : Int32
-    fun getgrgid_r(gid : UInt32, record : Void*, buffer : UInt8*, size : UInt64, result : Void**) : Int32
-    fun getgrnam_r(name : UInt8*, record : Void*, buffer : UInt8*, size : UInt64, result : Void**) : Int32
-    fun getgrouplist(name : UInt8*, base : Int32, groups : Int32*, count : Int32*) : Int32
+    fun getuid -> UInt32
+    fun getgid -> UInt32
+    fun getpwuid_r(uid: UInt32, record: Void*, buffer: UInt8*, size: UInt64, result: Void**) -> Int32
+    fun getpwnam_r(name: UInt8*, record: Void*, buffer: UInt8*, size: UInt64, result: Void**) -> Int32
+    fun getgrgid_r(gid: UInt32, record: Void*, buffer: UInt8*, size: UInt64, result: Void**) -> Int32
+    fun getgrnam_r(name: UInt8*, record: Void*, buffer: UInt8*, size: UInt64, result: Void**) -> Int32
+    fun getgrouplist(name: UInt8*, base: Int32, groups: Int32*, count: Int32*) -> Int32
   end
 {% elsif flag?(:win32) %}
   # The account name and the process token's SIDs are advapi32's, which a
@@ -108,14 +108,14 @@ import std/env::{ENV}
   # kernel32's, which the prelude links.
   @[Link("advapi32")]
   lib LibAdvapi32
-    fun GetUserNameW(buffer : UInt16*, size : UInt32*) : Int32
-    fun OpenProcessToken(process : Void*, access : UInt32, token : Void**) : Int32
-    fun GetTokenInformation(token : Void*, klass : Int32, information : Void*, length : UInt32, returned : UInt32*) : Int32
-    fun ConvertSidToStringSidW(sid : Void*, text : UInt16**) : Int32
+    fun GetUserNameW(buffer: UInt16*, size: UInt32*) -> Int32
+    fun OpenProcessToken(process: Void*, access: UInt32, token: Void**) -> Int32
+    fun GetTokenInformation(token: Void*, klass: Int32, information: Void*, length: UInt32, returned: UInt32*) -> Int32
+    fun ConvertSidToStringSidW(sid: Void*, text: UInt16**) -> Int32
   end
 
   lib LibC
-    fun LocalFree(memory : Void*) : Void*
+    fun LocalFree(memory: Void*) -> Void*
   end
 {% end %}
 
@@ -505,10 +505,17 @@ struct UserFiles
                       : "rcx", "r11", "memory"
                       : "volatile")
       {% else %}
+        {% if flag?(:riscv64) %}
+        asm("ecall" : "={x10}"(result)
+                     : "{x17}"(number)
+                     : "memory"
+                     : "volatile")
+        {% else %}
         asm("svc #0" : "={x0}"(result)
                      : "{x8}"(number)
                      : "memory"
                      : "volatile")
+        {% end %}
       {% end %}
       result
     end

@@ -12,9 +12,9 @@ pub struct SyntaxError
 
   def initialize(@at: Int32, @wanted: String)
   end
-end
 
-impl Error for SyntaxError
+  include Error
+
   def message -> String
     "expected #{wanted} at #{at}"
   end
