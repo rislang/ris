@@ -99,10 +99,17 @@ import std/file::{File}
                       : "rcx", "r11", "memory"
                       : "volatile")
       {% else %}
+        {% if flag?(:riscv64) %}
+        asm("ecall" : "={x10}"(result)
+                     : "{x17}"(number), "{x10}"(a), "{x11}"(b), "{x12}"(c)
+                     : "memory"
+                     : "volatile")
+        {% else %}
         asm("svc #0" : "={x0}"(result)
                      : "{x8}"(number), "{x0}"(a), "{x1}"(b), "{x2}"(c)
                      : "memory"
                      : "volatile")
+        {% end %}
       {% end %}
       result
     end

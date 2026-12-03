@@ -30,7 +30,7 @@
 @[NoSpec("compiler runtime predates spec-required; proofs follow")]
 lib LibIyiRounding
   fun copysign = "llvm.copysign.f64"(x : Float64, sign : Float64) : Float64
-  {% if flag?(:aarch64) %}
+  {% if (flag?(:aarch64) || flag?(:riscv64)) %}
     fun floor = "llvm.floor.f64"(x : Float64) : Float64
     fun ceil = "llvm.ceil.f64"(x : Float64) : Float64
   {% end %}
@@ -152,7 +152,7 @@ struct Float64
   # comes from - `(-0.3).ceil` is `-0.0`, as the instruction and the other
   # library answer.
   def floor -> Float64
-    {% if flag?(:aarch64) %}
+    {% if (flag?(:aarch64) || flag?(:riscv64)) %}
       LibIyiRounding.floor(self)
     {% else %}
       {% if flag?(:x86_64) %}
@@ -169,7 +169,7 @@ struct Float64
   end
 
   def ceil -> Float64
-    {% if flag?(:aarch64) %}
+    {% if (flag?(:aarch64) || flag?(:riscv64)) %}
       LibIyiRounding.ceil(self)
     {% else %}
       {% if flag?(:x86_64) %}

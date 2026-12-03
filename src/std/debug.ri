@@ -999,7 +999,7 @@ struct DwarfResolver
     end
   {% end %}
 
-  {% if flag?(:linux) && (flag?(:x86_64) || flag?(:aarch64)) %}
+  {% if flag?(:linux) && (flag?(:x86_64) || (flag?(:aarch64) || flag?(:riscv64))) %}
     # ── Linux: the walk, then the names ─────────────────────────────────
     #
     # An iyi function keeps no frame pointer, so the stack is walked by the
@@ -1949,7 +1949,7 @@ struct DwarfResolver
         i = i + 1
       end
       pdb_close
-    {% elsif flag?(:linux) && (flag?(:x86_64) || flag?(:aarch64)) %}
+    {% elsif flag?(:linux) && (flag?(:x86_64) || (flag?(:aarch64) || flag?(:riscv64))) %}
       layout = uninitialized UInt64[2]
       image(pointerof(layout).as(Pointer(UInt64)))
       bias = pointerof(layout).as(Pointer(UInt64))[0]
@@ -2014,7 +2014,7 @@ IyiPanic.resolver = ->(frames: Pointer(Void*), count: Int32) {
   DwarfResolver.resolve_frames(frames, count)
 }
 
-{% if flag?(:linux) && (flag?(:x86_64) || flag?(:aarch64)) %}
+{% if flag?(:linux) && (flag?(:x86_64) || (flag?(:aarch64) || flag?(:riscv64))) %}
   IyiPanic.capturer = ->(frames: Pointer(Void*), limit: Int32, above: UInt64) {
     DwarfResolver.capture(frames, limit, above)
   }

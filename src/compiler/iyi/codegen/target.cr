@@ -58,9 +58,9 @@ class Iyi::Codegen::Target
 
   def pointer_bit_width
     case @architecture
-    when "aarch64", "x86_64"
+    when "aarch64", "x86_64", "riscv64"
       64
-    when "arm", "i386", "wasm32"
+    when "arm", "i386", "wasm32", "riscv32"
       32
     when "avr"
       16
@@ -71,9 +71,9 @@ class Iyi::Codegen::Target
 
   def size_bit_width
     case @architecture
-    when "aarch64", "x86_64"
+    when "aarch64", "x86_64", "riscv64"
       64
-    when "arm", "i386", "wasm32"
+    when "arm", "i386", "wasm32", "riscv32"
       32
     when "avr"
       16
@@ -218,8 +218,13 @@ class Iyi::Codegen::Target
     @architecture == "avr"
   end
 
+  def riscv?
+    @architecture.starts_with?("riscv")
+  end
+
   def embedded?
-    environment_parts.any? { |part| part == "eabi" || part == "eabihf" }
+    # ris: `riscv32-unknown-none-elf` (ESP32-H2) is bare metal too.
+    environment_parts.any? { |part| part == "eabi" || part == "eabihf" || part == "elf" }
   end
 
   # iyi: absent from a front-end build, which links no LLVM to make one with
@@ -251,6 +256,16 @@ class Iyi::Codegen::Target
         if cpu.blank?
           # the ABI call convention, codegen and the linker need to known the CPU model
           raise Target::Error.new("AVR targets must declare a CPU model, for example --mcpu=atmega328p")
+        end
+      when "riscv64", "riscv32"
+        # ris: RISC-V. A Linux riscv64 target is RV64GC with the LP64D ABI,
+        # what Debian and every distribution ship. A bare riscv32 target
+        # takes its ISA from --mattr (ESP32-H2: +m,+a,+c) and the soft-float
+        # ILP32 ABI that LLVM derives from features without F or D.
+        require_back_end "RISCV", {{ LibLLVM::BUILT_TARGETS.includes?(:riscv) }}
+        LLVM.init_riscv
+        if features.empty? && @architecture == "riscv64"
+          features = "+m,+a,+f,+d,+c"
         end
       when "wasm32"
         require_back_end "WebAssembly", {{ LibLLVM::BUILT_TARGETS.includes?(:webassembly) }}

@@ -47,11 +47,19 @@
                     : "rcx", "r11", "memory"
                     : "volatile")
     {% else %}
+      {% if flag?(:riscv64) %}
+      asm("ecall" : "={x10}"(result)
+                   : "{x17}"(233_i64), "{x10}"(start),
+                     "{x11}"(finish &- start), "{x12}"(4_i64)
+                   : "memory"
+                   : "volatile")
+      {% else %}
       asm("svc #0" : "={x0}"(result)
                    : "{x8}"(233_i64), "{x0}"(start),
                      "{x1}"(finish &- start), "{x2}"(4_i64)
                    : "memory"
                    : "volatile")
+      {% end %}
     {% end %}
   end
   fun __iyi_munmap(address : UInt64, length : UInt64) : Nil
@@ -62,10 +70,17 @@
                     : "rcx", "r11", "memory"
                     : "volatile")
     {% else %}
+      {% if flag?(:riscv64) %}
+      asm("ecall" : "={x10}"(result)
+                   : "{x17}"(215_i64), "{x10}"(address), "{x11}"(length)
+                   : "memory"
+                   : "volatile")
+      {% else %}
       asm("svc #0" : "={x0}"(result)
                    : "{x8}"(215_i64), "{x0}"(address), "{x1}"(length)
                    : "memory"
                    : "volatile")
+      {% end %}
     {% end %}
     if result < 0 && result >= -4095
       __iyi_write(2, "ris: munmap failed\n".to_unsafe.as(Void*), 19_u64)

@@ -1,0 +1,9 @@
+# The C entry points app_main calls, as prelude-level shims over the
+# probe module's defs.
+fun ris_count_primes(limit : Int32) : Int32
+  Probe.count_primes(limit)
+end
+
+fun ris_blink(pin : Int32, times : Int32) : Nil
+  Probe.blink(pin, times)
+end

@@ -21,8 +21,8 @@
 # First, so no other error hides it (SPEC 7.1).
 @[NoSpec("compiler runtime predates spec-required; proofs follow")]
 {% if flag?(:ris_no_gc) && !((flag?(:linux) &&
-        (flag?(:x86_64) || flag?(:aarch64))) ||
-        (flag?(:darwin) && flag?(:aarch64))) %}
+        (flag?(:x86_64) || (flag?(:aarch64) || flag?(:riscv64)))) ||
+        (flag?(:darwin) && (flag?(:aarch64) || flag?(:riscv64)))) %}
   {% raise "ris programs need Linux x86_64 or aarch64, or macOS arm64; " \
            "build for a supported target." %}
 {% end %}
@@ -50,7 +50,7 @@ require "./atomic"
 # platforms that cannot carry the model are given nothing, not a
 # sequential imitation (III.4.8). darwin rides the aarch64 arm through
 # libSystem — its branch below says why — and Linux keeps raw syscalls.
-{% if (flag?(:linux) && (flag?(:x86_64) || flag?(:aarch64))) || (flag?(:darwin) && flag?(:aarch64)) || (flag?(:win32) && flag?(:x86_64)) %}
+{% if (flag?(:linux) && (flag?(:x86_64) || (flag?(:aarch64) || flag?(:riscv64)))) || (flag?(:darwin) && (flag?(:aarch64) || flag?(:riscv64))) || (flag?(:win32) && flag?(:x86_64)) %}
   require "./concurrency"
   # Kernel threads and the stop-the-world over them (GC_DESIGN.md Stage 4).
   require "./thread"
@@ -96,14 +96,18 @@ class IyiRuntimeLock
     spins = 0_i64
     since = 0_u64
     until ((seen = word.value.get) & 1_u64) == 0_u64 && ((seen & 0xFFFE_u64) == 0_u64 || spins != 0) && (spins < 0 ? word.value.compare_and_set(seen, seen &- 1_u64)[1] : (IyiAtomic.rmw(:or, pointerof(@@word), 1_u64, :sequentially_consistent, false) & 1_u64) == 0_u64)
-      {% if !flag?(:gc_boehm) && ((flag?(:linux) && (flag?(:x86_64) || flag?(:aarch64))) || (flag?(:darwin) && flag?(:aarch64)) || (!flag?(:gc_none) && ((flag?(:darwin) && flag?(:aarch64)) || (flag?(:win32) && flag?(:x86_64))))) %}
+      {% if !flag?(:gc_boehm) && ((flag?(:linux) && (flag?(:x86_64) || (flag?(:aarch64) || flag?(:riscv64)))) || (flag?(:darwin) && (flag?(:aarch64) || flag?(:riscv64))) || (!flag?(:gc_none) && ((flag?(:darwin) && (flag?(:aarch64) || flag?(:riscv64))) || (flag?(:win32) && flag?(:x86_64))))) %}
         IyiThread.park_if_requested
         spins, since = IyiThread.lock_turn(word, seen, spins, since)
       {% end %}
       {% if flag?(:x86_64) %}
         asm("pause" :::: "volatile")
-      {% elsif flag?(:aarch64) %}
+      {% elsif (flag?(:aarch64) || flag?(:riscv64)) %}
+        {% if flag?(:riscv64) %}
+        asm("nop" :::: "volatile")
+        {% else %}
         asm("yield" :::: "volatile")
+        {% end %}
       {% end %}
     end
   end
@@ -119,7 +123,7 @@ class IyiRuntimeLock
   end
 end
 
-{% if flag?(:linux) && (flag?(:x86_64) || flag?(:aarch64)) %}
+{% if flag?(:linux) && (flag?(:x86_64) || (flag?(:aarch64) || flag?(:riscv64))) %}
   # iyi: On Linux, libc is not bound at all. The dependency floor (iyi SPEC
   # III.9) named seven undefined symbols in a default program and five of them
   # were libc's; the kernel's syscall ABI is a stable contract, so `write` and
@@ -143,10 +147,17 @@ end
                     : "rcx", "r11", "memory"
                     : "volatile")
     {% else %}
+      {% if flag?(:riscv64) %}
+      asm("ecall" : "={x10}"(result)
+                   : "{x17}"(64_i64), "{x10}"(fd.to_i64), "{x11}"(buffer), "{x12}"(count)
+                   : "memory"
+                   : "volatile")
+      {% else %}
       asm("svc #0" : "={x0}"(result)
                    : "{x8}"(64_i64), "{x0}"(fd.to_i64), "{x1}"(buffer), "{x2}"(count)
                    : "memory"
                    : "volatile")
+      {% end %}
     {% end %}
     result
   end
@@ -161,10 +172,17 @@ end
                     : "rcx", "r11", "memory"
                     : "volatile")
     {% else %}
+      {% if flag?(:riscv64) %}
+      asm("ecall" : "={x10}"(result)
+                   : "{x17}"(63_i64), "{x10}"(fd.to_i64), "{x11}"(buffer), "{x12}"(count)
+                   : "memory"
+                   : "volatile")
+      {% else %}
       asm("svc #0" : "={x0}"(result)
                    : "{x8}"(63_i64), "{x0}"(fd.to_i64), "{x1}"(buffer), "{x2}"(count)
                    : "memory"
                    : "volatile")
+      {% end %}
     {% end %}
     result
   end
@@ -202,11 +220,19 @@ end
                     : "rcx", "r11", "memory"
                     : "volatile")
     {% else %}
+      {% if flag?(:riscv64) %}
+      asm("ecall" : "={x10}"(result)
+                   : "{x17}"(56_i64), "{x10}"(-100_i64), "{x11}"(path),
+                     "{x12}"(flags.to_i64), "{x13}"(mode.to_i64)
+                   : "memory"
+                   : "volatile")
+      {% else %}
       asm("svc #0" : "={x0}"(result)
                    : "{x8}"(56_i64), "{x0}"(-100_i64), "{x1}"(path),
                      "{x2}"(flags.to_i64), "{x3}"(mode.to_i64)
                    : "memory"
                    : "volatile")
+      {% end %}
     {% end %}
     result
   end
@@ -218,7 +244,11 @@ end
     {% if flag?(:x86_64) %}
       asm("syscall" : "={rax}"(result) : "{rax}"(3_i64), "{rdi}"(fd) : "rcx", "r11", "memory" : "volatile")
     {% else %}
+      {% if flag?(:riscv64) %}
+      asm("ecall" : "={x10}"(result) : "{x17}"(57_i64), "{x10}"(fd) : "memory" : "volatile")
+      {% else %}
       asm("svc #0" : "={x0}"(result) : "{x8}"(57_i64), "{x0}"(fd) : "memory" : "volatile")
+      {% end %}
     {% end %}
   end
 
@@ -231,10 +261,17 @@ end
                     : "rcx", "r11", "memory"
                     : "volatile")
     {% else %}
+      {% if flag?(:riscv64) %}
+      asm("ecall" : "={x10}"(result)
+                   : "{x17}"(35_i64), "{x10}"(-100_i64), "{x11}"(path), "{x12}"(0_i64)
+                   : "memory"
+                   : "volatile")
+      {% else %}
       asm("svc #0" : "={x0}"(result)
                    : "{x8}"(35_i64), "{x0}"(-100_i64), "{x1}"(path), "{x2}"(0_i64)
                    : "memory"
                    : "volatile")
+      {% end %}
     {% end %}
     result
   end
@@ -270,11 +307,19 @@ end
                     : "rcx", "r11", "memory"
                     : "volatile")
     {% else %}
+      {% if flag?(:riscv64) %}
+      asm("ecall" : "={x10}"(result)
+                   : "{x17}"(29_i64), "{x10}"(fd.to_i64), "{x11}"(0x5401_i64),
+                     "{x12}"(pointerof(termios).as(Void*))
+                   : "memory"
+                   : "volatile")
+      {% else %}
       asm("svc #0" : "={x0}"(result)
                    : "{x8}"(29_i64), "{x0}"(fd.to_i64), "{x1}"(0x5401_i64),
                      "{x2}"(pointerof(termios).as(Void*))
                    : "memory"
                    : "volatile")
+      {% end %}
     {% end %}
     result >= 0_i64
   end
@@ -291,10 +336,17 @@ end
                     : "rcx", "r11", "memory"
                     : "volatile")
     {% else %}
+      {% if flag?(:riscv64) %}
+      asm("ecall" : "={x10}"(result)
+                   : "{x17}"(17_i64), "{x10}"(buffer), "{x11}"(size)
+                   : "memory"
+                   : "volatile")
+      {% else %}
       asm("svc #0" : "={x0}"(result)
                    : "{x8}"(17_i64), "{x0}"(buffer), "{x1}"(size)
                    : "memory"
                    : "volatile")
+      {% end %}
     {% end %}
     result <= 0_i64 ? -1_i64 : result - 1_i64
   end
@@ -303,7 +355,11 @@ end
     {% if flag?(:x86_64) %}
       asm("syscall" :: "{rax}"(231_i64), "{rdi}"(status.to_i64) : "rcx", "r11", "memory" : "volatile")
     {% else %}
+      {% if flag?(:riscv64) %}
+      asm("ecall" :: "{x17}"(94_i64), "{x10}"(status.to_i64) : "memory" : "volatile")
+      {% else %}
       asm("svc #0" :: "{x8}"(94_i64), "{x0}"(status.to_i64) : "memory" : "volatile")
+      {% end %}
     {% end %}
     while true
     end
@@ -1332,7 +1388,7 @@ require "./file"
 
 # Runtime storage is program-owned; collections allocate on their tapes.
 # There is no collector or alternate allocator in the ris prelude.
-{% if (flag?(:linux) && (flag?(:x86_64) || flag?(:aarch64))) || (flag?(:darwin) && flag?(:aarch64)) %}
+{% if (flag?(:linux) && (flag?(:x86_64) || (flag?(:aarch64) || flag?(:riscv64)))) || (flag?(:darwin) && (flag?(:aarch64) || flag?(:riscv64))) %}
 # Runtime ABI storage has an explicit program lifetime. User containers
 # allocate on the caller's tape instead of entering this internal path.
 class IyiHeap
@@ -1370,11 +1426,19 @@ fun __iyi_mmap(length : UInt64) : Pointer(Void)
                   : "rcx", "r11", "memory"
                   : "volatile")
   {% else %}
+    {% if flag?(:riscv64) %}
+    asm("ecall" : "={x10}"(result)
+                 : "{x17}"(222_i64), "{x10}"(0_i64), "{x11}"(length), "{x12}"(3_i64),
+                   "{x13}"(34_i64), "{x14}"(-1_i64), "{x15}"(0_i64)
+                 : "memory"
+                 : "volatile")
+    {% else %}
     asm("svc #0" : "={x0}"(result)
                  : "{x8}"(222_i64), "{x0}"(0_i64), "{x1}"(length), "{x2}"(3_i64),
                    "{x3}"(34_i64), "{x4}"(-1_i64), "{x5}"(0_i64)
                  : "memory"
                  : "volatile")
+    {% end %}
   {% end %}
   # A failed raw syscall answers with -errno in the result register rather
   # than a flag: -4095..-1 is errno's whole range.
@@ -1446,13 +1510,14 @@ end
 # overlapping ones a byte at a time through `asm`, from the low end when the
 # destination is below the source and from the high end when it is above.
 # An overlap is only reachable through a pointer cast of the program's own.
-{% if !flag?(:gc_boehm) && ((flag?(:linux) && (flag?(:x86_64) || flag?(:aarch64))) || (flag?(:darwin) && flag?(:aarch64)) || (!flag?(:gc_none) && (flag?(:darwin) || flag?(:win32)))) %}
+{% if !flag?(:gc_boehm) && ((flag?(:linux) && (flag?(:x86_64) || (flag?(:aarch64) || flag?(:riscv64)))) || (flag?(:darwin) && (flag?(:aarch64) || flag?(:riscv64))) || (!flag?(:gc_none) && (flag?(:darwin) || flag?(:win32)))) %}
   fun memcpy(destination : Void*, source : Void*, count : UInt64) : Void*
     to = destination.address
     from = source.address
     done = 0_u64
     # x86_64 and aarch64 load and store a word at any address, so there the
     # ends need no alignment: `unaligned_value` tells LLVM as much.
+    # riscv64 may trap on a misaligned word, so it checks like the rest.
     {% if flag?(:x86_64) || flag?(:aarch64) %}
       aligned = true
     {% else %}
@@ -1500,7 +1565,9 @@ end
     if to < from
       done = 0_u64
       while done < count
-        {% if flag?(:aarch64) %}
+        {% if flag?(:riscv64) %}
+          asm("lbu t0, 0($1)\nsb t0, 0($0)" :: "r"(to &+ done), "r"(from &+ done) : "x5", "memory" : "volatile")
+        {% elsif flag?(:aarch64) %}
           asm("ldrb w9, [$1]\nstrb w9, [$0]" :: "r"(to &+ done), "r"(from &+ done) : "x9", "memory" : "volatile")
         {% else %}
           asm("movb ($1), %al\nmovb %al, ($0)" :: "r"(to &+ done), "r"(from &+ done) : "rax", "memory" : "volatile")
@@ -1511,7 +1578,9 @@ end
       left = count
       while left > 0_u64
         left = left &- 1_u64
-        {% if flag?(:aarch64) %}
+        {% if flag?(:riscv64) %}
+          asm("lbu t0, 0($1)\nsb t0, 0($0)" :: "r"(to &+ left), "r"(from &+ left) : "x5", "memory" : "volatile")
+        {% elsif flag?(:aarch64) %}
           asm("ldrb w9, [$1]\nstrb w9, [$0]" :: "r"(to &+ left), "r"(from &+ left) : "x9", "memory" : "volatile")
         {% else %}
           asm("movb ($1), %al\nmovb %al, ($0)" :: "r"(to &+ left), "r"(from &+ left) : "rax", "memory" : "volatile")
@@ -2058,7 +2127,7 @@ class IyiOnce
   @@depth: Int32 = 0
 
   def self.run(flag: Pointer(UInt8), initializer: Void*) -> Nil
-    {% if !flag?(:gc_boehm) && ((flag?(:linux) && (flag?(:x86_64) || flag?(:aarch64))) || (flag?(:darwin) && flag?(:aarch64)) || (!flag?(:gc_none) && ((flag?(:darwin) && flag?(:aarch64)) || (flag?(:win32) && flag?(:x86_64))))) %}
+    {% if !flag?(:gc_boehm) && ((flag?(:linux) && (flag?(:x86_64) || (flag?(:aarch64) || flag?(:riscv64)))) || (flag?(:darwin) && (flag?(:aarch64) || flag?(:riscv64))) || (!flag?(:gc_none) && ((flag?(:darwin) && (flag?(:aarch64) || flag?(:riscv64))) || (flag?(:win32) && flag?(:x86_64))))) %}
       me = IyiScheduler.current.as(Void*).address
       if IyiAtomic.load(pointerof(@@holder), :acquire, false) != me
         until IyiAtomic.cmpxchg(pointerof(@@holder), 0_u64, me, :acquire, :monotonic)[1]
@@ -2074,7 +2143,7 @@ class IyiOnce
       RisRegion.once_scope { pointerof(cell).as(Pointer(Proc(Nil))).value.call }
       IyiAtomic.store(flag, 1_u8, :release, false)
     end
-    {% if !flag?(:gc_boehm) && ((flag?(:linux) && (flag?(:x86_64) || flag?(:aarch64))) || (flag?(:darwin) && flag?(:aarch64)) || (!flag?(:gc_none) && ((flag?(:darwin) && flag?(:aarch64)) || (flag?(:win32) && flag?(:x86_64))))) %}
+    {% if !flag?(:gc_boehm) && ((flag?(:linux) && (flag?(:x86_64) || (flag?(:aarch64) || flag?(:riscv64)))) || (flag?(:darwin) && (flag?(:aarch64) || flag?(:riscv64))) || (!flag?(:gc_none) && ((flag?(:darwin) && (flag?(:aarch64) || flag?(:riscv64))) || (flag?(:win32) && flag?(:x86_64))))) %}
       @@depth = @@depth - 1
       IyiAtomic.store(pointerof(@@holder), 0_u64, :release, false) if @@depth == 0
     {% end %}
@@ -2120,7 +2189,7 @@ end
 
 # User defers and native runtime guards share one LIFO cleanup registry.
 {% if (!flag?(:gc_none) || flag?(:linux) || flag?(:darwin)) && !flag?(:gc_boehm) &&
-        ((flag?(:linux) && (flag?(:x86_64) || flag?(:aarch64))) ||
+        ((flag?(:linux) && (flag?(:x86_64) || (flag?(:aarch64) || flag?(:riscv64)))) ||
           flag?(:darwin) || flag?(:win32) || flag?(:wasm32)) %}
   alias IyiDefer = IyiDeferNode | Pointer(RisPendingGuard)
 {% else %}
@@ -2170,7 +2239,7 @@ class IyiDeferNode
   end
 end
 
-{% unless (flag?(:linux) && (flag?(:x86_64) || flag?(:aarch64))) || (flag?(:darwin) && flag?(:aarch64)) || (flag?(:win32) && flag?(:x86_64)) %}
+{% unless (flag?(:linux) && (flag?(:x86_64) || (flag?(:aarch64) || flag?(:riscv64)))) || (flag?(:darwin) && (flag?(:aarch64) || flag?(:riscv64))) || (flag?(:win32) && flag?(:x86_64)) %}
   # No fibers on this target, so one global stack is exact.
   class IyiDefers
     @@head: IyiDefer?
@@ -2348,8 +2417,8 @@ end
 def raise(message: String, file: String = __FILE__,
           line: Int32 = __LINE__) -> NoReturn
   unwinding = begin
-    {% if (flag?(:linux) && (flag?(:x86_64) || flag?(:aarch64))) ||
-          (flag?(:darwin) && flag?(:aarch64)) ||
+    {% if (flag?(:linux) && (flag?(:x86_64) || (flag?(:aarch64) || flag?(:riscv64)))) ||
+          (flag?(:darwin) && (flag?(:aarch64) || flag?(:riscv64))) ||
           (flag?(:win32) && flag?(:x86_64)) %}
       IyiScheduler.current.unwinding
     {% else %}
@@ -2360,8 +2429,8 @@ def raise(message: String, file: String = __FILE__,
     __iyi_say("ris: fatal: raise during cleanup unwinding\n")
     __iyi_exit(1)
   end
-  {% if (flag?(:linux) && (flag?(:x86_64) || flag?(:aarch64))) ||
-          (flag?(:darwin) && flag?(:aarch64)) ||
+  {% if (flag?(:linux) && (flag?(:x86_64) || (flag?(:aarch64) || flag?(:riscv64)))) ||
+          (flag?(:darwin) && (flag?(:aarch64) || flag?(:riscv64))) ||
           (flag?(:win32) && flag?(:x86_64)) %}
     __ris_foreign_panic(message) if IyiScheduler.current.foreign_depth > 0
   {% end %}
@@ -2375,7 +2444,7 @@ def raise(message: String, file: String = __FILE__,
     # darwin arm asks for, so a resolver written against one works on both.
     callstack = uninitialized Void*[64]
     count = LibC.RtlCaptureStackBackTrace(1, 64, pointerof(callstack).as(Void**), Pointer(Int32).new(0_u64)) & 0xFFFF
-  {% elsif flag?(:linux) && (flag?(:x86_64) || flag?(:aarch64)) %}
+  {% elsif flag?(:linux) && (flag?(:x86_64) || (flag?(:aarch64) || flag?(:riscv64))) %}
     # The walk is `std/debug`'s, when a program imported it. *marker* lives
     # in this function's frame, so the frames whose CFA lies above it are
     # this one and its callers': the capturer's own are below, and the
@@ -2420,14 +2489,14 @@ def raise(message: String, file: String = __FILE__,
       end
     end
   {% end %}
-  {% if flag?(:linux) && (flag?(:x86_64) || flag?(:aarch64)) %}
+  {% if flag?(:linux) && (flag?(:x86_64) || (flag?(:aarch64) || flag?(:riscv64))) %}
     if count > 1
       if r = IyiPanic.resolver
         r.call(pointerof(callstack).as(Void**) + 1, count - 1)
       end
     end
   {% end %}
-  {% if (flag?(:linux) && (flag?(:x86_64) || flag?(:aarch64))) || (flag?(:darwin) && flag?(:aarch64)) || (flag?(:win32) && flag?(:x86_64)) %}
+  {% if (flag?(:linux) && (flag?(:x86_64) || (flag?(:aarch64) || flag?(:riscv64)))) || (flag?(:darwin) && (flag?(:aarch64) || flag?(:riscv64))) || (flag?(:win32) && flag?(:x86_64)) %}
     IyiScheduler.panic_current(message)
   {% else %}
     IyiDefers.drain
@@ -2806,7 +2875,7 @@ class Program
       end
       result
     {% elsif (!flag?(:gc_none) || flag?(:linux) || flag?(:darwin)) && !flag?(:gc_boehm) &&
-               ((flag?(:linux) && (flag?(:x86_64) || flag?(:aarch64))) ||
+               ((flag?(:linux) && (flag?(:x86_64) || (flag?(:aarch64) || flag?(:riscv64)))) ||
                  flag?(:darwin) || flag?(:wasm32)) %}
       arguments
     {% else %}
@@ -3003,7 +3072,7 @@ end
       # count 24, parameters from 32 — and the scheduler knows which page
       # belongs to which stack.
       faulting = Pointer(UInt64).new(record + 40_u64).value
-      {% if (flag?(:linux) && (flag?(:x86_64) || flag?(:aarch64))) || (flag?(:darwin) && flag?(:aarch64)) || (flag?(:win32) && flag?(:x86_64)) %}
+      {% if (flag?(:linux) && (flag?(:x86_64) || (flag?(:aarch64) || flag?(:riscv64)))) || (flag?(:darwin) && (flag?(:aarch64) || flag?(:riscv64))) || (flag?(:win32) && flag?(:x86_64)) %}
         if IyiScheduler.fiber_guard_hit?(faulting)
           overflow = "ris: panic: stack overflow: the stack ran out, which is infinite or very deep recursion\n"
           LibC.WriteFile(handle, overflow.to_unsafe.as(Void*), overflow.bytesize, pointerof(written), nil)
@@ -3052,7 +3121,7 @@ fun main(argc : Int32, argv : UInt8**) : Int32
     __iyi_win_install_fault_handler
   {% end %}
   {% if (!flag?(:gc_none) || flag?(:linux) || flag?(:darwin)) && !flag?(:gc_boehm) &&
-          ((flag?(:linux) && (flag?(:x86_64) || flag?(:aarch64))) ||
+          ((flag?(:linux) && (flag?(:x86_64) || (flag?(:aarch64) || flag?(:riscv64)))) ||
             flag?(:darwin) || flag?(:win32) || flag?(:wasm32)) %}
     # Own the main fiber's tape; the guard also runs on panic and exit.
     RisRegion.tape_scope(Tape::CAPACITY) do
@@ -3065,7 +3134,7 @@ fun main(argc : Int32, argv : UInt8**) : Int32
   # Standard stream objects belong to program storage; flush before release.
   __iyi_flush_std
   {% if (!flag?(:gc_none) || flag?(:linux) || flag?(:darwin)) && !flag?(:gc_boehm) &&
-          ((flag?(:linux) && (flag?(:x86_64) || flag?(:aarch64))) ||
+          ((flag?(:linux) && (flag?(:x86_64) || (flag?(:aarch64) || flag?(:riscv64)))) ||
             flag?(:darwin) || flag?(:win32) || flag?(:wasm32)) %}
     RisRegion.release_program
   {% end %}

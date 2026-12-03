@@ -809,7 +809,9 @@ class Iyi::Command
         end
       end
 
-      if Command.program_name == "crystal"
+      # ris: a bare-metal target (riscv32-unknown-none-elf) has no OS for
+      # ris's prelude to bind, so it names its own (doc/drafts/riscv/).
+      if Command.program_name == "crystal" || ENV["RIS_BARE_PRELUDE"]? == "1"
         opts.on("--prelude ", "Use given file as prelude") do |prelude|
           # `--prelude ""` went looking for a file called nothing and answered
           # with the other language's advice about shards. A name, or nothing.

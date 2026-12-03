@@ -1,0 +1,46 @@
+# The ris side of the ESP32-H2 probe, built with the bare prelude. The C
+# entry points are shims in exports.ri: ris has no form yet to export a
+# C function from a module.
+module probe
+
+import idf
+
+# Counts the primes below *limit* with a sieve on the static tape.
+pub def count_primes(limit: Int32) -> Int32
+  mark = RisBareTape.mark
+  sieve = RisBareTape.alloc(limit.to_u64)
+  return -1 if sieve.address == 0_u64
+  i = 0
+  while i < limit
+    (sieve + i).value = 1_u8
+    i += 1
+  end
+  count = 0
+  n = 2
+  while n < limit
+    if (sieve + n).value == 1_u8
+      count += 1
+      m = n * n
+      while m < limit
+        (sieve + m).value = 0_u8
+        m += n
+      end
+    end
+    n += 1
+  end
+  RisBareTape.release(mark)
+  count
+end
+
+# Toggles *pin* *times* times, 100 ms on and off at the default 100 Hz tick.
+pub def blink(pin: Int32, times: Int32) -> Nil
+  Idf.output(pin)
+  i = 0
+  while i < times
+    Idf.level(pin, true)
+    Idf.delay(10)
+    Idf.level(pin, false)
+    Idf.delay(10)
+    i += 1
+  end
+end

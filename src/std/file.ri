@@ -183,7 +183,7 @@ import std/path::{Path}
       end
     end
 
-    {% if flag?(:aarch64) %}
+    {% if (flag?(:aarch64) || flag?(:riscv64)) %}
       # asm-generic `struct stat`, 128 bytes.
       pub struct Stat
         getter st_dev: UInt64
@@ -278,10 +278,17 @@ import std/path::{Path}
                       : "rcx", "r11", "memory"
                       : "volatile")
       {% else %}
+        {% if flag?(:riscv64) %}
+        asm("ecall" : "={x10}"(result)
+                     : "{x17}"(number), "{x10}"(a), "{x11}"(b), "{x12}"(c), "{x13}"(d), "{x14}"(e)
+                     : "memory"
+                     : "volatile")
+        {% else %}
         asm("svc #0" : "={x0}"(result)
                      : "{x8}"(number), "{x0}"(a), "{x1}"(b), "{x2}"(c), "{x3}"(d), "{x4}"(e)
                      : "memory"
                      : "volatile")
+        {% end %}
       {% end %}
       result
     end

@@ -59,7 +59,7 @@
 @[NoSpec("std API predates spec-required; proofs follow")]
 module std/system
 
-{% unless (flag?(:linux) && (flag?(:x86_64) || flag?(:aarch64))) || flag?(:darwin) || flag?(:win32) %}
+{% unless (flag?(:linux) && (flag?(:x86_64) || (flag?(:aarch64) || flag?(:riscv64)))) || flag?(:darwin) || flag?(:win32) %}
   {% raise "std/system asks the operating system for its hostname, CPU count and page size, and this target " \
            "has none to ask: Linux, darwin and Windows do." %}
 {% end %}
@@ -205,10 +205,17 @@ pub struct System
                       : "rcx", "r11", "memory"
                       : "volatile")
       {% else %}
+        {% if flag?(:riscv64) %}
+        asm("ecall" : "={x10}"(result)
+                     : "{x17}"(number), "{x10}"(a), "{x11}"(b), "{x12}"(c)
+                     : "memory"
+                     : "volatile")
+        {% else %}
         asm("svc #0" : "={x0}"(result)
                      : "{x8}"(number), "{x0}"(a), "{x1}"(b), "{x2}"(c)
                      : "memory"
                      : "volatile")
+        {% end %}
       {% end %}
       result
     end

@@ -117,7 +117,7 @@ def __iyi_describe_outcome(value) -> String
   end
 end
 
-{% if (flag?(:linux) && (flag?(:x86_64) || flag?(:aarch64))) || (flag?(:darwin) && flag?(:aarch64)) || (flag?(:win32) && flag?(:x86_64)) %}
+{% if (flag?(:linux) && (flag?(:x86_64) || (flag?(:aarch64) || flag?(:riscv64)))) || (flag?(:darwin) && (flag?(:aarch64) || flag?(:riscv64))) || (flag?(:win32) && flag?(:x86_64)) %}
   # A panic ends its task, and reading a panicked task's value is where it
   # is caught (III.1.4): the block runs as the one task of a group of its
   # own, and its handle's `Panicked` is the panic, observed. The panic
@@ -215,7 +215,7 @@ class RisSpecRun
     @@reason = reason.copy_to(Program.tape)
   end
 
-  {% if (flag?(:linux) && (flag?(:x86_64) || flag?(:aarch64))) || (flag?(:darwin) && flag?(:aarch64)) || (flag?(:win32) && flag?(:x86_64)) %}
+  {% if (flag?(:linux) && (flag?(:x86_64) || (flag?(:aarch64) || flag?(:riscv64)))) || (flag?(:darwin) && (flag?(:aarch64) || flag?(:riscv64))) || (flag?(:win32) && flag?(:x86_64)) %}
     def self.block(clause: String, ordinal: Int32, file: String, line: Int32, &body: -> _) -> Nil
       STDOUT.flush
       RisSpecRun.failures.clear

@@ -705,7 +705,7 @@ pub class UdpSocket
     def self.__is_refused(res: Int64) -> ::Bool
       res < 0_i64 && LibC.__error.value == 61
     end
-  {% elsif flag?(:linux) && (flag?(:x86_64) || flag?(:aarch64)) %}
+  {% elsif flag?(:linux) && (flag?(:x86_64) || (flag?(:aarch64) || flag?(:riscv64))) %}
     AF_INET6        = 10
     SOL_SOCKET         = 1
     SO_RCVBUF          = 8
@@ -751,10 +751,17 @@ pub class UdpSocket
                       : "rcx", "r11", "memory"
                       : "volatile")
       {% else %}
+        {% if flag?(:riscv64) %}
+        asm("ecall" : "={x10}"(result)
+                     : "{x17}"(number), "{x10}"(a), "{x11}"(b), "{x12}"(c)
+                     : "memory"
+                     : "volatile")
+        {% else %}
         asm("svc #0" : "={x0}"(result)
                      : "{x8}"(number), "{x0}"(a), "{x1}"(b), "{x2}"(c)
                      : "memory"
                      : "volatile")
+        {% end %}
       {% end %}
       result
     end
@@ -767,10 +774,17 @@ pub class UdpSocket
                       : "rcx", "r11", "memory"
                       : "volatile")
       {% else %}
+        {% if flag?(:riscv64) %}
+        asm("ecall" : "={x10}"(result)
+                     : "{x17}"(number), "{x10}"(a), "{x11}"(b), "{x12}"(c), "{x13}"(d), "{x14}"(e)
+                     : "memory"
+                     : "volatile")
+        {% else %}
         asm("svc #0" : "={x0}"(result)
                      : "{x8}"(number), "{x0}"(a), "{x1}"(b), "{x2}"(c), "{x3}"(d), "{x4}"(e)
                      : "memory"
                      : "volatile")
+        {% end %}
       {% end %}
       result
     end
@@ -783,10 +797,17 @@ pub class UdpSocket
                       : "rcx", "r11", "memory"
                       : "volatile")
       {% else %}
+        {% if flag?(:riscv64) %}
+        asm("ecall" : "={x10}"(result)
+                     : "{x17}"(number), "{x10}"(a), "{x11}"(b), "{x12}"(c), "{x13}"(d), "{x14}"(e), "{x15}"(f)
+                     : "memory"
+                     : "volatile")
+        {% else %}
         asm("svc #0" : "={x0}"(result)
                      : "{x8}"(number), "{x0}"(a), "{x1}"(b), "{x2}"(c), "{x3}"(d), "{x4}"(e), "{x5}"(f)
                      : "memory"
                      : "volatile")
+        {% end %}
       {% end %}
       result
     end

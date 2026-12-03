@@ -107,7 +107,7 @@ module std/term
 
 import std/static_array::{StaticArray}
 
-{% unless (flag?(:linux) && (flag?(:x86_64) || flag?(:aarch64))) || flag?(:darwin) || flag?(:win32) %}
+{% unless (flag?(:linux) && (flag?(:x86_64) || (flag?(:aarch64) || flag?(:riscv64)))) || flag?(:darwin) || flag?(:win32) %}
   {% raise "std/term reaches the terminal through Linux's ioctl, darwin's libSystem or Windows' console " \
            "calls, and this target has none of them." %}
 {% end %}
@@ -460,10 +460,17 @@ pub struct Term
                         : "rcx", "r11", "memory"
                         : "volatile")
         {% else %}
+          {% if flag?(:riscv64) %}
+          asm("ecall" : "={x10}"(result)
+                       : "{x17}"(29_i64), "{x10}"(fd), "{x11}"(request), "{x12}"(argument)
+                       : "memory"
+                       : "volatile")
+          {% else %}
           asm("svc #0" : "={x0}"(result)
                        : "{x8}"(29_i64), "{x0}"(fd), "{x1}"(request), "{x2}"(argument)
                        : "memory"
                        : "volatile")
+          {% end %}
         {% end %}
         result
       end

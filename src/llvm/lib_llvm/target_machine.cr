@@ -11,6 +11,7 @@ lib LibLLVM
   fun get_target_name = LLVMGetTargetName(t : TargetRef) : Char*
   fun get_target_description = LLVMGetTargetDescription(t : TargetRef) : Char*
 
+  fun get_target_machine_feature_string = LLVMGetTargetMachineFeatureString(t : TargetMachineRef) : Char*
   fun create_target_machine = LLVMCreateTargetMachine(t : TargetRef, triple : Char*, cpu : Char*, features : Char*, level : LLVM::CodeGenOptLevel, reloc : LLVM::RelocMode, code_model : LLVM::CodeModel) : TargetMachineRef
   fun dispose_target_machine = LLVMDisposeTargetMachine(t : TargetMachineRef)
   fun get_target_machine_target = LLVMGetTargetMachineTarget(t : TargetMachineRef) : TargetRef

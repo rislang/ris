@@ -1,0 +1,39 @@
+# A bare prelude for a target with no OS (ESP32-H2 under ESP-IDF): the
+# machine operations, nothing that needs a kernel. The tape is one static
+# buffer that a call fills from the bottom and gives back whole at its end.
+require "../../../../../src/ris/primitives"
+
+lib LibRisBare
+  # The program's tape: 4 KiB in .bss, the linker's to place.
+  $ris_tape : UInt8[4096]
+  # newlib's, in every ESP-IDF image: an overflow stops the program.
+  fun abort : NoReturn
+end
+
+# What checked arithmetic calls on overflow: no exceptions here, so stop.
+fun __crystal_raise_overflow : NoReturn
+  LibRisBare.abort
+end
+
+# Bump allocation on the static tape; `mark`/`release` bracket one call.
+module RisBareTape
+  @@top = 0_u64
+
+  def self.mark -> UInt64
+    @@top
+  end
+
+  def self.release(to: UInt64) -> Nil
+    @@top = to
+  end
+
+  # *size* bytes, 8-aligned, or address 0 when the tape is full.
+  def self.alloc(size: UInt64) -> Pointer(UInt8)
+    start = (@@top &+ 7_u64) & 0xFFFF_FFFF_FFFF_FFF8_u64
+    return Pointer(UInt8).new(0_u64) if start &+ size > 4096_u64
+    @@top = start &+ size
+    pointerof(LibRisBare.ris_tape).as(Pointer(UInt8)) + start.to_i64
+  end
+end
+
+require "./exports"

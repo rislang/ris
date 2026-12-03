@@ -19,7 +19,7 @@ lib LibLLVMMath # llvm.sqrt.f64 llvm.copysign.f64 llvm.fma.f64
   fun sqrt_f32 = "llvm.sqrt.f32"(x : Float32) : Float32
   fun copysign_f64 = "llvm.copysign.f64"(mag : Float64, sgn : Float64) : Float64
   fun copysign_f32 = "llvm.copysign.f32"(mag : Float32, sgn : Float32) : Float32
-  {% if flag?(:aarch64) %}
+  {% if (flag?(:aarch64) || flag?(:riscv64)) %}
     fun fma_f64 = "llvm.fma.f64"(a : Float64, b : Float64, c : Float64) : Float64
     fun fma_f32 = "llvm.fma.f32"(a : Float32, b : Float32, c : Float32) : Float32
   {% end %}
@@ -4606,7 +4606,7 @@ pub struct Math
   # which round each, and answered the neighbour of the fused result for
   # arguments that cancel.
   def self.fma(a: Float64, b: Float64, c: Float64) -> Float64
-    {% if flag?(:aarch64) %}
+    {% if (flag?(:aarch64) || flag?(:riscv64)) %}
       LibLLVMMath.fma_f64(a, b, c)
     {% else %}
       {% if flag?(:x86_64) %}
@@ -4623,7 +4623,7 @@ pub struct Math
   # rounding error, which is exact, sends it to the odd neighbour, which
   # the conversion to a single cannot then misround.
   def self.fma(a: Float32, b: Float32, c: Float32) -> Float32
-    {% if flag?(:aarch64) %}
+    {% if (flag?(:aarch64) || flag?(:riscv64)) %}
       LibLLVMMath.fma_f32(a, b, c)
     {% else %}
       {% if flag?(:x86_64) %}

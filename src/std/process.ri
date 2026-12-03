@@ -88,7 +88,7 @@ module std/process
 # `::Bool` throughout: beside `import std/bool` a bare `Bool` here named
 # that module, `Std::Bool`, and a program importing both did not compile.
 
-{% unless (flag?(:linux) && (flag?(:x86_64) || flag?(:aarch64))) || (flag?(:darwin) && flag?(:aarch64)) || (flag?(:win32) && flag?(:x86_64)) %}
+{% unless (flag?(:linux) && (flag?(:x86_64) || (flag?(:aarch64) || flag?(:riscv64)))) || (flag?(:darwin) && (flag?(:aarch64) || flag?(:riscv64))) || (flag?(:win32) && flag?(:x86_64)) %}
   {% raise "std/process parks a fiber until a child ends, and this target has no runtime to park it in " \
            "(iyi SPEC III.4): Linux, darwin arm64 and Windows x86_64 have one." %}
 {% end %}

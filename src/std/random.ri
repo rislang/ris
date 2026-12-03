@@ -481,10 +481,17 @@ class Random::Secure < Random
                       : "rcx", "r11", "memory"
                       : "volatile")
       {% else %}
+        {% if flag?(:riscv64) %}
+        asm("ecall" : "={x10}"(result)
+                     : "{x17}"(278_i64), "{x10}"(buffer), "{x11}"(count), "{x12}"(0_i64)
+                     : "memory"
+                     : "volatile")
+        {% else %}
         asm("svc #0" : "={x0}"(result)
                      : "{x8}"(278_i64), "{x0}"(buffer), "{x1}"(count), "{x2}"(0_i64)
                      : "memory"
                      : "volatile")
+        {% end %}
       {% end %}
       result
     end
@@ -540,10 +547,17 @@ class Random::Secure < Random
                       : "volatile")
         at = 24
       {% else %}
+        {% if flag?(:riscv64) %}
+        asm("ecall" : "={x10}"(result)
+                     : "{x17}"(80_i64), "{x10}"(fd), "{x11}"(pointerof(stat).as(Void*))
+                     : "memory"
+                     : "volatile")
+        {% else %}
         asm("svc #0" : "={x0}"(result)
                      : "{x8}"(80_i64), "{x0}"(fd), "{x1}"(pointerof(stat).as(Void*))
                      : "memory"
                      : "volatile")
+        {% end %}
         at = 16
       {% end %}
       return false if result != 0_i64

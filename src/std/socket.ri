@@ -1807,7 +1807,7 @@ pub struct IyiSocket
   # Lets this process hold *count* descriptors, raising its soft limit (often
   # 1024) as far as its hard limit allows; false when that is too low.
   def self.ensure_descriptors(count: UInt64) -> Bool
-    {% if flag?(:linux) && (flag?(:x86_64) || flag?(:aarch64)) %}
+    {% if flag?(:linux) && (flag?(:x86_64) || (flag?(:aarch64) || flag?(:riscv64))) %}
       limits = uninitialized StaticArray(UInt64, 2)
       at = pointerof(limits).address.to_i64
       {% if flag?(:x86_64) %}
@@ -2514,7 +2514,7 @@ pub struct IyiSocket
     def self.__sys_dgram_wait(fd: Int32, ms: Int32) -> ::Bool | Cancelled
       IyiSocket.await_readable(fd, ms)
     end
-  {% elsif flag?(:linux) && (flag?(:x86_64) || flag?(:aarch64)) %}
+  {% elsif flag?(:linux) && (flag?(:x86_64) || (flag?(:aarch64) || flag?(:riscv64))) %}
     {% if flag?(:x86_64) %}
       SYS_SOCKET      =  41_i64
       SYS_CONNECT     =  42_i64
@@ -2575,10 +2575,17 @@ pub struct IyiSocket
                       : "rcx", "r11", "memory"
                       : "volatile")
       {% else %}
+        {% if flag?(:riscv64) %}
+        asm("ecall" : "={x10}"(result)
+                     : "{x17}"(number), "{x10}"(a), "{x11}"(b), "{x12}"(c)
+                     : "memory"
+                     : "volatile")
+        {% else %}
         asm("svc #0" : "={x0}"(result)
                      : "{x8}"(number), "{x0}"(a), "{x1}"(b), "{x2}"(c)
                      : "memory"
                      : "volatile")
+        {% end %}
       {% end %}
       result
     end
@@ -2591,10 +2598,17 @@ pub struct IyiSocket
                       : "rcx", "r11", "memory"
                       : "volatile")
       {% else %}
+        {% if flag?(:riscv64) %}
+        asm("ecall" : "={x10}"(result)
+                     : "{x17}"(number), "{x10}"(a), "{x11}"(b), "{x12}"(c), "{x13}"(d), "{x14}"(e)
+                     : "memory"
+                     : "volatile")
+        {% else %}
         asm("svc #0" : "={x0}"(result)
                      : "{x8}"(number), "{x0}"(a), "{x1}"(b), "{x2}"(c), "{x3}"(d), "{x4}"(e)
                      : "memory"
                      : "volatile")
+        {% end %}
       {% end %}
       result
     end
@@ -2607,10 +2621,17 @@ pub struct IyiSocket
                       : "rcx", "r11", "memory"
                       : "volatile")
       {% else %}
+        {% if flag?(:riscv64) %}
+        asm("ecall" : "={x10}"(result)
+                     : "{x17}"(number), "{x10}"(a), "{x11}"(b), "{x12}"(c), "{x13}"(d), "{x14}"(e), "{x15}"(f)
+                     : "memory"
+                     : "volatile")
+        {% else %}
         asm("svc #0" : "={x0}"(result)
                      : "{x8}"(number), "{x0}"(a), "{x1}"(b), "{x2}"(c), "{x3}"(d), "{x4}"(e), "{x5}"(f)
                      : "memory"
                      : "volatile")
+        {% end %}
       {% end %}
       result
     end

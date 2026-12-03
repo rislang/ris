@@ -38,6 +38,10 @@ abstract class Iyi::ABI
       ARM.new(target_machine)
     elsif triple.includes?("avr")
       AVR.new(target_machine, target_machine.cpu)
+    elsif triple.starts_with?("riscv64")
+      RISCV.new(target_machine, 64, target_machine.features.includes?("+d") ? 64 : 0)
+    elsif triple.starts_with?("riscv32")
+      RISCV.new(target_machine, 32, target_machine.features.includes?("+d") ? 64 : (target_machine.features.includes?("+f") ? 32 : 0))
     elsif triple.includes?("wasm32")
       Wasm32.new(target_machine)
     else
