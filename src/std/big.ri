@@ -3295,7 +3295,7 @@ pub struct BigRational
   end
 
   def +(other: Int32 | Int64 | BigInt) -> BigRational
-    self + BigRational.new(other.to_big_i, BigInt.one)
+    self + BigRational.new(BigInt.new(other), BigInt.one)
   end
 
   def -(other: BigRational) -> BigRational
@@ -3303,7 +3303,7 @@ pub struct BigRational
   end
 
   def -(other: Int32 | Int64 | BigInt) -> BigRational
-    self - BigRational.new(other.to_big_i, BigInt.one)
+    self - BigRational.new(BigInt.new(other), BigInt.one)
   end
 
   def *(other: BigRational) -> BigRational
@@ -3311,7 +3311,7 @@ pub struct BigRational
   end
 
   def *(other: Int32 | Int64 | BigInt) -> BigRational
-    self * BigRational.new(other.to_big_i, BigInt.one)
+    self * BigRational.new(BigInt.new(other), BigInt.one)
   end
 
   def /(other: BigRational) -> BigRational
@@ -3321,7 +3321,7 @@ pub struct BigRational
   end
 
   def /(other: Int32 | Int64 | BigInt) -> BigRational
-    self / BigRational.new(other.to_big_i, BigInt.one)
+    self / BigRational.new(BigInt.new(other), BigInt.one)
   end
 
   def **(exp: Int32) -> BigRational
@@ -4037,97 +4037,32 @@ pub struct BigFloat
   end
 end
 
-struct ::Int64
-  def to_big -> Std::Big::BigInt
-    Std::Big::BigInt.new(self)
-  end
-
-  def to_big_i -> Std::Big::BigInt
-    to_big
-  end
-
-  def to_big_d -> Std::Big::BigDecimal
-    Std::Big::BigDecimal.new(self, 0)
-  end
-
-  def to_big_r -> Std::Big::BigRational
-    Std::Big::BigRational.new(self, 1_i64)
-  end
-
-  def +(other: Std::Big::BigInt) -> Std::Big::BigInt
-    to_big + other
-  end
-
-  def -(other: Std::Big::BigInt) -> Std::Big::BigInt
-    to_big - other
-  end
-
-  def *(other: Std::Big::BigInt) -> Std::Big::BigInt
-    to_big * other
-  end
-
-  def ==(other: Std::Big::BigInt) -> Bool
-    other == self
-  end
-
-  def <=>(other: Std::Big::BigInt) -> Int32
-    to_big <=> other
-  end
+pub def add(value: Int32 | Int64, other: BigInt) -> BigInt
+  BigInt.new(value) + other
 end
 
-struct ::Int32
-  def to_big -> Std::Big::BigInt
-    Std::Big::BigInt.new(self.to_i64)
-  end
-
-  def to_big_i -> Std::Big::BigInt
-    to_big
-  end
-
-  def to_big_d -> Std::Big::BigDecimal
-    Std::Big::BigDecimal.new(self, 0)
-  end
-
-  def to_big_r -> Std::Big::BigRational
-    Std::Big::BigRational.new(self, 1)
-  end
-
-  def +(other: Std::Big::BigInt) -> Std::Big::BigInt
-    to_big + other
-  end
-
-  def -(other: Std::Big::BigInt) -> Std::Big::BigInt
-    to_big - other
-  end
-
-  def *(other: Std::Big::BigInt) -> Std::Big::BigInt
-    to_big * other
-  end
-
-  def ==(other: Std::Big::BigInt) -> Bool
-    other == self
-  end
-
-  def <=>(other: Std::Big::BigInt) -> Int32
-    to_big <=> other
-  end
+pub def subtract(value: Int32 | Int64, other: BigInt) -> BigInt
+  BigInt.new(value) - other
 end
 
-struct ::String
-  def to_big_i -> Std::Big::BigInt
-    Std::Big::BigInt.new(self)
-  end
+pub def multiply(value: Int32 | Int64, other: BigInt) -> BigInt
+  BigInt.new(value) * other
+end
 
-  def to_big_d -> Std::Big::BigDecimal
-    Std::Big::BigDecimal.new(self)
-  end
+pub def equal?(value: Int32 | Int64, other: BigInt) -> Bool
+  other == value
+end
 
-  def to_big_r -> Std::Big::BigRational
-    Std::Big::BigRational.new(self)
-  end
+pub def compare(value: Int32 | Int64, other: BigInt) -> Int32
+  BigInt.new(value) <=> other
 end
 
 spec 8.1  # A std module follows the standard its header names (an RFC, a file…
+  add(2, BigInt.new(3)) == 5
+  subtract(2, BigInt.new(3)) == -1
+  multiply(2, BigInt.new(3)) == 6
+  equal?(3_i64, BigInt.new(3))
+  compare(2, BigInt.new(3)) == -1
   a = BigInt.new("12345678901234567890")
   b = BigInt.new("987654321")
   (a + b).to_s == "12345678902222222211"

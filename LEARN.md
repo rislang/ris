@@ -46,11 +46,17 @@ Text parameters take `String` and borrow it; nothing copies it to accept it.
   module's type, in M's module. `trait` and `abstract def` are gone;
   `ris check types --fix` rewrites them and moves own-type impls.
 * `pub` exports. Every `pub def` writes all parameter and return types.
-* Foreign class, struct and module reopenings warn during stage 1.
+* Foreign class, struct and module reopenings warn during rollout.
   Move members to their owner or a function taking the value. A local
   `@[Reopen("reason")]` suppresses that declaration's warning and appears
   in `ris unsafe`; JSON and Colorize keep their marked Object extensions.
   Hard refusal is a later rollout stage. `impl` goes in the module's module.
+* Optional library operations take their value explicitly: `BigInt.new(n)`,
+  `Std::Complex.cis(n)`, `sprintf(format, args)`, `NumberText.format(n)`,
+  `Random.shuffle(array)`, `Std::Regex.gsub(text, pattern, replacement)`
+  and `Unicode.graphemes(text)`. Import the named library APIs first.
+  `StaticArray#shuffle_in_place(generator)` is an owner method and needs
+  no Random dependency in the prelude.
 * No pointers: `s[i]`, `s.byte_at(i)`, `s[a, n]`; a C module is `@[Ffi]`, a
   def `@[PointerUnsafe("why")]`; `forbid ffi, pointer_unsafe` in ris.mod.
 * Errors are union members, no exceptions to catch:

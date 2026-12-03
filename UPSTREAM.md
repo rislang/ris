@@ -293,3 +293,9 @@ writer results stay on the caller's tape in ris.
 Foreign reopening owner warnings and reasoned Reopen marks belong in iyi
 as well (doc/drafts/no-reopen/). Stage 1 retains declaration bodies while
 reporting their resolved owners; JSON and Colorize keep marked extensions.
+
+Stage 2 moves optional library extensions to constructors and explicit
+functions in big, complex, format, number_format, random, regex and
+unicode. StaticArray's in-place shuffle lives with its prelude owner and
+takes a generator without importing std/random. Std's quiet owner-warning
+exemption now lists only the core source/type pairs left for stage 3.

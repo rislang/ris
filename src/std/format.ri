@@ -1,7 +1,7 @@
 # standard: POSIX printf
 # Format strings for iyi.
 #
-# Provides `sprintf`, `printf`, and `String.format` / `String#%` with
+# Provides the imported `sprintf` and `printf` functions with
 # standard format specifiers:
 #
 #   `%[flags][width][.precision]specifier`
@@ -1080,28 +1080,6 @@ end
 
 pub def printf(format_string: String, args: Tuple) -> Nil
   print sprintf(format_string, args)
-end
-
-# Qualified, because a reopening is not inside the module that writes it:
-# `::String` is the prelude's type wherever this file is read, so a bare
-# `sprintf` in one of these bodies is a name `String` does not have -
-# `undefined method 'sprintf' for String.class`, which is R-2b saying so.
-struct ::String
-  def self.format(format_string: String, *args: *T) -> String forall T
-    Std::Format.sprintf(format_string, *args)
-  end
-
-  def %(args: Tuple) -> String
-    Std::Format.sprintf(self, *args)
-  end
-
-  def %(arg) -> String
-    Std::Format.sprintf(self, arg)
-  end
-
-  def %(*args: *T) -> String forall T
-    Std::Format.sprintf(self, *args)
-  end
 end
 
 spec 8.1  # A std module follows the standard its header names (an RFC, a file…

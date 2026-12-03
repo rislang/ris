@@ -443,10 +443,10 @@ mutate "an empty match that eats a byte" '        pos = a
         forbid = a' '        pos = a + 1
         forbid = -1'
 mutate "a word boundary that is never one" 'before != after' 'false'
-mutate "matches? that spans the whole text" '!pattern.find(self).nil?' 'pattern.match?(self)'
+mutate "matches? that spans the whole text" '!pattern.find(text).nil?' 'pattern.match?(text)'
 mutate "a block replacement that is ignored" 'io << yield text[a, b - a]' 'io << text[a, b - a]'
 mutate "a run of classes that matches on its first byte alone" '      return false if table[src[i + j].to_i32] == 0_u8' '      return false if table[src[i].to_i32] == 0_u8'
-mutate "a table's missing entry kept as the match" '    pattern.replace(self) { |match| table[match]? || "" }' '    pattern.replace(self) { |match| table[match]? || match }'
+mutate "a table's missing entry kept as the match" '  pattern.replace(text) { |match| table[match]? || "" }' '  pattern.replace(text) { |match| table[match]? || match }'
 mutate "an automaton that keeps every bit" '      state = (state.unsafe_shl(1_u64) | heads) & masks[src[i].to_i32]' '      state = state.unsafe_shl(1_u64) | heads'
 mutate "a literal looked for from one byte past where it may start" '    text.byte_index(literal, from)' '    text.byte_index(literal, from + 1)'
 mutate "a pattern that forgets its source" 'runs, pattern, options' 'runs, "", options'

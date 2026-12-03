@@ -1088,3 +1088,25 @@ struct Array::View(T)
     String.build(16 * (size + 1)) { |writer| writer.append_value(self) }
   end
 end
+
+struct StaticArray(T, N)
+  # Shuffle the array that holds its elements inline, using a generator:
+  # the other library's `StaticArray#shuffle!`, the same draws in the same
+  # order, so a seeded generator puts the elements where it would. Its
+  # sample of noise does exactly this to a 256-entry permutation table.
+  @[NoSpec("Moved from std/random; reopen_owner.sh proves the owner method")]
+  def shuffle_in_place(random) -> self
+    rng = random
+    elements = pointerof(@buffer)
+    i = N - 1
+    while i > 0
+      j = rng.rand(i + 1)
+      raise "shuffle index out of range" if j < 0 || j > i
+      tmp = elements[i]
+      elements[i] = elements[j]
+      elements[j] = tmp
+      i = i - 1
+    end
+    self
+  end
+end

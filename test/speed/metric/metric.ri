@@ -1156,7 +1156,7 @@ end
 # ---------------------------------------------------------------------------
 # RegexDna
 #
-# `f.scan(@seq).size` is `Regex#scan`: `String#scan` would answer match
+# `f.scan(@seq).size` is `Regex#scan`: `Std::Regex.scan` answers match
 # data in Crystal.
 # ---------------------------------------------------------------------------
 
@@ -1714,7 +1714,7 @@ def generate_coordinates(n: Int32) -> Array(Coord)
       r.next_float.round(10),
       r.next_float.round(10),
       r.next_float.round(10),
-      "#{letters.sample(6, r).join} #{r.rand(10000)}")
+      "#{Random.sample(letters, 6, r).join} #{r.rand(10000)}")
   end
   data
 end

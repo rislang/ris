@@ -1621,7 +1621,7 @@ class Iyi::TopLevelVisitor < Iyi::SemanticVisitor
     end
   end
 
-  # Stage 1: retain bodies and warn outside the unmigrated std sources.
+  # Retain bodies and warn, except for the core sites left for stage 3.
   private def ris_check_reopening(node, type : Type, annotations)
     marked = ris_check_reopen_mark(annotations)
     return unless @program.iyi_prelude?
@@ -1630,15 +1630,45 @@ class Iyi::TopLevelVisitor < Iyi::SemanticVisitor
     owner = @program.ris_type_owners[type] ||=
       ris_declaration_owner(type.locations.try(&.first?))
     return if marked || writer == owner
-    # Std's own sites migrate in later stages. Importing them must stay
-    # quiet; a user's reopening of a std type still gets the owner check.
     if file = node.location.try(&.original_filename)
-      return if iyi_std_source?(file)
+      return if iyi_std_source?(file) && ris_pending_core_reopening?(file, type)
     end
     @program.warnings.add_warning_at(node.location.try(&.expanded_location),
       "Cannot reopen #{type} here; it belongs to #{owner}. " \
       "Move the declaration into an owner fragment, or write a function " \
       "in #{writer} taking #{type} as an argument.")
+  end
+
+  # Exact source/type pairs, not a blanket privilege for std libraries.
+  # The format file is mixed: only its core helpers remain quiet.
+  private def ris_pending_core_reopening?(file : String, type : Type) : Bool
+    name = type.to_s.split('(', 2).first
+    case File.basename(file)
+    when "atomic.ri"    then {"IyiAtomic", "Atomic"}.includes?(name)
+    when "bit_array.ri" then name == "BitArray"
+    when "bool.ri"      then name == "Bool"
+    when "enum.ri"      then name == "Enum"
+    when "file.ri"      then {"File", "IyiIO"}.includes?(name)
+    when "float.ri"
+      {"Int8", "Int16", "Int32", "Int64", "Int128",
+       "UInt8", "UInt16", "UInt32", "UInt64", "UInt128",
+       "Float32", "Float64"}.includes?(name)
+    when "int.ri"
+      {"Int", "Int8", "Int16", "Int32", "Int64", "Int128",
+       "UInt8", "UInt16", "UInt32", "UInt64", "UInt128",
+       "Float64", "String"}.includes?(name)
+    when "format.ri"            then {"IyiBig", "IyiFloatText"}.includes?(name)
+    when "io.ri"                then name == "IyiIO"
+    when "named_tuple.ri"       then name == "NamedTuple"
+    when "number.ri"            then {"Number", "Float64"}.includes?(name)
+    when "reference_storage.ri" then name == "Reference"
+    when "set.ri"               then name == "Set"
+    when "static_array.ri"      then name == "StaticArray"
+    when "symbol.ri"            then name == "Symbol"
+    when "tuple.ri"             then {"Tuple", "NamedTuple"}.includes?(name)
+    when "env.ri"               then name == "ENV"
+    else                             false
+    end
   end
 
   private def ris_check_reopen_mark(annotations) : Bool

@@ -172,7 +172,7 @@ assert_true(s_block == 20, "sample with custom block")
 ten = MinimalSeq(Int32).new([1, 2, 3, 4, 5, 6, 7, 8, 9, 10])
 ten_picked = ten.sample(3, Random.new(5))
 assert_equal("7,8,4", ten_picked.join(","), "a collection samples three as an array does")
-assert_true(ten.sample(Random.new(3)) == ten.to_a.sample(Random.new(3)), "a collection samples one as an array does")
+assert_true(ten.sample(Random.new(3)) == Random.sample(ten.to_a, Random.new(3)), "a collection samples one as an array does")
 assert_true(ten.sample(3).uniq.size == 3, "sample(3) is three distinct elements")
 puts "  sample(n) is a count, and chooses what an array chooses"
 
