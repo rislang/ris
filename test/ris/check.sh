@@ -515,6 +515,14 @@ else
   echo "FAILED   unified module: $out"; status=1
 fi
 
+# Stage 1 owner diagnostics run through the real build command.
+out=$(RIS="$RIS" bash test/cli/reopen_owner.sh 2>&1)
+if [ "$?" -eq 0 ]; then
+  printf '%s\n' "$out"
+else
+  echo "FAILED   reopen owner: $out"; status=1
+fi
+
 # Runtime storage has no application API.
 expect message_storage_private 'undefined constant RisMessagePool'
 

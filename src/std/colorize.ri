@@ -478,6 +478,7 @@ pub struct Colorize
   end
 end
 
+@[Reopen("Colorize keeps the optional receiver styling API")]
 class ::Object
   include Std::Colorize::Colorize::ObjectExtensions
 end

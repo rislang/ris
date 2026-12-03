@@ -288,3 +288,7 @@ writer results stay on the caller's tape in ris.
 
 * std/log_text: give exported generic `LogField.text` an explicit type
   parameter so standalone interface compilation can carry its signature.
+
+Foreign reopening owner warnings and reasoned Reopen marks belong in iyi
+as well (doc/drafts/no-reopen/). Stage 1 retains declaration bodies while
+reporting their resolved owners; JSON and Colorize keep marked extensions.

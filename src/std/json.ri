@@ -4162,6 +4162,7 @@ end
 # was tried first, and a name is looked up from where it is written: from
 # this module, `Std::Time::Time` was refused as not imported here
 # (iyi SPEC R-1), and a program's private type was an undefined constant.
+@[Reopen("JSON dispatches union values through the held member")]
 class ::Object
   def __json_write(json: ::Std::Json::Builder) -> Nil
     ::Std::Json::JSON.write_value(self, json)
