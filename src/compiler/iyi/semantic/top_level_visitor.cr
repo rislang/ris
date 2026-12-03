@@ -61,6 +61,40 @@ class Iyi::TopLevelVisitor < Iyi::SemanticVisitor
     ReferenceStorageType
   end
 
+  def visit(node : ModuleHeader)
+    if file = node.location.try(&.original_filename)
+      @program.ris_file_owners[file] = node.path.join("/")
+    end
+    false
+  end
+
+  def visit_any(node)
+    unless node.is_a?(ClassDef) || node.is_a?(ModuleDef) ||
+           node.is_a?(Annotation) || node.is_a?(Expressions) ||
+           node.is_a?(VisibilityModifier) || node.is_a?(Call) ||
+           node.is_a?(MacroExpression) || node.is_a?(MacroIf) ||
+           node.is_a?(MacroFor) || node.is_a?(Nop)
+      ris_refuse_misplaced_reopen
+    end
+    super
+  end
+
+  def end_visit_any(node)
+    if node.is_a?(Call) && !node.expanded
+      ris_refuse_misplaced_reopen
+    end
+    super
+  end
+
+  private def ris_refuse_misplaced_reopen
+    @annotations.try &.each do |ann|
+      if ann.path.names == ["Reopen"]
+        ann.raise "@[Reopen] marks a class, struct or module declaration. " \
+                  "Put the reasoned mark on the reopening declaration."
+      end
+    end
+  end
+
   def visit(node : ClassDef)
     check_outside_exp node, "declare class"
 
@@ -93,6 +127,7 @@ class Iyi::TopLevelVisitor < Iyi::SemanticVisitor
 
     if type
       type = type.remove_alias
+      ris_check_reopening(node, type, annotations)
 
       unless type.is_a?(ClassType)
         node.raise "#{name} is not a #{node.struct? ? "struct" : "class"}, it's a #{type.type_desc}"
@@ -139,6 +174,11 @@ class Iyi::TopLevelVisitor < Iyi::SemanticVisitor
         type.declare_instance_var("@type_id", @program.int32)
         type.can_be_stored = false
       end
+    end
+
+    if created_new_type
+      ris_check_reopen_mark(annotations)
+      @program.ris_type_owners[type] = ris_declaration_owner(node.location)
     end
 
     type.private = true if node.visibility.private?
@@ -1518,6 +1558,7 @@ class Iyi::TopLevelVisitor < Iyi::SemanticVisitor
 
     if type
       type = type.remove_alias
+      ris_check_reopening(node, type, annotations) unless node.iyi_unit?
 
       unless type.module?
         node.raise "#{name} is not a module, it's a #{type.type_desc}"
@@ -1540,6 +1581,8 @@ class Iyi::TopLevelVisitor < Iyi::SemanticVisitor
         type = NonGenericModuleType.new @program, scope, name
       end
       scope.types[name] = type
+      ris_check_reopen_mark(annotations)
+      @program.ris_type_owners[type] = ris_declaration_owner(node.location)
     end
 
     type.private = true if node.visibility.private?
@@ -1576,6 +1619,49 @@ class Iyi::TopLevelVisitor < Iyi::SemanticVisitor
       else                      false
       end
     end
+  end
+
+  # Stage 1: retain bodies and warn outside the unmigrated std sources.
+  private def ris_check_reopening(node, type : Type, annotations)
+    marked = ris_check_reopen_mark(annotations)
+    return unless @program.iyi_prelude?
+    return if node.is_a?(ModuleDef) && node.iyi_unit?
+    writer = ris_declaration_owner(node.location)
+    owner = @program.ris_type_owners[type] ||=
+      ris_declaration_owner(type.locations.try(&.first?))
+    return if marked || writer == owner
+    # Std's own sites migrate in later stages. Importing them must stay
+    # quiet; a user's reopening of a std type still gets the owner check.
+    if file = node.location.try(&.original_filename)
+      return if iyi_std_source?(file)
+    end
+    @program.warnings.add_warning_at(node.location.try(&.expanded_location),
+      "Cannot reopen #{type} here; it belongs to #{owner}. " \
+      "Move the declaration into an owner fragment, or write a function " \
+      "in #{writer} taking #{type} as an argument.")
+  end
+
+  private def ris_check_reopen_mark(annotations) : Bool
+    marked = false
+    annotations.try &.each do |ann|
+      next unless ann.path.names == ["Reopen"]
+      reason = ann.args.first?
+      unless ann.args.size == 1 && ann.named_args.nil? &&
+             reason.is_a?(StringLiteral) && !reason.value.blank?
+        ann.raise "@[Reopen] requires one nonblank reason string: " \
+                  "write `@[Reopen(\"library-specific reason\")]`."
+      end
+      marked = true
+    end
+    marked
+  end
+
+  private def ris_declaration_owner(location : Location?) : String
+    return "prelude" unless file = location.try(&.original_filename)
+    return "prelude" if TapeRules.runtime?(@program, location)
+    @program.iyi_module_paths[file]? ||
+      @program.iyi_artifact_modules[file]? ||
+      @program.ris_file_owners[file]? || File.expand_path(file)
   end
 
   private def check_reopened_generic(generic, node, new_type_vars)
@@ -3170,8 +3256,16 @@ class Iyi::TopLevelVisitor < Iyi::SemanticVisitor
       else
         prefix = path.clone
         prefix.names.pop
-        iyi_check_not_reopening(node, path, prefix)
-        lookup_type_def_name_creating_modules prefix
+        if (node.is_a?(ClassDef) || node.is_a?(ModuleDef)) &&
+           node.location.try(&.original_filename).try(&.ris_source?)
+          resolved = current_type.lookup_path(prefix).as?(Type) ||
+                     program.lookup_path(prefix).as?(Type)
+          resolved.try(&.remove_alias) ||
+            lookup_type_def_name_creating_modules(prefix)
+        else
+          iyi_check_not_reopening(node, path, prefix)
+          lookup_type_def_name_creating_modules prefix
+        end
       end
 
     check_type_is_type_container(scope, path)

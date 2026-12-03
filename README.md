@@ -10,7 +10,7 @@ built on [iyi](https://github.com/iyilang/iyi), a fork of Crystal. Source:
 * **Ruby**: code that reads like prose; blocks, `each`, `map`, `do … end`.
 * **Crystal**: static types, nil-safety, native code through LLVM.
 * **iyi**: fast modular rebuilds; `check`, `fix`, `lsp`, `mcp` for agents.
-* **Rust**: `pub`, `impl`, closed classes, errors as return values.
+* **Rust**: `pub`, `impl`, errors as return values.
 * **Go**: imports by URL (`github.com/…`), one `fmt`, fibers; messages
   through RisBoard.
 * **Goose**: tape memory, bump-allocated and freed at once, with no GC.

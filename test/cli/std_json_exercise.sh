@@ -233,7 +233,7 @@ else
   mkdir -p "$WORK/patched_dup/std"
   "$PY" - <<PY
 src = open("$REPO/src/std/json.ri").read()
-old = 'fail("duplicate key \\'#{key_s(name_at, name_size, name_flags)}\\'")'
+old = 'bail("duplicate key \\'#{key_s(name_at, name_size, name_flags)}\\'")'
 if src.count(old) != 2:
     raise SystemExit("patch site missing")
 open("$WORK/patched_dup/std/json.ri", "w").write(src.replace(old, "nil"))

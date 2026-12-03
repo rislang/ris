@@ -38,6 +38,10 @@ module Iyi
     # module is a mixin, never a contract.
     getter ris_field_modules = Set(Type).new
 
+    # First declaration owns the resolved identity, including root types.
+    getter ris_type_owners = Hash(Type, String).new.compare_by_identity
+    getter ris_file_owners = {} of String => String
+
     # ris: why *type* can't be a bound (SPEC 7.8), naming the safe form.
     # A module is a contract only when it expects something and has no
     # instance fields and no `include`.
@@ -552,9 +556,7 @@ module Iyi
     # unless `--emit-rimod` asked for artifacts.
     getter iyi_exported_owners = Set(Type).new
 
-
     property? iyi_prelude = true
-
 
     # ris: true when the prelude is iyi's, whose tape defines the scope
     # marks (`__iyi_scope_mark`) the normalizer wraps bodies in. Crystal's
@@ -924,7 +926,6 @@ module Iyi
     getter iyi_usings = {} of String => Array(String)
 
     getter iyi_module_requires = {} of String => Array(String)
-
 
     # iyi: the method bodies each file's module has to ship, by absolute
     # filename and then by `IyiMod.mono_body_key` (iyi SPEC IV.2, `MonoBodies`).
@@ -1450,6 +1451,7 @@ module Iyi
       # ris: `@[PointerUnsafe("reason")]` on a def lets its body use raw
       # pointers without calling C (`Iyi::FfiBoundaryChecker`).
       types["PointerUnsafe"] = AnnotationType.new self, self, "PointerUnsafe"
+      types["Reopen"] = AnnotationType.new self, self, "Reopen"
       # ris: `@[NoSpec("reason")]` on a def or module: `ris check spec`
       # asks it no proof (SPEC 6.8). It lifts no safety rule.
       types["NoSpec"] = AnnotationType.new self, self, "NoSpec"

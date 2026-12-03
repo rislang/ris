@@ -1,8 +1,9 @@
 # Draft: a type has one owner
 
-Status: revised after EGM review 2, 2026-12-03. Draft only; no
-implementation or SPEC change. The revised proposal needs review before
-implementation or a SPEC change.
+Status: user decision recorded 2026-12-03. Stage 1 is authorized:
+warning-only owner checks and reasoned `@[Reopen("reason")]` marks.
+No SPEC change yet. JSON's and Colorize's Object extensions stay marked;
+`dispatch_member` is deferred to a separate, later proposal.
 Companion: doc/drafts/unified-module/draft.md, especially rule 2.
 
 ## Terms
@@ -10,8 +11,8 @@ Companion: doc/drafts/unified-module/draft.md, especially rule 2.
 * Owner: the compilation module that declares a type, recorded in its
   export metadata. The prelude is one owner even though its source is
   split among src/ris/*.ri files. A file is not necessarily an owner.
-* Reopening: a later class or struct declaration resolving to an existing
-  type. Leading `::` selects a root name; it grants no ownership.
+* Reopening: a later class, struct or module declaration resolving to an
+  existing type. Leading `::` selects a root name; it grants no ownership.
 * Foreign type: a type whose owner differs from the current module.
 * R-1 and R-3: the normative baseline for this proposal is Part I of
   doc/archive/iyi/SPEC.md: dependency export metadata only, and no open
@@ -66,7 +67,11 @@ An impl is a checked contract, not a spelling for arbitrary extensions.
 5. A library-specific operation that would make the owner import its
    consumer becomes a free def or namespace function in that library.
    Pass the receiver as an argument. Keep private storage private.
-6. No exemption for std and no global switch. SPEC 7.8 governs includes
+6. A local `@[Reopen("reason")]` mark permits a foreign reopening. It
+   requires one nonblank reason string and is listed by `ris unsafe`.
+   JSON's and Colorize's `class ::Object` extensions stay under this mark.
+   All other unmarked foreign reopenings remain subject to refusal.
+   No exemption for std and no global switch. SPEC 7.8 governs includes
    and impls, including existing legal std/traits and std/enumerable impls.
 
 The owner check reads resolved declarations and the current module's
@@ -118,10 +123,10 @@ declaration. IyiBig is prelude-owned: src/ris/float.ri declares its body.
 | symbol:7 | Owner fragment | |
 | tuple:9,137 | Owner fragments | No homogeneous Indexable Elem |
 | big:4040,4078,4116 | Big constructors and named functions | Optional Big |
-| colorize:481 | Colorize.colorize | Optional styling; see API below |
+| colorize:481 | Keep marked Object extension | User decision 2026-12-03 |
 | complex:285 | Complex functions | Optional Complex and trigonometry |
 | format:1089 | Format.sprintf | Optional format parser |
-| json:4165 | JSON member dispatch below | Union hook must be replaced |
+| json:4165 | Keep marked Object extension | User decision 2026-12-03 |
 | number_format:56,100 | NumberText functions | Presentation policy |
 | random:571,623 | Random functions | Library source of randomness |
 | regex:2316 | Regex functions or pattern methods | Library Regex types |
@@ -159,8 +164,9 @@ later work, not a prerequisite API redesign in this proposal.
   use local names. Declare them locally and import explicitly; retain
   an alias only if it resolves to that same library-owned identity.
 
-### Colorize API and callers
+### Colorize API and callers (deferred alternative)
 
+The Object extension stays. A later API proposal could replace it.
 For value: T, each overload returns Colorize::Object(T):
 
 * `Colorize.colorize(value: T)`
@@ -176,7 +182,7 @@ and test/ris/std_small_tape.ri, plus examples in colorize.ri's comments.
 The compiler's src/compiler/iyi/program.cr also calls `.colorize`, but
 uses Crystal's library; it is outside this ris API migration.
 
-### JSON member dispatch
+### JSON member dispatch (later proposal)
 
 json.ri:3810-3830 explicitly tests whether T is a union. Its union branch
 calls the inherited hook; the non-union branches select enum handling or
@@ -248,41 +254,28 @@ are selected independently, rather than seeing the merged union, and
 that source-free artifact calls preserve this behavior. This inspection
 establishes the limitation, not that such a compiler change is impossible.
 
-### Open question
+### Decided: Object extensions stay
 
-Which minimal member-dispatch facility should replace the JSON hook?
+User decision, 2026-12-03: keep JSON's and Colorize's `class ::Object`
+extensions. Each declaration carries `@[Reopen("reason")]`, with its
+library-specific reason visible in `ris unsafe`. The refusal continues
+to apply to all other unmarked foreign reopenings.
 
-1. A resolved-type macro branch facility: enumerate union members as
-   opaque compiler type references, then emit narrowed branches calling
-   write_value. Cost: extend macro/type-reference and artifact handling;
-   avoid the failed name interpolation described at json.ri:4161-4169.
-2. A compiler `dispatch_member` block as above. Reuse receiver tag
-   dispatch, but add independent block typing per member and metadata
-   support. That typing is required new work, not an existing facility.
-3. An owner-side generic dispatch hook in the prelude taking a callback.
-   It already gets narrowed self through ordinary union method dispatch;
-   no new receiver narrowing is needed. Its decisive risk is the shared
-   block typed for all members, which can see their union. It also adds a
-   permanent universal method and callback/artifact obligations. Merely
-   writing `yield self` does not solve independent block instantiation.
-
-Keep 2 as the preferred direction, conditional on the prototype above.
-It states the missing typing operation directly without adding a
-universal prelude method. Option 1 remains possible if opaque references
-can cross artifacts; that is unproven. Option 3 can be reconsidered if a
-callback design proves independent typing within R-1. No JSON-specific
-intrinsic or prelude dependency on std/json is proposed. The choice is
-reopened on feasibility, not settled by existing union dispatch; JSON
-migration stays gated on a reviewed, proven replacement.
+`dispatch_member` and the alternatives above are later proposal material.
+They are not prerequisites for this rollout. No JSON or Colorize API or
+caller migration is part of this decision.
 
 ## Staged rollout and verification
 
 1. Add owner identities and declaration checks in warning-only mode,
-   including modules and source-free artifacts. Freeze owner fragment
-   build membership. Existing code remains buildable while inventoried.
+   including modules. Accept and validate reasoned Reopen marks, list
+   them in `ris unsafe`, and mark JSON and Colorize. Existing code stays
+   buildable while inventoried. Do not enable refusal or change SPEC.
+   Source-free artifact ownership and fixed owner-fragment build
+   membership must be verified before the hard-refusal stage.
 2. Migrate library sites and their callers together as explicit API
-   breaks. Prove JSON member dispatch before removing its Object hook.
-   Remove Colorize's include after its function API and callers work.
+   breaks, except the decided marked JSON and Colorize extensions.
+   Their existing APIs stay; member dispatch is a separate later proposal.
 3. Register/relocate core owner fragments and consolidate storage and
    includes. Resolve module adapters and all warnings, then enable hard
    refusal. Each stage may span multiple commits; no single-commit move.
@@ -299,20 +292,95 @@ each supported member's output to serialization outside a union.
 
 Run full ris check and artifact gates at each rollout stage. A future
 SPEC change needs reviewed draft, CHANGELOG and UPSTREAM.md entry (this
-is an iyi R-3 fix). This revision changes only the draft; no runtime or
-tape lifetime rule changes and no benchmark step is requested.
+is an iyi R-3 fix). Stage 1 changes no SPEC or tape lifetime rule;
+no benchmark step is requested.
+
+### Stage 1 execution contract
+
+Modify these existing files; create only the named CLI test:
+
+* src/compiler/iyi/semantic/top_level_visitor.cr
+* src/compiler/iyi/types.cr, only if the identity map needs type support
+* src/compiler/iyi/program.cr
+* src/compiler/iyi/command/unsafe.cr and the two compiler entry help texts
+* src/std/json.ri and src/std/colorize.ri
+* test/ris/check.sh
+* UPSTREAM.md
+* Create test/cli/reopen_owner.sh, with fixtures generated in its temp dir
+
+Program keeps an identity-keyed Type-to-owner map. Owners are compilation
+module identities, never a type's spelling. Use the existing module/file
+mapping, including artifact declaration metadata, to map a source location
+to its compilation module. Files without a module header are their own
+compilation units; prelude files share the designated prelude identity.
+Record a new type's current unit at its first semantic declaration.
+For an existing type missing from the map, use its original declaration
+metadata; compiler-created types without declarations belong to prelude.
+Normalize artifact module identities through the existing loaded-module
+mapping, rather than comparing absolute paths from different machines.
+Source-free declarations must receive the same warnings as source ones.
+Do not silently treat an artifact's replay file as its owning module.
+Fixed fragment membership and its persisted artifact representation stay
+stage 3 work; stage 1 does not authorize ownership reassignment.
+
+In ClassDef and ModuleDef visitors, compare the current unit with the
+resolved Type after remove_alias and before visiting the declaration body.
+Compiler-generated module-header wrappers are unit declarations, not
+foreign reopenings. For macro output use the expansion writer's current
+compilation unit, consistently with original_filename; macro author
+reachability does not confer ownership. A resolved alias uses its target.
+Preserve the resolved prefix rather than creating a shadow namespace.
+Bypass the early iyi_check_not_reopening refusal only for these two AST
+kinds so the post-resolution warning can run; retain other declarations'
+existing checks. Test the formerly refused qualified-path case explicitly.
+
+Register Reopen as a builtin annotation in Program. On each declaration,
+require exactly one nonblank StringLiteral argument and no named args.
+Invalid marks are errors even during warning-only rollout. Permit the
+mark only on class, struct or module declarations; a local declaration
+may carry it but receives no exemption beyond that declaration. A valid
+mark suppresses only that declaration's foreign-owner warning, never
+checks on nested declarations. It cannot bypass SPEC 7.8 include checks.
+Emit a warning using the refusal template for each unmarked foreign
+declaration, once per source/expansion declaration in a compilation.
+Warnings retain successful exit status and do not remove declaration
+contents. There is no flag that enables hard refusal in stage 1.
+
+List Reopen and its literal reason in unsafe_marks and unsafe help using
+the existing parsed-source scanner. Like other marks, a malformed mark
+can appear in that syntax listing; compiler validation is authoritative.
+Mark only JSON's and Colorize's root Object declarations with distinct
+library reasons; preserve their APIs and callers.
+
+The new CLI gate runs through the existing build command and is called
+from test/ris/check.sh. Assert successful compilation plus warnings for
+foreign classes, structs, modules, aliases, qualified and nested paths,
+empty bodies, constants and storage, including macro-generated forms.
+Assert no warning for owner declarations or a marked declaration, and
+that a mark does not suppress an unmarked nested foreign declaration.
+Check invalid arity, named args, nonliteral and blank reasons, invalid
+def placement, unsafe listing and the two library reasons. Check that
+Colorize::Object resolves to its wrapper and an alias to root Object
+warns. Exercise source-free artifact declarations with source removed;
+owner identity must survive that available metadata path. A metadata
+gap is a reported stage 1 failure, not a reason to suppress warnings.
+Keep existing JSON union serialization and Colorize tests green.
+The dispatch_member-specific matrix belongs to its later proposal.
+Run the new gate, relevant compiler tests and full ris check before
+reporting stage 1 complete; hard refusal and migrations remain later.
 
 ## For a Ruby programmer
 
-Ruby permits `class ::String` anywhere. ris lets the owner define String
-and lets another library accept a String. Importing that library does
-not patch String for the rest of the program.
+Ruby permits `class ::String` anywhere. The proposed ris rule puts String
+members with their owner, with local reasoned marks for exceptions.
+Stage 1 only warns: an unmarked imported library can still patch String
+until the later hard-refusal stage. JSON and Colorize stay marked.
 
 | Ruby habit | ris form |
 |---|---|
 | Reopen Integer for a core operation | Change its owning declaration |
-| Reopen String for JSON | Explicit JSON API; union dispatch needs work |
-| Include coloring into Object | `Colorize.colorize(value, :red)` |
+| Reopen Object for JSON | Local `@[Reopen("JSON union dispatch")]` |
+| Include coloring into Object | Local `@[Reopen("Colorize API")]` |
 | Add a real foreign-type contract | `impl M for X` in M's module |
 | Give your own type a mixin | `include M` in its first declaration |
 

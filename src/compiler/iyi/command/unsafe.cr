@@ -13,7 +13,7 @@ class Iyi::Command
 
         List every mark that lifts a safety rule, one per line as
         `file:line: mark`: @[Ffi] modules, @[PointerUnsafe] defs with
-        their reasons, @[TaskClosureUnsafe], and @[TapeUnsafe] defs.
+        their reasons, @[TaskClosureUnsafe], @[TapeUnsafe], and @[Reopen].
         The source is every .ri
         and .ri file under each directory (default: the current one),
         except hidden directories and lib/. A manifest's `forbid` line
@@ -65,7 +65,7 @@ class Iyi::Command
       case node.path.names
       when ["Ffi"], ["TapeUnsafe"]
         block.call(node, "@[#{node.path.names.first}]")
-      when ["PointerUnsafe"], ["TaskClosureUnsafe"]
+      when ["PointerUnsafe"], ["TaskClosureUnsafe"], ["Reopen"]
         reason = node.args.first?
         reason = reason.value if reason.is_a?(StringLiteral)
         block.call(node, "@[#{node.path.names.first}] #{reason}")

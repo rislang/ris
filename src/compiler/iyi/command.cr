@@ -63,7 +63,7 @@ class Iyi::Command
         run (default)            build and run program
         spec                     the spec's clauses and the tests naming them
         test                     run every *_test.ri: exit 0 passes, anything else fails
-        unsafe                   list @[Ffi], @[PointerUnsafe] and @[TapeUnsafe] marks
+        unsafe                   list safety marks, including @[Reopen]
         tool                     run a tool
         help, --help, -h         show this help
         version, --version, -v   show version

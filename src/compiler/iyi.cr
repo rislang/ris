@@ -45,7 +45,7 @@ module Iyi
         test         run every *_test.ri: exit 0 passes, else fails
         spec         the spec's clauses and the tests that name them
         heap         census reachable heap sites; --user omits libraries
-        unsafe       list the @[Ffi], @[PointerUnsafe] and @[TapeUnsafe] marks
+        unsafe       list safety marks, including @[Reopen]
         lsp          serve the language over stdio (editors, agents)
         mcp          serve the compiler's verbs as MCP tools over stdio
         daemon       hold the prelude analysed between builds
@@ -79,7 +79,6 @@ module Iyi
   # worked. A command that answers in another language is worse than one that
   # says where it went.
   CRYSTAL_ONLY = %w(eval)
-
 
   # What this language has in place of a Crystal verb it does not carry.
   # The refusal used to end with "run it with the `crystal` binary in this
