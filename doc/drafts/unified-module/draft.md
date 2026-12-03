@@ -40,7 +40,7 @@ required method).
 | methods a type must write        | `expect def quack -> String`      |
 | own type takes a module          | `include Duck` in its body        |
 | type of another module takes one | `impl Hashable for Int16`         |
-| a module asks for another        | `module Num has Comparable`       |
+| a module asks for another        | `expect Comparable` in its body   |
 | bound                            | `where T has Duck`                |
 
 `trait` and `abstract def` are removed (`abstract class` stays: no
@@ -61,7 +61,8 @@ pub module Comparable
   end
 end
 
-pub module Num has Comparable
+pub module Num
+  expect Comparable
   expect def self.zero -> self
   expect def add(other: self) -> self
 end
@@ -100,7 +101,7 @@ def max -> Elem where Elem has Comparable
 
 1. `include M` in a type's body: the type gets M's instance methods
    and fields (as Ruby) and must answer every `expect def` of M and
-   of the modules M `has`. Checked at that body: M's declaration and
+   of the modules M `expect`s. Checked at that body: M's declaration and
    the type's own (R-1).
 2. `include` stands only in the declaration that first declares the
    type, in its own module. `struct ::Int32` in another module still
@@ -117,8 +118,9 @@ def max -> Elem where Elem has Comparable
    superclass or an included module, with every parameter and the
    result written (no inference: R-1 needs no body). Default methods
    of M reach the type through `include` or `impl` alike.
-5. `module A has B`: whoever takes A must take B as well, by its own
-   `include B` or an `impl B` legal under rule 3, written before A in
+5. `expect B` in module A's body (user decision 2026-12-03, replacing
+   a header `module A has B`): whoever takes A must take B as well,
+   by its own `include B` or an `impl B` legal under rule 3, written before A in
    the same body or module (iyi's dependency order); A gives nothing
    of B (iyi "a requirement, not an inclusion").
 6. A generic type includes for all its parameters: `class Box(T)`
@@ -175,7 +177,7 @@ Messages, each naming the safe form:
 
 ## Migration (one commit, roundtrip gates green)
 
-* `trait X` -> `module X`, `trait A has B` -> `module A has B`
+* `trait X` -> `module X`, `trait A has B` -> `module A` + `expect B`
   (17 lines in src).
 * `abstract def` -> `expect def` (36 in src).
 * own-type `impl M for X` -> `include M` + the block's defs moved into
