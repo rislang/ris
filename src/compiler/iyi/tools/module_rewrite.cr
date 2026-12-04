@@ -31,6 +31,10 @@ module Iyi
         text = moved[0]
         count += moved[1]
       end
+      if extended = impls_to_extend(text, filename)
+        text = extended[0]
+        count += extended[1]
+      end
       count > 0 ? {text, count} : nil
     rescue ex : CodeError
       STDERR.puts "ris_module_rewrite: #{filename}: #{ex.message}" if ENV["RIS_REWRITE_DEBUG"]?
@@ -112,7 +116,7 @@ module Iyi
       end
 
       def visit(node : ImplDef) : Bool
-        @impls << {node, @prefix.dup}
+        @impls << {node, @prefix.dup} unless node.ris_extend?
         false
       end
 
@@ -202,6 +206,51 @@ module Iyi
         end
       end
       {result, moved}
+    end
+
+    # `impl M for X [forall T [has N]]` -> `extend X with M [where T has
+    # N]`, one line with no `end` when the body is empty (SPEC 7.8). std's
+    # core impls wait for no-reopen stage 3 and are left alone.
+    private def self.impls_to_extend(text : String, filename : String) : {String, Int32}?
+      return nil unless text.includes?("impl")
+      return nil if ::Path[filename].to_posix.to_s.includes?("/src/std/")
+      finder = Finder.new
+      parser(text, filename).parse.accept finder
+      return nil if finder.impls.empty?
+      lines = text.lines(chomp: false)
+      replaced = {} of Int32 => String
+      removed = Set(Int32).new
+      finder.impls.each do |(impl, _)|
+        next if impl.ris_extend?
+        next unless (from = impl.location) && (to = impl.end_location)
+        first = from.line_number - 1
+        line = lines[first]
+        next unless line[from.column_number - 1, 5]? == "impl "
+        trait = impl.trait.to_s
+        trait += "(#{impl.trait_args.not_nil!.join(", ")})" if impl.trait_args
+        header = "extend #{impl.target} with #{trait}"
+        if bounds = impl.type_var_bounds
+          header += " where " + bounds.map { |name, bound| "#{name} has #{bound}" }.join(", ")
+        end
+        prefix = line[0, from.column_number - 1]
+        # The header is one line; a longer one is left for the warning.
+        next unless impl.target.end_location.try(&.line_number) == from.line_number
+        if impl.body.is_a?(Nop) && to.line_number - 1 > first &&
+           (first + 1...to.line_number - 1).all? { |i| lines[i].blank? }
+          replaced[first] = "#{prefix}#{header}\n"
+          (first + 1..to.line_number - 1).each { |i| removed << i }
+        else
+          replaced[first] = "#{prefix}#{header}\n"
+        end
+      end
+      return nil if replaced.empty?
+      result = String.build do |io|
+        lines.each_with_index do |line, i|
+          next if removed.includes?(i)
+          io << (replaced[i]? || line)
+        end
+      end
+      {result, replaced.size}
     end
 
     private def self.header?(line : String) : Bool

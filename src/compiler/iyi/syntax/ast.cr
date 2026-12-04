@@ -2538,6 +2538,12 @@ module Iyi
     # ris: made by the compiler from an `include M` in the type's own body
     # (SPEC 7.8), not written; messages name the `include`.
     property? ris_include = false
+    # ris: written `extend X with M1, M2` (SPEC 7.8): every listed module,
+    # with its arguments; `trait` and `trait_args` hold the first.
+    property? ris_extend = false
+    property ris_extend_modules : Array({Path, Array(ASTNode)?})?
+    # ris: the one-line `extend X with M`, with no body and no `end`.
+    property? ris_bodyless = false
 
     def initialize(@trait, @target, body = nil, @type_vars = nil, @type_var_bounds = nil, @trait_args = nil, @assoc_types = nil)
       @body = Expressions.from body
@@ -2552,6 +2558,10 @@ module Iyi
 
     def clone_without_location
       clone = ImplDef.new(@trait.clone, @target.clone, @body.clone, @type_vars.clone, @type_var_bounds.clone, @trait_args.clone, @assoc_types.clone)
+      clone.ris_include = ris_include?
+      clone.ris_extend = ris_extend?
+      clone.ris_bodyless = ris_bodyless?
+      clone.ris_extend_modules = @ris_extend_modules.try &.map { |(path, args)| {path.clone, args.clone} }
       clone.name_location = name_location
       clone
     end

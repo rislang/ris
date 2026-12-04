@@ -50,6 +50,8 @@ class Iyi::TopLevelVisitor < Iyi::SemanticVisitor
   # And the trait each impl included, as the type has it, so a default that
   # meets one of those defs can ask how the two traits stand.
   @iyi_impl_traits = Hash(ImplDef, Type).new.compare_by_identity
+  # ris: where each (module, type) pair was first taken, for rule 10.
+  @ris_take_sites = {} of {Type, Type} => String
   # ris: the modules whose body declares an instance field (SPEC 7.8):
   # `impl M for X` can't give another module's type fields.
   # moved to Program
@@ -229,8 +231,7 @@ class Iyi::TopLevelVisitor < Iyi::SemanticVisitor
         # Greet` and `implements` read here, and the sentence stopped at
         # what Greet is.
         if superclass.trait?
-          message += ". A type implements a trait after its declaration: `impl #{superclass} for #{node.name}`, " \
-                     "holding the trait's methods (iyi SPEC R-3)"
+          message += ". A type takes a module with `include #{superclass}` in its body (SPEC 7.8)"
         end
         node_superclass.raise message
       end
@@ -381,7 +382,7 @@ class Iyi::TopLevelVisitor < Iyi::SemanticVisitor
       first = type.locations.try(&.first?).try(&.filename)
       if !created_new_type && first && file && first != file
         expression.raise "`include #{written}` stands in the declaration that first declares #{type}, " \
-                         "in its own module; for a type of another module write `impl #{written} for #{type}` " \
+                         "in its own module; for a type of another module write `extend #{type} with #{written}` " \
                          "in #{written}'s module (SPEC 7.8)"
       end
       target =
@@ -829,6 +830,11 @@ class Iyi::TopLevelVisitor < Iyi::SemanticVisitor
   # including the trait.
   def visit(node : ImplDef)
     check_outside_exp node, "declare impl"
+    if node.ris_extend? && node.ris_extend_modules
+      ris_visit_extend node
+      return false
+    end
+    ris_warn_impl node
 
     annotations = read_annotations
 
@@ -933,7 +939,7 @@ class Iyi::TopLevelVisitor < Iyi::SemanticVisitor
     impl_methods = [] of IyiMod::Signature
     impl_defs = [] of Def
     trait_label = (trait_args = node.trait_args) ? "#{trait_type.to_s(generic_args: false)}(#{trait_args.join(", ")})" : trait_type.to_s
-    impl_label = "impl #{trait_label} for #{target_type}"
+    impl_label = node.ris_extend? ? "extend #{target_type} with #{trait_label}" : "impl #{trait_label} for #{target_type}"
     iyi_impl_body_defs(node) do |a_def|
       a_def.iyi_from_impl = true
       @iyi_impl_defs[a_def] = {node, impl_label}
@@ -989,6 +995,10 @@ class Iyi::TopLevelVisitor < Iyi::SemanticVisitor
     # (`iyi_refuse_impl_collision`).
     check_single_impl node, trait_type, target_type
 
+    if at = node.location.try(&.expanded_location)
+      @ris_take_sites[{trait_type, target_type}] ||= "#{ris_short_file(at.filename.to_s)}:#{at.line_number}"
+    end
+
     # Define the methods on the target type.
     pushing_type(target_type) do
       node.body.accept self
@@ -1024,6 +1034,247 @@ class Iyi::TopLevelVisitor < Iyi::SemanticVisitor
     check_impl_requirements node, trait_type, target_type
 
     false
+  end
+
+  # ris: `impl M for X` warns, naming `extend X with M` (SPEC 7.8);
+  # `ris check --fix` rewrites it. std's core impls wait for no-reopen
+  # stage 3 and stay quiet, as do a `.rimod`'s records and macro output.
+  private def ris_warn_impl(node : ImplDef) : Nil
+    return if node.ris_include? || node.ris_extend? || node.trait.iyi_from_artifact?
+    file = node.location.try(&.filename)
+    return unless file.is_a?(String) && file.ends_with?(".ri")
+    return if iyi_std_source?(file)
+    trait = (trait_args = node.trait_args) ? "#{node.trait}(#{trait_args.join(", ")})" : node.trait.to_s
+    @program.warnings.add_warning_at(node.location.try(&.expanded_location),
+      "`impl` is gone; write `extend #{node.target} with #{trait}` " \
+      "(SPEC 7.8); `ris check --fix` rewrites it")
+  end
+
+  # ris: a file name as a message shows it, from `src/` or `std/` on.
+  private def ris_short_file(file : String) : String
+    if index = file.rindex("/std/")
+      return file[index + 1..]
+    end
+    file.lchop(Dir.current + "/")
+  end
+
+  # ris: `extend X with M1, M2 [where T has N]` (SPEC 7.8). The local
+  # rules are checked on the whole line; then it is split into one
+  # ImplDef per listed module, each holding the answers to that module,
+  # and each is checked as an `impl` is.
+  private def ris_visit_extend(node : ImplDef) : Nil
+    modules = node.ris_extend_modules.not_nil!
+    written_target = node.target
+    target_text = written_target.to_s
+    first_name = modules.first[0].to_s
+
+    if bounds = node.type_var_bounds
+      name, bound = bounds.first
+      node.raise "Bounds on an extend's parameters (`where #{name} has #{bound}`) are not built yet; " \
+                 "write one extend per concrete type (SPEC 7.8)"
+    end
+
+    # Rule 6: each listed module is a contract.
+    traits = modules.map do |(path, args)|
+      trait_type = lookup_type(path)
+      unless trait_type.trait?
+        if trait_type.module?
+          if program.ris_field_modules.includes?(trait_type) || trait_type.parents.try { |parents| !parents.empty? }
+            path.raise "#{path} has fields or an `include`; only `include #{path}` in a type's own body takes it (SPEC 7.8)"
+          end
+          path.raise "#{path} expects nothing, so it is no contract; write `include #{path}` in the type's body (SPEC 7.8)"
+        end
+        path.raise "#{trait_type} is a #{trait_type.type_desc}, not a module; `extend X with M` names modules that expect methods (SPEC 7.8)"
+      end
+      trait_type
+    end
+
+    # Rules 5, 7 and 8: the target is a type, generic over fresh names.
+    type_vars = nil
+    if written_target.is_a?(Generic)
+      base = lookup_type(written_target.name)
+      unless base.is_a?(GenericType)
+        written_target.name.raise "#{base} is not a generic type"
+      end
+      params = base.type_vars.map_with_index { |name, index| index == base.splat_index ? "*#{name}" : name }
+      every = "extend #{written_target.name}(#{params.join(", ")}) with #{first_name}"
+      names = [] of String
+      written_target.type_vars.each do |arg|
+        arg = arg.exp if arg.is_a?(Splat)
+        unless arg.is_a?(Path) && !arg.global? && arg.names.size == 1
+          written_target.raise "`extend #{target_text} with #{first_name}` specialises #{written_target.name}; " \
+                               "write `#{every}` for every #{params.first.lchop('*')} (SPEC 7.8)"
+        end
+        name = arg.names.first
+        if current_type.lookup_type?(arg)
+          if name.size <= 2 || base.type_vars.includes?(name)
+            fresh = name == "U" ? "V" : "U"
+            arg.raise "#{name} names a type here, so `#{target_text}` specialises; rename the parameter, " \
+                      "e.g. `extend #{target_text.sub(/\b#{name}\b/, fresh)} with #{first_name}` (SPEC 7.8)"
+          end
+          written_target.raise "`extend #{target_text} with #{first_name}` specialises #{written_target.name}; " \
+                               "write `#{every}` for every #{params.first.lchop('*')} (SPEC 7.8)"
+        end
+        names << name
+      end
+      type_vars = names
+      target_type = base
+    else
+      if written_target.is_a?(Path) && written_target.names.size == 1 && !written_target.global? && !current_type.lookup_type?(written_target)
+        check_impl_target_declared_below(node)
+      end
+      target_type = lookup_type(written_target)
+      if target_type.is_a?(GenericType)
+        params = target_type.type_vars.map_with_index { |name, index| index == target_type.splat_index ? "*#{name}" : name }
+        written_target.raise "#{target_type} is generic; write `extend #{written_target}(#{params.join(", ")}) with #{first_name}` (SPEC 7.8)"
+      end
+    end
+    if target_type.module?
+      written_target.raise "#{target_type} is a module, not a type, so this is a blanket impl (II.7); write one extend per type (SPEC 7.8)"
+    end
+    unless target_type.is_a?(ModuleType)
+      written_target.raise "#{target_type} is a #{target_type.type_desc}; `extend X with M` names a type X (SPEC 7.8)"
+    end
+
+    # Rule 4: the current module's own type takes M by `include`.
+    file = node.location.try(&.filename)
+    from_source = file.is_a?(String) && file.ends_with?(".ri") && !node.trait.iyi_from_artifact?
+    if from_source
+      first = target_type.locations.try(&.first?).try(&.filename)
+      if first == file && !target_type.to_s.includes?("IyiDefTypeWitness")
+        name = target_type.to_s.split("::").last.sub(/\(.*/, "")
+        node.raise "#{name} is this module's type; write `include #{modules.map { |(path, args)| args ? "#{path}(#{args.join(", ")})" : path.to_s }.join(", ")}` in #{name}'s body (SPEC 7.8)"
+      end
+    end
+
+    # Rule 3: every listed module's own module holds the line.
+    if from_source && !current_type.is_a?(Program) && !iyi_headerless_entry_type?(node)
+      homes = traits.map(&.namespace)
+      if homes.uniq.size > 1
+        names = modules.map(&.[0].to_s)
+        node.raise "#{names[0...-1].join(", ")} and #{names.last} live in different modules; write one `extend` line in each (SPEC 7.8)"
+      end
+      home = homes.first
+      unless inside_module?(home)
+        node.raise "`extend #{target_text} with #{first_name}` cannot stand here; write it in #{first_name}'s module (#{home}) (SPEC 7.8)"
+      end
+    end
+
+    # Rule 2: a body with nothing in it.
+    body = node.body
+    items = body.is_a?(Expressions) ? body.expressions : (body.is_a?(Nop) ? [] of ASTNode : [body])
+    if from_source && items.empty? && !node.ris_bodyless?
+      node.raise "There is nothing to answer; write `extend #{target_text} with #{modules.map(&.[0]).join(", ")}` on one line (SPEC 7.8)"
+    end
+
+    # Rule 1: the body holds only answers to the listed modules.
+    asks = traits.map { |trait_type| ris_contract_asks(trait_type) }
+    unlisted = {} of String => Type
+    traits.each { |trait_type| ris_expected_contracts(trait_type, traits, unlisted) }
+    owner_name = target_type.to_s.split("::").last.sub(/\(.*/, "")
+    line = "extend #{target_text} with #{modules.map(&.[0]).join(", ")}"
+    parts = traits.map { [] of ASTNode }
+    items.each do |item|
+      a_def = item.is_a?(VisibilityModifier) ? item.exp : item
+      if a_def.is_a?(AssocTypeDecl)
+        traits.each_with_index do |trait_type, index|
+          parts[index] << item if trait_type.is_a?(GenericTraitType) && trait_type.assoc_types.includes?(a_def.name)
+        end
+        next
+      end
+      unless from_source
+        index = a_def.is_a?(Def) ? asks.index(&.includes?(a_def.receiver ? "self.#{a_def.name}" : a_def.name)) : nil
+        parts[index || 0] << item
+        next
+      end
+      unless a_def.is_a?(Def)
+        what = case a_def
+               when Assign          then a_def.target.is_a?(InstanceVar) ? "a field" : "a constant"
+               when TypeDeclaration then "a field"
+               when Include         then "`include`"
+               when Macro           then "a macro def"
+               else                      "this"
+               end
+        a_def.raise "`#{line}` may only answer #{modules.map(&.[0]).join(", ")}, and #{what} answers nothing; " \
+                    "write it in this module outside the extend (SPEC 7.8)"
+      end
+      key = a_def.receiver ? "self.#{a_def.name}" : a_def.name
+      index = asks.index(&.includes?(key))
+      unless index
+        if other = unlisted[key]?
+          a_def.raise "`#{a_def.name}` answers #{other}, which this line does not list; " \
+                      "write `extend #{target_text} with #{other}, #{modules.map(&.[0]).join(", ")}` (SPEC 7.8)"
+        end
+        a_def.raise "`#{line}` may only answer #{modules.map(&.[0]).join(", ")}, and `def #{a_def.name}` answers nothing; " \
+                    "write `def #{a_def.name}(x: #{owner_name})` in this module, taking #{owner_name} as an argument (SPEC 7.8)"
+      end
+      lookup = a_def.receiver ? target_type.metaclass : target_type
+      if met = lookup.lookup_defs(a_def.name).find { |other| !other.abstract? && !@iyi_impl_defs.has_key?(other) }
+        at = met.location.try(&.expanded_location)
+        where = at ? " at #{ris_short_file(at.filename.to_s)}:#{at.line_number}" : ""
+        a_def.raise "#{owner_name} already answers `#{a_def.name}`#{where}; drop it here (SPEC 7.8)"
+      end
+      parts[index] << item
+    end
+
+    # Rule 1: a listed module's default meets a method X has.
+    traits.each_with_index do |trait_type, trait_index|
+      break unless from_source
+      written = modules[trait_index][0].to_s
+      trait_type.defs.try &.each do |name, list|
+        next unless list.any? { |item| !item.def.abstract? }
+        next if asks.any?(&.includes?(name))
+        if met = target_type.lookup_defs(name).find { |other| !other.abstract? && other.owner == target_type && !@iyi_impl_defs.has_key?(other) }
+          node.raise "#{written}'s default `#{name}` and #{owner_name}'s own `#{name}` clash; " \
+                     "answer it in #{owner_name}'s owner or drop #{written} here (SPEC 7.8)"
+        end
+      end
+    end
+
+    split = [] of ASTNode
+    modules.each_with_index do |(path, args), index|
+      assoc = nil
+      parts[index].each do |item|
+        decl = item.is_a?(VisibilityModifier) ? item.exp : item
+        next unless decl.is_a?(AssocTypeDecl) && (value = decl.value)
+        (assoc ||= {} of String => ASTNode)[decl.name] = value
+      end
+      part = ImplDef.new(path, written_target.clone.at(written_target), Expressions.from(parts[index]),
+        type_vars.try(&.dup), nil, args, assoc)
+      part.ris_extend = true
+      part.doc = node.doc
+      part.name_location = path.location
+      part.end_location = node.end_location
+      part.at(node)
+      part.target.location = written_target.location
+      visit part
+      split << part
+    end
+    # Later passes walk the parts, each in its own target's scope.
+    node.body = Expressions.new(split)
+    node.resolved_type = split.first.as(ImplDef).resolved_type
+  end
+
+  # ris: what *trait_type* asks of its taker: its `expect def` names, a
+  # class-level one as `self.name`.
+  private def ris_contract_asks(trait_type : Type) : Set(String)
+    names = Set(String).new
+    trait_type.defs.try &.each { |name, list| names << name if list.any?(&.def.abstract?) }
+    trait_type.metaclass.defs.try &.each { |name, list| names << "self.#{name}" if list.any?(&.def.abstract?) }
+    names
+  end
+
+  # ris: the names asked by modules *trait_type* expects and the line
+  # does not list, each to the module that asks it.
+  private def ris_expected_contracts(trait_type : Type, listed : Array(Type), into : Hash(String, Type)) : Nil
+    return unless trait_type.is_a?(TraitSupertraits)
+    trait_type.supertraits.each do |supertrait|
+      base = iyi_generic_trait(supertrait)
+      unless listed.any? { |each_trait| iyi_generic_trait(each_trait) == base }
+        ris_contract_asks(base).each { |name| into[name] ||= base }
+      end
+      ris_expected_contracts(base, listed, into)
+    end
   end
 
   # ris: `impl M for X` where this file first declares X (SPEC 7.8): the
@@ -1167,10 +1418,15 @@ class Iyi::TopLevelVisitor < Iyi::SemanticVisitor
     missing = required.reject { |supertrait| target_type.implements?(supertrait) }
     return if missing.empty?
 
+    if node.ris_extend?
+      names = missing.map { |supertrait| iyi_trait_label(supertrait) }
+      node.raise "#{label} expects #{names.join(", ")}, which #{target_type} does not take here; " \
+                 "write `extend #{target_type} with #{names.join(", ")}, #{label}` (SPEC 7.8)"
+    end
     if node.ris_include?
       names = missing.map { |supertrait| iyi_trait_label(supertrait) }
       node.raise "#{label} expects #{names.join(", ")}: include #{names.join(", ")} before #{label}, " \
-                 "or write `impl #{names.first} for #{target_type}` in #{names.first}'s module (SPEC 7.8)"
+                 "or write `extend #{target_type} with #{names.first}` in #{names.first}'s module (SPEC 7.8)"
     end
     node.raise "impl #{label} for #{target_type} needs #{missing.size == 1 ? "an impl" : "impls"} of #{missing.map { |supertrait| iyi_trait_label(supertrait) }.join(", ")} for #{target_type} first: #{label} requires its implementers to implement #{missing.size == 1 ? "it" : "them"} — see iyi SPEC II.6"
   end
@@ -1190,6 +1446,11 @@ class Iyi::TopLevelVisitor < Iyi::SemanticVisitor
   # second impl out of every other module (IV.4), so this is the module's
   # own second impl, and the first shows in the type's own `include` list.
   private def check_single_impl(node : ImplDef, trait_type, target_type)
+    if node.ris_extend? && target_type.ancestors.any? { |a| a.same?(trait_type) || (a.is_a?(GenericModuleInstanceType) && a.generic_type == trait_type) }
+      site = @ris_take_sites[{trait_type, target_type}]?
+      at = site ? " at #{site}" : ""
+      node.raise "#{target_type} already takes #{trait_type}#{at}; drop this one (SPEC 7.8)"
+    end
     if trait_type.is_a?(TraitType)
       if target_type.parents.try &.any?(&.same?(trait_type))
         node.raise "#{target_type} already implements #{trait_type}: a trait is implemented once for a type, and a second impl would replace the first one's methods — see iyi SPEC II.6"
@@ -1485,6 +1746,13 @@ class Iyi::TopLevelVisitor < Iyi::SemanticVisitor
                    trait_type.metaclass.lookup_defs(name.lchop("self.")).find(&.abstract?)
         signature = expected ? ris_expected_signature(expected) : "def #{name}"
         node.raise "#{target_type} includes #{trait_type} but has no `#{name}`: #{trait_type} expects `#{signature}`"
+      end
+      if node.ris_extend?
+        name = missing.first
+        expected = trait_type.lookup_defs(name.lchop("self.")).find(&.abstract?) ||
+                   trait_type.metaclass.lookup_defs(name.lchop("self.")).find(&.abstract?)
+        signature = expected ? ris_expected_signature(expected) : "def #{name}"
+        node.raise "#{target_type} takes #{trait_type} by `extend` but has no `#{name}`: #{trait_type} expects `#{signature}`; write it in the extend's body"
       end
       node.raise "impl #{trait_type} for #{target_type} is missing #{missing.size == 1 ? "a method" : "methods"} required by the trait: #{missing.join(", ")}"
     end
@@ -2087,6 +2355,10 @@ class Iyi::TopLevelVisitor < Iyi::SemanticVisitor
   end
 
   private def iyi_raise_collision(at : ASTNode, owner : Type, name : String, first : String, second : String) : NoReturn
+    if second.starts_with?("extend ")
+      at.raise "#{owner}##{name} is what #{first}, and #{second}; " \
+               "rename one contract's method, or take one on a type wrapping #{owner} (SPEC 7.8)"
+    end
     at.raise "#{owner}##{name} is what #{first}, " \
              "and #{second}. A type has one method of a " \
              "name and parameters, so the second would answer for both " \
@@ -3346,8 +3618,8 @@ class Iyi::TopLevelVisitor < Iyi::SemanticVisitor
       declares, which is what lets a consumer answer "does this type implement
       that trait?" by reading one `.rimod` instead of the whole program.
 
-      Add the method where the type is declared, or write `impl Trait for #{path}`
-      here, which R-3 allows when the trait is this module's.
+      Add the method where the type is declared, or write `extend #{path} with M`
+      here, which R-3 allows when the module M is this one.
       MSG
   end
 

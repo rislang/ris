@@ -38,6 +38,9 @@ syn match iyiParameter "\%(^\s*\%(\%(pub\|private\|protected\|abstract\|expect\)
 " A bound, `forall T has Show`, `where Elem has Cmp`:
 " `has` is a keyword only after a bounded name there; `has?` stays a name.
 syn match iyiKeyword "\%(\<\%(forall\|where\)\>.*\<[A-Z][A-Za-z0-9_]*\%(([^)]*)\)\?\s\+\)\@<=has\>"
+" `extend Box(T) with Show where T has Show` (SPEC 7.8): `where` is a
+" keyword in an extend header; `with` is one everywhere.
+syn match iyiKeyword "\%(^\s*extend\s.*\<with\>.*\)\@<=\<where\>"
 " `expect def m` and `expect Comparable` in a module's body (SPEC 7.8);
 " `expect(x)` and `expect = 0` stay names.
 syn match iyiKeyword "\%(^\s*\%(\%(pub\|private\|protected\)\s\+\)\?\)\@<=expect\ze\s\+\%(def\>\|[A-Z]\)"

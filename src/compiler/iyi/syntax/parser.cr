@@ -1965,7 +1965,7 @@ module Iyi
       when EnumDef      then "enum"
       when Alias        then "alias"
       when TraitDef     then "trait"
-      when ImplDef      then "impl"
+      when ImplDef      then node.ris_extend? ? "extend" : "impl"
       when LibDef       then "lib"
       else                   nil
       end
@@ -4069,8 +4069,7 @@ module Iyi
           next_token_skip_space
           target_text = parse_union_type.to_s
         end
-        raise "an `impl` names one module: #{traits.map { |each_trait| "`impl #{each_trait} for #{target_text}`" }.join(" and ")}, " \
-              "each holding that module's methods", location
+        raise "`impl` is gone and names one module; write `extend #{target_text} with #{traits.join(", ")}` (SPEC 7.8)", location
       end
       if iyi? && !@token.keyword?(:for) && (@token.type.newline? || @token.type.op_semicolon? || @token.type.eof?)
         raise "`impl #{trait_node}` names no module: a type's own methods are written inside its declaration, " \
@@ -5668,7 +5667,122 @@ module Iyi
     end
 
     def parse_extend
-      parse_include_or_extend Extend
+      return parse_ris_extend_with if iyi? && ris_extend_with_ahead?
+      node = parse_include_or_extend Extend
+      if iyi? && (file = @filename).is_a?(String) && file.ends_with?(".ri")
+        raise "Ruby's `extend #{node.name}` is not ris; write `include #{node.name}` in the type's body " \
+              "or `extend X with #{node.name}` (SPEC 7.8)", node.name.location || @token.location
+      end
+      node
+    end
+
+    # ris: whether the `extend` at the token heads `extend X with M`
+    # (SPEC 7.8): a type, then the contextual word `with`.
+    private def ris_extend_with_ahead? : Bool
+      peek_ahead do
+        next_token_skip_space
+        found = false
+        depth = 0
+        until @token.type.newline? || @token.type.eof? || @token.type.op_semicolon?
+          case @token.type
+          when .op_lparen?, .op_lsquare? then depth += 1
+          when .op_rparen?, .op_rsquare? then depth -= 1
+          end
+          if depth == 0 && @token.keyword?(:with)
+            found = true
+            break
+          end
+          next_token
+        end
+        found
+      end
+    end
+
+    # ris: `extend X with M1, M2 [where T has N, ...]`, one line with no
+    # body, or a body of answers closed by `end` (SPEC 7.8). Lowered to
+    # one ImplDef holding every listed module; the top-level visitor
+    # splits it, one module each, and checks the body holds only answers.
+    def parse_ris_extend_with
+      @type_nest += 1
+      location = @token.location
+      doc = @token.doc
+      column = location.column_number
+      next_token_skip_space_or_newline
+      target_location = @token.location
+      target = parse_bare_proc_type
+      skip_space
+      next_token_skip_space_or_newline # `with`
+      name_location = @token.location
+      modules = [] of {Path, Array(ASTNode)?}
+      loop do
+        module_location = @token.location
+        node = parse_generic
+        case node
+        when Path
+          modules << {node, nil}
+        when Generic
+          name = node.name
+          unless name.is_a?(Path) && node.suffix.none? && node.named_args.nil?
+            raise "expected a module name after `with`: `extend X with M` (SPEC 7.8)", module_location
+          end
+          modules << {name, node.type_vars}
+        else
+          raise "expected a module name after `with`: `extend X with M` (SPEC 7.8)", module_location
+        end
+        skip_space
+        break unless @token.type.op_comma?
+        next_token_skip_space_or_newline
+      end
+      if @token.type.ident? && @token.value == "forall"
+        raise "A target's parameters are bound by it; write `extend #{target} with #{modules.first[0]}` (SPEC 7.8)", @token
+      end
+      bounds = nil
+      if @token.type.ident? && @token.value == "where"
+        next_token_skip_space
+        bounds = {} of String => ASTNode
+        loop do
+          check Token::Kind::CONST
+          name = @token.value.to_s
+          next_token_skip_space
+          unless @token.type.ident? && @token.value == "has"
+            raise "a bound is written `where #{name} has M` (SPEC 7.8)", @token
+          end
+          next_token_skip_space_or_newline
+          bounds[name] = parse_iyi_bound
+          skip_space
+          break unless @token.type.op_comma?
+          next_token_skip_space_or_newline
+        end
+      end
+      check_iyi_braced_body("extend")
+      header_end = token_end_location
+      bodyless = @token.type.eof? || peek_ahead do
+        skip_statement_end
+        !@token.keyword?(:end) && (@token.type.eof? || @token.location.column_number <= column)
+      end
+      skip_statement_end unless bodyless
+      if bodyless
+        body = Nop.new
+        end_location = header_end
+      else
+        body = push_visibility { parse_trait_or_impl_body }
+        check_iyi_left_open(body, "extend")
+        end_location = token_end_location
+        check_ident :end
+        next_token_skip_space
+      end
+      @type_nest -= 1
+      assoc_types = collect_impl_assoc_types(body)
+      first = modules.first
+      impl_def = ImplDef.new first[0], target, body, nil, bounds, first[1], assoc_types
+      impl_def.ris_extend = true
+      impl_def.ris_bodyless = bodyless
+      impl_def.ris_extend_modules = modules
+      impl_def.doc = doc
+      impl_def.name_location = name_location
+      impl_def.end_location = end_location
+      impl_def.at(location)
+      impl_def
     end
 
     def parse_include_or_extend(klass)

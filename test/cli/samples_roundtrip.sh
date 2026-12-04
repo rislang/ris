@@ -681,7 +681,7 @@ pub module Show
   expect def show -> String
 end
 
-impl Show for Int32
+extend Int32 with Show
   def show -> String
     "i#{self}"
   end

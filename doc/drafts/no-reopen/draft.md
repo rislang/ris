@@ -86,7 +86,7 @@ Use one template with resolved names and source locations:
 into an owner fragment, or write a function in {current_module} taking
 {name} as an argument. {contract_hint}"
 
-The optional hint suggests `impl M for X` in M's module only when M meets
+The optional hint suggests `extend X with M` in M's module only when M meets
 SPEC 7.8. Never suggest an impl for storage, a fieldful mixin, an include
 or a module without requirements. An alias diagnostic names its target;
 a foreign include or storage declaration uses the same refusal template.
@@ -381,7 +381,7 @@ until the later hard-refusal stage. JSON and Colorize stay marked.
 | Reopen Integer for a core operation | Change its owning declaration |
 | Reopen Object for JSON | Local `@[Reopen("JSON union dispatch")]` |
 | Include coloring into Object | Local `@[Reopen("Colorize API")]` |
-| Add a real foreign-type contract | `impl M for X` in M's module |
+| Add a real foreign-type contract | `extend X with M` in M's module |
 | Give your own type a mixin | `include M` in its first declaration |
 
 A leading `::` still means the root namespace. It never means permission

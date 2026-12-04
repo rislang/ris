@@ -3909,6 +3909,7 @@ module Iyi
     # `forall` is an identifier to the lexer rather than a keyword, which is
     # why it is written rather than asked for by kind.
     def visit(node : ImplDef)
+      return ris_format_extend(node) if node.ris_extend?
       write_keyword :impl, " "
 
       accept node.trait
@@ -3957,6 +3958,59 @@ module Iyi
 
       format_nested_with_end node.body
 
+      false
+    end
+
+    # ris: `extend X with M1, M2(A) where T has N`, one line or a body
+    # closed by `end` (SPEC 7.8). `with` and `where` are identifiers.
+    private def ris_format_extend(node : ImplDef) : Bool
+      write_keyword :extend, " "
+      accept node.target
+      skip_space_or_newline
+      write " with "
+      next_token_skip_space_or_newline
+      modules = node.ris_extend_modules.not_nil!
+      modules.each_with_index do |(path, args), i|
+        accept path
+        if args
+          skip_space
+          write_token :OP_LPAREN
+          skip_space_or_newline
+          args.each_with_index do |arg, j|
+            accept arg
+            skip_space_or_newline
+            if @token.type.op_comma?
+              write ", " unless last?(j, args)
+              next_token_skip_space_or_newline
+            end
+          end
+          write_token :OP_RPAREN
+        end
+        skip_space
+        if @token.type.op_comma?
+          write ", " unless last?(i, modules)
+          next_token_skip_space_or_newline
+        end
+      end
+      if bounds = node.type_var_bounds
+        skip_space
+        write " where "
+        next_token_skip_space_or_newline
+        bounds.each_with_index do |(name, bound), i|
+          write name
+          next_token_skip_space
+          write " has "
+          next_token_skip_space_or_newline
+          accept bound
+          skip_space
+          if @token.type.op_comma?
+            write ", " unless i == bounds.size - 1
+            next_token_skip_space_or_newline
+          end
+        end
+      end
+      return false if node.ris_bodyless?
+      format_nested_with_end node.body
       false
     end
 

@@ -4176,7 +4176,7 @@ pub module WritesJSON
   expect def json(indent: String | Int32 | Nil = nil, ascii_only: Bool = false, &: Writer -> Nil) -> Nil
 end
 
-impl WritesJSON for String::Builder
+extend String::Builder with WritesJSON
   def json(indent: String | Int32 | Nil = nil, ascii_only: Bool = false, &: Std::Json::Writer -> Nil) -> Nil
     Std::Json::JSON.write(self, indent, ascii_only) { |j| yield j }
   end
