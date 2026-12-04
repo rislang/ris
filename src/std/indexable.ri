@@ -293,7 +293,7 @@ pub module Indexable
   # ---- sampling ------------------------------------------------------------
 
   # One element, or *n* distinct ones, chosen by `random`, a fresh generator
-  # when none is given, the way std/random's `Array#sample` chooses them:
+  # when none is given, the way std/random's `Random.sample` chooses them:
   # so a `Deque` makes the other library's choices in its order, as an
   # array does. `sample(Int32)` was a seed here and a count there, so
   # `[10, 20, 30, 40, 50].sample(3)` answered 20 without std/random and
@@ -324,7 +324,7 @@ pub module Indexable
       end
       i = i + 1
     end
-    picked.shuffle_in_place(rng)
+    Random.shuffle_in_place(picked, rng)
   end
 
   # Returns a sample element using the index returned by the caller's block.

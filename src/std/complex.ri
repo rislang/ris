@@ -1,3 +1,4 @@
+# standard: iyi complex arithmetic
 @[NoSpec("std API predates spec-required; proofs follow")]
 module std/complex
 
@@ -282,46 +283,49 @@ pub struct Complex
   end
 end
 
-struct ::Number
-  def to_c -> Std::Complex::Complex
-    Std::Complex::Complex.new(self, 0)
-  end
+# Reverse arithmetic belongs to the optional Complex library.
 
-  def i -> Std::Complex::Complex
-    Std::Complex::Complex.new(0, self)
-  end
-
-  # Spelled in full: this file's import of `Math` does not reach the
-  # reopened `::Number`, so `0.5.cis` failed to compile ("undefined
-  # constant Math") unless the caller had imported `Math` itself.
-  def cis -> Std::Complex::Complex
-    val = to_f64
-    Std::Complex::Complex.new(Std::Math::Math.cos(val), Std::Math::Math.sin(val))
-  end
-
-  def +(other: Std::Complex::Complex) -> Std::Complex::Complex
-    other + self
-  end
-
-  def -(other: Std::Complex::Complex) -> Std::Complex::Complex
-    Std::Complex::Complex.new(to_f64 - other.real, -other.imag)
-  end
-
-  def *(other: Std::Complex::Complex) -> Std::Complex::Complex
-    other * self
-  end
-
-  # Times the inverse, as the other library divides a number by a complex:
-  # dividing `Complex.new(self, 0)` rounded otherwise, and panicked
-  # "Division by zero" once the divisor's `abs2` underflowed to 0.
-  def /(other: Std::Complex::Complex) -> Std::Complex::Complex
-    self * other.inv
-  end
-
-  # `1.0 == Complex.new(1, 0)` was false while the reverse was true.
-  def ==(other: Std::Complex::Complex) -> ::Bool
-    other == self
-  end
+pub def to_c(value: ::Number) -> Complex
+  Complex.new(value, 0)
 end
 
-# e^z, log, sqrt live on Complex, not a global Math.
+pub def i(value: ::Number) -> Complex
+  Complex.new(0, value)
+end
+
+pub def cis(value: ::Number) -> Complex
+  val = value.to_f64
+  Complex.new(Math.cos(val), Math.sin(val))
+end
+
+pub def add(value: ::Number, other: Complex) -> Complex
+  other + value
+end
+
+pub def subtract(value: ::Number, other: Complex) -> Complex
+  Complex.new(value.to_f64 - other.real, -other.imag)
+end
+
+pub def multiply(value: ::Number, other: Complex) -> Complex
+  other * value
+end
+
+pub def divide(value: ::Number, other: Complex) -> Complex
+  other.inv * value
+end
+
+pub def equal?(value: ::Number, other: Complex) -> Bool
+  other == value
+end
+
+spec 8.1  # A std module follows the standard its header names (an RFC, a file…
+  to_c(2) == Complex.new(2, 0)
+  i(2) == Complex.new(0, 2)
+  cis(0) == Complex.new(1, 0)
+  add(2, Complex.new(3, 4)) == Complex.new(5, 4)
+  subtract(2, Complex.new(3, 4)) == Complex.new(-1, -4)
+  multiply(2, Complex.new(3, 4)) == Complex.new(6, 8)
+  divide(3, Complex.new(1, 2)) ==
+    Complex.new(0.6000000000000001, -1.2000000000000002)
+  equal?(2, Complex.new(2, 0))
+end

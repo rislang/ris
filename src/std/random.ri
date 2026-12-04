@@ -31,9 +31,9 @@
 # draw from one generator seeded the first time it is asked. Every one of
 # these makes the other library's draws in the other library's order.
 #
-# `Array#shuffle`, `Array#sample` and `sample(n)` take a generator, and use
-# a fresh one when handed none; they land here so a program that never
-# asks for a random number does not carry one. `Indexable#sample` and
+# `Random.shuffle(array)` and `Random.sample(array, n)` take a generator;
+# they use a fresh one when handed none. They land here so a program that
+# never asks for a random number does not carry one. `Indexable#sample` and
 # `sample(n)` in std/indexable make the same choices for a `Deque` or a
 # `Slice`.
 
@@ -568,74 +568,54 @@ class Random::Secure < Random
   {% end %}
 end
 
-struct ::Array(T)
+pub class Random
   # Fisher-Yates from the back, `rand(i + 1)` a step: the other library's
   # `shuffle!`, so a seeded generator puts the elements where it would.
-  def shuffle_in_place(random: Std::Random::Random? = nil) -> Array(T)
+  def self.shuffle_in_place(values: Array(T), random: Std::Random::Random? = nil) -> Array(T) forall T
     rng = random || Std::Random::Random.new
-    i = size - 1
+    i = values.size - 1
     while i > 0
       j = rng.rand(i + 1)
-      tmp = self[i]
-      self[i] = self[j]
-      self[j] = tmp
+      tmp = values[i]
+      values[i] = values[j]
+      values[j] = tmp
       i = i - 1
     end
-    self
+    values
   end
 
-  def shuffle(random: Std::Random::Random? = nil) -> Array(T)
-    dup.shuffle_in_place(random)
+  def self.shuffle(values: Array(T), random: Std::Random::Random? = nil) -> Array(T) forall T
+    shuffle_in_place(values.dup, random)
   end
 
-  def sample(random: Std::Random::Random? = nil) -> T
-    raise "sample of an empty array" if empty?
+  def self.sample(values: Array(T), random: Std::Random::Random? = nil) -> T forall T
+    raise "sample of an empty array" if values.empty?
     rng = random || Std::Random::Random.new
-    self[rng.rand(size)]
+    values[rng.rand(values.size)]
   end
 
   # *n* distinct elements. One is `sample` in a list; more are a reservoir
   # (each element past the first *n* replaces a slot with probability
   # n/(i+1)) shuffled at the end - both as the other library does it.
-  def sample(n: Int32, random: Std::Random::Random? = nil) -> Array(T)
+  def self.sample(values: Array(T), n: Int32, random: Std::Random::Random? = nil) -> Array(T) forall T
     raise "sample of a negative count: #{n}" if n < 0
     picked = Array(T).new(n)
     return picked if n == 0
     rng = random || Std::Random::Random.new
     if n == 1
-      picked << sample(rng) unless empty?
+      picked << sample(values, rng) unless values.empty?
       return picked
     end
     i = 0
-    while i < size
+    while i < values.size
       if i < n
-        picked << self[i]
+        picked << values[i]
       else
         j = rng.rand(i + 1)
-        picked[j] = self[i] if j < n
+        picked[j] = values[i] if j < n
       end
       i = i + 1
     end
-    picked.shuffle_in_place(rng)
-  end
-end
-
-struct ::StaticArray(T, N)
-  # `Array#shuffle_in_place` for the array that holds its elements inline:
-  # the other library's `StaticArray#shuffle!`, the same draws in the same
-  # order, so a seeded generator puts the elements where it would. Its
-  # sample of noise does exactly this to a 256-entry permutation table.
-  def shuffle_in_place(random: Std::Random::Random? = nil) -> self
-    rng = random || Std::Random::Random.new
-    elements = pointerof(@buffer)
-    i = N - 1
-    while i > 0
-      j = rng.rand(i + 1)
-      tmp = elements[i]
-      elements[i] = elements[j]
-      elements[j] = tmp
-      i = i - 1
-    end
-    self
+    shuffle_in_place(picked, rng)
   end
 end

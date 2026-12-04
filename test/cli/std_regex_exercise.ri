@@ -236,8 +236,8 @@ def options_of(flags: String) -> Regex::Options
   options
 end
 
-# Every group of the first match, the span of every match `String#scan`
-# answers, and `String#gsub` with a replacement naming the groups, on
+# Every group of the first match, the span of every match `Std::Regex.scan`
+# answers, and `Std::Regex.gsub` with a replacement naming the groups, on
 # patterns with groups and flags and on text past ASCII, against Python's
 # `re` - leftmost-first as RE2 is, so the groups are the ones RE2 reports.
 if args.size > 1
@@ -255,15 +255,15 @@ if args.size > 1
         flag_rx = Regex.compile(unescape(f[0]), options_of(f[1]))
         subject = unescape(f[2])
         label = "/#{f[0]}/#{f[1]} on #{subject.inspect}"
-        match = subject.match(flag_rx)
+        match = flag_rx.match(subject)
         assert_str f[3], match ? spans(match) : "<nil>", "#{label}: groups"
         found = String::Builder.new
-        subject.scan(flag_rx) do |each|
+        Std::Regex.scan(subject, flag_rx) do |each|
           found << ";" unless found.bytesize == 0
           found << each.byte_begin(0) << "," << each.byte_end(0)
         end
         assert_str f[4], found.bytesize == 0 ? "<none>" : found.to_s, "#{label}: scan"
-        assert_str unescape(f[6]), subject.gsub(flag_rx, unescape(f[5])), "#{label}: gsub with #{f[5].inspect}"
+        assert_str unescape(f[6]), Std::Regex.gsub(subject, flag_rx, unescape(f[5])), "#{label}: gsub with #{f[5].inspect}"
         cases = cases + 1
       end
     end
@@ -299,13 +299,13 @@ puts "  100 nested groups compile in a task, and 101 are refused"
 
 puts "\n== the text side"
 bd = Regex.compile("B|D")
-assert_str("a(x)c(x)e", "aBcDe".gsub(bd, "(x)"), "String#gsub with a pattern")
-assert_str("abcde", "aBcDe".gsub(bd) { |m| m.downcase }, "String#gsub with a block")
-assert_str("a(c|g)ce", "aBcDe".gsub(bd, {"B" => "(c|g)"}), "String#gsub with a table drops a match it has no entry for")
+assert_str("a(x)c(x)e", Std::Regex.gsub("aBcDe", bd, "(x)"), "Regex.gsub with a pattern")
+assert_str("abcde", Std::Regex.gsub("aBcDe", bd) { |m| m.downcase }, "Regex.gsub with a block")
+assert_str("a(c|g)ce", Std::Regex.gsub("aBcDe", bd, {"B" => "(c|g)"}), "Regex.gsub with a table drops a match it has no entry for")
 assert_str("x-yb-z", Regex.compile("a+").replace("xaaybaz", "-"), "replace")
 assert_str("x2yb1z", Regex.compile("a+").replace("xaaybaz") { |m| m.size.to_s }, "replace with a block")
-assert_true "aBc".matches?(bd), "matches? finds a pattern inside the text"
-assert_true !"abc".matches?(bd), "matches? without one"
+assert_true Std::Regex.matches?("aBc", bd), "matches? finds a pattern inside the text"
+assert_true !Std::Regex.matches?("abc", bd), "matches? without one"
 puts "  gsub, replace with a block and matches? hold"
 
 # The literal is `Regex.compile` of its text, compiled once for the program:
@@ -483,7 +483,7 @@ assert_true Regex.compile("a b  c # a comment\n d", ex).match?("abcd"), "EXTENDE
 assert_true Regex.compile("a\\ b\\#c", ex).match?("a b#c"), "an escaped space and # are themselves"
 assert_true Regex.compile("[ ]a", ex).match?(" a"), "and a space in a class is a space"
 assert_true Regex.compile("a +", ex).match?("aaa"), "a quantifier after whitespace still applies"
-assert_true Regex.compile("ABC", ic | ex).match?("a b c".gsub(Regex.compile(" "), "")), "flags combine with |"
+assert_true Regex.compile("ABC", ic | ex).match?(Std::Regex.gsub("a b c", Regex.compile(" "), "")), "flags combine with |"
 assert_true Regex.compile("a(?i)b").match?("aB") && !Regex.compile("a(?i)b").match?("AB"), "(?i) from where it stands"
 assert_true Regex.compile("a(?i:b)c").match?("aBc") && !Regex.compile("a(?i:b)c").match?("aBC"), "(?i:..) inside its group only"
 assert_true Regex.compile("((?i)a)a").match?("Aa") && !Regex.compile("((?i)a)a").match?("AA"), "(?i) ends with the group around it"
@@ -569,28 +569,28 @@ assert_true Regex.compile("a+") == Regex.compile("a+") && Regex.compile("a+") !=
 puts "  Regex.escape, Regex.union of strings, patterns and both"
 
 puts "\n== the text side with groups"
-assert_str "h<e>ll<o>", "hello".gsub(Regex.compile("[aeiou]"), "<\\0>"), "gsub \\0"
-assert_str "Smith, John", "John Smith".sub(Regex.compile("(\\w+) (\\w+)"), "\\2, \\1"), "sub \\1 \\2"
-assert_str "Smith, John", "John Smith".sub(Regex.compile("(?<f>\\w+) (?<l>\\w+)"), "\\k<l>, \\k<f>"), "sub \\k<name>"
-assert_str "a\\b", "ab".sub(Regex.compile("a"), "a\\\\"), "\\\\ is one backslash"
-assert_str "[]x", "x".sub(Regex.compile("(a)?"), "[\\1]"), "a group that took no part is empty"
-assert_str "\\qx", "x".sub(Regex.compile("^"), "\\q"), "any other \\ is itself"
-assert_true panic_of { "a".sub(Regex.compile("(a)"), "\\k<b>") }.includes?("names a group"), "\\k<name> of a name the pattern does not have panics"
-assert_str "1-2-3", "a1b2c3".gsub(Regex.compile("[a-z](\\d)"), "\\1-").sub(Regex.compile("-$"), ""), "gsub with a group"
-assert_str "a[1@1]b[22@3]", "a1b22".gsub(Regex.compile("\\d+")) { |text, hit| "[#{text}@#{hit.byte_begin(0)}]" }, "gsub's block gets the text and the match"
-assert_str "aXbc", "abc".sub(Regex.compile("(b)")) { |text, hit| "X" + hit[1] }, "sub's block too"
-assert_str "xbc", "abc".sub(Regex.compile("a")) { |text| "x" }, "a block may take the text alone"
+assert_str "h<e>ll<o>", Std::Regex.gsub("hello", Regex.compile("[aeiou]"), "<\\0>"), "gsub \\0"
+assert_str "Smith, John", Std::Regex.sub("John Smith", Regex.compile("(\\w+) (\\w+)"), "\\2, \\1"), "sub \\1 \\2"
+assert_str "Smith, John", Std::Regex.sub("John Smith", Regex.compile("(?<f>\\w+) (?<l>\\w+)"), "\\k<l>, \\k<f>"), "sub \\k<name>"
+assert_str "a\\b", Std::Regex.sub("ab", Regex.compile("a"), "a\\\\"), "\\\\ is one backslash"
+assert_str "[]x", Std::Regex.sub("x", Regex.compile("(a)?"), "[\\1]"), "a group that took no part is empty"
+assert_str "\\qx", Std::Regex.sub("x", Regex.compile("^"), "\\q"), "any other \\ is itself"
+assert_true panic_of { Std::Regex.sub("a", Regex.compile("(a)"), "\\k<b>") }.includes?("names a group"), "\\k<name> of a name the pattern does not have panics"
+assert_str "1-2-3", Std::Regex.sub(Std::Regex.gsub("a1b2c3", Regex.compile("[a-z](\\d)"), "\\1-"), Regex.compile("-$"), ""), "gsub with a group"
+assert_str "a[1@1]b[22@3]", Std::Regex.gsub("a1b22", Regex.compile("\\d+")) { |text, hit| "[#{text}@#{hit.byte_begin(0)}]" }, "gsub's block gets the text and the match"
+assert_str "aXbc", Std::Regex.sub("abc", Regex.compile("(b)")) { |text, hit| "X" + hit[1] }, "sub's block too"
+assert_str "xbc", Std::Regex.sub("abc", Regex.compile("a")) { |text| "x" }, "a block may take the text alone"
 all = String::Builder.new
-"a1 b22".scan(Regex.compile("([a-z])(\\d+)")) { |each| all << each[1] << each[2] << '@' << each.byte_begin(0) << ' ' }
-assert_str "a1@0 b22@3 ", all.to_s, "String#scan yields each match with its groups"
+Std::Regex.scan("a1 b22", Regex.compile("([a-z])(\\d+)")) { |each| all << each[1] << each[2] << '@' << each.byte_begin(0) << ' ' }
+assert_str "a1@0 b22@3 ", all.to_s, "Regex.scan yields each match with its groups"
 seen_scan = String::Builder.new
-"xay".scan(Regex.compile("(a)|(y)")) { |each| seen_scan << (each[2]? || "-") << ' ' }
+Std::Regex.scan("xay", Regex.compile("(a)|(y)")) { |each| seen_scan << (each[2]? || "-") << ' ' }
 assert_str "- y ", seen_scan.to_s, "and with a block"
 assert_true Regex.compile("b+").scan("abbcb") == ["bb", "b"], "Regex#scan still answers the texts"
-assert_true ("héllo" =~ Regex.compile("l+")) == 3, "=~ answers a byte offset, as index does"
+assert_true Regex.compile("l+").byte_index("héllo") == 3, "=~ answers a byte offset, as index does"
 assert_true (Regex.compile("l+") =~ "héllo") == 3 && (Regex.compile("z") =~ "héllo").nil?, "Regex#=~ too"
-assert_true "abab".index(Regex.compile("b")) == 1 && "abab".index(Regex.compile("b"), 2) == 3, "index with an offset"
-assert_true must("héllo".match(Regex.compile("l"))).byte_begin(0) == 3, "String#match"
+assert_true Regex.compile("b").byte_index("abab") == 1 && Regex.compile("b").byte_index("abab", 2) == 3, "index with an offset"
+assert_true must(Regex.compile("l").match("héllo")).byte_begin(0) == 3, "Regex#match"
 kind = case "2024-06"
        when Regex.compile("^\\d{4}-\\d\\d$") then "date"
        when Regex.compile("\\d")             then "digits"

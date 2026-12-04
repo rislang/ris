@@ -533,8 +533,8 @@ big_panics_with() { # big_panics_with <label> <name> <phrase> <expression>
   fi
   printf '  %s: exits %s at "%s"\n' "$label" "$code" "$(sed -n '1p' "$WORK/$name.out" | sed 's/^ris: panic: //')"
 }
-big_panics_with "integer division by zero" div_zero "division by zero" '42.to_big // 0.to_big'
-big_panics_with "integer modulo by zero" mod_zero "modulo by zero" '42.to_big % 0.to_big'
+big_panics_with "integer division by zero" div_zero "division by zero" 'BigInt.new(42) // BigInt.new(0)'
+big_panics_with "integer modulo by zero" mod_zero "modulo by zero" 'BigInt.new(42) % BigInt.new(0)'
 big_panics_with "decimal division by zero" dec_div_zero "division by zero" 'BigDecimal.new("1.5") / BigDecimal.new("0.0")'
 big_panics_with "decimal modulo by zero" dec_mod_zero "modulo by zero" 'BigDecimal.new("1.5") % BigDecimal.new("0")'
 big_panics_with "a negative division precision" dec_neg_prec "negative precision: -1" 'BigDecimal.new("1").div(BigDecimal.new("3"), -1)'
@@ -546,17 +546,17 @@ big_panics_with "an exponent with no digits" dec_exp 'not a decimal: "1e"' 'BigD
 big_panics_with "an empty decimal" dec_empty 'not a decimal: ""' 'BigDecimal.new("")'
 big_panics_with "a digit the base does not have" bad_digit "invalid BigInt digit: 9 for base 8" 'BigInt.new("79", 8)'
 big_panics_with "a base past 36" bad_base "invalid base: 37 (must be 2..36)" 'BigInt.new("1").to_s(37)'
-big_panics_with "a negative exponent" neg_exp "negative exponent: -1" '2.to_big ** -1'
+big_panics_with "a negative exponent" neg_exp "negative exponent: -1" 'BigInt.new(2) ** -1'
 big_panics_with "a value too wide for Int64" i64_overflow "does not fit in Int64" 'BigInt.new("18446744073709551615").to_i64'
 big_panics_with "a string of underscores" no_digits 'invalid BigInt: no digits in "_"' 'BigInt.new("_")'
 big_panics_with "a sign and underscores" sign_no_digits 'invalid BigInt: no digits in "-_"' 'BigInt.new("-_")'
 big_panics_with "a decimal exponent past Int32" dec_exp_range 'decimal exponent out of range: "1e99999999999"' 'BigDecimal.new("1e99999999999")'
-big_panics_with "pow_mod modulo zero" pow_zero "modulo by zero" '3.to_big.pow_mod(5.to_big, 0.to_big)'
-big_panics_with "pow_mod modulo a negative" pow_neg_mod "modulus must be positive" '3.to_big.pow_mod(5.to_big, -(7.to_big))'
-big_panics_with "pow_mod with a negative exponent" pow_neg_exp "negative exponent in pow_mod: -1" '3.to_big.pow_mod(-(1.to_big), 7.to_big)'
-big_panics_with "pow_mod_secret modulo an even number" pow_secret_even "pow_mod_secret needs an odd modulus, not 10" '3.to_big.pow_mod_secret(5.to_big, 10.to_big)'
-big_panics_with "pow_mod_secret with a negative exponent" pow_secret_neg "negative exponent in pow_mod_secret: -2" '3.to_big.pow_mod_secret(-(2.to_big), 7.to_big)'
-big_panics_with "inverse_mod_secret modulo an even number" inverse_secret_even "inverse_mod_secret needs an odd modulus, not 10" '3.to_big.inverse_mod_secret(10.to_big).to_s'
+big_panics_with "pow_mod modulo zero" pow_zero "modulo by zero" 'BigInt.new(3).pow_mod(BigInt.new(5), BigInt.new(0))'
+big_panics_with "pow_mod modulo a negative" pow_neg_mod "modulus must be positive" 'BigInt.new(3).pow_mod(BigInt.new(5), -(BigInt.new(7)))'
+big_panics_with "pow_mod with a negative exponent" pow_neg_exp "negative exponent in pow_mod: -1" 'BigInt.new(3).pow_mod(-(BigInt.new(1)), BigInt.new(7))'
+big_panics_with "pow_mod_secret modulo an even number" pow_secret_even "pow_mod_secret needs an odd modulus, not 10" 'BigInt.new(3).pow_mod_secret(BigInt.new(5), BigInt.new(10))'
+big_panics_with "pow_mod_secret with a negative exponent" pow_secret_neg "negative exponent in pow_mod_secret: -2" 'BigInt.new(3).pow_mod_secret(-(BigInt.new(2)), BigInt.new(7))'
+big_panics_with "inverse_mod_secret modulo an even number" inverse_secret_even "inverse_mod_secret needs an odd modulus, not 10" 'BigInt.new(3).inverse_mod_secret(BigInt.new(10)).to_s'
 
 # ---------------------------------------------------------------------------
 # Negative proofs: each check is proven to fail when its mechanism is broken

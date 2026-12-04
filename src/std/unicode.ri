@@ -40,8 +40,8 @@
 #     ordering by combining class and algorithmic Hangul.
 #   * `graphemes`, `each_grapheme` and `grapheme_size` — the extended
 #     grapheme clusters of UAX #29, every rule through GB9c's Indic
-#     conjuncts, on `Unicode.` and on `String` itself: `"🇹🇷🇩🇪".graphemes` is
-#     two flags. A piece of ill-formed UTF-8 is a cluster of its own.
+#     conjuncts: `Unicode.graphemes("🇹🇷🇩🇪")` is two flags. A piece of
+#     ill-formed UTF-8 is a cluster of its own.
 #
 # What it refuses: a string that is not well-formed UTF-8 is not case-mapped,
 # encoded or normalized, it panics with the byte offset ("invalid UTF-8 at
@@ -4156,21 +4156,6 @@ pub struct Unicode
       index = index + 1
     end
     cp
-  end
-end
-
-# The other library's names for the same questions, on the string.
-struct ::String
-  def graphemes -> Array(String)
-    Std::Unicode::Unicode.graphemes(self)
-  end
-
-  def grapheme_size -> Int32
-    Std::Unicode::Unicode.grapheme_size(self)
-  end
-
-  def each_grapheme(&: String -> _) -> Nil
-    Std::Unicode::Unicode.each_grapheme(self) { |cluster| yield cluster }
   end
 end
 

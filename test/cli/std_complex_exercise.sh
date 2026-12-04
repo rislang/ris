@@ -101,7 +101,7 @@ echo "== what the exercise cannot ask: a caller's cis, a zero divisor"
 cat >"$WORK/edge.ri" <<'RIS'
 import std/complex::{Complex}
 
-puts 0.5.cis.to_s
+puts Std::Complex.cis(0.5).to_s
 puts (Complex.new(1.0, 1.0) / 0.0).to_s
 RIS
 edge_check() {

@@ -2,21 +2,22 @@
 # Numbers as people read them: digits in groups, and quantities with a
 # prefix.
 #
-#     import std/number_format::{BinaryPrefixFormat}
+#     import std/number_format::{BinaryPrefixFormat, NumberText}
 #
-#     1234567.format                          # => "1,234,567"
-#     1234.5678.format(decimal_places: 2)     # => "1,234.57"
-#     1234.5.format(',', '.')                 # => "1.234,5"
-#     1_234_567.humanize                      # => "1.23M"
-#     0.000_012.humanize                      # => "12µ"
-#     1536.humanize_bytes                     # => "1.5KiB"
-#     1536.humanize_bytes(format: BinaryPrefixFormat::JEDEC)   # => "1.5KB"
+#     NumberText.format(1234567)                          # => "1,234,567"
+#     NumberText.format(1234.5678, decimal_places: 2)     # => "1,234.57"
+#     NumberText.format(1234.5, ',', '.')                 # => "1.234,5"
+#     NumberText.humanize(1_234_567)                      # => "1.23M"
+#     NumberText.humanize(0.000_012)                      # => "12µ"
+#     NumberText.humanize_bytes(1536)                     # => "1.5KiB"
+#     NumberText.humanize_bytes(1536, format: BinaryPrefixFormat::JEDEC)
+#     # => "1.5KB"
 #
 # **Exact.** Every rounding is of the value the number holds, half to
-# even, on `std/format`'s bignum: `1.005.format(decimal_places: 2)` is
+# even, on `std/format`'s bignum. With two decimal places, 1.005 becomes
 # "1.00", because the double is 1.00499999999999989..., and 2.5 rounds to
 # "2". A float with no places asked for prints its shortest digits, the
-# ones `to_s` prints, written out in full: `1e20.format` is
+# ones `to_s` prints, written out in full: `NumberText.format(1e20)` is
 # "100,000,000,000,000,000,000.0". A number that prints as zero carries no
 # sign. NaN and the infinities print as `to_s` prints them.
 #
@@ -53,73 +54,69 @@ pub enum BinaryPrefixFormat
   JEDEC
 end
 
-struct ::Number
+pub struct NumberText
   # The number with its integer digits in groups of *group*, *delimiter*
   # between them and *separator* before the fraction. *decimal_places*
   # rounds to that many places, half to even; nil keeps an integer whole
   # and a float's shortest digits. *only_significant* drops the fraction's
   # trailing zeros, and the separator if nothing is left.
-  def format(separator: ::Char = '.', delimiter: ::Char = ',',
-             decimal_places: Int32? = nil, *, group: Int32 = 3,
-             only_significant: ::Bool = false) -> ::String
+  def self.format(value: ::Number, separator: ::Char = '.', delimiter: ::Char = ',',
+                  decimal_places: Int32? = nil, *, group: Int32 = 3,
+                  only_significant: ::Bool = false) -> ::String
     String.build do |writer|
-      Std::NumberFormat::NumberText.format(writer, self, separator,
+      Std::NumberFormat::NumberText.format(writer, value, separator,
         delimiter, decimal_places, group, only_significant)
     end
   end
 
-  def format(writer: String::Builder,
-             separator: ::Char = '.', delimiter: ::Char = ',',
-             decimal_places: Int32? = nil, *, group: Int32 = 3,
-             only_significant: ::Bool = false) -> Nil
-    Std::NumberFormat::NumberText.format(writer, self, separator, delimiter,
+  def self.format(value: ::Number, writer: String::Builder,
+                  separator: ::Char = '.', delimiter: ::Char = ',',
+                  decimal_places: Int32? = nil, *, group: Int32 = 3,
+                  only_significant: ::Bool = false) -> Nil
+    Std::NumberFormat::NumberText.format(writer, value, separator, delimiter,
       decimal_places, group, only_significant)
   end
 
   # The number scaled to an SI prefix, with *precision* significant
   # digits (or, with `significant: false`, places), *unit_separator*
   # between it and the prefix.
-  def humanize(precision: Int32 = 3, separator: ::Char = '.',
-               delimiter: ::Char = ',', *, significant: ::Bool = true,
-               unit_separator: ::String = "") -> ::String
+  def self.humanize(value: ::Number, precision: Int32 = 3, separator: ::Char = '.',
+                    delimiter: ::Char = ',', *, significant: ::Bool = true,
+                    unit_separator: ::String = "") -> ::String
     String.build do |writer|
-      Std::NumberFormat::NumberText.humanize(writer, self, precision,
+      Std::NumberFormat::NumberText.humanize(writer, value, precision,
         separator, delimiter, significant, unit_separator)
     end
   end
 
-  def humanize(writer: String::Builder,
-               precision: Int32 = 3, separator: ::Char = '.', delimiter: ::Char = ',',
-               *, significant: ::Bool = true,
-               unit_separator: ::String | String = "") -> Nil
-    Std::NumberFormat::NumberText.humanize(writer, self, precision, separator,
+  def self.humanize(value: ::Number, writer: String::Builder,
+                    precision: Int32 = 3, separator: ::Char = '.', delimiter: ::Char = ',',
+                    *, significant: ::Bool = true,
+                    unit_separator: ::String | String = "") -> Nil
+    Std::NumberFormat::NumberText.humanize(writer, value, precision, separator,
       delimiter, significant, unit_separator)
   end
-end
 
-struct ::Int
   # A count of bytes scaled by powers of 1024, as `humanize` scales by
   # 1000.
-  def humanize_bytes(precision: Int32 = 3, separator: ::Char = '.', *,
-                     significant: ::Bool = true, unit_separator: ::String = "",
-                     format: Std::NumberFormat::BinaryPrefixFormat = Std::NumberFormat::BinaryPrefixFormat::IEC) -> ::String
+  def self.humanize_bytes(value: ::Int, precision: Int32 = 3, separator: ::Char = '.', *,
+                          significant: ::Bool = true, unit_separator: ::String = "",
+                          format: Std::NumberFormat::BinaryPrefixFormat = Std::NumberFormat::BinaryPrefixFormat::IEC) -> ::String
     String.build do |writer|
-      Std::NumberFormat::NumberText.humanize_bytes(writer, self, precision,
+      Std::NumberFormat::NumberText.humanize_bytes(writer, value, precision,
         separator, significant, unit_separator, format)
     end
   end
 
-  def humanize_bytes(writer: String::Builder,
-                     precision: Int32 = 3, separator: ::Char = '.', *,
-                     significant: ::Bool = true,
-                     unit_separator: ::String | String = "",
-                     format: Std::NumberFormat::BinaryPrefixFormat = Std::NumberFormat::BinaryPrefixFormat::IEC) -> Nil
-    Std::NumberFormat::NumberText.humanize_bytes(writer, self, precision,
+  def self.humanize_bytes(value: ::Int, writer: String::Builder,
+                          precision: Int32 = 3, separator: ::Char = '.', *,
+                          significant: ::Bool = true,
+                          unit_separator: ::String | String = "",
+                          format: Std::NumberFormat::BinaryPrefixFormat = Std::NumberFormat::BinaryPrefixFormat::IEC) -> Nil
+    Std::NumberFormat::NumberText.humanize_bytes(writer, value, precision,
       separator, significant, unit_separator, format)
   end
-end
 
-module NumberText
   # From q (10^-30) to Q (10^30), one per power of a thousand.
   SI_PREFIXES = ["q", "r", "y", "z", "a", "f", "p", "n", "µ", "m", "", "k",
                  "M", "G", "T", "P", "E", "Z", "Y", "R", "Q"].copy_to(Program.tape)
@@ -670,36 +667,36 @@ spec 8.1  # A std module follows the standard its header names (an RFC, a file�
   kept = ""
   writer = String::Builder.new(1)
   writer << "prefix:"
-  1234567.format(writer)
+  NumberText.format(1234567, writer)
   writer.finish == "prefix:1,234,567"
   writer = String::Builder.new(1)
-  1234.5678.format(writer, decimal_places: 2)
+  NumberText.format(1234.5678, writer, decimal_places: 2)
   writer.finish == "1,234.57"
   kept = writer.finish.copy_to(Program.tape)
   writer = String::Builder.new(1)
-  (-9223372036854775807_i64 - 1_i64).format(writer)
+  NumberText.format((-9223372036854775807_i64 - 1_i64), writer)
   writer.finish == "-9,223,372,036,854,775,808"
   writer = String::Builder.new(1)
-  18446744073709551615_u64.format(writer)
+  NumberText.format(18446744073709551615_u64, writer)
   writer.finish == "18,446,744,073,709,551,615"
   writer = String::Builder.new(1)
-  1234567.humanize(writer)
+  NumberText.humanize(1234567, writer)
   writer.finish == "1.23M"
   writer = String::Builder.new(1)
-  1536.humanize_bytes(writer)
+  NumberText.humanize_bytes(1536, writer)
   writer.finish == "1.5KiB"
-  1234.5678.format(decimal_places: 2) == kept
-  1234567.humanize == "1.23M"
-  1536.humanize_bytes == "1.5KiB"
-  1.005.format(decimal_places: 2) == "1.00"
-  2.5.format(decimal_places: 0) == "2"
-  (-0.0).format(decimal_places: 2) == "0.00"
-  1e20.format == "100,000,000,000,000,000,000.0"
-  0.000_012.humanize == "12µ"
-  999999.humanize == "1M"
-  1536.humanize_bytes(precision: 2,
+  NumberText.format(1234.5678, decimal_places: 2) == kept
+  NumberText.humanize(1234567) == "1.23M"
+  NumberText.humanize_bytes(1536) == "1.5KiB"
+  NumberText.format(1.005, decimal_places: 2) == "1.00"
+  NumberText.format(2.5, decimal_places: 0) == "2"
+  NumberText.format((-0.0), decimal_places: 2) == "0.00"
+  NumberText.format(1e20) == "100,000,000,000,000,000,000.0"
+  NumberText.humanize(0.000_012) == "12µ"
+  NumberText.humanize(999999) == "1M"
+  NumberText.humanize_bytes(1536, precision: 2,
     significant: false) == "1.50KiB"
-  0.1_f32.format == "0.1"
-  1234.5_f32.format == "1,234.5"
-  0.1_f32.format(decimal_places: 9) == "0.100000001"
+  NumberText.format(0.1_f32) == "0.1"
+  NumberText.format(1234.5_f32) == "1,234.5"
+  NumberText.format(0.1_f32, decimal_places: 9) == "0.100000001"
 end

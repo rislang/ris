@@ -333,7 +333,7 @@ pub struct Regex
     end
 
     # Where group *n* begins, in characters, as the other library counts:
-    # `"クリスタル".match(/リ(ス)/).begin(0)` is 1 where `byte_begin` is 3.
+    # `/リ(ス)/.match("クリスタル").begin(0)` is 1 where `byte_begin` is 3.
     def begin(n: Int32 = 0) -> Int32
       @string[0, byte_begin(n)].size
     end
@@ -456,7 +456,7 @@ pub struct Regex
     # *replacement* with its references filled from this match: `\0` to
     # `\9` are groups, `\k<name>` a named one, `\\` one backslash, and any
     # other `\` is itself - how the other library reads the replacement
-    # `String#sub` and `gsub` are given. A group that took no part is
+    # `Std::Regex.sub` and `gsub` are given. A group that took no part is
     # empty; a name the pattern does not have panics.
     def expand(replacement: String) -> String
       String.build(replacement.bytesize) { |io| expand(replacement, io) }
@@ -2303,86 +2303,63 @@ class RxCompiler
   end
 end
 
-# The other library's spellings on the text side. `text.match(pattern)`,
-# `text =~ pattern` and `text.index(pattern)` ask `Regex`; `sub` and `gsub`
-# replace the first and every match, a string replacement read for `\1`
-# and `\k<name>` and a block given the matched text and its groups;
-# `scan` answers each match with its groups, as the other library's does -
-# `Regex#scan` answers the matched texts alone, and which a program meant
-# is said by which side it starts from. `text.matches?(pattern)` asks
-# whether the pattern occurs anywhere, as the other library's `match?`
-# does - `Regex#match?` asks whether it spans the whole text, and is a
-# different question. Positions are bytes, as every iyi `index` is.
-struct ::String
-  def match(pattern: Std::Regex::Regex, pos: Int32 = 0) -> Std::Regex::Regex::MatchData?
-    pattern.match(self, pos)
-  end
+# Text replacement helpers take their input explicitly.
+pub def sub(text: String, pattern: Std::Regex::Regex, replacement: String) -> String
+  sub(text, pattern) { |text, match| match.expand(replacement) }
+end
 
-  def =~(pattern: Std::Regex::Regex) -> Int32?
-    pattern.byte_index(self)
-  end
+pub def sub(text: String, pattern: Std::Regex::Regex, &: String, Std::Regex::Regex::MatchData -> String) -> String
+  match = pattern.match(text)
+  return text unless match
+  head = match.byte_begin(0)
+  tail = match.byte_end(0)
+  io = ""
+  io << text[0, head]
+  io << yield match[0], match
+  io << text[tail, text.bytesize - tail]
+  io
+end
 
-  def index(pattern: Std::Regex::Regex, offset: Int32 = 0) -> Int32?
-    pattern.byte_index(self, offset)
+pub def gsub(text: String, pattern: Std::Regex::Regex, replacement: String) -> String
+  return pattern.replace(text, replacement) unless replacement.includes?("\\")
+  last = 0
+  io = ""
+  pattern.each_match(text) do |match|
+    io << text[last, match.byte_begin(0) - last]
+    match.expand(replacement, io)
+    last = match.byte_end(0)
   end
+  io << text[last, text.bytesize - last]
+  io
+end
 
-  def sub(pattern: Std::Regex::Regex, replacement: String) -> String
-    sub(pattern) { |text, match| match.expand(replacement) }
-  end
-
-  def sub(pattern: Std::Regex::Regex, &: String, Std::Regex::Regex::MatchData -> String) -> String
-    match = pattern.match(self)
-    return self unless match
+pub def gsub(text: String, pattern: Std::Regex::Regex, &: String, Std::Regex::Regex::MatchData -> String) -> String
+  last = 0
+  io = ""
+  pattern.each_match(text) do |match|
     head = match.byte_begin(0)
-    tail = match.byte_end(0)
-    io = ""
-    io << self[0, head]
-    io << yield match[0], match
-    io << self[tail, bytesize - tail]
-    io
+    io << text[last, head - last]
+    piece = yield match[0], match
+    io << piece
+    last = match.byte_end(0)
   end
+  io << text[last, text.bytesize - last]
+  io
+end
 
-  def gsub(pattern: Std::Regex::Regex, replacement: String) -> String
-    return pattern.replace(self, replacement) unless replacement.includes?("\\")
-    last = 0
-    io = ""
-    pattern.each_match(self) do |match|
-      io << self[last, match.byte_begin(0) - last]
-      match.expand(replacement, io)
-      last = match.byte_end(0)
-    end
-    io << self[last, bytesize - last]
-    io
-  end
+# Each match replaced by its entry in *table*; a match the table has no
+# entry for is dropped, as the other library drops it.
+pub def gsub(text: String, pattern: Std::Regex::Regex, table: Hash(String, String)) -> String
+  pattern.replace(text) { |match| table[match]? || "" }
+end
 
-  def gsub(pattern: Std::Regex::Regex, &: String, Std::Regex::Regex::MatchData -> String) -> String
-    last = 0
-    io = ""
-    pattern.each_match(self) do |match|
-      head = match.byte_begin(0)
-      io << self[last, head - last]
-      piece = yield match[0], match
-      io << piece
-      last = match.byte_end(0)
-    end
-    io << self[last, bytesize - last]
-    io
-  end
+pub def scan(text: String, pattern: Std::Regex::Regex, &: Std::Regex::Regex::MatchData -> Nil) -> String
+  pattern.each_match(text) { |match| yield match; nil }
+  text
+end
 
-  # Each match replaced by its entry in *table*; a match the table has no
-  # entry for is dropped, as the other library drops it.
-  def gsub(pattern: Std::Regex::Regex, table: Hash(String, String)) -> String
-    pattern.replace(self) { |match| table[match]? || "" }
-  end
-
-  def scan(pattern: Std::Regex::Regex, &: Std::Regex::Regex::MatchData -> Nil) -> String
-    pattern.each_match(self) { |match| yield match; nil }
-    self
-  end
-
-  def matches?(pattern: Std::Regex::Regex) -> Bool
-    !pattern.find(self).nil?
-  end
+pub def matches?(text: String, pattern: Std::Regex::Regex) -> Bool
+  !pattern.find(text).nil?
 end
 
 spec 8.1  # A std module follows the standard its header names (an RFC, a file…

@@ -85,7 +85,7 @@ pub struct RisRun
   end
 
   def =~(pattern: Regex) -> Int32?
-    @stdout =~ pattern
+    pattern.byte_index(@stdout)
   end
 
   def inspect -> String
@@ -176,8 +176,8 @@ pub class RisProcess
   def wait_for(pattern: Regex, timeout: Int32 = 10) -> Bool
     waited = 0
     while waited < timeout * 1000
-      return true unless (stdout =~ pattern).nil?
-      return !(stdout =~ pattern).nil? if @child.ended?
+      return true unless (pattern.byte_index(stdout)).nil?
+      return !(pattern.byte_index(stdout)).nil? if @child.ended?
       sleep(20)
       waited += 20
     end

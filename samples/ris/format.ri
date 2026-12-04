@@ -2,8 +2,8 @@
 #
 #   ./bin/ris run samples/ris/format.ri
 #
-# `sprintf` returns formatted text, `printf` writes directly to standard output,
-# and `String.format` or `format % args` provides the object surface.
+# `sprintf` returns formatted text; `printf` writes to standard output.
+# Both functions are explicitly imported from std/format.
 # This fills the gaps string interpolation cannot: field width, alignment,
 # zero-padding, float precision with correct rounding, integer bases, and sign.
 
@@ -48,6 +48,6 @@ puts sprintf("min int64: %d", -9223372036854775808_i64)
 puts sprintf("max int64: %d", 9223372036854775807_i64)
 
 # 7. Surface styles
-puts String.format("String.format: %s = %d", "answer", 42)
-puts "percent tuple: %s = %04d" % {"score", 99}
+puts sprintf("sprintf: %s = %d", "answer", 42)
+puts sprintf("percent tuple: %s = %04d", {"score", 99})
 printf("printf: %s completed\n", "run")

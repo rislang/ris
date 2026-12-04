@@ -5,7 +5,7 @@
 # Each benchmark checks its result against the one the Crystal program
 # prints: a checksum of what it wrote, or the numbers themselves. So the
 # port is a whole-library correctness check as much as a benchmark - the
-# shortest float text, PCG32 `Random`, `Array#sample`, `Float#round`,
+# shortest float text, PCG32 `Random`, `Random.sample`, `Float#round`,
 # BigInt, regex literals, JSON reading and writing with `derive
 # serializable`, `Complex`, channels - over one program that uses them
 # together, the way a user's does. crystal-metric's review

@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# spec: 6.10@9b9f5766
 # A `.iyi/` build cache, or any directory whose name ends in .iyi, is not a
 # source file: `ris check` walks past it. A regular `x.iyi` file is still
 # refused by name (SPEC 6.10). After the .ri rename, `ris check` refused

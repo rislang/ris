@@ -48,17 +48,17 @@ puts "  PCG-32 is deterministic from a seed, and it is the other library's strea
 
 puts "\n== array"
 a = [1, 2, 3, 4, 5]
-b = a.shuffle
+b = Random.shuffle(a)
 assert_true a.size == 5, "original kept"
 assert_true b.size == 5, "shuffled same length"
-s = a.sample
+s = Random.sample(a)
 assert_true s >= 1 && s <= 5, "sample in range"
-assert_true a.shuffle(Random.new(3)) == [2, 3, 4, 1, 5], "a seeded shuffle"
-assert_true a.sample(Random.new(3)) == 5, "a seeded sample"
+assert_true Random.shuffle(a, Random.new(3)) == [2, 3, 4, 1, 5], "a seeded shuffle"
+assert_true Random.sample(a, Random.new(3)) == 5, "a seeded sample"
 ten = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
-assert_true ten.shuffle(Random.new(5)) == [9, 4, 2, 1, 6, 7, 3, 10, 5, 8], "ten shuffled"
-assert_true ten.sample(3, Random.new(5)) == [7, 8, 4], "three sampled"
-assert_true [1, 2, 3].sample(1, Random.new(11)) == [3], "one sampled is a sample"
+assert_true Random.shuffle(ten, Random.new(5)) == [9, 4, 2, 1, 6, 7, 3, 10, 5, 8], "ten shuffled"
+assert_true Random.sample(ten, 3, Random.new(5)) == [7, 8, 4], "three sampled"
+assert_true Random.sample([1, 2, 3], 1, Random.new(11)) == [3], "one sampled is a sample"
 puts "  shuffle and sample, seeded as the other library seeds them"
 
 # In place, inside a struct's field: the table a noise generator keeps.
@@ -129,7 +129,7 @@ assert_true under > 9300 && under < 10700, "rand(3 * 2^62) is unbiased: #{under}
 secure = Random::Secure.new
 die = secure.rand(1..6)
 assert_true die >= 1 && die <= 6, "a Random::Secure instance draws as a Random"
-assert_true [1, 2, 3, 4, 5].shuffle(secure).sorted == [1, 2, 3, 4, 5], "and shuffles as one"
+assert_true Random.shuffle([1, 2, 3, 4, 5], secure).sorted == [1, 2, 3, 4, 5], "and shuffles as one"
 puts "  secure draws are distinct, exact in length, even across byte values and unbiased"
 
 puts "\n== bounds"

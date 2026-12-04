@@ -21,7 +21,7 @@ import std/unicode::{Unicode}
 if Program.args.size > 0 && Program.args[0] == "graphemes"
   while line = STDIN.read_line(chomp: true)
     text = String.build { |io| line.split(' ').each { |number| io << number.to_i.chr } }
-    clusters = text.graphemes.map do |cluster|
+    clusters = Unicode.graphemes(text).map do |cluster|
       String.build do |io|
         first = true
         cluster.each_char do |char|
@@ -38,7 +38,7 @@ end
 
 # The byte sizes of *text*'s clusters, joined by commas.
 def clusters_of(text: String) -> String
-  text.graphemes.map { |cluster| cluster.bytesize.to_s }.join(",")
+  Unicode.graphemes(text).map { |cluster| cluster.bytesize.to_s }.join(",")
 end
 
 puts "== letter"
@@ -135,19 +135,19 @@ assert_true orbits > 1000, "every orbit of more than one, #{orbits} of them"
 puts "  general_category, script, property_ranges, case_orbit and each_case_orbit"
 
 puts "\n== grapheme clusters"
-assert_true "e\u0301x".graphemes == ["e\u0301", "x"], "a combining mark belongs to its letter"
+assert_true Unicode.graphemes("e\u0301x") == ["e\u0301", "x"], "a combining mark belongs to its letter"
 assert_str "8,8", clusters_of("🇹🇷🇩🇪"), "two flags, regional indicators paired"
 assert_str "8,4", clusters_of("🇹🇷🇩"), "an odd regional indicator alone"
-assert_true "👨‍👩‍👧‍👦".grapheme_size == 1, "a family emoji joined by ZWJs is one"
-assert_true "क्षि".grapheme_size == 1, "a Devanagari conjunct is one (GB9c)"
-assert_true "\u1100\u1161\u11A8".grapheme_size == 1 && "\uAC00\u11A8".grapheme_size == 1, "Hangul jamo and a syllable with a final are one"
-assert_true "\r\n".grapheme_size == 1 && "\n\r".grapheme_size == 2, "CR LF is one, LF CR two"
-assert_true "\u0600a".grapheme_size == 1 && "\u0915\u093F".grapheme_size == 1, "a prepended sign and a spacing mark join"
+assert_true Unicode.grapheme_size("👨‍👩‍👧‍👦") == 1, "a family emoji joined by ZWJs is one"
+assert_true Unicode.grapheme_size("क्षि") == 1, "a Devanagari conjunct is one (GB9c)"
+assert_true Unicode.grapheme_size("\u1100\u1161\u11A8") == 1 && Unicode.grapheme_size("\uAC00\u11A8") == 1, "Hangul jamo and a syllable with a final are one"
+assert_true Unicode.grapheme_size("\r\n") == 1 && Unicode.grapheme_size("\n\r") == 2, "CR LF is one, LF CR two"
+assert_true Unicode.grapheme_size("\u0600a") == 1 && Unicode.grapheme_size("\u0915\u093F") == 1, "a prepended sign and a spacing mark join"
 ill = String.from_bytes(3) { |buffer| buffer[0] = 97_u8; buffer[1] = 255_u8; buffer[2] = 98_u8; 3 }
 assert_true Unicode.graphemes(ill).map(&.bytesize) == [1, 1, 1], "a piece of ill-formed UTF-8 is a cluster of its own"
-assert_true "".graphemes.empty? && "".grapheme_size == 0, "the empty string has none"
+assert_true Unicode.graphemes("").empty? && Unicode.grapheme_size("") == 0, "the empty string has none"
 seen = [] of String
-"ab\u0301c".each_grapheme { |cluster| seen << cluster }
+Unicode.each_grapheme("ab\u0301c") { |cluster| seen << cluster }
 assert_true seen == ["a", "b\u0301", "c"], "each_grapheme in order"
 puts "  combining marks, flags, emoji sequences, conjuncts, Hangul, CR LF, prepends and spacing marks, ill-formed bytes"
 
