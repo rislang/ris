@@ -5028,7 +5028,7 @@ pub class TlsServerConfig
   def identity_source=(source: Proc) -> Nil
     {% raise "TlsServerConfig#identity_source= takes no proc.\n" +
              "Give it a value whose type has\n" +
-             "`impl TlsIdentitySource for T` and\n" +
+             "`extend T with TlsIdentitySource` and\n" +
              "`def identity_for(server_name : String?, alpn : Array(String)?,\n" +
              "  left_ms : Int32?) : TlsIdentity | TlsError | Nil`." %}
   end

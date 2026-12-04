@@ -42,3 +42,21 @@ Drifts:
   `impl`: their cases test iyi's impl messages or own-type impls, and
   the three already fail on the base commit (CI only, not in
   check.sh); std_steppable mutates a core impl, which stays.
+
+## Follow-up 2026-12-04: `impl` refused
+
+User decision: `impl` is no longer used anywhere.
+
+- Drift 1 fixed: a derive's `include M` is taken like a written one
+  and answered after the type's body (`ris_take_derive_include`); the
+  json, toml and yaml templates emit `include`. Gate: extend_with.sh.
+- The 29 core impls are `extend` lines (they sit in M's module).
+- `impl M for X` in a `.ri` file is refused, macro output included,
+  naming `extend X with M`, or `include M` for an own type; `--fix`
+  still rewrites it, std included. A `.rimod`'s records stay `impl`.
+- Drift 4: def_signature, spec_blocks_run and std_steppable now use
+  `include` and `extend`. verbs_exercise.sh, lsp_session.py and
+  agent_loop.py keep `impl` fixtures beside `trait`, which 7.8 already
+  refuses; they are stale on the base commit and need a rewrite of
+  their own. test/compiler specs compile with no `.ri` file name, so
+  the refusal does not reach them and their `impl` tests iyi's path.

@@ -16,6 +16,17 @@ Breaking syntax: one module system (SPEC 7.8). `trait` is `module`,
 Also one colon form (SPEC 7.7): `fun f(x: T) -> R`, `enum E -> T`, and
 bounds `T has M`.
 
+### 2026-12-04 · 7.9@b964d990
+
+* Changed 7.9: `impl M for X` is refused, naming `extend X with M`, or
+  `include M` for the module's own type; `ris check --fix` still
+  rewrites it. A derive's `include M` stands as if written in the
+  type's body, so the serializable macros emit `include`. std's 29
+  core impls are `extend` lines.
+* Draft: `doc/drafts/extend-with/` (drift report, item 1).
+* Why: user decision 2026-12-04, `impl` is no longer used anywhere;
+  a warning left two forms for an agent to choose between.
+
 ### 2026-12-04 · 7.8@af80e648 · 7.9@f0a49a06
 
 * Added 7.9: `extend X with M1, M2` replaces `impl M for X` for another

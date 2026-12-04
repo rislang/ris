@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# spec: 7.9@f0a49a06
+# spec: 7.9@b964d990
 # `extend X with M` (SPEC 7.8, doc/drafts/extend-with), through the real
 # verbs: `ris build` takes the one-line and the body form, several modules
 # on one line and a generic target; it refuses each rule's breach naming
@@ -306,7 +306,8 @@ mv "$WORK/shape.ri.away" "$WORK/mods/geo/shape.ri"
 grep -q '^extend Geo::Box::Box with Shape$' "$WORK/surface.txt" ||
   fail "surface: $(grep -n 'extend\|impl' "$WORK/surface.txt" | head -3)"
 
-# `impl M for X` warns, and `ris check types --fix` rewrites it.
+# `impl M for X` is refused naming `extend X with M`, and `ris check
+# types --fix` rewrites it.
 cat >"$WORK/old.ri" <<'EOF'
 module Show
   expect def show -> String
@@ -333,9 +334,10 @@ end
 
 puts 1.show
 EOF
-log=$("$RIS" build -o "$WORK/old" "$WORK/old.ri" 2>&1) || fail "old: $log"
+log=$("$RIS" build -o "$WORK/old" "$WORK/old.ri" 2>&1) &&
+  fail "impl built: $log"
 grep -qF '`impl` is gone; write `extend Int32 with Show`' <<<"$log" ||
-  fail "impl does not warn: $log"
+  fail "impl not refused by name: $log"
 "$RIS" check types --fix --rewrite-only "$WORK/old.ri" >/dev/null 2>&1 ||
   fail "fix failed"
 cat >"$WORK/want.ri" <<'EOF'
@@ -368,4 +370,56 @@ cmp -s "$WORK/want.ri" "$WORK/old.ri" ||
 log=$("$RIS" build -o "$WORK/old" "$WORK/old.ri" 2>&1) || fail "fixed: $log"
 grep -qF '`impl` is gone' <<<"$log" && fail "fixed still warns: $log"
 
-echo "PASS     extend X with M: each rule, refusal, fix, .rimod"
+# An own type's `impl` is refused naming `include M`.
+cat >"$WORK/own.ri" <<'EOF'
+module Show
+  expect def show -> String
+end
+
+struct Dot
+  def show -> String
+    "."
+  end
+end
+
+impl Show for Dot
+end
+
+puts Dot.new.show
+EOF
+log=$("$RIS" build -o "$WORK/own" "$WORK/own.ri" 2>&1) &&
+  fail "own impl built: $log"
+grep -qF 'write `include Show` in Dot' <<<"$log" ||
+  fail "own impl not refused by include: $log"
+
+# A derive's `include M` stands as if written in the body.
+cat >"$WORK/derive.ri" <<'EOF'
+import std/json::{JSON, ToJSON, serializable}
+
+@[OnTape]
+struct Pt
+  getter x: Int32
+
+  def initialize(@x: Int32)
+  end
+
+  derive serializable
+end
+
+def show(value: ToJSON) -> String
+  JSON.to_json(value)
+end
+
+puts show(Pt.new(1))
+EOF
+log=$("$RIS" build -o "$WORK/derive" "$WORK/derive.ri" 2>&1) ||
+  fail "derive include: $log"
+[ "$("$WORK/derive")" = '{"x":1}' ] || fail "derive ran: $("$WORK/derive")"
+
+# No `impl X for` is left in src/ or samples/, comments included.
+left=$(grep -rnE '(^|[^a-z_])impl [A-Z:][A-Za-z0-9_:()*, ]* for ' \
+  "$REPO/src/std" "$REPO/src/ris" "$REPO/samples" --include='*.ri' |
+  grep -v '`impl` is gone' || true)
+[ -z "$left" ] || fail "impl left: $(head -3 <<<"$left")"
+
+echo "PASS     extend X with M: each rule, impl refused, fix, derive, .rimod"

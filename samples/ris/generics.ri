@@ -181,7 +181,7 @@ puts Ranked.new(7).best.n
 # What this sample would report as an error
 # ---------------------------------------------------------------------------
 #
-# * `impl Ord for X` with no `impl Comparable for X` before it — the error
+# * `include Ord` in X with no `include Comparable` before it — the error
 #   names the required trait. The impls have to be written in dependency
 #   order, because the check runs where the impl is and nothing has looked
 #   ahead.
@@ -190,29 +190,30 @@ puts Ranked.new(7).best.n
 #   implement `Comparable` — the error names the element type and the bound,
 #   which is the whole reason the bound is written.
 #
-# * A second `impl Container for Names` — a trait with associated types is
+# * A second `include Container` in Names — a trait with associated types is
 #   implementable only once for a type. That restriction *is* the difference
 #   from a parameter: a second answer for `Elem` would make `Names.new.first`
 #   ambiguous. A trait with parameters has no such rule, because several impls
 #   are the point of having parameters.
 #
-# * `impl Container for Names` with no `type Elem = ...` — the error names the
+# * `include Container` in Names with no `type Elem = ...` — the error names the
 #   associated type left unanswered.
 #
 # * `type Elem = String` written in the trait — a trait declares an associated
 #   type, it does not answer it.
 #
-# * `impl Show for Box(T)` without `forall T` — the error names the binder and
-#   writes out the line you meant.
+# * `extend Box(T) with Show` where T names a visible type — the error says
+#   to rename the parameter and writes out the line you meant.
 #
-# * `impl Show for Box(Int32)` — iyi has no specialised impls. Overlapping
+# * `extend Box(Int32) with Show` — ris has no specialised impls. Overlapping
 #   impls need a rule for which one wins, and that rule has to stay sound when
 #   the two live in modules compiled separately; Rust has wanted this for a
 #   decade and it is still unstable, and Java cannot express it at all.
 #   Refusing it is what keeps `Box(T)`'s method set knowable without knowing T.
 #
-# * `impl Show for T forall T has Show` — a blanket impl, refused for the reason
-#   open classes are: it lets a distant module add methods to every type.
+# * `extend Show with Other` — a module target, a blanket impl, refused for
+#   the reason open classes are: it lets a distant module add methods to
+#   every type.
 #
 # ---------------------------------------------------------------------------
 # Not yet implemented
@@ -227,7 +228,8 @@ puts Ranked.new(7).best.n
 #   way Crystal does.
 #
 # * Two impls of the same *parameterised* trait for one type collide when their
-#   methods take the same arguments: `impl Into(String) for U` and
-#   `impl Into(Int32) for U` both define `into`, and the second silently wins.
+#   methods take the same arguments: `extend U with Into(String)` and
+#   `extend U with Into(Int32)` both define `into`, and the second silently
+#   wins.
 #   Parameters exist for exactly this case, so it needs an answer — Rust's is
 #   to pick the impl from the type the call site expects.

@@ -42,6 +42,8 @@ class Iyi::TopLevelVisitor < Iyi::SemanticVisitor
   # iyi: the class or struct declaration each `derive` sits inside (R-5).
   # `current_type` is the semantic type; a derive macro is handed syntax.
   @derive_owners = [] of ClassDef
+  # ris: the `include M` each type's derives emitted, answered after its body.
+  @ris_derive_includes = Hash(ClassDef, Array(ImplDef)).new.compare_by_identity
 
   # iyi: the impl each impl-written def came from, and how to name it, so a
   # def that replaces one can say whose it was (`iyi_refuse_impl_collision`).
@@ -357,8 +359,50 @@ class Iyi::TopLevelVisitor < Iyi::SemanticVisitor
     end
 
     included_modules.try &.each { |impl| impl.accept self }
+    @ris_derive_includes.delete(node).try &.each { |impl| impl.accept self }
 
     false
+  end
+
+  # ris: the ImplDef that answers `include M` (M a contract) in *node*'s
+  # body after the body: the type's own methods answer M's `expect def`s.
+  private def ris_include_impl(node : ClassDef, expression : Include, included : Type, expressions : Array(ASTNode)) : ImplDef
+    written = expression.name
+    base = written.is_a?(Generic) ? written.name : written
+    target =
+      if type_vars = node.type_vars
+        splat = node.splat_index
+        Generic.new(node.name.clone, type_vars.map_with_index { |var, i| i == splat ? Splat.new(Path.new(var)).as(ASTNode) : Path.new(var).as(ASTNode) }).at(node)
+      else
+        node.name.clone
+      end
+    trait_args = written.is_a?(Generic) ? written.type_vars : nil
+    assoc = nil
+    if included.is_a?(GenericTraitType) && !included.assoc_types.empty?
+      expressions.each do |exp|
+        next unless exp.is_a?(AssocTypeDecl) && (value = exp.value) && included.assoc_types.includes?(exp.name)
+        (assoc ||= {} of String => ASTNode)[exp.name] = value
+      end
+    end
+    impl = ImplDef.new(base.as(Path), target, Nop.new, node.type_vars.try(&.dup), nil, trait_args, assoc)
+    impl.ris_include = true
+    impl.at(expression)
+    impl
+  end
+
+  # ris: `include M` a derive emits stands as if written in the body
+  # (SPEC 7.8): taken here and answered after the body, with the derive's
+  # defs. False when *node* is not such an include.
+  private def ris_take_derive_include(node : Include) : Bool
+    return false unless @program.expanding_derive? && (owner = @derive_owners.last?)
+    written = node.name
+    base = written.is_a?(Generic) ? written.name : written
+    return false unless (included = current_type.lookup_type?(base)) && included.trait?
+    return false unless current_type.is_a?(ModuleType) && !current_type.module?
+    body = owner.body
+    expressions = body.is_a?(Expressions) ? body.expressions : [body] of ASTNode
+    (@ris_derive_includes[owner] ||= [] of ImplDef) << ris_include_impl(owner, node, included, expressions)
+    true
   end
 
   # ris: `include M` in a type's body, M a module that expects methods
@@ -385,25 +429,7 @@ class Iyi::TopLevelVisitor < Iyi::SemanticVisitor
                          "in its own module; for a type of another module write `extend #{type} with #{written}` " \
                          "in #{written}'s module (SPEC 7.8)"
       end
-      target =
-        if type_vars = node.type_vars
-          splat = node.splat_index
-          Generic.new(node.name.clone, type_vars.map_with_index { |var, i| i == splat ? Splat.new(Path.new(var)).as(ASTNode) : Path.new(var).as(ASTNode) }).at(node)
-        else
-          node.name.clone
-        end
-      trait_args = written.is_a?(Generic) ? written.type_vars : nil
-      assoc = nil
-      if included.is_a?(GenericTraitType) && !included.assoc_types.empty?
-        expressions.each do |exp|
-          next unless exp.is_a?(AssocTypeDecl) && (value = exp.value) && included.assoc_types.includes?(exp.name)
-          (assoc ||= {} of String => ASTNode)[exp.name] = value
-        end
-      end
-      impl = ImplDef.new(base.as(Path), target, Nop.new, node.type_vars.try(&.dup), nil, trait_args, assoc)
-      impl.ris_include = true
-      impl.at(expression)
-      (impls ||= [] of ImplDef) << impl
+      (impls ||= [] of ImplDef) << ris_include_impl(node, expression, included, expressions)
       expressions[index] = Nop.new.at(expression)
     end
     # The associated types were read above; nothing else reads them.
@@ -834,7 +860,7 @@ class Iyi::TopLevelVisitor < Iyi::SemanticVisitor
       ris_visit_extend node
       return false
     end
-    ris_warn_impl node
+    ris_refuse_impl node
 
     annotations = read_annotations
 
@@ -1036,18 +1062,28 @@ class Iyi::TopLevelVisitor < Iyi::SemanticVisitor
     false
   end
 
-  # ris: `impl M for X` warns, naming `extend X with M` (SPEC 7.8);
-  # `ris check --fix` rewrites it. std's core impls wait for no-reopen
-  # stage 3 and stay quiet, as do a `.rimod`'s records and macro output.
-  private def ris_warn_impl(node : ImplDef) : Nil
+  # ris: `impl M for X` is refused, naming `extend X with M`, or
+  # `include M` for this module's own type (SPEC 7.9); `ris check --fix`
+  # rewrites it. A `.rimod`'s records stay `impl`; a macro's output is
+  # refused like written text.
+  private def ris_refuse_impl(node : ImplDef) : Nil
     return if node.ris_include? || node.ris_extend? || node.trait.iyi_from_artifact?
-    file = node.location.try(&.filename)
+    file = node.location.try(&.expanded_location).try(&.filename)
     return unless file.is_a?(String) && file.ends_with?(".ri")
-    return if iyi_std_source?(file)
+    written = node.target
+    # Definition typing's witness of a module is the compiler's.
+    return if written.to_s.includes?("IyiDefTypeWitness")
     trait = (trait_args = node.trait_args) ? "#{node.trait}(#{trait_args.join(", ")})" : node.trait.to_s
-    @program.warnings.add_warning_at(node.location.try(&.expanded_location),
-      "`impl` is gone; write `extend #{node.target} with #{trait}` " \
-      "(SPEC 7.8); `ris check --fix` rewrites it")
+    base_path = written.is_a?(Generic) ? written.name : written
+    if (base = current_type.lookup_type?(base_path)) &&
+       base.locations.try(&.first?).try(&.filename) == file &&
+       !base.to_s.includes?("IyiDefTypeWitness")
+      name = base.to_s.split("::").last.sub(/\(.*/, "")
+      node.raise "`impl` is gone; #{name} is this module's own type: write `include #{trait}` in " \
+                 "#{name}'s body (SPEC 7.9); `ris check --fix` rewrites it"
+    end
+    node.raise "`impl` is gone; write `extend #{written} with #{trait}` in #{trait}'s module " \
+               "(SPEC 7.9); `ris check --fix` rewrites it"
   end
 
   # ris: a file name as a message shows it, from `src/` or `std/` on.
@@ -1209,7 +1245,9 @@ class Iyi::TopLevelVisitor < Iyi::SemanticVisitor
                     "write `def #{a_def.name}(x: #{owner_name})` in this module, taking #{owner_name} as an argument (SPEC 7.8)"
       end
       lookup = a_def.receiver ? target_type.metaclass : target_type
-      if met = lookup.lookup_defs(a_def.name).find { |other| !other.abstract? && !@iyi_impl_defs.has_key?(other) }
+      # std's core extends answer what std/float or std/int may also
+      # reopen; they wait for no-reopen stage 3, as their impls did.
+      if !iyi_std_source?(file.as(String)) && (met = lookup.lookup_defs(a_def.name).find { |other| !other.abstract? && !@iyi_impl_defs.has_key?(other) })
         at = met.location.try(&.expanded_location)
         where = at ? " at #{ris_short_file(at.filename.to_s)}:#{at.line_number}" : ""
         a_def.raise "#{owner_name} already answers `#{a_def.name}`#{where}; drop it here (SPEC 7.8)"
@@ -1219,7 +1257,7 @@ class Iyi::TopLevelVisitor < Iyi::SemanticVisitor
 
     # Rule 1: a listed module's default meets a method X has.
     traits.each_with_index do |trait_type, trait_index|
-      break unless from_source
+      break unless from_source && !iyi_std_source?(file.as(String))
       written = modules[trait_index][0].to_s
       trait_type.defs.try &.each do |name, list|
         next unless list.any? { |item| !item.def.abstract? }
@@ -2532,6 +2570,7 @@ class Iyi::TopLevelVisitor < Iyi::SemanticVisitor
 
   def visit(node : Include)
     check_outside_exp node, "include"
+    return false if ris_take_derive_include(node)
     include_in current_type, node, :included
     false
   end

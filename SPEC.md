@@ -426,8 +426,10 @@ section; a removed one leaves its number unused.
   name of X in sibling modules are refused by the program build at the
   second answer (rename one contract's method, or take one on a type
   wrapping X). Ruby's `extend M` is refused (`include M` or `extend X
-  with M`). `impl M for X` warns, naming `extend X with M`; `ris check
-  --fix` rewrites it. A `.rimod` and `ris mod context` write `extend`.
+  with M`). `impl M for X` is refused, naming `extend X with M` (own
+  type: `include M`); `ris check --fix` rewrites it. An `include M` a
+  derive emits stands as if written in the type's body. A `.rimod` and
+  `ris mod context` write `extend`.
 
 ## 8. Library
 

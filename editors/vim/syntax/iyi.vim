@@ -11,7 +11,7 @@ syn iskeyword @,48-57,_,192-255,?
 syn keyword iyiKeyword module import pub end if elsif else unless while until
 syn keyword iyiKeyword def macro fun nextgroup=iyiReceiver,iyiFunction skipwhite
 syn keyword iyiKeyword case when in then do begin rescue ensure return break next
-syn keyword iyiKeyword yield struct class impl for forall enum lib
+syn keyword iyiKeyword yield struct class for forall enum lib
 syn keyword iyiKeyword abstract getter setter property type alias extend include
 syn keyword iyiKeyword require group spawn defer select of as sizeof typeof not
 syn keyword iyiKeyword alignof annotation asm instance_alignof instance_sizeof

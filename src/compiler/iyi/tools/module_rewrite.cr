@@ -209,11 +209,9 @@ module Iyi
     end
 
     # `impl M for X [forall T [has N]]` -> `extend X with M [where T has
-    # N]`, one line with no `end` when the body is empty (SPEC 7.8). std's
-    # core impls wait for no-reopen stage 3 and are left alone.
+    # N]`, one line with no `end` when the body is empty (SPEC 7.9).
     private def self.impls_to_extend(text : String, filename : String) : {String, Int32}?
       return nil unless text.includes?("impl")
-      return nil if ::Path[filename].to_posix.to_s.includes?("/src/std/")
       finder = Finder.new
       parser(text, filename).parse.accept finder
       return nil if finder.impls.empty?

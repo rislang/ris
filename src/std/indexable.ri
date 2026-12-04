@@ -18,11 +18,11 @@
 #   * Selection and search: `sample`, `bsearch`, `bsearch_index`
 #   * Structural inspection: `dig`, `dig?`, `equals?`
 #   * Serialization and conversions: `join`, `to_a`, `hash`
-#   * Default iteration: `def each`, which an `impl Enumerable` beside this
-#     one answers with — implementing `Indexable` does not make a type
-#     `Enumerable` by itself. iyi SPEC II.6 prescribes the pair: `impl
-#     Indexable for T`, then `impl Enumerable for T` answering only `type
-#     Elem`. `Array` and `Slice` both say both.
+#   * Default iteration: `def each`, which an `extend ... with Enumerable`
+#     beside this one answers with — taking `Indexable` does not make a
+#     type `Enumerable` by itself. iyi SPEC II.6 prescribes the pair:
+#     `extend T with Indexable`, then `extend T with Enumerable` answering
+#     only `type Elem`. `Array` and `Slice` both say both.
 #
 # `IndexableMutable : Indexable` adds one more requirement, `unsafe_put`,
 # and from it in-place `update`, `swap`, `reverse_in_place`,
@@ -538,7 +538,7 @@ end
 # Array(T) already provides `size : Int32`, `[]`, `[]?`, `each`, etc.
 # Providing `unsafe_fetch` maps directly to uncheck-indexed buffer access
 # through `to_unsafe[index]`, equipping Array with the full Indexable trait.
-impl Indexable for Array(T) forall T
+extend Array(T) with Indexable
   type Elem = T
 
   def unsafe_fetch(index: Int32) -> T
@@ -546,7 +546,7 @@ impl Indexable for Array(T) forall T
   end
 end
 
-impl IndexableMutable for Array(T) forall T
+extend Array(T) with IndexableMutable
   type Elem = T
 
   def unsafe_put(index: Int32, value: T) -> T

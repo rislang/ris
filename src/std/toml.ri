@@ -2443,26 +2443,26 @@ end
 # method with theirs (`to_toml`, `from_toml`, `to_toml_any` and
 # `initialize(toml : TapeAny)` of this module's `TapeAny`).
 pub macro toml_serializable(declaration)
-  impl ::Std::Toml::ToTOML for {{ declaration[:name].id }}
-    # One call: the table is built in pools of the caller's.
-    def to_toml_any -> ::Std::Toml::TapeAny
-      to_toml_any(::SlicePool(::Std::Toml::TapeAny).new, ::SlicePool(::Std::Toml::TapePair(::Std::Toml::TapeAny)?).new)
-    end
+  include ::Std::Toml::ToTOML
 
-    # The table, its arrays in *items* and its tables in *pairs*.
-    def to_toml_any(items: ::SlicePool(::Std::Toml::TapeAny), pairs: ::SlicePool(::Std::Toml::TapePair(::Std::Toml::TapeAny)?)) -> ::Std::Toml::TapeAny
-      ::Std::Toml::TapeAny.new(to_toml_pairs(::Std::Toml::TapeMap(::Std::Toml::TapeAny).new(pairs), items, pairs))
-    end
+  # One call: the table is built in pools of the caller's.
+  def to_toml_any -> ::Std::Toml::TapeAny
+    to_toml_any(::SlicePool(::Std::Toml::TapeAny).new, ::SlicePool(::Std::Toml::TapePair(::Std::Toml::TapeAny)?).new)
+  end
 
-    # *toml_pairs*, the caller's, filled with the fields that are set.
-    def to_toml_pairs(toml_pairs: ::Std::Toml::TapeMap(::Std::Toml::TapeAny), items: ::SlicePool(::Std::Toml::TapeAny), pairs: ::SlicePool(::Std::Toml::TapePair(::Std::Toml::TapeAny)?)) -> ::Std::Toml::TapeMap(::Std::Toml::TapeAny)
-      {% for field in declaration[:fields] %}
-        unless {{ field[:name].id }}.nil?
-          toml_pairs[{{ field[:name][1..] }}] = ::Std::Toml::TOML.to_any({{ field[:name].id }}, items, pairs)
-        end
-      {% end %}
-      toml_pairs
-    end
+  # The table, its arrays in *items* and its tables in *pairs*.
+  def to_toml_any(items: ::SlicePool(::Std::Toml::TapeAny), pairs: ::SlicePool(::Std::Toml::TapePair(::Std::Toml::TapeAny)?)) -> ::Std::Toml::TapeAny
+    ::Std::Toml::TapeAny.new(to_toml_pairs(::Std::Toml::TapeMap(::Std::Toml::TapeAny).new(pairs), items, pairs))
+  end
+
+  # *toml_pairs*, the caller's, filled with the fields that are set.
+  def to_toml_pairs(toml_pairs: ::Std::Toml::TapeMap(::Std::Toml::TapeAny), items: ::SlicePool(::Std::Toml::TapeAny), pairs: ::SlicePool(::Std::Toml::TapePair(::Std::Toml::TapeAny)?)) -> ::Std::Toml::TapeMap(::Std::Toml::TapeAny)
+    {% for field in declaration[:fields] %}
+      unless {{ field[:name].id }}.nil?
+        toml_pairs[{{ field[:name][1..] }}] = ::Std::Toml::TOML.to_any({{ field[:name].id }}, items, pairs)
+      end
+    {% end %}
+    toml_pairs
   end
 
   def to_toml -> String
