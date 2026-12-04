@@ -16,13 +16,12 @@ fail() { echo "FAILED def_signature: $*" >&2; exit 1; }
 
 errors='@[OnTape]
 struct ParseError
+  include Error
+
   getter message: String
 
   def initialize(@message: String)
   end
-end
-
-impl Error for ParseError
 end
 '
 

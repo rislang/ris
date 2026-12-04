@@ -11,9 +11,39 @@ before 2026-11-11 were in SPEC_CHANGELOG.md.
 
 Breaking syntax: one module system (SPEC 7.8). `trait` is `module`,
 `abstract def` is `expect def`, and an own type takes a module with
-`include M` in its body; `ris check --fix` rewrites a project.
+`include M` in its body; another module's type takes it with
+`extend X with M` (SPEC 7.9); `ris check --fix` rewrites a project.
 Also one colon form (SPEC 7.7): `fun f(x: T) -> R`, `enum E -> T`, and
 bounds `T has M`.
+
+### 2026-12-04 · 7.9@b964d990
+
+* Changed 7.9: `impl M for X` is refused, naming `extend X with M`, or
+  `include M` for the module's own type; `ris check --fix` still
+  rewrites it. A derive's `include M` stands as if written in the
+  type's body, so the serializable macros emit `include`. std's 29
+  core impls are `extend` lines.
+* Draft: `doc/drafts/extend-with/` (drift report, item 1).
+* Why: user decision 2026-12-04, `impl` is no longer used anywhere;
+  a warning left two forms for an agent to choose between.
+
+### 2026-12-04 · 7.8@af80e648 · 7.9@f0a49a06
+
+* Added 7.9: `extend X with M1, M2` replaces `impl M for X` for another
+  module's type. Type first, several contracts on one line, a one-line
+  form with no body; the body holds only answers to the listed
+  contracts, so helpers, constants and storage cannot hide in it. A
+  generic target binds its own parameters: `extend Array(T) with M`,
+  no `forall`. This reverses iyi SPEC II.7 decision 1 (binder
+  required): a parameter naming a visible type is refused, never
+  silently specialised, so the binder is not needed. `where T has N`
+  parses and is refused until bounds are built. Ruby's `extend M` is
+  refused; `impl` warns and `ris check --fix` rewrites it; std's core
+  impls stay until no-reopen stage 3.
+* Changed 7.8: refers to 7.9 where it named `impl`.
+* Draft: `doc/drafts/extend-with/` (three EGM reviews).
+* Why: `impl` read as a second module system with a Rust word, and its
+  body took any def, the open-class hole no-reopen closes.
 
 ### 2026-12-03 · 7.8@b174f887
 

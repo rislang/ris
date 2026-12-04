@@ -2708,18 +2708,18 @@ end
 # `from_json` and `initialize(doc, at)` against `to_yaml`, `from_yaml`,
 # `to_yaml_any` and `initialize(yaml)`).
 pub macro yaml_serializable(declaration)
-  impl ::Std::Yaml::ToYAML for {{ declaration[:name].id }}
-    def to_yaml_any -> ::Std::Yaml::TapeValue
-      to_yaml_any(::SlicePool(::Std::Yaml::TapeValue).new)
-    end
+  include ::Std::Yaml::ToYAML
 
-    def to_yaml_any(pool: ::SlicePool(::Std::Yaml::TapeValue)) -> ::Std::Yaml::TapeValue
-      yaml_pairs = ::Std::Yaml::TapeMap(::Std::Yaml::TapeValue, ::Std::Yaml::TapeValue).new
-      {% for field in declaration[:fields] %}
-        yaml_pairs[::Std::Yaml::TapeValue.new({{ field[:name][1..] }})] = ::Std::Yaml::YAML.to_any({{ field[:name].id }}, pool)
-      {% end %}
-      ::Std::Yaml::TapeValue.new(yaml_pairs.freeze(pool))
-    end
+  def to_yaml_any -> ::Std::Yaml::TapeValue
+    to_yaml_any(::SlicePool(::Std::Yaml::TapeValue).new)
+  end
+
+  def to_yaml_any(pool: ::SlicePool(::Std::Yaml::TapeValue)) -> ::Std::Yaml::TapeValue
+    yaml_pairs = ::Std::Yaml::TapeMap(::Std::Yaml::TapeValue, ::Std::Yaml::TapeValue).new
+    {% for field in declaration[:fields] %}
+      yaml_pairs[::Std::Yaml::TapeValue.new({{ field[:name][1..] }})] = ::Std::Yaml::YAML.to_any({{ field[:name].id }}, pool)
+    {% end %}
+    ::Std::Yaml::TapeValue.new(yaml_pairs.freeze(pool))
   end
 
   def to_yaml -> String

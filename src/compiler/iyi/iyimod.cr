@@ -2974,8 +2974,11 @@ module Iyi::IyiMod
       # whole, `impl Into(String) for User` came back from its artifact as
       # `impl App::Lib::Into(T)(String) for App::Lib::User`, and the consumer
       # stopped on "expecting identifier 'for', not '('".
+      # ris: written `extend X with M` (SPEC 7.8); the target binds its
+      # own parameters, so no `forall` follows.
       named = arguments.empty? ? record.trait_name : record.trait_name.partition('(')[0]
-      io << "impl " << (absolute ? absolute_type(named, parameters) : named)
+      io << "extend " << (absolute ? absolute_type(record.type_name, parameters) : record.type_name)
+      io << " with " << (absolute ? absolute_type(named, parameters) : named)
 
       unless arguments.empty?
         io << '('
@@ -2983,18 +2986,10 @@ module Iyi::IyiMod
         io << ')'
       end
 
-      io << " for " << (absolute ? absolute_type(record.type_name, parameters) : record.type_name)
-
-      free_variables = record.free_variables
-      unless free_variables.empty?
-        bounds = record.free_variable_bounds.to_h
-        io << " forall "
-        free_variables.join(io, ", ") do |name, inner|
-          inner << name
-          if bound = bounds[name]?
-            inner << " has " << bound
-          end
-        end
+      bounds = record.free_variable_bounds
+      unless bounds.empty?
+        io << " where "
+        bounds.join(io, ", ") { |(name, bound), inner| inner << name << " has " << bound }
       end
     end
   end

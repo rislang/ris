@@ -17,7 +17,7 @@
 # Every operator answers a new set, in this set's order first; nothing
 # here moves the receiver except `<<` and `concat`, which say so.
 #
-# `impl Enumerable for Set(T)` lives in std/enumerable beside `Array`'s —
+# `extend Set(T) with Enumerable` lives in std/enumerable beside `Array`'s —
 # the module that owns the trait is the one R-3 lets say it — so with
 # `import std/enumerable` a set also has `map`, `select`, `sum`, `min`,
 # `max`, `to_a` and the rest. This module imports it, so a caller of

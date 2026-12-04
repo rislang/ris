@@ -371,7 +371,7 @@ class Iyi::Command
     exports.types.each { |declaration| iyi_surface_type(declaration, "", lines) }
     exports.impls.each do |entry|
       named = entry.trait_arguments.empty? ? entry.trait_name : "#{entry.trait_name}(#{entry.trait_arguments.join(", ")})"
-      lines["impl #{named} for #{entry.type_name}"] = SurfaceLine.new(nil)
+      lines["extend #{entry.type_name} with #{named}"] = SurfaceLine.new(nil)
     end
     # The `pub` ones: an unmarked macro is the module's own, as an
     # unmarked def is.

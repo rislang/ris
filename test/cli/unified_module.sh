@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# spec: 7.8@b174f887
+# spec: 7.8@af80e648
 # One module system (SPEC 7.8), through the real verbs: `ris build` takes
 # `module M` with `expect def` and `expect B`, `include M` in a type's own
-# body (generic too, with `type Elem = T`), `impl M for X` for another
+# body (generic too, with `type Elem = T`), `extend X with M` for another
 # module's type, and `expect def` in an abstract class; it refuses each
 # old form and each rule's breach naming the safe form, and `ris check
 # types --fix` rewrites `trait`, `abstract def`, `has` and own-type impls.
@@ -83,8 +83,8 @@ class Tally
   include Counted
 end
 
-# Another module's type: `impl` in M's module.
-impl Show for Int32
+# Another module's type: `extend` in M's module.
+extend Int32 with Show
   def show -> String
     "int #{self}"
   end
@@ -206,7 +206,7 @@ struct ::Int32
   end
 end
 EOF
-refuses reopen 6 'for a type of another module write `impl Show for Int32`'
+refuses reopen 6 'for a type of another module write `extend Int32 with Show`'
 
 # Rule 3: `impl` gives another module's type no fields.
 cat >"$WORK/impl_fields.ri" <<'EOF'
@@ -215,13 +215,13 @@ module Store
   expect def tag -> Int32
 end
 
-impl Store for Int32
+extend Int32 with Store
   def tag -> Int32
     1
   end
 end
 EOF
-refuses impl_fields 6 'Store has instance fields or an `include`, so it is a mixin'
+refuses impl_fields 6 'Store has fields or an `include`; only `include Store` in a type'"'"'s own body takes it'
 
 # Rule 3: nor a module of a third module, through the one it implements.
 mkdir -p "$WORK/third/lib"
@@ -246,7 +246,7 @@ module Tagged
   expect def tag -> Int32
 end
 
-impl Tagged for Int32
+extend Int32 with Tagged
   def tag -> Int32
     1
   end
@@ -257,11 +257,11 @@ EOF
 if log=$(cd "$WORK/third" && "$RIS" build -o main main.ri 2>&1); then
   fail "third-module include through impl builds"
 fi
-grep -qF 'Tagged has instance fields or an `include`, so it is a mixin' <<<"$log" ||
+grep -qF 'Tagged has fields or an `include`; only `include Tagged`' <<<"$log" ||
   fail "third: $log"
 
 printf 'module Show\n  expect def show -> String\nend\n\nstruct D\n  extend Show\nend\n' >"$WORK/extend.ri"
-refuses extend 6 '`extend Show` is refused'
+refuses extend 6 'Ruby'"'"'s `extend Show` is not ris; write `include Show`'
 
 printf 'module Show\n  expect def show -> String\nend\n\nstruct D\n  expect Show\nend\n' >"$WORK/expect_in_type.ri"
 refuses expect_in_type 6 'a type takes a module with `include Show`'
@@ -328,10 +328,9 @@ module Greet
   end
 end
 
-impl Greet for Int32
-end
+extend Int32 with Greet
 EOF
-refuses impl_empty 7 'Greet expects nothing, so it can'"'"'t be implemented: give it an `expect def` (SPEC 7.8)'
+refuses impl_empty 7 'Greet expects nothing, so it is no contract; write `include Greet` in the type'"'"'s body (SPEC 7.8)'
 
 cat >"$WORK/impl_include.ri" <<'EOF'
 module Plain
@@ -344,10 +343,9 @@ module Greet
   include Plain
 end
 
-impl Greet for Int32
-end
+extend Int32 with Greet
 EOF
-refuses impl_include 11 'Greet has instance fields or an `include`, so it is a mixin and can'"'"'t be implemented: write `include Greet` in a type'"'"'s own body (SPEC 7.8)'
+refuses impl_include 11 'Greet has fields or an `include`; only `include Greet` in a type'"'"'s own body takes it (SPEC 7.8)'
 
 # A mixin cannot make its includers satisfy a module dependency yet.
 cat >"$WORK/mixin_expect.ri" <<'EOF'
@@ -373,7 +371,7 @@ module Plain
   end
 end
 
-impl Show for Plain
+extend Plain with Show
   def show -> String
     "p"
   end

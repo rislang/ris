@@ -71,10 +71,10 @@ pub module Answer
 end
 
 pub macro own(declaration)
-  impl ::Derived::Answer for {{ declaration[:name].id }}
-    def answer -> Int32
-      42
-    end
+  include ::Derived::Answer
+
+  def answer -> Int32
+    42
   end
 end
 

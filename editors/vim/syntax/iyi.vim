@@ -11,7 +11,7 @@ syn iskeyword @,48-57,_,192-255,?
 syn keyword iyiKeyword module import pub end if elsif else unless while until
 syn keyword iyiKeyword def macro fun nextgroup=iyiReceiver,iyiFunction skipwhite
 syn keyword iyiKeyword case when in then do begin rescue ensure return break next
-syn keyword iyiKeyword yield struct class impl for forall enum lib
+syn keyword iyiKeyword yield struct class for forall enum lib
 syn keyword iyiKeyword abstract getter setter property type alias extend include
 syn keyword iyiKeyword require group spawn defer select of as sizeof typeof not
 syn keyword iyiKeyword alignof annotation asm instance_alignof instance_sizeof
@@ -38,6 +38,9 @@ syn match iyiParameter "\%(^\s*\%(\%(pub\|private\|protected\|abstract\|expect\)
 " A bound, `forall T has Show`, `where Elem has Cmp`:
 " `has` is a keyword only after a bounded name there; `has?` stays a name.
 syn match iyiKeyword "\%(\<\%(forall\|where\)\>.*\<[A-Z][A-Za-z0-9_]*\%(([^)]*)\)\?\s\+\)\@<=has\>"
+" `extend Box(T) with Show where T has Show` (SPEC 7.8): `where` is a
+" keyword in an extend header; `with` is one everywhere.
+syn match iyiKeyword "\%(^\s*extend\s.*\<with\>.*\)\@<=\<where\>"
 " `expect def m` and `expect Comparable` in a module's body (SPEC 7.8);
 " `expect(x)` and `expect = 0` stay names.
 syn match iyiKeyword "\%(^\s*\%(\%(pub\|private\|protected\)\s\+\)\?\)\@<=expect\ze\s\+\%(def\>\|[A-Z]\)"

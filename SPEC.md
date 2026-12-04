@@ -381,28 +381,55 @@ section; a removed one leaves its number unused.
   and of the modules M expects with a method of its own, its
   superclass or an included module, every parameter and the result
   written. Whoever takes M takes each B M expects, earlier in the same
-  body or by an impl. A generic type's `include` holds for all its
+  body or by an extend (7.9). A generic type's `include` holds for all its
   parameters; `type Elem = T` in its body answers M's associated type.
-  `impl M for X` stays only where X is another module's type, written
-  in M's module. `where T has M` bounds a parameter. A module is a
-  contract, which `has` and `impl` take, when its body has an `expect
+  Another module's type X takes M by `extend X with M` (7.9). `where T
+  has M` bounds a parameter. A module is a contract, which `has` and
+  `extend` take, when its body has an `expect
   def`, `expect B` or `type Elem` and no instance field and no
   `include`; any other module is a mixin or a namespace, taken only by
-  `include`. Refused, naming the rule: `has M` or `impl M for X` with M
+  `include`. Refused, naming the rule: `has M` or `extend X with M`, M
   expecting nothing (give it an `expect def`) or with fields or an
   `include` (`include M` in a type's own body). An `abstract
   class` keeps `expect def` for each concrete subclass to answer.
   Refused, naming the form: `trait X` (`module X`), `trait A has B`
   (`expect B` in A), `abstract def` (`expect def`), `impl M for X` with
   X the module's own type (`include M` in X's body), `include M` in a
-  reopening `struct ::X` of another module's type (`impl M for X` in
-  M's module), `extend M`, a missing method ("X includes M but has no
+  reopening `struct ::X` of another module's type (`extend X with M` in
+  M's module), a missing method ("X includes M but has no
   `m`: M expects `def m -> R`") and a module taken before one it
   expects. A mixin writing `expect B` is refused: "a module with fields
   or an `include` can't `expect B` yet; its includers write `include B`
   themselves". `ris check --fix` rewrites the first four; an own-type
   impl's comments and methods move to the end of the type's first
   declaration, in the impl's order.
+* 7.9 `extend X with M` (doc/drafts/extend-with; iyi R-1, R-3, II.7).
+  `extend X with M1, M2` gives another module's type X each listed
+  contract (7.8). It stands in the module of every listed M; a line
+  naming modules of several modules is refused (one line in each). Its
+  body holds only answers: a def answering an `expect def` of a listed
+  module, and `type Elem = T`. With nothing to answer it is one line,
+  no `end`; an empty body is refused. Refused, naming the safe form: a
+  def answering nothing or a constant, field, `include` or macro in the
+  body (a function taking X); an answer to an `expect B` B the line
+  does not list (`extend X with B, M`); an answer to a method X already
+  has (drop it); a listed module's default meeting X's own method; X
+  the current module's type (`include M`); X a module (a blanket impl,
+  II.7: one extend per type); M a mixin or expecting nothing (7.8); a
+  second taking of M by X, naming the first site; M taken before a
+  module it expects (list both); a missing answer ("X takes M by
+  `extend` but has no `m`"). A generic target `Array(T)` covers every
+  T, its parameters fresh names with no `forall`; a concrete argument
+  is specialisation and refused (`extend Array(T) with M`), as is a
+  parameter naming a visible type (rename it). A bound, `where T has
+  N`, parses and is refused: not built yet. Two contracts asking one
+  name of X in sibling modules are refused by the program build at the
+  second answer (rename one contract's method, or take one on a type
+  wrapping X). Ruby's `extend M` is refused (`include M` or `extend X
+  with M`). `impl M for X` is refused, naming `extend X with M` (own
+  type: `include M`); `ris check --fix` rewrites it. An `include M` a
+  derive emits stands as if written in the type's body. A `.rimod` and
+  `ris mod context` write `extend`.
 
 ## 8. Library
 

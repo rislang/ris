@@ -515,6 +515,14 @@ else
   echo "FAILED   unified module: $out"; status=1
 fi
 
+# `extend X with M` (SPEC 7.8): each rule and refusal, fix, .rimod.
+out=$(RIS="$RIS" bash test/cli/extend_with.sh 2>&1)
+if [ "$?" -eq 0 ]; then
+  printf '%s\n' "$out"
+else
+  echo "FAILED   extend with: $out"; status=1
+fi
+
 # Stage 1 owner diagnostics run through the real build command.
 out=$(RIS="$RIS" bash test/cli/reopen_owner.sh 2>&1)
 if [ "$?" -eq 0 ]; then

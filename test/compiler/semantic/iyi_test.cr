@@ -258,7 +258,7 @@ describe "Semantic: iyi" do
     end
 
     it "names each member that lacks the trait" do
-      assert_error <<-CODE, "and `Char` and `String` do not (iyi SPEC II.1). A union's impl is not writable; write `impl Show for Char` and `impl Show for String`"
+      assert_error <<-CODE, "and `Char` and `String` do not (iyi SPEC II.1). A union's impl is not writable; write `extend Char with Show` and `extend String with Show`"
         trait Show
           abstract def show : String
         end
@@ -460,7 +460,7 @@ describe "Semantic: iyi" do
     it "names the shadowed type, a trait superclass and an Exception subclass" do
       assert_error "struct Box\n  def size : Int32\n    1\n  end\nend\nmodule Inner\n  struct Box\n    def twice : Int32\n      size * 2\n    end\n  end\nend\nInner::Box.new.twice",
         "`Inner::Box` is a new type, declared at x.ri:7, that shadows `::Box`, and `size` is on `::Box`", filename: "x.ri"
-      assert_error "trait Greet\n  abstract def greet : String\nend\nstruct U < Greet\nend", "it's a trait. A type implements a trait after its declaration: `impl Greet for U`"
+      assert_error "trait Greet\n  abstract def greet : String\nend\nstruct U < Greet\nend", "it's a trait. A type takes a module with `include Greet` in its body"
     end
 
     it "names size, to_s and nil for len, str and null" do

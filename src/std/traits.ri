@@ -6,7 +6,7 @@
 # `hash_key` forwards to the value's own `hash`, and the prelude defines
 # `hash` for `Int32`, `String` and a handful more; every other integer's
 # lives in `std/int`, both floats' in `std/float`, and a named tuple's in
-# `std/tuple`. Importing neither number module, `impl Hashable for Int16`
+# `std/tuple`. Importing neither number module, `extend Int16 with Hashable`
 # forwarded to `Object#hash` — the type's id, one slot for every value of
 # the type — so `1_i16.hash == 31337_i16.hash` was true, and
 # `1.5.hash == 31337.5.hash` with it. A trait may not promise what the
@@ -90,7 +90,7 @@ end
        {"UInt64", "0_u64", "1_u64"},
      ] %}
   {% for t in prelude_ints %}
-    impl Comparable for {{ t[0].id }}
+    extend {{ t[0].id }} with Comparable
       def <=>(other: self) -> Int32
         self < other ? -1 : (self == other ? 0 : 1)
       end
@@ -100,7 +100,7 @@ end
     # gives each its zero (src/ris/number.ri), because `Array#sum` needs
     # one for an empty array and a `.ri` file may not redefine a method
     # the prelude has (R-3). The requirement is satisfied by that one.
-    impl Num for {{ t[0].id }}
+    extend {{ t[0].id }} with Num
       def self.one -> self
         {{ t[2].id }}
       end
@@ -114,7 +114,7 @@ end
       end
     end
 
-    impl Hashable for {{ t[0].id }}
+    extend {{ t[0].id }} with Hashable
       def hash_key -> Int32
         hash
       end
@@ -122,14 +122,14 @@ end
   {% end %}
 {% end %}
 
-impl Comparable for Float64
+extend Float64 with Comparable
   def <=>(other: self) -> Int32
     self < other ? -1 : (self == other ? 0 : 1)
   end
 end
 
 # `self.zero` is the prelude's too, as above.
-impl Num for Float64
+extend Float64 with Num
   def self.one -> self
     1.0
   end
@@ -143,13 +143,13 @@ impl Num for Float64
   end
 end
 
-impl Hashable for Float64
+extend Float64 with Hashable
   def hash_key -> Int32
     hash
   end
 end
 
-impl Comparable for String
+extend String with Comparable
   # `<=>` is not a method the prelude's `String` has, so this was a call
   # nobody could make; `<` and `==` are what it does have.
   def <=>(other: self) -> Int32
@@ -157,25 +157,25 @@ impl Comparable for String
   end
 end
 
-impl Hashable for String
+extend String with Hashable
   def hash_key -> Int32
     hash # FNV, not the length
   end
 end
 
-impl Comparable for Char
+extend Char with Comparable
   def <=>(other: self) -> Int32
     self < other ? -1 : (self == other ? 0 : 1)
   end
 end
 
-impl Hashable for Char
+extend Char with Hashable
   def hash_key -> Int32
     hash
   end
 end
 
-impl Hashable for Bool
+extend Bool with Hashable
   def hash_key -> Int32
     self ? 1231 : 1237
   end
@@ -194,13 +194,13 @@ end
        {"UInt128", "0_u128", "1_u128"},
      ] %}
   {% for t in rest %}
-    impl Comparable for {{ t[0].id }}
+    extend {{ t[0].id }} with Comparable
       def <=>(other: self) -> Int32
         self < other ? -1 : (self == other ? 0 : 1)
       end
     end
 
-    impl Num for {{ t[0].id }}
+    extend {{ t[0].id }} with Num
       def self.zero -> self
         {{ t[1].id }}
       end
@@ -218,7 +218,7 @@ end
       end
     end
 
-    impl Hashable for {{ t[0].id }}
+    extend {{ t[0].id }} with Hashable
       def hash_key -> Int32
         hash
       end
@@ -226,13 +226,13 @@ end
   {% end %}
 {% end %}
 
-impl Comparable for Float32
+extend Float32 with Comparable
   def <=>(other: self) -> Int32
     self < other ? -1 : (self == other ? 0 : 1)
   end
 end
 
-impl Num for Float32
+extend Float32 with Num
   def self.zero -> self
     0.0_f32
   end
@@ -250,7 +250,7 @@ impl Num for Float32
   end
 end
 
-impl Hashable for Float32
+extend Float32 with Hashable
   def hash_key -> Int32
     hash
   end
@@ -266,31 +266,31 @@ end
 # things, with "Tuple(Int32, Int32) does not implement" the same. A named
 # tuple's `==` and `hash` are `std/tuple`'s, which is the third import above:
 # without it a named tuple hashed as its type's id, every value alike.
-impl Hashable for ::Tuple(*T) forall T
+extend ::Tuple(*T) with Hashable
   def hash_key -> Int32
     hash
   end
 end
 
-impl Hashable for ::NamedTuple(T) forall T
+extend ::NamedTuple(T) with Hashable
   def hash_key -> Int32
     hash
   end
 end
 
-impl Hashable for Array(T) forall T
+extend Array(T) with Hashable
   def hash_key -> Int32
     hash
   end
 end
 
-impl Hashable for Nil
+extend Nil with Hashable
   def hash_key -> Int32
     hash
   end
 end
 
-impl Hashable for Symbol
+extend Symbol with Hashable
   def hash_key -> Int32
     hash
   end

@@ -805,7 +805,7 @@ pub module Enumerable
 end
 
 # The prelude's `Array` is an `Enumerable`, which it was not: `Indexable`
-# has `impl Indexable for Array(T)` and that trait's header claimed its
+# has `extend Array(T) with Indexable` and that trait's header claimed its
 # `each` "satisfies Enumerable's expect def each requirement" — it does
 # not, and iyi SPEC II.6 says so, prescribing the second impl that answers
 # only `type Elem`. Without this line `slice.zip(array)` did not compile
@@ -815,7 +815,7 @@ end
 # impl needs nothing but the element type. It lives here rather than in the
 # prelude because R-3 puts an impl with the trait or with the type, and the
 # prelude does not know std exists.
-impl Enumerable for Array(T) forall T
+extend Array(T) with Enumerable
   type Elem = T
 end
 
@@ -825,7 +825,7 @@ end
 # the prelude does not know std exists — and std/set, which adds the set
 # algebra to the same type, imports this module so that a caller of one
 # gets both.
-impl Enumerable for Set(T) forall T
+extend Set(T) with Enumerable
   type Elem = T
 end
 
