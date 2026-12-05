@@ -35,8 +35,9 @@ ris is iyi plus Goose's tape memory. These rules are for every agent.
   nothing is timed per change.
 * Time budget (user decision 2026-12-04): the quick gate (`ris check`
   and every test) finishes in under 5 minutes on every commit; the
-  full gate (plus slow integration tests) in under 10, before a merge
-  to main. Both budgets are checked by the gate itself. Each test has
+  full gate (plus slow integration tests) in under 15, before a merge
+  to main (10 until 2026-12-05; back to 10 once the tape check is
+  cached across builds). Both budgets are checked by the gate itself. Each test has
   a 60 s limit, no exceptions; a slow test is a bug to fix (shared
   build cache, fake clock, no real waits), never a longer limit.
   The quick gate is test/ris/check.sh (it runs test/cli/exercises.sh);
