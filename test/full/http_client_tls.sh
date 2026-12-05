@@ -79,7 +79,7 @@ PY
   cat > "$WORK/tls_client.ri" <<'RIS'
 module main
 
-import std/http::{HTTP, HTTPClient, HTTPError}
+import std/http::{HTTP, HTTPClient, HTTPError, Upgraded}
 import std/cookie::{CookieJar}
 import std/tls::{TlsConfig}
 import std/x509::{RisCertificateStore}
@@ -118,8 +118,9 @@ down = HTTP.request("GET", base + "/down", {"Authorization" => "Bearer t", "Prox
 puts "downgrade #{down.url} #{down.body}"
 other = HTTP.get("https://127.0.0.1:#{Program.args[0]}/landed")
 puts "other #{other.is_a?(HTTPError) ? other.message : other.inspect}"
-up = HTTP.upgrade(base + "/", "websocket")
-puts "upgrade #{up.is_a?(HTTPError) ? up.message : up.inspect}"
+up = Upgraded.new
+refused = up.connect(base + "/", "websocket")
+puts "upgrade #{refused.is_a?(HTTPError) ? refused.message : refused.inspect}"
 HTTP.get(base + "/stop")
 RIS
   serve_tls() {

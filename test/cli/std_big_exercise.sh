@@ -590,8 +590,13 @@ prove_fails() {
     status=1
     return
   fi
+  "$PY" "$REPO/test/cli/lib/big_proof.py" \
+    "$REPO/test/cli/std_big_exercise.ri" "$phrase" "$WORK/$dir/proof.ri" || {
+    status=1
+    return
+  }
   if ! RIS_PATH="$WORK/$dir${PSEP}$REPO/src" "$RIS" build --release \
-       -o "$WORK/$dir/program" "$REPO/test/cli/std_big_exercise.ri" \
+       -o "$WORK/$dir/program" "$WORK/$dir/proof.ri" \
        >"$WORK/$dir/build.log" 2>&1; then
     echo "  $label: the patched big library did not build"
     sed -n '1,12p' "$WORK/$dir/build.log"
@@ -689,7 +694,7 @@ par_proof prove_fails "base conversion drops sign" no_base_sign "rational: round
   's/^    writer\.push(45_u8) if @sign < 0$/    nil/'
 
 # 17. A Karatsuba split that takes k limbs off a side shorter than k
-par_proof prove_fails "karatsuba splits a short side" no_unbalanced "negative capacity" \
+par_proof prove_fails "karatsuba splits a short side" no_unbalanced "array view out of bounds" \
   's/        if x\.size < frame\.k || y\.size < frame\.k$/        if false/'
 
 # 18. A split print whose low half loses its leading zeros
@@ -700,23 +705,14 @@ par_proof prove_fails "split print drops inner zeros" no_pad "base: long round t
 # break), and the cost of printing was measured by the collector, which
 # ris programs do not have.
 
-# 21. Parsing that copies the value per chunk of digits, as a new BigInt
-#     per digit did
-par_proof prove_fails "parsing copies per chunk" no_parse_split "base: parsing 7 costs its digits" \
-  's/if count > per \* DIGITS_SPLIT_LIMBS$/if false/;s/^      carry = value$/      carry = value + limbs.dup.size.to_u64 * 0_u64/'
+# Parsing, printing and recursive division timings live in test/speed.
+# Selecting slower arithmetic preserves its answers. The old mutations
+# targeted removed timing checks or a counter that no longer detects
+# these pooled copies; they prove no correctness assertion can fail.
 
-# 22. Printing that splits by long division, quadratic in the length.
-#     `divmod_long_into`, not `divmod`: `divmod` itself takes the recursion
-#     for a divisor this long now.
-par_proof prove_fails "printing splits by long division" no_print_recursive "base: printing a long value costs what parsing it does" \
-  's/halves = divmod(powers\[level\])$/halves = divmod_long_into(powers[level], RisBigScratch.new(@limbs.size * 2))/'
-
-# 23. A long division's remainder without the dividend's sign, and 24.
-#     long division for every divisor, as `//`, `%` and `divmod` had.
+# A long division's remainder must keep the dividend's sign.
 par_proof prove_fails "a long division's remainder unsigned" no_div_sign "div: long" \
   's/@sign < 0 ? r.negate : r})$/r})/'
-par_proof prove_fails "long division for a long divisor" no_div_recursive "div: a long division took" \
-  's/if divisor_bits > DIVIDE_RECURSIVE_BITS \&\& /if false \&\& /'
 
 # A rational's float through twenty decimal places again, and its
 # halfway rounded up rather than to even.
@@ -809,11 +805,11 @@ par_proof prove_fails "a negated a's factor left as it was" no_inverse_factor "i
   's/^      f0 = (f0 ^ negative_a) \&- negative_a$//'
 par_proof prove_fails "u divided by 2^31 without its q m" no_inverse_q "inverse_mod_secret: 2^(len - 1), which takes every step" \
   's/^      qu = .*$/      qu = 0_i128/'
-par_proof prove_fails "a u or v of m or more kept" no_inverse_range "inverse_mod_secret: x times its inverse is 1" \
+par_proof prove_fails "a u or v of m or more kept" no_inverse_range "inverse_mod_secret: xv times its inverse is 1" \
   's/^      keep = top_less.unsafe_to_i64.unsafe_shr(63).unsafe_to_u64 ^ zero$/      keep = ~zero/'
 par_proof prove_fails "the stand-ins' low bits one short" no_inverse_low "inverse_mod_secret: 2^(len - 1), which takes every step" \
   's/(ap\[0\] \& 0x7FFFFFFF_u64)/(ap[0] \& 0x3FFFFFFF_u64)/; s/(bp\[0\] \& 0x7FFFFFFF_u64)/(bp[0] \& 0x3FFFFFFF_u64)/'
-par_proof prove_fails "the GCD left unchecked" no_inverse_gcd "inverse_mod_secret: nil exactly when x shares a factor with the modulus" \
+par_proof prove_fails "the GCD left unchecked" no_inverse_gcd "inverse_mod_secret: nil exactly when xv shares a factor with the modulus" \
   's/^    rest = bp\[0\] ^ 1_u64$/    rest = 0_u64/'
 
 # A one-limb quotient left at its estimate, which can be up to three

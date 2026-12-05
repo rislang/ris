@@ -35,4 +35,24 @@ describe Iyi::TapeCallGraph::Contract do
         %q(4;0;0;1;{"1":[["@buffer"]]};{}))
     end
   end
+
+  it "keeps argument store paths through encoding and joins" do
+    stores = [{1, ["@text"], 2, ["[]"]}]
+    contract = Iyi::TapeCallGraph::Contract.new([0, 0, 0], stores: stores)
+    read = Iyi::TapeCallGraph::Contract.decode(contract.encode)
+    read.stores.should eq(stores)
+    other = Iyi::TapeCallGraph::Contract.new([0, 0, 0],
+      stores: [{2, [] of String, 1, ["@saved"]}])
+    joined = Iyi::TapeCallGraph::Contract.decode(read.join(other).encode)
+    joined.stores.should eq(stores + other.stores)
+    read.join(read).stores.should eq(stores)
+  end
+
+  it "rejects stores involving an absent parameter" do
+    expect_raises(ArgumentError, "invalid tape store effects") do
+      Iyi::TapeCallGraph::Contract.decode(
+        %q(5;0;0;0,0;{};{};[[1,[],2,[]]]))
+    end
+  end
+
 end

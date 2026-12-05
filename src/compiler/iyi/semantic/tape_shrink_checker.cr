@@ -1526,6 +1526,7 @@ class Iyi::TapeShrinkChecker
       effect = @graph.effects[target.object_id]
       shrink_paths = TapeCallGraph::Contract::Paths.new
       grow_paths = TapeCallGraph::Contract::Paths.new
+      stores = [] of TapeCallGraph::Contract::Store
       flags = summary.seeds.map_with_index do |seed, index|
         bits = 0
         shrinks = summary.shrinks.keys.compact_map do |r|
@@ -1563,7 +1564,21 @@ class Iyi::TapeShrinkChecker
           if relative_path(destination, summary.seeds[0])
             bits |= TapeCallGraph::Contract::STORE_SELF
           else
-            retained = true
+            destinations = summary.seeds.map_with_index do |other, i|
+              path = relative_path(destination, other)
+              path ? {i, path} : nil
+            end.compact
+            if destinations.empty?
+              retained = true
+            else
+              source_roots(contents).each do |root|
+                if path = relative_path(root, seed)
+                  destinations.each do |other, destination_path|
+                    stores << {index, path, other, destination_path}
+                  end
+                end
+              end
+            end
           end
         end
         bits |= TapeCallGraph::Contract::RETAIN if retained
@@ -1585,13 +1600,18 @@ class Iyi::TapeShrinkChecker
           paths.clear
           paths.merge!(mapped)
         end
+        stores = stores.compact_map do |entry|
+          source = order.index(entry[0])
+          destination = order.index(entry[2])
+          source && destination ? {source, entry[1], destination, entry[3]} : nil
+        end
         flags = [flags[0]] + origin.args.map do |arg|
           index = target.args.index { |actual| actual.name == arg.name }
           index ? flags[index + 1] : TapeCallGraph::Contract::ALL
         end
       end
       checked = TapeCallGraph::Contract.new(flags, effect.allocation, effect.suspension,
-        shrink_paths, grow_paths)
+        shrink_paths, grow_paths, stores.uniq)
       if old = origin.ris_call_contract
         checked = checked.join(TapeCallGraph::Contract.decode(old))
       end
@@ -3795,6 +3815,15 @@ class Iyi::TapeShrinkChecker
               named[arg.external_name]? || args[i]? || EMPTY
             end
             summarized = true
+            checked.stores.each do |source, source_path, destination, destination_path|
+              input = actuals[source]? || EMPTY
+              output = actuals[destination]? || EMPTY
+              roots = source_roots(input).flat_map { |r| aliases(r, env) }.uniq
+              incoming_roots = contract_roots(roots, [source_path], env)
+              destinations = contract_roots(output.roots, [destination_path], env)
+              store(destinations, Value.new(incoming_roots, input.views), call_env,
+                node, replace: false)
+            end
             checked.parameters.each_with_index do |bits, i|
               # Field paths also model ordinary heap/scalar values. Only
               # a tape-capable formal can carry a borrowed storage effect.

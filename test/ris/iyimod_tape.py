@@ -54,3 +54,56 @@ end
     assert "cannot shrink tape storage with a live view" in refused.stdout, \
         refused.stdout
     print("refused  iyimod_tape (constructor keeps the input borrow live)")
+
+# A library may keep an input view in another caller-owned argument.
+with tempfile.TemporaryDirectory(prefix="ris-iyimod-store-") as directory:
+    work = Path(directory)
+    (work / "app").mkdir()
+    (work / "app/store.ri").write_text('''module app/store
+pub def keep(text: String, values: Array(String)) -> Nil
+  values << text
+  nil
+end
+''')
+    main = work / "main.ri"
+    main.write_text('''module main
+import app/store
+text = String::Builder.new
+text << "kept"
+values = [] of String
+App::Store.keep(text.finish, values)
+puts values[0]
+text.clear
+''')
+    for option in ("--emit-rimod", "--use-rimod"):
+        subprocess.run([str(RIS), "build", option, "mods", "-o", "app-bin",
+                        str(main)], cwd=work, check=True)
+        assert subprocess.check_output([str(work / "app-bin")], text=True) == "kept\n"
+    main.write_text(main.read_text().replace(
+        "puts values[0]\ntext.clear", "text.clear\nputs values[0]"))
+    refused = subprocess.run(
+        [str(RIS), "build", "--use-rimod", "mods", "-o", "bad", str(main)],
+        cwd=work, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    assert refused.returncode != 0, refused.stdout
+    assert "cannot shrink tape storage with a live view" in refused.stdout, \
+        refused.stdout
+    print("runs     iyimod_tape (argument stores preserve borrowed views)")
+
+    main.write_text('''module main
+import app/store
+values = [] of String
+tape do
+  text = String::Builder.new
+  text << "short lived"
+  App::Store.keep(text.finish, values)
+end
+puts values[0]
+''')
+    for option in ("--emit-rimod", "--use-rimod"):
+        refused = subprocess.run(
+            [str(RIS), "build", option, "mods", "-o", "bad", str(main)],
+            cwd=work, text=True, stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT)
+        assert refused.returncode != 0, refused.stdout
+        assert "cannot store" in refused.stdout, refused.stdout
+    print("refused  iyimod_tape (argument stores respect the owner scope)")

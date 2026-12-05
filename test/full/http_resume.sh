@@ -265,7 +265,16 @@ PY
       status=1
       return
     fi
-    if ! RIS_PATH="$WORK/resumebreak${PSEP}$RIS_PATH" "$RIS" build -o "$WORK/resume-broken" "$REPO/test/cli/std_http_resume.ri" >"$WORK/resume-broken.build" 2>&1; then
+    local program="$REPO/test/cli/std_http_resume.ri"
+    if [ "$line" = "own tls" ]; then
+      program="$WORK/own-tls.ri"
+      if ! "$PY" "$REPO/test/cli/lib/http_resume_proof.py" \
+          "$REPO/test/cli/std_http_resume.ri" "$program"; then
+        status=1
+        return
+      fi
+    fi
+    if ! RIS_PATH="$WORK/resumebreak${PSEP}$RIS_PATH" "$RIS" build -o "$WORK/resume-broken" "$program" >"$WORK/resume-broken.build" 2>&1; then
       echo "  $label: the broken copy did not build"
       sed -n '1,6p' "$WORK/resume-broken.build" | sed 's/^/    /'
       status=1
@@ -289,8 +298,8 @@ PY
   }
   par resume_breaks "an origin's tickets from under the old configuration kept beside the new" \
     'unless held.used && held.origin == origin && held.under.same?(tls)' 'unless held.used && held.origin == origin' "new roots"
-  par resume_breaks "a client's own tls: passed over, its tickets kept under HTTP.tls_config" \
-    'session_for(origin, under)' 'session_for(origin, HTTP.tls_config)' "own tls"
+  par resume_breaks "a client's own tls: its tickets passed over" \
+    'session = keeping.session_for(origin, under) unless upgrade' 'session = keeping.tls ? nil : keeping.session_for(origin, under) unless upgrade' "own tls"
   # `TlsMadeUnder` is std/tls's, which std/http's kept connections and
   # tickets are both held to.
   par resume_breaks "require_staple assigned in place not seen" \

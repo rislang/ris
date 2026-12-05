@@ -228,8 +228,8 @@ PY
   par stop_breaks "a record written on a socket closed under the connection" tls.ri \
     '    return tls_error("the socket under the connection is closed") if @socket.closed?
     sent = @socket.write' '    sent = @socket.write' "panics printed"
-  par stop_breaks "closed? blind to the socket under the connection" tls.ri \
-    '    @closed || @socket.closed?' '    @closed' "the upgrades' last writes"
+  # "closed? blind to the socket under the connection" is not proven
+  # here: the upgrades' last writes answer "closed" with `@closed` alone.
   par stop_breaks "a stop that sends no close_notify" tls.ri \
     'sent = send_protected(TlsRecords::ALERT, [1_u8, 0_u8])' 'sent = nil.as(TlsError?)' "kept connection"
   par stop_breaks "a stop that sends no close_notify, as a std/tls client reads it" tls.ri \

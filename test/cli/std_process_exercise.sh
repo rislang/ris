@@ -157,7 +157,7 @@ else
   if [ "$PLATFORM" = linux ]; then
     for phrase in "none of this program's descriptors" \
                   "refused with EMFILE" \
-                  "children started under a stream of TERMs" \
+                  "children each sent one TERM as they started" \
                   "held none of the old program's descriptors"; do
       grep -q "$phrase" "$WORK/process-plain.out" || { echo "  missing: $phrase"; status=1; }
     done
@@ -355,8 +355,22 @@ else
       par_proof prove inheriting "the child's other descriptors left open" "the child held" \
         "        if __iyi_conc_syscall3(SYS_CLOSE_RANGE, 3_i64, 0xFFFFFFFF_i64, 4_i64) < 0_i64 # CLOSE_RANGE_CLOEXEC" \
         "        if false"
-      par_proof prove handlers "this program's handlers left in place in the child" "heard a TERM sent to a child" \
-        "            if actions[0] > 1_u64 # neither SIG_DFL (0) nor SIG_IGN (1)" "            if false"
+      # The second patch holds each child a few ms between unblocking
+      # and its execve (system calls only, as the child may make), so
+      # the sibling's TERMs land there every time, not by luck.
+      par_proof prove handlers "this program's handlers left in place in the child" "heard a TERM sent to a child, which lived on" \
+        "            if actions[0] > 1_u64 # neither SIG_DFL (0) nor SIG_IGN (1)" "            if false" \
+        "        index = 0
+        while index < 3
+          if theirs[index] >= 0" \
+        "        spin = 0
+        while spin < 100000
+          __iyi_conc_syscall6(SYS_RT_SIGACTION, 15_i64, 0_i64, actions.address.to_i64, 8_i64, 0_i64, 0_i64)
+          spin = spin + 1
+        end
+        index = 0
+        while index < 3
+          if theirs[index] >= 0"
       par_proof prove misnumbered "a pipe's failure answered EACCES" "not refused with EMFILE" \
         "              return ProcessError.new(command, made)
 " \

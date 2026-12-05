@@ -175,6 +175,33 @@ class Zone
   getter failing = [] of String
   getter asked = [] of String
 
+  # An order from the checks' task, which cannot touch this zone while
+  # its task owns it (SPEC 5.1): "set NAME HEX...", "fail NAME",
+  # "unfail", "clear" or "asked", answered "ok" or the questions asked.
+  def order(text: String) -> String
+    words = text.split(' ')
+    case words[1]
+    when "set"
+      records = [] of Array(UInt8)
+      words.each_with_index do |word, i|
+        next if i < 3
+        bytes = [] of UInt8
+        (word.bytesize // 2).times { |k| bytes << word[k * 2, 2].to_i(16).to_u8 }
+        records << bytes
+      end
+      @https[words[2]] = records
+    when "fail"
+      @failing << words[2]
+    when "unfail"
+      @failing.clear
+    when "clear"
+      @asked.clear
+    when "asked"
+      return @asked.join(" ")
+    end
+    "ok"
+  end
+
   # The answer to *query*: its header and question, and the records -
   # nothing past them, though an encrypted resolver's query carries an
   # OPT record. Nil for one that does not read.
@@ -226,7 +253,7 @@ end
 # The zone's answers as an encrypted upstream brings them: what
 # std/secure_dns's DNS over TLS and over HTTPS hand the resolver.
 class LocalUpstream
-  def initialize(@zone: Zone)
+  def initialize(@port: Int32)
   end
 
   def label -> String
@@ -239,7 +266,7 @@ class LocalUpstream
 
   def exchange(queries: Array(String), timeout_ms: Int32,
                at: DnsLookup, replies: Array(String)) -> DnsError | Cancelled | Nil
-    queries.each { |query| replies << at.keep(@zone.answer(query) || "") }
+    queries.each { |query| replies << at.keep(ZoneLink.new(@port).say(query)) }
     nil
   end
 
@@ -247,6 +274,41 @@ class LocalUpstream
   end
 
   include DnsUpstream
+end
+
+# The checks' way to the zone's task: a datagram to its socket, and the
+# answer back. A query is answered as in the clear; an order is a line
+# Zone#order reads.
+class ZoneLink
+  def initialize(@port: Int32)
+  end
+
+  def say(text: String) -> String
+    socket = UdpSocket.bind("127.0.0.1", 0)
+    socket.send_to(text, "127.0.0.1", @port)
+    got = socket.receive_from(65536)
+    socket.close
+    got.is_a?(Cancelled) ? "" : got[0]
+  end
+
+  def set(name: String, records: Array(Array(UInt8))) -> Nil
+    line = "ORDER set "
+    line << name
+    records.each do |record|
+      line << " "
+      record.each do |byte|
+        line << "0" if byte < 16
+        line << byte.to_s(16)
+      end
+    end
+    say(line)
+    nil
+  end
+
+  def asked -> Array(String)
+    said = say("ORDER asked")
+    said.empty? ? [] of String : said.split(' ')
+  end
 end
 
 # What the TLS server saw, and how it is to answer: the configurations the
@@ -361,12 +423,10 @@ zone.addressed << "inner.test"
 zone.addressed << "svc.test"
 ports = [{other_port, "OTHER"}, {dead_port, "DEAD"}, {port, "PORT"}, {dns.local_port, "DNS"}]
 plain = Resolver.new(["127.0.0.1:#{dns.local_port}"], timeout_ms: 2000, attempts: 1)
-# The upstream answers from a table of its own: the DNS task borrows
-# `zone` while the group runs (SPEC 5.1).
-upstream_zone = Zone.new
-upstream_zone.addressed << "inner.test"
-upstream_zone.addressed << "svc.test"
-upstream = LocalUpstream.new(upstream_zone)
+# The DNS task owns `zone` while the group runs (SPEC 5.1): the upstream
+# and the checks reach it by datagrams (ZoneLink).
+dns_port = dns.local_port
+upstream = LocalUpstream.new(dns_port)
 encrypted = Resolver.new([] of String, timeout_ms: 2000, attempts: 1)
 encrypted.encrypt(upstream.as(DnsUpstream))
 base = TlsConfig.new
@@ -388,7 +448,7 @@ group do |g|
       got = dns.receive_from(65536)
       break if got.is_a?(Cancelled)
       packet, host, peer = got
-      answer = zone.answer(packet)
+      answer = packet.starts_with?("ORDER ") ? zone.order(packet) : zone.answer(packet)
       dns.send_to(answer, host, peer) if answer
     end
     # The task owns the socket it was handed (SPEC 5.1): the group's
@@ -396,23 +456,33 @@ group do |g|
     dns.close
     0
   end
-  [{listener, 1}, {other_listener, 2}].each do |served|
-    g.spawn do
-      while true
-        socket = served[0].accept
-        break unless socket.is_a?(IyiSocket)
-        serve_later(g, socket, served[1], main, seen)
-      end
-      0
+  # One task per listener, each its own (SPEC 5.1).
+  g.spawn do
+    while true
+      socket = listener.accept
+      break unless socket.is_a?(IyiSocket)
+      serve_later(g, socket, 1, main, seen)
     end
+    listener.close
+    0
   end
   g.spawn do
+    while true
+      socket = other_listener.accept
+      break unless socket.is_a?(IyiSocket)
+      serve_later(g, socket, 2, main, seen)
+    end
+    other_listener.close
+    0
+  end
+  g.spawn do
+    link = ZoneLink.new(dns_port)
     # Not asked for: no HTTPS question goes out, and the connection is the
     # one made without records, a GREASE encrypted_client_hello in it.
-    zone.https[asked] = [https_data(1, TARGET, [alpn_param(["h2"]), ech_param(list)])]
-    zone.asked.clear
+    link.set(asked, [https_data(1, TARGET, [alpn_param(["h2"]), ech_param(list)])])
+    link.say("ORDER clear")
     off = HTTPClient.new(tls: base, resolver: plain)
-    check("off by default", "#{said(off.get(origin), ports)}, HTTPS asked #{zone.asked.count(&.ends_with?("/HTTPS"))} times",
+    check("off by default", "#{said(off.get(origin), ports)}, HTTPS asked #{link.asked.count(&.ends_with?("/HTTPS"))} times",
       "server=1 ech=false name=inner.test outer=- alpn=http/1.1 resumed=false offered=http/1.1,h2, HTTPS asked 0 times", failures)
 
     # Asked for: the record's ech encrypts the ClientHello, the server
@@ -420,25 +490,25 @@ group do |g|
     # ClientHello's list, which still holds the client's other protocol.
     client = HTTPClient.new(tls: base, resolver: plain)
     client.use_https_records = true
-    zone.asked.clear
-    check("ech", "#{said(client.get(origin), ports)}; asked #{replaced(zone.asked.join(" "), port.to_s, "PORT")}",
+    link.say("ORDER clear")
+    check("ech", "#{said(client.get(origin), ports)}; asked #{replaced(link.asked.join(" "), port.to_s, "PORT")}",
       "server=1 ech=true name=inner.test outer=public.test alpn=http/1.1 resumed=false offered=h2,http/1.1; asked _PORT._https.inner.test/HTTPS inner.test/A inner.test/AAAA", failures)
 
     # The origin on 443, aliased to svc.test, whose record names the port:
     # the connection goes to svc.test's address and the record's port,
     # and is still for inner.test.
-    zone.https["inner.test"] = [https_data(0, "svc.test")]
-    zone.https["svc.test"] = [https_data(1, ".", [port_param(port), ech_param(list)])]
-    zone.asked.clear
+    link.set("inner.test", [https_data(0, "svc.test")])
+    link.set("svc.test", [https_data(1, ".", [port_param(port), ech_param(list)])])
+    link.say("ORDER clear")
     aliased = HTTPClient.new(tls: base, resolver: plain)
     aliased.use_https_records = true
-    check("alias, target and port", "#{said(aliased.get("https://inner.test/"), ports)}; asked #{zone.asked.join(" ")}",
+    check("alias, target and port", "#{said(aliased.get("https://inner.test/"), ports)}; asked #{link.asked.join(" ")}",
       "server=1 ech=true name=inner.test outer=public.test alpn=http/1.1 resumed=false offered=http/1.1,h2; asked inner.test/HTTPS svc.test/HTTPS svc.test/A svc.test/AAAA", failures)
 
     # A config the server no longer holds: turned down, its certificate
     # checked for public.test, with the server's own configs to retry
     # with - and the retry, on a new connection, is taken.
-    zone.https[asked] = [https_data(1, TARGET, [ech_param(stale)])]
+    link.set(asked, [https_data(1, TARGET, [ech_param(stale)])])
     retrying = HTTPClient.new(tls: base, resolver: plain, idle: 0)
     retrying.use_https_records = true
     check("retry", "#{said(retrying.get(origin), ports)}, #{retrying.connections_made} connections",
@@ -457,7 +527,7 @@ group do |g|
 
     # A server with no keys sends no configs to retry with, which turns
     # ECH off there: the retry goes without it.
-    zone.https[asked] = [https_data(1, TARGET, [ech_param(list)])]
+    link.set(asked, [https_data(1, TARGET, [ech_param(list)])])
     seen.plans = [keyless]
     disabled = HTTPClient.new(tls: base, resolver: plain, idle: 0)
     disabled.use_https_records = true
@@ -467,8 +537,8 @@ group do |g|
 
     # A record whose protocols the client has none of is passed over: the
     # first names the other server, for h3 alone.
-    zone.https[asked] = [https_data(1, TARGET, [alpn_param(["h3"]), NO_DEFAULT_ALPN, port_param(other_port), ech_param(list)]),
-                         https_data(2, TARGET, [alpn_param(["h2"]), ech_param(list)])]
+    link.set(asked, [https_data(1, TARGET, [alpn_param(["h3"]), NO_DEFAULT_ALPN, port_param(other_port), ech_param(list)]),
+                         https_data(2, TARGET, [alpn_param(["h2"]), ech_param(list)])])
     passing = HTTPClient.new(tls: base, resolver: plain, idle: 0)
     passing.use_https_records = true
     check("an endpoint of no protocol the client has", said(passing.get(origin), ports),
@@ -477,12 +547,12 @@ group do |g|
     # Every endpoint encrypted: one that does not connect is the request's
     # failure, not a fall back to the origin in the clear (RFC 9848 5.1);
     # without ech the origin is tried after it.
-    zone.https[asked] = [https_data(1, TARGET, [port_param(dead_port), ech_param(list)])]
+    link.set(asked, [https_data(1, TARGET, [port_param(dead_port), ech_param(list)])])
     reliant = HTTPClient.new(tls: base, resolver: plain, idle: 0)
     reliant.use_https_records = true
     stopped = said(reliant.get(origin), ports)
     check("no fallback past ech", stopped.includes?("connection refused") ? "connection refused" : stopped, "connection refused", failures)
-    zone.https[asked] = [https_data(1, TARGET, [port_param(dead_port)])]
+    link.set(asked, [https_data(1, TARGET, [port_param(dead_port)])])
     optional = HTTPClient.new(tls: base, resolver: plain, idle: 0)
     optional.use_https_records = true
     check("fallback without ech", said(optional.get(origin), ports),
@@ -492,10 +562,10 @@ group do |g|
     # records - the no-records connection resuming by the ticket the one
     # that fell back to the origin was sent, both made under the client's
     # own configuration.
-    zone.https[asked] = [] of Array(UInt8)
+    link.set(asked, [] of Array(UInt8))
     check("no records", said(optional.get(origin), ports),
       "server=1 ech=false name=inner.test outer=- alpn=http/1.1 resumed=true offered=http/1.1,h2", failures)
-    zone.failing << asked
+    link.say("ORDER fail #{asked}")
     fallen = HTTPClient.new(tls: base, resolver: plain)
     fallen.use_https_records = true
     check("SERVFAIL in the clear", said(fallen.get(origin), ports),
@@ -507,8 +577,8 @@ group do |g|
     secured.use_https_records = true
     failed = said(secured.get(origin), ports)
     check("SERVFAIL over an encrypted upstream", failed.includes?("SERVFAIL") && failed.includes?("not passed over") ? "refused" : failed, "refused", failures)
-    zone.failing.clear
-    zone.https[asked] = [https_data(1, TARGET, [alpn_param(["h2"]), ech_param(list)])]
+    link.say("ORDER unfail")
+    link.set(asked, [https_data(1, TARGET, [alpn_param(["h2"]), ech_param(list)])])
     check("ech over an encrypted upstream", said(secured.get(origin), ports),
       "server=1 ech=true name=inner.test outer=public.test alpn=http/1.1 resumed=false offered=h2,http/1.1", failures)
 
@@ -569,8 +639,6 @@ group do |g|
       "server=1 ech=true name=inner.test outer=public.test alpn=http/1.1 resumed=false offered=http/1.1, 2 made", failures)
 
     [off, client, aliased, retrying, twice, disabled, passing, reliant, optional, fallen, secured, kept, resuming, turning, ticketed, mine].each(&.close)
-    listener.close
-    other_listener.close
     g.cancel_children
     0
   end

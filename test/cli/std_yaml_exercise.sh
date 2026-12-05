@@ -418,7 +418,8 @@ par_proof prove_caught uint64 "a UInt64 past Int64 is written" \
 par_proof prove_caught keys "a hash's keys are written as text" \
   "TapeValue, integer keys, nil entries and an empty array written" \
   'pairs[to_any(key, pool)] = to_any(item, pool)' 'pairs[to_any(key.to_s.copy_to(Program.tape), pool)] = to_any(item, pool)'
-prove_caught quote11 "a string a 1.1 reader takes for another kind is written plain" \
+# Run here, not as a job: the Python comparison below reads its output.
+RIS_PROOF_JOBS= prove_caught quote11 "a string a 1.1 reader takes for another kind is written plain" \
   "\"yes\" and \"22:30\" are quoted when written" \
   $'    return false if other_in_1_1?(text, bytes, size)\n' ''
 

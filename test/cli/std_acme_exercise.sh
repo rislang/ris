@@ -437,6 +437,11 @@ prove_broken() {
     echo "  no python3 on this machine, so the $2 proof is unmeasured"
     return
   fi
+  if ! "$PY" "$REPO/test/cli/lib/acme_proof.py" \
+      "$REPO/test/cli/std_acme_exercise.ri" "$3" "$WORK/proof.ri"; then
+    status=1
+    return
+  fi
   if ! OLD="$4" NEW="$5" "$PY" - <<PY
 import os
 from pathlib import Path
@@ -448,7 +453,13 @@ PY
   then
     echo "  the $2 patch did not apply"
     status=1
-  elif RIS_PATH="$WORK/patched${PSEP}$REPO/src${PSEP}$REPO/samples/ris" "$RIS" run "$REPO/test/cli/std_acme_exercise.ri" >"$WORK/mut.out" 2>&1; then
+  elif ! RIS_PATH="$WORK/patched${PSEP}$REPO/src${PSEP}$REPO/samples/ris" \
+      "$RIS" build -o "$WORK/proof" "$WORK/proof.ri" \
+      >"$WORK/mut.out" 2>&1; then
+    echo "  the $2 copy did not compile"
+    tail -6 "$WORK/mut.out"
+    status=1
+  elif "$WORK/proof" >"$WORK/mut.out" 2>&1; then
     echo "  the exercise PASSED on $2"
     status=1
   elif grep -qF -e "$3" "$WORK/mut.out"; then
