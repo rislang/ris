@@ -104,6 +104,7 @@ echo "== proving the checks can fail, one broken method at a time"
 # would otherwise read as a pass - and the exercise then has to exit non-zero
 # at the check that names the method.
 prove_fails() { # prove_fails <label> <dir> <phrase> <sed script>
+  proof_defer "${FUNCNAME[0]}" "$@" 2>/dev/null && return 0 # proof_jobs.sh
   local label="$1" dir="$2" phrase="$3" script="$4"
   local file="${5:-object.ri}"
   mkdir -p "$WORK/$dir/ris"
@@ -147,6 +148,7 @@ prove_fails() { # prove_fails <label> <dir> <phrase> <sed script>
 
 # The same, for the file the other value type lives in.
 prove_fails_primitives() { # prove_fails_primitives <label> <dir> <phrase> <sed script>
+  proof_defer "${FUNCNAME[0]}" "$@" 2>/dev/null && return 0 # proof_jobs.sh
   local label="$1" dir="$2" phrase="$3" script="$4"
   mkdir -p "$WORK/$dir/ris"
   cp -R "$REPO/src/ris/." "$WORK/$dir/ris/"
@@ -182,6 +184,7 @@ prove_fails_primitives() { # prove_fails_primitives <label> <dir> <phrase> <sed 
 }
 
 prove_fails_range() { # prove_fails_range <label> <dir> <phrase> <sed script>
+  proof_defer "${FUNCNAME[0]}" "$@" 2>/dev/null && return 0 # proof_jobs.sh
   local label="$1" dir="$2" phrase="$3" script="$4"
   mkdir -p "$WORK/$dir/ris"
   cp -R "$REPO/src/ris/." "$WORK/$dir/ris/"
@@ -221,7 +224,7 @@ prove_fails_range() { # prove_fails_range <label> <dir> <phrase> <sed script>
 # taken out of the prelude: the program does not compile.
 mkdir -p "$WORK/no_once/ris"
 cp -R "$REPO/src/ris/." "$WORK/no_once/ris/"
-sed -e 's/^fun __iyi_once(flag : Bool\*, initializer : Void\*) : Nil$/fun __iyi_once_gone(flag : Bool*, initializer : Void*) : Nil/' \
+sed -e 's/^fun __iyi_once(flag: Bool\*, initializer: Void\*) -> Nil$/fun __iyi_once_gone(flag: Bool*, initializer: Void*) -> Nil/' \
   "$REPO/src/ris/prelude.ri" > "$WORK/no_once/ris/prelude.ri"
 if cmp -s "$REPO/src/ris/prelude.ri" "$WORK/no_once/ris/prelude.ri"; then
   echo "  the once-guard removed: the patch changed nothing, so this proves nothing"
@@ -283,6 +286,7 @@ prove_fails "to_s without the padding" bad_to_s_pad "tuple: a tuple first is pad
 # The macro file, for `record`: a block it drops is a method the program
 # names and the compiler cannot find, so this one is refused at compile time.
 prove_fails_macro() { # prove_fails_macro <label> <dir> <phrase> <sed script>
+  proof_defer "${FUNCNAME[0]}" "$@" 2>/dev/null && return 0 # proof_jobs.sh
   local label="$1" dir="$2" phrase="$3" script="$4"
   mkdir -p "$WORK/$dir/ris"
   cp -R "$REPO/src/ris/." "$WORK/$dir/ris/"

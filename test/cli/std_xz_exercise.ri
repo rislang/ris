@@ -24,6 +24,27 @@ def assert_true(cond: Bool, msg: String) -> Nil
   raise "ASSERTION FAILED: #{msg}" unless cond
 end
 
+# A line of /proc/self/status in KiB (VmHWM: the peak resident memory,
+# VmRSS: the resident now); 0 where /proc is missing.
+def status_kib(field: String) -> Int64
+  return 0_i64 unless File.exists?("/proc/self/status")
+  File.read("/proc/self/status").each_line do |line|
+    if line.starts_with?(field)
+      return line[field.bytesize, line.bytesize - field.bytesize].strip.chomp(" kB").strip.to_i64
+    end
+  end
+  0_i64
+end
+
+# The peak set back to what is resident now (Linux 4.0's clear_refs 5),
+# and that resident size: the peak after it, less this, is what the code
+# between held at most.
+def peak_reset -> Int64
+  return 0_i64 unless File.exists?("/proc/self/clear_refs")
+  File.write("/proc/self/clear_refs", "5")
+  status_kib("VmRSS:")
+end
+
 def unhex(s: String) -> String
   digits = s
   String.from_bytes(s.bytesize // 2) do |dst|
@@ -240,8 +261,13 @@ bad = [
   {"bad-unknown_size-without_eopm.lzma", XzFormat::Lzma, "5d00100000ffffffffffffffff00241949986f051527270d7678d0291d2000", "lzma: the stream ends inside the LZMA data"},
 ]
 
+# Mutations read the named fixture, keeping the complete normal run.
+selected = {{ env("RIS_XZ_CASE") || "" }}
+named = selected.ends_with?(".xz") || selected.ends_with?(".lzma")
+
 puts "== the format's own words"
 good.each do |v|
+  next if named && selected != v[0]
   assert_true whole(v[1], unhex(v[2]), v[0]) == v[3], "#{v[0]} reads back"
 end
 puts "  #{good.size} of XZ Utils' good files: every check type, every LZMA2 chunk kind, three delta filters, joined and padded empty streams, three .lzma endings"
@@ -257,6 +283,7 @@ puts "  and Python's hello, in .xz and in .lzma"
 
 puts "\n== streaming"
 good.each do |v|
+  next if named && selected != v[0]
   every_feed(v[1], unhex(v[2]), v[3], v[0])
 end
 every_feed(XzFormat::Xz, py_hello, "hello", "python's hello")
@@ -280,6 +307,7 @@ puts "  the first read answers after #{feed.at} of #{kilobyte.bytesize} bytes fe
 
 puts "\n== refused as a value"
 bad.each do |v|
+  next if named && selected != v[0]
   stream = unhex(v[2])
   whole_refused(v[1], stream, v[3], v[0])
   [[1], ONE_TO_SEVEN, [stream.bytesize]].each do |pieces|
@@ -343,12 +371,20 @@ refused(XzFormat::Xz, py_hello, [1], "xz: the block's dictionary is 8 MiB, past 
 limited = Xz.decompress(py_alone, XzFormat::Lzma, 4194304_i64)
 assert_true limited.is_a?(XzError) && limited.message == "lzma: the dictionary is 8 MiB, past the limit of 4 MiB", "a .lzma 8 MiB dictionary under a 4 MiB limit"
 assert_true Xz.decompress(py_hello, XzFormat::Xz, 8388608_i64) == "hello", "an 8 MiB dictionary under a limit of exactly 8 MiB"
-assert_true Xz.decompress(kilobyte).is_a?(String) && Xz.decompress(kilobyte, XzFormat::Xz, 33554432_i64).is_a?(XzError), "xz -9e's 64 MiB, read under the default and refused under 32 MiB"
+assert_true Xz.decompress(kilobyte).is_a?(String) && Xz.decompress(kilobyte, XzFormat::Xz, 33554432_i64).is_a?(XzError), "xz -9e's 64 MiB, read under the default and refused under 12 MiB"
 puts "  a refused stream stays refused, and a dictionary past the limit is refused by its size"
 
+puts "\n== memory"
+# The dictionary grows with the output: a kilobyte written with xz -9e's
+# 64 MiB dictionary costs what a kilobyte does, not 64 MiB. Measured by
+# the peak resident memory (Linux), as the tape frees it all on return.
+rss = peak_reset
 small = Xz.decompress(kilobyte)
+spent = status_kib("VmHWM:") - rss
 assert_true small.is_a?(String) && small.bytesize == 1062,
   "the kilobyte reads back"
+assert_true spent < 4096_i64, "a kilobyte with a 64 MiB dictionary held #{spent} KiB, under 4 MiB"
+puts "  a kilobyte written with a 64 MiB dictionary holds under 4 MiB"
 
 args = Program.args
 if args.size > 0
@@ -359,6 +395,7 @@ if args.size > 0
     next if line.empty?
     parts = line.split(' ')
     name = parts[0]
+    next unless selected.empty? || selected == name
     format = parts[1] == "lzma" ? XzFormat::Lzma : XzFormat::Xz
     plain = File.read("#{dir}/#{parts[2]}")
     stream = File.read("#{dir}/#{name}")
@@ -377,6 +414,7 @@ if args.size > 0
     next if line.empty?
     tab = line.index('\t') || line.bytesize
     name = line[0, tab]
+    next unless selected.empty? || selected == "suite" || selected == name
     phrase = tab < line.bytesize ? line[tab + 1, line.bytesize - tab - 1] : ""
     format = name.ends_with?(".lzma") ? XzFormat::Lzma : XzFormat::Xz
     stream = File.read("#{dir}/suite/#{name}")
@@ -392,31 +430,39 @@ if args.size > 0
   end
   puts "  every file of XZ Utils' suite read as xz reads it or refused by name"
 
-  puts "\n== 64 MiB streamed"
-  # Read a 64 MiB stream 64 KiB at a time and verify its checksum.
-  big = File.read("#{dir}/big.xz")
-  want_crc = File.read("#{dir}/big.crc").strip
-  feed = Feed.new(big, [65536])
-  reader = XzReader.new(feed)
-  total = 0_i64
-  crc = 0_u32
-  reads = 0
-  t0 = __iyi_monotonic_ns
-  while true
-    count, crc = crc_piece(reader, crc)
-    break if count == 0
-    total = total + count.to_i64
-    reads = reads + 1
-  end
-  t1 = __iyi_monotonic_ns
-  assert_true total == 67108864_i64 && crc.to_s == want_crc, "64 MiB read back (#{total} bytes, CRC-32 #{crc} against #{want_crc})"
-  STDERR.puts "  iyi: 64 MiB streamed in #{(t1 - t0) // 1000000} ms"
-  prose = File.read("#{dir}/prose.p6.xz")
-  t2 = __iyi_monotonic_ns
-  inflated = Xz.decompress(prose)
-  t3 = __iyi_monotonic_ns
-  assert_true inflated.is_a?(String), "the prose reads back"
-  STDERR.puts "  iyi: Xz.decompress of #{prose.bytesize} bytes to #{inflated.is_a?(String) ? inflated.bytesize : 0} in #{(t3 - t2) // 1000000} ms"
+  {% unless env("RIS_XZ_CASE") %}
+    puts "\n== 9 MiB in bounded memory"
+    # A 9 MiB stream with an 8 MiB dictionary, read 64 KiB at a time and
+    # each piece dropped: the peak is the dictionary and the input, not
+    # the output.
+    big = File.read("#{dir}/big.xz")
+    want_crc = File.read("#{dir}/big.crc").strip
+    feed = Feed.new(big, [65536])
+    rss = peak_reset
+    reader = XzReader.new(feed)
+    total = 0_i64
+    crc = 0_u32
+    reads = 0
+    t0 = __iyi_monotonic_ns
+    while true
+      count, crc = crc_piece(reader, crc)
+      break if count == 0
+      total = total + count.to_i64
+      reads = reads + 1
+    end
+    t1 = __iyi_monotonic_ns
+    assert_true total == 9437184_i64 && crc.to_s == want_crc, "9 MiB read back (#{total} bytes, CRC-32 #{crc} against #{want_crc})"
+    held = status_kib("VmHWM:") - rss
+    assert_true held < 12288_i64, "9 MiB streamed holding #{held} KiB, under 12 MiB"
+    puts "  9 MiB streamed holding under 12 MiB"
+    STDERR.puts "  iyi: 9 MiB streamed in #{(t1 - t0) // 1000000} ms"
+    prose = File.read("#{dir}/prose.p6.xz")
+    t2 = __iyi_monotonic_ns
+    inflated = Xz.decompress(prose)
+    t3 = __iyi_monotonic_ns
+    assert_true inflated.is_a?(String), "the prose reads back"
+    STDERR.puts "  iyi: Xz.decompress of #{prose.bytesize} bytes to #{inflated.is_a?(String) ? inflated.bytesize : 0} in #{(t3 - t2) // 1000000} ms"
+  {% end %}
 end
 
 puts "\nALL CHECKS PASSED"

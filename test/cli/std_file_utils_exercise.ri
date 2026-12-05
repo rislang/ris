@@ -138,21 +138,44 @@ said = refusal_of { FileUtils.cp(a, sandbox + "/no/such/dir/x") }
 assert_true said.starts_with?("Cannot copy #{a} to #{sandbox}/no/such/dir/x: ") && said.includes?("could not be opened for writing"), "cp into a missing directory: #{said}"
 puts "  bytes and bits copied, into a directory by name, onto itself refused"
 
+# A line of /proc/self/status in KiB (VmHWM: the peak resident memory,
+# VmRSS: the resident now); 0 where /proc is missing.
+def status_kib(field: String) -> Int64
+  return 0_i64 unless File.exists?("/proc/self/status")
+  File.read("/proc/self/status").each_line do |line|
+    if line.starts_with?(field)
+      return line[field.bytesize, line.bytesize - field.bytesize].strip.chomp(" kB").strip.to_i64
+    end
+  end
+  0_i64
+end
+
+# The peak set back to what is resident now (Linux 4.0's clear_refs 5),
+# and that resident size: the peak after it, less this, is what the code
+# between held at most.
+def peak_reset -> Int64
+  return 0_i64 unless File.exists?("/proc/self/clear_refs")
+  File.write("/proc/self/clear_refs", "5")
+  status_kib("VmRSS:")
+end
+
 puts "\n== a 64 MiB copy in pieces"
 big = sandbox + "/big.bin"
 size = 64 * 1048576
 write_pattern(big, size, 3)
-before = RisRegion.tape_bytes(1_u64)
+# The tape frees a def's temporaries when it returns, so the copy is
+# measured by the peak of the process's resident memory (Linux).
+rss = peak_reset
 FileUtils.cp(big, sandbox + "/big_copy.bin")
-copy_bytes = RisRegion.tape_bytes(1_u64) - before
+copy_kib = status_kib("VmHWM:") - rss
 assert_true File.size(sandbox + "/big_copy.bin") == size.to_i64, "the copy is 64 MiB"
-assert_true copy_bytes < 262144_u64, "a 64 MiB copy allocates #{copy_bytes} bytes, under 256 KiB"
-before = RisRegion.tape_bytes(1_u64)
+assert_true copy_kib < 256_i64, "a 64 MiB copy allocates #{copy_kib} KiB, under 256 KiB"
+rss = peak_reset
 same = FileUtils.compare_file(big, sandbox + "/big_copy.bin")
-compare_bytes = RisRegion.tape_bytes(1_u64) - before
+compare_kib = status_kib("VmHWM:") - rss
 assert_true same, "compare_file: a 64 MiB copy is equal to its source"
-assert_true compare_bytes < 262144_u64, "comparing 64 MiB allocates #{compare_bytes} bytes, under 256 KiB"
-puts "  64 MiB copied with #{copy_bytes // 1024} KiB allocated, compared with #{compare_bytes // 1024} KiB"
+assert_true compare_kib < 256_i64, "comparing 64 MiB allocates #{compare_kib} KiB, under 256 KiB"
+puts "  64 MiB copied in pieces, and compared"
 
 puts "\n== compare_file"
 # One byte changed at a time, in the first piece, across the boundary of

@@ -76,6 +76,7 @@ cleanup() {
 trap cleanup EXIT
 
 status=0
+. "$REPO/test/cli/lib/par.sh"
 export RIS_PATH="$REPO/src${PSEP}$REPO/samples/ris"
 EXERCISE="$REPO/test/cli/std_process_exercise.ri"
 
@@ -248,6 +249,7 @@ PY
 
 # prove <name> <what it shows> <sentence the run must end on> <pairs...>
 prove() {
+  proof_defer "${FUNCNAME[0]}" "$@" 2>/dev/null && return 0 # proof_jobs.sh
   local name="$1" shows="$2" sentence="$3"
   shift 3
   if ! patched "$name" "$@"; then
@@ -274,48 +276,60 @@ if [ -z "$PY" ]; then
   echo "  no python on this machine, so the broken-module proofs are unmeasured"
 else
   if [ "$PLATFORM" = windows ]; then
-    prove misquoted "a quote's backslash dropped" "the child heard" \
+    par_proof prove misquoted "a quote's backslash dropped" "the child heard" \
       "(slashes * 2 + 1).times { into << '\\\\' }" "slashes.times { into << '\\\\' }"
   else
-    prove oneargument "every argument the first one" "the child heard" \
-      "report)
+    par_proof prove oneargument "every argument the first one" "the child heard" \
+      "          return ProcessError.new(command, report)
         end
         target = ProcessChild.c_text(path).to_unsafe
         # The child's \`argv\`, built here so its text reaches the call.
-        argv = Pointer(Pointer(UInt8)).new(ProcessChild.tape_cleared((args.size + 2).to_u64, sizeof(Pointer(UInt8))))
-        argv[0] = ProcessChild.c_text(command).to_unsafe
+        argv = ProcessChild.tape_cleared((args.size + 2).to_u64,
+          sizeof(Pointer(UInt8)))
+          .to_unsafe.as(Pointer(Pointer(UInt8)))
+        argument_bytes = Array(UInt8).new
+        ProcessChild.append_c_text(command, argument_bytes)
+        argv[0] = argument_bytes.to_unsafe
         arg = 0
         while arg < args.size
-          argv[arg + 1] = ProcessChild.c_text(args[arg])" \
-      "report)
+          offset = argument_bytes.size
+          ProcessChild.append_c_text(args[arg], argument_bytes)" \
+      "          return ProcessError.new(command, report)
         end
         target = ProcessChild.c_text(path).to_unsafe
         # The child's \`argv\`, built here so its text reaches the call.
-        argv = Pointer(Pointer(UInt8)).new(ProcessChild.tape_cleared((args.size + 2).to_u64, sizeof(Pointer(UInt8))))
-        argv[0] = ProcessChild.c_text(command).to_unsafe
+        argv = ProcessChild.tape_cleared((args.size + 2).to_u64,
+          sizeof(Pointer(UInt8)))
+          .to_unsafe.as(Pointer(Pointer(UInt8)))
+        argument_bytes = Array(UInt8).new
+        ProcessChild.append_c_text(command, argument_bytes)
+        argv[0] = argument_bytes.to_unsafe
         arg = 0
         while arg < args.size
-          argv[arg + 1] = ProcessChild.c_text(args[0])"
+          offset = argument_bytes.size
+          ProcessChild.append_c_text(args[0], argument_bytes)"
   fi
 
-  prove sequential "stderr read after stdout's end" "did not finish within" \
+  par_proof prove sequential "stderr read after stdout's end" "did not finish within" \
     "errors = capture ? g.spawn { child.read_all(false).as(String | Cancelled) } : nil" \
     "errors = nil.as(IyiTask(String | Cancelled)?)" \
-    "          stdout = got
+    "        got = child.read_all(true, stdout)
+        cancelled = true if got.is_a?(Cancelled)
 " \
-    "          stdout = got
-          later = child.read_all(false)
-          stderr = later if later.is_a?(String)
+    "        got = child.read_all(true, stdout)
+        cancelled = true if got.is_a?(Cancelled)
+        later = child.read_all(false)
+        stderr << later if later.is_a?(String)
 "
 
   case "$PLATFORM" in
     windows)
-      prove blocking "the end awaited by WaitForSingleObject" "a sibling ticked" \
+      par_proof prove blocking "the end awaited by WaitForSingleObject" "a sibling ticked" \
         "if LibKernel32.RegisterWaitForSingleObject(pointerof(registration), @process, callback, words.as(Void*), -1, 8) == 0" \
         "if true"
       ;;
     darwin)
-      prove blocking "the end awaited by waitpid" "a sibling ticked" \
+      par_proof prove blocking "the end awaited by waitpid" "a sibling ticked" \
         "queue = ::LibC.kqueue" "queue = -1"
       ;;
     *)
@@ -335,15 +349,15 @@ else
           status=1
         fi
       fi
-      prove blocking "the end awaited by a blocking wait4, as on a kernel before 5.3" "a sibling ticked" \
+      par_proof prove blocking "the end awaited by a blocking wait4, as on a kernel before 5.3" "a sibling ticked" \
         "pidfd = __iyi_conc_syscall3(SYS_PIDFD_OPEN, @pid.to_i64, 0_i64, 0_i64)" "pidfd = -1_i64" \
         "WNOHANG        =   1_i64" "WNOHANG        =   0_i64"
-      prove inheriting "the child's other descriptors left open" "the child held" \
+      par_proof prove inheriting "the child's other descriptors left open" "the child held" \
         "        if __iyi_conc_syscall3(SYS_CLOSE_RANGE, 3_i64, 0xFFFFFFFF_i64, 4_i64) < 0_i64 # CLOSE_RANGE_CLOEXEC" \
         "        if false"
-      prove handlers "this program's handlers left in place in the child" "heard a TERM sent to a child" \
+      par_proof prove handlers "this program's handlers left in place in the child" "heard a TERM sent to a child" \
         "            if actions[0] > 1_u64 # neither SIG_DFL (0) nor SIG_IGN (1)" "            if false"
-      prove misnumbered "a pipe's failure answered EACCES" "not refused with EMFILE" \
+      par_proof prove misnumbered "a pipe's failure answered EACCES" "not refused with EMFILE" \
         "              return ProcessError.new(command, made)
 " \
         "              return ProcessError.new(command, EACCES)
@@ -351,52 +365,52 @@ else
       ;;
   esac
 
-  prove unenvironed "env: ignored" "with env: the child read" \
+  par_proof prove unenvironed "env: ignored" "with env: the child read" \
     "    environment = environment(who, env)" "    environment = nil.as(Array(String)?)"
 
   # The handle's own: a spawn whose pipes are never made, a wait that
   # leaves the child's input open under a child reading to its end, a
   # cancelled read that leaves its child running.
-  prove unpiped "Redirect::Pipe taken for Inherit" "to a running child was refused" \
+  par_proof prove unpiped "Redirect::Pipe taken for Inherit" "to a running child was refused" \
     "    when Redirect::Pipe then PIPE" "    when Redirect::Pipe then INHERIT"
-  prove openwait "a wait that leaves the input open" "did not finish within" \
+  par_proof prove openwait "a wait that leaves the input open" "did not finish within" \
     "    @child.close_input
     @child.await_end" "    @child.await_end"
-  prove keptchild "a cancelled read that leaves its child running" "the cancelled read's child" \
+  par_proof prove keptchild "a cancelled read that leaves its child running" "the cancelled read's child" \
     "    kill
     reap unless @ended" "    reap unless @ended"
   case "$PLATFORM" in
     linux)
-      prove unpolled "ended? that never collects an end" "ended? never said" \
+      par_proof prove unpolled "ended? that never collects an end" "ended? never said" \
         "        return false unless answered == @pid.to_i64" "        return false"
       ;;
     darwin)
-      prove unpolled "ended? that never collects an end" "ended? never said" \
+      par_proof prove unpolled "ended? that never collects an end" "ended? never said" \
         "        return false unless LibC.waitpid(@pid, pointerof(status), 1) == @pid" "        return false"
       ;;
   esac
   if [ "$PLATFORM" != windows ]; then
-    prove killterm "terminate sending KILL" "terminated: signal 9" \
+    par_proof prove killterm "terminate sending KILL" "terminated: signal 9" \
       "      @child.send_signal(15)" "      @child.send_signal(9)"
   fi
   case "$PLATFORM" in
     linux)
-      prove execheld "an exec that keeps every descriptor" "after an exec the program held" \
+      par_proof prove execheld "an exec that keeps every descriptor" "after an exec the program held" \
         "        __iyi_conc_syscall3(SYS_CLOSE_RANGE, 3_i64, 0xFFFFFFFF_i64, 4_i64)
         failed = __iyi_conc_syscall3(SYS_EXECVE" "        failed = __iyi_conc_syscall3(SYS_EXECVE"
-      prove execstayed "an exec that does not go back to its directory" "an exec the system could not run answered" \
+      par_proof prove execstayed "an exec that does not go back to its directory" "an exec the system could not run answered" \
         "        __iyi_conc_syscall3(SYS_CHDIR, ProcessChild.c_text(back).to_unsafe.address.to_i64, 0_i64, 0_i64) if chdir" ""
       ;;
   esac
   if [ "$PLATFORM" != windows ]; then
     # A removal that takes the first entry of a name and leaves the second,
     # which the child then reads.
-    prove firstonly "a removal that leaves a name's second entry" "a name held twice and removed" \
+    par_proof prove firstonly "a removal that leaves a name's second entry" "a name held twice and removed" \
       "          removed[at] = true if index != -1
 " ""
   fi
 
-  prove unkilled "the kill taken out" "the cancelled run took" \
+  par_proof prove unkilled "the kill taken out" "the cancelled run took" \
     "        child.kill
         g.cancel_children" "        g.cancel_children"
 
@@ -440,6 +454,8 @@ else
 fi
 
 echo
+par_wait
+
 if [ "$status" -eq 0 ]; then
   echo "the std/process exercise holds"
 else

@@ -53,6 +53,7 @@ esac
 trap 'rm -rf "$WORK"' EXIT
 
 status=0
+. "$REPO/test/cli/lib/par.sh"
 export RIS_PATH="$REPO/src${PSEP}$REPO/samples/ris"
 
 build_and_run() {
@@ -76,6 +77,19 @@ build_and_run() {
   return 0
 }
 
+# The release build runs beside the plain one, into this WORK.
+TOP_WORK="$WORK"
+release_step() {
+  local WORK="$TOP_WORK"
+echo
+echo "== the same program with optimisation on (--release)"
+build_and_run "release" x509-release --release >/dev/null
+if ! grep -q "ALL CHECKS PASSED" "$WORK/x509-release.out" 2>/dev/null; then
+  echo "release: missing pass sentinel"
+  status=1
+fi
+}
+par release_step
 echo "== the std/x509 exercise, plain build"
 build_and_run "plain" x509-plain
 if ! grep -q "ALL CHECKS PASSED" "$WORK/x509-plain.out" 2>/dev/null; then
@@ -93,14 +107,9 @@ for phrase in "== chains Python's cryptography made" "== hosts matched" "== cert
 done
 [ "$status" -eq 0 ] && echo "  sections reported"
 
-echo
-echo "== the same program with optimisation on (--release)"
-build_and_run "release" x509-release --release >/dev/null
-if ! grep -q "ALL CHECKS PASSED" "$WORK/x509-release.out" 2>/dev/null; then
-  echo "release: missing pass sentinel"
-  status=1
-fi
 
+par_wait
+section_1() {
 echo
 echo "== 200 fresh chains held to Python's verifier"
 # Keys drawn from a pool of P-256, P-384, 2048-bit RSA and Ed25519; zero
@@ -283,7 +292,10 @@ PY
     status=1
   fi
 fi
+}
+par section_1
 
+section_2() {
 echo
 echo "== RSA keys under the 2048-bit floor, held to OpenSSL's security level 2"
 # Chains of RSA keys, one of them 1024 or 1536 bits at the leaf, the
@@ -364,7 +376,10 @@ PY
     fi
   fi
 fi
+}
+par section_2
 
+section_3() {
 echo
 echo "== every certificate in the CA bundle, read as Python reads it"
 BUNDLE=""
@@ -426,6 +441,8 @@ PY
     status=1
   fi
 fi
+}
+par section_3
 
 echo
 echo "== an error value's sentence, through .or_panic"
@@ -453,8 +470,9 @@ echo "== proving the checks can fail when the module is broken"
 # fail on a copy of the module (std/x509 unless named) with <old>
 # replaced, at the check that names <phrase>.
 mutations=0
+par_count() { mutations=$((mutations + 1)); par "$@"; }
 prove_broken() {
-  mutations=$((mutations + 1))
+  proof_defer "${FUNCNAME[0]}" "$@" 2>/dev/null && return 0 # proof_jobs.sh
   rm -rf "$WORK/patched"
   mkdir -p "$WORK/patched/std"
   if [ -z "$PY" ]; then
@@ -492,110 +510,112 @@ PY
     status=1
   fi
 }
-prove_broken "a leaf out of its time taken" "a leaf past its end: expected a refusal" \
+par_count prove_broken "a leaf out of its time taken" "a leaf past its end: expected a refusal" \
   '    return "#{leaf.subject_name} is not valid at #{now}' '    return nil if false && "#{leaf.subject_name} is not valid at #{now}'
-prove_broken "an issuer out of its time taken" "an intermediate past its end: expected a refusal" \
+par_count prove_broken "an issuer out of its time taken" "an intermediate past its end: expected a refusal" \
   '    return "#{name} is not valid at #{now}' '    return nil if false && "#{name} is not valid at #{now}'
-prove_broken "an issuer that is no CA taken" "an intermediate that is not a CA: expected a refusal" \
+par_count prove_broken "an issuer that is no CA taken" "an intermediate that is not a CA: expected a refusal" \
   '    return "#{name} is not a CA" unless issuer.basic_constraints && issuer.ca' ''
-prove_broken "keyCertSign unchecked" "an intermediate not allowed keyCertSign: expected a refusal" \
+par_count prove_broken "keyCertSign unchecked" "an intermediate not allowed keyCertSign: expected a refusal" \
   'if usage && (usage >> Certificate::KEY_CERT_SIGN) & 1 == 0' 'if false'
-prove_broken "pathLenConstraint off by one" "a pathLenConstraint of 0 over another CA: expected a refusal" \
+par_count prove_broken "pathLenConstraint off by one" "a pathLenConstraint of 0 over another CA: expected a refusal" \
   'if length && chain.size - 1 > length' 'if length && chain.size - 2 > length'
-prove_broken "extKeyUsage unchecked" "a leaf for clientAuth only: expected a refusal" \
+par_count prove_broken "extKeyUsage unchecked" "a leaf for clientAuth only: expected a refusal" \
   '    return true unless usages' '    return true'
-prove_broken "a CA taken as the leaf" "a leaf that is a CA: expected a refusal" \
+par_count prove_broken "a CA taken as the leaf" "a leaf that is a CA: expected a refusal" \
   '    return "#{leaf.subject_name} is a CA certificate, not a #{purpose.holder}'"'"'s" if leaf.ca' ''
-prove_broken "unknown critical extensions passed over" "a leaf with an unknown critical extension: expected a refusal" \
+par_count prove_broken "unknown critical extensions passed over" "a leaf with an unknown critical extension: expected a refusal" \
   '        @unhandled_critical << save_text(oid) if critical' ''
-prove_broken "the issuer's signature unchecked" "a leaf signed by another key under the same name: expected a refusal" \
+par_count prove_broken "the issuer's signature unchecked" "a leaf signed by another key under the same name: expected a refusal" \
   '    child.signature_error(issuer)
   end' '    nil
   end'
-prove_broken "the first candidate issuer only" "a decoy intermediate under the same name, tried first: refused" \
+par_count prove_broken "the first candidate issuer only" "a decoy intermediate under the same name, tried first: refused" \
   '        failures << problem if failures.length == 0
         next' '        failures << problem if failures.length == 0
         return 0'
-prove_broken "SHA-1 taken" "a leaf signed under SHA-1: expected a refusal" \
+par_count prove_broken "SHA-1 taken" "a leaf signed under SHA-1: expected a refusal" \
   '    when X509Oids::SHA1_RSA, X509Oids::ECDSA_SHA1
       return "#{what} is signed under SHA-1, which is refused"' '    when X509Oids::SHA1_RSA, X509Oids::ECDSA_SHA1
       return nil'
-prove_broken "a wildcard for any number of labels" "a wildcard for two labels: expected a refusal" \
+par_count prove_broken "a wildcard for any number of labels" "a wildcard for two labels: expected a refusal" \
   '      return host[dot + 1, host.size - dot - 1] == rest' '      return host.ends_with?("." + rest)'
-prove_broken "a host matched as a suffix" "another host: expected a refusal" \
+par_count prove_broken "a host matched as a suffix" "another host: expected a refusal" \
   '    pattern == host
   end' '    pattern.ends_with?(host[host.index('"'"'.'"'"') || 0, host.size - (host.index('"'"'.'"'"') || 0)])
   end'
-prove_broken "a name constraint matched as a bare suffix" "a name that only ends like the permitted one: expected a refusal" \
+par_count prove_broken "a name constraint matched as a bare suffix" "a name that only ends like the permitted one: expected a refusal" \
   '    name == constraint || name.ends_with?("." + constraint)' '    name.ends_with?(constraint)'
-prove_broken "excluded names unchecked" "a name in the excluded subtree: expected a refusal" \
+par_count prove_broken "excluded names unchecked" "a name in the excluded subtree: expected a refusal" \
   '      if issuer.excluded_dns.any? { |c| X509Names.within?(dns, c) || X509Names.dns_matches?(dns, c) }' '      if false'
-prove_broken "an IP range compared unmasked" "an address inside the permitted range: refused" \
+par_count prove_broken "an IP range compared unmasked" "an address inside the permitted range: refused" \
   '      return false unless byte & mask == range[i] & mask' '      return false unless byte == range[i]'
-prove_broken "IPv6 :: unexpanded" "an IPv6 address: refused" \
+par_count prove_broken "IPv6 :: unexpanded" "an IPv6 address: refused" \
   '    head + Array(UInt8).new(16 - head.size - tail.size, 0_u8) + tail' '    head + tail'
-prove_broken "inner and outer algorithms unchecked" "an outer algorithm that is not the inner one refused" \
+par_count prove_broken "inner and outer algorithms unchecked" "an outer algorithm that is not the inner one refused" \
   '    unless inner_algorithm.same_raw?(outer_algorithm)
       return "the signature' '    if false
       return "the signature' x509 \
   '    unless inner_algorithm.same_raw?(outer_algorithm)
       raise("the signature' '    if false
       raise("the signature'
-prove_broken "a duplicate extension taken" "an extension written twice refused" \
+par_count prove_broken "a duplicate extension taken" "an extension written twice refused" \
   '      return "extension #{oid} appears twice" if @seen.includes?(oid)' ''
 # Unchecked, the bad byte reaches std/base64, which panics: the refusal
 # the check expects never comes.
-prove_broken "PEM's base64 unchecked" "base64: invalid byte" \
+par_count prove_broken "PEM's base64 unchecked" "base64: invalid byte" \
   '      return X509Error.new("a #{label} block with byte #{b} in its base64, at #{i}") unless ok' ''
-prove_broken "the purpose passed over: serverAuth asked of every chain" "a leaf for clientAuth only, as a client's" \
+par_count prove_broken "the purpose passed over: serverAuth asked of every chain" "a leaf for clientAuth only, as a client's" \
   '    usages.includes?(purpose.oid) || usages.includes?(X509Oids::ANY_EXTENDED_KEY_USAGE)' '    usages.includes?(X509Oids::SERVER_AUTH) || usages.includes?(X509Oids::ANY_EXTENDED_KEY_USAGE)'
-prove_broken "an Ed25519 key's parameters taken" "an Ed25519 key whose algorithm carries parameters refused" \
+par_count prove_broken "an Ed25519 key's parameters taken" "an Ed25519 key whose algorithm carries parameters refused" \
   '        return keep_result(X509Error.new("an Ed25519 key with parameters, which RFC 8410 says are absent")) unless algorithm.size == 1' ''
-prove_broken "an Ed25519 signature unchecked" "an Ed25519 leaf signed by another key under the root's name: expected a refusal" \
+par_count prove_broken "an Ed25519 signature unchecked" "an Ed25519 leaf signed by another key under the root's name: expected a refusal" \
   '      return nil if key.verify(signed, signature)' '      return nil'
-prove_broken "an Ed25519 signature's parameters taken" "an Ed25519 signature whose algorithm carries parameters: expected a refusal" \
+par_count prove_broken "an Ed25519 signature's parameters taken" "an Ed25519 signature whose algorithm carries parameters: expected a refusal" \
   '    when X509Oids::ED25519
       return "#{algorithm} with parameters" unless parameters.nil?
       return "an Ed25519 signature under' '    when X509Oids::ED25519
       return "an Ed25519 signature under'
-prove_broken "a search for a chain without a bound" "seven intermediates signing each other: refused with" \
+par_count prove_broken "a search for a chain without a bound" "seven intermediates signing each other: refused with" \
   '  MAX_SIGNATURE_CHECKS = 100' '  MAX_SIGNATURE_CHECKS = 1_000_000'
-prove_broken "an Ed25519 key off the curve taken" "an Ed25519 key off the curve refused" \
+par_count prove_broken "an Ed25519 key off the curve taken" "an Ed25519 key off the curve refused" \
   '    return "Ed25519: the public key is not a point on the curve, or not its canonical encoding" unless CurvePoint.decode(p)' '' curve25519 \
   '    raise("Ed25519: the public key is not a point on the curve, or not its canonical encoding") unless CurvePoint.decode(p)' ''
 # A name under constraints, judged as the host matcher reads it: each
 # break below is the module as it was before SECURITY_REVIEW_TLS.md's
 # finding, one rule at a time.
-prove_broken "a name's final dot kept from its constraints" "a name under the excluded subtree with a final dot: expected a refusal" \
+par_count prove_broken "a name's final dot kept from its constraints" "a name under the excluded subtree with a final dot: expected a refusal" \
   '      dns = X509Names.unrooted(written)
       return "#{written} is no host name for #{name}'"'"'s constraints to judge" unless X509Names.labels?(dns)' '      dns = written'
-prove_broken "a name with an empty label judged by its constraints" "a name with two final dots under the excluded subtree: expected a refusal" \
+par_count prove_broken "a name with an empty label judged by its constraints" "a name with two final dots under the excluded subtree: expected a refusal" \
   '      return "#{written} is no host name for #{name}'"'"'s constraints to judge" unless X509Names.labels?(dns)' ''
-prove_broken "a constraint with an empty label taken" "an excluded constraint with a final dot: expected a refusal" \
+par_count prove_broken "a constraint with an empty label taken" "an excluded constraint with a final dot: expected a refusal" \
   '        return "#{name} constrains names by #{c.inspect}, which is no name" unless c.empty? || X509Names.labels?(c, leading_dot: true)' ''
-prove_broken "a wildcard judged as one name by an excluded constraint" "a wildcard over a name in the excluded subtree: expected a refusal" \
+par_count prove_broken "a wildcard judged as one name by an excluded constraint" "a wildcard over a name in the excluded subtree: expected a refusal" \
   ' || X509Names.dns_matches?(dns, c) }' ' }'
-prove_broken "a leaf's RSA key of any size taken" "a leaf whose key is 1024-bit RSA: expected a refusal" \
+par_count prove_broken "a leaf's RSA key of any size taken" "a leaf whose key is 1024-bit RSA: expected a refusal" \
   '    weak = weak_key(leaf)
     return weak if weak' ''
-prove_broken "an issuer's RSA key of any size taken" "an intermediate whose key is 1024-bit RSA: expected a refusal" \
+par_count prove_broken "an issuer's RSA key of any size taken" "an intermediate whose key is 1024-bit RSA: expected a refusal" \
   '    weak = weak_key(issuer)
     return weak if weak' ''
-prove_broken "a second extensions block read over the first" "a TBSCertificate with two extensions blocks refused" \
+par_count prove_broken "a second extensions block read over the first" "a TBSCertificate with two extensions blocks refused" \
   '      return "#{field.describe} after [#{last}], where RFC 5280 has each of [1], [2] and [3] once and in order" unless tag > last' '' x509 \
   '      raise("#{field.describe} after [#{last}], where RFC 5280 has each of [1], [2] and [3] once and in order") unless tag > last' ''
-prove_broken "an empty RelativeDistinguishedName taken" "an empty RDN refused: accepted" \
+par_count prove_broken "an empty RelativeDistinguishedName taken" "an empty RDN refused: accepted" \
   '      return X509Error.new("an empty RelativeDistinguishedName") if attributes.empty?' ''
-prove_broken "a name constraint's mask with a hole taken" "a name constraint's mask with a hole refused: accepted" \
+par_count prove_broken "a name constraint's mask with a hole taken" "a name constraint's mask with a hole refused: accepted" \
   '          unless X509Names.prefix_mask?(range[range.size // 2, range.size // 2])' '          if false'
 # X509.self_signed held to RFC 5280's bounds: each break below is the
 # module as it was before the 0.19.0 PKI review's finding 4.
-prove_broken "a common name over 64 characters written" "a first name of 65 characters refused" \
+par_count prove_broken "a common name over 64 characters written" "a first name of 65 characters refused" \
   '    if names[0].bytesize > MAX_COMMON_NAME' '    if false'
-prove_broken "a serial's length judged before its sign byte" "a 20-byte serial with its top bit set refused" \
+par_count prove_broken "a serial's length judged before its sign byte" "a 20-byte serial with its top bit set refused" \
   '    if octets.size > MAX_SERIAL_OCTETS' '    if number.size > MAX_SERIAL_OCTETS'
-prove_broken "a zero serial taken" "a zero serial refused" \
+par_count prove_broken "a zero serial taken" "a zero serial refused" \
   '    return X509Error.new("a serial of 0, where RFC 5280 asks a positive number") unless number.any? { |b| b != 0_u8 }' ''
+
+par_wait
 
 echo
 if [ "$status" -eq 0 ]; then

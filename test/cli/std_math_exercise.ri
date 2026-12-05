@@ -62,7 +62,7 @@ struct Oracle
       magnitude = fraction.to_f64 * 2.0 ** -149
       return (sign == 0_u64 ? magnitude : -magnitude).to_f32
     end
-    exponent = exponent == 0xFF_u64 ? 0x7FF_u64 : exponent - 127_u64 + 1023_u64
+    exponent = exponent == 0xFF_u64 ? 0x7FF_u64 : exponent + (1023_u64 - 127_u64)
     IyiFloatText.from_bits(sign | (exponent << 52) | (fraction << 29)).to_f32
   end
 end

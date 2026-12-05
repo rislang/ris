@@ -45,6 +45,22 @@ for candidate in python3 python; do
 done
 
 status=0
+. "$REPO/test/cli/lib/par.sh"
+# Keep compiler directory locks private to each parallel step.
+cache_step() {
+  local base="${RIS_CACHE_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}/ris}"
+  export RIS_CACHE_DIR="$WORK/compiler-cache"
+  mkdir -p "$RIS_CACHE_DIR"
+  local program="${0##*/}" entry
+  program="${program%.sh}.ri"
+  for entry in "$base"/*; do
+    [ -e "$entry" ] || continue
+    if [ -f "$entry" ] || [[ "$entry" == *"$program" ]]; then
+      cp -R "$entry" "$RIS_CACHE_DIR/" || { status=1; return; }
+    fi
+  done
+  "$@"
+}
 export RIS_PATH="$REPO/src${PSEP}$REPO/samples/ris"
 
 if [ -z "$PY" ]; then
@@ -167,10 +183,13 @@ for pat, flags in cases:
 PY
 [ $? -eq 0 ] || { echo "  the groups oracle did not run"; status=1; }
 echo "group cases: $(wc -l < "$WORK/groups.txt")"
+. "$REPO/test/cli/lib/shared_program.sh"
+
 build_and_run() {
   local label="$1" name="$2"
   shift 2
-  if ! "$RIS" build "$@" -o "$WORK/$name" "$REPO/test/cli/std_regex_exercise.ri" \
+  exercise_reuse "$name" && return 0
+  if ! "$RIS" build ${RIS_SHARED_PROGRAM_FLAG:+--release} "$@" -o "$WORK/$name" "$REPO/test/cli/std_regex_exercise.ri" \
        >"$WORK/$name.build.log" 2>&1; then
     echo "$label: build failed"
     tail -12 "$WORK/$name.build.log"
@@ -185,10 +204,11 @@ build_and_run() {
     status=1
     return 1
   fi
+  exercise_remember "$name" || { status=1; return 1; }
   return 0
 }
 
-echo "== the std/regex exercise, plain build"
+echo "== the std/regex exercise, program build"
 build_and_run "plain" regex-plain
 if ! grep -q "ALL CHECKS PASSED" "$WORK/regex-plain.out" 2>/dev/null; then
   echo "plain: missing pass sentinel"
@@ -206,7 +226,7 @@ done
 [ "$status" -eq 0 ] && echo "  sections reported"
 
 echo
-echo "== the same program with optimisation on (--release)"
+echo "== the release program"
 build_and_run "release" regex-release --release >/dev/null
 if ! grep -q "ALL CHECKS PASSED" "$WORK/regex-release.out" 2>/dev/null; then
   echo "release: missing pass sentinel"
@@ -249,33 +269,34 @@ PY
   fi
   printf '  %s: exits %s at "%s"\n' "$label" "$code" "$(grep -m1 -oF "$phrase" "$WORK/$name.out")"
 }
-refuses "lookahead" look_ahead "regex: lookaround is refused" '(?=a)'
-refuses "lookbehind" look_behind "regex: lookaround is refused" '(?<=a)b'
-refuses "a backreference" backref "regex: backreferences are refused" '(a)\1'
-refuses "a possessive quantifier" possessive "regex: possessive quantifiers are refused" 'a*+'
-refuses "an unknown inline flag" inline_flag "regex: unknown inline flag 'z'" '(?z)abc'
-refuses "a flag group naming no flag" inline_empty "regex: an inline flag group names no flag" '(?)abc'
-refuses "an atomic group" atomic "regex: atomic groups are refused" '(?>a)'
-refuses "a Unicode class the UCD does not name" pclass "regex: unknown Unicode class 'Klingon'" '\p{Klingon}'
-refuses "\\C, one byte" any_byte "regex: \\C is refused" 'a\Cb'
-refuses "a group name used twice" name_twice "regex: duplicate group name 'a'" '(?<a>x)(?<a>y)'
-refuses "a count out of order" count_order "regex: repeat range out of order" 'a{2,1}'
-refuses "a count past 1000" count_big "regex: repeat count past 1000" 'a{1001}'
-refuses "a range out of order" range_order "regex: range out of order" '[z-a]'
-refuses "a range starting with a class" range_class "regex: a class cannot start a range" '[\d-z]'
-refuses "an escaped character past ASCII" escape_utf8 "regex: unknown escape" '\é'
-refuses "an unknown escape" escape_q "regex: unknown escape '\\q'" '\q'
-refuses "a trailing backslash" trailing "regex: trailing '\\'" '\'
-refuses "an unmatched (" open_paren "regex: unmatched '('" '('
-refuses "an unmatched )" close_paren "regex: unmatched ')'" ')'
-refuses "nothing to repeat" repeat_nothing "regex: nothing to repeat" '*a'
-refuses "an unterminated class" class_open "regex: unterminated class" '[a'
-refuses "\\x without its digits" hex_short "regex: \\x needs two hex digits" '\x4'
-refuses "a count with nothing to repeat" count_nothing "regex: nothing to repeat" '{2}'
-refuses "a count after a quantifier" count_twice "regex: nothing to repeat" 'a*{2}'
-refuses "an empty group name" name_empty "regex: not a group name" '(?<>a)'
-refuses "nested counts past 1000" count_nested "regex: repeat count past 1000" '(a{1000}){2}'
+par cache_step refuses "lookahead" look_ahead "regex: lookaround is refused" '(?=a)'
+par cache_step refuses "lookbehind" look_behind "regex: lookaround is refused" '(?<=a)b'
+par cache_step refuses "a backreference" backref "regex: backreferences are refused" '(a)\1'
+par cache_step refuses "a possessive quantifier" possessive "regex: possessive quantifiers are refused" 'a*+'
+par cache_step refuses "an unknown inline flag" inline_flag "regex: unknown inline flag 'z'" '(?z)abc'
+par cache_step refuses "a flag group naming no flag" inline_empty "regex: an inline flag group names no flag" '(?)abc'
+par cache_step refuses "an atomic group" atomic "regex: atomic groups are refused" '(?>a)'
+par cache_step refuses "a Unicode class the UCD does not name" pclass "regex: unknown Unicode class 'Klingon'" '\p{Klingon}'
+par cache_step refuses "\\C, one byte" any_byte "regex: \\C is refused" 'a\Cb'
+par cache_step refuses "a group name used twice" name_twice "regex: duplicate group name 'a'" '(?<a>x)(?<a>y)'
+par cache_step refuses "a count out of order" count_order "regex: repeat range out of order" 'a{2,1}'
+par cache_step refuses "a count past 1000" count_big "regex: repeat count past 1000" 'a{1001}'
+par cache_step refuses "a range out of order" range_order "regex: range out of order" '[z-a]'
+par cache_step refuses "a range starting with a class" range_class "regex: a class cannot start a range" '[\d-z]'
+par cache_step refuses "an escaped character past ASCII" escape_utf8 "regex: unknown escape" '\é'
+par cache_step refuses "an unknown escape" escape_q "regex: unknown escape '\\q'" '\q'
+par cache_step refuses "a trailing backslash" trailing "regex: trailing '\\'" '\'
+par cache_step refuses "an unmatched (" open_paren "regex: unmatched '('" '('
+par cache_step refuses "an unmatched )" close_paren "regex: unmatched ')'" ')'
+par cache_step refuses "nothing to repeat" repeat_nothing "regex: nothing to repeat" '*a'
+par cache_step refuses "an unterminated class" class_open "regex: unterminated class" '[a'
+par cache_step refuses "\\x without its digits" hex_short "regex: \\x needs two hex digits" '\x4'
+par cache_step refuses "a count with nothing to repeat" count_nothing "regex: nothing to repeat" '{2}'
+par cache_step refuses "a count after a quantifier" count_twice "regex: nothing to repeat" 'a*{2}'
+par cache_step refuses "an empty group name" name_empty "regex: not a group name" '(?<>a)'
+par cache_step refuses "nested counts past 1000" count_nested "regex: repeat count past 1000" '(a{1000}){2}'
 
+par_wait
 echo
 echo "== what a regex literal refuses, at the literal"
 literal_refused() { # literal_refused <label> <name> <phrase> <source>
@@ -292,11 +313,12 @@ literal_refused() { # literal_refused <label> <name> <phrase> <source>
     echo "  $label: refused"
   fi
 }
-literal_refused "a literal with no std/regex" literal_unimported "nothing in this program imports it" 'puts /a/.match?("a")'
+par cache_step literal_refused "a literal with no std/regex" literal_unimported "nothing in this program imports it" 'puts /a/.match?("a")'
 
 # A literal's flags are `Regex.compile`'s options, the constant named for the
 # flags as well as the text: `/a/` and `/a/i` in one program are two
 # constants, and the flagged one travels through an artifact with its flags.
+par_wait
 echo
 echo "== a regex literal with flags"
 mkdir -p "$WORK/flags/app"
@@ -393,6 +415,7 @@ echo "== proving the checks can fail when the module is broken"
 # proves the fix. With <pattern>, the fix is a refusal: the probe `refuses`
 # builds, on the broken copy, must answer <pattern> instead.
 mutate() { # mutate <label> <old> <new> [<phrase> [<pattern>]]
+  proof_defer "${FUNCNAME[0]}" "$@" 2>/dev/null && return 0 # proof_jobs.sh
   local label="$1" old="$2" new="$3" phrase="${4:-}" pattern="${5:-}"
   if [ -z "$PY" ]; then
     echo "  $label: skipped, no working python3 to make the broken copy with"
@@ -432,77 +455,80 @@ PY
     echo "  $label: caught"
   fi
 }
-mutate "a match state that never cuts" '            matched = true
+par cache_step mutate "a match state that never cuts" '            matched = true
             break' '            matched = true'
 # The closure walks its own stack, out2 pushed under out1 so out1's states
 # come first; pushed the other way, `a|ab` answers `ab`.
-mutate "out2 preferred over out1" '        todo[top] = @nfa.out2[t]
+par cache_step mutate "out2 preferred over out1" '        todo[top] = @nfa.out2[t]
         todo[top + 1] = @nfa.out1[t]' '        todo[top] = @nfa.out1[t]
         todo[top + 1] = @nfa.out2[t]'
-mutate "an empty match that eats a byte" '        pos = a
+par cache_step mutate "an empty match that eats a byte" '        pos = a
         forbid = a' '        pos = a + 1
         forbid = -1'
-mutate "a word boundary that is never one" 'before != after' 'false'
-mutate "matches? that spans the whole text" '!pattern.find(text).nil?' 'pattern.match?(text)'
-mutate "a block replacement that is ignored" 'io << yield text[a, b - a]' 'io << text[a, b - a]'
-mutate "a run of classes that matches on its first byte alone" '      return false if table[src[i + j].to_i32] == 0_u8' '      return false if table[src[i].to_i32] == 0_u8'
-mutate "a table's missing entry kept as the match" '  pattern.replace(text) { |match| table[match]? || "" }' '  pattern.replace(text) { |match| table[match]? || match }'
-mutate "an automaton that keeps every bit" '      state = (state.unsafe_shl(1_u64) | heads) & masks[src[i].to_i32]' '      state = state.unsafe_shl(1_u64) | heads'
-mutate "a literal looked for from one byte past where it may start" '    text.byte_index(literal, from)' '    text.byte_index(literal, from + 1)'
-mutate "a pattern that forgets its source" 'runs, pattern, options' 'runs, "", options'
-mutate "a fast-path range that reads an escaped end as \\" '              return nil if high == 92_u8 || high < c' '              return nil if high < c' "a range ending in an escape, on the fast path"
-mutate "a star around an empty-matching body built as one loop" '    return optional(plus(atom, lazy), lazy) if nullable?(atom)' '' "a star whose body matched empty stops"
-mutate "x{n,} as n copies and a star" '    copies = unbounded ? times : hi' '    copies = unbounded ? lo + 1 : hi' "x{1,} is x+"
-mutate "\\0 without its octal digits" '      while k < 2 && @i < @n && peek >= 48_u8 && peek <= 55_u8' '      while false' "\\0 takes up to two more octal digits"
-mutate "\\_ refused as a letter" '(RxCompiler.word?(b) && b != 95_u8)' '(RxCompiler.word?(b))' "unknown escape '\\_'"
-mutate "a count read as text where nothing precedes it" '    elsif b == 123_u8 && count_ahead?' '    elsif false' "regex: nothing to repeat" 'a*{2}'
-mutate "an empty group name taken" '        raise "regex: not a group name in /#{@shown}/" if @i < @n && peek == 62_u8 # (?<>' '' "regex: not a group name" '(?<>a)'
-mutate "nested counts that do not multiply" 'if @copies * times > 1000' 'if false' "regex: repeat count past 1000" '(a{1000}){2}'
+par cache_step mutate "a word boundary that is never one" 'before != after' 'false'
+par cache_step mutate "matches? that spans the whole text" '!pattern.find(text).nil?' 'pattern.match?(text)'
+par cache_step mutate "a block replacement that is ignored" 'io << yield text[a, b - a]' 'io << text[a, b - a]'
+par cache_step mutate "a run of classes that matches on its first byte alone" '      return false if @tables[table + src.byte_at(i + j).to_i32] == 0_u8' '      return false if @tables[table + src.byte_at(i).to_i32] == 0_u8'
+par cache_step mutate "a table's missing entry kept as the match" '  pattern.replace(text) { |match| table[match]? || "" }' '  pattern.replace(text) { |match| table[match]? || match }'
+par cache_step mutate "an automaton that keeps every bit" '      state = (state.unsafe_shl(1_u64) | heads) & @masks[text.byte_at(i).to_i32]' '      state = state.unsafe_shl(1_u64) | heads'
+par cache_step mutate "a literal looked for from one byte past where it may start" '    text.byte_index(literal, from)' '    text.byte_index(literal, from + 1)'
+par cache_step mutate "a pattern that forgets its source" '    @source = pattern
+    @options = options' '    @source = ""
+    @options = options'
+par cache_step mutate "a fast-path range that reads an escaped end as \\" '              return if high == 92_u8 || high < c' '              return if high < c' "a range ending in an escape, on the fast path"
+par cache_step mutate "a star around an empty-matching body built as one loop" '    return optional(plus(atom, lazy), lazy) if nullable?(atom)' '' "a star whose body matched empty stops"
+par cache_step mutate "x{n,} as n copies and a star" '    copies = unbounded ? times : hi' '    copies = unbounded ? lo + 1 : hi' "x{1,} is x+"
+par cache_step mutate "\\0 without its octal digits" '      while k < 2 && @i < @n && peek >= 48_u8 && peek <= 55_u8' '      while false' "\\0 takes up to two more octal digits"
+par cache_step mutate "\\_ refused as a letter" '(RxCompiler.word?(b) && b != 95_u8)' '(RxCompiler.word?(b))' "unknown escape '\\_'"
+par cache_step mutate "a count read as text where nothing precedes it" '    elsif b == 123_u8 && count_ahead?' '    elsif false' "regex: nothing to repeat" 'a*{2}'
+par cache_step mutate "an empty group name taken" '        raise "regex: not a group name in /#{@shown}/" if @i < @n && peek == 62_u8 # (?<>' '' "regex: not a group name" '(?<>a)'
+par cache_step mutate "nested counts that do not multiply" 'if @copies * times > 1000' 'if false' "regex: repeat count past 1000" '(a{1000}){2}'
 # Groups: a save records the position into the thread it follows, and puts
 # the old one back for the branches after it; a count's copies are one
 # group, not one each.
-mutate "a save that records nothing" '          work[slot] = pos' '          work[slot] = -1'
-mutate "a save the closure does not undo" '        work[-t - 2] = undo[top]' '        work[-t - 2] = work[-t - 2]'
-mutate "a count whose copies are new groups" '      @groups = groups_at' '' "a counted group is one group"
-mutate "a group name used twice taken" 'if name && @names.includes?(name)' 'if false' "regex: duplicate group name" '(?<a>x)(?<a>y)'
-mutate "begin counted in bytes" '@string[0, byte_begin(n)].size' 'byte_begin(n)' "begin and end count characters"
-mutate "\\1 in a replacement read as the whole match" 'self[(c - 48_u8).to_i32]?' 'self[0]?'
-mutate "\\k<name> in a replacement left empty" 'io << (self[name]? || "")' 'io << ""'
+par cache_step mutate "a save that records nothing" '          work[slot] = pos' '          work[slot] = -1'
+par cache_step mutate "a save the closure does not undo" '        work[-t - 2] = undo[top]' '        work[-t - 2] = work[-t - 2]'
+par cache_step mutate "a count whose copies are new groups" '      @groups = groups_at' '' "a counted group is one group"
+par cache_step mutate "a group name used twice taken" 'if name && @names.includes?(name)' 'if false' "regex: duplicate group name" '(?<a>x)(?<a>y)'
+par cache_step mutate "begin counted in bytes" 'characters_before(byte_begin(n))' 'byte_begin(n)' "begin and end count characters"
+par cache_step mutate "\\1 in a replacement read as the whole match" 'self[(c - 48_u8).to_i32]?' 'self[0]?'
+par cache_step mutate "\\k<name> in a replacement left empty" 'io << (self[name]? || "")' 'io << ""'
 # Flags: each one's effect, where it ends, and the order folding and
 # negation take in a class.
-mutate "a literal that ignores IGNORE_CASE" '    if @fold
+par cache_step mutate "a literal that ignores IGNORE_CASE" '    if @fold
       orbit' '    if false
       orbit'
-mutate "a class that ignores IGNORE_CASE" '    set.fold if @fold
+par cache_step mutate "a class that ignores IGNORE_CASE" '    set.fold if @fold
     set.negate if neg
     single' '    set.negate if neg
     single'
 # Caught first by the oracle's `(?i)[^α-ω]`, which then takes `Α`.
-mutate "a class negated before it is folded" '    set.fold if @fold
+par cache_step mutate "a class negated before it is folded" '    set.fold if @fold
     set.negate if neg
     single' '    set.negate if neg
     set.fold if @fold
     single'
-mutate "^ under m only at the start" 'pos == 0 || @src[pos - 1] == 10_u8' 'pos == 0'
-mutate "a dot that ignores s" '@dotall ? RxNfa::ANY : RxNfa::ANY_BUT_NEWLINE' 'RxNfa::ANY_BUT_NEWLINE'
-mutate "x that skips nothing" '    return unless @extended' '    return'
-mutate "a scoped flag that outlives its group" '    @fold = fold
+par cache_step mutate "^ under m only at the start" 'pos == 0 || @src.byte_at(pos - 1) == 10_u8' 'pos == 0'
+par cache_step mutate "a dot that ignores s" '@dotall ? RxNfa::ANY : RxNfa::ANY_BUT_NEWLINE' 'RxNfa::ANY_BUT_NEWLINE'
+par cache_step mutate "x that skips nothing" '    return unless @extended' '    return'
+par cache_step mutate "a scoped flag that outlives its group" '    @fold = fold
 ' ''
-mutate "an empty negation taken" 'if !any || (negated && !after_minus)' 'if !any' "regex: an inline flag group names no flag" '(?i-)a'
+par cache_step mutate "an empty negation taken" 'if !any || (negated && !after_minus)' 'if !any' "regex: an inline flag group names no flag" '(?i-)a'
 # Characters: the width the machine steps, a class past ASCII, \p and its
 # negations, \Q..\E, and the escaping `union` relies on.
-mutate "a character stepped as one byte" '    @width = width
+par cache_step mutate "a character stepped as one byte" '    @width = width
     point' '    point'
-mutate "a class that holds nothing past ASCII" 'low < ranges.size // 2 && data[2 * low] <= cp' 'false'
-mutate "a \\p range cut to its first character" 'set.add(ranges[k], ranges[k + 1])' 'set.add(ranges[k], ranges[k])'
-mutate "\\p{^..} not negated" 'negated = property(set) != negated' 'property(set)' "\\p{^Greek}"
-mutate "\\Q..\\E taken unescaped" '            io.write_byte(92_u8) if c < 128_u8 && !word?(c)' '' "\\Q..\\E is the text itself"
-mutate "an escape that leaves spaces" 'special = " .' 'special = ".' "under EXTENDED too"
-mutate "a union that drops a pattern's flags" '    pattern.to_s' '    pattern.source' "union of a pattern keeps its flags to itself"
+par cache_step mutate "a class that holds nothing past ASCII" 'low < ranges.size // 2 && data[2 * low] <= cp' 'false'
+par cache_step mutate "a \\p range cut to its first character" 'set.add(ranges[k], ranges[k + 1])' 'set.add(ranges[k], ranges[k])'
+par cache_step mutate "\\p{^..} not negated" 'negated = property(set) != negated' 'property(set)' "\\p{^Greek}"
+par cache_step mutate "\\Q..\\E taken unescaped" '            io.write_byte(92_u8) if c < 128_u8 && !word?(c)' '' "\\Q..\\E is the text itself"
+par cache_step mutate "an escape that leaves spaces" 'special = " .' 'special = ".' "under EXTENDED too"
+par cache_step mutate "a union that drops a pattern's flags" '    io << pattern.to_s' '    io << pattern.source' "union of a pattern keeps its flags to itself"
 # An anchored run that still starts a thread at every later character is
 # a search: `match_at` would find `3-z` from offset 1.
-mutate "match_at that searches ahead" '      if !matched && !whole && !anchored' '      if !matched && !whole' "match_at does not search ahead"
+par cache_step mutate "match_at that searches ahead" '      if !matched && !whole && !anchored' '      if !matched && !whole' "match_at does not search ahead"
 
+par_wait
 echo
  echo "== a pathological pattern refuses a non-match"
 cat > "$WORK/linear.ri" <<'RIS'
@@ -539,12 +565,13 @@ fi
 # And only there. A headerless script's imports are the program's, and the
 # first cut of the rule above handed them to the prelude too: a script that
 # imported `std/gc::{GC}` and built a `List` was told `Std::Gc` "is not
-# imported here", at a line of std/list.
+# imported here", at a line of std/list. std/gc is gone; std/digest
+# stands in for it.
 cat > "$WORK/walled.ri" <<'RIS'
-import std/gc::{GC}
+import std/digest::{SHA256}
 import std/list::{List}
 
-puts List(Int64).new([4_i64, 5_i64]).appended(6_i64).size + GC.stats.collections.to_i32 * 0
+puts List(Int64).new([4_i64, 5_i64]).appended(6_i64).size + SHA256.hexdigest("").bytesize * 0
 RIS
 if "$RIS" run "$WORK/walled.ri" > "$WORK/walled.out" 2>&1 && grep -qx "3" "$WORK/walled.out"; then
   echo "  a script's import stays the script's: $(cat "$WORK/walled.out")"

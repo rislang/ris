@@ -44,6 +44,7 @@ esac
 trap 'rm -rf "$WORK"' EXIT
 
 status=0
+. "$REPO/test/cli/lib/par.sh"
 export RIS_PATH="$REPO/src${PSEP}$REPO/samples/ris"
 
 build_and_run() {
@@ -84,13 +85,16 @@ for phrase in "== abs" "== arithmetic" "== a zero's sign" "== division" "== sign
 done
 [ "$status" -eq 0 ] && echo "  sections reported"
 
-echo
-echo "== the same program with optimisation on (--release)"
-build_and_run "release" complex-release --release >/dev/null
-if ! grep -q "ALL CHECKS PASSED" "$WORK/complex-release.out" 2>/dev/null; then
-  echo "release: missing pass sentinel"
-  status=1
-fi
+release_step() {
+  echo
+  echo "== the same program with optimisation on (--release)"
+  build_and_run "release" complex-release --release >/dev/null
+  if ! grep -q "ALL CHECKS PASSED" "$WORK/complex-release.out" 2>/dev/null; then
+    echo "release: missing pass sentinel"
+    status=1
+  fi
+}
+par release_step
 
 echo
 echo "== what the exercise cannot ask: a caller's cis, a zero divisor"
@@ -132,7 +136,8 @@ else
   # `abs` breaks the first check; every other label puts back one thing
   # this module got wrong, and the check written for it has to be the one
   # that fails - a copy caught somewhere else proves nothing about it.
-  for label in abs to_s conj negate minus root rootsign divide over inv exp bigroot sign hash equal cis zero; do
+  prove_one() {
+  local label="$1" want path got
     rm -rf "$WORK/patched" && mkdir -p "$WORK/patched/std"
     if ! PROOF="$label" "$PY" - <<PY
 import os
@@ -155,7 +160,7 @@ proofs = {
                "    d = other.abs2\n"
                '    raise "Division by zero" if d == 0.0\n'
                "    return Complex.new((@real * other.real + @imag * other.imag) / d, (@imag * other.real - @real * other.imag) / d)\n"),
-    "over": ("self * other.inv", "Std::Complex::Complex.new(self, 0) / other"),
+    "over": ("other.inv * value", "Complex.new(value, 0) / other"),
     "inv": ("return conj / d if zero? || d.nan? || (d >= Float64::MIN_POSITIVE && d <= Float64::MAX)", "return conj / d"),
     "exp": ("    return Complex.new(r, @imag) if @imag == 0.0\n", ""),
     "bigroot": ("    if x.abs > big || y.abs > big\n", "    if false\n"),
@@ -164,8 +169,8 @@ proofs = {
     "hash": ("    h = @real.hash\n    return h if @imag == 0.0\n"
              "    (h.to_i64.unsafe_to_u64 &* 0x100000001B3_u64 ^ @imag.hash.to_i64.unsafe_to_u64).hash\n",
              "    @real.to_i64.to_i32 ^ @imag.to_i64.to_i32\n"),
-    "equal": ("  def ==(other: Std::Complex::Complex) -> ::Bool\n    other == self\n  end\n", ""),
-    "cis": ("Std::Math::Math.cos(val), Std::Math::Math.sin(val)", "Math.cos(val), Math.sin(val)"),
+    "equal": ("  other == value\n", "  false\n"),
+    "cis": ("Complex.new(Math.cos(val), Math.sin(val))", "Complex.new(Math.sin(val), Math.cos(val))"),
     "zero": ("    n = other.to_f64\n    Complex.new(@real / n, @imag / n)\n",
              '    n = other.to_f64\n    raise "Division by zero" if n == 0.0\n    Complex.new(@real / n, @imag / n)\n'),
 }
@@ -177,7 +182,7 @@ PY
     then
       echo "  $label: the patch did not apply"
       status=1
-      continue
+      return
     fi
     case "$label" in
       abs) want="3-4-5" ;;
@@ -195,7 +200,7 @@ PY
       sign) want="an infinite part's sign is its axis" ;;
       hash) want="a real complex hashes as its real part" ;;
       equal) want="a number equals its complex" ;;
-      cis) want="a number's cis did not compile without the caller importing Math" ;;
+      cis) want="a number's cis is not cos + i sin" ;;
       zero) want="a complex over a zero float is not infinite" ;;
     esac
     path="$WORK/patched${PSEP}$REPO/src${PSEP}$REPO/samples/ris"
@@ -215,8 +220,12 @@ PY
       "") echo "  $label: the exercise PASSED on a broken module"; status=1 ;;
       *) echo "  $label: caught, but not by its own check - $got"; status=1 ;;
     esac
+  }
+  for label in abs to_s conj negate minus root rootsign divide over inv exp bigroot sign hash equal cis zero; do
+    par prove_one "$label"
   done
 fi
+par_wait
 
 echo
 if [ "$status" -eq 0 ]; then

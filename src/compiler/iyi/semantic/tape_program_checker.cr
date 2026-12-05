@@ -4,12 +4,39 @@
 class Iyi::TapeProgramChecker
   # Abstract storage identities preserve aliases, including references held
   # in request structs/arrays that themselves refer to program containers.
+  class Epoch
+    property version = 0_u64
+  end
+
   class Origin
     getter kind : Symbol
     getter fields = {} of String => Origin
-    property element : Origin?
+    getter element : Origin?
 
-    def initialize(@kind)
+    def element=(value : Origin?)
+      return value if @element == value
+      @version += 1
+      @epoch.try { |epoch| epoch.version += 1 }
+      @element = value
+    end
+    @sorted_fields : Array(String)? = nil
+
+    def sorted_fields : Array(String)
+      @sorted_fields ||= fields.keys.sort
+    end
+
+    # Link changes of this origin, for `Shape#unchanged?`.
+    getter version = 0_u64
+
+    def put_field(name : String, value : Origin)
+      return value if fields[name]? == value
+      @version += 1
+      @epoch.try { |epoch| epoch.version += 1 }
+      @sorted_fields = nil unless fields.has_key?(name)
+      fields[name] = value
+    end
+
+    def initialize(@kind, @epoch : Epoch? = nil)
     end
 
     def program? : Bool
@@ -25,7 +52,35 @@ class Iyi::TapeProgramChecker
     Unknown = Origin.new(:unknown)
   end
 
-  alias Env = Hash(String, Origin)
+  # Branches usually read the same bindings. Copy on the first write and
+  # remember changed names instead of copying and rejoining every local.
+  class Env
+    getter vars : Hash(String, Origin)
+    getter writes = Set(String).new
+    delegate :[], :[]?, :keys, :values, :each, to: vars
+
+    def initialize(@vars = Hash(String, Origin).new, @shared = false)
+    end
+
+    def []=(name : String, origin : Origin)
+      return origin if @vars[name]?.try(&.same?(origin))
+      @writes << name
+      if @shared
+        @vars = @vars.dup
+        @shared = false
+      end
+      @vars[name] = origin
+    end
+
+    def dup
+      @shared = true
+      Env.new(@vars, true)
+    end
+
+    def ==(other : Env)
+      vars == other.vars
+    end
+  end
   READ_VIEWS = {"[]", "[]?", "first", "first?", "last", "last?", "fetch",
                 "finish", "as_tape", "view", "as_view", "unchecked", "__loop_fetch",
                 "find", "max_by", "min_by", "pop", "pop?", "string",
@@ -41,6 +96,14 @@ class Iyi::TapeProgramChecker
             "write_bytes_at", "offset=", "advance", "reset", "terminate",
             "scan", "skip", "scan_until", "skip_until", "__ris_text_reset"}
 
+  @origin_epoch = Epoch.new
+  @signature_epoch = 0_u64
+  @signatures = Hash(Array(Origin), String).new
+
+  private def new_origin(kind : Symbol) : Origin
+    Origin.new(kind, @origin_epoch)
+  end
+
   @active = Set(UInt64).new
   @isolated = {} of UInt64 => Symbol
   @joining = Set({UInt64, UInt64}).new
@@ -51,7 +114,8 @@ class Iyi::TapeProgramChecker
   # replay creates fresh local nodes and keeps every link to the inputs.
   record SavedOrigin, kind : Symbol, fields : Hash(String, Int32),
     element : Int32?, shared : Bool
-  record SavedResult, inputs : Int32, nodes : Array(SavedOrigin), result : Int32
+  record SavedResult, inputs : Int32, nodes : Array(SavedOrigin), result : Int32,
+    effects : Bool = false
   @settled_values = {} of Tuple(UInt64, String, Bool) => SavedResult
 
   @program_context = false
@@ -141,7 +205,7 @@ class Iyi::TapeProgramChecker
     return false unless slot.is_a?(InstanceVar) &&
       slot.name == "@__ris_text_#{target.name.lchop('@')}"
     @graph.targets(call).try(&.any? do |callee|
-      callee.owner.to_s == "RisTextGrowth" &&
+      @graph.type_name(callee.owner) == "RisTextGrowth" &&
         TapeRules.runtime?(@program, callee.location)
     end) == true
   end
@@ -150,7 +214,17 @@ class Iyi::TapeProgramChecker
   # in this frame, whatever text the local started from. A growing field's
   # slot is an instance variable and follows its object.
   private def local_growth?(node : Call, target : Def) : Bool
-    target.owner.to_s == "RisTextGrowth" && !node.obj.is_a?(InstanceVar)
+    @graph.type_name(target.owner) == "RisTextGrowth" && !node.obj.is_a?(InstanceVar)
+  end
+
+  @tape_fields = Hash(Tuple(Type, String), Bool).new
+
+  private def field_holds_tape?(type : Type?, name : String) : Bool
+    return true unless type.is_a?(InstanceVarContainer)
+    @tape_fields.fetch({type, name}) do
+      field = type.lookup_instance_var?(name).try(&.type?)
+      @tape_fields[{type, name}] = field ? !!TapeChecker.tape_in(@program, field) : true
+    end
   end
 
   private def mutation(node : ASTNode)
@@ -158,7 +232,7 @@ class Iyi::TapeProgramChecker
   end
 
   private def active_origin : Origin
-    Origin.new(@program_context ? :program : :request)
+    new_origin(@program_context ? :program : :request)
   end
 
   private def join(a : Origin, b : Origin) : Origin
@@ -174,7 +248,7 @@ class Iyi::TapeProgramChecker
     key = {a.object_id, b.object_id}
     return Origin::Unknown unless @joining.add?(key)
     b.fields.each do |name, origin|
-      a.fields[name] = a.fields[name]?.try { |old| join(old, origin) } || origin
+      a.put_field(name, a.fields[name]?.try { |old| join(old, origin) } || origin)
     end
     if element = b.element
       a.element = a.element.try { |old| join(old, element) } || element
@@ -228,10 +302,11 @@ class Iyi::TapeProgramChecker
                result = viewed(@self_safe) if growing_text
                # Shared lattice values are not object identities. Recording
                # a field on Unknown would lend it to every unknown receiver.
-               unless shared?(@self_safe)
-                 @self_safe.fields[target.name] = @self_safe.fields[target.name]?.try do |old|
+               unless shared?(@self_safe) ||
+                      (result.same?(Origin::Scalar) && !field_holds_tape?(@self_type, target.name))
+                 @self_safe.put_field(target.name, @self_safe.fields[target.name]?.try do |old|
                    join(old, result)
-                 end || result
+                 end || result)
                end
                if @self_tape && program_target?(@self_safe, node, @self_type)
                  refuse(node) if tape?(node.value) && !result.program? && !growing_text
@@ -240,7 +315,7 @@ class Iyi::TapeProgramChecker
              end
              result
            when UninitializedVar
-             origin = Origin.new(:local)
+             origin = new_origin(:local)
              if variable = node.var.as?(Var)
                env[variable.name] = origin
              end
@@ -262,7 +337,7 @@ class Iyi::TapeProgramChecker
              a, b = value(node.then, left), value(node.else, right)
              # A local assigned in one branch only is nil after the other:
              # that branch adds no storage to it.
-             (left.keys | right.keys).each do |name|
+             (left.writes | right.writes).each do |name|
                env[name] = join(left[name]? || Origin::Scalar,
                  right[name]? || Origin::Scalar)
              end
@@ -371,11 +446,11 @@ class Iyi::TapeProgramChecker
         result = args[1]? || Origin::Unknown
       elsif runtime && node.name == "copy_to"
         # Only a copy onto the program's tape writes program storage.
-        destination = node.args.first?.try(&.type?.try(&.to_s)) || ""
+        destination = node.args.first?.try { |a| a.type?.try { |t| @graph.type_name(t) } } || ""
         mutation(node) if destination.includes?("Program::TapeOwner")
         result = destination == "Program::TapeOwner" ? Origin::Program : Origin::Unknown
-      elsif runtime && ((target.owner.to_s == "Program::TapeOwner" && node.name == "run") ||
-            (target.owner.to_s == "RisRegion.class" &&
+      elsif runtime && ((@graph.type_name(target.owner) == "Program::TapeOwner" && node.name == "run") ||
+            (@graph.type_name(target.owner) == "RisRegion.class" &&
             (node.name.starts_with?("program_") || node.name == "release_program")))
         unless TapeRules.runtime?(@program, node.location) ||
                TapeRules.std?(node.location)
@@ -401,18 +476,18 @@ class Iyi::TapeProgramChecker
         if tape_receiver && !local_growth?(node, target) &&
            program_target?(receiver, node, node.obj ? node.obj.try(&.type?) : @self_type) && writes
           node.args.each_with_index do |arg, i|
-            copies_bytes = target.owner.to_s == "String::Builder" ||
-                           target.owner.to_s == "RisTextGrowth" ||
-                           (target.owner.to_s == "Array(UInt8)" && node.name == "append")
+            copies_bytes = @graph.type_name(target.owner) == "String::Builder" ||
+                           @graph.type_name(target.owner) == "RisTextGrowth" ||
+                           (@graph.type_name(target.owner) == "Array(UInt8)" && node.name == "append")
             if target.owner.is_a?(GenericClassInstanceType) &&
                target.owner.as(GenericClassInstanceType).generic_type.name == "Array"
-              copies_bytes ||= target.owner.to_s == "Array(String)" ||
-                               target.owner.to_s.starts_with?("Array(Array(")
+              copies_bytes ||= @graph.type_name(target.owner) == "Array(String)" ||
+                               @graph.type_name(target.owner).starts_with?("Array(Array(")
             end
             if target.owner.is_a?(GenericClassInstanceType) &&
                target.owner.as(GenericClassInstanceType).generic_type.name == "Hash"
-              copies_bytes ||= arg.type.to_s == "String" ||
-                               arg.type.to_s.starts_with?("Array(")
+              copies_bytes ||= @graph.type_name(arg.type) == "String" ||
+                               @graph.type_name(arg.type).starts_with?("Array(")
             end
             refuse(arg) if tape?(arg) && !args[i].program? && !copies_bytes
           end
@@ -444,13 +519,13 @@ class Iyi::TapeProgramChecker
                         target.owner.is_a?(MetaclassType)) ||
                         node.args.each_with_index.any? do |arg, i|
                           target.args[i]?.try(&.name) == "owner" &&
-                            arg.type?.try(&.to_s) == "Program::TapeOwner"
+                            arg.type?.try { |t| @graph.type_name(t) } == "Program::TapeOwner"
                         end
-        origin = if node.name == "view" && target.owner.to_s == "String.class"
+        origin = if node.name == "view" && @graph.type_name(target.owner) == "String.class"
                    Origin::Program
                  elsif program_owned
                    Origin::Program
-                 elsif node.name == "__ris_text_reset" && target.owner.to_s == "RisTextGrowth"
+                 elsif node.name == "__ris_text_reset" && @graph.type_name(target.owner) == "RisTextGrowth"
                    input = args.first? || Origin::Unknown
                    # A lazy slot can still return its original input.
                    # Once reserved, reset copies into its captured owner.
@@ -458,7 +533,7 @@ class Iyi::TapeProgramChecker
                      join(viewed(receiver), input) : input
                  elsif local_growth?(node, target) && node.name == "append"
                    active_origin
-                 elsif node.name == "append" && target.owner.to_s == "RisTextGrowth"
+                 elsif node.name == "append" && @graph.type_name(target.owner) == "RisTextGrowth"
                    viewed(receiver)
                  elsif READ_VIEWS.includes?(node.name) && tape_receiver
                    receiver.element || viewed(receiver)
@@ -496,14 +571,14 @@ class Iyi::TapeProgramChecker
            (!binding || binding.env.values.none? do |origin|
              contains_program?(origin, definite: true)
            end)
-          return Origin.new(:local)
+          return new_origin(:local)
         end
       end
       if inputs.none? { |origin| contains_program?(origin) } &&
          !touches_program?(target) &&
          (!binding || binding.env.values.none? { |origin| contains_program?(origin) })
         if binding
-          placeholders = binding.block.args.map { Origin.new(:local) }
+          placeholders = binding.block.args.map { new_origin(:local) }
           saved_self, saved_tape = @self_safe, @self_tape
           saved_binding, saved_program = @binding, @program_context
           saved_type = @self_type
@@ -520,10 +595,10 @@ class Iyi::TapeProgramChecker
           if !contains_program?(yielded) &&
              binding.env.values.none? { |origin| contains_program?(origin) } &&
              (inputs + placeholders).none? { |origin| contains_program?(origin) }
-            return Origin.new(:local)
+            return new_origin(:local)
           end
         else
-          return Origin.new(:local)
+          return new_origin(:local)
         end
       end
     end
@@ -535,7 +610,7 @@ class Iyi::TapeProgramChecker
         contains_program?(origin, definite: true)
       end
     if isolated && (kind = @isolated[target.object_id]?)
-      return kind == :scalar ? Origin::Scalar : Origin.new(kind)
+      return kind == :scalar ? Origin::Scalar : new_origin(kind)
     end
     # With no block, a walk reads only the callee, the context and its
     # inputs' structure: kinds, fields, elements and which of them are one
@@ -556,9 +631,8 @@ class Iyi::TapeProgramChecker
       end
     end
     return Origin::Unknown unless @active.add?(target.object_id)
-    Prof.count("program checker body walks")
     walked = binding ? nil : input_shape(inputs)
-    before = isolated ? input_shape([receiver] + args) : nil
+    singletons = singleton_state
     previous_self, previous_return, previous_binding = @self_safe, @returned, @binding
     previous_tape = @self_tape
     previous_type = @self_type
@@ -579,11 +653,11 @@ class Iyi::TapeProgramChecker
     # A result or an input acquiring a program alias makes this call
     # context-sensitive. Unknown results are not reusable either. Global
     # mutations and thread use otherwise remain recorded from this check.
-    if isolated && before == input_shape([receiver] + args)
+    if isolated && walked.try(&.unchanged?)
       if !target.type?.try { |type| TapeChecker.tape_in(@program, type) } &&
          result.kind == :scalar
         @isolated[target.object_id] = :scalar
-      elsif fresh?(result, before.not_nil!)
+      elsif fresh?(result, walked.not_nil!)
         # Reuse a fresh, empty request result: it cannot depend on the
         # caller's tape state. The inputs held no program storage and are
         # unchanged, no block or program context was seen, and the result
@@ -593,7 +667,7 @@ class Iyi::TapeProgramChecker
         @isolated[target.object_id] = result.kind
       end
     end
-    if walked && walked == input_shape(inputs)
+    if walked && walked.unchanged?
       if shared?(result)
         @settled[key] = result.kind
       elsif fresh?(result, walked)
@@ -601,6 +675,11 @@ class Iyi::TapeProgramChecker
       else
         @settled_values[key] = save_result(inputs, result)
       end
+    elsif walked && singletons == singleton_state
+      # The walk stored into its inputs. Callers walk again with fresh
+      # origins of the same structure: record the stores and replay them,
+      # as the walk would make them again.
+      @settled_values[key] = save_effects(walked.origins, result)
     end
     result
   end
@@ -613,7 +692,7 @@ class Iyi::TapeProgramChecker
     number = origins.size
     numbers[origin.object_id] = number
     origins << origin
-    origin.fields.keys.sort.each do |name|
+    origin.sorted_fields.each do |name|
       number_origins(origin.fields[name], origins, numbers)
     end
     origin.element.try { |child| number_origins(child, origins, numbers) }
@@ -639,15 +718,51 @@ class Iyi::TapeProgramChecker
     numbers = {} of UInt64 => Int32
     inputs.each { |origin| number_origins(origin, origins, numbers) }
     saved.nodes.skip(saved.inputs).each do |node|
-      origins << (node.shared ? reused(node.kind) : Origin.new(node.kind))
+      origins << (node.shared ? reused(node.kind) : new_origin(node.kind))
     end
     saved.nodes.each_with_index do |node, i|
-      next if i < saved.inputs || node.shared
+      next if (i < saved.inputs && !saved.effects) || node.shared
       origin = origins[i]
-      node.fields.each { |name, child| origin.fields[name] = origins[child] }
+      next if shared?(origin)
+      node.fields.each { |name, child| origin.put_field(name, origins[child]) }
       origin.element = node.element.try { |child| origins[child] }
     end
     origins[saved.result]
+  end
+
+  private def number_inputs(inputs : Array(Origin)) : Array(Origin)
+    origins = [] of Origin
+    numbers = {} of UInt64 => Int32
+    inputs.each { |origin| number_origins(origin, origins, numbers) }
+    origins
+  end
+
+  # The shared origins' links: a walk that changed them is not replayed.
+  private def singleton_state
+    {Origin::Unknown, Origin::Scalar, Origin::Program}.map do |origin|
+      {origin.fields.size, origin.element.try(&.object_id)}
+    end
+  end
+
+  # The inputs' origins as numbered before the walk, each with its links
+  # after it, and the origins the walk made that they or the result reach.
+  private def save_effects(before : Array(Origin), result : Origin) : SavedResult
+    origins = before.dup
+    numbers = {} of UInt64 => Int32
+    before.each_with_index { |origin, i| numbers[origin.object_id] = i }
+    answer = number_origins(result, origins, numbers)
+    before.each do |origin|
+      origin.sorted_fields.each do |name|
+        number_origins(origin.fields[name], origins, numbers)
+      end
+      origin.element.try { |child| number_origins(child, origins, numbers) }
+    end
+    nodes = origins.map do |origin|
+      SavedOrigin.new(origin.kind,
+        origin.fields.transform_values { |child| numbers[child.object_id] },
+        origin.element.try { |child| numbers[child.object_id] }, shared?(origin))
+    end
+    SavedResult.new(before.size, nodes, answer, effects: true)
   end
 
   private def shared?(origin : Origin) : Bool
@@ -660,17 +775,25 @@ class Iyi::TapeProgramChecker
     when :unknown       then Origin::Unknown
     when :scalar        then Origin::Scalar
     when :program       then Origin::Program
-    when :fresh_request then Origin.new(:request)
-    else                     Origin.new(:local)
+    when :fresh_request then new_origin(:request)
+    else                     new_origin(:local)
     end
   end
 
   # The inputs' structure with identities numbered in the order met, the
   # shared origins by name: equal for inputs a walk cannot tell apart.
   private def signature(inputs : Array(Origin)) : String
-    seen = {} of UInt64 => Int32
-    String.build do |io|
-      inputs.each { |origin| sign(origin, seen, io); io << ';' }
+    if @signature_epoch != @origin_epoch.version
+      @signatures.clear
+      @signature_epoch = @origin_epoch.version
+    end
+    # Retain input identities as the key. Aliases stay distinct, and the
+    # epoch invalidates every transitive shape after a field/element write.
+    @signatures.fetch(inputs) do
+      seen = {} of UInt64 => Int32
+      @signatures[inputs] = String.build do |io|
+        inputs.each { |origin| sign(origin, seen, io); io << ';' }
+      end
     end
   end
 
@@ -685,7 +808,7 @@ class Iyi::TapeProgramChecker
     end
     seen[origin.object_id] = seen.size
     io << origin.kind << '{'
-    origin.fields.keys.sort.each do |name|
+    origin.sorted_fields.each do |name|
       io << name << ':'
       sign(origin.fields[name], seen, io)
       io << ','
@@ -707,23 +830,48 @@ class Iyi::TapeProgramChecker
 
   # A reused scalar check must not lose input aliases or field stores.
   # Record identities, not just kinds: two request holders can later be
-  # given different program aliases by their caller.
-  private def input_shape(inputs : Array(Origin))
-    shape = Hash(UInt64, Tuple(Hash(String, UInt64), UInt64?)).new
-    pending = inputs.dup
-    while origin = pending.pop?
-      next if shape.has_key?(origin.object_id)
-      shape[origin.object_id] = {
-        origin.fields.transform_values(&.object_id), origin.element.try(&.object_id),
-      }
-      pending.concat(origin.fields.values)
-      origin.element.try { |element| pending << element }
+  # given different program aliases by their caller. Each origin counts
+  # its own link changes: the inputs and all they reach are unchanged
+  # when none of the origins reached before the walk changed a link.
+  class Shape
+    getter origins : Array(Origin)
+    @versions : Array(UInt64)
+    @ids : Set(UInt64)? = nil
+
+    def initialize(@origins)
+      @versions = @origins.map(&.version)
     end
-    shape
+
+    def unchanged? : Bool
+      @origins.each_with_index.all? { |(origin, i)| origin.version == @versions[i] }
+    end
+
+    def has_key?(id : UInt64) : Bool
+      (@ids ||= @origins.map(&.object_id).to_set).includes?(id)
+    end
   end
 
-  private def contains_program?(origin : Origin, seen = Set(UInt64).new,
-                                definite = false) : Bool
+  # The inputs' origins in signature order, to record what a walk stores
+  # into them (`save_effects`).
+  private def input_shape(inputs : Array(Origin)) : Shape
+    Shape.new(number_inputs(inputs))
+  end
+
+  @contains_epoch = 0_u64
+  @contains_program = Hash(Tuple(Origin, Bool), Bool).new
+
+  private def contains_program?(origin : Origin, definite = false) : Bool
+    if @contains_epoch != @origin_epoch.version
+      @contains_program.clear
+      @contains_epoch = @origin_epoch.version
+    end
+    @contains_program.fetch({origin, definite}) do
+      @contains_program[{origin, definite}] = contains_program?(origin, Set(UInt64).new, definite)
+    end
+  end
+
+  private def contains_program?(origin : Origin, seen : Set(UInt64),
+                                definite : Bool) : Bool
     return false unless seen.add?(origin.object_id)
     return true if origin.kind == :program
     return true if origin.kind == :unknown && !definite
@@ -869,7 +1017,7 @@ class Iyi::TapeProgramChecker
         @graph.threaded?(target)
       end
       owner_api = @graph.targets(node).try &.any? do |target|
-        target.owner.to_s == "Program::TapeOwner"
+        @graph.type_name(target.owner) == "Program::TapeOwner"
       end
       if threaded || owner_api || node.name == "copy_to" ||
          node.name == "__ris_program_init" || node.name == "release_program" ||
@@ -926,7 +1074,7 @@ class Iyi::TapeProgramChecker
       end
       if node.name == "copy_to" ||
          (node.name == "__ris_program_init" && !node.program_initializer?) ||
-         @graph.targets(node).try(&.any? { |target| target.owner.to_s == "Program::TapeOwner" })
+         @graph.targets(node).try(&.any? { |target| @graph.type_name(target.owner) == "Program::TapeOwner" })
         @found = true
       end
       @graph.targets(node).try &.each do |target|

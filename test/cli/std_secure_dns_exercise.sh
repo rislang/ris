@@ -14,9 +14,9 @@
 # shows the scripted servers speak the protocols and not merely what the iyi
 # client expects; holds the servers' padding rule, which every DoT and DoH
 # query the iyi client sends must pass, to dig's `+padding`; and proves the
-# checks can fail - each proof builds the exercise against a copy of the
-# library with one rule taken out, and the exercise must stop at the check
-# about that rule.
+# checks can fail: one build selects one broken rule per fresh process,
+# which must stop at the check about that rule. A control with every fault
+# disabled must pass too.
 set -u
 
 REPO="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -55,6 +55,7 @@ if [ -z "$PY" ] || ! "$PY" -c 'import ssl; from cryptography import x509' >/dev/
 fi
 
 status=0
+. "$REPO/test/cli/lib/par.sh"
 export RIS_PATH="$REPO/src"
 SRV="$WORK/servers"
 mkdir -p "$SRV"
@@ -78,6 +79,7 @@ fi
 build_and_run() {
   local label="$1" name="$2"
   shift 2
+  local began=$SECONDS
   if ! "$RIS" build "$@" -o "$WORK/$name" "$REPO/test/cli/std_secure_dns_exercise.ri" \
        >"$WORK/$name.build.log" 2>&1; then
     echo "$label: build failed"
@@ -85,8 +87,15 @@ build_and_run() {
     status=1
     return 1
   fi
+  echo "timing: $label build $((SECONDS - began))s" >&2
+  if [ "$label" = release ]; then
+    # dig and the release executable share the baseline peer's counters.
+    while [ ! -f "$WORK/peers.done" ]; do sleep 0.05; done
+  fi
+  began=$SECONDS
   timeout -k 5 180 "$WORK/$name" "$SRV" >"$WORK/$name.out" 2>&1
   local exit_code=$?
+  echo "timing: $label run $((SECONDS - began))s" >&2
   grep -v '^answer ' "$WORK/$name.out" | sed 's/^/  /'
   if [ "$exit_code" -ne 0 ]; then
     echo "$label: exited $exit_code"
@@ -106,7 +115,8 @@ if [ -f "$SRV/h2.port" ]; then
   SECTIONS="$SECTIONS doh_h2"
 fi
 
-for mode in plain release; do
+run_mode() {
+  local mode="$1"
   if [ "$mode" = plain ]; then
     echo "== the std/secure_dns exercise, plain build"
     build_and_run "plain" dns-plain
@@ -129,7 +139,14 @@ for mode in plain release; do
   else
     echo "  $mode: all $(echo $SECTIONS | wc -w | tr -d ' ') sections reported ok"
   fi
-done
+}
+run_mode plain
+(
+  status=0
+  run_mode release
+  echo "$status" > "$WORK/release.rc"
+) > "$WORK/release.log" 2>&1 &
+release_pid=$!
 
 echo
 echo "== dig asks the same servers the same questions"
@@ -256,56 +273,133 @@ fi
 
 echo
 echo "== the checks fail when the module is broken"
+touch "$WORK/peers.done"
 # breaks <label> <dir> <phrase> <file> <old> <new> [<file> <old> <new>]:
-# the exercise built against a copy of src/std with *old* in std/<file>
-# replaced by *new* must fail, and say *phrase*.
+# register a fault selecting *new* instead of *old* in std/<file>.
+# It must fail at *phrase*, with every other fault disabled.
+PROOF_JOBS="${PROOF_JOBS:-8}"
+. "$REPO/test/cli/parallel_proofs.sh"
+# These workers reuse an executable, so they need no compiler cache copy.
+proof_cache_base=""
+mutation_labels=() mutation_dirs=() mutation_phrases=()
 breaks() {
   local label="$1" dir="$2" phrase="$3"
-  mkdir -p "$WORK/$dir/std"
-  FILE1="$4" OLD1="$5" NEW1="$6" FILE2="${7:-}" OLD2="${8:-}" NEW2="${9:-}" "$PY" - <<PY
+  mkdir -p "$WORK/mutants/std"
+  REPO="$REPO" WORK="$WORK" FAULT="$dir" \
+    FILE1="$4" OLD1="$5" NEW1="$6" \
+    FILE2="${7:-}" OLD2="${8:-}" NEW2="${9:-}" "$PY" - <<'PYTHON'
 import os
 from pathlib import Path
+name = os.environ["FAULT"]
+guard = '(Program.env("RIS_DNS_FAULT") == "' + name + '")'
 for n in ("1", "2"):
-    name = os.environ["FILE" + n]
-    if not name:
+    filename = os.environ["FILE" + n]
+    if not filename:
         continue
-    target = Path("$WORK/$dir/std") / name
-    src = (target if target.exists() else Path("$REPO/src/std") / name).read_text()
+    target = Path(os.environ["WORK"]) / "mutants/std" / filename
+    original = Path(os.environ["REPO"]) / "src/std" / filename
+    source = (target if target.exists() else original).read_text()
     old, new = os.environ["OLD" + n], os.environ["NEW" + n]
-    if old not in src:
-        raise SystemExit("patch site missing in " + name)
-    with open(target, "w", newline="\n") as handle:
-        handle.write(src.replace(old, new, 1))
-PY
+    if old not in source:
+        raise SystemExit("patch site missing in " + filename)
+    if name in {"noprefix", "padded", "tcstream", "pastend",
+                "nostatus", "notype", "unblocked"}:
+        assert not new
+        replacement = "unless " + guard + "\n" + old + "\nend\n"
+    elif name in {"noid", "noreuse"}:
+        replacement = "if " + guard + "\n" + new + "\nelse\n" + old + "\nend\n"
+    elif name == "noname":
+        assert new == old.replace("@name", "@address")
+        replacement = old.replace("@name", "(" + guard + " ? @address : @name)")
+    elif name == "silentplain":
+        assert old == "if @plaintext_fallback && !@servers.empty?"
+        assert new == "if !@servers.empty?"
+        replacement = "if (" + guard + " || @plaintext_fallback) && !@servers.empty?"
+    elif name == "noidle":
+        assert old.startswith("if ") and new == "if false"
+        replacement = "if !" + guard + " && (" + old.removeprefix("if ") + ")"
+    elif name == "doh_id":
+        assert new == old.replace("    true", "    false")
+        replacement = old.replace("    true", "    !" + guard)
+    elif name == "clienttls":
+        assert new == old.replace(", tls: tls", "")
+        replacement = old.replace("tls: tls", "tls: (" + guard + " ? nil : tls)")
+    elif name == "clientaddress":
+        assert old.strip() == "return at"
+        assert new.strip() == 'return "127.0.0.2"'
+        replacement = '      return (' + guard + ' ? "127.0.0.2" : at)\n'
+    elif name == "unpadded":
+        replacement = "sent << (" + guard + " ? " + new.split("sent << ", 1)[1]
+        replacement += " : " + old.split("sent << ", 1)[1] + ")"
+    elif name == "httpsclear":
+        assert new == old + " || type == DnsTapeRecord::HTTPS"
+        replacement = old + " || (" + guard + " && type == DnsTapeRecord::HTTPS)"
+    elif name == "httpsparse":
+        assert new.startswith("malformed = @upstreams.empty? ? ")
+        assert new.split(" ? ", 1)[1].split(" : ", 1)[0] == old.removeprefix("malformed = ")
+        replacement = new.replace("@upstreams.empty?", "(!" + guard + " || @upstreams.empty?)")
+    else:
+        raise SystemExit("unknown guarded mutation: " + name)
+    target.write_text(source.replace(old, replacement, 1))
+PYTHON
   if [ $? -ne 0 ]; then
     echo "  $label: the patch did not apply"
     status=1
     return
   fi
-  if ! RIS_PATH="$WORK/$dir${PSEP}$REPO/src" "$RIS" build -o "$WORK/$dir/program" \
-       "$REPO/test/cli/std_secure_dns_exercise.ri" >"$WORK/$dir/build.log" 2>&1; then
-    echo "  $label: the broken copy did not build"
-    sed -n '1,8p' "$WORK/$dir/build.log"
+  mutation_labels+=("$label")
+  mutation_dirs+=("$dir")
+  mutation_phrases+=("$phrase")
+}
+
+run_mutant() {
+  local dir="$1" label="$2" phrase="$3"
+  local proof_srv="$WORK/$dir/servers"
+  mkdir -p "$proof_srv"
+  "$PY" "$REPO/test/cli/std_secure_dns_server.py" "$proof_srv" \
+    >"$WORK/$dir/server.log" 2>&1 &
+  proof_server_pid=$!
+  trap 'kill "$proof_server_pid" 2>/dev/null || true' EXIT
+  for _ in $(seq 100); do
+    [ -f "$proof_srv/ready" ] && break
+    kill -0 "$proof_server_pid" 2>/dev/null || break
+    sleep 0.05
+  done
+  if [ ! -f "$proof_srv/ready" ]; then
+    echo "  $label: the proof server did not start"
+    tail -5 "$WORK/$dir/server.log"
     status=1
     return
   fi
-  timeout -k 5 120 "$WORK/$dir/program" "$SRV" >"$WORK/$dir/out" 2>&1
+  RIS_DNS_FAULT="$dir" timeout -k 2 15 "$WORK/mutants/program" \
+    "$proof_srv" >"$WORK/$dir/out" 2>&1
   local code=$?
-  if [ "$code" -eq 0 ]; then
+  kill "$proof_server_pid" 2>/dev/null || true
+  wait "$proof_server_pid" 2>/dev/null || true
+  trap - EXIT
+  if [ "$dir" = control ]; then
+    if [ "$code" -eq 0 ] && grep -q '^all checks passed' "$WORK/$dir/out"; then
+      echo "  all faults disabled: all checks passed"
+    else
+      echo "  all faults disabled: the control failed (exit $code)"
+      tail -5 "$WORK/$dir/out"
+      status=1
+    fi
+  elif [ "$code" -eq 0 ]; then
     echo "  $label: the exercise PASSED on a broken module"
     status=1
   elif ! grep -qF -- "$phrase" "$WORK/$dir/out"; then
-    echo "  $label: failed, but not at '$phrase'"
-    sed -n '$p' "$WORK/$dir/out"
+    echo "  $label: failed, but not at '$phrase' (exit $code)"
+    tail -3 "$WORK/$dir/out"
     status=1
   else
-    echo "  $label: caught at \"$(grep -m1 -F -- "$phrase" "$WORK/$dir/out" | sed 's/^ris: panic: //' | cut -c1-110)\""
+    echo "  $label: caught at its named check"
   fi
 }
 
 breaks "the server's name not verified" noname "a server whose certificate does not name wrong.test" secure_dns.ri \
-  'tls = TlsClient.over(socket, @name, @config, timeout_ms, @session)' \
-  'tls = TlsClient.over(socket, @address, @config, timeout_ms, @session)'
+  'tls.configure(socket, @name, @config, @session)' \
+  'tls.configure(socket, @address, @config, @session)'
 breaks "the length prefix dropped" noprefix "the encrypted resolver asks over TLS" secure_dns.ri \
   '      framed << (query.bytesize >> 8).to_u8
       framed << (query.bytesize & 255).to_u8
@@ -327,12 +421,14 @@ breaks "the plaintext servers asked unasked" silentplain "a dead upstream, no fa
 # A TC answer's records are not read (std/dns), so taken over a stream it
 # reads as a name without the address: refused, but not as truncated.
 breaks "TC taken over a stream" tcstream "TC over a stream is refused" socket.ri \
-  'return DnsTapeMessage.malformed("the answer is truncated (TC), which an answer over a stream never is").about(name, label) if message.truncated?' ''
+  '    return "the answer is truncated (TC), which an answer over a stream never is" if message.truncated?
+' ''
 breaks "bytes past the message taken" pastend "a frame longer than its message" socket.ri \
-  'return DnsTapeMessage.malformed("oversized: #{bytes.bytesize - ends} bytes past the end of the message").about(name, label) if ends < bytes.bytesize' ''
+  '    return "oversized: #{bytes.bytesize - ends} bytes past the end of the message" if ends < bytes.bytesize
+' ''
 breaks "a connection per exchange" noreuse "every query over one TLS connection" secure_dns.ri \
   '    if kept = live
-      got = over(kept, queries, timeout_ms, true)
+      got = over(kept, queries, timeout_ms, true, at, replies)
     end
 ' '    close
 '
@@ -350,14 +446,14 @@ breaks "a DoH query with a random ID" doh_id "a POST's query has the ID 0" secur
 # std/http.ri holds a runtime-only mark, so a patched copy of it does
 # not build: the DoH client is made without its configuration instead.
 breaks "a DoH client without its TLS configuration" clienttls "over HTTPS from a server without h2" secure_dns.ri \
-  '@client = HTTPClient.new(idle: 1, tls: tls)' '@client = HTTPClient.new(idle: 1)'
+  'client = HTTPClient.new(idle: 1, tls: tls)' 'client = HTTPClient.new(idle: 1)'
 breaks "a DoH upstream's address ignored" clientaddress "a URL's host pinned to an address" secure_dns.ri \
   '      return at
 ' '      return "127.0.0.2"
 '
 breaks "queries sent unpadded" unpadded "every DoT query is padded" socket.ri \
-  'queries << DnsTapeMessage.query(id, name, type, DnsTapeMessage::PADDING_BLOCK)' \
-  'queries << DnsTapeMessage.query(id, name, type)'
+  'sent << DnsTapeMessage.query(id, name, type, DnsTapeMessage::PADDING_BLOCK)' \
+  'sent << DnsTapeMessage.query(id, name, type)'
 breaks "the padding not brought to a block" unblocked "not a multiple of 128" dns.ri \
   '      size = size + (block - size % block) % block
 ' ''
@@ -365,13 +461,35 @@ breaks "the padding not brought to a block" unblocked "not a multiple of 128" dn
 # resolver whose upstreams are its only servers; and their data not read
 # as SVCB records when it came over an upstream.
 breaks "HTTPS records asked in the clear despite upstreams" httpsclear "dot: a ServiceMode HTTPS record" socket.ri \
-  'return plaintext(name, type) if @upstreams.empty?' \
-  'return plaintext(name, type) if @upstreams.empty? || type == DnsTapeRecord::HTTPS'
+  'return plaintext(name, type, at) if @upstreams.empty?' \
+  'return plaintext(name, type, at) if @upstreams.empty? || type == DnsTapeRecord::HTTPS'
 breaks "HTTPS records not parsed when they came over an upstream" httpsparse "dot: a ServiceMode HTTPS record" socket.ri \
-  'record = SvcbRecord.parse(data, owner)' \
-  'record = @upstreams.empty? ? SvcbRecord.parse(data, owner) : DnsTapeMessage.malformed("an HTTPS record over an upstream, not read")'
+  'malformed = into.parse(found[index], owner)' \
+  'malformed = @upstreams.empty? ? into.parse(found[index], owner) : DnsTapeMessage.malformed("an HTTPS record over an upstream, not read")'
+# One build holds every fault behind its own runtime guard. Every proof
+# enables only its fault in a fresh process, with private peer counters.
+if RIS_PATH="$WORK/mutants${PSEP}$REPO/src" "$RIS" build \
+    -o "$WORK/mutants/program" \
+    "$REPO/test/cli/std_secure_dns_exercise.ri" \
+    >"$WORK/mutants/build.log" 2>&1; then
+  proof run_mutant control "all faults disabled" ""
+  for ((n = 0; n < ${#mutation_dirs[@]}; n++)); do
+    proof run_mutant "${mutation_dirs[n]}" "${mutation_labels[n]}" \
+      "${mutation_phrases[n]}"
+  done
+  proofs_done
+else
+  echo "  the guarded mutation program did not build"
+  tail -12 "$WORK/mutants/build.log"
+  status=1
+fi
+
+wait "$release_pid" || status=1
+cat "$WORK/release.log"
+[ "$(cat "$WORK/release.rc" 2>/dev/null)" = 0 ] || status=1
 
 echo
+
 if [ "$status" -eq 0 ]; then
   echo "the std/secure_dns exercise holds"
 else

@@ -322,6 +322,15 @@ module Iyi::TapeRules
   def self.runtime?(program : Program, location : Location?) : Bool
     file = location.try(&.original_filename)
     return false unless file
+    if cache = program.ris_tape_facts.try(&.runtime)
+      return cache.fetch(file) do
+        cache[file] = runtime_file?(program, location, file)
+      end
+    end
+    runtime_file?(program, location, file)
+  end
+
+  private def self.runtime_file?(program, location, file) : Bool
     file = file.gsub('\\', '/')
     file.includes?("/src/ris/") || file.ends_with?(".cr") ||
       TapeScopeRuntime.prelude?(program, location)

@@ -1359,11 +1359,11 @@ def section_handshakes -> Nil
   assert_str "1007 WebSocket: a compressed message that does not inflate: DEFLATE: the stream ends inside a stored block | close 1007", server_fault(frame(2, bytes([0x00, 0x0a, 0x00, 0xf5, 0xff, 0x48]), rsv: 0x40), deflate: agreed), "a message that ends inside a block"
   assert_str "1007 WebSocket: a text message that is not UTF-8 | close 1007", server_fault(frame(1, bytes([0x00, 0x01, 0x00, 0xfe, 0xff, 0xff, 0x00]), rsv: 0x40), deflate: agreed), "compressed text that inflates to ff"
   assert_str "1007 WebSocket: a text message that is not UTF-8 | close 1007", server_fault(frame(1, bytes([0x00, 0x01, 0x00, 0xfe, 0xff, 0xc3]), fin: false, rsv: 0x40) + frame(0, bytes([0x00])), deflate: agreed), "compressed fragments that inflate to an unfinished é"
-  # A deflate bomb: 32 MiB of zeros compressed at level 1, within a limit
+  # A deflate bomb: 2 MiB of zeros compressed at level 1, within a limit
   # of 1 MiB as it arrives and past it as it inflates, and refused there.
-  zeros = String.from_bytes(33554432) do |p|
+  zeros = String.from_bytes(2097152) do |p|
     i = 0
-    while i < 33554432
+    while i < 2097152
       p[i] = 0_u8
       i = i + 1
     end

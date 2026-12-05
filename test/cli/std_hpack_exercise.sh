@@ -49,12 +49,31 @@ for candidate in python3 python; do
 done
 
 status=0
+. "$REPO/test/cli/lib/par.sh"
+# Keep compiler directory locks private to each parallel step.
+cache_step() {
+  local base="${RIS_CACHE_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}/ris}"
+  export RIS_CACHE_DIR="$WORK/compiler-cache"
+  mkdir -p "$RIS_CACHE_DIR"
+  local program="${0##*/}" entry
+  program="${program%.sh}.ri"
+  for entry in "$base"/*; do
+    [ -e "$entry" ] || continue
+    if [ -f "$entry" ] || [[ "$entry" == *"$program" ]]; then
+      cp -R "$entry" "$RIS_CACHE_DIR/" || { status=1; return; }
+    fi
+  done
+  "$@"
+}
 export RIS_PATH="$REPO/src${PSEP}$REPO/samples/ris"
+
+. "$REPO/test/cli/lib/shared_program.sh"
 
 build_and_run() {
   local label="$1" name="$2"
   shift 2
-  if ! "$RIS" build "$@" -o "$WORK/$name" "$REPO/test/cli/std_hpack_exercise.ri" \
+  exercise_reuse "$name" && return 0
+  if ! "$RIS" build ${RIS_SHARED_PROGRAM_FLAG:+--release} "$@" -o "$WORK/$name" "$REPO/test/cli/std_hpack_exercise.ri" \
        >"$WORK/$name.build.log" 2>&1; then
     echo "$label: build failed"
     tail -12 "$WORK/$name.build.log"
@@ -69,10 +88,11 @@ build_and_run() {
     status=1
     return 1
   fi
+  exercise_remember "$name" || { status=1; return 1; }
   return 0
 }
 
-echo "== the std/hpack exercise, plain build"
+echo "== the std/hpack exercise, program build"
 build_and_run "plain" hpack-plain
 if ! grep -q "ALL CHECKS PASSED" "$WORK/hpack-plain.out" 2>/dev/null; then
   echo "plain: missing pass sentinel"
@@ -99,7 +119,7 @@ done
 [ "$status" -eq 0 ] && echo "  all sections reported"
 
 echo
-echo "== the same program with optimisation on (--release)"
+echo "== the release program"
 build_and_run "release" hpack-release --release >/dev/null
 if ! grep -q "ALL CHECKS PASSED" "$WORK/hpack-release.out" 2>/dev/null; then
   echo "release: missing pass sentinel"
@@ -157,6 +177,7 @@ fi
 # Each fix below undone in a copy must be caught where its check says: an
 # assertion by its message, an overflow by the panic before its own line.
 fix_proof() { # fix_proof <label> <name> <phrase> <line it must not reach> <old> <new> [<old> <new>]...
+  proof_defer "${FUNCNAME[0]}" "$@" 2>/dev/null && return 0 # proof_jobs.sh
   local label="$1" name="$2" phrase="$3" unreached="$4"
   shift 4
   if [ -z "$PY" ]; then
@@ -189,7 +210,7 @@ PY
     status=1
   fi
 }
-fix_proof "a decoder SETTINGS the table never hears" fix_dec_settings \
+par cache_step fix_proof "a decoder SETTINGS the table never hears" fix_dec_settings \
   "decoder takes a raised SETTINGS" "" \
   '    @dynamic_table.settings_max_size = limit
   end
@@ -198,48 +219,49 @@ fix_proof "a decoder SETTINGS the table never hears" fix_dec_settings \
   '  end
 
   def decode('
-fix_proof "an encoder SETTINGS the table never hears" fix_enc_settings \
+par cache_step fix_proof "an encoder SETTINGS the table never hears" fix_enc_settings \
   "encoder takes a raised SETTINGS" "" \
   '    @dynamic_table.settings_max_size = limit
     if lowered' \
   '    if lowered'
-fix_proof "a lowered SETTINGS left unsignalled" fix_enc_lowered \
+par cache_step fix_proof "a lowered SETTINGS left unsignalled" fix_enc_lowered \
   "lowered SETTINGS is signalled" "" \
   '    if lowered
 ' \
   '    if false
 '
-fix_proof "a lowered SETTINGS signalled only above the table" fix_enc_below \
+par cache_step fix_proof "a lowered SETTINGS signalled only above the table" fix_enc_below \
   "lowered SETTINGS is signalled below it too" "" \
   '    if lowered
       set_max_table_size(@dynamic_table.max_size > limit ? limit : @dynamic_table.max_size)' \
   '    if @dynamic_table.max_size > limit
       set_max_table_size(limit)'
-fix_proof "a negative integer offset read from the end" fix_int_offset \
+par cache_step fix_proof "a negative integer offset read from the end" fix_int_offset \
   "negative integer offset refused" "" \
   '    if offset < 0
       return HpackError.new("Integer decode' \
   '    if false
       return HpackError.new("Integer decode'
-fix_proof "a Huffman bound that adds offset and length" fix_huff_bound \
+par cache_step fix_proof "a Huffman bound that adds offset and length" fix_huff_bound \
   "arithmetic overflow" "a Huffman length past Int32 is refused" \
-  'offset > bytes.bytesize ||
-       length > bytes.bytesize - offset' \
-  'offset + length > bytes.bytesize'
-fix_proof "a header list counted in Int32" fix_list_i32 \
+  'offset > bytes.size ||
+       length > bytes.size - offset' \
+  'offset + length > bytes.size'
+par cache_step fix_proof "a header list counted in Int32" fix_list_i32 \
   "arithmetic overflow" "a header list past Int32 octets is counted" \
   'total_uncompressed_size = 0_i64' 'total_uncompressed_size = 0_i32' \
   'bytesize.to_i64' 'bytesize' \
   '@max_header_list_size.to_i64' '@max_header_list_size'
-fix_proof "a Huffman size counted in Int32" fix_size_i32 \
+par cache_step fix_proof "a Huffman size counted in Int32" fix_size_i32 \
   "arithmetic overflow" "a Huffman size past Int32 bits is counted" \
   'total_bits = 0_i64' 'total_bits = 0_i32' \
   'HUFFMAN_LENS[byte_val].to_i64' 'HUFFMAN_LENS[byte_val]' \
   '((total_bits + 7_i64) // 8_i64).to_i32' '(total_bits + 7) // 8'
-fix_proof "a header list counted without 32 octets a field" fix_list_overhead \
+par cache_step fix_proof "a header list counted without 32 octets a field" fix_list_overhead \
   "a header list counts 32 octets a field" "" \
   'bytesize.to_i64 + 32' 'bytesize.to_i64'
 
+par_wait
 echo
 echo "== what integer encoding and the codec constructors refuse"
 refuses() { # refuses <label> <name> <phrase> <expression>
@@ -266,17 +288,18 @@ refuses() { # refuses <label> <name> <phrase> <expression>
   fi
   printf '  %s: exits %s at "%s"\n' "$label" "$code" "$(sed -n '1p' "$WORK/$name.out" | sed 's/^ris: panic: //')"
 }
-refuses "prefix_bits zero" prefix_zero "prefix_bits must be between 1 and 8" 'Integer.encode(10_u64, 0)'
-refuses "prefix_bits nine" prefix_nine "prefix_bits must be between 1 and 8" 'Integer.encode(10_u64, 9)'
+par cache_step refuses "prefix_bits zero" prefix_zero "prefix_bits must be between 1 and 8" 'Integer.encode(10_u64, 0)'
+par cache_step refuses "prefix_bits nine" prefix_nine "prefix_bits must be between 1 and 8" 'Integer.encode(10_u64, 9)'
 # Made above the protocol's limit, an encoder's table outgrew the peer's:
 # the constructor took the size that `set_max_table_size` refused.
-refuses "an encoder made above the protocol limit" enc_over "Dynamic table size 8192 exceeds protocol limit 4096" \
-  'Encoder.new(max_table_size: 8192)'
-refuses "a decoder made above the protocol limit" dec_over "Dynamic table size 8192 exceeds protocol limit 4096" \
-  'Decoder.new(max_table_size: 8192)'
-refuses "a table made with a negative size" table_neg "Negative dynamic table size: -1" \
-  'DynamicTable.new(-1, 4096)'
+par cache_step refuses "an encoder made above the protocol limit" enc_over "Dynamic table size 8192 exceeds protocol limit 4096" \
+  'e = Encoder.new(max_table_size: 8192)'
+par cache_step refuses "a decoder made above the protocol limit" dec_over "Dynamic table size 8192 exceeds protocol limit 4096" \
+  'd = Decoder.new(max_table_size: 8192)'
+par cache_step refuses "a table made with a negative size" table_neg "Negative dynamic table size: -1" \
+  't = DynamicTable.new(-1, 4096)'
 
+par_wait
 echo
 if [ "$status" -eq 0 ]; then
   echo "the std/hpack exercise holds"

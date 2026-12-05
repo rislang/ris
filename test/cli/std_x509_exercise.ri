@@ -496,16 +496,23 @@ STACK_DEPTH = 100
 # false) or the chain from the leaf to the root (*chain* true). The
 # certificates are read there: a constant of certificates is program data
 # made through Zone#initialize, which the checker refuses (SPEC 1.8).
+#
+# The check at the bottom is a def of its own, never inlined: --release
+# inlined it into every frame, 6,920 bytes each on Linux x86_64, and a
+# hundred of them ran the task's stack out before the check began.
+@[NoInline]
+def stacked_check(chain: Bool) -> Bool
+  store = RisCertificateStore.new
+  stack_certs = pem_certs(store, STACK_PEM)
+  return stack_certs[1].signed_by?(stack_certs[0]) unless chain
+  X509.verify(stack_certs[1], [] of Certificate, [stack_certs[0]], nil, Time.utc(2027, 1, 1)).is_a?(Array(Certificate))
+end
+
 def stacked(depth: Int32, chain: Bool) -> Bool
   pad = uninitialized StaticArray(UInt8, 1000)
   mark = pointerof(pad).as(Pointer(UInt8))
   mark[depth % 1000] = 1_u8
-  if depth == 0
-    store = RisCertificateStore.new
-    stack_certs = pem_certs(store, STACK_PEM)
-    return stack_certs[1].signed_by?(stack_certs[0]) unless chain
-    return X509.verify(stack_certs[1], [] of Certificate, [stack_certs[0]], nil, Time.utc(2027, 1, 1)).is_a?(Array(Certificate))
-  end
+  return stacked_check(chain) if depth == 0
   stacked(depth - 1, chain) && mark[depth % 1000] == 1_u8
 end
 

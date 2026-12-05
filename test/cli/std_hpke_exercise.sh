@@ -54,13 +54,32 @@ esac
 trap 'rm -rf "$WORK"' EXIT
 
 status=0
+. "$REPO/test/cli/lib/par.sh"
+# Keep compiler directory locks private to each parallel step.
+cache_step() {
+  local base="${RIS_CACHE_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}/ris}"
+  export RIS_CACHE_DIR="$WORK/compiler-cache"
+  mkdir -p "$RIS_CACHE_DIR"
+  local program="${0##*/}" entry
+  program="${program%.sh}.ri"
+  for entry in "$base"/*; do
+    [ -e "$entry" ] || continue
+    if [ -f "$entry" ] || [[ "$entry" == *"$program" ]]; then
+      cp -R "$entry" "$RIS_CACHE_DIR/" || { status=1; return; }
+    fi
+  done
+  "$@"
+}
 export RIS_PATH="$REPO/src${PSEP}$REPO/samples/ris"
 VECTORS="$REPO/test/cli/std_hpke_fixture/rfc9180_vectors.json"
+
+. "$REPO/test/cli/lib/shared_program.sh"
 
 build_and_run() {
   local label="$1" name="$2"
   shift 2
-  if ! "$RIS" build "$@" -o "$WORK/$name" "$REPO/test/cli/std_hpke_exercise.ri" \
+  exercise_reuse "$name" && return 0
+  if ! "$RIS" build ${RIS_SHARED_PROGRAM_FLAG:+--release} "$@" -o "$WORK/$name" "$REPO/test/cli/std_hpke_exercise.ri" \
        >"$WORK/$name.build.log" 2>&1; then
     echo "$label: build failed"
     tail -12 "$WORK/$name.build.log"
@@ -75,10 +94,11 @@ build_and_run() {
     status=1
     return 1
   fi
+  exercise_remember "$name" || { status=1; return 1; }
   return 0
 }
 
-echo "== the std/hpke exercise, plain build, the vendored RFC 9180 vectors"
+echo "== the std/hpke exercise, program build, the vendored RFC 9180 vectors"
 build_and_run "plain" hpke-plain
 if ! grep -q "ALL CHECKS PASSED" "$WORK/hpke-plain.out" 2>/dev/null; then
   echo "plain: missing pass sentinel"
@@ -98,7 +118,7 @@ done
 [ "$status" -eq 0 ] && echo "  sections reported"
 
 echo
-echo "== the same program with optimisation on (--release)"
+echo "== the release program"
 build_and_run "release" hpke-release --release >/dev/null
 if ! grep -q "ALL CHECKS PASSED" "$WORK/hpke-release.out" 2>/dev/null; then
   echo "release: missing pass sentinel"
@@ -235,44 +255,84 @@ cat >"$WORK/refuse.ri" <<'RIS'
 module refuse
 
 import std/int
-import std/hpke::{HpkeSuite, HpkeKem, HpkeKdf, HpkeAead, HpkePrivateKey, HpkeSender, HpkeRecipient}
+import std/hpke::{HpkeSuite, HpkeKem, HpkeKdf, HpkeAead, HpkePrivateKey, HpkeSender, HpkeRecipient, HpkeError}
 
 x = HpkeSuite.new(HpkeKem::X25519Sha256, HpkeKdf::HkdfSha256, HpkeAead::Aes128Gcm)
 only = HpkeSuite.new(HpkeKem::X25519Sha256, HpkeKdf::HkdfSha256, HpkeAead::ExportOnly)
 key = HpkePrivateKey.derive(x.kem, "k" * 32)
 psk = "p" * 32
+# Each context is set up with `setup`, which answers its refusal.
+s = HpkeSender.new
+r = HpkeRecipient.new
 case Program.args[0]
 when "short-ikm"
   HpkePrivateKey.derive(HpkeKem::P384Sha384, "k" * 47)
 when "short-randomness"
-  x.sender(key.public_key, "info", "r" * 31)
+  if e = s.setup(x, key.public_key, "info", "r" * 31)
+    raise e.message
+  end
 when "short-psk"
-  x.sender(key.public_key, "info", "r" * 32, "p" * 31, "id")
+  if e = s.setup(x, key.public_key, "info", "r" * 32, "p" * 31, "id")
+    raise e.message
+  end
 when "psk-without-id"
-  x.sender(key.public_key, "info", "r" * 32, psk: psk)
+  if e = s.setup(x, key.public_key, "info", "r" * 32, psk: psk)
+    raise e.message
+  end
 when "id-without-psk"
-  x.recipient(key, key.public_key.bytes, "info", psk_id: "id")
+  if e = r.setup(x, key, key.public_key.bytes, "info", psk_id: "id")
+    raise e.message
+  end
 when "empty-psk-id"
-  x.sender(key.public_key, "info", "r" * 32, psk, "")
+  if e = s.setup(x, key.public_key, "info", "r" * 32, psk, "")
+    raise e.message
+  end
 when "long-export"
-  x.sender(key.public_key, "info", "r" * 32).as(HpkeSender).export("", 255 * 32 + 1)
+  s.setup(x, key.public_key, "info", "r" * 32)
+  s.export("", 255 * 32 + 1)
 when "export-only-seal"
-  only.sender(key.public_key, "info", "r" * 32).as(HpkeSender).seal("message")
+  s.setup(only, key.public_key, "info", "r" * 32)
+  if e = s.seal("message").as?(HpkeError)
+    raise e.message
+  end
 when "export-only-open"
-  only.recipient(key, key.public_key.bytes, "info").as(HpkeRecipient).open("message")
+  r.setup(only, key, key.public_key.bytes, "info")
+  if e = r.open("message").as?(HpkeError)
+    raise e.message
+  end
 when "other-kem"
-  x.sender(HpkePrivateKey.derive(HpkeKem::P256Sha256, "k" * 32).public_key, "info", "r" * 32)
+  other = HpkePrivateKey.derive(HpkeKem::P256Sha256, "k" * 32)
+  if e = s.setup(x, other.public_key, "info", "r" * 32)
+    raise e.message
+  end
 when "backwards"
-  sender = x.sender(key.public_key, "info", "r" * 32).as(HpkeSender)
-  sender.advance_to(5_u128)
-  sender.advance_to(4_u128)
+  s.setup(x, key.public_key, "info", "r" * 32)
+  s.advance_to(5_u128)
+  s.advance_to(4_u128)
 when "past-the-end"
-  x.sender(key.public_key, "info", "r" * 32).as(HpkeSender).advance_to(1_u128.unsafe_shl(96))
+  s.setup(x, key.public_key, "info", "r" * 32)
+  s.advance_to(1_u128.unsafe_shl(96))
 end
 puts "accepted"
 RIS
+# One unchanged refusal program serves every argument below.
+refusal_built=0
+if "$RIS" build -o "$WORK/refuse" "$WORK/refuse.ri" \
+     >"$WORK/refuse.build" 2>&1; then
+  refusal_built=1
+else
+  status=1
+fi
+run_refusal() {
+  if [ "$refusal_built" -eq 1 ]; then
+    "$WORK/refuse" "$@"
+  else
+    cat "$WORK/refuse.build"
+    return 1
+  fi
+}
 refuse() { # refuse <case> <phrase>
-  if "$RIS" run "$WORK/refuse.ri" -- "$1" >"$WORK/refuse.out" 2>&1; then
+  if run_refusal "$1" >"$WORK/refuse.out" 2>&1; then
     echo "  $1 was accepted: $(tr -d '\r' <"$WORK/refuse.out" | tail -1)"
     status=1
   elif ! grep -qF "$2" "$WORK/refuse.out"; then
@@ -316,6 +376,7 @@ echo "== proving the checks can fail when the module is broken"
 # on a copy of src/std/<module>.ri with <old> replaced, at the check that
 # names <phrase>.
 prove_broken() {
+  proof_defer "${FUNCNAME[0]}" "$@" 2>/dev/null && return 0 # proof_jobs.sh
   rm -rf "$WORK/patched"
   mkdir -p "$WORK/patched/std"
   if [ -z "$PY" ]; then
@@ -345,60 +406,69 @@ PY
   fi
 }
 V0="vector 0 (base, kem 0x0020, kdf 0x0001, aead 0x0001)"
-prove_broken hpke "a LabeledExtract that leaves suite_id out" "$V0: skRm from ikmR" \
+par cache_step prove_broken hpke "a LabeledExtract that leaves suite_id out" "$V0: skRm from ikmR" \
   '@kdf.mac(salt).update(VERSION).update(@suite_id).update(label)' '@kdf.mac(salt).update(VERSION).update(label)'
-prove_broken hpke "the key schedule's suite_id with the KDF and the AEAD swapped" "vector 4 (base, kem 0x0020, kdf 0x0001, aead 0x0002): encryption 0" \
-  'HpkeBytes.two(suite.kdf.value) + HpkeBytes.two(suite.aead.value)' 'HpkeBytes.two(suite.aead.value) + HpkeBytes.two(suite.kdf.value)'
-prove_broken hpke "the key schedule under the KEM's suite_id" "$V0: encryption 0" \
-  '@labels = HpkeLabels.suite(suite)' '@labels = HpkeLabels.kem(suite.kem)'
-prove_broken hpke "a nonce without the sequence XORed in" "$V0: encryption 1" \
+par cache_step prove_broken hpke "the key schedule's suite_id with the KDF and the AEAD swapped" "vector 4 (base, kem 0x0020, kdf 0x0001, aead 0x0002): encryption 0" \
+  '    @suite_id.concat(HpkeBytes.two(suite.kdf.value))
+    @suite_id.concat(HpkeBytes.two(suite.aead.value))' '    @suite_id.concat(HpkeBytes.two(suite.aead.value))
+    @suite_id.concat(HpkeBytes.two(suite.kdf.value))'
+par cache_step prove_broken hpke "the key schedule under the KEM's suite_id" "$V0: encryption 0" \
+  '    @suite_id.concat(HpkeBytes.array("HPKE"))
+    @suite_id.concat(HpkeBytes.two(suite.kem.value))
+    @suite_id.concat(HpkeBytes.two(suite.kdf.value))
+    @suite_id.concat(HpkeBytes.two(suite.aead.value))' '    @suite_id.concat(HpkeBytes.array("KEM"))
+    @suite_id.concat(HpkeBytes.two(suite.kem.value))'
+par cache_step prove_broken hpke "a nonce without the sequence XORed in" "$V0: encryption 1" \
   'buf[i] = base[i] ^ seq.unsafe_shr((11 - i) * 8).unsafe_to_u8' 'buf[i] = base[i]'
-prove_broken hpke "the sequence XORed in little-endian" "$V0: encryption 1" \
+par cache_step prove_broken hpke "the sequence XORed in little-endian" "$V0: encryption 1" \
   'seq.unsafe_shr((11 - i) * 8)' 'seq.unsafe_shr(i * 8)'
-prove_broken hpke "a sender whose sequence is not incremented" "$V0: encryption 1" \
+par cache_step prove_broken hpke "a sender whose sequence is not incremented" "$V0: encryption 1" \
   '    sealed = box.seal(nonce, plaintext, aad)
     @sequence = @sequence &+ 1_u128' '    sealed = box.seal(nonce, plaintext, aad)'
-prove_broken hpke "a recipient whose sequence is not incremented" "$V0: encryption 1 opened" \
+par cache_step prove_broken hpke "a recipient whose sequence is not incremented" "$V0: encryption 1 opened" \
   '    return HpkeError.new("HPKE: the ciphertext does not open: #{opened.message}") if opened.is_a?(AeadError)
     @sequence = @sequence &+ 1_u128' '    return HpkeError.new("HPKE: the ciphertext does not open: #{opened.message}") if opened.is_a?(AeadError)'
-prove_broken hpke "a failed open that spends a sequence number" "a failed open leaves the sequence at 0" \
+par cache_step prove_broken hpke "a failed open that spends a sequence number" "a failed open leaves the sequence at 0" \
   '    opened = box.open(nonce, ciphertext, aad)
     return' '    opened = box.open(nonce, ciphertext, aad)
     @sequence = @sequence &+ 1_u128 if opened.is_a?(AeadError)
     return'
-prove_broken hpke "a psk_id the key schedule does not bind" "vector 1 (psk, kem 0x0020, kdf 0x0001, aead 0x0001): encryption 0" \
+par cache_step prove_broken hpke "a psk_id the key schedule does not bind" "vector 1 (psk, kem 0x0020, kdf 0x0001, aead 0x0001): encryption 0" \
   '"psk_id_hash", psk_id.nil? ? none : HpkeBytes.array(psk_id))' '"psk_id_hash", none)'
-prove_broken hpke "an info the key schedule does not bind" "$V0: encryption 0" \
+par cache_step prove_broken hpke "an info the key schedule does not bind" "$V0: encryption 0" \
   '"info_hash", HpkeBytes.array(info))' '"info_hash", none)'
-prove_broken hpke "a psk the key schedule does not bind" "vector 1 (psk, kem 0x0020, kdf 0x0001, aead 0x0001): encryption 0" \
+par cache_step prove_broken hpke "a psk the key schedule does not bind" "vector 1 (psk, kem 0x0020, kdf 0x0001, aead 0x0001): encryption 0" \
   '"secret", psk.nil? ? none : HpkeBytes.array(psk))' '"secret", none)'
-prove_broken hpke "a mode byte left out of the key schedule" "vector 1 (psk, kem 0x0020, kdf 0x0001, aead 0x0001): encryption 0" \
+par cache_step prove_broken hpke "a mode byte left out of the key schedule" "vector 1 (psk, kem 0x0020, kdf 0x0001, aead 0x0001): encryption 0" \
   'key_schedule_context = [@mode.value.to_u8] + psk_id_hash' 'key_schedule_context = [0_u8] + psk_id_hash'
-prove_broken curve25519 "the all-zero X25519 check removed" "an X25519 encapsulation of small order (u = 00000000...) refused" \
+par cache_step prove_broken curve25519 "the all-zero X25519 check removed" "an X25519 encapsulation of small order (u = 00000000...) refused" \
   '    if seen == 0_u8
-      return CurveError' '    if false
-      return CurveError'
-prove_broken hpke "AuthEncap without the sender's key" "vector 2 (auth, kem 0x0020, kdf 0x0001, aead 0x0001): the encapsulation's shared secret" \
+      return "\u0001X25519' '    if false
+      return "\u0001X25519'
+par cache_step prove_broken hpke "AuthEncap without the sender's key" "vector 2 (auth, kem 0x0020, kdf 0x0001, aead 0x0001): the encapsulation's shared secret" \
   'dh2 = sender.agree(recipient.bytes)' 'dh2 = ephemeral.agree(recipient.bytes)'
-prove_broken hpke "AuthDecap without the sender's public key" "vector 2 (auth, kem 0x0020, kdf 0x0001, aead 0x0001): the decapsulated shared secret" \
+par cache_step prove_broken hpke "AuthDecap without the sender's public key" "vector 2 (auth, kem 0x0020, kdf 0x0001, aead 0x0001): the decapsulated shared secret" \
   'dh2 = key.agree(sender.bytes)' 'dh2 = key.agree(sent)'
-prove_broken hpke "an auth kem_context without pkS" "vector 2 (auth, kem 0x0020, kdf 0x0001, aead 0x0001): the encapsulation's shared secret" \
-  'kem_context = kem_context + sender.public_key.bytes' 'kem_context = kem_context + Array(UInt8).new'
-prove_broken hpke "a kem_context without pkR" "$V0: the encapsulation's shared secret" \
+par cache_step prove_broken hpke "an auth kem_context without pkS" "vector 2 (auth, kem 0x0020, kdf 0x0001, aead 0x0001): the decapsulated shared secret" \
+  'kem_context = kem_context + sender.bytes' 'kem_context = kem_context + Array(UInt8).new'
+par cache_step prove_broken hpke "a kem_context without pkR" "$V0: the encapsulation's shared secret" \
   'kem_context = enc + recipient.bytes' 'kem_context = enc'
-prove_broken hpke "DeriveKeyPair's candidates counted from 1" "vector 32 (psk, kem 0x0010, kdf 0x0001, aead 0x0001): skRm from ikmR" \
+par cache_step prove_broken hpke "DeriveKeyPair's candidates counted from 1" "vector 32 (psk, kem 0x0010, kdf 0x0001, aead 0x0001): skRm from ikmR" \
   '"candidate", [counter.to_u8]' '"candidate", [(counter + 1).to_u8]'
-prove_broken hpke "an X25519 private key serialised unclamped" "$V0: skRm from ikmR" \
-  '    clamped[0] = clamped[0] & 248_u8
-' ''
-prove_broken hpke "exports under the label exp" "$V0: export 0" \
+par cache_step prove_broken hpke "an X25519 private key serialised unclamped" "$V0: skRm from ikmR" \
+  '    if kem == HpkeKem::X25519Sha256
+      @secret[0] = @secret[0] & 248_u8
+' '    if kem == HpkeKem::X25519Sha256
+'
+par cache_step prove_broken hpke "exports under the label exp" "$V0: export 0" \
   '"sec", HpkeBytes.array(exporter_context)' '"exp", HpkeBytes.array(exporter_context)'
-prove_broken hpke "a nonce limit one past 2^96 - 1" "$V0: sealing at sequence 2^96 - 1 refused" \
+par cache_step prove_broken hpke "a nonce limit one past 2^96 - 1" "$V0: sealing at sequence 2^96 - 1 refused" \
   'sequence 2^96 - 1 is never sealed at") if @sequence >= LAST' 'sequence 2^96 - 1 is never sealed at") if @sequence > LAST'
-prove_broken hpke "a P-256 public key read unvalidated" "a P-256 public key off the curve refused" \
-  '      return HpkeError.new("HPKE: the #{kem.name} public key is refused: #{point.message}") if point.is_a?(EcdsaError)
+par cache_step prove_broken hpke "a P-256 public key read unvalidated" "a P-256 public key off the curve refused" \
+  '      return ("HPKE: the #{kem.name} public key is refused: #{point.message}") if point.is_a?(EcdsaError)
 ' ''
 
+par_wait
 echo
 if [ "$status" -eq 0 ]; then
   echo "ALL CHECKS PASSED"

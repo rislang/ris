@@ -33,6 +33,18 @@ ris is iyi plus Goose's tape memory. These rules are for every agent.
   each Now step (TODO.md), time the ports with ris-bench's goose-evals.sh:
   one line per port in the commit body. A timing never fails a gate;
   nothing is timed per change.
+* Time budget (user decision 2026-12-04): the quick gate (`ris check`
+  and every test) finishes in under 5 minutes on every commit; the
+  full gate (plus slow integration tests) in under 10, before a merge
+  to main. Both budgets are checked by the gate itself. Each test has
+  a 60 s limit, no exceptions; a slow test is a bug to fix (shared
+  build cache, fake clock, no real waits), never a longer limit.
+  The quick gate is test/ris/check.sh (it runs test/cli/exercises.sh);
+  the full gate is test/ris/full.sh, which adds test/full/*.sh: only a
+  test that needs real network or real waits goes there.
+  Each mutation proof is a job of its own with its own 60 s
+  (test/cli/lib/proof_jobs.sh); a proof helper starts with
+  `proof_defer "${FUNCNAME[0]}" "$@" 2>/dev/null && return 0`.
 * Pass/fail checks live in test/cli/ (scripts with the programs and
   fixtures they use); measurements live in test/speed/. A timing there
   never fails a check unless SPEC promises the number.

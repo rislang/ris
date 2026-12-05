@@ -283,6 +283,7 @@ done
 # ---------------------------------------------------------------------------
 
 patched_fails() { # patched_fails <label> <dir> <check phrase> <python replacement expression> [module under src/, std/io.ri by default]
+  proof_defer "${FUNCNAME[0]}" "$@" 2>/dev/null && return 0 # proof_jobs.sh
   local label="$1" dir="$2" phrase="$3" replacement="$4" module="${5:-std/io.ri}"
   if [ -z "$PY" ]; then
     echo "  $label: skipped, no working python3 to make the broken copy with"
@@ -355,11 +356,11 @@ patched_fails "Memory chomps a lone CR" patched_cr_memory "chomp keeps a CR that
       len = len - 1 if len > 0 && @buffer[start + len - 1] == 13_u8
     end'
 patched_fails "a reader chomps a lone CR" patched_cr_reader "lines(chomp) on a Sized keeps a CR that ends it" \
-  '    chomp ? text.chomp : text=>    chomp ? (text.ends_with?("\r") ? text[0, text.bytesize - 1] : text.chomp) : text'
+  '    chomp && text.ends_with?('"'"'\n'"'"') ? text.chomp : text=>    chomp ? (text.ends_with?("\r") ? text[0, text.bytesize - 1] : text.chomp) : text'
 # The descriptor stream's lines are the prelude's `read_line`, so its copy
 # is the one broken.
 patched_fails "a file chomps a lone CR" patched_cr_file "lines(chomp) on a file keeps a CR that ends it" \
-  '    chomp ? text.chomp : text=>    chomp ? (text.ends_with?("\r") ? text[0, text.bytesize - 1] : text.chomp) : text' \
+  '    chomp && text.ends_with?('"'"'\n'"'"') ? text.chomp : text=>    chomp ? (text.ends_with?("\r") ? text[0, text.bytesize - 1] : text.chomp) : text' \
   ris/io.ri
 
 echo
@@ -435,11 +436,16 @@ io_panics_with() { # io_panics_with <label> <name> <phrase> <program body>
   printf '  %s: exits %s at "%s"\n' "$label" "$code" "$(sed -n '1p' "$WORK/$name.out" | sed 's/^ris: panic: //')"
 }
 io_panics_with "a negative count" neg_count "negative count: -1" \
-  'puts Memory.new("abc").read_bytes(-1)'
+  'm = Memory.new("abc")
+puts m.read_bytes(-1)'
 io_panics_with "a negative limit" neg_limit "negative limit: -3" \
-  'puts Sized.new(Memory.new("abc"), -3).read_all'
+  'm = Memory.new("abc")
+r = Sized.new(m, -3)
+puts r.read_all'
 io_panics_with "a negative copy limit" neg_copy "negative limit: -2" \
-  'puts IyiIO.copy(Memory.new("abc"), Memory.new, -2)'
+  'm = Memory.new("abc")
+o = Memory.new
+puts IyiIO.copy(m, o, -2)'
 io_panics_with "a position past the buffer" pos_past "position 9 out of range for 3 bytes" \
   'm = Memory.new("abc")
 m.pos = 9
@@ -457,15 +463,24 @@ io_panics_with "a write after close" closed_write "cannot write to closed IO" \
 m.close
 m.puts("late")'
 io_panics_with "a write to a Sized" sized_write "cannot write to a Sized reader" \
-  'Sized.new(Memory.new("abc"), 2).puts("no")'
+  'm = Memory.new("abc")
+r = Sized.new(m, 2)
+r.puts("no")'
 io_panics_with "a write to a Delimited" delim_write "cannot write to a Delimited reader" \
-  'Delimited.new(Memory.new("abc"), "-").puts("no")'
+  'm = Memory.new("abc")
+r = Delimited.new(m, "-")
+r.puts("no")'
 io_panics_with "an empty delimiter" delim_empty "empty delimiter" \
-  'puts Delimited.new(Memory.new("abc"), "").read_all'
+  'm = Memory.new("abc")
+r = Delimited.new(m, "")
+puts r.read_all'
 io_panics_with "a read from a MultiWriter" multi_read "cannot read from a MultiWriter" \
-  'puts MultiWriter.new([Memory.new] of IyiIO).read_all'
+  'm = Memory.new
+r = MultiWriter.new([m] of IyiIO)
+puts r.read_all'
 io_panics_with "a decode that runs out of bytes" short_decode "unexpected end of input: needed 8 bytes, got 3" \
-  'puts ByteFormat::BigEndian.decode_int64(Memory.new("abc"))'
+  'm = Memory.new("abc")
+puts ByteFormat::BigEndian.decode_int64(m)'
 io_panics_with "a lead byte that is a continuation byte" utf8_lead "malformed UTF-8: byte 169 cannot begin a character" \
   'm = Memory.new
 m.write_byte(0xa9_u8)

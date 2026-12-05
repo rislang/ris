@@ -44,12 +44,16 @@ for candidate in python3 python; do
 done
 
 status=0
+. "$REPO/test/cli/lib/par.sh"
 export RIS_PATH="$REPO/src${PSEP}$REPO/samples/ris"
+
+. "$REPO/test/cli/lib/shared_program.sh"
 
 build_and_run() {
   local label="$1" name="$2"
   shift 2
-  if ! "$RIS" build "$@" -o "$WORK/$name" "$REPO/test/cli/std_yaml_exercise.ri" \
+  exercise_reuse "$name" && return 0
+  if ! "$RIS" build ${RIS_SHARED_PROGRAM_FLAG:+--release} "$@" -o "$WORK/$name" "$REPO/test/cli/std_yaml_exercise.ri" \
        >"$WORK/$name.build.log" 2>&1; then
     echo "$label: build failed"
     tail -12 "$WORK/$name.build.log"
@@ -65,10 +69,11 @@ build_and_run() {
     status=1
     return 1
   fi
+  exercise_remember "$name" || { status=1; return 1; }
   return 0
 }
 
-echo "== the std/yaml exercise, plain build"
+echo "== the std/yaml exercise, program build"
 build_and_run "plain" yaml-plain
 if ! grep -q "ALL CHECKS PASSED" "$WORK/yaml-plain.out" 2>/dev/null; then
   echo "plain: missing pass sentinel"
@@ -86,7 +91,7 @@ done
 [ "$status" -eq 0 ] && echo "  scalars, dump, anchors, streams, refusals and the derive all reported"
 
 echo
-echo "== the same program with optimisation on (--release)"
+echo "== the release program"
 build_and_run "release" yaml-release --release >/dev/null
 if ! grep -q "ALL CHECKS PASSED" "$WORK/yaml-release.out" 2>/dev/null; then
   echo "release: missing pass sentinel"
@@ -244,6 +249,7 @@ fi
 # the exercise must then fail at the check that guards that fix, not
 # merely fail.
 prove_caught() {
+  proof_defer "${FUNCNAME[0]}" "$@" 2>/dev/null && return 0 # proof_jobs.sh
   local name="$1" what="$2" message="$3" old="$4" new="$5"
   echo
   echo "== proving the checks can fail when $what"
@@ -252,14 +258,14 @@ prove_caught() {
     return
   fi
   mkdir -p "$WORK/patched_$name/std"
-  if ! OLD="$old" NEW="$new" SRC="$REPO/src/std/yaml.ri" DST="$WORK/patched_$name/std/yaml.ri" "$PY" - <<'PY'
+  if ! OLD="$old" NEW="$new" COUNT="${6:-1}" SRC="$REPO/src/std/yaml.ri" DST="$WORK/patched_$name/std/yaml.ri" "$PY" - <<'PY'
 import os
 from pathlib import Path
 src = Path(os.environ["SRC"]).read_text()
 old = os.environ["OLD"]
 if old not in src:
     raise SystemExit("patch site missing")
-Path(os.environ["DST"]).write_text(src.replace(old, os.environ["NEW"], 1))
+Path(os.environ["DST"]).write_text(src.replace(old, os.environ["NEW"], int(os.environ["COUNT"])))
 PY
   then
     echo "  the patch did not apply"
@@ -276,142 +282,142 @@ PY
   fi
 }
 
-prove_caught qplain "a plain scalar may not start with '?'" \
+par_proof prove_caught qplain "a plain scalar may not start with '?'" \
   "a plain scalar may start with '?'" \
   'if b == 63_u8 && lone' 'if b == 63_u8'
-prove_caught keytag "a core tag on a key is refused" \
+par_proof prove_caught keytag "a core tag on a key is refused" \
   "a core tag on a key is read" \
-  '      while @error.nil? && @bytes[text_pos] == 33_u8' $'      fail("an alias, anchor or tag as a mapping key is not supported", key_pos) if @bytes[key_pos] == 33_u8\n      while @error.nil? && @bytes[text_pos] == 33_u8'
-prove_caught loneq "a lone '?' line is refused as a scalar" \
+  '      while @error.nil? && @bytes[text_pos] == 33_u8' $'      bail("an alias, anchor or tag as a mapping key is not supported", key_pos) if @bytes[key_pos] == 33_u8\n      while @error.nil? && @bytes[text_pos] == 33_u8'
+par_proof prove_caught loneq "a lone '?' line is refused as a scalar" \
   'refusal of "? lone' \
-  $'if b == 63_u8 && lone\n      fail("an explicit \'?\' key is not supported", pos)' $'if b == 63_u8 && lone\n      fail("a scalar cannot start with \'?\'", pos)'
-prove_caught mergedup "a second '<<' merges as well" \
+  $'if b == 63_u8 && lone\n      bail("an explicit \'?\' key is not supported", pos)' $'if b == 63_u8 && lone\n      bail("a scalar cannot start with \'?\'", pos)'
+par_proof prove_caught mergedup "a second '<<' merges as well" \
   'accepted "merged:' \
   'if merge && merged' 'if merge && merged && false'
-prove_caught entry "'- b' after a key reads as text" \
+par_proof prove_caught entry "'- b' after a key reads as text" \
   'accepted "a: - b' \
   'if b == 45_u8 && lone' 'if b == 45_u8 && lone && false'
-prove_caught bracketkey "a key may start with what a scalar cannot start with" \
+par_proof prove_caught bracketkey "a key may start with what a scalar cannot start with" \
   'accepted "]: 1' \
   'elsif plain_first_refused?(b)' 'elsif false && plain_first_refused?(b)'
-prove_caught folded "a folded scalar drops its leading empty lines" \
+par_proof prove_caught folded "a folded scalar drops its leading empty lines" \
   "a folded scalar keeps its leading empty lines" \
   $'first = false\n          while blanks > 0' $'first = false\n          while blanks > 0 && false'
-prove_caught spaced "spaces past the indentation make an empty line" \
+par_proof prove_caught spaced "spaces past the indentation make an empty line" \
   "spaces past the indentation on a blank line are text" \
   'if start + spaces >= finish && spaces <= indent' 'if start + spaces >= finish'
-prove_caught tabindent "a tab after a block scalar's indentation counts as indentation" \
+par_proof prove_caught tabindent "a tab after a block scalar's indentation counts as indentation" \
   "a tab after a block scalar's indentation is text" \
   'content = @heads[look]' 'content = skip_blank(@starts[look])'
-prove_caught keep "the line after the stream's last line break is kept" \
+par_proof prove_caught keep "the line after the stream's last line break is kept" \
   "keep chomping adds no line after the stream's last line break" \
   'break if finish >= @size' 'break if finish >= @size && false'
-prove_caught esctab "folding trims escaped blanks" \
+par_proof prove_caught esctab "folding trims escaped blanks" \
   "an escaped tab before a folded line break stays" \
   'trim_trailing_blanks(hard)' 'trim_trailing_blanks(0)'
-prove_caught escbreak "an escaped line break folds like a plain one" \
+par_proof prove_caught escbreak "an escaped line break folds like a plain one" \
   "blanks before an escaped line break stay" \
   'next_quoted_line(opener, parent, flow, true)' 'next_quoted_line(opener, parent, flow, false)'
-prove_caught jsonkey "a quoted key in a flow sequence needs a blank after ':'" \
+par_proof prove_caught jsonkey "a quoted key in a flow sequence needs a blank after ':'" \
   "a quoted key in a flow sequence takes an adjacent ':'" \
   '(quoted_key || value_indicator?(pos, true, @ends[@line]))' '(value_indicator?(pos, true, @ends[@line]))'
-prove_caught flowfold "a plain scalar in a flow collection stops at its line end" \
+par_proof prove_caught flowfold "a plain scalar in a flow collection stops at its line end" \
   "a plain scalar folds across lines in a flow collection" \
   'while skip_blank(stop) >= @ends[@line]' 'while skip_blank(stop) >= @ends[@line] && false'
-prove_caught docend "a document's end marked more than once is refused" \
+par_proof prove_caught docend "a document's end marked more than once is refused" \
   "a document's end may be marked more than once" \
   $'          skip_blank_lines\n        end\n        implicit_allowed = true' $'          break\n        end\n        implicit_allowed = true'
-prove_caught rootscalar "a root block scalar must be indented" \
+par_proof prove_caught rootscalar "a root block scalar must be indented" \
   "a root block scalar may start at the first column" \
   $'      floor = parent + 1\n' $'      floor = parent + 1\n      floor = 1 if floor < 1\n'
-prove_caught tagbelow "a scalar tag alone on its line applies to the resolved node below" \
+par_proof prove_caught tagbelow "a scalar tag alone on its line applies to the resolved node below" \
   "a tag over an empty node tags the empty scalar" \
   'if tag.nil? || tag == "!!seq" || tag == "!!map"' 'if true'
-prove_caught flowempty "properties over nothing in a flow collection are refused" \
+par_proof prove_caught flowempty "properties over nothing in a flow collection are refused" \
   "properties over nothing in a flow collection are the empty scalar" \
   '(b == 44_u8 || b == 93_u8 || b == 125_u8) && !(anchor.nil? && tag.nil?)' '(b == 44_u8 || b == 93_u8 || b == 125_u8) && !(anchor.nil? && tag.nil?) && false'
-prove_caught comment "a plain scalar folds on past a comment" \
+par_proof prove_caught comment "a plain scalar folds on past a comment" \
   'accepted "a: b # c' \
   'break if skip_blank(@flow_end) < @ends[@line]' 'break if skip_blank(@flow_end) < @ends[@line] && false'
-prove_caught dashtext "a plain scalar's next line may not start with '- '" \
+par_proof prove_caught dashtext "a plain scalar's next line may not start with '- '" \
   "a plain scalar's next line may start with '- '" \
-  $'      if key_colon(look) >= 0\n' $'      if sequence_entry?(look)\n        fail("bad indentation of a sequence entry", @heads[look])\n        break\n      end\n      if key_colon(look) >= 0\n'
-prove_caught intkey "an Int32 never reaches an integer key" \
+  $'      if key_colon(look) >= 0\n' $'      if sequence_entry?(look)\n        bail("bad indentation of a sequence entry", @heads[look])\n        break\n      end\n      if key_colon(look) >= 0\n'
+par_proof prove_caught intkey "an Int32 never reaches an integer key" \
   "an Int32 reaches an integer key through []? and dig?" \
-  $'    return self[Any.new(index)] if kind == KIND_HASH\n    as_a[index]\n  end\n\n  def []?(index: Int32) -> Any?\n    return self[Any.new(index)]? if kind == KIND_HASH\n' \
-  $'    as_a[index]\n  end\n\n  def []?(index: Int32) -> Any?\n'
-prove_caught hash "a '#' starts a flow scalar" \
+  $'  def []?(index: Int32) -> TapeValue?\n    return self[TapeValue.new(index)]? if kind == KIND_HASH\n' \
+  $'  def []?(index: Int32) -> TapeValue?\n'
+par_proof prove_caught hash "a '#' starts a flow scalar" \
   'accepted "[1,#c' \
   '|| b == 62_u8 || b == 35_u8' '|| b == 62_u8'
-prove_caught flowentry "'? a' and '- a' read as text in a flow collection" \
+par_proof prove_caught flowentry "'? a' and '- a' read as text in a flow collection" \
   'accepted "[? a]' \
   'elsif (b == 63_u8 || b == 45_u8) && (pos + 1' 'elsif false && (b == 63_u8 || b == 45_u8) && (pos + 1'
-prove_caught aliasdepth "an alias's levels are not counted against the limit" \
+par_proof prove_caught aliasdepth "an alias's levels are not counted against the limit" \
   'accepted "a0: &a0 x' \
   'if deepest > DEPTH_LIMIT' 'if deepest > DEPTH_LIMIT && false'
-prove_caught escapes "the dump writes a byte order mark and C1 controls raw" \
+par_proof prove_caught escapes "the dump writes a byte order mark and C1 controls raw" \
   "a byte order mark is escaped when dumped" \
-  $'size : Int32) : Int32\n    b = bytes[i]' $'size : Int32) : Int32\n    return -1\n    b = bytes[i]'
-prove_caught c1 "a C1 control is read as text" \
+  $'size: Int32) -> Int32\n    b = bytes[i]' $'size: Int32) -> Int32\n    return -1\n    b = bytes[i]'
+par_proof prove_caught c1 "a C1 control is read as text" \
   'accepted "c1: b' \
   $'      return c.to_i32 if c >= 0x80_u8 && c <= 0x9F_u8 && c != 0x85_u8\n' ''
-prove_caught noncharacter "a noncharacter is read as text" \
+par_proof prove_caught noncharacter "a noncharacter is read as text" \
   'accepted "nc: b' \
   $'      return d.to_i32 - 0xBE + 0xFFFE if d == 0xBE_u8 || d == 0xBF_u8\n' ''
-prove_caught utf16 "a UTF-16 stream is refused for its first zero byte" \
+par_proof prove_caught utf16 "a UTF-16 stream is refused for its first zero byte" \
   "a UTF-16 stream is named by its byte order mark" \
   'if @size >= 2 && ((@bytes[0] == 0xFF_u8' 'if false && ((@bytes[0] == 0xFF_u8'
-prove_caught eofbreak "a block scalar ending the stream gets a line feed it lacks" \
+par_proof prove_caught eofbreak "a block scalar ending the stream gets a line feed it lacks" \
   "a literal entry ending the stream without a line break keeps no line feed it lacks" \
   'final = lines.size > 0 && @ends[last_content] < @size' 'final = lines.size > 0'
-prove_caught maphash "a mapping's hash sums its pairs unmixed" \
+par_proof prove_caught maphash "a mapping's hash sums its pairs unmixed" \
   "a 150 by 150 grid of mappings has at least 22,000 hashes" \
-  'value = value &+ {key, item}.hash' 'value = value &+ ((key.hash &* 31) &+ item.hash)'
-prove_caught mergespaced "a flow '<<' merges only with its ':' adjacent" \
+  'value = value &+ {key.hash, item.hash}.hash' 'value = value &+ ((key.hash &* 31) &+ item.hash)'
+par_proof prove_caught mergespaced "a flow '<<' merges only with its ':' adjacent" \
   "a merge key spaced from its ':' merges" \
   'key.kind == TapeValue::KIND_STRING && key.as_s == "<<"' 'key.kind == TapeValue::KIND_STRING && key.as_s == "<<" && @bytes[pos + 2] == 58_u8'
-prove_caught mergepair "a one-pair flow mapping keeps '<<' as a key" \
+par_proof prove_caught mergepair "a one-pair flow mapping keeps '<<' as a key" \
   "a merge in a one-pair flow mapping merges" \
   'if merge_key?(item_pos, item)' 'if false && merge_key?(item_pos, item)'
-prove_caught tabline "a tab after a continuation line's spaces is refused" \
+par_proof prove_caught tabline "a tab after a continuation line's spaces is refused" \
   "a tab after a continuation line's indentation separates" \
   $'      # and as a tab in the indentation.\n' \
-  $'      # and as a tab in the indentation.\n      if @tabbed[look]\n        fail("tab used for indentation", @heads[look])\n        break\n      end\n'
-prove_caught pairkey "a one-pair flow mapping takes a collection key" \
+  $'      # and as a tab in the indentation.\n      if @tabbed[look]\n        bail("tab used for indentation", @heads[look])\n        break\n      end\n'
+par_proof prove_caught pairkey "a one-pair flow mapping takes a collection key" \
   'accepted "[[a]: b]' \
   'if item.kind == TapeValue::KIND_ARRAY || item.kind == TapeValue::KIND_HASH' 'if false'
-prove_caught secondtag "a second tag replaces the first" \
+par_proof prove_caught secondtag "a second tag replaces the first" \
   'accepted "a: !!str !!int 1' \
-  'fail("a second tag", pos) unless tag.nil?' 'nil'
-prove_caught secondanchor "a second anchor in a flow collection replaces the first" \
+  'bail("a second tag", pos) unless tag.nil?' 'nil'
+par_proof prove_caught secondanchor "a second anchor in a flow collection replaces the first" \
   'refusal of "[&a &b 1, *a]' \
-  $'the `!!int`.\n        fail("a second anchor", pos) unless anchor.nil?' $'the `!!int`.\n        nil'
+  $'the `!!int`.\n        bail("a second anchor", pos) unless anchor.nil?' $'the `!!int`.\n        nil'
 
 # The derive's checks, each proven by a copy of the module with the site
 # that makes it hold patched away.
-prove_caught missingkey "a missing key reads as null" \
+par_proof prove_caught missingkey "a missing key reads as null" \
   "a missing field refused by name" \
   '        raise "YAML for #{ {{ declaration[:name] }} } has no key #{ {{ field[:name][1..] }}.inspect }" if yaml_found_{{ field[:name][1..].id }}.nil?' \
-  '        yaml_found_{{ field[:name][1..].id }} = ::Std::Yaml::Any.new(nil) if yaml_found_{{ field[:name][1..].id }}.nil?'
-prove_caught nulldefault "a null replaces a default its type does not admit" \
+  '        yaml_found_{{ field[:name][1..].id }} = ::Std::Yaml::TapeValue.new(nil) if yaml_found_{{ field[:name][1..].id }}.nil?' -1
+par_proof prove_caught nulldefault "a null replaces a default its type does not admit" \
   "a null for a field with a default its type does not admit keeps the default" \
   'if !yaml_found_{{ field[:name][1..].id }}.nil? && !yaml_found_{{ field[:name][1..].id }}.null?' \
   'if !yaml_found_{{ field[:name][1..].id }}.nil?'
-prove_caught nilable "a missing key for a nilable field is refused" \
+par_proof prove_caught nilable "a missing key for a nilable field is refused" \
   "a missing key for a nilable field without a default holds nil" \
   '\{% elsif {{ field[:type].nilable? }} %}' '\{% elsif false %}'
-prove_caught mapping "a derived type read from a sequence is refused as the Any refuses it" \
+par_proof prove_caught mapping "a derived type read from a sequence is refused as the Any refuses it" \
   "a sequence refused where a derived type is read" \
   'yaml.as_h? || raise "expected a mapping for' 'yaml.as_h || raise "expected a mapping for'
-prove_caught int32 "an integer past Int32 is narrowed" \
+par_proof prove_caught int32 "an integer past Int32 is narrowed" \
   "an integer past Int32 refused" \
   'raise "integer #{v} out of Int32 range" if v < -2147483648_i64 || v > 2147483647_i64' 'nil'
-prove_caught uint64 "a UInt64 past Int64 is written" \
+par_proof prove_caught uint64 "a UInt64 past Int64 is written" \
   "a UInt64 past Int64 refused when written" \
   'if val > 9223372036854775807_u64' 'if false'
-prove_caught keys "a hash's keys are written as text" \
-  "Any, integer keys, nil entries and an empty array written" \
-  'pairs[to_any(key)] = to_any(item)' 'pairs[Any.new(key.to_s)] = to_any(item)'
+par_proof prove_caught keys "a hash's keys are written as text" \
+  "TapeValue, integer keys, nil entries and an empty array written" \
+  'pairs[to_any(key, pool)] = to_any(item, pool)' 'pairs[to_any(key.to_s.copy_to(Program.tape), pool)] = to_any(item, pool)'
 prove_caught quote11 "a string a 1.1 reader takes for another kind is written plain" \
   "\"yes\" and \"22:30\" are quoted when written" \
   $'    return false if other_in_1_1?(text, bytes, size)\n' ''
@@ -421,7 +427,9 @@ prove_caught quote11 "a string a 1.1 reader takes for another kind is written pl
 # printed before any check of the derive can stop the program.
 echo
 echo "== proving the Python comparison can fail when 1.1 lookalikes are written plain"
-if [ -z "$PY" ]; then
+if [ -n "${RIS_SKIP_PROOFS:-}" ]; then
+  echo "  skipped: module unchanged (the quick gate)"
+elif [ -z "$PY" ]; then
   echo "  skipped: no working python3, so the broken copy could not be made"
 elif [ ! -f "$WORK/quote11.out" ]; then
   echo "  the broken copy was not run"
@@ -436,6 +444,8 @@ else
 fi
 
 echo
+par_wait
+
 if [ "$status" -eq 0 ]; then
   echo "the std/yaml exercise holds"
 else

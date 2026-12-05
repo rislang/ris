@@ -21,6 +21,50 @@ sections below and are listed here in order:
 
 ## 1. Programs first
 
+* test/cli/exercises.sh runs every exercise and fails on every failure.
+  These unresolved exercise failures were reproduced on 2026-12-04,
+  besides the items below:
+  - Every Array on the tape reserves 128 MiB of address space; about
+    500,000 retained (std_text_scale's 233,016 CSV rows) or made per
+    call and kept (X25519.shared: 40,019 mappings, 0 unmapped, at 1M
+    calls) exhaust it: "mapping failed". std_curve25519, std_text_scale.
+  - Owner-local growth (SPEC 1.1, compiler; on main too): in a def of
+    an owner class (one with an Array or builder field), a String grown
+    in place - a local returned, or a parameter appended to - takes a
+    fresh mapping per call that its round never frees: 1 MiB a call
+    stays. std/tar's take gathered into such a local, so an 8 GiB
+    entry kept 17 GB; it now gathers into a field (@gather) and
+    returns a dup. Repro: `class O; @a = Array(String).new; def b(n)
+    s = ""; s << "x" * n; s; end; end`, call o.b(1 << 20) in a loop,
+    watch VmRSS. Likely X25519.shared's kept mappings too.
+  - URI#user= and #password= store text made in the setter (SPEC 1.1),
+    so a program using them does not build. std_uri.
+  - The checker took the header CSVReader#headers answers for a view
+    of the row `next` clears (std_csv's oracle copies it), and a def
+    returning an @[OnTape] DerValue viewing its own scratch is accepted.
+  - std_rsa from its artifacts: `--use-rimod` refuses
+    std_rsa_exercise.ri:107, which builds from source (item below).
+  - std_exercise: std/io binds `lib LibPipe` (exempt it or move it to
+    socket); no exercise for fileserver, gc, http_head, log_text,
+    option_parser, query, ris_spec, weak_ref; std/gc cannot be written
+    as an artifact (it refuses its import); five list mutations (an
+    append that copies twice, each_cons_pair, chunk_while, reduce?)
+    pass.
+  - std modules the checker refuses: iterator.ri:231 (`result << item`
+    outlives its round), zip.ri:535 (`failed = piece`). std_iterator,
+    std_zip.
+  - An opaque handler Proc (item below, router.ri) keeps std_router
+    from building and std_acme and std_websocket from their artifacts.
+  - std_autocert_exercise.ri:40 `autocert_view` returns scratch
+    (SPEC 1.9); std_tls's program keeps Array(Tuple(Int32,
+    Array(UInt8))), refused as growing values. Both need a port.
+  - Rotted exercises (mutation sites or APIs gone; 2026-12-04 run):
+    std_big (karatsuba, parse/print split mutations), std_dns (SVCB
+    order and alias bound proofs), std_fuzz (11 errors: views for
+    Arrays, TLS config owners, Http::Server.handle private),
+    std_process (handlers in the child no longer caught), std_smtp
+    (read timeout patch).
+
 * std on the tape, found porting the HTTP handlers (drift report in
   doc/drafts/server-answer-features.md). Done 2026-11-20: Pattern views
   its text (no growing field, SPEC 2.1) and `match` writes into the

@@ -166,7 +166,7 @@ echo
 echo "== what the deque refuses"
 deque_panics_with() { # deque_panics_with <label> <name> <phrase> <expression>
   local label="$1" name="$2" phrase="$3" expression="$4"
-  printf 'module main\n\nimport std/deque::{Deque}\n\nd = Deque(Int32).new([1, 2, 3])\ne = Deque(Int32).new\nputs (%s).to_s\n' "$expression" > "$WORK/$name.ri"
+  printf 'module main\n\nimport std/deque::{Deque}\n\nd = Deque(Int32).new([1, 2, 3])\ne = Deque(Int32).new\nr = (%s)\nputs r.to_s\n' "$expression" > "$WORK/$name.ri"
   if ! "$RIS" build -o "$WORK/$name" "$WORK/$name.ri" > "$WORK/$name.build" 2>&1; then
     echo "  $label: the program did not build"
     sed -n '1,10p' "$WORK/$name.build"
@@ -205,6 +205,7 @@ deque_panics_with "a negative size" size_neg "negative size" 'Deque(Int32).new(-
 echo
 echo "== proving the checks can fail when the ring is broken"
 prove_fails() { # prove_fails <label> <name> <phrase> <python replace-expression>
+  proof_defer "${FUNCNAME[0]}" "$@" 2>/dev/null && return 0 # proof_jobs.sh
   local label="$1" name="$2" phrase="$3" replace="$4"
   mkdir -p "$WORK/$name/std"
   if [ -z "$PY" ]; then
@@ -249,7 +250,7 @@ open('$WORK/$name/std/deque.ri', 'w').write(broken)
 # slots, and the ring's cast of one panics before any check reads it.
 prove_fails "growth that misplaces the wrapped run" broken_growth "assertion failed for grown while wrapped" \
   "src.replace('move(old_cap + i, i)', 'move(old_cap + wrapped_count - 1 - i, i)', 1)"
-prove_fails "rotation the wrong way" broken_rotate "assertion failed for rotate with room" \
+prove_fails "rotation the wrong way" broken_rotate "assertion failed for a rotated copy" \
   "src.replace('push(shift)', 'unshift(pop)', 1)"
 # The element overwritten leaves the slot past it empty: the ring's read
 # of that nil slot is what refuses it, before the check compares.

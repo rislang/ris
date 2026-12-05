@@ -242,6 +242,7 @@ struct String
   end
 
   def chomp(char: Char) -> String
+    return chomp if char == '\n'
     ends_with?(char) ? self[0, bytesize - char.bytesize] : self
   end
 

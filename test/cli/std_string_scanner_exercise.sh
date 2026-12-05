@@ -45,10 +45,13 @@ status=0
 export RIS_PATH="$REPO/src${PSEP}$REPO/samples/ris"
 EXERCISE="$REPO/test/cli/std_string_scanner_exercise.ri"
 
+. "$REPO/test/cli/lib/shared_program.sh"
+
 build_and_run() {
   local label="$1" name="$2"
   shift 2
-  if ! "$RIS" build "$@" -o "$WORK/$name" "$EXERCISE" >"$WORK/$name.build.log" 2>&1; then
+  exercise_reuse "$name" && return 0
+  if ! "$RIS" build ${RIS_SHARED_PROGRAM_FLAG:+--release} "$@" -o "$WORK/$name" "$EXERCISE" >"$WORK/$name.build.log" 2>&1; then
     echo "$label: build failed"
     tail -12 "$WORK/$name.build.log"
     status=1
@@ -65,10 +68,11 @@ build_and_run() {
     status=1
     return 1
   fi
+  exercise_remember "$name" || { status=1; return 1; }
   return 0
 }
 
-echo "== the std/string_scanner exercise, plain build"
+echo "== the std/string_scanner exercise, program build"
 build_and_run "plain" scanner-plain
 if ! grep -q "ALL CHECKS PASSED" "$WORK/scanner-plain.out" 2>/dev/null; then
   echo "plain: ALL CHECKS PASSED missing"
@@ -87,7 +91,7 @@ done
 [ "$status" -eq 0 ] && echo "  sections reported"
 
 echo
-echo "== the same program with optimisation on (--release)"
+echo "== the release program"
 build_and_run "release" scanner-release --release >/dev/null
 if ! grep -q "ALL CHECKS PASSED" "$WORK/scanner-release.out" 2>/dev/null; then
   echo "release: ALL CHECKS PASSED missing"
@@ -125,7 +129,8 @@ RIS
 }
 refuses "an offset past the end" 's.offset = 11' "string_scanner: offset 11 is past the end of a string of 10 bytes"
 refuses "a negative offset" 's.offset = -1' "string_scanner: offset -1 is negative"
-refuses "an offset inside a character" 'StringScanner.new("中").offset = 2' "string_scanner: offset 2 is inside a character"
+refuses "an offset inside a character" 't = StringScanner.new("中")
+t.offset = 2' "string_scanner: offset 2 is inside a character"
 refuses "a group that is not there" 'puts s[3]' "string_scanner: the last match has no group 3 (it has 2)"
 refuses "a name that is not there" 'puts s["day"]' "string_scanner: the last match has no group named 'day'"
 refuses "a group of no match" 's.scan("x")
@@ -279,6 +284,7 @@ echo "== proving the checks can fail when the module is broken"
 # prove_broken <label> <phrase> <old> <new>: the exercise must fail on a
 # copy of the module with <old> replaced, at the check that names <phrase>.
 prove_broken() {
+  proof_defer "${FUNCNAME[0]}" "$@" 2>/dev/null && return 0 # proof_jobs.sh
   rm -rf "$WORK/patched"
   mkdir -p "$WORK/patched/std"
   if [ -z "$PY" ]; then
@@ -313,7 +319,7 @@ prove_broken "a scan that searches ahead" "scan does not search ahead" \
   '    data = pattern.match_at(@string, @offset)' '    data = pattern.match(@string, @offset)'
 # A string compared by its length alone.
 prove_broken "a string pattern that is not compared" "nor for a char" \
-  '      return forget if src[i] != want[i]
+  '      return forget if @string.byte_at(@offset + i) != pattern.byte_at(i)
 ' ''
 # `scan_until` takes everything up to the match's end, not the match.
 prove_broken "scan_until answering the match alone" "scan_until a regex" \

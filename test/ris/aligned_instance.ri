@@ -1,0 +1,41 @@
+# A class instance on the tape starts on 16 bytes: a UInt128 field is
+# stored with an aligned SSE move under --release, and an instance 8
+# bytes off ended the program in a segmentation fault (std/hpke's
+# HpkeCipher, test/cli/std_hpke_exercise.sh).
+module aligned_instance
+
+import std/int
+
+# Eight bytes: the next object would start 8 bytes off 16.
+class Pad
+  getter size: Int32
+
+  def initialize(@size: Int32)
+  end
+end
+
+class Counter
+  @sequence: UInt128 = 0_u128
+  @mark: UInt8 = 0_u8
+
+  def reset(mark: UInt8) -> Nil
+    @mark = mark
+    @sequence = 0_u128
+  end
+
+  def sequence -> UInt128
+    @sequence
+  end
+end
+
+total = 0_u128
+round = 0
+while round < 8
+  # An eight-byte object first, so the next one would land 8 bytes off.
+  pad = Pad.new(round + 1)
+  counter = Counter.new
+  counter.reset(pad.size.to_u8)
+  total = total + counter.sequence + pad.size.to_u128
+  round = round + 1
+end
+puts total == 36_u128 ? "aligned_instance ok" : "aligned_instance: #{total}"

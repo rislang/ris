@@ -214,6 +214,7 @@ echo "== proving the checks can fail, one broken method at a time"
 # would otherwise read as a pass - and the exercise then has to exit non-zero
 # at the check that names the method.
 prove_fails() { # prove_fails <label> <dir> <file> <phrase> <sed script>
+  proof_defer "${FUNCNAME[0]}" "$@" 2>/dev/null && return 0 # proof_jobs.sh
   local label="$1" dir="$2" file="$3" phrase="$4" script="$5"
   mkdir -p "$WORK/$dir/ris"
   cp -R "$REPO/src/ris/." "$WORK/$dir/ris/"
@@ -404,6 +405,7 @@ echo "== and the check that keeps the processor out of it"
 # 127, the same as a command it could not find, so the code is read whole
 # through PowerShell.
 prove_traps() { # prove_traps <label> <dir> <sed script>
+  proof_defer "${FUNCNAME[0]}" "$@" 2>/dev/null && return 0 # proof_jobs.sh
   local label="$1" dir="$2" script="$3"
   mkdir -p "$WORK/$dir/ris"
   cp -R "$REPO/src/ris/." "$WORK/$dir/ris/"

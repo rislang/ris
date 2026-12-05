@@ -48,6 +48,7 @@ esac
 trap 'rm -rf "$WORK"' EXIT
 
 status=0
+. "$REPO/test/cli/lib/par.sh"
 export RIS_PATH="$REPO/src${PSEP}$REPO/samples/ris"
 
 # The archives Python writes, each with the `.expect` Python reads from
@@ -342,10 +343,13 @@ then
   exit 1
 fi
 
+. "$REPO/test/cli/lib/shared_program.sh"
+
 build_and_run() {
   local label="$1" name="$2"
   shift 2
-  if ! "$RIS" build "$@" -o "$WORK/$name" "$REPO/test/cli/std_zip_exercise.ri" \
+  exercise_reuse "$name" && return 0
+  if ! "$RIS" build ${RIS_SHARED_PROGRAM_FLAG:+--release} "$@" -o "$WORK/$name" "$REPO/test/cli/std_zip_exercise.ri" \
        >"$WORK/$name.build.log" 2>&1; then
     echo "$label: build failed"
     tail -12 "$WORK/$name.build.log"
@@ -360,10 +364,11 @@ build_and_run() {
     status=1
     return 1
   fi
+  exercise_remember "$name" || { status=1; return 1; }
   return 0
 }
 
-echo "== the std/zip exercise, plain build"
+echo "== the std/zip exercise, program build"
 build_and_run "plain" zip-plain
 if ! grep -q "ALL CHECKS PASSED" "$WORK/zip-plain.out" 2>/dev/null; then
   echo "plain: ALL CHECKS PASSED missing"
@@ -482,7 +487,7 @@ if command -v unzip >/dev/null 2>&1; then
 fi
 
 echo
-echo "== the same program with optimisation on (--release)"
+echo "== the release program"
 build_and_run "release" zip-release --release >/dev/null
 if ! grep -q "ALL CHECKS PASSED" "$WORK/zip-release.out" 2>/dev/null; then
   echo "release: ALL CHECKS PASSED missing"
@@ -575,6 +580,7 @@ echo "== proving the checks can fail when the module is broken"
 # copy of the module with <old> replaced, at the check that names <phrase>.
 mutations=0
 prove_broken() {
+  proof_defer "${FUNCNAME[0]}" "$@" 2>/dev/null && return 0 # proof_jobs.sh
   mutations=$((mutations + 1))
   rm -rf "$WORK/patched"
   mkdir -p "$WORK/patched/std"
@@ -606,66 +612,66 @@ PY
     status=1
   fi
 }
-prove_broken "a CRC-32 never compared" "a flipped byte is refused by its CRC-32" \
+par_proof prove_broken "a CRC-32 never compared" "a flipped byte is refused by its CRC-32" \
   'unless @crc == @entry.crc32' 'unless true'
-prove_broken "the last piece handed out before the end is checked" "a bad last piece is not handed out" \
+par_proof prove_broken "the last piece handed out before the end is checked" "a bad last piece is not handed out" \
   'if piece.empty? || ended?' 'if piece.empty?'
-prove_broken "content inflating past its declared size" "inflating past the declared size" \
+par_proof prove_broken "content inflating past its declared size" "inflating past the declared size" \
   'if piece.bytesize.to_i64 > @entry.size - @got' 'if false'
-prove_broken "overlapping entries not checked at open" "overlapping entries refused at open" \
+par_proof prove_broken "overlapping entries not checked at open" "overlapping entries refused at open" \
   'if e.compressed_size > stop - e.offset - span' 'if false'
-prove_broken "no limit on the total size" "the limit refuses one byte less" \
+par_proof prove_broken "no limit on the total size" "the limit refuses one byte less" \
   'if size > limit - total' 'if false'
-prove_broken "an encrypted entry read" "encrypted refused" \
+par_proof prove_broken "an encrypted entry read" "encrypted refused" \
   'which this reader does not decrypt") if entry.encrypted?' 'which this reader does not decrypt") if false'
-prove_broken "a local header naming another file" "a local name that is not the directory's" \
+par_proof prove_broken "a local header naming another file" "a local name that is not the directory's" \
   'unless local_name == entry.raw_name' 'unless true'
-prove_broken "a data descriptor's CRC-32 never compared" "descriptor CRC that disagrees" \
+par_proof prove_broken "a data descriptor's CRC-32 never compared" "descriptor CRC that disagrees" \
   'unless said == @entry.crc32' 'unless true'
-prove_broken "a name climbing out with .. extracted" "zip slip ../evil.txt" \
+par_proof prove_broken "a name climbing out with .. extracted" "zip slip ../evil.txt" \
   '    return "the name climbs out with .." if name.split('"'"'/'"'"').includes?("..")
 ' ''
-prove_broken "the end record scan taking a false one in the comment" "py-fakesig.zip: entries as Python read them" \
+par_proof prove_broken "the end record scan taking a false one in the comment" "py-fakesig.zip: entries as Python read them" \
   '        return at if reach == n
 ' ''
-prove_broken "the ZIP64 locator ignored" "70000 entries" \
+par_proof prove_broken "the ZIP64 locator ignored" "70000 entries" \
   'if ZipBytes.u32(lp, 0) == ZipBytes::LOCATOR64' 'if false'
-prove_broken "the ZIP64 field read out of order" "ZIP64 forced" \
+par_proof prove_broken "the ZIP64 field read out of order" "ZIP64 forced" \
   'usize = ZipBytes.u64(p, f)' 'usize = ZipBytes.u64(p, f + 8)'
-prove_broken "code page 437 with a wrong é" "code page 437 decoded" \
+par_proof prove_broken "code page 437 with a wrong é" "code page 437 decoded" \
   '0xc7, 0xfc, 0xe9,' '0xc7, 0xfc, 0xe8,'
-prove_broken "a UTF-8 name written without bit 11" "utf8 flag set for a non-ASCII name" \
+par_proof prove_broken "a UTF-8 name written without bit 11" "utf8 flag set for a non-ASCII name" \
   'return 0x800 if p[i] >= 0x80_u8' 'return 0 if p[i] >= 0x80_u8'
-prove_broken "a stale Unicode Path field taken" "py-unicode-path.zip: entries as Python read them" \
+par_proof prove_broken "a stale Unicode Path field taken" "py-unicode-path.zip: entries as Python read them" \
   'if ZipBytes.u32(p, body + 1) == CRC32.checksum(raw)' 'if true'
-prove_broken "a streamed entry written without its descriptor flag" "streamed entries carry a data descriptor" \
+par_proof prove_broken "a streamed entry written without its descriptor flag" "streamed entries carry a data descriptor" \
   'flags = name_flags(name) | 8' 'flags = name_flags(name)'
-prove_broken "seconds written whole, not in two-second steps" "modification time" \
+par_proof prove_broken "seconds written whole, not in two-second steps" "modification time" \
   '(t.second // 2)}' 't.second}'
 # The other methods.
-prove_broken "xz not among the methods read" "py-xz.zip" \
+par_proof prove_broken "xz not among the methods read" "py-xz.zip" \
   '|| m == 93 || m == 95' '|| m == 93'
-prove_broken "an LZMA entry's own header handed to the decoder" "py-lzma.zip" \
+par_proof prove_broken "an LZMA entry's own header handed to the decoder" "py-lzma.zip" \
   'skip = method == 14 ? 9_i64 : 0_i64' 'skip = method == 14 ? 4_i64 : 0_i64'
-prove_broken "LZMA properties of any size taken" "LZMA properties that are not five bytes" \
+par_proof prove_broken "LZMA properties of any size taken" "LZMA properties that are not five bytes" \
   'unless props == 5' 'if false'
-prove_broken "bit 1 ignored, an LZMA entry always ended by its size" "an LZMA entry with bit 1 is read to its marker" \
+par_proof prove_broken "bit 1 ignored, an LZMA entry always ended by its size" "an LZMA entry with bit 1 is read to its marker" \
   'size = entry.flags & 2 != 0 ? 0xffffffffffffffff_u64 : entry.size.to_u64' 'size = entry.size.to_u64'
-prove_broken "bit 1 ignored, an LZMA entry always ended by a marker" "an LZMA entry without bit 1 ends at its size" \
+par_proof prove_broken "bit 1 ignored, an LZMA entry always ended by a marker" "an LZMA entry without bit 1 ends at its size" \
   'size = entry.flags & 2 != 0 ? 0xffffffffffffffff_u64 : entry.size.to_u64' 'size = 0xffffffffffffffff_u64'
-prove_broken "Zstandard held to ZstdReader's 8 MiB window" "wide-22.txt" \
+par_proof prove_broken "Zstandard held to ZstdReader's 8 MiB window" "wide-22.txt" \
   'ZSTD_WINDOW = 536870912' 'ZSTD_WINDOW = 8388608'
-prove_broken "LZMA held to XzReader's 64 MiB dictionary" "a 256 MiB LZMA dictionary" \
+par_proof prove_broken "LZMA held to XzReader's 64 MiB dictionary" "a 256 MiB LZMA dictionary" \
   'XzReader::DICT_MAX) do' 'XzReader::DICT_LIMIT) do'
-prove_broken "bzip2 written needing 4.5 or less" "bzip2 needs version 4.6" \
+par_proof prove_broken "bzip2 written needing 4.5 or less" "bzip2 needs version 4.6" \
   'return 46 if method == 12' 'return 46 if false'
-prove_broken "Zstandard written needing 2.0" "zstd needs version 6.3" \
+par_proof prove_broken "Zstandard written needing 2.0" "zstd needs version 6.3" \
   'return 63 if method == 93' 'return 63 if false'
-prove_broken "bzip2 asked for and the entry stored" "bzip2 written" \
+par_proof prove_broken "bzip2 asked for and the entry stored" "bzip2 written" \
   'when ZipMethod::Bzip2     then Bzip2.compress(data)' 'when ZipMethod::Bzip2     then data'
-prove_broken "Zstandard asked for and the entry bzip2" "zstd written" \
+par_proof prove_broken "Zstandard asked for and the entry bzip2" "zstd written" \
   'when ZipMethod::Zstandard then Zstd.compress(data)' 'when ZipMethod::Zstandard then Bzip2.compress(data)'
-prove_broken "a decoder's sentence dropped from its refusal" "a stored entry said to be bzip2" \
+par_proof prove_broken "a decoder's sentence dropped from its refusal" "a stored entry said to be bzip2" \
   'ZipError.new("zip: #{@entry.name.inspect}: #{got.message}")' 'ZipError.new("zip: #{@entry.name.inspect}")'
 
 echo
@@ -685,9 +691,16 @@ if [ -x "$REPO/bin/crystal" ]; then
   fi
 fi
 apart=""
+# The three typechecks run at once, each with its own log.
 for target in x86_64-linux-gnu aarch64-linux-gnu x86_64-linux-musl; do
-  if ! "$RIS" build --no-codegen --target "$target" -o "$WORK/cross" "$REPO/test/cli/std_zip_exercise.ri" >"$WORK/cross.log" 2>&1; then
-    echo "  $target: $(grep -m1 -E 'Error|BUG' "$WORK/cross.log")"
+  { "$RIS" build --no-codegen --target "$target" -o "$WORK/cross-$target" "$REPO/test/cli/std_zip_exercise.ri" >"$WORK/cross-$target.log" 2>&1
+    echo $? >"$WORK/cross-$target.rc"; } &
+  cross_pids="${cross_pids:-} $!"
+done
+wait $cross_pids
+for target in x86_64-linux-gnu aarch64-linux-gnu x86_64-linux-musl; do
+  if [ "$(cat "$WORK/cross-$target.rc" 2>/dev/null)" != 0 ]; then
+    echo "  $target: $(grep -m1 -E 'Error|BUG' "$WORK/cross-$target.log")"
     apart="$apart $target"
   fi
 done
@@ -717,6 +730,9 @@ else
 fi
 
 echo
+par_wait
+mutations=$PAR_DONE
+
 if [ "$status" -eq 0 ]; then
   echo "the std/zip exercise holds ($mutations broken copies caught)"
 else

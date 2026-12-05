@@ -293,6 +293,27 @@ split_error = first_error(split_reader)
 assert_str "csv: unexpected quote at line 1, column 65537", (split_error ? split_error.message : "none"), "a column counted across chunks in characters"
 puts "  three dialects of random rows both ways, through a string and a stream; fields split across chunks"
 
+# A line of /proc/self/status in KiB (VmHWM: the peak resident memory,
+# VmRSS: the resident now); 0 where /proc is missing.
+def status_kib(field: String) -> Int64
+  return 0_i64 unless File.exists?("/proc/self/status")
+  File.read("/proc/self/status").each_line do |line|
+    if line.starts_with?(field)
+      return line[field.bytesize, line.bytesize - field.bytesize].strip.chomp(" kB").strip.to_i64
+    end
+  end
+  0_i64
+end
+
+# The peak set back to what is resident now (Linux 4.0's clear_refs 5),
+# and that resident size: the peak after it, less this, is what the code
+# between held at most.
+def peak_reset -> Int64
+  return 0_i64 unless File.exists?("/proc/self/clear_refs")
+  File.write("/proc/self/clear_refs", "5")
+  status_kib("VmRSS:")
+end
+
 # A stream is read through a 64 KiB window and one field buffer, both
 # reused, so what stays alive is a row, not the file: written here and
 # read back, 51 MB of rows kept 90 KB alive at the most between
@@ -314,8 +335,9 @@ end
 sink.close
 size = File.size(big)
 assert_true size > 50_000_000_i64, "the file is past 50 MB (#{size} bytes)"
-base = RisRegion.tape_bytes(1_u64)
-most = 0_u64
+# Measured by the peak resident memory (Linux): a chunk read lives in
+# its own reservation, which the tape's cursor does not see.
+rss = peak_reset
 input = File.open(big)
 reader = CSVReader.new(input)
 count = 0
@@ -324,10 +346,6 @@ per_row_before = 0_u64
 while got = reader.next_row.or_panic
   count = count + 1
   checksum = checksum + got[0].to_i.to_i64 + got[1].bytesize.to_i64
-  if count % 50_000 == 0
-    kept = RisRegion.tape_bytes(1_u64)
-    most = kept - base if kept > base && kept - base > most
-  end
   # Rows read with the collector held back, well into the file: what a
   # row costs, the window and the field buffer long since allocated.
   if count == 100_000
@@ -343,7 +361,8 @@ input.close
 File.delete(big)
 assert_true count == 650_000, "every row read back (#{count})"
 assert_true checksum == expected, "the rows' fields read back"
-assert_true most < 1_048_576_u64, "reading #{size} bytes keeps #{most} bytes alive, under 1 MiB"
+most = status_kib("VmHWM:") - rss
+assert_true most < 1024_i64, "reading #{size} bytes keeps #{most} KiB alive, under 1 MiB"
 puts "  650000 rows, #{size // 1_000_000} MB, kept under 1 MiB while read, under 1 KiB allocated a row"
 
 puts "\nALL CHECKS PASSED"

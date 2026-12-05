@@ -44,10 +44,13 @@ trap 'rm -rf "$WORK"' EXIT
 status=0
 export RIS_PATH="$REPO/src${PSEP}$REPO/samples/ris"
 
+. "$REPO/test/cli/lib/shared_program.sh"
+
 build_and_run() {
   local label="$1" name="$2"
   shift 2
-  if ! "$RIS" build "$@" -o "$WORK/$name" "$REPO/test/cli/std_colorize_exercise.ri" \
+  exercise_reuse "$name" && return 0
+  if ! "$RIS" build ${RIS_SHARED_PROGRAM_FLAG:+--release} "$@" -o "$WORK/$name" "$REPO/test/cli/std_colorize_exercise.ri" \
        >"$WORK/$name.build.log" 2>&1; then
     echo "$label: build failed"
     tail -12 "$WORK/$name.build.log"
@@ -62,10 +65,11 @@ build_and_run() {
     status=1
     return 1
   fi
+  exercise_remember "$name" || { status=1; return 1; }
   return 0
 }
 
-echo "== the std/colorize exercise, plain build"
+echo "== the std/colorize exercise, program build"
 build_and_run "plain" colorize-plain
 if ! grep -q "ALL CHECKS PASSED" "$WORK/colorize-plain.out" 2>/dev/null; then
   echo "plain: missing pass sentinel"
@@ -83,7 +87,7 @@ done
 [ "$status" -eq 0 ] && echo "  sections reported"
 
 echo
-echo "== the same program with optimisation on (--release)"
+echo "== the release program"
 build_and_run "release" colorize-release --release >/dev/null
 if ! grep -q "ALL CHECKS PASSED" "$WORK/colorize-release.out" 2>/dev/null; then
   echo "release: missing pass sentinel"
@@ -213,7 +217,8 @@ caught_at() {
   fi
 }
 
-if [ -n "$PY" ]; then
+# The quick gate skips these proofs when the module is unchanged.
+if [ -n "$PY" ] && [ -z "${RIS_SKIP_PROOFS:-}" ]; then
   if broken_copy inspect 'wrap(@target.inspect)' 'wrap(@target.to_s)'; then
     caught_at inspect "inspect written as to_s" "inspect wraps the target's inspect"
   else

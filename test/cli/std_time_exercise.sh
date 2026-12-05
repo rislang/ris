@@ -78,6 +78,7 @@ for candidate in python3 python; do
 done
 
 status=0
+. "$REPO/test/cli/lib/par.sh"
 
 # Ensure RIS_PATH can find std modules in src/ and samples/ris/
 export RIS_PATH="$REPO/src${PSEP}$REPO/samples/ris"
@@ -242,6 +243,7 @@ fi
 # original first: a replacement that matches nothing would leave the module
 # whole, and the proof would pass while proving nothing.
 format_break_caught() { # format_break_caught <label> <name> <old> <new>
+  proof_defer "${FUNCNAME[0]}" "$@" 2>/dev/null && return 0 # proof_jobs.sh
   local label="$1" name="$2"
   if [ -z "$PY" ]; then
     echo "  $label: skipped, no working python3 to make the broken copy"
@@ -266,49 +268,49 @@ open(os.environ['DST'], 'w').write(content.replace(old, os.environ['NEW']))
 
 echo
 echo "== negative proofs: broken parts of Time::Format are caught"
-format_break_caught "a month name read one month early" month_name \
+par_proof format_break_caught "a month name read one month early" month_name \
   '    @month = index + 1' '    @month = index'
-format_break_caught "an offset written the wrong way" format_offset \
+par_proof format_break_caught "an offset written the wrong way" format_offset \
   'local = time.seconds + @offset.to_i64' 'local = time.seconds - @offset.to_i64'
-format_break_caught "an offset read the wrong way" parse_offset \
+par_proof format_break_caught "an offset read the wrong way" parse_offset \
   '                    wall - offset.to_i64
                   elsif location' '                    wall + offset.to_i64
                   elsif location'
-format_break_caught "text after the pattern accepted" trailing \
+par_proof format_break_caught "text after the pattern accepted" trailing \
   'return true if @pos >= @len
-        fail("unexpected text after the time")' 'return true'
-format_break_caught "RFC 850's two-digit year read without RFC 9110's rule" recent_year \
+        bail("unexpected text after the time")' 'return true'
+par_proof format_break_caught "RFC 850's two-digit year read without RFC 9110's rule" recent_year \
   'year > now + 50_i64 ? year - 100_i64 : year' 'year'
-format_break_caught "a day the month does not have accepted" month_day \
+par_proof format_break_caught "a day the month does not have accepted" month_day \
   'if @day < 1 || @day > last' 'if @day < 1'
-format_break_caught "an ISO week counted from the wrong Monday" iso_week \
+par_proof format_break_caught "an ISO week counted from the wrong Monday" iso_week \
   'week = (day_of_year - day_of_week + 10) // 7' 'week = (day_of_year - day_of_week + 11) // 7'
-format_break_caught "the afternoon an hour short" twelve_hour \
+par_proof format_break_caught "the afternoon an hour short" twelve_hour \
   'hour += 12 unless hour == 12' 'hour += 11 unless hour == 12'
 
 echo
 echo "== negative proofs: broken parts of Time::Location are caught"
-format_break_caught "a rule's Sunday counted from the wrong weekday" rule_weekday \
+par_proof format_break_caught "a rule's Sunday counted from the wrong weekday" rule_weekday \
   'weekday = Time.floor_mod(first + 4_i64, 7_i64)' 'weekday = Time.floor_mod(first + 3_i64, 7_i64)'
-format_break_caught "a TZif footer passed over" footer \
+par_proof format_break_caught "a TZif footer passed over" footer \
   'if width == 8 && stop < size && p[stop] == 10_u8' 'if false'
-format_break_caught "the version 2 block read where version 1's is" version_two \
+par_proof format_break_caught "the version 2 block read where version 1's is" version_two \
   '      at = 44 + first
 ' '      at = 0
 '
-format_break_caught "a 32-bit word read unsigned" signed_word \
+par_proof format_break_caught "a 32-bit word read unsigned" signed_word \
   'value = u32(p, at)
     value >= 2147483648_i64 ? value - 4294967296_i64 : value' 'value = u32(p, at)
     value'
-format_break_caught "a header's counts trusted" header_counts \
+par_proof format_break_caught "a header's counts trusted" header_counts \
   'return nil if count > 1000000_i64 ||' 'return nil if false ||'
-format_break_caught "a repeated wall time read as the later instant" resolve_earlier \
+par_proof format_break_caught "a repeated wall time read as the later instant" resolve_earlier \
   'best = candidate if lookup_range(candidate)[0].offset == offset && candidate < best' 'best = candidate if lookup_range(candidate)[0].offset == offset && candidate > best'
-format_break_caught "a day shifted by 24 hours rather than on the wall clock" shift_wall \
-  'moved = Time.new(@location.resolve(date), @nanoseconds, @location)' 'moved = Time.new(date - @offset.to_i64, @nanoseconds, @location)'
+par_proof format_break_caught "a day shifted by 24 hours rather than on the wall clock" shift_wall \
+  'moved = @location.resolve(date)' 'moved = date - @offset.to_i64'
 # Issue #133: Windows' Bias is a signed LONG, and Turkey's -180 read
 # unsigned is 4294967116, which `Location.local` panicked on.
-format_break_caught "a Windows bias read unsigned" windows_bias \
+par_proof format_break_caught "a Windows bias read unsigned" windows_bias \
   '(p[at + 3].to_i64 << 24)
     value >= 2147483648_i64 ? value - 4294967296_i64 : value' '(p[at + 3].to_i64 << 24)
     value'
@@ -486,19 +488,19 @@ time_panics_with() { # time_panics_with <label> <name> <phrase> <expression>
   fi
   printf '  %s: exits 1 at "%s"\n' "$label" "$(sed -n '1p' "$WORK/$name.out" | sed 's/^ris: panic: //')"
 }
-time_panics_with "a day the month does not have, parsed" parse_feb30 "invalid day in RFC 3339 string: 30" \
+par time_panics_with "a day the month does not have, parsed" parse_feb30 "invalid day in RFC 3339 string: 30" \
   'Time.parse_rfc3339("2024-02-30T00:00:00Z").to_rfc3339'
-time_panics_with "a thirteenth month, parsed" parse_m13 "invalid month in RFC 3339 string: 13" \
+par time_panics_with "a thirteenth month, parsed" parse_m13 "invalid month in RFC 3339 string: 13" \
   'Time.parse_rfc3339("2024-13-01T00:00:00Z").to_rfc3339'
-time_panics_with "a 25th hour, parsed" parse_h25 "invalid hour in RFC 3339 string: 25" \
+par time_panics_with "a 25th hour, parsed" parse_h25 "invalid hour in RFC 3339 string: 25" \
   'Time.parse_rfc3339("2024-01-01T25:00:00Z").to_rfc3339'
-time_panics_with "fraction digits the format cannot print" frac12 "fraction_digits must be 0, 3, 6 or 9, not 12" \
+par time_panics_with "fraction digits the format cannot print" frac12 "fraction_digits must be 0, 3, 6 or 9, not 12" \
   'Time.utc(2024, 1, 1).to_rfc3339(12)'
-time_panics_with "an eighth day of the week" dow8 "invalid day of week: 8" \
+par time_panics_with "an eighth day of the week" dow8 "invalid day of week: 8" \
   'DayOfWeek.new(8).to_s'
 # A millisecond and a nanosecond past one second between them carried into
 # the next second, day and year in silence.
-time_panics_with "a fraction past one second" utc_frac "invalid millisecond + nanosecond: 999 ms and 999999999 ns are past one second" \
+par time_panics_with "a fraction past one second" utc_frac "invalid millisecond + nanosecond: 999 ms and 999999999 ns are past one second" \
   'Time.utc(2024, 12, 31, 23, 59, 59, 999, 999999999).to_rfc3339(9)'
 # Text after the offset was never looked at: `...Zjunk` and `...+05:30:00`
 # parsed. An offset is 00..23 hours and 00..59 minutes: `+99:99` moved the
@@ -506,55 +508,55 @@ time_panics_with "a fraction past one second" utc_frac "invalid millisecond + na
 # module's sentence, at the constructor and in the parser, where it used to
 # be the prelude's "arithmetic overflow" from `year` or `to_rfc3339`; and
 # so is a span or a sum the Int64 seconds do not hold.
-time_panics_with "text after the timezone" parse_junk "trailing text after the timezone in RFC 3339 string" \
+par time_panics_with "text after the timezone" parse_junk "trailing text after the timezone in RFC 3339 string" \
   'Time.parse_rfc3339("2024-02-29T12:00:00Zjunk").to_rfc3339'
-time_panics_with "seconds in the offset" parse_tzsec "trailing text after the timezone in RFC 3339 string" \
+par time_panics_with "seconds in the offset" parse_tzsec "trailing text after the timezone in RFC 3339 string" \
   'Time.parse_rfc3339("2024-02-29T12:00:00+05:30:00").to_rfc3339'
-time_panics_with "a 99:99 offset" parse_tz99 "invalid timezone offset in RFC 3339 string: 99:99" \
+par time_panics_with "a 99:99 offset" parse_tz99 "invalid timezone offset in RFC 3339 string: 99:99" \
   'Time.parse_rfc3339("2024-02-29T12:00:00+99:99").to_rfc3339'
-time_panics_with "a 24:00 offset" parse_tz24 "invalid timezone offset in RFC 3339 string: 24:00" \
+par time_panics_with "a 24:00 offset" parse_tz24 "invalid timezone offset in RFC 3339 string: 24:00" \
   'Time.parse_rfc3339("2024-02-29T12:00:00+24:00").to_rfc3339'
 # A designator of several bytes is named whole: its lead byte alone, as a
 # character of its own, was `Â` for `²`.
-time_panics_with "milliseconds past an Int64" unix_ms_far "is past the milliseconds an Int64 holds" \
+par time_panics_with "milliseconds past an Int64" unix_ms_far "is past the milliseconds an Int64 holds" \
   'Time.utc(300000000, 1, 1).to_unix_ms'
-time_panics_with "a designator of two bytes" parse_tz_utf8 "invalid timezone designator in RFC 3339: ²" \
+par time_panics_with "a designator of two bytes" parse_tz_utf8 "invalid timezone designator in RFC 3339: ²" \
   'Time.parse_rfc3339("2024-02-29T12:30:45²Z").to_rfc3339'
 # The 808 milliseconds above Int64::MIN answer now; the one below it is
 # still refused.
-time_panics_with "the millisecond below Int64::MIN" unix_ms_min "-9223372036854776 seconds from the epoch is past the milliseconds an Int64 holds" \
+par time_panics_with "the millisecond below Int64::MIN" unix_ms_min "-9223372036854776 seconds from the epoch is past the milliseconds an Int64 holds" \
   'Time.unix(-9223372036854776_i64, 191999999).to_unix_ms'
-time_panics_with "a year past Int32, parsed" parse_y2g "year out of range in RFC 3339 string" \
+par time_panics_with "a year past Int32, parsed" parse_y2g "year out of range in RFC 3339 string" \
   'Time.parse_rfc3339("2147483648-01-01T00:00:00Z").to_rfc3339'
-time_panics_with "a year past Int32, from the epoch" unix_1e17 "year out of range" \
+par time_panics_with "a year past Int32, from the epoch" unix_1e17 "year out of range" \
   'Time.unix(100000000000000000_i64).to_rfc3339'
-time_panics_with "the last Int64 second" unix_max "year out of range" \
+par time_panics_with "the last Int64 second" unix_max "year out of range" \
   'Time.unix(9223372036854775807_i64).year'
-time_panics_with "the first Int64 second" unix_min "year out of range" \
+par time_panics_with "the first Int64 second" unix_min "year out of range" \
   'Time.unix(-9223372036854775808_i64).to_rfc3339'
 # A refusal after the carry names the count after it: it named the count
 # before, a second the module had just accepted.
-time_panics_with "the last second's last nanosecond and one more" max_carry "year out of range: 67767976233532800 seconds from the epoch" \
+par time_panics_with "the last second's last nanosecond and one more" max_carry "year out of range: 67767976233532800 seconds from the epoch" \
   '(Time.unix(67767976233532799_i64, 999999999) + Span.nanoseconds(1_i64)).to_rfc3339'
-time_panics_with "a span sum past Int64" span_add "Span overflows" \
+par time_panics_with "a span sum past Int64" span_add "Span overflows" \
   'Span.seconds(9223372036854775807_i64) + Span.seconds(1_i64)'
-time_panics_with "a day count past Int64 seconds" span_days "Span overflows" \
+par time_panics_with "a day count past Int64 seconds" span_days "Span overflows" \
   'Span.days(106751991167301_i64)'
-time_panics_with "the negation of the smallest span" span_neg "Span overflows" \
+par time_panics_with "the negation of the smallest span" span_neg "Span overflows" \
   '-Span.seconds(-9223372036854775808_i64)'
-time_panics_with "a time plus a span past Int64" time_add "Span overflows" \
+par time_panics_with "a time plus a span past Int64" time_add "Span overflows" \
   'Time.utc(2024, 1, 1) + Span.seconds(9223372036854775807_i64)'
 # The program's own mistakes in `Time::Format` panic, as the constructor's
 # do: an offset of a day or more, a week the year does not have, an offset
 # RFC 3339 cannot write, a shift past the years an Int32 holds. Bad text is
 # not among them: that is a `TimeParseError`, which the exercise checks.
-time_panics_with "an offset of a day" offset_day "offset out of range: 86400 seconds is a day or more from UTC" \
+par time_panics_with "an offset of a day" offset_day "offset out of range: 86400 seconds is a day or more from UTC" \
   'Time.utc(2024, 1, 1).to_s("%F", 86400)'
-time_panics_with "a week the year does not have" week53 "invalid week: 2024 has weeks 1 to 52, not 53" \
+par time_panics_with "a week the year does not have" week53 "invalid week: 2024 has weeks 1 to 52, not 53" \
   'Time.week_date(2024, 53, 1)'
-time_panics_with "an RFC 3339 offset with seconds" rfc3339_seconds "an RFC 3339 offset is whole minutes, not 30 seconds" \
+par time_panics_with "an RFC 3339 offset with seconds" rfc3339_seconds "an RFC 3339 offset is whole minutes, not 30 seconds" \
   'Time::Format::RFC_3339.format(Time.utc(2024, 1, 1), 0, 30)'
-time_panics_with "a month past the last year" shift_far "year out of range: 2147483647-12-01T00:00:00Z shifted by 0 years and 1 months is in year 2147483648" \
+par time_panics_with "a month past the last year" shift_far "year out of range: 2147483647-12-01T00:00:00Z shifted by 0 years and 1 months is in year 2147483648" \
   'Time.utc(2147483647, 12, 1).shift(months: 1)'
 # And the one RFC 3339 allows that the constructor does not: a leap second
 # is read as the second after 59, not refused.
@@ -622,6 +624,7 @@ else
   status=1
 fi
 
+par_wait
 echo
 if [ "$status" -eq 0 ]; then
   echo "the std/time exercise holds"

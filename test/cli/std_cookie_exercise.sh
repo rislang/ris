@@ -39,6 +39,8 @@ esac
 trap 'rm -rf "$WORK"' EXIT
 
 status=0
+PAR_JOBS="${PAR_JOBS:-8}"
+. "$REPO/test/cli/lib/par.sh"
 export RIS_PATH="$REPO/src${PSEP}$REPO/samples/ris"
 
 build_and_run() {
@@ -62,6 +64,31 @@ build_and_run() {
   return 0
 }
 
+# Copies reusable objects without sharing the compiler's directory lock.
+cache_step() {
+  local base="${RIS_CACHE_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}/ris}"
+  export RIS_CACHE_DIR="$WORK/compiler-cache"
+  mkdir -p "$RIS_CACHE_DIR"
+  local program="${0##*/}" entry
+  program="${program%.sh}.ri"
+  for entry in "$base"/*; do
+    [ -e "$entry" ] || continue
+    if [ -f "$entry" ] || [[ "$entry" == *"$program" ]]; then
+      cp -R "$entry" "$RIS_CACHE_DIR/" || { status=1; return; }
+    fi
+  done
+  "$@"
+}
+
+release_variant() {
+  build_and_run "release" cookie-release --release >/dev/null
+  if ! grep -q "ALL CHECKS PASSED" "$WORK/cookie-release.out" 2>/dev/null; then
+    echo "release: missing pass sentinel"
+    status=1
+  fi
+}
+par cache_step release_variant
+
 echo "== the std/cookie exercise, plain build"
 build_and_run "plain" cookie-plain
 if ! grep -q "ALL CHECKS PASSED" "$WORK/cookie-plain.out" 2>/dev/null; then
@@ -71,11 +98,7 @@ fi
 
 echo
 echo "== the same program with optimisation on (--release)"
-build_and_run "release" cookie-release --release >/dev/null
-if ! grep -q "ALL CHECKS PASSED" "$WORK/cookie-release.out" 2>/dev/null; then
-  echo "release: missing pass sentinel"
-  status=1
-fi
+# The independent release build is joined with the mutation steps.
 
 echo
 echo "== what a cookie refuses before it is written"
@@ -102,11 +125,11 @@ refuses() { # refuses <label> <name> <phrase> <expression>
     printf '  %s: exits %s at "%s"\n' "$label" "$code" "$(grep -m1 -oF "$phrase" "$WORK/$name.out")"
   fi
 }
-refuses "a value with a comma" value_comma 'Cookie: a has a byte a cookie value cannot hold: "1,2"' \
+par cache_step refuses "a value with a comma" value_comma 'Cookie: a has a byte a cookie value cannot hold: "1,2"' \
   'Cookie.new("a", "1,2").to_set_cookie'
-refuses "a value with a quote inside" value_quote 'Cookie: a has a byte a cookie value cannot hold' \
+par cache_step refuses "a value with a quote inside" value_quote 'Cookie: a has a byte a cookie value cannot hold' \
   'Cookie.new("a", "x\"y").to_set_cookie'
-refuses "a name with a semicolon" name_semi 'Cookie: not a cookie name: "a;b"' \
+par cache_step refuses "a name with a semicolon" name_semi 'Cookie: not a cookie name: "a;b"' \
   'Cookie.new("a;b", "1").to_set_cookie'
 
 echo
@@ -196,6 +219,7 @@ fi
 echo
 echo "== proving the checks can fail when the module is broken"
 prove_broken() { # prove_broken <label> <phrase> <old> <new>
+  proof_defer "${FUNCNAME[0]}" "$@" 2>/dev/null && return 0 # proof_jobs.sh
   rm -rf "$WORK/patched"
   mkdir -p "$WORK/patched/std"
   if [ -z "$PY" ]; then
@@ -213,7 +237,8 @@ PY
   then
     echo "  the $1 patch did not apply"
     status=1
-  elif RIS_PATH="$WORK/patched${PSEP}$REPO/src${PSEP}$REPO/samples/ris" "$RIS" run "$REPO/test/cli/std_cookie_exercise.ri" >"$WORK/mut.out" 2>&1; then
+  elif RIS_PATH="$WORK/patched${PSEP}$REPO/src${PSEP}$REPO/samples/ris" RIS_COOKIE_SECTION=cookies "$RIS" run \
+       "$REPO/test/cli/std_cookie_exercise.ri" >"$WORK/mut.out" 2>&1; then
     echo "  the exercise PASSED on $1"
     status=1
   elif grep -qF "$2" "$WORK/mut.out"; then
@@ -224,30 +249,31 @@ PY
     status=1
   fi
 }
-prove_broken "a cookie sent to any host under its domain's name" "a jar keeps three of seven" \
+par cache_step prove_broken "a cookie sent to any host under its domain's name" "a jar keeps three of seven" \
   'return false unless host.ends_with?("." + domain)' ''
-prove_broken "a cookie path matched inside a name" "a path matches at a slash" \
-  'cookie.ends_with?("/") || request.to_unsafe[cookie.bytesize] == 47_u8' 'true'
-prove_broken "a Secure cookie sent over http" "a Secure cookie not over http" \
+par cache_step prove_broken "a cookie path matched inside a name" "a path matches at a slash" \
+  'cookie.ends_with?("/") || request[cookie.bytesize] == 47_u8' 'true'
+par cache_step prove_broken "a Secure cookie sent over http" "a Secure cookie not over http" \
   'next if cookie.secure && !secure' ''
-prove_broken "a Secure cookie taken from an http answer" "a jar keeps three of seven" \
+par cache_step prove_broken "a Secure cookie taken from an http answer" "a jar keeps three of seven" \
   'return if cookie.secure && !CookieJar.secure?(uri)' ''
-prove_broken "a Secure cookie kept from https:// as well" "a Secure cookie from https:// goes back over https://" \
+par cache_step prove_broken "a Secure cookie kept from https:// as well" "a Secure cookie from https:// goes back over https://" \
   'next if cookie.secure && !secure' 'next if cookie.secure'
-prove_broken "a one-label Domain kept" "a jar keeps three of seven" \
+par cache_step prove_broken "a one-label Domain kept" "a jar keeps three of seven" \
   'return unless domain.includes?(".") && CookieJar.domain_match?(host, domain)' 'return unless CookieJar.domain_match?(host, domain)'
-prove_broken "Expires read before Max-Age" "Max-Age wins over Expires" \
+par cache_step prove_broken "Expires read before Max-Age" "Max-Age wins over Expires" \
   "    if age = max_age
       expires" "    if (age = max_age) && expires.nil?
       expires"
-prove_broken "a lapsed cookie kept" "a jar keeps three of seven" \
+par cache_step prove_broken "a lapsed cookie kept" "a jar keeps three of seven" \
   '    return if stored.expired?(Time.utc)
 ' ''
-prove_broken "paths sent in the order they were set" "the longer path first" \
+par cache_step prove_broken "paths sent in the order they were set" "the longer path first" \
   'long_a == long_b ? (a[1] < b[1] ? -1 : (a[1] > b[1] ? 1 : 0)) : (long_a > long_b ? -1 : 1)' '(a[1] < b[1] ? -1 : (a[1] > b[1] ? 1 : 0))'
-prove_broken "a quoted value written as it is" "cookie value cannot hold" \
+par cache_step prove_broken "a quoted value written as it is" "cookie value cannot hold" \
   'unless c == 0x21_u8 ||' 'unless true ||'
 
+par_wait
 echo
 if [ "$status" -eq 0 ]; then
   echo "the std/cookie exercise holds"

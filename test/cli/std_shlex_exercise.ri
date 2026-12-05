@@ -53,13 +53,14 @@ end
 
 def unhex(text: String) -> String
   raw = text
-  out = ""
+  # A Builder: `<<` of a UInt8 onto a String writes its digits.
+  out = String::Builder.new(text.bytesize // 2)
   i = 0
   while i < text.bytesize // 2
-    out << (hex_value(raw.byte_at(2 * i)) * 16 + hex_value(raw.byte_at(2 * i + 1))).to_u8
+    out.push((hex_value(raw.byte_at(2 * i)) * 16 + hex_value(raw.byte_at(2 * i + 1))).to_u8)
     i += 1
   end
-  out
+  out.finish
 end
 
 def hex(text: String) -> String

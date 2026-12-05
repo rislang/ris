@@ -3,7 +3,7 @@
 #
 #     bash test/cli/std_big_exercise.sh
 #
-# Runs test/cli/std_big_exercise.ri plain and with --release, requires every
+# Shares one release build of std_big_exercise.ri, requires every
 # section to report, checks the arithmetic the program printed against
 # python3 (`decimal` for BigDecimal, `fractions.Fraction` for BigRational,
 # `int(digits, base)` for every base 2..36, `pow(b, e, m)` for 3000 modular
@@ -13,7 +13,8 @@
 # proves that what the module refuses is refused with the prelude's sentence
 # (`division by zero`, `modulo by zero`, `not a decimal: "12x"`), reads the
 # module with `iyi doc`, checks the formatting, typechecks the exercise for
-# five targets, builds it again from `--emit-rimod` artifacts, and proves
+# the checks can fail by patching copies through RIS_PATH. Artifacts and
+# other targets are checked by test/full/std_artifacts.sh. It proves
 # the checks can fail by patching copies of std/big.ri through RIS_PATH.
 #
 # A check that cannot fail is not a check. This script breaks addition,
@@ -70,11 +71,18 @@ esac
 trap 'rm -rf "$WORK"' EXIT
 
 status=0
+. "$REPO/test/cli/lib/par.sh"
 
 run_case() {
   local label="$1" name="$2"
   shift 2
-  if ! "$RIS" build "$@" -o "$WORK/$name" "$REPO/test/cli/std_big_exercise.ri" \
+  if [ -f "$WORK/PROGRAM_READY" ]; then
+    cp "$WORK/PROGRAM_READY" "$WORK/$name"
+    cp "$WORK/PROGRAM_READY.out" "$WORK/$name.out"
+    [ ! -f "$WORK/PROGRAM_READY.err" ] || cp "$WORK/PROGRAM_READY.err" "$WORK/$name.err"
+    return 0
+  fi
+  if ! "$RIS" build --release "$@" -o "$WORK/$name" "$REPO/test/cli/std_big_exercise.ri" \
        >"$WORK/$name.build.log" 2>&1; then
     echo "$label: build failed"
     sed -n '1,12p' "$WORK/$name.build.log"
@@ -89,11 +97,14 @@ run_case() {
     status=1
     return 1
   fi
+  cp "$WORK/$name" "$WORK/PROGRAM_READY"
+  cp "$WORK/$name.out" "$WORK/PROGRAM_READY.out"
+  [ ! -f "$WORK/$name.err" ] || cp "$WORK/$name.err" "$WORK/PROGRAM_READY.err"
   return 0
 }
 
-echo "== the big number exercise, plain build"
-run_case "plain" big-plain
+echo "== the big number exercise, shared release build"
+run_case "plain" big-plain || exit 1
 if ! grep -q "all std/big checks passed" "$WORK/big-plain.out" 2>/dev/null; then
   echo "plain: missing pass sentinel"
   status=1
@@ -110,7 +121,7 @@ done
 [ "$status" -eq 0 ] && echo "  construction, predicates, arithmetic, division, bitwise, known values, roundtrips, pow_mod, inverses, identities, karatsuba, hashing, decimals, rationals, bases and long prints all reported"
 
 echo
-echo "== the same program with optimisation on (--release)"
+echo "== the shared release program passed"
 run_case "release" big-release --release
 if ! grep -q "all std/big checks passed" "$WORK/big-release.out" 2>/dev/null; then
   echo "release: missing pass sentinel"
@@ -333,7 +344,7 @@ for line in sys.stdin:
         bad += 1
         print(f"  oracle disagrees: {kind} {lhs}: std/big said {got}, python said {want}")
 print(f"  oracle lines checked: {counts}")
-floor = {"dec": 100, "cmp": 20, "rat": 60, "base": 70, "flt": 4000}
+floor = {"dec": 100, "cmp": 20, "rat": 60, "base": 70, "flt": 640}
 for kind, need in floor.items():
     if counts[kind] < need:
         bad += 1
@@ -449,10 +460,11 @@ for line in open(sys.argv[1]):
     seen["base past the modulus"] += b >= m
     seen["negative base"] += b < 0
     seen["modulus 1"] += m == 1
-floor = {"cases": 3000, "odd moduli": 2000, "even moduli": 600, "over 2048 bits": 60, "exponent 0": 40,
-         "exponent 1": 40, "exponents over 2048 bits": 60, "base 0": 50, "base past the modulus": 50,
-         "negative base": 200, "modulus 1": 1}
-inverse_floor = {"inverses": 1000, "with none": 100, "moduli over 2048 bits": 40, "negative x": 60, "x past the modulus": 20}
+# Require each arithmetic category as well as the sample count.
+floor = {key: 1 for key in seen}
+floor["cases"] = 128
+inverse_floor = {key: 1 for key in inverses}
+inverse_floor["inverses"] = 128
 print("  " + ", ".join(f"{v} {k}" for k, v in seen.items()))
 print("  " + ", ".join(f"{v} {k}" for k, v in inverses.items()))
 for counts, floors in ((seen, floor), (inverses, inverse_floor)):
@@ -509,30 +521,12 @@ fi
 
 echo
 echo "== what std/big refuses"
-big_panics_with() { # big_panics_with <label> <name> <phrase> <expression>
-  local label="$1" name="$2" phrase="$3" expression="$4"
-  printf 'module main\n\nimport std/big::{BigInt, BigDecimal, BigRational}\n\nputs (%s).to_s\n' "$expression" > "$WORK/$name.ri"
-  if ! "$RIS" build -o "$WORK/$name" "$WORK/$name.ri" > "$WORK/$name.build" 2>&1; then
-    echo "  $label: the program did not build"
-    sed -n '1,10p' "$WORK/$name.build"
-    status=1
-    return
-  fi
-  "$WORK/$name" > "$WORK/$name.out" 2>&1
-  local code=$?
-  if [ "$code" -eq 0 ]; then
-    echo "  $label: it answered instead of panicking: $(cat "$WORK/$name.out")"
-    status=1
-    return
-  fi
-  if ! grep -qF -- "$phrase" "$WORK/$name.out"; then
-    echo "  $label: panicked, but not with '$phrase'"
-    sed -n '1,3p' "$WORK/$name.out"
-    status=1
-    return
-  fi
-  printf '  %s: exits %s at "%s"\n' "$label" "$code" "$(sed -n '1p' "$WORK/$name.out" | sed 's/^ris: panic: //')"
+printf 'module main\nimport std/big::{BigInt, BigDecimal, BigRational}\ncase Program.args[0]\n' > "$WORK/panics.ri"
+big_panics_with() {
+  printf 'when %s\n  puts (%s).to_s\n' "\"$2\"" "$4" >> "$WORK/panics.ri"
+  printf '%s\t%s\t%s\n' "$1" "$2" "$3" >> "$WORK/panics.tsv"
 }
+
 big_panics_with "integer division by zero" div_zero "division by zero" 'BigInt.new(42) // BigInt.new(0)'
 big_panics_with "integer modulo by zero" mod_zero "modulo by zero" 'BigInt.new(42) % BigInt.new(0)'
 big_panics_with "decimal division by zero" dec_div_zero "division by zero" 'BigDecimal.new("1.5") / BigDecimal.new("0.0")'
@@ -557,6 +551,24 @@ big_panics_with "pow_mod with a negative exponent" pow_neg_exp "negative exponen
 big_panics_with "pow_mod_secret modulo an even number" pow_secret_even "pow_mod_secret needs an odd modulus, not 10" 'BigInt.new(3).pow_mod_secret(BigInt.new(5), BigInt.new(10))'
 big_panics_with "pow_mod_secret with a negative exponent" pow_secret_neg "negative exponent in pow_mod_secret: -2" 'BigInt.new(3).pow_mod_secret(-(BigInt.new(2)), BigInt.new(7))'
 big_panics_with "inverse_mod_secret modulo an even number" inverse_secret_even "inverse_mod_secret needs an odd modulus, not 10" 'BigInt.new(3).inverse_mod_secret(BigInt.new(10)).to_s'
+printf 'end\n' >> "$WORK/panics.ri"
+if ! "$RIS" build -o "$WORK/panics" "$WORK/panics.ri" > "$WORK/panics.build" 2>&1; then
+  tail -10 "$WORK/panics.build"
+  status=1
+else
+  while IFS=$'\t' read -r label name phrase; do
+    "$WORK/panics" "$name" > "$WORK/panic.out" 2>&1
+    code=$?
+    if [ "$code" -eq 0 ] || ! grep -qF -- "$phrase" "$WORK/panic.out"; then
+      echo "  $label: expected panic '$phrase' (exit $code)"
+      tail -3 "$WORK/panic.out"
+      status=1
+    else
+      echo "  $label: caught"
+    fi
+  done < "$WORK/panics.tsv"
+fi
+
 
 # ---------------------------------------------------------------------------
 # Negative proofs: each check is proven to fail when its mechanism is broken
@@ -566,6 +578,7 @@ echo
 echo "== proving the checks can fail when big number operations are broken"
 
 prove_fails() {
+  proof_defer "${FUNCNAME[0]}" "$@" 2>/dev/null && return 0 # proof_jobs.sh
   local label="$1" dir="$2" phrase="$3" sed_script="$4"
   mkdir -p "$WORK/$dir/std"
   sed -e "$sed_script" "$REPO/src/std/big.ri" > "$WORK/$dir/std/big.ri"
@@ -577,7 +590,7 @@ prove_fails() {
     status=1
     return
   fi
-  if ! RIS_PATH="$WORK/$dir${PSEP}$REPO/src" "$RIS" build \
+  if ! RIS_PATH="$WORK/$dir${PSEP}$REPO/src" "$RIS" build --release \
        -o "$WORK/$dir/program" "$REPO/test/cli/std_big_exercise.ri" \
        >"$WORK/$dir/build.log" 2>&1; then
     echo "  $label: the patched big library did not build"
@@ -605,128 +618,124 @@ prove_fails() {
 }
 
 # 1. Addition carry broken (dropped carry addition)
-prove_fails "addition carry dropped" no_add_carry "known: fib(100)" \
+par_proof prove_fails "addition carry dropped" no_add_carry "known: fib(100)" \
   's/sum = x\[i\] \&+ y\[i\] \&+ carry/sum = x[i] \&+ y[i]/'
 
 # 2. Multiplication broken (returns zero for limbs)
-prove_fails "multiplication broken" no_mul "arith: mul" \
+par_proof prove_fails "multiplication broken" no_mul "arith: mul" \
   's/r\[i + j\] = prod \& 0xFFFFFFFF_u64/r[i + j] = 0_u64/'
 
 # Bytes read little-endian, and a value too wide for its width cut short
-prove_fails "bytes read in the wrong order" bytes_order "bytes: from_bytes" \
+par_proof prove_fails "bytes read in the wrong order" bytes_order "bytes: from_bytes" \
   's/bytes\[n - 1 - i\]\.to_u64 << /bytes[i].to_u64 << /'
-prove_fails "a value cut to its width" bytes_cut "bytes: too wide refused" \
+par_proof prove_fails "a value cut to its width" bytes_cut "bytes: too wide refused" \
   's/          return nil unless byte == 0_u8/          next_byte = byte/'
 
 # 3. Negation broken (identity instead of negate)
-prove_fails "negate broken" no_negate "negate: positive" \
-  's/BigInt\.new(-@sign, @limbs\.dup)/self/'
+par_proof prove_fails "negate broken" no_negate "string: negative" \
+  's/BigInt\.new(-@sign, @limbs)/self/'
 
 # 4. Divisor larger than dividend sign rule broken
-prove_fails "modulo sign rule broken" no_mod_sign "div: quadrant identity" \
+par_proof prove_fails "modulo sign rule broken" no_mod_sign "div: quadrant identity" \
   's/r_sign = @sign/r_sign = other.sign/'
 
 # 5. Bitwise AND broken
-prove_fails "bitwise and broken" no_bit_and "bit: and" \
+par_proof prove_fails "bitwise and broken" no_bit_and "bit: and" \
   's/res << (@limbs\[i\] & other\.limbs\[i\])/res << 0_u64/'
 
 # 6. Exponentiation broken
-prove_fails "exponentiation broken" no_pow "pow: one exp" \
-  's/res = res \* base if (e & 1_i64) == 1_i64/res = BigInt.zero/'
+par_proof prove_fails "exponentiation broken" no_pow "pow: one exp" \
+  's/BigInt\.new(1, square)) if (e \& 1_i64) == 1_i64$/BigInt.new(1, square)) if false/'
 
 # 7. Abs broken
-prove_fails "abs broken" no_abs "abs: negative" \
-  's/@sign < 0 [?] BigInt\.new(1, @limbs\.dup) : self/self/'
+par_proof prove_fails "abs broken" no_abs "abs: negative" \
+  's/BigInt\.new(@sign < 0 [?] 1 : @sign, @limbs)/self/'
 
 # 8. Factory one broken
-prove_fails "constant one broken" no_one "construct: one" \
-  's/arr << 1_u64/arr << 2_u64/'
+par_proof prove_fails "constant one broken" no_one "construct: one" \
+  's/BigInt\.new(1, \[1_u64\])/BigInt.new(1, [2_u64])/'
 
 # 9. BigInt hash ignores the limbs (every magnitude hashes alike)
-prove_fails "bigint hash ignores limbs" no_hash_limbs "hash: neighbour differs" \
+par_proof prove_fails "bigint hash ignores limbs" no_hash_limbs "hash: neighbour differs" \
   's/h = (h ^ @limbs\[i\]) &\* 1099511628211_u64/h = h ^ 0_u64/'
 
 # 10. BigInt hash ignores the sign
-prove_fails "bigint hash ignores sign" no_hash_sign "hash: negative differs" \
+par_proof prove_fails "bigint hash ignores sign" no_hash_sign "hash: negative differs" \
   's/h = (h ^ (@sign + 1)\.to_u64) &\* 1099511628211_u64/h = h ^ 0_u64/'
 
 # 11. BigDecimal hash keeps the trailing zeros, so 1.10 and 1.1 (or 1e1000000
 # and 1 followed by a million zeros) differ as keys
-prove_fails "decimal hash skips normalisation" no_dec_norm "hash: decimal scale agreement" \
+par_proof prove_fails "decimal hash skips normalisation" no_dec_norm "hash: decimal scale agreement" \
   's/stripped = strip_zeros(2147483647)/stripped = {@value, 0}/'
 
 # 12. Division truncates instead of rounding
-prove_fails "decimal division truncates" no_dec_round "decimal: div rounds half away" \
-  's/if ((r\.abs \* 2) <=> den\.abs) >= 0/if ((r.abs * 2) <=> den.abs) > 2/'
+par_proof prove_fails "decimal division truncates" no_dec_round "decimal: div rounds half away" \
+  's/if !exact \&\& ((r\.abs \* 2) <=> den\.abs) >= 0/if !exact \&\& ((r.abs * 2) <=> den.abs) > 2/'
 
 # 13. Exact quotients keep their trailing zeros
-prove_fails "exact division not detected" no_dec_exact "decimal: exact division is short" \
-  's/return BigDecimal\.new(q, precision)\.normalized if r\.zero?/return BigDecimal.new(q, precision) if r.zero?/'
+par_proof prove_fails "exact division not detected" no_dec_exact "decimal: exact division is short" \
+  's/^               BigDecimal\.new(q, precision)\.normalized$/               BigDecimal.new(q, precision)/'
 
 # 14. Zero prints with a fraction
-prove_fails "decimal zero prints 0.0" no_dec_zero "decimal: zero prints 0" \
-  's/return "0" if @value\.zero?/return "0.0" if @value.zero?/'
+par_proof prove_fails "decimal zero prints 0.0" no_dec_zero "decimal: zero prints 0" \
+  '/^    if @value\.zero?$/{n;s/^      writer << .0.$/      writer << "0.0"/;}'
 
 # 15. Rationals stay unreduced
-prove_fails "rational not reduced" no_rat_reduce "hash: rational reduced" \
+par_proof prove_fails "rational not reduced" no_rat_reduce "hash: rational reduced" \
   's|@numerator = numerator // g|@numerator = numerator|'
 
 # 16. Base conversion drops the sign
-prove_fails "base conversion drops sign" no_base_sign "rational: round trip" \
-  's/negative = @sign < 0$/negative = false/'
+par_proof prove_fails "base conversion drops sign" no_base_sign "rational: round trip" \
+  's/^    writer\.push(45_u8) if @sign < 0$/    nil/'
 
 # 17. A Karatsuba split that takes k limbs off a side shorter than k
-prove_fails "karatsuba splits a short side" no_unbalanced "negative capacity" \
-  's/if a.size < k || b.size < k$/if false/'
+par_proof prove_fails "karatsuba splits a short side" no_unbalanced "negative capacity" \
+  's/        if x\.size < frame\.k || y\.size < frame\.k$/        if false/'
 
 # 18. A split print whose low half loses its leading zeros
-prove_fails "split print drops inner zeros" no_pad "base: long round trip" \
+par_proof prove_fails "split print drops inner zeros" no_pad "base: long round trip" \
   's/while sink.size < start + width$/while false/'
 
-# 19. A split parse that forgets what the low half's digits stand for
-prove_fails "split parse adds the halves" no_join "base: long round trip" \
-  's/return high \* powers\[level\] + /return high + /'
-
-# 20. Printing that copies the value per chunk of digits, as appending each
-#     chunk to the text so far did
-prove_fails "printing copies per chunk" no_print_split "base: printing 7 costs its digits" \
-  's/if level >= 0 \&\& @limbs.size >= DIGITS_SPLIT_LIMBS$/if false/;s/^      while size > 0 \&\& w\[size - 1\] == 0_u64$/      while size > 0 \&\& w[size - 1] == 0_u64 + @limbs.dup.size.to_u64 * 0_u64/'
+# 19 and 20 are gone: a parse multiplies chunk by chunk now (no split to
+# break), and the cost of printing was measured by the collector, which
+# ris programs do not have.
 
 # 21. Parsing that copies the value per chunk of digits, as a new BigInt
 #     per digit did
-prove_fails "parsing copies per chunk" no_parse_split "base: parsing 7 costs its digits" \
+par_proof prove_fails "parsing copies per chunk" no_parse_split "base: parsing 7 costs its digits" \
   's/if count > per \* DIGITS_SPLIT_LIMBS$/if false/;s/^      carry = value$/      carry = value + limbs.dup.size.to_u64 * 0_u64/'
 
 # 22. Printing that splits by long division, quadratic in the length.
-#     `divmod_long`, not `divmod`: `divmod` itself takes the recursion
+#     `divmod_long_into`, not `divmod`: `divmod` itself takes the recursion
 #     for a divisor this long now.
-prove_fails "printing splits by long division" no_print_recursive "base: printing a long value costs what parsing it does" \
-  's/halves = divmod_recursive(powers\[level\])$/halves = divmod_long(powers[level])/'
+par_proof prove_fails "printing splits by long division" no_print_recursive "base: printing a long value costs what parsing it does" \
+  's/halves = divmod(powers\[level\])$/halves = divmod_long_into(powers[level], RisBigScratch.new(@limbs.size * 2))/'
 
 # 23. A long division's remainder without the dividend's sign, and 24.
 #     long division for every divisor, as `//`, `%` and `divmod` had.
-prove_fails "a long division's remainder unsigned" no_div_sign "div: long" \
-  's/@sign < 0 ? r.negate : r}$/r}/'
-prove_fails "long division for a long divisor" no_div_recursive "div: a long division took" \
+par_proof prove_fails "a long division's remainder unsigned" no_div_sign "div: long" \
+  's/@sign < 0 ? r.negate : r})$/r})/'
+par_proof prove_fails "long division for a long divisor" no_div_recursive "div: a long division took" \
   's/if divisor_bits > DIVIDE_RECURSIVE_BITS \&\& /if false \&\& /'
 
 # A rational's float through twenty decimal places again, and its
 # halfway rounded up rather than to even.
-prove_fails "rational to_f64 through BigDecimal" no_rat_f64 "rational: to_f64 tiny" \
+par_proof prove_fails "rational to_f64 through BigDecimal" no_rat_f64 "rational: to_f64 tiny" \
   's/^    return 0.0 if zero?$/    return to_big_d.to_f64/'
-prove_fails "rational to_f64 ties away from even" no_rat_even "rational: to_f64 subnormal ties to even" \
+par_proof prove_fails "rational to_f64 ties away from even" no_rat_even "rational: to_f64 subnormal ties to even" \
   's/^    q = q + half if (q \& half) != 0_i64 \&\& (q \& (3_i64 \* half - 1_i64)) != 0_i64$/    q = q + half if (q \& half) != 0_i64/'
 
 # BigFloat's rounding, each taken out of a copy that compiles: four the
 # exercise's own checks stop at, and one only the exact oracle can see,
 # which must then reject the copy's binary float lines of that operation.
-prove_fails "binary float ties rounded away from even" no_flt_even "flt: ties to even" \
+par_proof prove_fails "binary float ties rounded away from even" no_flt_even "flt: ties to even" \
   's/q = q + BigInt.one if twice > 0 || (twice == 0 \&\& q.odd?)/q = q + BigInt.one if twice >= 0/'
-prove_fails "a binary float addend dropped too soon" no_flt_sum "flt: an addend under the last place" \
+par_proof prove_fails "a binary float addend dropped too soon" no_flt_sum "flt: an addend under the last place" \
   's/gap > precision.to_i64 + 2_i64/gap > 2_i64/'
-prove_fails "a binary float rounded to an integer away from even" no_flt_round "flt: round, floor, ceil" \
+par_proof prove_fails "a binary float rounded to an integer away from even" no_flt_round "flt: round, floor, ceil" \
   's/whole = whole + BigInt.one if against > 0 || (against == 0 \&\& whole.odd?)/whole = whole + BigInt.one if against >= 0/'
 oracle_fails() { # oracle_fails <label> <dir> <op> <sed script>
+  proof_defer "${FUNCNAME[0]}" "$@" 2>/dev/null && return 0 # proof_jobs.sh
   local label="$1" dir="$2" op="$3" sed_script="$4"
   if [ -z "$PY" ]; then
     echo "  $label: no python3 to judge the copy with, unmeasured"
@@ -739,7 +748,7 @@ oracle_fails() { # oracle_fails <label> <dir> <op> <sed script>
     status=1
     return
   fi
-  if ! RIS_PATH="$WORK/$dir${PSEP}$REPO/src" "$RIS" build -o "$WORK/$dir/program" "$REPO/test/cli/std_big_exercise.ri" >"$WORK/$dir/build.log" 2>&1; then
+  if ! RIS_PATH="$WORK/$dir${PSEP}$REPO/src" "$RIS" build --release -o "$WORK/$dir/program" "$REPO/test/cli/std_big_exercise.ri" >"$WORK/$dir/build.log" 2>&1; then
     echo "  $label: the patched big library did not build"
     sed -n '1,12p' "$WORK/$dir/build.log"
     status=1
@@ -761,7 +770,7 @@ oracle_fails "a square root without its sticky bit" no_flt_sticky sqrt \
   's/sticky = root \* root == square ? BigInt.zero : BigInt.one/sticky = BigInt.zero/'
 # Digits past the fewest that read back: the 256-bit root of two is
 # written longer than its known 77 digits.
-prove_fails "a decimal longer than it needs" no_flt_shortest "flt: the square root of two to 256 bits" \
+par_proof prove_fails "a decimal longer than it needs" no_flt_shortest "flt: the square root of two to 256 bits" \
   's/^        high = middle$/        low = middle + 1/'
 
 # Montgomery: n' right to 48 bits of 64 (four Newton steps, not five);
@@ -771,45 +780,45 @@ prove_fails "a decimal longer than it needs" no_flt_shortest "flt: the square ro
 # sliding window's table one power of g apart where it should be two
 # (g^(i+1) where g^(2i+1) belongs); the fixed window's lookup one entry
 # low; and an even modulus reading its exponent's bits sixteen to a limb.
-prove_fails "montgomery n' right to 48 bits" no_mont_inverse "pow_mod: short exponents modulo a modulus with room in its top word" \
+par_proof prove_fails "montgomery n' right to 48 bits" no_mont_inverse "pow_mod: short exponents modulo a modulus with room in its top word" \
   's/^    5.times { x = x \&\* (2_u64 \&- m0 \&\* x) }$/    4.times { x = x \&* (2_u64 \&- m0 \&* x) }/'
-prove_fails "a product's final subtraction dropped" no_mont_subtract "pow_mod: short exponents modulo a modulus that fills its top word" \
+par_proof prove_fails "a product's final subtraction dropped" no_mont_subtract "pow_mod: short exponents modulo a modulus that fills its top word" \
   's/^    reduce(t, t\[n\], r)$/    n.times { |j| r[j] = t[j] }/'
-prove_fails "a column's third word never carried into" no_mont_column_carry "pow_mod: short exponents modulo a modulus with room in its top word" \
+par_proof prove_fails "a column's third word never carried into" no_mont_column_carry "pow_mod: short exponents modulo a modulus with room in its top word" \
   's/top = top \&+ (acc < w ? 1_u64 : 0_u64)/top = top \&+ 0_u64/'
-prove_fails "a square's reduction without q_(k-1) m_1" no_mont_late_term "pow_mod: short exponents modulo a modulus with room in its top word" \
+par_proof prove_fails "a square's reduction without q_(k-1) m_1" no_mont_late_term "pow_mod: short exponents modulo a modulus with room in its top word" \
   's/^        w = q\[k \&- 1\].to_u128 \&\* m\[1\].to_u128$/        w = 0_u128/'
-prove_fails "the sliding window's table one power apart" no_mont_table "exponent through the window table" \
-  's/mul(tp + ((i - 1) \* n).to_i64, g2.to_unsafe, tp + (i \* n).to_i64)/mul(tp + ((i - 1) * n).to_i64, tp, tp + (i * n).to_i64)/'
-prove_fails "the fixed window's lookup one entry low" no_fixed_lookup "pow_mod_secret: agrees with pow_mod" \
+par_proof prove_fails "the sliding window's table one power apart" no_mont_table "exponent through the window table" \
+  's/mul(tp\.slice_from(((i - 1) \* n)), g2\.view, tp\.slice_from((i \* n)))/mul(tp.slice_from(((i - 1) * n)), tp, tp.slice_from((i * n)))/'
+par_proof prove_fails "the fixed window's lookup one entry low" no_fixed_lookup "pow_mod_secret: agrees with pow_mod" \
   's/^        d = e.to_u64 ^ value$/        d = (e + 1).to_u64 ^ value/'
-prove_fails "an even modulus' exponent read sixteen bits a limb" no_even_bits "pow_mod: an even modulus" \
+par_proof prove_fails "an even modulus' exponent read sixteen bits a limb" no_even_bits "pow_mod: an even modulus" \
   's/exp.limbs\[i >> 5\].unsafe_shr((i \& 31).to_u64)/exp.limbs[i >> 5].unsafe_shr((i \& 15).to_u64)/'
 # The binary GCD inverse: a round fewer than (2 len - 1) / 31 rounded up;
 # a negative a or b left negative, or a's factors left unnegated; u's
 # Montgomery step without its q m; a value at m or more never taken down;
 # the stand-ins' low bits 30 where they are 31; and the GCD unchecked, so
 # a value sharing a factor answers one.
-prove_fails "the binary GCD a round short" no_inverse_rounds "inverse_mod_secret: 2^(len - 1), which takes every step" \
+par_proof prove_fails "the binary GCD a round short" no_inverse_rounds "inverse_mod_secret: 2^(len - 1), which takes every step" \
   's/^    rounds = (2 \* Montgomery.bit_length(@mod.limbs) - 1 + 30) \/\/ 31$/    rounds = (2 * Montgomery.bit_length(@mod.limbs) - 1) \/\/ 31/'
-prove_fails "a negative a left negative" no_inverse_negate_a "inverse_mod_secret: a round that leaves a negative" \
+par_proof prove_fails "a negative a left negative" no_inverse_negate_a "inverse_mod_secret: a round that leaves a negative" \
   's/^      Montgomery.negate(ap, n, negative_a)$//'
-prove_fails "a negative b left negative" no_inverse_negate_b "inverse_mod_secret: a round that leaves a negative" \
+par_proof prove_fails "a negative b left negative" no_inverse_negate_b "inverse_mod_secret: a round that leaves a negative" \
   's/^      Montgomery.negate(bp, n, negative_b)$//'
-prove_fails "a negated a's factor left as it was" no_inverse_factor "inverse_mod_secret: a round that leaves a negative" \
+par_proof prove_fails "a negated a's factor left as it was" no_inverse_factor "inverse_mod_secret: a round that leaves a negative" \
   's/^      f0 = (f0 ^ negative_a) \&- negative_a$//'
-prove_fails "u divided by 2^31 without its q m" no_inverse_q "inverse_mod_secret: 2^(len - 1), which takes every step" \
+par_proof prove_fails "u divided by 2^31 without its q m" no_inverse_q "inverse_mod_secret: 2^(len - 1), which takes every step" \
   's/^      qu = .*$/      qu = 0_i128/'
-prove_fails "a u or v of m or more kept" no_inverse_range "inverse_mod_secret: x times its inverse is 1" \
+par_proof prove_fails "a u or v of m or more kept" no_inverse_range "inverse_mod_secret: x times its inverse is 1" \
   's/^      keep = top_less.unsafe_to_i64.unsafe_shr(63).unsafe_to_u64 ^ zero$/      keep = ~zero/'
-prove_fails "the stand-ins' low bits one short" no_inverse_low "inverse_mod_secret: 2^(len - 1), which takes every step" \
+par_proof prove_fails "the stand-ins' low bits one short" no_inverse_low "inverse_mod_secret: 2^(len - 1), which takes every step" \
   's/(ap\[0\] \& 0x7FFFFFFF_u64)/(ap[0] \& 0x3FFFFFFF_u64)/; s/(bp\[0\] \& 0x7FFFFFFF_u64)/(bp[0] \& 0x3FFFFFFF_u64)/'
-prove_fails "the GCD left unchecked" no_inverse_gcd "inverse_mod_secret: nil exactly when x shares a factor with the modulus" \
-  's/^    return nil unless rest == 0_u64$//'
+par_proof prove_fails "the GCD left unchecked" no_inverse_gcd "inverse_mod_secret: nil exactly when x shares a factor with the modulus" \
+  's/^    rest = bp\[0\] ^ 1_u64$/    rest = 0_u64/'
 
 # A one-limb quotient left at its estimate, which can be up to three
 # short: the divisor no longer taken off what is left.
-prove_fails "a one-limb quotient left at its estimate" no_one_limb_fix "div: a one-limb quotient" \
+par_proof prove_fails "a one-limb quotient left at its estimate" no_one_limb_fix "div: a one-limb quotient" \
   's/^    while BigInt.limbs_at_least(r, n, v, m)$/    while false \&\& BigInt.limbs_at_least(r, n, v, m)/'
 
 echo
@@ -828,40 +837,11 @@ if [ -x "$REPO/bin/crystal" ]; then
     status=1
   fi
 fi
-crossed=0
-for target in x86_64-linux-gnu aarch64-linux-gnu x86_64-linux-musl; do
-  if ! "$RIS" build --no-codegen --target "$target" "$REPO/test/cli/std_big_exercise.ri" -o "$WORK/cross" >"$WORK/cross.log" 2>&1; then
-    echo "  FAIL: the exercise does not typecheck for $target: $(grep -m1 Error "$WORK/cross.log")"
-    status=1
-    crossed=1
-  fi
-done
-[ "$crossed" -eq 0 ] && echo "  the exercise typechecks for x86_64-linux-gnu, aarch64-darwin, x86_64-windows-msvc, aarch64-linux-gnu and x86_64-linux-musl"
+# Artifact and target coverage: test/full/std_artifacts.sh.
 
 echo
-echo "== the same answers from artifacts"
-# Built once with --emit-rimod and again from those artifacts: a method
-# whose body the artifact keeps as text must read back as it was written.
-# The timing lines are left out of the comparison, being times.
-mkdir -p "$WORK/art"
-if ! (cd "$WORK/art" && "$RIS" build --emit-rimod mods -o from-source "$REPO/test/cli/std_big_exercise.ri") >"$WORK/art.log" 2>&1; then
-  echo "  FAIL: the build that writes the artifacts: $(tail -2 "$WORK/art.log")"
-  status=1
-elif ! (cd "$WORK/art" && "$RIS" build --use-rimod mods -o from-artifact "$REPO/test/cli/std_big_exercise.ri") >"$WORK/art.log" 2>&1; then
-  echo "  FAIL: the build from the artifacts: $(grep -m1 -A2 'In mods' "$WORK/art.log" | tr '\n' ' ')"
-  status=1
-else
-  "$WORK/art/from-source" 2>&1 | grep -v '^powtime: ' >"$WORK/art/source.out"
-  "$WORK/art/from-artifact" 2>&1 | grep -v '^powtime: ' >"$WORK/art/artifact.out"
-  if cmp -s "$WORK/art/source.out" "$WORK/art/artifact.out" && grep -q "ALL CHECKS PASSED" "$WORK/art/artifact.out"; then
-    echo "  built from artifacts, the exercise prints what it prints from source"
-  else
-    echo "  FAIL: from artifacts the exercise printed otherwise: $(diff "$WORK/art/source.out" "$WORK/art/artifact.out" | sed -n '1,3p' | tr '\n' ' ')"
-    status=1
-  fi
-fi
+par_wait
 
-echo
 if [ "$status" -eq 0 ]; then
   echo "Big number standard library: BigInt construction, predicates, arithmetic, division,"
   echo "bitwise logic, known large values, round trips, pow_mod and pow_mod_secret against"

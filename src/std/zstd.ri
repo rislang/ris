@@ -1305,8 +1305,7 @@ class Decoder
   end
 
   # *length* bytes from *distance* back, which may overlap what it writes:
-  # a word at a time from the nearest whole number of periods that is a
-  # word or more back, after the bytes that make that much history.
+  # a byte at a time, so a short distance repeats what it has just written.
   private def copy_back(distance: Int32, length: Int32) -> Nil
     buf = @buf
     at = @pos

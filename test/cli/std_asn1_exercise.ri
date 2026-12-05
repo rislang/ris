@@ -45,9 +45,11 @@ def ascii(text: String) -> String
   hex(Array(UInt8).new(text.bytesize) { |i| text.byte_at(i) })
 end
 
-# A value read from *hex*, which must be one.
+# A value read from *hex*, which must be one. The value views its bytes,
+# so they are kept on the program's tape: made in this def, they were
+# freed when it returned.
 def one(hex: String) -> DerValue
-  answer = Der.parse(b(hex))
+  answer = Der.parse(b(hex).copy_to(Program.tape))
   raise "ASSERTION FAILED: #{hex} was refused: #{answer.message}" if answer.is_a?(Asn1Error)
   answer
 end

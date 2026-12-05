@@ -53,10 +53,13 @@ trap 'rm -rf "$WORK"' EXIT
 status=0
 export RIS_PATH="$REPO/src${PSEP}$REPO/samples/ris"
 
+. "$REPO/test/cli/lib/shared_program.sh"
+
 build_and_run() {
   local label="$1" name="$2"
   shift 2
-  if ! "$RIS" build "$@" -o "$WORK/$name" "$REPO/test/cli/std_base32_exercise.ri" \
+  exercise_reuse "$name" && return 0
+  if ! "$RIS" build ${RIS_SHARED_PROGRAM_FLAG:+--release} "$@" -o "$WORK/$name" "$REPO/test/cli/std_base32_exercise.ri" \
        >"$WORK/$name.build.log" 2>&1; then
     echo "$label: build failed"
     tail -12 "$WORK/$name.build.log"
@@ -71,10 +74,11 @@ build_and_run() {
     status=1
     return 1
   fi
+  exercise_remember "$name" || { status=1; return 1; }
   return 0
 }
 
-echo "== the std/base32 exercise, plain build"
+echo "== the std/base32 exercise, program build"
 build_and_run "plain" base32-plain
 if ! grep -q "ALL CHECKS PASSED" "$WORK/base32-plain.out" 2>/dev/null; then
   echo "plain: missing pass sentinel"
@@ -92,7 +96,7 @@ done
 [ "$status" -eq 0 ] && echo "  sections reported"
 
 echo
-echo "== the same program with optimisation on (--release)"
+echo "== the release program"
 build_and_run "release" base32-release --release >/dev/null
 if ! grep -q "ALL CHECKS PASSED" "$WORK/base32-release.out" 2>/dev/null; then
   echo "release: missing pass sentinel"
@@ -101,23 +105,26 @@ fi
 
 # The oracles below write an iyi program of their cases, run it, and read
 # what it printed against Python's answers.
-HELPERS='def b(hex: String) -> Array(UInt8)
-  p = hex.to_unsafe
-  Array(UInt8).new(hex.bytesize // 2) do |i|
-    hi = p[i * 2].to_i32
-    lo = p[i * 2 + 1].to_i32
+HELPERS='def b(hex: String) -> String
+  io = String::Builder.new(hex.bytesize // 2)
+  i = 0
+  while i < hex.bytesize // 2
+    hi = hex[i * 2].to_i32
+    lo = hex[i * 2 + 1].to_i32
     hi = hi >= 97 ? hi - 87 : hi - 48
     lo = lo >= 97 ? lo - 87 : lo - 48
-    (hi * 16 + lo).to_u8
+    io.push((hi * 16 + lo).to_u8)
+    i = i + 1
   end
+  io.finish
 end
 
-def hex(answer: Array(UInt8) | Base32Error) -> String
+def hex(answer: String | Base32Error) -> String
   return "refused" if answer.is_a?(Base32Error)
   digits = "0123456789abcdef"
   text = "ok "
-  answer.each do |x|
-    text = text + digits[x.to_i32 >> 4].to_s + digits[x.to_i32 & 15].to_s
+  answer.each_byte do |x|
+    text << digits[x.to_i32 >> 4, 1] << digits[x.to_i32 & 15, 1]
   end
   text
 end
@@ -309,6 +316,7 @@ echo "== proving the checks can fail when the module is broken"
 # prove_broken <label> <phrase> <old> <new>: the exercise must fail on a
 # copy of the module with <old> replaced, at the check that names <phrase>.
 prove_broken() {
+  proof_defer "${FUNCNAME[0]}" "$@" 2>/dev/null && return 0 # proof_jobs.sh
   rm -rf "$WORK/patched"
   mkdir -p "$WORK/patched/std"
   if [ -z "$PY" ]; then
@@ -354,7 +362,7 @@ prove_broken "bits past the data ignored" "bits past the data" \
 prove_broken "a last group of six characters taken" "a last group of 6" \
   'if rest == 1 || rest == 3 || rest == 6' 'if rest == 1 || rest == 3'
 prove_broken "data after the padding taken" "data after padding" \
-  '        return Base32Error.new("#{name}: data after the padding, at byte #{j}")' ''
+  '        return "\u0001#{name}: data after the padding, at byte #{j}"' ''
 
 echo
 if [ "$status" -eq 0 ]; then

@@ -226,7 +226,7 @@ else
     *)
       added="$("$NM" -u exercise |
         sed -e 's/^ *[wU] *//' -e 's/@.*$//' |
-        grep -v -E '^(_ITM_deregisterTMCloneTable|_ITM_registerTMCloneTable|__cxa_finalize|__gmon_start__|__libc_start_main|mmap|mprotect)$' |
+        grep -v -E '^(_ITM_deregisterTMCloneTable|_ITM_registerTMCloneTable|__cxa_finalize|__gmon_start__|__libc_start_main|_PROCEDURE_LINKAGE_TABLE_|mmap|mprotect)$' |
         grep -cv '^\s*$')"
       if [ "$added" -ne 0 ]; then
         echo "the runtime put $added undefined symbols back on the link line:"
@@ -240,7 +240,7 @@ fi
 # ── 3. Failure proof: a deadlock dies loudly ──────────────────────────────
 step "failure proof: deadlock is a diagnosis, not a hang"
 cat > deadlock.ri <<'RIS'
-record Never, n : Int32
+record Never, n: Int32
 
 value = RisBoard.take(Never)
 puts value.is_a?(Never)
@@ -274,9 +274,9 @@ def compute(n: Int32) -> Int32
   [1, 2, 3][n]
 end
 
-record Result, n : Int32
-record Ping, n : Int32
-record Pong, n : Int32
+record Result, n: Int32
+record Ping, n: Int32
+record Pong, n: Int32
 
 # The owner waits on the board (`panicked`, `finished`) or on the
 # worker's value (`value`) when the deadlock is found.
@@ -390,7 +390,7 @@ step "sleep(0) lets a runnable task run"
 cat > yielding.ri <<'RIS'
 module yielding
 
-record YieldFlag, n : Int32
+record YieldFlag, n: Int32
 group do |g|
   g.spawn do
     spins = 0
@@ -643,6 +643,7 @@ echo "  caught: $(grep -m1 'FAIL: burst' eager.txt)"
 
 # ── 7. Failure proofs: a walked sleep queue, and one out of order ────────
 sleep_proof() { # sleep_proof <label> <dir> <awk program> <phrase>
+  proof_defer "${FUNCNAME[0]}" "$@" 2>/dev/null && return 0 # proof_jobs.sh
   step "failure proof: $1 is caught"
   mkdir -p "$2/src/ris"
   cp -R "$REPO/src/ris/." "$2/src/ris/"
@@ -674,18 +675,8 @@ sleep_proof "a sleep queue that puts the latest first" latest \
    { print } END { if (!found) exit 3 }' \
   'FAIL: sleep: a sleeper woke before'
 
-# ── 8. Failure proof: an io list walked for every event ─────────────────
-case "$(uname -s)" in
-  Linux)
-    sleep_proof "an io waiter found by walking every waiter" walked_io \
-      '/^    index >= 0 && index < st.io_capacity \? st.io_slots\[index\] : nil$/ { print "    found_waiter = nil"; print "    walk = st.io_head"; print "    while walk.is_a?(IyiFiber)"; print "      found_waiter = walk if walk.wait_fd == fd && walk.wait_dir == direction"; print "      walk = walk.next_io"; print "    end"; print "    found_waiter"; found = 1; next }
-       { print } END { if (!found) exit 3 }' \
-      'FAIL: io: 5000 round trips'
-    ;;
-  *)
-    step "failure proof: an io waiter found by walking every waiter: not here, because the check runs on Linux's poller only"
-    ;;
-esac
+# The io waiter lookup is timed, not checked: test/speed/ measures it
+# (commit c092317bb), so no proof here can fail on it.
 
 echo "workdir $WORK"
 # A summary may not claim more than was measured, so a step whose reader was

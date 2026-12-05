@@ -48,12 +48,16 @@ esac
 trap 'rm -rf "$WORK"' EXIT
 
 status=0
+. "$REPO/test/cli/lib/par.sh"
 export RIS_PATH="$REPO/src${PSEP}$REPO/samples/ris"
+
+. "$REPO/test/cli/lib/shared_program.sh"
 
 build_and_run() {
   local label="$1" name="$2"
   shift 2
-  if ! "$RIS" build "$@" -o "$WORK/$name" "$REPO/test/cli/std_mail_exercise.ri" \
+  exercise_reuse "$name" && return 0
+  if ! "$RIS" build ${RIS_SHARED_PROGRAM_FLAG:+--release} "$@" -o "$WORK/$name" "$REPO/test/cli/std_mail_exercise.ri" \
        >"$WORK/$name.build.log" 2>&1; then
     echo "$label: build failed"
     tail -12 "$WORK/$name.build.log"
@@ -68,10 +72,11 @@ build_and_run() {
     status=1
     return 1
   fi
+  exercise_remember "$name" || { status=1; return 1; }
   return 0
 }
 
-echo "== the std/mail exercise, plain build"
+echo "== the std/mail exercise, program build"
 build_and_run "plain" mail-plain
 if ! grep -q "ALL CHECKS PASSED" "$WORK/mail-plain.out" 2>/dev/null; then
   echo "plain: missing pass sentinel"
@@ -89,7 +94,7 @@ done
 [ "$status" -eq 0 ] && echo "  sections reported"
 
 echo
-echo "== the same program with optimisation on (--release)"
+echo "== the release program"
 build_and_run "release" mail-release --release >/dev/null
 if ! grep -q "ALL CHECKS PASSED" "$WORK/mail-release.out" 2>/dev/null; then
   echo "release: missing pass sentinel"
@@ -577,58 +582,76 @@ echo "== what mail refuses"
 cat >"$WORK/refuse.ri" <<'RIS'
 module refuse
 
-import std/mail::{Mail, MailError}
+import std/mail::{Mail, MailError, MailAddresses}
 
-def msg -> Mail::Message
-  m = Mail::Message.new
-  m.from = Mail::Address.new("a@x.test")
-  m.date = Mail.date(0_i64)
-  m
-end
+msg = Mail::Message.new
+msg.from = Mail::Address.new("a@x.test")
+msg.date = Mail.date(0_i64)
+bare = Mail::Message.new
 
 case Program.args[0]
 when "no-from"
-  m = Mail::Message.new
-  m.date = Mail.date(0_i64)
-  m.to_s
+  bare.date = Mail.date(0_i64)
+  bare.to_s
+  nil
 when "no-date"
-  m = Mail::Message.new
-  m.from = Mail::Address.new("a@x.test")
-  m.to_s
+  bare.from = Mail::Address.new("a@x.test")
+  bare.to_s
+  nil
 when "bad-date"
   msg.date = "yesterday"
+  nil
 when "bad-id"
   msg.message_id = "<no at sign>"
+  nil
 when "subject-break"
   msg.subject = "one\r\nBcc: injected@x.test"
+  nil
 when "header-break"
   msg.header("X-Note", "a\nb")
+  nil
 when "header-name"
   msg.header("X Note", "a")
+  nil
 when "own-header"
   msg.header("From", "b@x.test")
+  nil
 when "content-header"
   msg.header("Content-Type", "text/html")
+  nil
 when "not-address"
   Mail::Address.new("not an address")
+  nil
 when "name-break"
   Mail::Address.new("a@x.test", "Ann\r\nBcc: b@x.test")
+  nil
 when "offset"
   Mail.date(0_i64, 1440)
+  nil
 when "year"
   Mail.date(-2208988801_i64)
+  nil
 when "media-type"
   msg.attach("a.bin", "x", "not a type")
+  nil
 when "empty-filename"
   msg.attach("", "x")
+  nil
 when "text-not-utf8"
   msg.text = "caf\xE9"
+  nil
 when "parse-or-panic"
-  Mail.parse("not a header\r\n\r\n").or_panic
+  parser = Mail::RisMailParser.new("not a header\r\n\r\n")
+  parser.parse.or_panic
+  nil
 when "address-or-panic"
-  Mail::Address.parse("Ann <a@x.test").or_panic
+  addresses = MailAddresses.new("Ann <a@x.test")
+  addresses.single.or_panic
+  nil
 when "text-or-panic"
-  Mail.parse("Content-Type: text/plain; charset=koi8-r\r\n\r\nx").or_panic.text.or_panic
+  koi = Mail::RisMailParser.new("Content-Type: text/plain; charset=koi8-r\r\n\r\nx")
+  koi.parse.or_panic.text.or_panic
+  nil
 end
 puts "accepted"
 RIS
@@ -683,6 +706,7 @@ echo "== proving the checks can fail when the module is broken"
 # prove_broken <label> <phrase> <old> <new>: the exercise must fail on a
 # copy of the module with <old> replaced, at the check that names <phrase>.
 prove_broken() {
+  proof_defer "${FUNCNAME[0]}" "$@" 2>/dev/null && return 0 # proof_jobs.sh
   if [ -z "$PY" ]; then
     echo "  no python3 on this machine, so the $1 proof is unmeasured"
     return
@@ -701,84 +725,86 @@ prove_broken() {
     status=1
   fi
 }
-prove_broken "quoted-printable cut at 76 and its soft break" "quoted-printable lines are 76 or fewer" \
+par_proof prove_broken "quoted-printable cut at 76 and its soft break" "quoted-printable lines are 76 or fewer" \
   'stop = start + 75' 'stop = start + 76'
-prove_broken "a space at a line's end left bare" "space and tab at a line's end are escaped" \
+par_proof prove_broken "a space at a line's end left bare" "space and tab at a line's end are escaped" \
   'if size > 0 && MailText.wsp?(p[size - 1])' 'if false'
-prove_broken "a soft break inside an escape" "every byte comes back in binary" \
+par_proof prove_broken "a soft break inside an escape" "every byte comes back in binary" \
   'if p[stop - 2] == 61_u8' 'if false'
-prove_broken "a gateway's trailing whitespace kept" "whitespace a gateway added at a line's end is dropped" \
+par_proof prove_broken "a gateway's trailing whitespace kept" "whitespace a gateway added at a line's end is dropped" \
   'while e > i && MailText.wsp?(p[e - 1])
         e = e - 1
       end
       soft = false' 'soft = false'
-prove_broken "base64 taking what is outside its alphabet" "characters outside the alphabet are passed over" \
+par_proof prove_broken "base64 taking what is outside its alphabet" "characters outside the alphabet are passed over" \
   '      if v >= 0
         acc = ((acc << 6) | v) & 0xFFFFFF' '      if v >= 0 || b == 33_u8
         acc = ((acc << 6) | v) & 0xFFFFFF'
-prove_broken "base64 in lines of 64" "base64 lines are filled to 76" \
+par_proof prove_broken "base64 in lines of 64" "base64 lines are filled to 76" \
   'take = n - i < 76 ? n - i : 76' 'take = n - i < 64 ? n - i : 64'
-prove_broken "the space between two encoded-words kept" "the space between two words is dropped" \
-  'io.write(p + i, j - i) unless after_word' 'io.write(p + i, j - i)'
-prove_broken "a short name split between encoded-words" "a short name is one encoded-word" \
+par_proof prove_broken "the space between two encoded-words kept" "the space between two words is dropped" \
+  'io << text[i, j - i] unless after_word' 'io << text[i, j - i]'
+par_proof prove_broken "a short name split between encoded-words" "a short name is one encoded-word" \
   'MailText.word_end(p, 0, n, 63, q) == n' 'false'
-prove_broken "encoded-words of 77" "every encoded-word is 75 or fewer" \
+par_proof prove_broken "encoded-words of 77" "every encoded-word is 75 or fewer" \
   'left > 75 ? 75 : left' 'left > 77 ? 77 : left'
-prove_broken "an encoded-word cut inside a character" "encoded-words decode to the value" \
+par_proof prove_broken "an encoded-word cut inside a character" "encoded-words decode to the value" \
   'c = MailText.char_size(p, j, n)' 'c = 1'
-prove_broken "headers folded at 98" "a long ASCII subject is folded to 78" \
+par_proof prove_broken "headers folded at 98" "a long ASCII subject is folded to 78" \
   'LIMIT = 78' 'LIMIT = 98'
-prove_broken "Bcc written into the message" "A.1.1 written" \
+par_proof prove_broken "Bcc written into the message" "A.1.1 written" \
   'head << Message.addresses("Cc", @cc) unless @cc.empty?' 'head << Message.addresses("Cc", @cc) unless @cc.empty?
       head << Message.addresses("Bcc", @bcc) unless @bcc.empty?'
-prove_broken "a boundary hashed from nothing" "a part is in the boundary's hash" \
+par_proof prove_broken "a boundary hashed from nothing" "a part is in the boundary's hash" \
   'rendered.each { |r| digest.update(r) }' 'rendered.size'
 # With the boundary hashed from nothing, a multipart's parent and child
 # draw the same one, and only its being made again where a part holds it
 # keeps them apart.
-prove_broken "a boundary a part holds kept" "holds no line --iyi-da39a3ee" \
+par_proof prove_broken "a boundary a part holds kept" "holds no line --iyi-da39a3ee" \
   'rendered.each { |r| digest.update(r) }
-      mark = "iyi-" + digest.hexfinal[0, 32]
+      marks = String::Builder.new(128)
+      mark = MailText.keep("iyi-" + digest.hexfinal[0, 32], marks)
       while rendered.any? { |r| (' 'rendered.size
-      mark = "iyi-" + digest.hexfinal[0, 32]
+      marks = String::Builder.new(128)
+      mark = MailText.keep("iyi-" + digest.hexfinal[0, 32], marks)
       while rendered.any? { |r| false && ('
-prove_broken "a part's last CR kept from its boundary" "the text comes back" \
+par_proof prove_broken "a part's last CR kept from its boundary" "the text comes back" \
   'stop_at = stop_at - 1 if stop_at > open_at && p[stop_at - 1] == 13_u8' 'stop_at = stop_at - 1 if stop_at > open_at && p[stop_at - 1] == 0_u8'
-prove_broken "a boundary taken as a prefix" "a boundary is a whole line, not a prefix" \
+par_proof prove_broken "a boundary taken as a prefix" "a boundary is a whole line, not a prefix" \
   'blank = false unless MailText.wsp?(p[rest])' 'blank = true'
-prove_broken "nesting unbounded" "nesting is bounded" \
+par_proof prove_broken "nesting unbounded" "nesting is bounded" \
   'if depth > MAX_DEPTH' 'if depth > MAX_DEPTH * 100'
-prove_broken "a comment read as words" "A.5 comments are passed over" \
+par_proof prove_broken "a comment read as words" "A.5 comments are passed over" \
   '      elsif b == 40_u8
         depth = 0' '      elsif false
         depth = 0'
-prove_broken "a quoted local part written bare" "a quoted local part stays quoted" \
+par_proof prove_broken "a quoted local part written bare" "a quoted local part stays quoted" \
   'plain ? local : MailText.quoted(local)' 'local'
-prove_broken "a space read between two encoded-words of a name" "two encoded-words in a name" \
+par_proof prove_broken "a space read between two encoded-words of a name" "two encoded-words in a name" \
   'io << " " if w.spaced && !(decoded && last_word)' 'io << " " if w.spaced'
-prove_broken "every fourth year a leap year" "\"Mon, 29 Feb 1900 00:00:00 +0000\" is refused" \
+par_proof prove_broken "every fourth year a leap year" "\"Mon, 29 Feb 1900 00:00:00 +0000\" is refused" \
   '(year % 100 != 0 || year % 400 == 0)' 'true'
-prove_broken "days before 1970 truncated, not floored" "a time of day before 1970" \
+par_proof prove_broken "days before 1970 truncated, not floored" "a time of day before 1970" \
   'days = days - 1_i64 if local % 86400_i64 < 0' 'days = days - 1_i64 if local % 86400_i64 < -86400_i64'
-prove_broken "two-digit years the wrong way round" "\"21 Nov 97 09:55:06 GMT\" is 880106106" \
+par_proof prove_broken "two-digit years the wrong way round" "\"21 Nov 97 09:55:06 GMT\" is 880106106" \
   'year < 50 ? 2000 : 1900' 'year < 50 ? 1900 : 2000'
-prove_broken "windows-1252 read as ISO-8859-1" "windows-1252" \
+par_proof prove_broken "windows-1252 read as ISO-8859-1" "windows-1252" \
   'cp = CP1252[b - 128]' 'cp = b'
-prove_broken "ISO-8859-15 without its euro" "ISO-8859-15's euro" \
+par_proof prove_broken "ISO-8859-15 without its euro" "ISO-8859-15's euro" \
   'when 0xA4 then 0x20AC' 'when 0xA4 then 0xA4'
-prove_broken "an RFC 2231 continuation that is not encoded dropped" "RFC 2231 continuations, plain and encoded" \
+par_proof prove_broken "an RFC 2231 continuation that is not encoded dropped" "RFC 2231 continuations, plain and encoded" \
   '          bytes << piece[1]' '          bytes << ""'
-prove_broken "text read back with its CRLFs" "the text comes back" \
-  'io.write_byte(p[i]) unless p[i] == 13_u8 && i + 1 < n && p[i + 1] == 10_u8' 'io.write_byte(p[i])'
-prove_broken "7bit lines of up to 998" "a line past 78 makes text quoted-printable" \
+par_proof prove_broken "text read back with its CRLFs" "the text comes back" \
+  'io.push(p[i]) unless p[i] == 13_u8 && i + 1 < n && p[i + 1] == 10_u8' 'io.push(p[i])'
+par_proof prove_broken "7bit lines of up to 998" "a line past 78 makes text quoted-printable" \
   'return false if col > MailFolder::LIMIT' 'return false if col > 998'
-prove_broken "the longer encoding chosen" "a line past 78 makes text quoted-printable" \
+par_proof prove_broken "the longer encoding chosen" "a line past 78 makes text quoted-printable" \
   'encoding = qp.bytesize <= b64.bytesize ? "quoted-printable" : "base64"
         body = qp.bytesize <= b64.bytesize ? qp : b64' 'encoding = qp.bytesize > b64.bytesize ? "quoted-printable" : "base64"
         body = qp.bytesize > b64.bytesize ? qp : b64'
-prove_broken "a folded line's whitespace dropped in unfolding" "a folded field is unfolded" \
-  'value.write(p + i, e - i)' 'value.write(p + i + 1, e - i - 1)'
-prove_broken "a UTF-8 address taken for ASCII" "a UTF-8 address says so" \
+par_proof prove_broken "a folded line's whitespace dropped in unfolding" "a folded field is unfolded" \
+  'value << source[i, e - i]' 'value << source[i + 1, e - i - 1]'
+par_proof prove_broken "a UTF-8 address taken for ASCII" "a UTF-8 address says so" \
   '!MailText.ascii?(@local) || !MailText.ascii?(@domain)' 'false'
 
 # What only Python's answers catch: the exercise is built on the broken
@@ -788,6 +814,7 @@ echo "== proving python's answers catch what the exercise cannot"
 # prove_oracle <label> <phrase> <old> <new> <which>: the build or codec
 # comparison must fail on the broken copy, saying <phrase>.
 prove_oracle() {
+  proof_defer "${FUNCNAME[0]}" "$@" 2>/dev/null && return 0 # proof_jobs.sh
   if [ -z "$PY" ]; then
     echo "  no python3 on this machine, so the $1 proof is unmeasured"
     return
@@ -829,6 +856,8 @@ if [ -n "$PY" ]; then
 fi
 
 echo
+par_wait
+
 if [ "$status" -eq 0 ]; then
   echo "the std/mail exercise holds"
 else

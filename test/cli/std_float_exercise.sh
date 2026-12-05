@@ -45,10 +45,13 @@ trap 'rm -rf "$WORK"' EXIT
 status=0
 export RIS_PATH="$REPO/src${PSEP}$REPO/samples/ris"
 
+. "$REPO/test/cli/lib/shared_program.sh"
+
 build_and_run() {
   local label="$1" name="$2"
   shift 2
-  if ! "$RIS" build "$@" -o "$WORK/$name" "$REPO/test/cli/std_float_exercise.ri" \
+  exercise_reuse "$name" && return 0
+  if ! "$RIS" build ${RIS_SHARED_PROGRAM_FLAG:+--release} "$@" -o "$WORK/$name" "$REPO/test/cli/std_float_exercise.ri" \
        >"$WORK/$name.build.log" 2>&1; then
     echo "$label: build failed"
     tail -12 "$WORK/$name.build.log"
@@ -63,10 +66,11 @@ build_and_run() {
     status=1
     return 1
   fi
+  exercise_remember "$name" || { status=1; return 1; }
   return 0
 }
 
-echo "== the std/float exercise, plain build"
+echo "== the std/float exercise, program build"
 build_and_run "plain" float-plain
 if ! grep -q "ALL CHECKS PASSED" "$WORK/float-plain.out" 2>/dev/null; then
   echo "plain: missing pass sentinel"
@@ -84,7 +88,7 @@ done
 [ "$status" -eq 0 ] && echo "  sections reported"
 
 echo
-echo "== the same program with optimisation on (--release)"
+echo "== the release program"
 build_and_run "release" float-release --release >/dev/null
 if ! grep -q "ALL CHECKS PASSED" "$WORK/float-release.out" 2>/dev/null; then
   echo "release: missing pass sentinel"
@@ -182,6 +186,7 @@ fi
 # The message proves the broken copy compiled and ran up to it; a copy
 # that did not build fails too, and would prove nothing.
 breaks() { # breaks <label> <name> <file under src/> <old> <new> <check>
+  proof_defer "${FUNCNAME[0]}" "$@" 2>/dev/null && return 0 # proof_jobs.sh
   local label="$1" name="$2" file="$3" old="$4" new="$5" check="$6"
   if [ -z "$PY" ]; then
     echo "  $label: no python3 on this machine, unmeasured"

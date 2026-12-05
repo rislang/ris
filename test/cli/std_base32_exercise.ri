@@ -108,7 +108,7 @@ alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567"
 accepted = 0
 32.times do |a|
   32.times do |b|
-    text = alphabet[a].to_s + alphabet[b].to_s
+    text = alphabet[a, 1] + alphabet[b, 1]
     answer = Base32.decode(text)
     unless answer.is_a?(Base32Error)
       accepted = accepted + 1

@@ -173,10 +173,6 @@ pub class Dir
     @closed = false
   end
 
-  def self.open(path: String | Path) -> Dir
-    Dir.new(path)
-  end
-
   def self.open(path: String | Path, &block: Dir -> Nil) -> Nil
     d = Dir.new(path)
     defer d.close

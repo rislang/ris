@@ -72,11 +72,11 @@ puts "  userinfo keeps its sub-delims"
   assert_str text, URI.parse(text).to_s, "#{text} round-trips"
   assert_str text, URI.parse(text).to_uri.to_s, "#{text} round-trips through a URI"
 end
-escaped = URI.parse("http://u%3Btype%3Da@h/a")
+escaped = URI.parse("http://u%3Btype%3Da@h/a").to_uri
 assert_str "u;type=a", escaped.user.to_s, "the user getter decodes"
 assert_true escaped != URI.parse("http://u;type=a@h/a"), "an escaped and a bare sub-delim are two URIs"
 assert_str "http://u%3Btype%3Da@h/c", escaped.resolve("c").to_s, "resolve keeps the userinfo as written"
-given = URI.parse("http://h/")
+given = URI.parse("http://h/").to_uri
 given.user = "a@b"
 assert_str "http://a%40b@h/", given.to_s, "a user given to the setter is encoded"
 assert_str "a@b", given.user.to_s, "and read back decoded"

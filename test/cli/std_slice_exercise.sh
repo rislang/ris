@@ -107,6 +107,7 @@ echo
 echo "== dedicated boundary failure probes (panics on contract violations)"
 
 prove_panic() {
+  proof_defer "${FUNCNAME[0]}" "$@" 2>/dev/null && return 0 # proof_jobs.sh
   local label="$1" code="$2" expected_phrase="$3"
   local probe_file="$WORK/probe_${label}.ri"
   local bin_file="$WORK/probe_${label}"
@@ -180,6 +181,7 @@ echo
 echo "== proving the exercise checks can fail when slice operations are broken"
 
 prove_fails() {
+  proof_defer "${FUNCNAME[0]}" "$@" 2>/dev/null && return 0 # proof_jobs.sh
   local label="$1" dir="$2" bad_pattern="$3" sed_script="$4"
   local patch_dir="$WORK/$dir"
   SETUP_INCLUDE "$patch_dir"
@@ -228,7 +230,7 @@ prove_fails "inclusive end past Int32" "fail_range_top" "arithmetic overflow" \
 # 6. Broken read-only dup: the copy filled through a read-only slice, which
 #    refuses, as it was
 prove_fails "read-only dup filled through copy_from" "fail_ro_dup" "cannot write to read-only target Slice" \
-  's/ptr.copy_from(@pointer, @size) if @size > 0/Slice(T).new(ptr, @size, read_only: @read_only).copy_from(self) if @size > 0/'
+  's/    pointer.copy_from(copy_of, size) if size > 0/    Slice(T).new(pointer, size, read_only: read_only).copy_from(Slice(T).new(copy_of, size)) if size > 0/'
 
 # 7. Broken hash: the struct's own `31 * h + x` put back in front of the
 #    trait's, and a grid of slices runs together again

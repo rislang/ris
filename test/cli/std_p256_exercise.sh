@@ -46,6 +46,22 @@ esac
 trap 'rm -rf "$WORK"' EXIT
 
 status=0
+. "$REPO/test/cli/lib/par.sh"
+# Keep compiler directory locks private to each parallel step.
+cache_step() {
+  local base="${RIS_CACHE_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}/ris}"
+  export RIS_CACHE_DIR="$WORK/compiler-cache"
+  mkdir -p "$RIS_CACHE_DIR"
+  local program="${0##*/}" entry
+  program="${program%.sh}.ri"
+  for entry in "$base"/*; do
+    [ -e "$entry" ] || continue
+    if [ -f "$entry" ] || [[ "$entry" == *"$program" ]]; then
+      cp -R "$entry" "$RIS_CACHE_DIR/" || { status=1; return; }
+    fi
+  done
+  "$@"
+}
 export RIS_PATH="$REPO/src${PSEP}$REPO/samples/ris"
 
 # Python's cryptography with deterministic ECDSA (OpenSSL 3.2 and later
@@ -60,10 +76,13 @@ ec.generate_private_key(ec.SECP256R1()).sign(b"x", ec.ECDSA(hashes.SHA256(), det
   HAVE_ORACLE=1
 fi
 
+. "$REPO/test/cli/lib/shared_program.sh"
+
 build_and_run() {
   local label="$1" name="$2"
   shift 2
-  if ! "$RIS" build "$@" -o "$WORK/$name" "$REPO/test/cli/std_p256_exercise.ri" >"$WORK/$name.build.log" 2>&1; then
+  exercise_reuse "$name" && return 0
+  if ! "$RIS" build ${RIS_SHARED_PROGRAM_FLAG:+--release} "$@" -o "$WORK/$name" "$REPO/test/cli/std_p256_exercise.ri" >"$WORK/$name.build.log" 2>&1; then
     echo "$label: build failed"
     tail -12 "$WORK/$name.build.log"
     status=1
@@ -77,10 +96,11 @@ build_and_run() {
     status=1
     return 1
   fi
+  exercise_remember "$name" || { status=1; return 1; }
   return 0
 }
 
-echo "== the std/p256 exercise, plain build"
+echo "== the std/p256 exercise, program build"
 build_and_run "plain" p256-plain
 if ! grep -q "ALL CHECKS PASSED" "$WORK/p256-plain.out" 2>/dev/null; then
   echo "plain: ALL CHECKS PASSED missing"
@@ -99,7 +119,7 @@ done
 [ "$status" -eq 0 ] && echo "  sections reported"
 
 echo
-echo "== the same program with optimisation on (--release)"
+echo "== the release program"
 build_and_run "release" p256-release --release >/dev/null
 if ! grep -q "ALL CHECKS PASSED" "$WORK/p256-release.out" 2>/dev/null; then
   echo "release: ALL CHECKS PASSED missing"
@@ -265,7 +285,7 @@ echo "== proving the checks can fail when the module is broken"
 # done in std/big's arithmetic, which shares none of this module's.
 mutations=0
 prove_broken() {
-  mutations=$((mutations + 1))
+  proof_defer "${FUNCNAME[0]}" "$@" 2>/dev/null && return 0 # proof_jobs.sh
   rm -rf "$WORK/patched"
   mkdir -p "$WORK/patched/std"
   if [ -z "$PY" ]; then
@@ -294,26 +314,32 @@ PY
     status=1
   fi
 }
-prove_broken "a product whose last subtraction never happens" "a point that is not on P256" \
+mutations=$((mutations + 1))
+par cache_step prove_broken "a product whose last subtraction never happens" "a point that is not on P256" \
   '    P256Num.choose(keep & 1_u64, d, P256Num.new(t0, t1, t2, t3))' '    P256Num.new(t0, t1, t2, t3)'
-prove_broken "a sum that keeps what passes m" "a point that is not on P256" \
+mutations=$((mutations + 1))
+par cache_step prove_broken "a sum that keeps what passes m" "a point that is not on P256" \
   '    P256Num.choose((carry | (borrow ^ 1_u64)) & 1_u64, d, sum)' '    sum'
-prove_broken "a difference that never adds m back" "a point that is not on P256" \
+mutations=$((mutations + 1))
+par cache_step prove_broken "a difference that never adds m back" "a point that is not on P256" \
   '    mask = 0_u64 &- borrow
     w = d.l0.to_u128' '    mask = 0_u64
     w = d.l0.to_u128'
-prove_broken "an addition with b left out" "a point that is not on P256" \
+mutations=$((mutations + 1))
+par cache_step prove_broken "an addition with b left out" "a point that is not on P256" \
   '    z3 = f.mul(b, t2)
     x3 = f.sub(y3, z3)' '    z3 = t2
     x3 = f.sub(y3, z3)'
-prove_broken "a doubling short of its last step" "a point that is not on P256" \
+mutations=$((mutations + 1))
+par cache_step prove_broken "a doubling short of its last step" "a point that is not on P256" \
   '    z3 = f.add(z3, z3)
     z3 = f.add(z3, z3)
     P256Point.new(x3, y3, z3)' '    z3 = f.add(z3, z3)
     P256Point.new(x3, y3, z3)'
 # [d]Q's window over a peer's point; [d]G has a table of its own now, so
 # it is the first shared secret that sees this one wrong.
-prove_broken "a constant-time lookup that answers the next entry" "RFC 5903's girx, from the initiator" \
+mutations=$((mutations + 1))
+par cache_step prove_broken "a constant-time lookup that answers the next entry" "RFC 5903's girx, from the initiator" \
   '      bit = ((i.to_u64 ^ digit) &- 1_u64).unsafe_shr(63)' '      bit = ((i.to_u64 ^ (digit &+ 1_u64)) &- 1_u64).unsafe_shr(63)'
 # The fixed-base table's three ways to go wrong. Its rows read one entry
 # along answer nothing for a digit of 8, (0, 0), which is off the curve,
@@ -321,43 +347,60 @@ prove_broken "a constant-time lookup that answers the next entry" "RFC 5903's gi
 # recoding's last carry left out (RFC 6979's d starts 0xc9, so its top
 # digit carries), still lands on the curve, so it is the key's x that
 # shows it.
-prove_broken "a fixed-base lookup that answers the next entry" "a point that is not on P256" \
+mutations=$((mutations + 1))
+par cache_step prove_broken "a fixed-base lookup that answers the next entry" "a point that is not on P256" \
   '      bit = ((j.to_u64 ^ index) &- 1_u64).unsafe_shr(63)' '      bit = ((j.to_u64 ^ (index &+ 1_u64)) &- 1_u64).unsafe_shr(63)'
-prove_broken "a fixed-base digit whose sign is dropped" "the key's x" \
+mutations=$((mutations + 1))
+par cache_step prove_broken "a fixed-base digit whose sign is dropped" "the key's x" \
   '    y = P256Num.choose(negative, f.sub(P256Num.zero, y), y)' '    y = P256Num.choose(0_u64, f.sub(P256Num.zero, y), y)'
-prove_broken "the fixed-base recoding's last carry left out" "the key's x" \
+mutations=$((mutations + 1))
+par cache_step prove_broken "the fixed-base recoding's last carry left out" "the key's x" \
   '    acc + P256BaseTable.top(table, carry)' '    acc'
 # The order's inverse is the generic one, used for s alone.
-prove_broken "an inverse to the power m - 3" "the signature of \"sample\" under SHA-256" \
+mutations=$((mutations + 1))
+par cache_step prove_broken "an inverse to the power m - 3" "the signature of \"sample\" under SHA-256" \
   '    e = P256Num.sub_raw(@m, P256Num.new(2_u64, 0_u64, 0_u64, 0_u64))[0]' '    e = P256Num.sub_raw(@m, P256Num.new(3_u64, 0_u64, 0_u64, 0_u64))[0]'
 # The field's inverse is the addition chain; short of its last product
 # it is z^(p - 3), and the public key it encodes is off the curve.
-prove_broken "a field inverse short of its last product" "a point that is not on P256" \
+mutations=$((mutations + 1))
+par cache_step prove_broken "a field inverse short of its last product" "a point that is not on P256" \
   '    f.mul(f.square_times(r, 2), a)' '    f.square_times(r, 2)'
-prove_broken "a borrow that ignores the one coming in" "a P-256 private key is a number from 1 to n - 1" \
+mutations=$((mutations + 1))
+par cache_step prove_broken "a borrow that ignores the one coming in" "a P-256 private key is a number from 1 to n - 1" \
   '    ((~x & y) | (~(x ^ y) & d)).unsafe_shr(63)' '    (~x & y).unsafe_shr(63)'
-prove_broken "RFC 6979's second round of K and V left out" "the signature of \"sample\" under SHA-256" \
+mutations=$((mutations + 1))
+par cache_step prove_broken "RFC 6979's second round of K and V left out" "the signature of \"sample\" under SHA-256" \
   '    k = P256Hmac.mac(hash, k, v + [1_u8] + x + h)
     v = P256Hmac.mac(hash, k, v)' ''
-prove_broken "a nonce from the message alone" "the signature of \"sample\" under SHA-256" \
+mutations=$((mutations + 1))
+par cache_step prove_broken "a nonce from the message alone" "the signature of \"sample\" under SHA-256" \
   '    k = P256Hmac.mac(hash, k, v + [0_u8] + x + h)' '    k = P256Hmac.mac(hash, k, v + [0_u8] + h)'
-prove_broken "s computed with k, not its inverse" "the signature of \"sample\" under SHA-256" \
+mutations=$((mutations + 1))
+par cache_step prove_broken "s computed with k, not its inverse" "the signature of \"sample\" under SHA-256" \
   '          s = m.from_mont(m.mul(m.inverse(km), m.add(m.to_mont(e), rd)))' '          s = m.from_mont(m.mul(km, m.add(m.to_mont(e), rd)))'
-prove_broken "a d of n or more taken" "d = 2^256 - 1: accepted" \
+mutations=$((mutations + 1))
+par cache_step prove_broken "a d of n or more taken" "d = 2^256 - 1: accepted" \
   '    unless P256Num.below?(d, P256Num.n) && !d.zero?' '    unless !d.zero?'
-prove_broken "SEC 1's public key unchecked" "an ECPrivateKey carrying another public key: accepted" \
-  '        return EcdsaError.new("the private key: its public key is not the private key'"'"'s") unless carried.is_a?(EcdsaPublicKey) && carried.x == key.public_key.x && carried.y == key.public_key.y' ''
-prove_broken "a peer point off the curve taken" "a point off the curve: accepted" \
+mutations=$((mutations + 1))
+par cache_step prove_broken "SEC 1's public key unchecked" "an ECPrivateKey carrying another public key: accepted" \
+  '        return ("the private key: its public key is not the private key'"'"'s") unless carried.is_a?(EcdsaPublicKey) && carried.x == key.public_key.x && carried.y == key.public_key.y' ''
+mutations=$((mutations + 1))
+par cache_step prove_broken "a peer point off the curve taken" "a point off the curve: accepted" \
   '    return EcdsaError.new("a point that is not on P-256") unless f.square(ym).to_bytes == right.to_bytes' ''
-prove_broken "a peer coordinate of p or more taken" "a point whose x is p: accepted" \
+mutations=$((mutations + 1))
+par cache_step prove_broken "a peer coordinate of p or more taken" "a point whose x is p: accepted" \
   '    unless P256Num.below?(x, P256Num.p) && P256Num.below?(y, P256Num.p)' '    if false'
-prove_broken "[d]G answered for [d]Q" "RFC 5903's girx, from the initiator" \
+mutations=$((mutations + 1))
+par cache_step prove_broken "[d]G answered for [d]Q" "RFC 5903's girx, from the initiator" \
   '    P256Point.mult(q, @d).affine_x.to_bytes' '    P256Point.base_mult(@d).affine_x.to_bytes'
-prove_broken "the table built from G whatever the point" "RFC 5903's girx, from the initiator" \
+mutations=$((mutations + 1))
+par cache_step prove_broken "the table built from G whatever the point" "RFC 5903's girx, from the initiator" \
   '      table[i] = table[i - 1] + point' '      table[i] = table[i - 1] + P256Point.base'
-prove_broken "SEC 1's curve unchecked" "an ECPrivateKey naming P-384: accepted" \
-  '        return EcdsaError.new("the private key names a curve that is not prime256v1") unless oid == P256Point::CURVE_OID' ''
+mutations=$((mutations + 1))
+par cache_step prove_broken "SEC 1's curve unchecked" "an ECPrivateKey naming P-384: accepted" \
+  '        return ("the private key names a curve that is not prime256v1") unless oid == P256Point::CURVE_OID' ''
 
+par_wait
 echo
 if [ "$status" -eq 0 ]; then
   echo "the std/p256 exercise holds ($mutations breaks caught)"

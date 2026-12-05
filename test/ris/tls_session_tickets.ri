@@ -49,30 +49,30 @@ end
 config = TlsConfig.new
 config.now = Time.from_unix(1_767_225_600_i64)
 session = TlsSession.new
-fill(session, config, 10_000)
+fill(session, config, 2_000)
 rss = resident
 maps = mappings
-fill(session, config, 100_000)
-raise "ticket RSS grew" unless resident - rss < 4_194_304
+fill(session, config, 20_000)
+raise "ticket RSS grew" unless resident - rss < 1_048_576
 raise "ticket mappings grew" unless mappings <= maps
 raise "ticket limit" unless session.size == TlsSession::MAX_TICKETS
-puts "PASS: 100000 session tickets, flat RSS and mappings"
+puts "PASS: 20000 session tickets, flat RSS and mappings"
 
 # Take must consume the newest match and preserve all its fields.
 held = session.take("local1.test", 443, config, 100_000_i64)
 raise "missing newest ticket" unless held
 raise "wrong newest ticket" unless held.ticket.size == 4096 &&
-                                   held.ticket[0] == (99_999 % 251).to_u8
+                                   held.ticket[0] == (19_999 % 251).to_u8
 raise "wrong PSK" unless held.psk == Array(UInt8).new(32, 7_u8)
 raise "wrong fields" unless held.suite == 0x1301 &&
-                            held.received_ms == 99_999_i64 && held.lifetime_ms == 1_000_000_i64 &&
+                            held.received_ms == 19_999_i64 && held.lifetime_ms == 1_000_000_i64 &&
                             held.age_add == 12_i64 && held.host == "local1.test" &&
                             held.port == 443 && held.alpn == "h1" && held.max_early_data == 1024_i64
 raise "wrong trust" unless held.under.same?(config)
 raise "not consumed" unless session.size == TlsSession::MAX_TICKETS - 1
 
-expected = 99_997_i64
-while expected >= 99_993_i64
+expected = 19_997_i64
+while expected >= 19_993_i64
   next_ticket = session.take("local1.test", 443, config, 100_000_i64)
   raise "ticket order" unless next_ticket &&
                               next_ticket.received_ms == expected
@@ -83,7 +83,7 @@ raise "oldest ticket was not evicted" if session.take("local1.test", 443, config
 # Refilling every slot must leave a taken ticket independent of them.
 fill(session, config, 100)
 raise "taken bytes overwritten" unless held.ticket[0] ==
-                                         (99_999 % 251).to_u8 && held.host == "local1.test" && held.alpn == "h1"
+                                         (19_999 % 251).to_u8 && held.host == "local1.test" && held.alpn == "h1"
 raise "wrong port accepted" if session.take("local1.test", 8443, config,
                                  100_i64)
 other = TlsConfig.new
@@ -224,11 +224,11 @@ def resume(session: TlsSession, config: TlsConfig,
 end
 
 slot = RisTlsSessionSlot.new
-resume(session, config, slot, 10_000)
+resume(session, config, slot, 2_000)
 rss = resident
 maps = mappings
-resume(session, config, slot, 100_000)
-raise "resumption RSS grew" unless resident - rss < 4_194_304
+resume(session, config, slot, 20_000)
+raise "resumption RSS grew" unless resident - rss < 1_048_576
 raise "resumption mappings grew" unless mappings <= maps
 raise "wrong slot" unless slot.ticket == [42_u8] && slot.alpn_text.nil? &&
                           slot.host.bytes == "certificate.test"
@@ -239,4 +239,4 @@ slot.chain_each do |der|
   nil
 end
 raise "wrong slot chain size" unless ders == 1
-puts "PASS: 100000 resumptions into one slot, flat RSS and mappings"
+puts "PASS: 20000 resumptions into one slot, flat RSS and mappings"

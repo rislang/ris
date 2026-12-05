@@ -21,6 +21,8 @@
 # and whether it holds - which is std/ecdsa's domain, not this module's;
 # signing is held instead to RFC 6979 and to Python, byte for byte.
 set -u
+# lib/proof_jobs.sh: these proofs run here, not as jobs:
+PROOFS_INLINE="its proofs read mut.out from a par step's WORK"
 
 REPO="$(cd "$(dirname "$0")/../.." && pwd)"
 
@@ -55,6 +57,7 @@ esac
 trap 'rm -rf "$WORK"' EXIT
 
 status=0
+. "$REPO/test/cli/lib/par.sh"
 export RIS_PATH="$REPO/src${PSEP}$REPO/samples/ris"
 
 # Python's cryptography with deterministic ECDSA (OpenSSL 3.2 and later
@@ -97,6 +100,21 @@ build_and_run() {
   return 0
 }
 
+# The release build runs beside the plain one, into this WORK.
+TOP_WORK="$WORK"
+release_step() {
+  local WORK="$TOP_WORK"
+echo
+echo "== the same program with optimisation on (--release)"
+build_and_run "release" p384-release --release >/dev/null
+if ! grep -q "ALL CHECKS PASSED" "$WORK/p384-release.out" 2>/dev/null; then
+  echo "release: ALL CHECKS PASSED missing"
+  status=1
+else
+  echo "  ALL CHECKS PASSED"
+fi
+}
+par release_step
 echo "== the std/p384 exercise, plain build"
 build_and_run "plain" p384-plain
 if ! grep -q "ALL CHECKS PASSED" "$WORK/p384-plain.out" 2>/dev/null; then
@@ -116,16 +134,9 @@ for phrase in "== RFC 6979's P-384 key and signatures (appendix A.2.6)" "== the 
 done
 [ "$status" -eq 0 ] && echo "  sections reported"
 
-echo
-echo "== the same program with optimisation on (--release)"
-build_and_run "release" p384-release --release >/dev/null
-if ! grep -q "ALL CHECKS PASSED" "$WORK/p384-release.out" 2>/dev/null; then
-  echo "release: ALL CHECKS PASSED missing"
-  status=1
-else
-  echo "  ALL CHECKS PASSED"
-fi
 
+par_wait
+section_1() {
 echo
 echo "== 1,500 keys and signatures against Python's cryptography, byte for byte"
 # d drawn at random and from the edges - 1, 2, n - 1, n - 2, powers of
@@ -191,7 +202,10 @@ PY
     echo "  13 keys from the edges"
   fi
 fi
+}
+par section_1
 
+section_2() {
 echo
 echo "== 300 digests signed as they are, against Python's Prehashed"
 # Random digests of each hash's size, and some of 0xff bytes and of n and
@@ -240,7 +254,10 @@ PY
     status=1
   fi
 fi
+}
+par section_2
 
+section_3() {
 echo
 echo "== 500 shared secrets against Python's cryptography, both ways"
 # d at random and from the edges against a peer's key Python makes: the
@@ -328,7 +345,10 @@ PY
     status=1
   fi
 fi
+}
+par section_3
 
+section_4() {
 echo
 echo "== private keys as OpenSSL writes them"
 # PKCS #8 and SEC 1, from Python's cryptography (OpenSSL's encoders), with
@@ -388,7 +408,10 @@ PY
     status=1
   fi
 fi
+}
+par section_4
 
+section_5() {
 echo
 echo "== Wycheproof's ECDH vectors for secp384r1 (ecpoint encoding)"
 # Downloaded each run, not vendored: the file is C2SP's, and the gate reads
@@ -426,7 +449,10 @@ else
     status=1
   fi
 fi
+}
+par section_5
 
+section_6() {
 echo
 echo "== how long keygen, ECDH and signing take (--release), measured, not checked"
 # The median of 1,001 runs of each, one at a time. Keygen is from_bytes:
@@ -479,6 +505,8 @@ then
 else
   echo "  no python cryptography here, so OpenSSL's keygen goes untimed"
 fi
+}
+par section_6
 
 echo
 echo "== proving the checks can fail when the module is broken"
@@ -489,8 +517,9 @@ echo "== proving the checks can fail when the module is broken"
 # its public point fails std/ecdsa's own check of the curve's equation,
 # done in std/big's arithmetic, which shares none of this module's.
 mutations=0
+par_count() { mutations=$((mutations + 1)); par "$@"; }
 prove_broken() {
-  mutations=$((mutations + 1))
+  proof_defer "${FUNCNAME[0]}" "$@" 2>/dev/null && return 0 # proof_jobs.sh
   rm -rf "$WORK/patched"
   mkdir -p "$WORK/patched/std"
   if [ -z "$PY" ]; then
@@ -527,6 +556,7 @@ PY
 # said_too <label> <phrase>: the run prove_broken just made also printed
 # <phrase> - what a break left standing, read from the same output.
 said_too() {
+  proof_defer "${FUNCNAME[0]}" "$@" 2>/dev/null && return 0 # proof_jobs.sh
   if [ -z "$PY" ]; then
     return
   fi
@@ -538,72 +568,76 @@ said_too() {
     status=1
   fi
 }
-prove_broken "a product whose last subtraction never happens" "a point that is not on P384" \
+par_count prove_broken "a product whose last subtraction never happens" "a point that is not on P384" \
   '    P384Num.choose(keep & 1_u64, d, t)' '    t'
-prove_broken "a sum that keeps what passes m" "a point that is not on P384" \
+par_count prove_broken "a sum that keeps what passes m" "a point that is not on P384" \
   '    P384Num.choose((carry | (borrow ^ 1_u64)) & 1_u64, d, sum)' '    sum'
-prove_broken "a difference that never adds m back" "a point that is not on P384" \
+par_count prove_broken "a difference that never adds m back" "a point that is not on P384" \
   '    mask = 0_u64 &- borrow
     w = d.l0.to_u128' '    mask = 0_u64
     w = d.l0.to_u128'
-prove_broken "b with one limb wrong" "a point that is not on P384" \
+par_count prove_broken "b with one limb wrong" "a point that is not on P384" \
   '      0xe3374bee94938ae2_u64, 0xb62b21f41f022094_u64, 0xcd08114b604fbff9_u64)' \
   '      0xe3374bee94938ae3_u64, 0xb62b21f41f022094_u64, 0xcd08114b604fbff9_u64)'
-prove_broken "the order's R^2 with one limb wrong" "the signature of \"sample\" under SHA-256" \
+par_count prove_broken "the order's R^2 with one limb wrong" "the signature of \"sample\" under SHA-256" \
   '        0xd40d49174aab1cc5_u64, 0x3fb05b7a28266895_u64, 0x0c84ee012b39bf21_u64))' \
   '        0xd40d49174aab1cc5_u64, 0x3fb05b7a28266895_u64, 0x0c84ee012b39bf22_u64))'
-prove_broken "a doubling short of its last step" "a point that is not on P384" \
+par_count prove_broken "a doubling short of its last step" "a point that is not on P384" \
   '    z3 = f.add(z3, z3)
     z3 = f.add(z3, z3)
     P384Point.new(x3, y3, z3)' '    z3 = f.add(z3, z3)
     P384Point.new(x3, y3, z3)'
-prove_broken "a window lookup whose mask answers the next entry" "a point that is not on P384" \
+par_count prove_broken "a window lookup whose mask answers the next entry" "a point that is not on P384" \
   '      bit = ((i.to_u64 ^ digit) &- 1_u64).unsafe_shr(63)' '      bit = ((i.to_u64 ^ (digit &+ 1_u64)) &- 1_u64).unsafe_shr(63)'
-prove_broken "an inverse to the power m - 3" "a point that is not on P384" \
+par_count prove_broken "an inverse to the power m - 3" "a point that is not on P384" \
   '    e = P384Num.sub_raw(@m, P384Num.new(2_u64, 0_u64, 0_u64, 0_u64, 0_u64, 0_u64))[0]' \
   '    e = P384Num.sub_raw(@m, P384Num.new(3_u64, 0_u64, 0_u64, 0_u64, 0_u64, 0_u64))[0]'
-prove_broken "a borrow that ignores the one coming in" "a point that is not on P384" \
+par_count prove_broken "a borrow that ignores the one coming in" "a point that is not on P384" \
   '    ((~x & y) | (~(x ^ y) & d)).unsafe_shr(63)' '    (~x & y).unsafe_shr(63)'
-prove_broken "RFC 6979's second round of K and V left out" "the signature of \"sample\" under SHA-256" \
+par_count prove_broken "RFC 6979's second round of K and V left out" "the signature of \"sample\" under SHA-256" \
   '    k = P384Hmac.mac(hash, k, v + [1_u8] + x + h)
     v = P384Hmac.mac(hash, k, v)' ''
-prove_broken "a nonce from the message alone" "the signature of \"sample\" under SHA-256" \
+par_count prove_broken "a nonce from the message alone" "the signature of \"sample\" under SHA-256" \
   '    k = P384Hmac.mac(hash, k, v + [0_u8] + x + h)' '    k = P384Hmac.mac(hash, k, v + [0_u8] + h)'
 # The digest past n: a message's digest is that rarely (2^-189 or so), so
 # only the 0xff digests sign_digest takes reach it.
-prove_broken "the nonce's digest not reduced mod n" "the SHA-384 digest of 48 bytes 0xff" \
+par_count prove_broken "the nonce's digest not reduced mod n" "the SHA-384 digest of 48 bytes 0xff" \
   '    e = P384Num.reduce_once(P384Num.bits2int(h1), P384Num.n)' '    e = P384Num.bits2int(h1)'
 # A SHA-256 nonce from one HMAC block: 32 bytes, taken as the number they
 # are (bits2int pads the short block on the left; read as 48 bytes they
 # would run past the array's end before any check).
-prove_broken "a SHA-256 nonce from a single HMAC block" "the signature of \"sample\" under SHA-256" \
+par_count prove_broken "a SHA-256 nonce from a single HMAC block" "the signature of \"sample\" under SHA-256" \
   '      while t.size < 48' '      while t.size < 1' \
   '      candidate = P384Num.from_bytes(t, 0)' '      candidate = P384Num.bits2int(t)'
-prove_broken "s computed with k, not its inverse" "the signature of \"sample\" under SHA-256" \
+par_count prove_broken "s computed with k, not its inverse" "the signature of \"sample\" under SHA-256" \
   '          s = m.from_mont(m.mul(m.inverse(km), m.add(m.to_mont(e), rd)))' '          s = m.from_mont(m.mul(km, m.add(m.to_mont(e), rd)))'
-prove_broken "a d of n or more taken" "d = 2^384 - 1: accepted" \
+par_count prove_broken "a d of n or more taken" "d = 2^384 - 1: accepted" \
   '    unless P384Num.below?(d, P384Num.n) && !d.zero?' '    unless !d.zero?'
-prove_broken "SEC 1's public key unchecked" "an ECPrivateKey carrying another public key: accepted" \
-  '        return EcdsaError.new("the private key: its public key is not the private key'"'"'s") unless carried.is_a?(EcdsaPublicKey) && carried.x == key.public_key.x && carried.y == key.public_key.y' ''
-prove_broken "SEC 1's curve unchecked" "an ECPrivateKey naming prime256v1: accepted" \
-  '        return EcdsaError.new("the private key names a curve that is not secp384r1") unless oid == P384Point::CURVE_OID' ''
-prove_broken "a peer point off the curve taken" "a point off the curve: accepted" \
-  '    return EcdsaError.new("a point that is not on P-384") unless f.square(ym).to_bytes == right.to_bytes' ''
+par_count prove_broken "SEC 1's public key unchecked" "an ECPrivateKey carrying another public key: accepted" \
+  '        return ("the private key: its public key is not the private key'"'"'s") unless carried.is_a?(EcdsaPublicKey) && carried.x == key.public_key.x && carried.y == key.public_key.y' ''
+par_count prove_broken "SEC 1's curve unchecked" "an ECPrivateKey naming prime256v1: accepted" \
+  '        return ("the private key names a curve that is not secp384r1") unless oid == P384Point::CURVE_OID' ''
 # With the curve check gone, (0, 0) still meets the second wall: the run
-# above printed which refusal it met before the flipped bit failed it.
-said_too "with only the curve check gone, (0, 0) is refused as the point at infinity" \
+# printed which refusal it met before the flipped bit failed it. One step,
+# as said_too reads the output that prove_broken just made.
+prove_and_say() { prove_broken "$1" "$2" "$3" "$4"; said_too "$5" "$6"; }
+par_count prove_and_say "a peer point off the curve taken" "a point off the curve: accepted" \
+  '    return EcdsaError.new("a point that is not on P-384") unless f.square(ym).to_bytes == right.to_bytes' '' \
+  "with only the curve check gone, (0, 0) is refused as the point at infinity" \
   "(0, 0) refused: ecdsa: the shared point is the point at infinity"
 # Both walls gone: (0, 0) is taken, and its "secret" is the x of a point
 # at infinity. It is the first point refused, so it is where this fails.
-prove_broken "no curve check and no check of the point at infinity" "(0, 0): accepted" \
+par_count prove_broken "no curve check and no check of the point at infinity" "(0, 0): accepted" \
   '    return EcdsaError.new("a point that is not on P-384") unless f.square(ym).to_bytes == right.to_bytes' '' \
   '    return EcdsaError.new("the shared point is the point at infinity") if product.z.zero?' ''
-prove_broken "a peer coordinate of p or more taken" "a point whose x is p: accepted" \
+par_count prove_broken "a peer coordinate of p or more taken" "a point whose x is p: accepted" \
   '    unless P384Num.below?(x, P384Num.p) && P384Num.below?(y, P384Num.p)' '    if false'
-prove_broken "[d]G answered for [d]Q" "NIST's CDH vector 0: ZIUT" \
+par_count prove_broken "[d]G answered for [d]Q" "NIST's CDH vector 0: ZIUT" \
   '    product = P384Point.mult(q, @d)' '    product = P384Point.base_mult(@d)'
-prove_broken "the table built from G whatever the point" "NIST's CDH vector 0: ZIUT" \
+par_count prove_broken "the table built from G whatever the point" "NIST's CDH vector 0: ZIUT" \
   '      table[i] = table[i - 1] + point' '      table[i] = table[i - 1] + P384Point.base'
+
+par_wait
 
 echo
 if [ "$status" -eq 0 ]; then

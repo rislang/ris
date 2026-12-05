@@ -2,16 +2,18 @@
 @[NoSpec("compiler runtime predates spec-required; proofs follow")]
 struct Array(T)
   def insert(index: Int32, value: T) -> self
+    asked = index
     index += size + 1 if index < 0
-    raise "array insertion out of bounds" if index < 0 || index > size
+    raise "index #{asked} out of range for #{size} elements" if index < 0 || index > size
     self[index, 0] = value
     self
   end
 
   # Removes and answers the element at index, shifting what follows left.
   def delete_at(index: Int32) -> T
+    asked = index
     index += size if index < 0
-    raise "array deletion out of bounds" if index < 0 || index >= size
+    raise "index #{asked} out of range for #{size} elements" if index < 0 || index >= size
     __remove_slot(index)
   end
 

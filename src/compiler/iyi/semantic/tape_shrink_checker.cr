@@ -25,6 +25,7 @@ class Iyi::TapeShrinkChecker
   class Env
     getter vars : Hash(String, Value)
     getter slots : Hash(UInt64, Value)
+    getter writes = Set(String).new
     @shared : Bool
     delegate :[], :[]?, :keys, to: vars
 
@@ -33,6 +34,8 @@ class Iyi::TapeShrinkChecker
     end
 
     def []=(key : String, value : Value)
+      return value if @vars[key]? == value
+      @writes << key
       if @shared
         @vars = @vars.dup
         @shared = false
@@ -46,6 +49,8 @@ class Iyi::TapeShrinkChecker
     end
 
     def replace(other : Env)
+      @writes.concat(@vars.keys)
+      @writes.concat(other.vars.keys)
       snapshot = other.dup
       @vars = snapshot.vars
       @shared = true
@@ -75,7 +80,8 @@ class Iyi::TapeShrinkChecker
   @default_roots = Hash(UInt64, Type?).new
   @condition_storage : Array(UInt64)? = nil
   @loop_storage = [] of View
-  @uses = [] of Use
+  # Empty uses advance evaluation time but carry no liveness information.
+  @uses = [] of Use?
   @shrinks = [] of Shrink
 
   # An owner has one named construction. Intern paths from that declaration
@@ -151,12 +157,19 @@ class Iyi::TapeShrinkChecker
 
   private def stored(v : Value, env : Env) : Value
     return v if v.roots.empty? || env.slots.empty?
-    views = v.views.dup
+    views = v.views
+    copied = false
     env.slots.each do |root, contents|
+      next if contents.views.empty?
       if contains_root?(v.roots, root)
+        unless copied
+          views = views.dup
+          copied = true
+        end
         views.concat(contents.views)
       end
     end
+    return v unless copied
     Value.new(v.roots, views.uniq, v.procs, v.unknown_proc)
   end
 
@@ -165,12 +178,11 @@ class Iyi::TapeShrinkChecker
     result = Value.new([] of UInt64, v.views, v.procs, v.unknown_proc)
     v.roots.each do |root|
       contents = env.slots[root]?
-      nested = env.slots.each_key.any? do |key|
-        key != root && contains_root?([root], key)
-      end
       if !fields.includes?(root)
         result = merge(result, Value.new([root], [] of View))
-      elsif contents && !value_holder?(type) && !nested
+      elsif contents && !value_holder?(type) && !env.slots.each_key.any? { |key|
+              key != root && contains_root?([root], key)
+            }
         result = merge(result, contents)
       else
         result = merge(result, read_back(Value.new([root], [] of View), type, env))
@@ -670,8 +682,68 @@ class Iyi::TapeShrinkChecker
     end
   end
 
+  @relevant_names = Set(String).new
+  @relevant_variables = Hash(UInt64, Set(String)).new
+
+  def relevant_variable?(node : Var) : Bool
+    reference?(node) || proc_type?(node.type?)
+  end
+
+  class VariableScan < Visitor
+    getter names = Set(String).new
+
+    def initialize(@checker : TapeShrinkChecker)
+    end
+
+    def visit(node : Var)
+      @names << node.name if @checker.relevant_variable?(node)
+      false
+    end
+
+    def visit(node : Call)
+      if expanded = node.expanded
+        expanded.accept self
+        false
+      else
+        true
+      end
+    end
+
+    def visit(node : ProcLiteral)
+      node.def.body.accept self
+      false
+    end
+
+    def visit(node : Def)
+      false
+    end
+
+    def visit(node : MacroIf | MacroFor | MacroExpression | MacroVerbatim)
+      node.expanded.try &.accept(self)
+      false
+    end
+
+    def visit(node : ASTNode)
+      true
+    end
+  end
+
+  private def relevant_variables(body : ASTNode) : Set(String)
+    @relevant_variables[body.object_id] ||= begin
+      scan = VariableScan.new(self)
+      body.accept scan
+      scan.names
+    end
+  end
+
   private def bind(target : Var, v : Value, env : Env, node : ASTNode)
     @dead.delete(target.name)
+    # Scalar-only locals can never be read as storage. Keeping their
+    # declaration roots made branches and loop fixed points copy and join
+    # thousands of bindings that carry no tape information. Scan all uses,
+    # including captures, so an initially scalar local later holding tape
+    # still keeps its original declaration scope.
+    return unless @relevant_names.includes?(target.name)
     binding = "#binding:#{target.name}"
     declaration = env[binding]? || begin
       @root_scopes[target.object_id] = @scopes.dup
@@ -687,7 +759,7 @@ class Iyi::TapeShrinkChecker
       # A class alias reads its fields when used; it does not snapshot the
       # old borrows of those fields across a later clear or replacement.
       held = env.slots.flat_map do |root, contents|
-        contains_root?(v.roots, root) ? contents.views : [] of View
+        !contents.views.empty? && contains_root?(v.roots, root) ? contents.views : [] of View
       end
       v = Value.new(v.roots, v.views - held, v.procs, v.unknown_proc)
     end
@@ -797,7 +869,7 @@ class Iyi::TapeShrinkChecker
       growth)
     # What is made after it - a callee's refill of what it cleared - is
     # born after it.
-    @uses << Use.new([] of View, node, @guards.dup)
+    @uses << nil
   end
 
   # Reset invalidates the bytes behind the companion, not the object
@@ -1089,6 +1161,13 @@ class Iyi::TapeShrinkChecker
   end
 
   private def summary(target : Def) : Summary?
+    # Every summary read while solving is a dependency: the caller is
+    # solved again when it changes. The call graph alone misses some
+    # (a `new` reading its `initialize`), and a missed one left a stale
+    # summary that depended on the order defs were solved in.
+    if (caller = @solving) && caller != target.object_id
+      (@summary_callers[target.object_id] ||= Set(UInt64).new) << caller
+    end
     @text_only ? @reset_summaries[target.object_id]? :
       @graph.effects[target.object_id]?.try(&.shrink)
   end
@@ -1250,6 +1329,78 @@ class Iyi::TapeShrinkChecker
     end
   end
 
+  WIDEN_AFTER = 64
+
+  # The order solve visits defs in: callees first (a depth-first
+  # post-order over the call graph, roots in definition order).
+  private def solve_order(callers : Hash(UInt64, Set(UInt64))) : Array(Def)
+    defs = @graph.defs.values
+    case ENV["RIS_SHRINK_ORDER"]?
+    when "definition" then return defs
+    when "reverse"    then return defs.reverse
+    end
+    callees = Hash(UInt64, Array(UInt64)).new
+    callers.each do |callee, ids|
+      ids.each { |id| (callees[id] ||= [] of UInt64) << callee }
+    end
+    order = [] of Def
+    seen = Set(UInt64).new
+    defs.each do |root|
+      next unless seen.add?(root.object_id)
+      # An explicit stack: a deep call chain must not overflow ours.
+      stack = [{root.object_id, 0}]
+      until stack.empty?
+        id, next_index = stack.last
+        list = callees[id]?
+        if list && next_index < list.size
+          stack[-1] = {id, next_index + 1}
+          callee = list[next_index]
+          if @graph.defs.has_key?(callee) && seen.add?(callee)
+            stack << {callee, 0}
+          end
+        else
+          stack.pop
+          order << @graph.defs[id]
+        end
+      end
+    end
+    order
+  end
+
+  # Debugging aid: every summary with its roots named by parameter path,
+  # so two solve orders can be compared line by line. Two roots of one
+  # path print once: the order may mint them differently.
+  private def dump_summaries
+    lines = @graph.defs.values.compact_map do |target|
+      s = summary(target)
+      next unless s
+      name = ->(root : UInt64) do
+        s.seeds.each_with_index do |seed, i|
+          if path = relative_path(root, seed)
+            return "p#{i}#{path.map { |part| ".#{part}" }.join}"
+          end
+        end
+        "local"
+      end
+      value = ->(v : Value) do
+        (v.roots.map { |r| name.call(r) }.sort +
+          v.views.map { |w| "view#{w.index ? "[]" : ""}(#{name.call(w.root)})" }.sort).uniq.join(",")
+      end
+      owner = target.owner?.try { |o| type_name(o) } || "?"
+      text = String.build do |io|
+        io << owner << "#" << target.name << " " << target.location
+        io << " shrinks=" << s.shrinks.keys.map { |r| name.call(r) }.sort
+        io << " grows=" << s.grows.keys.map { |r| name.call(r) }.sort
+        io << " result=[" << value.call(s.result) << "]"
+        io << " stores=" << s.stores.map { |k, v| "#{name.call(k)}:[#{value.call(v)}]" }.sort
+        io << " retains=" << s.retains.map { |r| name.call(r) }.sort
+        io << " yields=" << s.yields.map { |v| value.call(v) }.sort
+      end
+      text
+    end
+    lines.sort.each { |line| STDERR.puts "SUMMARY #{line}" }
+  end
+
   def solve
     @graph.defs.each_value do |target|
       seeds = Array(UInt64).new(target.args.size + 1) { fresh }
@@ -1260,17 +1411,37 @@ class Iyi::TapeShrinkChecker
     @graph.defs.each_value do |target|
       target.body.accept Dependencies.new(@graph, target.object_id, callers)
     end
-    # Keep definition order so the first diagnostic chain stays stable.
-    # Later callers run in this sweep; earlier callers run in the next.
+    # Callees before callers: most callers are then solved once, on their
+    # callees' final summaries. The fixed point must not depend on the
+    # order; RIS_SHRINK_ORDER=definition|reverse picks another one so
+    # test/cli/shrink_order.sh can prove that.
+    order = solve_order(callers)
     dirty = @graph.defs.keys.to_set
+    # Each visit answers from the callees' current summaries alone, so the
+    # fixed point is the same in any order: kept answers from earlier
+    # visits held what an unsolved callee once seemed to do. A def visited
+    # WIDEN_AFTER times keeps them, so a cycle that does not settle ends.
+    visits = Hash(UInt64, Int32).new(0)
+    # A round that settles ends with a sweep over every def, and only a
+    # quiet one ends the solve: a summary read before its callee settled,
+    # through an edge neither the call graph nor the reads above record,
+    # is read again, so the answer cannot depend on the order.
+    full = false
     loop do
       changed = false
-      @graph.defs.each_value do |target|
+      order.each do |target|
         next unless dirty.delete(target.object_id)
+        widen = (visits[target.object_id] += 1) > WIDEN_AFTER
         @root_sets.clear
         @solving = target.object_id
+        @relevant_names = relevant_variables(target.body)
         old = summary(target).not_nil!
         old_kinds = @store_kinds[target.object_id]?.try(&.dup)
+        # What this visit stores, from the current summaries alone.
+        unless widen
+          @store_kinds.delete(target.object_id)
+          @store_sites.delete(target.object_id)
+        end
         @uses.clear
         @shrinks.clear
         @returns = EMPTY
@@ -1280,11 +1451,17 @@ class Iyi::TapeShrinkChecker
         @retains.clear
         env = seed_env(target, old.seeds)
         result = merge(value(target.body, env), @returns)
-        effects = old.shrinks.dup
-        grows = old.grows.dup
+        effects = widen ? old.shrinks.dup : Hash(UInt64, String).new
+        grows = widen ? old.grows.dup : Hash(UInt64, String).new
         @shrinks.each do |effect|
           destination = effect.growth ? grows : effects
-          effect.roots.each { |root| destination[root] ||= effect.chain }
+          # The shortest chain, then the first by text: a recursive
+          # def's chain grows each visit and must not keep it unsettled.
+          effect.roots.each do |root|
+            known = destination[root]?
+            destination[root] = effect.chain if known.nil? ||
+              {effect.chain.size, effect.chain} < {known.size, known}
+          end
         end
         # Local allocations cannot be exported as parameter effects.
         effects.reject! { |root, _| translate(root, old, old.seeds.map { |r| Value.new([r], [] of View) }).empty? }
@@ -1294,7 +1471,7 @@ class Iyi::TapeShrinkChecker
           end).empty?
         end
         result = Value.new(result.roots, result.views.map { |v| View.new(v.root, 0, index: v.index) })
-        stores = old.stores.dup
+        stores = widen ? old.stores.dup : Hash(UInt64, Value).new
         yielded_slots = env.slots.dup
         @yield_slots.each do |root, contents|
           yielded_slots[root] = merge(yielded_slots[root]? || EMPTY, contents)
@@ -1305,10 +1482,20 @@ class Iyi::TapeShrinkChecker
                   !contains_root?(result.roots, root) &&
                   !@yield_values.any? { |v| contains_root?(v.roots, root) }
           canonical = Value.new(contents.roots, contents.views.map { |v| View.new(v.root, 0, index: v.index) })
-          stores[root] = canonical
+          # Past WIDEN_AFTER a summary only grows, or the solve can flip.
+          stores[root] = widen ? merge(stores[root]? || EMPTY, canonical) : canonical
         end
-        updated = Summary.new(old.seeds, effects, merge(old.result, result), stores,
-          (old.retains + @retains).uniq, grows, @yield_values.map do |v|
+        if widen
+          old.yields.each_with_index do |v, i|
+            while @yield_values.size <= i
+              @yield_values << EMPTY
+            end
+            @yield_values[i] = merge(@yield_values[i], v)
+          end
+        end
+        updated = Summary.new(old.seeds, effects,
+          widen ? merge(old.result, result) : result, stores,
+          widen ? (old.retains + @retains).uniq : @retains.uniq, grows, @yield_values.map do |v|
             Value.new(v.roots, v.views.map do |borrow|
               borrow.copy_with(born: 0, guards: Guards.new)
             end)
@@ -1317,12 +1504,20 @@ class Iyi::TapeShrinkChecker
           changed = true
           callers[target.object_id]?.try { |ids| dirty.concat(ids) }
           @summary_callers[target.object_id]?.try { |ids| dirty.concat(ids) }
+          STDERR.puts "DBG missed edge: #{target.owner?.try { |o| type_name(o) }}##{target.name} #{target.location}" if full && ENV["RIS_DBG"]?
         end
         save_summary(target, updated)
       end
+      if !changed && !full
+        full = true
+        dirty = @graph.defs.keys.to_set
+        next
+      end
       break unless changed
+      full = false
     end
     @solving = nil
+    dump_summaries if ENV["RIS_DBG_SUMMARY"]?
     return if @text_only
     # Keep field effects precise across artifact boundaries.
     @graph.defs.each_value do |target|
@@ -1448,26 +1643,34 @@ class Iyi::TapeShrinkChecker
   # Clear the cache at definition boundaries to bound its lifetime.
   @root_sets = Hash(UInt64, Tuple(Array(UInt64), Set(UInt64))).new
 
+  # A root's parent is set once, when it is made: its ancestry never
+  # changes, so the cache lives as long as the checker.
+  @root_ancestry = Hash(UInt64, Array(UInt64)).new
+
+  private def ancestry(root : UInt64) : Array(UInt64)
+    @root_ancestry[root] ||= begin
+      path = [root]
+      while parent = @parents[root]?
+        root = parent[0]
+        path << root
+      end
+      path
+    end
+  end
+
   private def contains_root?(roots : Array(UInt64), root : UInt64) : Bool
+    return false if roots.empty?
+    return ancestry(root).includes?(roots.first) if roots.size == 1
     if roots.size > 8
       indexed = @root_sets[roots.object_id] ||= {roots, roots.to_set}
-      loop do
-        return true if indexed[1].includes?(root)
-        parent = @parents[root]?
-        return false unless parent
-        root = parent[0]
-      end
+      ancestry(root).any? { |parent| indexed[1].includes?(parent) }
     else
-      loop do
-        return true if roots.includes?(root)
-        parent = @parents[root]?
-        return false unless parent
-        root = parent[0]
-      end
+      ancestry(root).any? { |parent| roots.includes?(parent) }
     end
   end
 
   private def check(body : ASTNode, env = Env.new, owner : Def? = nil)
+    @relevant_names = relevant_variables(body)
     @root_sets.clear
     @uses.clear
     @shrinks.clear
@@ -1545,6 +1748,7 @@ class Iyi::TapeShrinkChecker
       (@uses.size + late.size).times do |i|
         # Round 2's uses follow, derived from round 1 (final_round).
         use = i < @uses.size ? @uses[i] : late[i - @uses.size]
+        next unless use
         if i < @uses.size
           next if i < shrink.at
           next if (last = shrink.last_use) && i >= last
@@ -1639,6 +1843,7 @@ class Iyi::TapeShrinkChecker
   end
 
   private def merge(a : Value, b : Value) : Value
+    return a if a == b
     if a == EMPTY && b == EMPTY
       EMPTY
     else
@@ -1670,10 +1875,14 @@ class Iyi::TapeShrinkChecker
   # (roots, view roots and proc identities) is finite.
   private def loop_env(env : Env, born : Int32? = nil) : Env
     transform = ->(v : Value) do
-      Value.new(v.roots, v.views.map { |x|
-        View.new(x.root, born ? Math.min(born, x.born) : x.born,
-          @guards.dup, x.index)
-      }.uniq, v.procs, v.unknown_proc)
+      if v.views.empty?
+        v
+      else
+        Value.new(v.roots, v.views.map { |x|
+          View.new(x.root, born ? Math.min(born, x.born) : x.born,
+            @guards.dup, x.index)
+        }.uniq, v.procs, v.unknown_proc)
+      end
     end
     Env.new(env.vars.transform_values { |v| transform.call(v) },
       env.slots.transform_values { |v| transform.call(v) })
@@ -1726,7 +1935,7 @@ class Iyi::TapeShrinkChecker
   private def final_round(body : ASTNode, cond : ASTNode?,
                           head : Env) : Tuple(Value, Env)
     # What round 1 makes is born after every entry view.
-    @uses << Use.new([] of View, body, @guards.dup)
+    @uses << nil
     a = @uses.size - 1
     shrink_start = @shrinks.size
     from = @marks.size
@@ -1746,6 +1955,7 @@ class Iyi::TapeShrinkChecker
     late_pairs(a, shrink_start, from, round) if @checking
     (a...@uses.size).each do |i|
       use = @uses[i]
+      next unless use
       next unless use.views.any? { |x| x.born < 0 && -x.born - 1 >= from }
       @uses[i] = use.copy_with(views: use.views.map { |x| x.copy_with(born: unmark(x.born, from)) })
     end
@@ -1765,6 +1975,7 @@ class Iyi::TapeShrinkChecker
     b = @uses.size
     (a...b).each do |i|
       use = @uses[i]
+      next unless use
       next unless use.views.any? { |x| x.born < 0 && -x.born - 1 >= from }
       views = [] of View
       use.views.each do |x|
@@ -2934,7 +3145,7 @@ class Iyi::TapeShrinkChecker
   end
 
   private def use(v : Value, node : ASTNode, holder = "")
-    @uses << Use.new(v.views, node, @guards.dup, holder, v.roots)
+    @uses << (Use.new(v.views, node, @guards.dup, holder, v.roots) unless v.views.empty?)
   end
 
   private def proc_type_uncached(type : Type?) : Bool
@@ -3217,14 +3428,25 @@ class Iyi::TapeShrinkChecker
                    else
                      Guards.new
                    end
-    (left.keys | right.keys).each { |key| env[key] = merge_branches(left[key]? || EMPTY, right[key]? || EMPTY, choice) }
+    # Snapshots share the entry bindings. Join only variables written in
+    # either branch; rejoining every inherited binding is quadratic in
+    # long cases and nested branches.
+    (left.writes | right.writes).each do |key|
+      env[key] = merge_branches(left[key]? || EMPTY, right[key]? || EMPTY, choice)
+    end
     (left.slots.keys | right.slots.keys).each do |key|
       env.slots[key] = merge_branches(left.slots[key]? || EMPTY, right.slots[key]? || EMPTY, choice)
     end
     result = merge(a, b)
-    boundary = node.object_id
-    @root_scopes[boundary] = @scopes.dup
-    store([boundary], result, env, node)
+    # This boundary checks a branch result's lifetime; the result itself
+    # still names its original roots. While solving there is no lifetime
+    # check, and no caller can reach the synthetic boundary slot. Keeping
+    # it made loop fixed points copy every earlier conditional's temporaries.
+    if @checking && (reference?(node) || proc_type?(node.type?))
+      boundary = node.object_id
+      @root_scopes[boundary] = @scopes.dup
+      store([boundary], result, env, node)
+    end
     result
   end
 
@@ -3814,7 +4036,7 @@ class Iyi::TapeShrinkChecker
     # its own shrinks (a reader refilling its row): a summarized call
     # consumes the receiver, not the views its slots carry.
     if summarized && !@text_only && !receiver.roots.empty?
-      held = env.slots.compact_map { |key, contents| contents.views if contains_root?(receiver.roots, key) }.flatten + held_before
+      held = env.slots.compact_map { |key, contents| contents.views if !contents.views.empty? && contains_root?(receiver.roots, key) }.flatten + held_before
       receiver_type = one_class(node.obj.try(&.type?))
       class_receiver = receiver_type && class_instance?(receiver_type)
       unless held.empty? && !class_receiver
@@ -3835,7 +4057,7 @@ class Iyi::TapeShrinkChecker
       if summarized && !@text_only && !arg.roots.empty? &&
          (arg_type = one_class(node.args[i]?.try(&.type?))) &&
          class_instance?(arg_type)
-        held = env.slots.compact_map { |key, contents| contents.views if contains_root?(arg.roots, key) }.flatten
+        held = env.slots.compact_map { |key, contents| contents.views if !contents.views.empty? && contains_root?(arg.roots, key) }.flatten
         remaining = arg.views.reject do |borrow|
           held.includes?(borrow) || contains_root?(arg.roots, borrow.root)
         end

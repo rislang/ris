@@ -117,10 +117,13 @@ then
   exit 1
 fi
 
+. "$REPO/test/cli/lib/shared_program.sh"
+
 build_and_run() {
   local label="$1" name="$2"
   shift 2
-  if ! "$RIS" build "$@" -o "$WORK/$name" "$REPO/test/cli/std_shlex_exercise.ri" \
+  exercise_reuse "$name" && return 0
+  if ! "$RIS" build ${RIS_SHARED_PROGRAM_FLAG:+--release} "$@" -o "$WORK/$name" "$REPO/test/cli/std_shlex_exercise.ri" \
        >"$WORK/$name.build.log" 2>&1; then
     echo "$label: build failed"
     tail -12 "$WORK/$name.build.log"
@@ -135,11 +138,12 @@ build_and_run() {
     status=1
     return 1
   fi
+  exercise_remember "$name" || { status=1; return 1; }
   return 0
 }
 
 echo
-echo "== the std/shlex exercise, plain build"
+echo "== the std/shlex exercise, program build"
 build_and_run "plain" shlex-plain
 if ! grep -q "ALL CHECKS PASSED" "$WORK/shlex-plain.out" 2>/dev/null; then
   echo "plain: missing pass sentinel"
@@ -194,7 +198,7 @@ then
 fi
 
 echo
-echo "== the same program with optimisation on (--release)"
+echo "== the release program"
 build_and_run "release" shlex-release --release >/dev/null
 if ! grep -q "ALL CHECKS PASSED" "$WORK/shlex-release.out" 2>/dev/null; then
   echo "release: missing pass sentinel"
@@ -203,7 +207,7 @@ elif ! cmp -s "$WORK/shlex-plain.out" "$WORK/shlex-release.out"; then
   echo "  release answers differently from plain"
   status=1
 else
-  echo "  the same lines as the plain build"
+  echo "  the same lines as the program build"
 fi
 
 echo
@@ -294,13 +298,18 @@ prove_broken "a carriage return read as a letter" "space, tab, CR and LF are bla
 prove_broken "a form feed read as a blank" "form feed and vertical tab are not blanks" \
   ' || c == 13_u8' ' || c == 13_u8 || c == 12_u8'
 prove_broken "empty quoted words dropped" "two empty quotes are two empty words" \
-  'words << word.finish if quoted || word.length > 0' 'words << word.finish if word.length > 0'
+  'if quoted || length > 0' 'if length > 0'
 prove_broken "a backslash in double quotes taking any byte" 'inside double quotes a backslash takes only' \
-  'word.push(92_u8) unless after == 34_u8 || after == 92_u8' 'word.push(92_u8) if false'
+  'unless after == 34_u8 || after == 92_u8
+                  put(words, 92_u8)' 'if false
+                  put(words, 92_u8)'
 prove_broken "a backslash in double quotes taking \$ as POSIX does" 'inside double quotes a backslash takes only' \
   'unless after == 34_u8 || after == 92_u8' 'unless after == 34_u8 || after == 92_u8 || after == 36_u8'
 prove_broken "a backslash outside quotes kept" "quotes and escapes join into one word" \
-  '            word.push(raw[i + 1])' '            word.push(raw[i]); word.push(raw[i + 1])'
+  '            put(words, raw[i + 1])
+            length += 1' '            put(words, raw[i])
+            put(words, raw[i + 1])
+            length += 2'
 prove_broken "a # inside a word left to it" "a # inside a word ends it with comments" \
   '          if comments && c == 35_u8' '          if false'
 prove_broken "a comment run to the end of the text" "comments run to the line feed" \
@@ -310,7 +319,9 @@ prove_broken "a final backslash in double quotes called unclosed" 'refused: the 
                 after' 'return unclosed(text, open) if i + 1 >= n
                 after'
 prove_broken "an offset past the quote" "refused: the offset for" \
-  '"closed", at)' '"closed", at + 1)'
+  '    refusal(at,
+      "shlex: no closing quotation' '    refusal(at + 1,
+      "shlex: no closing quotation'
 prove_broken "an empty argument written as nothing" 'quote: ""' \
   "      writer << \"''\"
 " ''
@@ -339,9 +350,16 @@ else
   status=1
 fi
 apart=""
+# The three typechecks run at once, each with its own log.
 for target in x86_64-linux-gnu aarch64-linux-gnu x86_64-linux-musl; do
-  if ! "$RIS" build --no-codegen --target "$target" -o "$WORK/cross" "$REPO/test/cli/std_shlex_exercise.ri" >"$WORK/cross.log" 2>&1; then
-    echo "  $target: $(grep -m1 -E 'Error|BUG' "$WORK/cross.log")"
+  { "$RIS" build --no-codegen --target "$target" -o "$WORK/cross-$target" "$REPO/test/cli/std_shlex_exercise.ri" >"$WORK/cross-$target.log" 2>&1
+    echo $? >"$WORK/cross-$target.rc"; } &
+  cross_pids="${cross_pids:-} $!"
+done
+wait $cross_pids
+for target in x86_64-linux-gnu aarch64-linux-gnu x86_64-linux-musl; do
+  if [ "$(cat "$WORK/cross-$target.rc" 2>/dev/null)" != 0 ]; then
+    echo "  $target: $(grep -m1 -E 'Error|BUG' "$WORK/cross-$target.log")"
     apart="$apart $target"
   fi
 done

@@ -48,10 +48,13 @@ status=0
 export RIS_PATH="$REPO/src${PSEP}$REPO/samples/ris"
 export PYTHONIOENCODING=utf-8
 
+. "$REPO/test/cli/lib/shared_program.sh"
+
 build_and_run() {
   local label="$1" name="$2"
   shift 2
-  if ! "$RIS" build "$@" -o "$WORK/$name" "$REPO/test/cli/std_idna_exercise.ri" \
+  exercise_reuse "$name" && return 0
+  if ! "$RIS" build ${RIS_SHARED_PROGRAM_FLAG:+--release} "$@" -o "$WORK/$name" "$REPO/test/cli/std_idna_exercise.ri" \
        >"$WORK/$name.build.log" 2>&1; then
     echo "$label: build failed"
     tail -12 "$WORK/$name.build.log"
@@ -66,10 +69,11 @@ build_and_run() {
     status=1
     return 1
   fi
+  exercise_remember "$name" || { status=1; return 1; }
   return 0
 }
 
-echo "== the std/idna exercise, plain build"
+echo "== the std/idna exercise, program build"
 build_and_run "plain" idna-plain
 if ! grep -q "ALL CHECKS PASSED" "$WORK/idna-plain.out" 2>/dev/null; then
   echo "plain: missing pass sentinel"
@@ -88,7 +92,7 @@ done
 [ "$status" -eq 0 ] && echo "  sections reported"
 
 echo
-echo "== the same program with optimisation on (--release)"
+echo "== the release program"
 build_and_run "release" idna-release --release >/dev/null
 if ! grep -q "ALL CHECKS PASSED" "$WORK/idna-release.out" 2>/dev/null; then
   echo "release: missing pass sentinel"
@@ -137,15 +141,15 @@ cases += ["bücher", "münchen", "例え", "テスト", "пример", "исп�
 lines = ["module puny_cases", "", "import std/idna::{Punycode, PunycodeError}", "", """
 def hex_of(text: String) -> String
   digits = "0123456789abcdef"
-  String.build do |io|
-    i = 0
-    while i < text.bytesize
-      b = text.to_unsafe[i].to_i32
-      io << digits[b >> 4]
-      io << digits[b & 15]
-      i = i + 1
-    end
+  io = ""
+  i = 0
+  while i < text.bytesize
+    b = text[i].to_i32
+    io << digits[b >> 4, 1]
+    io << digits[b & 15, 1]
+    i = i + 1
   end
+  io
 end
 """]
 for s in cases:
@@ -414,6 +418,7 @@ echo "== proving the checks can fail when the module is broken"
 # prove_broken <label> <phrase> <old> <new>: the exercise must fail on a
 # copy of the module with <old> replaced, at the check that names <phrase>.
 prove_broken() {
+  proof_defer "${FUNCNAME[0]}" "$@" 2>/dev/null && return 0 # proof_jobs.sh
   rm -rf "$WORK/patched"
   mkdir -p "$WORK/patched/std"
   if [ -z "$PY" ]; then
@@ -466,7 +471,7 @@ prove_broken "a middle dot taken anywhere" "a middle dot elsewhere" \
 prove_broken "labels of 64 octets" "a 64-octet label" \
   'MAX_LABEL =  63' 'MAX_LABEL =  64'
 prove_broken "the ideographic full stop not a separator" "an ideographic full stop separates labels" \
-  'cp == 0x2E || cp == 0x3002 ||' 'cp == 0x2E ||'
+  '(b == 0xE3_u8 && b1 == 0x80_u8 && b2 == 0x82_u8) ||' 'false ||'
 
 echo
 if [ "$status" -eq 0 ]; then

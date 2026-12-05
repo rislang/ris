@@ -117,6 +117,7 @@ echo
 echo "== proving the checks can fail when the module is broken"
 
 prove_fails() { # prove_fails <label> <dir> <phrase> <old> <new>
+  proof_defer "${FUNCNAME[0]}" "$@" 2>/dev/null && return 0 # proof_jobs.sh
   local label="$1" dir="$2" phrase="$3" old="$4" new="$5"
   mkdir -p "$WORK/$dir/std"
   if [ -z "$PY" ]; then

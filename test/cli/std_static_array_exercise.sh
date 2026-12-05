@@ -44,10 +44,13 @@ done
 status=0
 export RIS_PATH="$REPO/src${PSEP}$REPO/samples/ris"
 
+. "$REPO/test/cli/lib/shared_program.sh"
+
 build_and_run() {
   local label="$1" name="$2"
   shift 2
-  if ! "$RIS" build "$@" -o "$WORK/$name" "$REPO/test/cli/std_static_array_exercise.ri" \
+  exercise_reuse "$name" && return 0
+  if ! "$RIS" build ${RIS_SHARED_PROGRAM_FLAG:+--release} "$@" -o "$WORK/$name" "$REPO/test/cli/std_static_array_exercise.ri" \
        >"$WORK/$name.build.log" 2>&1; then
     echo "$label: build failed"
     tail -12 "$WORK/$name.build.log"
@@ -62,10 +65,11 @@ build_and_run() {
     status=1
     return 1
   fi
+  exercise_remember "$name" || { status=1; return 1; }
   return 0
 }
 
-echo "== the std/static_array exercise, plain build"
+echo "== the std/static_array exercise, program build"
 build_and_run "plain" static_array-plain
 if ! grep -q "ALL CHECKS PASSED" "$WORK/static_array-plain.out" 2>/dev/null; then
   echo "plain: missing pass sentinel"
@@ -102,7 +106,7 @@ for probe in "probe_fill_negative_count:negative count: -1" "probe_fill_start_pa
 done
 
 echo
-echo "== the same program with optimisation on (--release)"
+echo "== the release program"
 build_and_run "release" static_array-release --release >/dev/null
 if ! grep -q "ALL CHECKS PASSED" "$WORK/static_array-release.out" 2>/dev/null; then
   echo "release: missing pass sentinel"
@@ -137,6 +141,7 @@ fi
 # Each further break is built before it is run: a broken copy that does not
 # compile also "fails", and proves nothing about the check.
 prove_fails() { # prove_fails <label> <name> <phrase> <old> <new>
+  proof_defer "${FUNCNAME[0]}" "$@" 2>/dev/null && return 0 # proof_jobs.sh
   local label="$1" name="$2" phrase="$3" old="$4" new="$5"
   if [ -z "$PY" ]; then
     echo "  $label: skipped, no working python3"

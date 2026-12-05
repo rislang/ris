@@ -110,7 +110,7 @@ esac
 # 5. Failure proof: deadlock
 step "failure proof: deadlock is a diagnosis, not a hang"
 cat > deadlock.ri <<'RIS'
-record Never, n : Int32
+record Never, n: Int32
 
 value = RisBoard.take(Never)
 puts value.is_a?(Never)

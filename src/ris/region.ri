@@ -1171,6 +1171,13 @@ class RisRegion
   def self.take(region: UInt64, size: UInt64, clear: Bool,
                 type_id: UInt64) -> UInt64
     cursor = IyiHeap.read64(region &+ OFF_CURSOR)
+    # An object starts on 16 bytes: a UInt128 field is stored with an
+    # aligned SSE move, which faulted on an instance 8 bytes off. A fresh
+    # mapping's first object (DATA + UNDER) is aligned already.
+    if type_id != 0_u64 && (cursor & 15_u64) != 0_u64 &&
+       IyiHeap.read64(region &+ OFF_LIMIT) - cursor >= 8_u64
+      cursor = cursor &+ 8_u64
+    end
     bytes = size_add(size, 7_u64) & 0xFFFFFFFFFFFFFFF8_u64
     need = size_add(bytes, UNDER)
     if need > IyiHeap.read64(region &+ OFF_LIMIT) - cursor

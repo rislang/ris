@@ -51,6 +51,7 @@ for candidate in python3 python; do
 done
 
 status=0
+. "$REPO/test/cli/lib/par.sh"
 export RIS_PATH="$REPO/src${PSEP}$REPO/samples/ris"
 EXERCISE="$REPO/test/cli/std_toml_exercise.ri"
 
@@ -102,6 +103,7 @@ for phrase in "== the spec's own examples" "== the corpus of every construct" "=
 done
 [ "$missing" -eq 0 ] && echo "  all twelve sections reported"
 
+release_step() {
 echo
 echo "== the same program with optimisation on (--release)"
 if build_and_run "release" toml-release --release; then
@@ -116,6 +118,8 @@ if build_and_run "release" toml-release --release; then
     status=1
   fi
 fi
+}
+par release_step
 
 # The records against Python's tomllib: answers 0 when every record
 # agrees, 1 on a disagreement, 2 with no records at all.
@@ -256,8 +260,9 @@ refuse_program() {
   cat >"$WORK/refuse_$name.ri" <<RIS
 module refuse_$name
 
-import std/toml::{TOML, Any, TOMLDateTime, toml_serializable}
+import std/toml::{TOML, TapeAny, TOMLDateTime, toml_serializable}
 
+@[OnTape]
 struct Spot
   getter x: Float64
   getter name: String
@@ -279,16 +284,16 @@ RIS
     echo "  $sentence"
   fi
 }
-refuse_program missing 'TOML for Spot has no key "name"' 'Spot.from_toml("x = 1.0\n")'
-refuse_program table 'expected a table for Spot, not an array' 'Spot.new(TOML.parse("a = [1]").or_panic["a"])'
-refuse_program kind 'expected a float, not a string' 'Spot.from_toml("x = \"one\"\nname = \"a\"\n")'
-refuse_program text 'a line break cannot start a value at line 1, column 5' 'Spot.from_toml("x = \n")'
-refuse_program or_panic '01 has a leading zero, which only 0 may at line 2, column 5' 'TOML.parse("a = 1\nb = 01\n").or_panic'
-refuse_program null 'TOML has no null, so a nil cannot be written' 'puts TOML.to_toml({"a" => [1, nil]})'
-refuse_program uint64 'the UInt64 18446744073709551615 is past 9223372036854775807, the largest TOML integer' 'puts TOML.to_toml({"a" => 18446744073709551615_u64})'
-refuse_program document 'TOML.dump: a document is a table, not an array' 'puts TOML.dump(Any.new([Any.new(1)]))'
-refuse_program date 'TOMLDateTime: the month 13 is not 1 to 12' 'puts TOMLDateTime.local_date(2024, 13, 1)'
-refuse_program offset 'TOMLDateTime: only an offset date-time has an offset' 'puts TOMLDateTime.new(TOMLDateTime::LOCAL_DATE_TIME, 2024, 1, 1, 0, 0, 0, 0, 60)'
+par refuse_program missing 'TOML for Spot has no key "name"' 'Spot.from_toml("x = 1.0\n")'
+par refuse_program table 'expected a table for Spot, not an array' 'Spot.new(TOML.parse("a = [1]").or_panic["a"])'
+par refuse_program kind 'expected a float, not a string' 'Spot.from_toml("x = \"one\"\nname = \"a\"\n")'
+par refuse_program text 'a line break cannot start a value at line 1, column 5' 'Spot.from_toml("x = \n")'
+par refuse_program or_panic '01 has a leading zero, which only 0 may at line 2, column 5' 'TOML.parse("a = 1\nb = 01\n").or_panic'
+par refuse_program null 'TOML has no null, so a nil cannot be written' 'puts TOML.to_toml({"a" => [1, nil]})'
+par refuse_program uint64 'the UInt64 18446744073709551615 is past 9223372036854775807, the largest TOML integer' 'puts TOML.to_toml({"a" => 18446744073709551615_u64})'
+par refuse_program document 'TOML.dump: a document is a table, not an array' 'puts TOML.dump(TOML.parse("a = [1]").or_panic["a"])'
+par refuse_program date 'TOMLDateTime: the month 13 is not 1 to 12' 'puts TOMLDateTime.local_date(2024, 13, 1)'
+par refuse_program offset 'TOMLDateTime: only an offset date-time has an offset' 'puts TOMLDateTime.new(TOMLDateTime::LOCAL_DATE_TIME, 2024, 1, 1, 0, 0, 0, 0, 60)'
 
 # One proof per check: the module is copied with one site patched back to
 # a plausible mistake, and the exercise must then fail at the check that
@@ -309,9 +314,10 @@ open(sys.argv[2], "w", encoding="utf-8").write(src.replace(old, os.environ["NEW"
 PY
 }
 
+count_par() { mutations=$((mutations + 1)); par "$@"; }
 prove_caught() {
+  proof_defer "${FUNCNAME[0]}" "$@" 2>/dev/null && return 0 # proof_jobs.sh
   local what="$1" message="$2" old="$3" new="$4"
-  mutations=$((mutations + 1))
   echo
   echo "== proving the checks can fail when $what"
   if [ -z "$PY" ]; then
@@ -343,83 +349,85 @@ prove_caught() {
 }
 
 # Numbers.
-prove_caught "a leading zero is read" 'accepted "a = 01\n"' \
+count_par prove_caught "a leading zero is read" 'accepted "a = 01\n"' \
   'if input[i] == 48_u8 && whole > i + 1' 'if false && input[i] == 48_u8 && whole > i + 1'
-prove_caught "underscores need not stand between digits" 'accepted "a = 1__0\n"' \
+count_par prove_caught "underscores need not stand between digits" 'accepted "a = 1__0\n"' \
   $'        return -1 unless i + 1 < stop && radix_digit(input[i + 1], radix) >= 0\n        i = i + 2' '        i = i + 1'
-prove_caught "a hexadecimal integer may have a sign" 'accepted "a = +0x1\n"' \
-  $'      if signed\n        return fail("a sign before ' \
-  $'      if false\n        return fail("a sign before '
-prove_caught "the smallest integer is counted as a positive one" 'corpus document 39: refused with -9223372036854775808 is outside' \
+count_par prove_caught "a hexadecimal integer may have a sign" 'accepted "a = +0x1\n"' \
+  $'      if signed\n        return bail("a sign before ' \
+  $'      if false\n        return bail("a sign before '
+count_par prove_caught "the smallest integer is counted as a positive one" 'corpus document 39: refused with -9223372036854775808 is outside' \
   'limit = negative ? 9223372036854775808_u64 : 9223372036854775807_u64' 'limit = 9223372036854775807_u64'
-prove_caught "the radix limit is one short" 'corpus document 39: refused with 0x7FFFFFFFFFFFFFFF is past' \
+count_par prove_caught "the radix limit is one short" 'corpus document 39: refused with 0x7FFFFFFFFFFFFFFF is past' \
   'if value > (9223372036854775807_u64 - d.to_u64) // radix.to_u64' 'if value > (9223372036854775806_u64 - d.to_u64) // radix.to_u64'
 
 # Strings.
-prove_caught "an escape may name a surrogate" 'accepted "a = \"\\uD800\"\n"' \
+count_par prove_caught "an escape may name a surrogate" 'accepted "a = \"\\uD800\"\n"' \
   'if (point >= 0xD800 && point <= 0xDFFF) || point > 0x10FFFF' 'if point > 0x10FFFF'
-prove_caught "a line-ending backslash keeps the next line's indentation" 'a line-ending backslash' \
+count_par prove_caught "a line-ending backslash keeps the next line's indentation" 'a line-ending backslash' \
   '            if c == 32_u8 || c == 9_u8 || c == 10_u8' '            if c == 10_u8'
-prove_caught "the line break after the opening quotes is kept" 'the break after the opening quotes is dropped' \
+count_par prove_caught "the line break after the opening quotes is kept" 'the break after the opening quotes is dropped' \
   $'    skip?(\'\\n\') || skip?("\\r\\n")' $'    skip?("\\r\\n")'
-prove_caught "CRLF inside a multi-line string is kept as it is" 'CRLF inside a multi-line string reads as LF' \
-  $'        end\n        text.push(10_u8)\n        self.pos = pos + 2\n      elsif control?(b)\n        return fail("#{found(pos)} in a string' $'        end\n        text.push(13_u8)\n        text.push(10_u8)\n        self.pos = pos + 2\n      elsif control?(b)\n        return fail("#{found(pos)} in a string'
-prove_caught "six quotes may close a multi-line string" 'accepted "a = \"\"\"x\"\"\"\"\"\"\n"' \
-  $'          if n > 5\n            return fail("#{n} quotes closing' $'          if n > 6\n            return fail("#{n} quotes closing'
+count_par prove_caught "CRLF inside a multi-line string is kept as it is" 'CRLF inside a multi-line string reads as LF' \
+  $'        end\n        text.push(10_u8)\n        self.pos = pos + 2\n      elsif control?(b)\n        return bail("#{found(pos)} in a string' $'        end\n        text.push(13_u8)\n        text.push(10_u8)\n        self.pos = pos + 2\n      elsif control?(b)\n        return bail("#{found(pos)} in a string'
+count_par prove_caught "six quotes may close a multi-line string" 'accepted "a = \"\"\"x\"\"\"\"\"\"\n"' \
+  $'          if n > 5\n            return bail("#{n} quotes closing' $'          if n > 6\n            return bail("#{n} quotes closing'
 
 # Comments, line ends, encoding.
-prove_caught "a control character is let into a comment" 'accepted "a = 1 # bell' \
-  $'      if (b < 32_u8 && b != 9_u8) || b == 127_u8\n        return fail("#{found(pos)} in a comment"' $'      if false\n        return fail("#{found(pos)} in a comment"'
-prove_caught "a lone carriage return ends a line" 'accepted "a = 1\r"' \
-  $'    if b == 13_u8\n      return fail("a carriage return not followed by a line feed", pos)\n    end\n    fail(' $'    if b == 13_u8\n      self.pos = pos + 1\n      return nil\n    end\n    fail('
-prove_caught "an overlong UTF-8 form is read" 'accepted "a = \"\xC0' \
+count_par prove_caught "a control character is let into a comment" 'accepted "a = 1 # bell' \
+  $'      if (b < 32_u8 && b != 9_u8) || b == 127_u8\n        return bail("#{found(pos)} in a comment"' $'      if false\n        return bail("#{found(pos)} in a comment"'
+count_par prove_caught "a lone carriage return ends a line" 'accepted "a = 1\r"' \
+  $'    if b == 13_u8\n      return bail("a carriage return not followed by a line feed", pos)\n    end\n    bail(' $'    if b == 13_u8\n      self.pos = pos + 1\n      return nil\n    end\n    bail('
+count_par prove_caught "an overlong UTF-8 form is read" 'accepted "a = \"\xC0' \
   'if b >= 0xC2_u8 && b <= 0xDF_u8' 'if b >= 0xC0_u8 && b <= 0xDF_u8'
-prove_caught "a UTF-8 surrogate is read" 'accepted "a = \"\xED' \
+count_par prove_caught "a UTF-8 surrogate is read" 'accepted "a = \"\xED' \
   '        high = 0x9F_u8 if b == 0xED_u8' '        high = 0xBF_u8 if b == 0xED_u8'
 
 # Dates and times.
-prove_caught "a day past its month's end is a date" '1900 is not a leap year' \
+count_par prove_caught "a day past its month's end is a date" '1900 is not a leap year' \
   'if day < 1 || day > last' 'if day < 1 || day > 31'
-prove_caught "a leap second is read" 'accepted "a = 1979-05-27T23:59:60Z\n"' \
+count_par prove_caught "a leap second is read" 'accepted "a = 1979-05-27T23:59:60Z\n"' \
   'if second < 0 || second > 59' 'if second < 0 || second > 60'
 
 # The redefinition rules.
-prove_caught "a key may be given twice" 'accepted "name = \"Tom\"\nname = \"Pradyun\"\n"' \
-  $'    unless t.slots[last]?.nil?\n      return fail(' $'    if false\n      return fail('
-prove_caught "a table may be declared twice" 'accepted "[fruit]\napple = \"red\"\n\n[fruit]\n' \
-  $'        if child.explicit\n          return fail("the table [' \
-  $'        if false\n          return fail("the table ['
-prove_caught "a super-table declared after its sub-table is not marked declared" 'accepted "[x.y]\n[x]\n[x]\n"' \
+count_par prove_caught "a key may be given twice" 'accepted "name = \"Tom\"\nname = \"Pradyun\"\n"' \
+  $'    unless t.slots[last]?.nil?\n      return bail(' $'    if false\n      return bail('
+count_par prove_caught "a table may be declared twice" 'accepted "[fruit]\napple = \"red\"\n\n[fruit]\n' \
+  $'        if child.explicit\n          return bail("the table [' \
+  $'        if false\n          return bail("the table ['
+count_par prove_caught "a super-table declared after its sub-table is not marked declared" 'accepted "[x.y]\n[x]\n[x]\n"' \
   $'        child.explicit = true\n' ''
-prove_caught "a header may declare a table dotted keys made" 'accepted "[fruit]\napple.color = \"red\"\napple.taste.sweet = true\n\n[fruit.apple]\n"' \
-  $'        if child.dotted\n          return fail("[' \
-  $'        if false\n          return fail("['
-prove_caught "dotted keys going through a table do not mark it" 'accepted "[a.b.c]\n[a]\nb.d = 1\n[a.b]\n"' \
+count_par prove_caught "a header may declare a table dotted keys made" 'accepted "[fruit]\napple.color = \"red\"\napple.taste.sweet = true\n\n[fruit.apple]\n"' \
+  $'        if child.dotted\n          return bail("[' \
+  $'        if false\n          return bail("['
+count_par prove_caught "dotted keys going through a table do not mark it" 'accepted "[a.b.c]\n[a]\nb.d = 1\n[a.b]\n"' \
   $'        child.dotted = true\n' ''
-prove_caught "dotted keys may add to a table a header declared" 'accepted "[a.b.c]\nz = 9\n[a]\nb.c.t = 9\n"' \
-  $'        if child.explicit\n          return fail("dotted keys add' $'        if false\n          return fail("dotted keys add'
-prove_caught "an inline table takes a trailing comma" 'refusal of "a = {b = 1,}\n"' \
-  $'      if input[pos] == 125_u8\n        return fail("a comma after the last pair' $'      if false\n        return fail("a comma after the last pair'
+count_par prove_caught "dotted keys may add to a table a header declared" 'accepted "[a.b.c]\nz = 9\n[a]\nb.c.t = 9\n"' \
+  $'        if child.explicit\n          return bail("dotted keys add' $'        if false\n          return bail("dotted keys add'
+count_par prove_caught "an inline table takes a trailing comma" 'refusal of "a = {b = 1,}\n"' \
+  $'      if input[pos] == 125_u8\n        return bail("a comma after the last pair' $'      if false\n        return bail("a comma after the last pair'
 
 # Bounds, values, the writer.
-prove_caught "nesting is unbounded" 'accepted 135 bytes nested past DEPTH_LIMIT' \
+count_par prove_caught "nesting is unbounded" 'accepted 135 bytes nested past DEPTH_LIMIT' \
   $'    if depth > DEPTH_LIMIT\n      return too_deep(depth)' $'    if false\n      return too_deep(depth)'
-prove_caught "two NaNs are different values" 'reads to the value it was written from' \
+count_par prove_caught "two NaNs are different values" 'reads to the value it was written from' \
   'x == y || (x != x && y != y)' 'x == y'
-prove_caught "the dump writes control characters raw" 'the dump reads back: refused with' \
+count_par prove_caught "the dump writes control characters raw" 'the dump reads back: refused with' \
   'if b == 34_u8 || b == 92_u8 || b < 32_u8 || b == 127_u8' 'if b == 34_u8 || b == 92_u8'
-prove_caught "the dump writes NaN as the prelude spells it" "the dump reads back: refused with 'N' cannot start a value" \
+count_par prove_caught "the dump writes NaN as the prelude spells it" "the dump reads back: refused with 'N' cannot start a value" \
   $'      writer << "nan"\n' $'      writer << "NaN"\n'
-prove_caught "the dump writes the empty key bare" 'cannot start a key' \
+count_par prove_caught "the dump writes the empty key bare" 'cannot start a key' \
   $'    return TapeWriter.quoted(view(key), @out) if key.empty?\n' $''
-prove_caught "an integer past Int32 is narrowed" 'an integer past Int32 is refused' \
+count_par prove_caught "an integer past Int32 is narrowed" 'an integer past Int32 is refused' \
   $'    if v < -2147483648_i64 || v > 2147483647_i64\n      raise "integer #{v} out of Int32 range"' $'    if v < -2147483648_i64 || v > 4294967296_i64\n      raise "integer #{v} out of Int32 range"'
-prove_caught "a field's default is not asked for" 'missing keys keep their defaults' \
+count_par prove_caught "a field's default is not asked for" 'missing keys keep their defaults' \
   'ivar.has_default_value? } %}' 'ivar.has_default_value? && false } %}'
 
 # The Python comparison is proven by a broken copy too: `\f` read as a
 # vertical tab. The records are printed before any check of the reader's
 # values can stop the program, so tomllib sees the difference.
+prove_compare() {
+  proof_defer "${FUNCNAME[0]}" "$@" 2>/dev/null && return 0 # proof_jobs.sh
 echo
 echo "== proving the Python comparison can fail when \\f is read as U+000B"
 if [ -z "$PY" ]; then
@@ -440,7 +448,10 @@ else
     echo "  caught: $(grep -c 'tomllib reads other data' "$WORK/broken_f.compare") records read to other data"
   fi
 fi
+}
+par_proof prove_compare
 
+echo_doc() {
 echo
 echo "== doc, format, other platforms and artifacts"
 if "$RIS" doc "$REPO/src/std/toml.ri" >"$WORK/doc.txt" 2>&1; then
@@ -457,10 +468,19 @@ if [ -x "$REPO/bin/crystal" ]; then
     status=1
   fi
 fi
+}
+cross_step() {
 apart=""
+# The three typechecks run at once, each with its own log.
 for target in x86_64-linux-gnu aarch64-linux-gnu x86_64-linux-musl; do
-  if ! "$RIS" build --no-codegen --target "$target" -o "$WORK/cross" "$EXERCISE" >"$WORK/cross.log" 2>&1; then
-    echo "  $target: $(grep -m1 -E 'Error|BUG' "$WORK/cross.log")"
+  { "$RIS" build --no-codegen --target "$target" -o "$WORK/cross-$target" "$EXERCISE" >"$WORK/cross-$target.log" 2>&1
+    echo $? >"$WORK/cross-$target.rc"; } &
+  cross_pids="${cross_pids:-} $!"
+done
+wait $cross_pids
+for target in x86_64-linux-gnu aarch64-linux-gnu x86_64-linux-musl; do
+  if [ "$(cat "$WORK/cross-$target.rc" 2>/dev/null)" != 0 ]; then
+    echo "  $target: $(grep -m1 -E 'Error|BUG' "$WORK/cross-$target.log")"
     apart="$apart $target"
   fi
 done
@@ -470,6 +490,8 @@ if [ -n "$apart" ]; then
 else
   echo "  the exercise typechecks for x86_64-linux-gnu, aarch64-darwin, x86_64-windows-msvc, aarch64-linux-gnu, x86_64-linux-musl"
 fi
+}
+rimod_step() {
 mkdir -p "$WORK/r1/mods"
 if (cd "$WORK/r1" && "$RIS" build --emit-rimod mods -o from-source "$EXERCISE" \
   && "$RIS" build --use-rimod mods -o from-artifact "$EXERCISE") >"$WORK/r1/build.log" 2>&1; then
@@ -486,6 +508,11 @@ else
   echo "  the artifacts did not build: $(grep -m1 -E 'Error|BUG' "$WORK/r1/build.log")"
   status=1
 fi
+}
+par echo_doc
+par cross_step
+par rimod_step
+par_wait
 
 echo
 if [ "$status" -eq 0 ]; then

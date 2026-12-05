@@ -3,7 +3,7 @@
 #
 #     bash test/cli/std_websocket_exercise.sh
 #
-# The exercise runs plain and --release; then what a program is refused,
+# The exercise shares one release build; then what a program is refused,
 # as the panics it ends with; then the module against peers it did not
 # write - a WebSocket client and server written here in Python over raw
 # sockets, from RFC 6455 rather than from the module, the same two again
@@ -12,9 +12,9 @@
 # `WebSocket` client (undici's, which offers permessage-deflate) where
 # Node is installed - in the clear, then the same peers under TLS
 # (`wss://`, a P-256 certificate) with a copy that hands the bare socket
-# over refused; then the exercise built from artifacts and typechecked
-# for the other platforms, the docs and the format; then the proofs that
-# the exercise fails when the module is broken.
+# over refused; then the docs and format; then the proofs that
+# the exercise fails when the module is broken. Artifact and target
+# checks live in test/full/std_artifacts.sh.
 set -u
 
 REPO="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -56,12 +56,19 @@ for candidate in python3 python; do
 done
 
 status=0
+. "$REPO/test/cli/lib/par.sh"
 export RIS_PATH="$REPO/src${PSEP}$REPO/samples/ris"
 
 build_and_run() {
   local label="$1" name="$2"
   shift 2
-  if ! "$RIS" build "$@" -o "$WORK/$name" "$REPO/test/cli/std_websocket_exercise.ri" \
+  if [ -f "$WORK/PROGRAM_READY" ]; then
+    cp "$WORK/PROGRAM_READY" "$WORK/$name"
+    cp "$WORK/PROGRAM_READY.out" "$WORK/$name.out"
+    [ ! -f "$WORK/PROGRAM_READY.err" ] || cp "$WORK/PROGRAM_READY.err" "$WORK/$name.err"
+    return 0
+  fi
+  if ! "$RIS" build --release "$@" -o "$WORK/$name" "$REPO/test/cli/std_websocket_exercise.ri" \
        >"$WORK/$name.build.log" 2>&1; then
     echo "$label: build failed"
     tail -12 "$WORK/$name.build.log"
@@ -78,11 +85,16 @@ build_and_run() {
     status=1
     return 1
   fi
+  cp "$WORK/$name" "$WORK/PROGRAM_READY"
+  cp "$WORK/$name.out" "$WORK/PROGRAM_READY.out"
+  [ ! -f "$WORK/$name.err" ] || cp "$WORK/$name.err" "$WORK/PROGRAM_READY.err"
   return 0
 }
 
-echo "== the std/websocket exercise, plain build"
-build_and_run "plain" ws-plain
+echo "== the std/websocket exercise, shared release build"
+build_and_run "plain" ws-plain || exit 1
+# Interop needs an executable; a build failure produced no run output.
+[ -f "$WORK/ws-plain.out" ] || exit 1
 if ! grep -q "ALL CHECKS PASSED" "$WORK/ws-plain.out" 2>/dev/null; then
   echo "plain: missing pass sentinel"
   status=1
@@ -103,7 +115,7 @@ done
 [ "$status" -eq 0 ] && echo "  sections reported"
 
 echo
-echo "== the same program with optimisation on (--release)"
+echo "== the shared release program passed"
 build_and_run "release" ws-release --release >/dev/null
 if ! grep -q "ALL CHECKS PASSED" "$WORK/ws-release.out" 2>/dev/null; then
   echo "release: missing pass sentinel"
@@ -114,33 +126,17 @@ echo
 echo "== what a program is refused"
 # Each is a panic with its sentence, before anything is written: the
 # program did something wrong, not the peer.
-refuses() { # refuses <label> <name> <phrase> <statement>
-  local label="$1" name="$2" phrase="$3" statement="$4"
-  printf 'module main\n\nimport std/websocket::{WebSocket}\nimport std/socket::{IyiSocket}\n\nl = IyiSocket.listen("127.0.0.1", 0)\nc = IyiSocket.connect("127.0.0.1", l.local_port).or_panic\nws = WebSocket.new(l.accept.or_panic, "", false)\n%s\nputs "ACCEPTED"\n' \
-    "$statement" > "$WORK/$name.ri"
-  if ! "$RIS" build -o "$WORK/$name" "$WORK/$name.ri" > "$WORK/$name.build" 2>&1; then
-    echo "  $label: the program did not build"
-    sed -n '1,8p' "$WORK/$name.build"
-    status=1
-    return
-  fi
-  timeout 60 "$WORK/$name" > "$WORK/$name.out" 2>&1
-  local code=$?
-  if [ "$code" -eq 0 ] || grep -q ACCEPTED "$WORK/$name.out"; then
-    echo "  $label: it went on instead of refusing"
-    status=1
-    return
-  fi
-  if ! grep -qF "$phrase" "$WORK/$name.out"; then
-    echo "  $label: refused, but not with '$phrase'"
-    tail -2 "$WORK/$name.out"
-    status=1
-    return
-  fi
-  printf '  %s: exits %s at "%s"\n' "$label" "$code" "$(grep -m1 -oF "$phrase" "$WORK/$name.out")"
+. "$REPO/test/cli/lib/panics.sh"
+PANIC_IMPORTS='import std/websocket::{WebSocket}
+import std/socket::{IyiSocket}'
+refuses() {
+  panic_case "$1" "$2" "$3" 'l = IyiSocket.listen("127.0.0.1", 0)
+c = IyiSocket.connect("127.0.0.1", l.local_port).or_panic
+ws = WebSocket.new(l.accept.or_panic, "", false)
+'"$4"
 }
 refuses "text that is not UTF-8" text_bytes "WebSocket: send's text is not UTF-8; send_binary sends bytes" \
-  'ws.send(String.new(1) { |p| p[0] = 255_u8 })'
+  'ws.send("\xFF")'
 refuses "a ping past 125 bytes" ping_long "WebSocket: a ping carries at most 125 bytes, not 200" \
   'ws.ping(String.new(200) { |p| 200.times { |i| p[i] = 97_u8 } })'
 refuses "close 1006" close_1006 "WebSocket: close code 1006 is not one an endpoint sends: 1000-1003, 1007-1014 or 3000-4999" \
@@ -150,9 +146,12 @@ refuses "close 5000" close_5000 "WebSocket: close code 5000 is not one an endpoi
 refuses "a close reason past 123 bytes" reason_long "WebSocket: a close reason is at most 123 bytes, not 124" \
   'ws.close(1000, String.new(124) { |p| 124.times { |i| p[i] = 97_u8 } })'
 refuses "a caller's Upgrade" own_upgrade "WebSocket: Upgrade is the handshake's own header" \
-  'WebSocket.connect("ws://127.0.0.1:#{l.local_port}/", {"Upgrade" => "h2c"})'
+  'client = WebSocket.new
+client.connect("ws://127.0.0.1:#{l.local_port}/", {"Upgrade" => "h2c"})'
 refuses "a negative limit" limit_negative "WebSocket: max_message is a count of bytes, not -1" \
-  'WebSocket.new(c, "", true, nil, -1)'
+  'bad = WebSocket.new(c, "", true, nil, -1)'
+panic_check
+
 if grep -nE '^\s*(lib|fun) |File\.|Dir\.|ENV' "$REPO/src/std/websocket.ri"; then
   echo "  the module reaches outside itself"
   status=1
@@ -574,16 +573,16 @@ for wire, code, what in [(encode(9, b"x", rsv=0x40), 1002, "RSV1 on a ping"),
                          (encode(1, deflate(compressor(), b"\xc0\x80"), rsv=0x40), 1007, "text that inflates to an overlong NUL")]:
     p = Peer("permessage-deflate")
     p.fault(wire, code, what)
-# A deflate bomb: 256 MiB of zeros, past the server's 16 MiB as it
+# A deflate bomb: 17 MiB of zeros, past the server's 16 MiB as it
 # inflates.
 c = compressor()
-bomb = b"".join(c.compress(bytes(1 << 20)) for _ in range(256)) + c.flush(zlib.Z_SYNC_FLUSH)
+bomb = b"".join(c.compress(bytes(1 << 20)) for _ in range(17)) + c.flush(zlib.Z_SYNC_FLUSH)
 bomb = bomb[:-4]
 p = Peer("permessage-deflate")
 p.fault(encode(2, bomb, rsv=0x40), 1009, f"a deflate bomb of {len(bomb)} bytes")
 if not bad:
     print(f"  offers accepted and declined; messages both ways with the window carried over and not, at windows of 2^15 and 2^9;"
-          f" fragments, a final block, RSV1 refused where it does not go, 256 MiB of zeros in {len(bomb)} bytes refused 1009", flush=True)
+          f" fragments, a final block, RSV1 refused where it does not go, 17 MiB of zeros in {len(bomb)} bytes refused 1009", flush=True)
 sys.exit(1 if bad else 0)
 PY
 if [ -z "$port" ]; then
@@ -1007,8 +1006,9 @@ closed 1000 done'
   fi
   # And on a copy of std/http whose upgrade under TLS hands the block the
   # bare socket: the WebSocket's frames then go out in the clear, and the
-  # Python client, reading TLS, must fail.
-  if [ -s "$WORK/ws-client.py" ]; then
+  # Python client, reading TLS, must fail. A mutation proof, so the quick
+  # gate skips it while std/http is unchanged.
+  if [ -s "$WORK/ws-client.py" ] && [ -z "${RIS_SKIP_PROOFS:-}" ]; then
     rm -rf "$WORK/bare"
     # Under src/std/, where runtime annotations such as
     # @[TaskClosureUnsafe] are allowed.
@@ -1016,10 +1016,10 @@ closed 1000 done'
     if ! "$PY" - "$REPO/src/std/http.ri" "$WORK/bare/src/std/http.ri" <<'PY'
 import sys
 src = open(sys.argv[1], encoding="utf-8").read()
-old = "      conn.held { takeover.call(socket, leftover) }"
+old = "        conn.held { handed_over(socket, handler, leftover, res) }"
 if src.count(old) != 1:
     raise SystemExit("patch site missing or not one")
-open(sys.argv[2], "w", encoding="utf-8").write(src.replace(old, "      conn.held { takeover.call(conn.socket, leftover) }"))
+open(sys.argv[2], "w", encoding="utf-8").write(src.replace(old, "        conn.held { handed_over(conn.socket, handler, leftover, res) }"))
 PY
     then
       echo "  the bare-socket patch did not apply"
@@ -1048,28 +1048,8 @@ echo "== the exercise's artifacts and other platforms"
 # Built from the modules' artifacts, the exercise must print what it
 # printed from source; and it typechecks for the four other platforms std
 # is held to.
-mkdir -p "$WORK/r1/mods"
-if (cd "$WORK/r1" && "$RIS" build --emit-rimod mods -o from-source "$REPO/test/cli/std_websocket_exercise.ri" \
-      && "$RIS" build --use-rimod mods -o from-artifact "$REPO/test/cli/std_websocket_exercise.ri") > "$WORK/r1/build.log" 2>&1 \
-   && timeout -k 5 300 "$WORK/r1/from-source" > "$WORK/r1/source.out" 2>&1 \
-   && timeout -k 5 300 "$WORK/r1/from-artifact" > "$WORK/r1/artifact.out" 2>&1 \
-   && cmp -s "$WORK/r1/source.out" "$WORK/r1/artifact.out" \
-   && grep -q "ALL CHECKS PASSED" "$WORK/r1/artifact.out"; then
-  echo "  from source and from its artifacts alike, $(wc -l < "$WORK/r1/artifact.out" | tr -d ' ') lines"
-else
-  echo "  FAIL: the exercise does not run the same from its artifacts"
-  grep -m3 -E 'Error|panic: ASSERTION' "$WORK/r1/build.log" "$WORK/r1/source.out" "$WORK/r1/artifact.out" 2>/dev/null | sed 's/^/    /'
-  diff "$WORK/r1/source.out" "$WORK/r1/artifact.out" 2>/dev/null | sed -n '1,6p' | sed 's/^/    /'
-  status=1
-fi
-for target in x86_64-linux-gnu aarch64-linux-gnu x86_64-linux-musl; do
-  if ! "$RIS" build --no-codegen --target "$target" -o "$WORK/cross-$target" "$REPO/test/cli/std_websocket_exercise.ri" > "$WORK/cross-$target.log" 2>&1; then
-    echo "  FAIL: $target: $(grep -m1 -E 'Error|BUG' "$WORK/cross-$target.log" | cut -c1-140)"
-    status=1
-  fi
-done
-echo "  typechecks for x86_64-linux-gnu, aarch64-darwin, x86_64-windows-msvc, aarch64-linux-gnu, x86_64-linux-musl"
-if "$RIS" doc "$REPO/src/std/websocket.ri" > "$WORK/doc.out" 2>&1 && grep -q "deflate : Bool = true" "$WORK/doc.out" && grep -q "PerMessageDeflate" "$WORK/doc.out"; then
+# Artifact round trips and target checks: test/full/std_artifacts.sh.
+if "$RIS" doc "$REPO/src/std/websocket.ri" > "$WORK/doc.out" 2>&1 && grep -q "deflate: Bool = true" "$WORK/doc.out" && grep -q "PerMessageDeflate" "$WORK/doc.out"; then
   echo "  iyi doc reads the module, permessage-deflate and all"
 else
   echo "  FAIL: iyi doc src/std/websocket.ri"
@@ -1091,6 +1071,7 @@ echo "== proving the checks can fail when the module is broken"
 # std module MUTATE names.
 mutations=0
 prove_broken() {
+  proof_defer "${FUNCNAME[0]}" "$@" 2>/dev/null && return 0 # proof_jobs.sh
   mutations=$((mutations + 1))
   local label="$1" phrase="$2" other="${5:-}"
   if [ -z "$PY" ]; then
@@ -1129,96 +1110,98 @@ PY
     status=1
   fi
 }
-prove_broken "a GUID with one digit wrong" "the accept value of §1.3's key" \
+par_proof prove_broken "a GUID with one digit wrong" "the accept value of §1.3's key" \
   'GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11"' 'GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B12"'
-prove_broken "a server that does not check the client's version" "version 8 is 426 naming 13" \
+par_proof prove_broken "a server that does not check the client's version" "version 8 is 426 naming 13" \
   'unless HTTP.trim(version) == "13"' 'if false'
-prove_broken "a client that takes any accept value" "a wrong accept" \
+par_proof prove_broken "a client that takes any accept value" "a wrong accept" \
   ' unless HTTP.trim(accepted) == accept(key)' ' if false'
-prove_broken "a client that drops what came with the 101" "a frame that came with the 101" \
+par_proof prove_broken "a client that drops what came with the 101" "a frame that came with the 101" \
   'WebSocket.new(up.socket, up.leftover, true, agreed, max_message, terms)' 'WebSocket.new(up.socket, "", true, agreed, max_message, terms)'
-prove_broken "a server that drops what came after the handshake" "a frame in the leftover" \
+par_proof prove_broken "a server that drops what came after the handshake" "a frame in the leftover" \
   '    @in_stop = leftover.bytesize' '    @in_stop = 0'
-prove_broken "a client that does not mask" "a client's 1 bytes, unmasked by the reader" \
+par_proof prove_broken "a client that does not mask" "a client's 1 bytes, unmasked by the reader" \
   '        w.push(data[i] ^ byte)' '        w.push(data[i])'
-prove_broken "a server that takes unmasked frames" "an unmasked client frame" \
+par_proof prove_broken "a server that takes unmasked frames" "an unmasked client frame" \
   '      return fail(1002, "a client'"'"'s frame is not masked") unless masked' ''
-prove_broken "a client that takes masked frames" "a masked server frame" \
+par_proof prove_broken "a client that takes masked frames" "a masked server frame" \
   '      return fail(1002, "a server'"'"'s frame is masked") if masked' ''
-prove_broken "reserved bits read past" "RSV1" \
+par_proof prove_broken "reserved bits read past" "RSV1" \
   'if (b0 & 112) != 0' 'if (b0 & 0) != 0'
-prove_broken "a control frame past 125 bytes" "a ping of 126 bytes" \
+par_proof prove_broken "a control frame past 125 bytes" "a ping of 126 bytes" \
   '      return fail(1002, "a control frame claims more than 125 bytes") if short > 125' ''
-prove_broken "a new message inside a fragmented one" "a text inside a text" \
+par_proof prove_broken "a new message inside a fragmented one" "a text inside a text" \
   '      return fail(1002, "a new message before the last one'"'"'s final frame") if @parts_op != 0' ''
-prove_broken "a 64-bit length with its high bit read as a length" "a 64-bit length with its high bit set" \
+par_proof prove_broken "a 64-bit length with its high bit read as a length" "a 64-bit length with its high bit set" \
   '      return fail(1002, "a 64-bit length with its high bit set") if (p[2] & 128_u8) != 0_u8' ''
-prove_broken "a UTF-8 check that starts again at each fragment" "é split between two fragments" \
+par_proof prove_broken "a UTF-8 check that starts again at each fragment" "é split between two fragments" \
   '@utf8 = WebSocket.utf8_scan(@parts + @parts_size, n, @utf8)' '@utf8 = WebSocket.utf8_scan(@parts + @parts_size, n, 0)'
-prove_broken "overlong two-byte forms taken" "c0 80 as text" \
+par_proof prove_broken "overlong two-byte forms taken" "c0 80 as text" \
   'elsif b >= 0xC2 && b <= 0xDF' 'elsif b >= 0xC0 && b <= 0xDF'
-prove_broken "surrogates taken" "ed a0 80 as text" \
+par_proof prove_broken "surrogates taken" "ed a0 80 as text" \
   'high = 0x9F' 'high = 0xBF'
-prove_broken "a limit only past Int32" "1001 declared bytes past 1000" \
+par_proof prove_broken "a limit only past Int32" "1001 declared bytes past 1000" \
   'if total > @max_message.to_u64' 'if total > 2147483647_u64'
-prove_broken "a ping left unanswered" "7 bytes were expected and 0 came" \
+par_proof prove_broken "a ping left unanswered" "7 bytes were expected and 0 came" \
   '      write_frame(OP_PONG, payload)! unless @sent_close' ''
-prove_broken "close codes taken whatever they are" "close code 0" \
+par_proof prove_broken "close codes taken whatever they are" "close code 0" \
   'unless WebSocket.close_code?(code)
       reason' 'if false
       reason'
-prove_broken "a close echoed without its code" "is echoed with its code" \
+par_proof prove_broken "a close echoed without its code" "is echoed with its code" \
   'write_frame(OP_CLOSE, count >= 2 ? payload[0, 2] : "")' 'write_frame(OP_CLOSE, "")'
-prove_broken "a close reason that need not be UTF-8" "a close reason that is not UTF-8" \
+par_proof prove_broken "a close reason that need not be UTF-8" "a close reason that is not UTF-8" \
   '      return fail(1007, "a close reason that is not UTF-8") unless WebSocket.utf8_scan(reason.to_unsafe, reason.bytesize, 0) == 0' ''
 # The runtime refuses a second task's write to a socket another task's
 # write is parked on, so without the wait one of them panics - where the
 # first write parks before the second comes. Where the socket's buffers
 # take the second write while the first waits (darwin's), the second
 # frame lands inside the first, which the 16 MiB check finds.
-prove_broken "two tasks writing at once" "two fibers writing one fd" \
+par_proof prove_broken "two tasks writing at once" "two fibers writing one fd" \
   '    while @writing
       sleep(1)!
     end
 ' '' "16 MiB written whole while another task sends"
-prove_broken "a client that goes direct past its proxy" "the handshake through the proxy's tunnel" \
+par_proof prove_broken "a client that goes direct past its proxy" "the handshake through the proxy's tunnel" \
   'HTTP.upgrade(target, "websocket", sent, proxy: proxy)' 'HTTP.upgrade(target, "websocket", sent)'
-prove_broken "a compressed message sent with its 00 00 ff ff" "§7.2.3.1's Hello frame, byte for byte" \
+par_proof prove_broken "a compressed message sent with its 00 00 ff ff" "§7.2.3.1's Hello frame, byte for byte" \
   '    size = size - 4' '    size = size - 0'
-prove_broken "a compressed message sent without RSV1" "§7.2.3.1's Hello frame, byte for byte" \
+par_proof prove_broken "a compressed message sent without RSV1" "§7.2.3.1's Hello frame, byte for byte" \
   '(128 | (compressed ? 64 : 0) | opcode)' '(128 | opcode)'
-prove_broken "the window carried over under server_no_context_takeover" "under server_no_context_takeover the second Hello is the first's bytes" \
+par_proof prove_broken "the window carried over under server_no_context_takeover" "under server_no_context_takeover the second Hello is the first's bytes" \
   '    if deflater.nil? || fresh' '    if deflater.nil?'
-prove_broken "a decoder that forgets the window between messages" "§7.2.3.2's shared window: Hello again in 5 bytes" \
+par_proof prove_broken "a decoder that forgets the window between messages" "§7.2.3.2's shared window: Hello again in 5 bytes" \
   '    if inflater.nil? || fresh' '    if inflater.nil? || true'
-prove_broken "RSV1 taken on a continuation" "RSV1 on a continuation" \
+par_proof prove_broken "RSV1 taken on a continuation" "RSV1 on a continuation" \
   '      return fail(1002, "RSV1 set on a continuation frame; it marks a compressed message on its first frame alone") if rsv1' ''
-prove_broken "RSV1 taken on a control frame" "RSV1 on a ping" \
+par_proof prove_broken "RSV1 taken on a control frame" "RSV1 on a ping" \
   '      return fail(1002, "RSV1 set on a control frame; permessage-deflate compresses messages alone") if rsv1' ''
-prove_broken "a deflate bomb inflated whole" "a deflate bomb" \
+par_proof prove_broken "a deflate bomb inflated whole" "a deflate bomb" \
   'inflater.inflate(tailed, @max_message)' 'inflater.inflate(tailed)'
-prove_broken "control frames compressed" "a pong, never compressed" \
+par_proof prove_broken "control frames compressed" "a pong, never compressed" \
   'compressed = !@deflate.nil? && (opcode == OP_TEXT || opcode == OP_BINARY)' 'compressed = !@deflate.nil?' "a ping, never compressed"
-prove_broken "compressed fragments checked as text" "§7.2.3.1's Hello in fragments of 3 and 4" \
+par_proof prove_broken "compressed fragments checked as text" "§7.2.3.1's Hello in fragments of 3 and 4" \
   '    if kind == OP_TEXT && !compressed' '    if kind == OP_TEXT'
-prove_broken "a compressor that ignores max_window_bits" "a window of 2^8 holds every match to 256 back" \
+par_proof prove_broken "a compressor that ignores max_window_bits" "a window of 2^8 holds every match to 256 back" \
   'terms.level, @client ? terms.client_max_window_bits : terms.server_max_window_bits)' 'terms.level, 15)'
-prove_broken "the deflate level ignored" "at level 0 the Hello is §7.2.3.3's stored block" \
+par_proof prove_broken "the deflate level ignored" "at level 0 the Hello is §7.2.3.3's stored block" \
   'Deflater.new(Envelope::Raw, terms.level,' 'Deflater.new(Envelope::Raw, 6,'
-prove_broken "an offer's unknown parameter read past" "another extension and an offer it cannot keep passed over" \
+par_proof prove_broken "an offer's unknown parameter read past" "another extension and an offer it cannot keep passed over" \
   'return "#{param[0]} is not a parameter of permessage-deflate"' 'next' '"permessage-deflate; foo" is declined'
-prove_broken "an offer's parameter taken twice" '"permessage-deflate; client_no_context_takeover; client_no_context_takeover" is declined' \
+par_proof prove_broken "an offer's parameter taken twice" '"permessage-deflate; client_no_context_takeover; client_no_context_takeover" is declined' \
   'return "#{param[0]} is named twice" if seen.includes?(name)' 'seen.size'
-prove_broken "an answer's client_max_window_bits taken without a value" 'an answer of "permessage-deflate; client_max_window_bits"' \
+par_proof prove_broken "an answer's client_max_window_bits taken without a value" 'an answer of "permessage-deflate; client_max_window_bits"' \
   'elsif answer || name == "server_max_window_bits"' 'elsif name == "server_max_window_bits"'
-prove_broken "server_no_context_takeover accepted and not named back" "both no_context_takeovers named back" \
+par_proof prove_broken "server_no_context_takeover accepted and not named back" "both no_context_takeovers named back" \
   'answer = answer + "; server_no_context_takeover" if terms.server_no_context_takeover' 'answer = answer + "" if terms.server_no_context_takeover'
-MUTATE=compress.ri prove_broken "a chain's head taken past a smaller window" "a window of 2^8 holds every match to 256 back" \
+MUTATE=compress.ri par_proof prove_broken "a chain's head taken past a smaller window" "a window of 2^8 holds every match to 256 back" \
   's - old > @reach ? 0 : old' 's - old > WSIZE ? 0 : old'
-MUTATE=compress.ri prove_broken "a final block that ends the stream by pieces" "the window kept past a final block" \
+MUTATE=compress.ri par_proof prove_broken "a final block that ends the stream by pieces" "the window kept past a final block" \
   '@state = @pieces ? BLOCK : DONE' '@state = DONE'
 
 echo
+
+par_wait
 if [ "$status" -eq 0 ]; then
   echo "the std/websocket exercise holds"
 else

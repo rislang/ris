@@ -731,7 +731,7 @@ pub abstract class Reader < IyiIO
     end
     text = writer.finish
     return nil if text.empty?
-    chomp ? text.chomp : text
+    chomp && text.ends_with?('\n') ? text.chomp : text
   end
 end
 

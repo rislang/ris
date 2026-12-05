@@ -42,12 +42,31 @@ esac
 trap 'rm -rf "$WORK"' EXIT
 
 status=0
+. "$REPO/test/cli/lib/par.sh"
+# Keep compiler directory locks private to each parallel step.
+cache_step() {
+  local base="${RIS_CACHE_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}/ris}"
+  export RIS_CACHE_DIR="$WORK/compiler-cache"
+  mkdir -p "$RIS_CACHE_DIR"
+  local program="${0##*/}" entry
+  program="${program%.sh}.ri"
+  for entry in "$base"/*; do
+    [ -e "$entry" ] || continue
+    if [ -f "$entry" ] || [[ "$entry" == *"$program" ]]; then
+      cp -R "$entry" "$RIS_CACHE_DIR/" || { status=1; return; }
+    fi
+  done
+  "$@"
+}
 export RIS_PATH="$REPO/src${PSEP}$REPO/samples/ris"
+
+. "$REPO/test/cli/lib/shared_program.sh"
 
 build_and_run() {
   local label="$1" name="$2"
   shift 2
-  if ! "$RIS" build "$@" -o "$WORK/$name" "$REPO/test/cli/std_password_exercise.ri" \
+  exercise_reuse "$name" && return 0
+  if ! "$RIS" build ${RIS_SHARED_PROGRAM_FLAG:+--release} "$@" -o "$WORK/$name" "$REPO/test/cli/std_password_exercise.ri" \
        >"$WORK/$name.build.log" 2>&1; then
     echo "$label: build failed"
     tail -12 "$WORK/$name.build.log"
@@ -62,10 +81,11 @@ build_and_run() {
     status=1
     return 1
   fi
+  exercise_remember "$name" || { status=1; return 1; }
   return 0
 }
 
-echo "== the std/password exercise, plain build"
+echo "== the std/password exercise, program build"
 build_and_run "plain" password-plain
 if ! grep -q "ALL CHECKS PASSED" "$WORK/password-plain.out" 2>/dev/null; then
   echo "plain: missing pass sentinel"
@@ -83,7 +103,7 @@ done
 [ "$status" -eq 0 ] && echo "  sections reported"
 
 echo
-echo "== the same program with optimisation on (--release)"
+echo "== the release program"
 build_and_run "release" password-release --release >/dev/null
 if ! grep -q "ALL CHECKS PASSED" "$WORK/password-release.out" 2>/dev/null; then
   echo "release: missing pass sentinel"
@@ -302,8 +322,24 @@ when "scrypt-one-byte-short"
 end
 puts "accepted"
 RIS
+# One unchanged refusal program serves every argument below.
+refusal_built=0
+if "$RIS" build -o "$WORK/refuse" "$WORK/refuse.ri" \
+     >"$WORK/refuse.build" 2>&1; then
+  refusal_built=1
+else
+  status=1
+fi
+run_refusal() {
+  if [ "$refusal_built" -eq 1 ]; then
+    "$WORK/refuse" "$@"
+  else
+    cat "$WORK/refuse.build"
+    return 1
+  fi
+}
 refuse() { # refuse <case> <phrase>
-  if "$RIS" run "$WORK/refuse.ri" -- "$1" >"$WORK/refuse.out" 2>&1; then
+  if run_refusal "$1" >"$WORK/refuse.out" 2>&1; then
     echo "  $1 was accepted: $(tr -d '\r' <"$WORK/refuse.out" | tail -1)"
     status=1
   elif ! grep -qF "$2" "$WORK/refuse.out"; then
@@ -330,6 +366,9 @@ echo "== proving the checks can fail when the module is broken"
 # prove_broken <label> <phrase> <old> <new>: the exercise must fail on a
 # copy of the module with <old> replaced, at the check that names <phrase>.
 prove_broken() {
+  proof_defer "${FUNCNAME[0]}" "$@" 2>/dev/null && return 0 # proof_jobs.sh
+  local section=bcrypt
+  case "$2" in "rfc 7914"*) section=scrypt ;; esac
   rm -rf "$WORK/patched"
   mkdir -p "$WORK/patched/std"
   if [ -z "$PY" ]; then
@@ -347,7 +386,8 @@ PY
   then
     echo "  the $1 patch did not apply"
     status=1
-  elif RIS_PATH="$WORK/patched${PSEP}$REPO/src${PSEP}$REPO/samples/ris" "$RIS" run "$REPO/test/cli/std_password_exercise.ri" >"$WORK/mut.out" 2>&1; then
+  elif RIS_PATH="$WORK/patched${PSEP}$REPO/src${PSEP}$REPO/samples/ris" RIS_PASSWORD_SECTION="$section" "$RIS" run \
+       "$REPO/test/cli/std_password_exercise.ri" >"$WORK/mut.out" 2>&1; then
     echo "  the exercise PASSED on $1"
     status=1
   elif grep -qF "$2" "$WORK/mut.out"; then
@@ -360,20 +400,21 @@ PY
 }
 # One word of Blowfish's first S-box off by a bit: bcrypt still agrees
 # with itself, so it is the published vectors that see it.
-prove_broken "a wrong Blowfish S-box word" "bcrypt vector \"\" at cost 06" \
+par cache_step prove_broken "a wrong Blowfish S-box word" "bcrypt vector \"\" at cost 06" \
   '0xd1310ba6_u32' '0xd1310ba7_u32'
-prove_broken "a bcrypt that never uses its salt" "a hash given another salt does not verify" \
+par cache_step prove_broken "a bcrypt that never uses its salt" "a hash given another salt does not verify" \
   '    st = pointerof(st_room).as(Pointer(UInt32))' '    4.times { |z| salted[z] = 0_u32 }
     st = pointerof(st_room).as(Pointer(UInt32))'
-prove_broken "a bcrypt that ignores its cost" "a hash relabelled with another cost does not verify" \
+par cache_step prove_broken "a bcrypt that ignores its cost" "a hash relabelled with another cost does not verify" \
   'rounds = 1_i64.unsafe_shl(cost)' 'rounds = 16_i64'
-prove_broken "Salsa20 at six rounds rather than eight" "rfc 7914 case 1" \
+par cache_step prove_broken "Salsa20 at six rounds rather than eight" "rfc 7914 case 1" \
   'while double_round < 4' 'while double_round < 3'
 # With r = 1 the two halves are one block each and either order is the
 # same, so case 1 passes and case 2, r = 8, is where it shows.
-prove_broken "BlockMix writing its blocks in order, not even then odd" "rfc 7914 case 2" \
+par cache_step prove_broken "BlockMix writing its blocks in order, not even then odd" "rfc 7914 case 2" \
   '      to = dst + ((i & 1) == 0 ? half : r + half) * 16' '      to = dst + i * 16'
 
+par_wait
 echo
 if [ "$status" -eq 0 ]; then
   echo "the std/password exercise holds"

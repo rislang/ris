@@ -1129,12 +1129,12 @@ class Iyi::Call
     nil
   end
 
-  # Whether *text* declares *name* taking no argument (`def - : Float32`, a
+  # Whether *text* declares *name* taking no argument (`def - -> Float32`, a
   # quoted conversion name) or, for a *size* above zero, taking some (`def
   # name(`, an operator in a `%w(...)` list the template writes binary).
   private def iyi_std_number_takes?(text : String, name : String, size : Int32) : Bool
     if size == 0
-      text.includes?("def #{name} :") || text.includes?("\"#{name}\"")
+      text.includes?("def #{name} ->") || text.includes?("\"#{name}\"")
     else
       text.includes?("def #{name}(") || iyi_std_number_listed?(text, name)
     end

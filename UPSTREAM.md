@@ -13,6 +13,25 @@ a rename after 0.1.0 would break callers (doc/drafts/pool-t, Q5).
 
 ## To take to iyi
 
+* Float floor division names sign predicates before comparing them so
+  its artifact retains comparison precedence. Gate: std_number artifacts.
+
+* HTTP proxy credentials percent-decode parsed userinfo before Basic
+  encoding. HTTP HEAD answers advertise GET's coding, with no body.
+  Gate: test/cli/std_http_exercise.ri (gzip and zstd HEAD responses).
+
+* Tar streaming writes use 4 MiB reads to bound per-chunk overhead.
+  Gate: test/cli/std_tar_exercise.ri (an entry past 8 GiB).
+
+* String padding counts characters independently of byte-based `size`.
+  Empty-separator split shares its limited form's UTF-8 handling; reverse
+  preserves ill-formed bytes; empty-search gsub inserts at each boundary.
+  Gate: test/cli/std_text_exercise.sh.
+  Buffered IO also keeps a final lone CR when reading a chomped line.
+  Gate: test/cli/std_file_exercise.sh.
+  Regex character offsets decode ill-formed bytes as String#each_char does.
+  Gate: test/cli/std_regex_exercise.ri.
+
 * A bare check in the compiler checkout runs its repository test harness,
   including source-free sample artifacts and parser/formatter roundtrips.
   Application checks keep their existing steps. Gates: test/ris/check.sh,

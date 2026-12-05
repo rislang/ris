@@ -14,6 +14,8 @@
 # Eyeballs, RFC 8305), taken out, and the exercise must stop at the
 # section that rule holds.
 set -u
+# lib/proof_jobs.sh: these proofs run here, not as jobs:
+PROOFS_INLINE="its programs write resolv.conf at a WORK path built in"
 
 REPO="$(cd "$(dirname "$0")/../.." && pwd)"
 # The gate runs the compiler the caller names; bin/ris is a POSIX shell
@@ -61,6 +63,22 @@ for candidate in python3 python; do
 done
 
 status=0
+. "$REPO/test/cli/lib/par.sh"
+# Keep compiler directory locks private to each parallel step.
+cache_step() {
+  local base="${RIS_CACHE_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}/ris}"
+  export RIS_CACHE_DIR="$WORK/compiler-cache"
+  mkdir -p "$RIS_CACHE_DIR"
+  local program="${0##*/}" entry
+  program="${program%.sh}.ri"
+  for entry in "$base"/*; do
+    [ -e "$entry" ] || continue
+    if [ -f "$entry" ] || [[ "$entry" == *"$program" ]]; then
+      cp -R "$entry" "$RIS_CACHE_DIR/" || { status=1; return; }
+    fi
+  done
+  "$@"
+}
 export RIS_PATH="$REPO/src"
 
 build_and_run() {
@@ -93,7 +111,7 @@ build_and_run() {
 
 # A section that needs what this machine lacks - IPv6, a listener whose
 # backlog fills - reports itself skipped, with the reason.
-SECTIONS="query_bytes compression codec edns svcb_wire svcb_malformed a_record aaaa_record cname_chain cname_dangling cname_loop nxdomain servfail nodata mismatched_id forged_source truncated_tcp pointer_loop retry timeout hosts_override search_list literals from_files connect_by_name connect_fallback unresolved_connect https_records https_alias https_alias_bound he_order he_refused he_blackhole he_family he_fds he_deadline he_cancel"
+SECTIONS="query_bytes compression codec edns svcb_wire svcb_malformed a_record aaaa_record cname_chain cname_dangling cname_loop nxdomain servfail nodata mismatched_id forged_source truncated_tcp pointer_loop retry timeout hosts_override search_list literals read_files connect_by_name connect_fallback unresolved_connect https_records https_alias https_alias_bound he_order he_refused he_blackhole he_family he_fds he_deadline he_cancel"
 
 for mode in plain release; do
   if [ "$mode" = plain ]; then
@@ -269,6 +287,7 @@ echo "== the checks fail when the resolver is broken"
 # or, when *phrase* is `HANG`, be killed at the bound, which is what a
 # loop the rule kept out does.
 breaks() {
+  proof_defer "${FUNCNAME[0]}" "$@" 2>/dev/null && return 0 # proof_jobs.sh
   local label="$1" dir="$2" phrase="$3"
   mkdir -p "$WORK/$dir/std"
   FILE1="$4" OLD1="$5" NEW1="$6" FILE2="${7:-}" OLD2="${8:-}" NEW2="${9:-}" "$PY" - <<PY
@@ -307,6 +326,9 @@ PY
   elif [ "$phrase" = HANG ]; then
     if [ "$code" -eq 124 ] || [ "$code" -eq 137 ]; then
       echo "  $label: never finished, killed at the ${bound} s bound (exit $code)"
+    elif grep -q "storage exhausted" "$WORK/$dir/out"; then
+      # An unbounded walk that runs into a runtime bound instead.
+      echo "  $label: ran into $(grep -m1 -o '[a-z]* storage exhausted' "$WORK/$dir/out")"
     else
       echo "  $label: exited $code instead of hanging"
       sed -n '$p' "$WORK/$dir/out"
@@ -325,68 +347,68 @@ if [ -z "$PY" ]; then
   echo "  skipped: no working python3, so the broken copies could not be made"
   status=1
 else
-  breaks "an answer read without its question" noquestion "a wrong ID and a wrong question are ignored" dns.ri \
-    'same_name && question_type == type && question_class' \
-    'question_type == type && question_class'
-  breaks "a truncated answer taken as it came" notcp "a truncated answer is asked again over TCP" socket.ri \
-    'return ask_tcp(server, query, id, name, type) if answer.is_a?(DnsTapeMessage) && answer.truncated?' \
+  par cache_step breaks "an answer read without its question" noquestion "a wrong ID and a wrong question are ignored" dns.ri \
+    'DnsName.same?(@question_name, name) && @question_type == type' \
+    '@question_type == type'
+  par cache_step breaks "a truncated answer taken as it came" notcp "a truncated answer is asked again over TCP" socket.ri \
+    'return ask_tcp(server, query, id, name, type, at) if answer.is_a?(String) && Resolver.truncated?(answer)' \
     ''
   # The ID is checked twice - before the bytes are parsed, and again by
   # `answers?` - so the proof takes out both.
-  breaks "an answer read without its ID" noid "a wrong ID and a wrong question are ignored" dns.ri \
-    'return false unless flags & 0x8000 != 0 && (flags >> 11) & 15 == 0 && message_id == id' \
-    'return false unless flags & 0x8000 != 0 && (flags >> 11) & 15 == 0' \
+  par cache_step breaks "an answer read without its ID" noid "a wrong ID and a wrong question are ignored" dns.ri \
+    'return false unless response? && opcode == 0 && @id == id' \
+    'return false unless response? && opcode == 0' \
     socket.ri \
-    'if packet.bytesize >= 2 && ((packet[0].to_i32 << 8) | packet[1].to_i32) == id.to_i32' \
-    'if packet.bytesize >= 2'
-  breaks "NXDOMAIN read as a server's failure" nxservfail "NXDOMAIN is not_found?" socket.ri \
+    '((packet[0].to_i32 << 8) | packet[1].to_i32) == id.to_i32' \
+    'true'
+  par cache_step breaks "NXDOMAIN read as a server's failure" nxservfail "NXDOMAIN is not_found?" socket.ri \
     'DnsError.new(DnsError::NOT_FOUND, name, label)' \
     'DnsError.new(DnsError::SERVER_FAILURE, name, label)'
-  breaks "an OPT record's extended RCODE ignored" nobadvers "BADVERS (16), not NOERROR" dns.ri \
+  par cache_step breaks "an OPT record's extended RCODE ignored" nobadvers "BADVERS (16), not NOERROR" dns.ri \
     '(@extended_rcode << 4) | (@flags & 15)' \
     '@flags & 15'
-  breaks "a CNAME not followed" nocname "a CNAME chain in one answer" dns.ri \
-    'next_name = record.target if record.type == DnsTapeRecord::CNAME && next_name.empty?' \
-    'next_name = "" if record.type == DnsTapeRecord::CNAME'
-  breaks "one attempt where two were asked for" noretry "the second attempt is answered" socket.ri \
+  par cache_step breaks "a CNAME not followed" nocname "a CNAME chain in one answer" dns.ri \
+    'next_at = i - 1 if record.type == DnsTapeRecord::CNAME && next_at < 0 && !record.target.empty?' \
+    ''
+  par cache_step breaks "one attempt where two were asked for" noretry "the second attempt is answered" socket.ri \
     'while attempt < @attempts' \
     'while attempt < 1'
-  breaks "the hosts file skipped" nohosts "the hosts file answers" socket.ri \
+  par cache_step breaks "the hosts file skipped" nohosts "the hosts file answers" socket.ri \
     'return listed unless listed.empty?' \
     'nil # Ignore the hosts result.'
-  breaks "the search list tried after the name" searchorder "a short name tries the search list first" dns.ri \
-    'answer << name if dots >= ndots' \
-    'answer << name if dots < ndots'
-  breaks "a compression pointer allowed forward" pointerfloor HANG dns.ri \
+  par cache_step breaks "the search list tried after the name" searchorder "a short name tries the search list first" dns.ri \
+    'first = dots >= ndots' \
+    'first = dots < ndots'
+  par cache_step breaks "a compression pointer allowed forward" pointerfloor HANG dns.ri \
     'return nil unless pointer < floor' \
     'return nil unless pointer < size'
-  breaks "a CNAME chain without a bound" cnamebound HANG dns.ri \
-    'return DnsTapeMessage.malformed("a chain of more than #{budget} CNAMEs, or a loop of them") if links > budget' \
+  par cache_step breaks "a CNAME chain without a bound" cnamebound HANG dns.ri \
+    'break if links > budget' \
     ''
-  breaks "a name read as an address, as it was" noname 'cannot resolve address: "web.test"' socket.ri \
+  par cache_step breaks "a name read as an address, as it was" noname 'cannot resolve address: "web.test"' socket.ri \
     '!localhost?(host) && DnsName.valid?(host)' \
     'false'
   # Service bindings: section 2.2's order and the mandatory keys
   # (`SvcbRecord.parse`), and SVCB resolution's bound, order and name
   # (`Resolver#https_records`). The chain the bound ends never ends, so
   # without it the lookup asks until it is killed.
-  breaks "SvcParamKeys taken out of order" svcborder "keys out of order are refused" dns.ri \
-    'return DnsTapeMessage.malformed("SvcParamKey #{key_name(key)} after #{key_name(last)}: the keys are not in increasing order") if key < last' \
+  par cache_step breaks "SvcParamKeys taken out of order" svcborder "keys out of order are refused" dns.ri \
+    'return refuse(text, "SvcParamKey #{SvcbRecord.key_name(key)} after #{SvcbRecord.key_name(last)}: the keys are not in increasing order") if key < last' \
     ''
-  breaks "a SvcParamKey taken twice" svcbtwice "a key twice is refused" dns.ri \
-    'return DnsTapeMessage.malformed("SvcParamKey #{key_name(key)} twice") if key == last' \
+  par cache_step breaks "a SvcParamKey taken twice" svcbtwice "a key twice is refused" dns.ri \
+    'return refuse(text, "SvcParamKey #{SvcbRecord.key_name(key)} twice") if key == last' \
     ''
-  breaks "mandatory keys not held to the record" svcbmandatory "a mandatory key the record does not carry is refused" dns.ri \
-    'return DnsTapeMessage.malformed("mandatory lists #{key_name(listed)}, which the record does not carry") unless keys.includes?(listed)' \
+  par cache_step breaks "mandatory keys not held to the record" svcbmandatory "a mandatory key the record does not carry is refused" dns.ri \
+    'return refuse(text, "mandatory lists #{SvcbRecord.key_name(listed)}, which the record does not carry") unless @keys.includes?(listed)' \
     ''
-  breaks "an AliasMode chain without a bound" aliasbound HANG socket.ri \
+  par cache_step breaks "an AliasMode chain without a bound" aliasbound HANG socket.ri \
     'if aliases > SvcbAnswer::MAX_ALIASES' \
     'if false'
-  breaks "ServiceMode records in the order they came" svcbpriority "ServiceMode records by priority" socket.ri \
-    'Resolver.by_priority(parsed)' \
-    'parsed'
-  breaks "another port asked at the host's own name" svcbport "another port asks _port._https.host" socket.ri \
-    'asked = port == 443 ? relative : "_#{port}._https.#{relative}"' \
+  par cache_step breaks "ServiceMode records in the order they came" svcbpriority "ServiceMode records by priority" dns.ri \
+    'while to > first && @records[to - 1].priority > record.priority' \
+    'while false'
+  par cache_step breaks "another port asked at the host's own name" svcbport "another port asks _port._https.host" socket.ri \
+    'asked = port == 443 ? relative : into.keep("_#{port}._https.#{relative}")' \
     'asked = relative'
 
   # The race. Each copy needs what its section had in the plain run - a
@@ -394,31 +416,42 @@ else
   # put first - and says it was skipped where the section was.
   ran="$WORK/dns-plain.out"
   if grep -q "^he_blackhole: ok" "$ran"; then
-    breaks "one address after another, the attempt delay an hour" heserial "the second address does not wait for the first to fail" socket.ri \
+    par cache_step breaks "one address after another, the attempt delay an hour" heserial "the second address does not wait for the first to fail" socket.ri \
       'ATTEMPT_DELAY_MS = 250' \
       'ATTEMPT_DELAY_MS = 3600000'
-    breaks "every address at once, the attempt delay ignored" heatonce "the second address waits the attempt delay" socket.ri \
+    par cache_step breaks "every address at once, the attempt delay ignored" heatonce "the second address waits the attempt delay" socket.ri \
       'ATTEMPT_DELAY_MS = 250' \
       'ATTEMPT_DELAY_MS = 0'
   else
     echo "  the attempt delay's two copies: skipped, he_blackhole did not run on this machine"
   fi
   if grep -q "^he_fds: ok (.*descriptors before and after" "$ran"; then
-    breaks "a losing attempt's socket left open" heleak "every losing attempt's socket is closed" socket.ri \
-      $'if waited.is_a?(Cancelled)\n        __sys_close(fd)\n' \
-      $'if waited.is_a?(Cancelled)\n'
+    par cache_step breaks "a losing attempt's socket left open" heleak "every losing attempt's socket is closed" socket.ri \
+      '          __sys_close(fd) if fd >= 0
+          flying[index] = -1
+          outcome = outcomes[index]
+          outcome.close if outcome.is_a?(IyiSocket)
+' '          flying[index] = -1
+'
   else
     echo "  a losing attempt's socket left open: skipped, descriptors are counted on Linux alone"
   fi
   if grep -q "^he_refused: ok" "$ran"; then
-    breaks "the error naming the last address alone" helast "one error naming every address, in the order tried" socket.ri \
-      'parts.join("; ")) if ran_out < 0' \
-      'parts.last) if ran_out < 0'
+    par cache_step breaks "the error naming the last address alone" helast "one error naming every address, in the order tried" socket.ri \
+      '    code = 0
+    index = 0
+    while index < addresses.size
+      outcome = outcomes[index]
+      tried << "; " if index > 0' '    code = 0
+    index = addresses.size - 1
+    while index < addresses.size
+      outcome = outcomes[index]
+      tried << "; " if index > addresses.size - 1'
   else
     echo "  the error naming the last address alone: skipped, he_refused did not run on this machine"
   fi
   if grep -q "^he_order: ok (IPv6 first" "$ran"; then
-    breaks "IPv4 first whatever the routes say" hefour "IPv6 first when this machine has a route to it" socket.ri \
+    par cache_step breaks "IPv4 first whatever the routes say" hefour "IPv6 first when this machine has a route to it" socket.ri \
       'if routed?(six[0].as(IPv6Address))' \
       'if false'
   else
@@ -431,14 +464,19 @@ else
     *) windows=0 ;;
   esac
   if [ "$windows" -eq 0 ] && grep -q "^he_order: ok (IPv6 first" "$ran"; then
-    breaks "a failure that waits for the attempt delay" hewait "a refused first address starts the next at once" socket.ri \
-      $'# A failure starts the next attempt now, not when it was due.\n          next_at = 0_i64\n' \
-      ''
+    par cache_step breaks "a failure that waits for the attempt delay" hewait "a refused first address starts the next at once" socket.ri \
+      '          next_at = 0_i64 if ended > 0
+' '' \
+      socket.ri \
+      '              # A failure starts the next attempt now, not when it was due.
+              next_at = 0_i64
+' ''
   else
     echo "  a failure that waits for the attempt delay: skipped, it needs IPv6 to refuse first and a refusal that is not Windows' 2 s"
   fi
 fi
 
+par_wait
 echo
 if [ "$status" -eq 0 ]; then
   echo "the std/dns exercise holds"

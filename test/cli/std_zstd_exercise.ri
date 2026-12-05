@@ -8,7 +8,7 @@
 # made by hand for what an encoder never writes, and this module's own
 # frames, read whole and a piece at a time. With one, the streams
 # `test/cli/std_zstd_exercise.sh` had Python write there - every level, both
-# flags, long-distance matching, many frames, 64 MiB - are read back and
+# flags, long-distance matching, many frames, 4 MiB - are read back and
 # compared, the corrupt ones refused, and this module's frames written
 # beside them for Python to read.
 
@@ -24,6 +24,27 @@ import std/random::{Random}
 
 def assert_true(cond: Bool, msg: String) -> Nil
   raise "ASSERTION FAILED: #{msg}" unless cond
+end
+
+# A line of /proc/self/status in KiB (VmHWM: the peak resident memory,
+# VmRSS: the resident now); 0 where /proc is missing.
+def status_kib(field: String) -> Int64
+  return 0_i64 unless File.exists?("/proc/self/status")
+  File.read("/proc/self/status").each_line do |line|
+    if line.starts_with?(field)
+      return line[field.bytesize, line.bytesize - field.bytesize].strip.chomp(" kB").strip.to_i64
+    end
+  end
+  0_i64
+end
+
+# The peak set back to what is resident now (Linux 4.0's clear_refs 5),
+# and that resident size: the peak after it, less this, is what the code
+# between held at most.
+def peak_reset -> Int64
+  return 0_i64 unless File.exists?("/proc/self/clear_refs")
+  File.write("/proc/self/clear_refs", "5")
+  status_kib("VmRSS:")
 end
 
 def unhex(s: String) -> String
@@ -446,15 +467,16 @@ if args.size > 0
   end
   puts "  #{count} streams refused, each by name"
 
-  puts "\n== a 64 MiB stream in bounded memory"
+  puts "\n== a 4 MiB stream in bounded memory"
   entries.each do |e|
     next unless e[0] == "huge"
     path = dir + "/" + e[1]
     window = e[4].to_i
     # Read once with a collection every 4 MiB, measuring what stays
     # alive; then again without, timed.
-    base = RisRegion.tape_bytes(1_u64)
-    most = 0_u64
+    # The peak resident memory (Linux): the window lives in its own
+    # reservation, which the tape's cursor does not see.
+    rss = peak_reset
     io = File.open(path)
     zio = ZstdReader.new(io)
     crc = 0_u32
@@ -467,12 +489,9 @@ if args.size > 0
       crc = CRC32.update(crc, piece, piece.bytesize)
       total = total + piece.bytesize.to_i64
       reads = reads + 1
-      if reads % 64 == 0
-        kept = RisRegion.tape_bytes(1_u64)
-        most = kept - base if kept > base && kept - base > most
-      end
     end
     io.close
+    most = (status_kib("VmHWM:") - rss).to_u64 * 1024_u64
     assert_true total == e[3].to_i.to_i64 && hex32(crc) == e[2], "#{e[1]}: #{total} bytes whose CRC-32 is #{hex32(crc)}, where python wrote #{e[3]} bytes of #{e[2]}"
     bound = (window * 2 + 1048576).to_u64
     assert_true most < bound, "#{e[1]}: #{most} bytes kept alive reading #{total}, past two #{window}-byte windows and 1 MiB"

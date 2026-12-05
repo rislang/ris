@@ -50,10 +50,13 @@ status=0
 export RIS_PATH="$REPO/src${PSEP}$REPO/samples/ris"
 export PYTHONIOENCODING=utf-8
 
+. "$REPO/test/cli/lib/shared_program.sh"
+
 build_and_run() {
   local label="$1" name="$2"
   shift 2
-  if ! "$RIS" build "$@" -o "$WORK/$name" "$REPO/test/cli/std_netip_exercise.ri" \
+  exercise_reuse "$name" && return 0
+  if ! "$RIS" build ${RIS_SHARED_PROGRAM_FLAG:+--release} "$@" -o "$WORK/$name" "$REPO/test/cli/std_netip_exercise.ri" \
        >"$WORK/$name.build.log" 2>&1; then
     echo "$label: build failed"
     tail -12 "$WORK/$name.build.log"
@@ -75,10 +78,11 @@ build_and_run() {
     status=1
     return 1
   fi
+  exercise_remember "$name" || { status=1; return 1; }
   return 0
 }
 
-echo "== the std/netip exercise, plain build"
+echo "== the std/netip exercise, program build"
 build_and_run "plain" netip-plain
 if ! grep -q "ALL CHECKS PASSED" "$WORK/netip-plain.out" 2>/dev/null; then
   echo "plain: missing pass sentinel"
@@ -97,10 +101,10 @@ done
 [ "$status" -eq 0 ] && echo "  sections reported"
 
 echo
-echo "== the same program with optimisation on (--release)"
+echo "== the release program"
 # An optimised build is where an aligned load of a misaligned `UInt128`
 # faulted: 65,536 subnets in an array, read back, were SIGSEGV here and
-# nowhere in the plain build.
+# nowhere in the program build.
 build_and_run "release" netip-release --release >/dev/null
 if ! grep -q "ALL CHECKS PASSED" "$WORK/netip-release.out" 2>/dev/null; then
   echo "release: missing pass sentinel"
@@ -485,7 +489,9 @@ def opt(value: IP?) -> String
 end
 
 def hex(bytes: Array(UInt8)) -> String
-  String.build { |io| bytes.each { |byte| io << byte.to_i32.to_s(16).rjust(2, '0') } }
+  io = ""
+  bytes.each { |byte| io << byte.to_i32.to_s(16).rjust(2, '0') }
+  io
 end
 
 def ip_of(text: String) -> IP
@@ -878,7 +884,7 @@ prove_broken "RFC 9637's documentation block left out" "3fff::1 is not global" \
 prove_broken "a mapped address classified by its IPv6 bits" "::ffff:8.8.8.8 is global" \
   'return to_u128 & 0xFFFFFFFF_u128 if (to_u128 >> 32) == 0xFFFF_u128' ''
 prove_broken "host bits taken" "rfc 4291 2.3: 2001:0DB8::CD30/60 is not that prefix" \
-  'Prefix.parse(text, mask: true) clears them") unless mask' 'Prefix.parse(text, mask: true) clears them") if false'
+  'if read & netmask(v6, length) != read && !mask' 'if false'
 prove_broken "0.0.0.0 read as a hostmask" "0.0.0.0 as a mask is /0" \
   'return length if length >= 0' 'return length if length > 0'
 prove_broken "containment across families" "an IPv4 address is in no IPv6 prefix" \
@@ -919,9 +925,16 @@ if [ -x "$REPO/bin/crystal" ]; then
   fi
 fi
 apart=""
+# The three typechecks run at once, each with its own log.
 for target in x86_64-linux-gnu aarch64-linux-gnu x86_64-linux-musl; do
-  if ! "$RIS" build --no-codegen --target "$target" -o "$WORK/cross" "$REPO/test/cli/std_netip_exercise.ri" >"$WORK/cross.log" 2>&1; then
-    echo "  $target: $(grep -m1 -E 'Error|BUG' "$WORK/cross.log")"
+  { "$RIS" build --no-codegen --target "$target" -o "$WORK/cross-$target" "$REPO/test/cli/std_netip_exercise.ri" >"$WORK/cross-$target.log" 2>&1
+    echo $? >"$WORK/cross-$target.rc"; } &
+  cross_pids="${cross_pids:-} $!"
+done
+wait $cross_pids
+for target in x86_64-linux-gnu aarch64-linux-gnu x86_64-linux-musl; do
+  if [ "$(cat "$WORK/cross-$target.rc" 2>/dev/null)" != 0 ]; then
+    echo "  $target: $(grep -m1 -E 'Error|BUG' "$WORK/cross-$target.log")"
     apart="$apart $target"
   fi
 done

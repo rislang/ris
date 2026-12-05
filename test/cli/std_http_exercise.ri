@@ -5,6 +5,12 @@
 
 module bench/std_http_exercise
 
+struct RisHttpStreamRead
+end
+
+struct RisHttpMuteDone
+end
+
 # The probe owns its socket only until it chooses a nonzero pool port.
 # Ready and Stop are keyed by factory, so simultaneous pools do not steal
 # one another's lifecycle messages. Stop gives the response time to flush.
@@ -259,7 +265,10 @@ class RisHttp6Handler
       res.header("Content-Type", "text/plain")
       res.stream do |w|
         w.write("first,")
-        sleep(400)
+        if req.version == "HTTP/1.1"
+          received = RisBoard.take(RisHttpStreamRead)
+          raise "stream reader cancelled" if received.is_a?(Cancelled)
+        end
         w.write("second")
         nil
       end
@@ -437,7 +446,11 @@ class RisHttp10Handler
       res.body << "bye"
     elsif req.path == "/form"
       form = Params.parse(req.query || "")
-      Params.parse(req.body).each { |name, value| form.add(name, value) }
+      type = req.header("Content-Type")
+      if type && type.split(';')[0].strip.downcase == "application/x-www-form-urlencoded"
+        body = req.body_io.read_all.or_panic
+        Params.parse(body).each { |name, value| form.add(name, value) }
+      end
       res.body << form.to_s
     elsif req.path == "/parts"
       boundary = Multipart.boundary(req.header("Content-Type") || "")
@@ -668,6 +681,16 @@ class RisHttpFactory
   def call(req: Incoming, res: Outgoing) -> Nil
     @handler.call(req, res)
   end
+
+  def take_over(sock: IyiSocket | TlsStream, leftover: String, res: Outgoing) -> Nil
+    handler = @handler
+    case handler
+    when RisHttp12Handler, RisHttp14Handler
+      handler.take_over(sock, leftover, res)
+    else
+      raise "this HTTP fixture does not upgrade"
+    end
+  end
 end
 
 class RisHttpOtherFactory
@@ -842,7 +865,11 @@ def body_pieces(io: BodyReader, firsts: Array(Int64)) -> String
   while true
     piece = io.read(100).or_panic
     break if piece.bytesize == 0
-    firsts << __iyi_monotonic_ns if joined.empty?
+    if joined.empty?
+      firsts << __iyi_monotonic_ns
+      assert_str "first,", piece, "first piece before the second write"
+      raise "stream board full" unless RisBoard.post(RisHttpStreamRead.new)
+    end
     joined << piece
   end
   joined
@@ -1322,11 +1349,15 @@ assert_str "refused: HTTP: response headers past 1048576 bytes", endless_said, "
 assert_true endless_sent.get < 256, "the client stopped taking an endless head: #{endless_sent.get} pieces of 64 KB went"
 puts "  a head past a megabyte is refused, not read for as long as it comes"
 
-# A client partway through a request: it sends *part*, and leaves three
-# seconds later.
-def partway(port: Int32, part: String) -> Int32
+# A client partway through a request: it sends *part*, and
+# `leave_later` closes it three seconds later.
+def partway(port: Int32, part: String) -> IyiSocket
   c = IyiSocket.connect("127.0.0.1", port).or_panic
   c.write(part).or_panic
+  c
+end
+
+def leave_later(c: IyiSocket) -> Int32
   sleep(3000)
   c.close
   0
@@ -1343,6 +1374,7 @@ idle_listener = RisExerciseServer.port
 idle_port = idle_listener
 idle_closed = 0_i64
 idle_returned = 0_i64
+idle_sent = Atomic(Int32).new(0)
 group do |g|
   g.spawn do
     RisExerciseServer.answer(idle_listener, {1, "".as_tape}, RisHttpFactory)
@@ -1350,18 +1382,42 @@ group do |g|
     0
   end
   RisExerciseServer.wait(RisHttpFactory)
-  g.spawn { partway(idle_port, "G") }
-  g.spawn { partway(idle_port, "GET /a HTTP/1.1\r\nHost: x\r\n") }
-  g.spawn { partway(idle_port, "POST /a HTTP/1.1\r\nHost: x\r\nContent-Length: 10\r\n\r\nabc") }
-  g.spawn { partway(idle_port, "POST /a HTTP/1.1\r\nHost: x\r\nTransfer-Encoding: chunked\r\n\r\n3\r\nabc\r\n") }
+  g.spawn do
+    c = partway(idle_port, "G")
+    idle_sent.add(1)
+    leave_later(c)
+  end
+  g.spawn do
+    c = partway(idle_port, "GET /a HTTP/1.1\r\nHost: x\r\n")
+    idle_sent.add(1)
+    leave_later(c)
+  end
+  g.spawn do
+    c = partway(idle_port, "POST /a HTTP/1.1\r\nHost: x\r\nContent-Length: 10\r\n\r\nabc")
+    idle_sent.add(1)
+    leave_later(c)
+  end
+  g.spawn do
+    c = partway(idle_port, "POST /a HTTP/1.1\r\nHost: x\r\nTransfer-Encoding: chunked\r\n\r\n3\r\nabc\r\n")
+    idle_sent.add(1)
+    leave_later(c)
+  end
   g.spawn do
     keeper = IyiSocket.connect("127.0.0.1", idle_port).or_panic
     keeper.write("GET /a HTTP/1.1\r\nHost: x\r\n\r\n").or_panic
     keeper.read(256)
-    # The four are in, and what has arrived of each is read.
+    # The four are in - a loaded runner may take its time to start them -
+    # and what has arrived of each is read.
+    while idle_sent.get < 4
+      sleep(10)
+    end
     sleep(200)
     raise "timing queue full" unless RisBoard.post(RisHttpIdleClosed.new(__iyi_monotonic_ns))
-    HTTP.get("http://127.0.0.1:#{idle_port}/stop").or_panic
+    # The stop is posted, not asked for with a request: a new connection
+    # goes to the listener the kernel's hash picks, and one busy with a
+    # partway client takes it only when that client leaves - 2.85 s, in
+    # 1 round of 16 under load (the one-listener stop below shows it).
+    RisExerciseServer.stop(RisHttpFactory)
     sleep(3000)
     keeper.close
     0
@@ -1378,6 +1434,35 @@ idle_ms = (idle_returned - idle_closed) // 1000000_i64
 # their requests unanswered.
 assert_true idle_ms < 2000, "serve returns when its listener closes beside an idle client and four partway through a request, not #{idle_ms} ms later"
 puts "  the listener's close ends serve beside an idle keep-alive client, and beside clients partway through a request"
+
+# The same with one serving task, so the partway client holds the one
+# listener there is: the posted stop ends `serve` at once. A /stop request
+# would wait in that listener's queue until the client left - what the
+# kernel's hash did above, now and then, with 64 listeners.
+lone_port = RisExerciseServer.port
+lone_ms = 0_i64
+group do |g|
+  g.spawn do
+    RisExerciseServer.answer(lone_port, {1, "".as_tape}, RisHttpFactory, max_connections: 1)
+    raise "timing queue full" unless RisBoard.post(RisHttpIdleReturned.new(__iyi_monotonic_ns))
+    0
+  end
+  RisExerciseServer.wait(RisHttpFactory)
+  g.spawn do
+    c = partway(lone_port, "GET /a HTTP/1.1\r\nHost: x\r\n")
+    sleep(200)
+    raise "timing queue full" unless RisBoard.post(RisHttpIdleClosed.new(__iyi_monotonic_ns))
+    RisExerciseServer.stop(RisHttpFactory)
+    leave_later(c)
+  end
+end
+lone_closed = RisBoard.take(RisHttpIdleClosed)
+raise "timing cancelled" if lone_closed.is_a?(Cancelled)
+lone_returned = RisBoard.take(RisHttpIdleReturned)
+raise "timing cancelled" if lone_returned.is_a?(Cancelled)
+lone_ms = (lone_returned.time - lone_closed.time) // 1000000_i64
+assert_true lone_ms < 2000, "a posted stop ends serve beside a partway client on its one listener, not #{lone_ms} ms later"
+puts "  a posted stop ends serve beside a partway client holding its one listener"
 
 puts "\n== the server, from a raw socket"
 # What the server does with the wire: keep-alive across requests, a
@@ -1463,12 +1548,18 @@ group do |g|
     steady = IyiSocket.connect("127.0.0.1", sport).or_panic
     steady.write("GET /nothing HTTP/1.1\r\nHost: x\r\n\r\n").or_panic
     assert_true HTTP.parse_response(read_response(steady)).status == 204, "a kept connection, before a block panics"
+    # The kept one is partway through its next request while the other's
+    # block panics: between requests, it would yield to the new
+    # connection whenever the kernel's hash gave that one its listener
+    # (SPEC 5.6) and read a close - 1 run in 12 under load.
+    steady.write("GET /nothing HTTP/1.1\r\nHost: x\r\n").or_panic
     failing = IyiSocket.connect("127.0.0.1", sport).or_panic
     failing.write("GET /fail HTTP/1.1\r\nHost: x\r\n\r\n").or_panic
+    sleep(100)
+    steady.write("\r\n").or_panic
+    assert_true HTTP.parse_response(read_response(steady)).status == 204, "the kept connection is served after another's block panicked"
     assert_str "", read_to_close(failing), "a panicking block's connection reads only its close"
     failing.close
-    steady.write("GET /nothing HTTP/1.1\r\nHost: x\r\n\r\n").or_panic
-    assert_true HTTP.parse_response(read_response(steady)).status == 204, "the kept connection is served after another's block panicked"
     steady.close
     # The client half of this module against the server half.
     r8 = HTTP.post("http://127.0.0.1:#{sport}/echo?z=9", "via client", {"User-Agent" => "iyi"}).or_panic
@@ -1749,10 +1840,8 @@ group do |g|
       assert_true resp.header("Transfer-Encoding") == "chunked", "a streamed answer goes chunked"
       body_pieces(resp.body_io, firsts)
     end.or_panic
-    first_at = firsts[0]
-    first_ms = (first_at - started) // 1000000_i64
     assert_str "first,second", streamed, "the streamed answer"
-    assert_true first_ms < 300, "its first piece came before the block wrote its second: #{first_ms} ms"
+    assert_true firsts.size == 1, "the first piece released the second write"
     # A file goes out as it is read: chunked without a length, with the
     # block's length when it gives one; a HEAD reads none of it.
     assert_true HTTP.get(stream_base + "/file").or_panic.body.bytesize == 300000, "a file answered from an IyiIO"
@@ -1866,10 +1955,16 @@ group do |g|
     asked.write("GET /vary HTTP/1.1\r\nHost: x\r\nAccept-Encoding: gzip\r\n\r\n").or_panic
     assert_str "Cookie, Accept-Encoding", HTTP.parse_response(read_response(asked)).header("Vary") || "", "a block's Vary is added to"
     asked.write("HEAD /text HTTP/1.1\r\nHost: x\r\nAccept-Encoding: gzip\r\n\r\n").or_panic
-    head_coded = asked.read(4096).or_panic
-    assert_true head_coded.includes?("Content-Encoding: gzip") && head_coded.ends_with?("\r\n\r\n"), "a HEAD names the coding its GET would have, and writes no body"
+    head_coded = ""
+    until head_coded.ends_with?("\r\n\r\n")
+      head_coded << asked.read(4096).or_panic
+    end
+    assert_true head_coded.includes?("Content-Encoding: gzip") && head_coded.ends_with?("\r\n\r\n"), "a HEAD names the coding its GET would have, and writes no body: #{head_coded.inspect}"
     asked.write("HEAD /text HTTP/1.1\r\nHost: x\r\nAccept-Encoding: zstd\r\n\r\n").or_panic
-    head_zstd = asked.read(4096).or_panic
+    head_zstd = ""
+    until head_zstd.ends_with?("\r\n\r\n")
+      head_zstd << asked.read(4096).or_panic
+    end
     assert_true head_zstd.includes?("Content-Encoding: zstd") && head_zstd.ends_with?("\r\n\r\n"), "a HEAD names zstd when its GET would have it"
     asked.close
     own = HTTP.get(coding_base + "/own").or_panic
@@ -2139,49 +2234,67 @@ group do |g|
   end
   RisExerciseServer.wait(RisHttpFactory)
   g.spawn do
-    silent = IyiSocket.connect("127.0.0.1", slow_port).or_panic
-    started = __iyi_monotonic_ns
-    assert_true closed_on?(silent), "a client that sends nothing is closed"
-    silent_ms = (__iyi_monotonic_ns - started) // 1000000_i64
-    silent.close
-    assert_true silent_ms >= 900 && silent_ms < 2800, "after the timeout: #{silent_ms} ms"
-    # A byte every 100 ms: every pause a tenth of the limit, the head never
-    # done within it. At a limit of 400 a runner that stalled one pause
-    # past it closed the connection by the gap alone, and a server with no
-    # deadline on the head passed.
-    loris = IyiSocket.connect("127.0.0.1", slow_port).or_panic
-    "GET / HTTP/1.1\r\nHost: x\r\nX-Slow: abcdefghijklmn".each_char do |ch|
-      loris.write(ch.to_s)
-      sleep(100)
+    # The four clients at once: one after another they waited ten
+    # seconds of real time.
+    group do |clients|
+      clients.spawn do
+        silent = IyiSocket.connect("127.0.0.1", slow_port).or_panic
+        started = __iyi_monotonic_ns
+        assert_true closed_on?(silent), "a client that sends nothing is closed"
+        silent_ms = (__iyi_monotonic_ns - started) // 1000000_i64
+        silent.close
+        assert_true silent_ms >= 900 && silent_ms < 2800, "after the timeout: #{silent_ms} ms"
+        0
+      end
+      clients.spawn do
+        # A byte every 100 ms: every pause a tenth of the limit, the head never
+        # done within it. At a limit of 400 a runner that stalled one pause
+        # past it closed the connection by the gap alone, and a server with no
+        # deadline on the head passed.
+        loris = IyiSocket.connect("127.0.0.1", slow_port).or_panic
+        # A write the closed connection refuses ends it early; a server
+        # that never closes takes every byte, nearly five seconds of them.
+        loris_open = true
+        "GET / HTTP/1.1\r\nHost: x\r\nX-Slow: abcdefghijklmn".each_char do |ch|
+          loris_open = false unless loris_open && loris.write(ch.to_s).is_a?(Int32)
+          sleep(100) if loris_open
+        end
+        # Its end: answered only by a server that waited for it.
+        loris.write("\r\n\r\n") if loris_open
+        loris.read_timeout_ms = 3000
+        loris_heard = drain(loris)
+        loris.close
+        assert_str "", loris_heard, "a head sent a byte every 100 ms is closed, not answered"
+        0
+      end
+      clients.spawn do
+        # In pieces, but inside the limit, it is answered.
+        quick = IyiSocket.connect("127.0.0.1", slow_port).or_panic
+        quick.write("GET /a HTTP/1.1\r\n").or_panic
+        sleep(100)
+        quick.write("Host: x\r\n").or_panic
+        sleep(100)
+        quick.write("\r\n").or_panic
+        assert_true HTTP.parse_response(read_response(quick)).body == "ok", "a head in pieces inside the limit is answered"
+        # And the kept connection, idle past the limit, is closed.
+        sleep(1300)
+        assert_true closed_on?(quick), "a kept connection idle past the limit is closed"
+        quick.close
+        0
+      end
+      clients.spawn do
+        # A connection handed over waits as its protocol likes.
+        up = Upgraded.new
+        up_problem = up.connect("http://127.0.0.1:#{slow_port}/chat", "echo")
+        raise up_problem.inspect if up_problem
+        sleep(1300)
+        up.socket.write("late").or_panic
+        heard = gather(up.socket, up.leftover, 9, "")
+        up.socket.close
+        assert_str "echo:late", heard, "an upgraded connection idle past the limit"
+        0
+      end
     end
-    # Its end, nearly five seconds after its start: answered only by a
-    # server that waited for it.
-    loris.write("\r\n\r\n")
-    loris.read_timeout_ms = 3000
-    loris_heard = drain(loris)
-    loris.close
-    assert_str "", loris_heard, "a head sent a byte every 100 ms is closed, not answered"
-    # In pieces, but inside the limit, it is answered.
-    quick = IyiSocket.connect("127.0.0.1", slow_port).or_panic
-    quick.write("GET /a HTTP/1.1\r\n").or_panic
-    sleep(100)
-    quick.write("Host: x\r\n").or_panic
-    sleep(100)
-    quick.write("\r\n").or_panic
-    assert_true HTTP.parse_response(read_response(quick)).body == "ok", "a head in pieces inside the limit is answered"
-    # And the kept connection, idle past the limit, is closed.
-    sleep(1300)
-    assert_true closed_on?(quick), "a kept connection idle past the limit is closed"
-    quick.close
-    # A connection handed over waits as its protocol likes.
-    up = Upgraded.new
-    up_problem = up.connect("http://127.0.0.1:#{slow_port}/chat", "echo")
-    raise up_problem.inspect if up_problem
-    sleep(1300)
-    up.socket.write("late").or_panic
-    heard = gather(up.socket, up.leftover, 9, "")
-    up.socket.close
-    assert_str "echo:late", heard, "an upgraded connection idle past the limit"
     HTTP.get("http://127.0.0.1:#{slow_port}/stop").or_panic
     0
   end
@@ -2215,6 +2328,8 @@ group do |g|
       break unless peer.is_a?(IyiSocket)
       muted << peer
     end
+    finished = RisBoard.take(RisHttpMuteDone)
+    raise "mute client cancelled" if finished.is_a?(Cancelled)
     mute.close
     muted.each { |peer| peer.close }
     0
@@ -2227,7 +2342,8 @@ group do |g|
     assert_true hung_ms >= 250 && hung_ms < 2000, "after the timeout: #{hung_ms} ms"
     hung_client = HTTPClient.new(timeout_ms: 300)
     kept_hung = hung_client.get(mute_base + "/")
-    assert_true kept_hung.is_a?(SocketError) && kept_hung.timed_out?, "and through an HTTPClient"
+    assert_true kept_hung.is_a?(SocketError) && kept_hung.timed_out?, "and through an HTTPClient: #{kept_hung.inspect}"
+    raise "mute board full" unless RisBoard.post(RisHttpMuteDone.new)
     0
   end
 end
@@ -2269,7 +2385,9 @@ group do |g|
     stays_problem = stays.connect(up_base + "/chat", "echo")
     raise stays_problem.inspect if stays_problem
     raise "timing queue full" unless RisBoard.post(RisHttpUpStopped.new(__iyi_monotonic_ns))
-    HTTP.get(up_base + "/stop").or_panic
+    # Posted, as the idle stop above: a /stop request hashed to the
+    # listener of the task holding *stays* waits until it closes.
+    RisExerciseServer.stop(RisHttpFactory)
     sleep(3000)
     stays.socket.close
     0

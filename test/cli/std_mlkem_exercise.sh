@@ -53,13 +53,32 @@ esac
 trap 'rm -rf "$WORK"' EXIT
 
 status=0
+. "$REPO/test/cli/lib/par.sh"
+# Keep compiler directory locks private to each parallel step.
+cache_step() {
+  local base="${RIS_CACHE_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}/ris}"
+  export RIS_CACHE_DIR="$WORK/compiler-cache"
+  mkdir -p "$RIS_CACHE_DIR"
+  local program="${0##*/}" entry
+  program="${program%.sh}.ri"
+  for entry in "$base"/*; do
+    [ -e "$entry" ] || continue
+    if [ -f "$entry" ] || [[ "$entry" == *"$program" ]]; then
+      cp -R "$entry" "$RIS_CACHE_DIR/" || { status=1; return; }
+    fi
+  done
+  "$@"
+}
 export RIS_PATH="$REPO/src${PSEP}$REPO/samples/ris"
 VECTORS="$REPO/test/cli/std_mlkem_fixture/acvp_ml_kem_768.json"
+
+. "$REPO/test/cli/lib/shared_program.sh"
 
 build_and_run() {
   local label="$1" name="$2"
   shift 2
-  if ! "$RIS" build "$@" -o "$WORK/$name" "$REPO/test/cli/std_mlkem_exercise.ri" \
+  exercise_reuse "$name" && return 0
+  if ! "$RIS" build ${RIS_SHARED_PROGRAM_FLAG:+--release} "$@" -o "$WORK/$name" "$REPO/test/cli/std_mlkem_exercise.ri" \
        >"$WORK/$name.build.log" 2>&1; then
     echo "$label: build failed"
     tail -12 "$WORK/$name.build.log"
@@ -74,10 +93,11 @@ build_and_run() {
     status=1
     return 1
   fi
+  exercise_remember "$name" || { status=1; return 1; }
   return 0
 }
 
-echo "== the std/mlkem exercise, plain build, the vendored ACVP vectors"
+echo "== the std/mlkem exercise, program build, the vendored ACVP vectors"
 build_and_run "plain" mlkem-plain
 if ! grep -q "ALL CHECKS PASSED" "$WORK/mlkem-plain.out" 2>/dev/null; then
   echo "plain: missing pass sentinel"
@@ -97,7 +117,7 @@ done
 [ "$status" -eq 0 ] && echo "  sections reported"
 
 echo
-echo "== the same program with optimisation on (--release)"
+echo "== the release program"
 build_and_run "release" mlkem-release --release >/dev/null
 if ! grep -q "ALL CHECKS PASSED" "$WORK/mlkem-release.out" 2>/dev/null; then
   echo "release: missing pass sentinel"
@@ -398,8 +418,24 @@ when "short-m"
 end
 puts "accepted"
 RIS
+# One unchanged refusal program serves every argument below.
+refusal_built=0
+if "$RIS" build -o "$WORK/refuse" "$WORK/refuse.ri" \
+     >"$WORK/refuse.build" 2>&1; then
+  refusal_built=1
+else
+  status=1
+fi
+run_refusal() {
+  if [ "$refusal_built" -eq 1 ]; then
+    "$WORK/refuse" "$@"
+  else
+    cat "$WORK/refuse.build"
+    return 1
+  fi
+}
 refuse() { # refuse <case> <phrase>
-  if "$RIS" run "$WORK/refuse.ri" -- "$1" >"$WORK/refuse.out" 2>&1; then
+  if run_refusal "$1" >"$WORK/refuse.out" 2>&1; then
     echo "  $1 was accepted: $(tr -d '\r' <"$WORK/refuse.out" | tail -1)"
     status=1
   elif ! grep -qF "$2" "$WORK/refuse.out"; then
@@ -433,6 +469,7 @@ echo "== proving the checks can fail when the module is broken"
 # prove_broken <label> <phrase> <old> <new>: the exercise must fail on a
 # copy of the module with <old> replaced, at the check that names <phrase>.
 prove_broken() {
+  proof_defer "${FUNCNAME[0]}" "$@" 2>/dev/null && return 0 # proof_jobs.sh
   rm -rf "$WORK/patched"
   mkdir -p "$WORK/patched/std"
   if [ -z "$PY" ]; then
@@ -461,49 +498,50 @@ PY
     status=1
   fi
 }
-prove_broken "an NTT twiddle one off (zeta 1 = 1730)" "acvp keyGen 26: the encapsulation key" \
+par cache_step prove_broken "an NTT twiddle one off (zeta 1 = 1730)" "acvp keyGen 26: the encapsulation key" \
   '1_u32, 1729_u32, 2580_u32' '1_u32, 1730_u32, 2580_u32'
-prove_broken "a base-case gamma one off" "acvp keyGen 26: the encapsulation key" \
+par cache_step prove_broken "a base-case gamma one off" "acvp keyGen 26: the encapsulation key" \
   '17_u32, 3312_u32, 2761_u32' '17_u32, 3313_u32, 2761_u32'
-prove_broken "an inverse NTT without 128^-1" "acvp encapsulation 26: the ciphertext" \
+par cache_step prove_broken "an inverse NTT without 128^-1" "acvp encapsulation 26: the ciphertext" \
   'f[j] = MlKemField.mul(f[j], 3303_u32)' 'f[j] = MlKemField.mul(f[j], 1_u32)'
-prove_broken "a CBD with eta 3" "acvp keyGen 26: the encapsulation key" \
+par cache_step prove_broken "a CBD with eta 3" "acvp keyGen 26: the encapsulation key" \
   '  ETA = 2' '  ETA = 3'
-prove_broken "a key generation without its k byte in G (FIPS 203's ipd)" "acvp keyGen 26: the encapsulation key" \
+par cache_step prove_broken "a key generation without its k byte in G (FIPS 203's ipd)" "acvp keyGen 26: the encapsulation key" \
   'g = SHA3_512.new.update(sp, 32).update([k]).final' 'g = SHA3_512.new.update(sp, 32).final'
-prove_broken "A sampled from rho || i || j" "acvp keyGen 26: the encapsulation key" \
+par cache_step prove_broken "A sampled from rho || i || j" "acvp keyGen 26: the encapsulation key" \
   '    ip[0] = j
     ip[1] = i' '    ip[0] = i
     ip[1] = j'
-prove_broken "encryption by A, not A transposed" "acvp encapsulation 26: the ciphertext" \
+par cache_step prove_broken "encryption by A, not A transposed" "acvp encapsulation 26: the ciphertext" \
   'MlKemPoly.dot(a, i, 3, y, u)' 'MlKemPoly.dot(a, i * 3, 1, y, u)'
-prove_broken "compression that truncates rather than rounds" "acvp encapsulation 26: the ciphertext" \
+par cache_step prove_broken "compression that truncates rather than rounds" "acvp encapsulation 26: the ciphertext" \
   '      quotient = quotient &+ (((1664_u32 &- remainder) >> 31) & 1_u32)
 ' ''
-prove_broken "decompression that truncates rather than rounds" "acvp encapsulation 26: the ciphertext" \
+par cache_step prove_broken "decompression that truncates rather than rounds" "acvp encapsulation 26: the ciphertext" \
   'f[i] = dividend.unsafe_shr(d) &+ (dividend.unsafe_shr(d - 1) & 1_u32)' 'f[i] = dividend.unsafe_shr(d)'
-prove_broken "a Barrett reduction without its last subtraction" "acvp keyGen 26: the encapsulation key" \
+par cache_step prove_broken "a Barrett reduction without its last subtraction" "acvp keyGen 26: the encapsulation key" \
   '    reduce_once(a &- quotient &* Q)' '    a &- quotient &* Q'
-prove_broken "implicit rejection returning the real key" "acvp decapsulation 88 (modified ciphertext): the shared secret" \
+par cache_step prove_broken "implicit rejection returning the real key" "acvp decapsulation 88 (modified ciphertext): the shared secret" \
   'secret[i] = (g[i] & keep) | (rejected[i] & ~keep)' 'secret[i] = g[i]'
-prove_broken "a rejection key of J(z) without the ciphertext" "acvp decapsulation 88 (modified ciphertext): the shared secret" \
+par cache_step prove_broken "a rejection key of J(z) without the ciphertext" "acvp decapsulation 88 (modified ciphertext): the shared secret" \
   'rejected = SHAKE256.new.update(@z).update(c, n).read(32)' 'rejected = SHAKE256.new.update(@z).read(32)'
-prove_broken "a ciphertext comparison that stops short of the last byte" "acvp decapsulation 88 (modified ciphertext): the shared secret" \
+par cache_step prove_broken "a ciphertext comparison that stops short of the last byte" "acvp decapsulation 88 (modified ciphertext): the shared secret" \
   '    while i < MlKem768::CIPHERTEXT_SIZE
       diff' '    while i < MlKem768::CIPHERTEXT_SIZE - 1
       diff'
-prove_broken "the modulus check skipped" "acvp encapsulationKeyCheck 137 (noisy linear system values too large): refused" \
+par cache_step prove_broken "the modulus check skipped" "acvp encapsulationKeyCheck 137 (noisy linear system values too large): refused" \
   '      return false if d1 >= MlKemField::Q || d2 >= MlKemField::Q
 ' ''
-prove_broken "a modulus check that takes q itself" "a coefficient of q refused by the modulus check" \
+par cache_step prove_broken "a modulus check that takes q itself" "a coefficient of q refused by the modulus check" \
   'return false if d1 >= MlKemField::Q || d2 >= MlKemField::Q' 'return false if d1 > MlKemField::Q || d2 > MlKemField::Q'
-prove_broken "the hash check skipped" "acvp decapsulationKeyCheck 128 (modified H): refused" \
+par cache_step prove_broken "the hash check skipped" "acvp decapsulationKeyCheck 128 (modified H): refused" \
   '    unless seen == 0_u8
       return' '    if false
       return'
-prove_broken "a decapsulation key's s read unreduced" "a decapsulation key whose s is spelled with a coefficient past q is read as the canonical one" \
+par cache_step prove_broken "a decapsulation key's s read unreduced" "a decapsulation key whose s is spelled with a coefficient past q is read as the canonical one" \
   '        v[i * 256 + j] = MlKemField.reduce_once(v[i * 256 + j])' '        v[i * 256 + j] = v[i * 256 + j]'
 
+par_wait
 echo
 if [ "$status" -eq 0 ]; then
   echo "ALL CHECKS PASSED"

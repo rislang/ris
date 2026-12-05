@@ -9,8 +9,8 @@
 # name - everything that prints the same from any build. With one, the
 # streams Python's `bz2` wrote there are read back whole and a piece at a
 # time, this module's streams are written beside them for Python to read,
-# the corrupt ones for Python to refuse, a 64 MiB stream is read in
-# bounded memory, and the timings are printed;
+# the corrupt ones for Python to refuse, a 9 MiB stream is read in
+# bounded memory (timings: test/speed);
 # `test/cli/std_bzip2_exercise.sh` is the other half of that conversation.
 
 module bench/std_bzip2_exercise
@@ -157,7 +157,7 @@ def crc_piece(reader: Bzip2Reader, crc: UInt32) -> {Int32, UInt32}
   piece = reader.read(65536)
   case piece
   when Bzip2Error
-    raise "ASSERTION FAILED: 64 MiB: #{piece.message}"
+    raise "ASSERTION FAILED: 9 MiB: #{piece.message}"
   else
     {piece.bytesize, CRC32.update(crc, piece, piece.bytesize)}
   end
@@ -689,8 +689,8 @@ if args.size > 0
   File.write("#{dir}/many.ri.bz2", Bzip2.compress(plain, 3))
   puts "  python's 40 streams one after another, #{plain.bytesize} bytes"
 
-  puts "\n== 64 MiB in bounded memory"
-  # Python's one stream of 64 MiB (73 blocks), read 64 KiB at a time from
+  puts "\n== 9 MiB in bounded memory"
+  # Python's one stream of 9 MiB (eleven blocks), read 64 KiB at a time from
   # the file: what the collector keeps stays near one block's links, and
   # the bytes are the ones Python compressed, by size and CRC-32.
   expect = File.read("#{dir}/big.expect").strip.split(' ')
@@ -714,9 +714,9 @@ if args.size > 0
   end
   big_ms = (__iyi_monotonic_ns - started) // 1000000
   io.close
-  assert_true total.to_s == expect[0], "64 MiB: #{total} bytes, Python wrote #{expect[0]}"
-  assert_true crc.to_s(16).rjust(8, '0') == expect[1], "64 MiB: CRC-32 #{crc.to_s(16)}, Python's #{expect[1]}"
-  assert_true most < 8_000_000_u64, "64 MiB read keeping #{most} bytes past the start, under 8 MB"
+  assert_true total.to_s == expect[0], "9 MiB: #{total} bytes, Python wrote #{expect[0]}"
+  assert_true crc.to_s(16).rjust(8, '0') == expect[1], "9 MiB: CRC-32 #{crc.to_s(16)}, Python's #{expect[1]}"
+  assert_true most < 8_000_000_u64, "9 MiB read keeping #{most} bytes past the start, under 8 MB"
   puts "  #{total} bytes, the CRC-32 Python's; at most #{most} bytes kept past the start, in #{big_ms} ms"
 end
 

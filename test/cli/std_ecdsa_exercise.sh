@@ -51,12 +51,31 @@ esac
 trap 'rm -rf "$WORK"' EXIT
 
 status=0
+. "$REPO/test/cli/lib/par.sh"
+# Keep compiler directory locks private to each parallel step.
+cache_step() {
+  local base="${RIS_CACHE_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}/ris}"
+  export RIS_CACHE_DIR="$WORK/compiler-cache"
+  mkdir -p "$RIS_CACHE_DIR"
+  local program="${0##*/}" entry
+  program="${program%.sh}.ri"
+  for entry in "$base"/*; do
+    [ -e "$entry" ] || continue
+    if [ -f "$entry" ] || [[ "$entry" == *"$program" ]]; then
+      cp -R "$entry" "$RIS_CACHE_DIR/" || { status=1; return; }
+    fi
+  done
+  "$@"
+}
 export RIS_PATH="$REPO/src${PSEP}$REPO/samples/ris"
+
+. "$REPO/test/cli/lib/shared_program.sh"
 
 build_and_run() {
   local label="$1" name="$2"
   shift 2
-  if ! "$RIS" build "$@" -o "$WORK/$name" "$REPO/test/cli/std_ecdsa_exercise.ri" \
+  exercise_reuse "$name" && return 0
+  if ! "$RIS" build ${RIS_SHARED_PROGRAM_FLAG:+--release} "$@" -o "$WORK/$name" "$REPO/test/cli/std_ecdsa_exercise.ri" \
        >"$WORK/$name.build.log" 2>&1; then
     echo "$label: build failed"
     tail -12 "$WORK/$name.build.log"
@@ -71,10 +90,11 @@ build_and_run() {
     status=1
     return 1
   fi
+  exercise_remember "$name" || { status=1; return 1; }
   return 0
 }
 
-echo "== the std/ecdsa exercise, plain build"
+echo "== the std/ecdsa exercise, program build"
 build_and_run "plain" ec-plain
 if ! grep -q "ALL CHECKS PASSED" "$WORK/ec-plain.out" 2>/dev/null; then
   echo "plain: missing pass sentinel"
@@ -92,7 +112,7 @@ done
 [ "$status" -eq 0 ] && echo "  sections reported"
 
 echo
-echo "== the same program with optimisation on (--release)"
+echo "== the release program"
 build_and_run "release" ec-release --release >/dev/null
 if ! grep -q "ALL CHECKS PASSED" "$WORK/ec-release.out" 2>/dev/null; then
   echo "release: missing pass sentinel"
@@ -254,7 +274,7 @@ echo "== proving the checks can fail when the module is broken"
 # copy of the module with <old> replaced, at the check that names <phrase>.
 mutations=0
 prove_broken() {
-  mutations=$((mutations + 1))
+  proof_defer "${FUNCNAME[0]}" "$@" 2>/dev/null && return 0 # proof_jobs.sh
   rm -rf "$WORK/patched"
   mkdir -p "$WORK/patched/std"
   if [ -z "$PY" ]; then
@@ -283,57 +303,82 @@ PY
     status=1
   fi
 }
-prove_broken "s past n taken" "s plus n (P256 SHA256): expected false, got true" \
+mutations=$((mutations + 1))
+par cache_step prove_broken "s past n taken" "s plus n (P256 SHA256): expected false, got true" \
   'r < n && s.positive? && s < n' 'r < n && s.positive?'
-prove_broken "a third INTEGER read past" "a third INTEGER (P256 SHA256): expected false, got true" \
+mutations=$((mutations + 1))
+par cache_step prove_broken "a third INTEGER read past" "a third INTEGER (P256 SHA256): expected false, got true" \
   '    return false unless fields.size == 2
     r_bytes' '    r_bytes'
-prove_broken "the digest never cut" "P256 SHA384 (P256 SHA384): expected true, got false" \
+mutations=$((mutations + 1))
+par cache_step prove_broken "the digest never cut" "P256 SHA384 (P256 SHA384): expected true, got false" \
   '    e = e >> excess if excess > 0' ''
-prove_broken "G + Q precomputed as G + G" "expected true, got false" \
+mutations=$((mutations + 1))
+par cache_step prove_broken "G + Q precomputed as G + G" "expected true, got false" \
   '    add_points(g, q, both)' '    add_points(g, g, both)'
-prove_broken "the scalars' bits read low first" "expected true, got false" \
+mutations=$((mutations + 1))
+par cache_step prove_broken "the scalars' bits read low first" "expected true, got false" \
   '        x = (a[i] >> bit) & 1_u8' '        x = (a[i] >> (7 - bit)) & 1_u8'
-prove_broken "a point added to itself as the identity" "D1 over abc (P384 SHA384): expected true, got false" \
-  '      zero?(rr) ? double(p, r) : clear(r + (2 * k).to_i64)' '      clear(r + (2 * k).to_i64)'
-prove_broken "a point added to its negative as a doubling" "DNEG over abc (P384 SHA384): expected true, got false" \
-  '      zero?(rr) ? double(p, r) : clear(r + (2 * k).to_i64)' '      double(p, r)'
-prove_broken "doubling without a = -3's factor" "expected true, got false" \
+mutations=$((mutations + 1))
+par cache_step prove_broken "a point added to itself as the identity" "D1 over abc (P384 SHA384): expected true, got false" \
+  '      zero?(rr) ? double(p, r) : clear(r + (2 * k))' '      clear(r + (2 * k))'
+mutations=$((mutations + 1))
+par cache_step prove_broken "a point added to its negative as a doubling" "DNEG over abc (P384 SHA384): expected true, got false" \
+  '      zero?(rr) ? double(p, r) : clear(r + (2 * k))' '      double(p, r)'
+mutations=$((mutations + 1))
+par cache_step prove_broken "doubling without a = -3's factor" "expected true, got false" \
   '    add(u, t, t)' '    copy(u, t, k)'
 # P-256's own path: the coincident points, both digits' signs, the table
 # of G, the recoding's carry, the field's last subtraction and its
 # borrow, and the doubling.
-prove_broken "a P-256 point added to itself as the identity" "D1 where the digits meet (P256 SHA256): expected true, got false" \
+mutations=$((mutations + 1))
+par cache_step prove_broken "a P-256 point added to itself as the identity" "D1 where the digits meet (P256 SHA256): expected true, got false" \
   '    rr.zero? ? double : EcdsaP256Point.identity' '    EcdsaP256Point.identity'
-prove_broken "a P-256 point added to its negative as a doubling" "DNEG where the digits meet (P256 SHA256): expected true, got false" \
+mutations=$((mutations + 1))
+par cache_step prove_broken "a P-256 point added to its negative as a doubling" "DNEG where the digits meet (P256 SHA256): expected true, got false" \
   '    rr.zero? ? double : EcdsaP256Point.identity' '    double'
-prove_broken "Q's negative digits added as positive" "(P256 SHA256): expected true, got false" \
+mutations=$((mutations + 1))
+par cache_step prove_broken "Q's negative digits added as positive" "(P256 SHA256): expected true, got false" \
   '        acc = acc.add(odd[(-d) >> 1].negate)' '        acc = acc.add(odd[(-d) >> 1])'
-prove_broken "G's negative digits added as positive" "(P256 SHA256): expected true, got false" \
+mutations=$((mutations + 1))
+par cache_step prove_broken "G's negative digits added as positive" "(P256 SHA256): expected true, got false" \
   'EcdsaP256Num.sub(EcdsaP256Num.zero, table[-d])' 'table[-d]'
-prove_broken "G's table one G apart, not two" "(P256 SHA256): expected true, got false" \
+mutations=$((mutations + 1))
+par cache_step prove_broken "G's table one G apart, not two" "(P256 SHA256): expected true, got false" \
   '      points[i] = points[i - 1].add(twice)' '      points[i] = points[i - 1].add(g)'
-prove_broken "a negative digit's carry left out of the scalar" "(P256 SHA256): expected true, got false" \
+mutations=$((mutations + 1))
+par cache_step prove_broken "a negative digit's carry left out of the scalar" "(P256 SHA256): expected true, got false" \
   '          carry = full &- low' '          carry = 0_u64'
-prove_broken "a P-256 product that never takes p off" "(P256 SHA256): expected true, got false" \
+mutations=$((mutations + 1))
+par cache_step prove_broken "a P-256 product that never takes p off" "(P256 SHA256): expected true, got false" \
   '    keep = 0_u64 &- ((top | (w.unsafe_shr(127).unsafe_to_u64 ^ 1_u64)) & 1_u64)' '    keep = 0_u64'
-prove_broken "a P-256 difference that never adds p back" "(P256 SHA256): expected true, got false" \
+mutations=$((mutations + 1))
+par cache_step prove_broken "a P-256 difference that never adds p back" "(P256 SHA256): expected true, got false" \
   '    mask = 0_u64 &- w.unsafe_shr(127).unsafe_to_u64' '    mask = 0_u64'
-prove_broken "a P-256 doubling without a = -3's factor" "(P256 SHA256): expected true, got false" \
+mutations=$((mutations + 1))
+par cache_step prove_broken "a P-256 doubling without a = -3's factor" "(P256 SHA256): expected true, got false" \
   '    alpha = EcdsaP256Num.add(alpha, EcdsaP256Num.add(alpha, alpha))' '    alpha = EcdsaP256Num.add(alpha, alpha)'
 # The Montgomery product is below 2p before its last subtraction; one
 # that never subtracts leaves values the comparisons do not match.
-prove_broken "a product that never takes p off" "expected true, got false" \
-  '    if t[k] != 0_u64 || !below?(t, m)' '    if false'
-prove_broken "SHA-384 as SHA-512" "SHA384 (P256 SHA384): expected true, got false" \
+mutations=$((mutations + 1))
+par cache_step prove_broken "a product that never takes p off" "expected true, got false" \
+  '    if words[t + k] != 0_u64 || !below?(t, m)' '    if false'
+mutations=$((mutations + 1))
+par cache_step prove_broken "SHA-384 as SHA-512" "SHA384 (P256 SHA384): expected true, got false" \
   'when EcdsaHash::SHA384 then Std::Digest::SHA384.hash_bytes(data)' 'when EcdsaHash::SHA384 then Std::Digest::SHA512.hash_bytes(data)'
-prove_broken "a point off the curve taken" "a point off the curve refused" \
-  '    return EcdsaError.new("a point that is not on #{curve}") unless group.on_curve?(x, y)' ''
-prove_broken "a coordinate past p taken" "a coordinate past p refused" \
-  '    return EcdsaError.new("a coordinate not below the field'"'"'s prime") unless x < group.p && y < group.p' ''
-prove_broken "explicit parameters read as a curve's name" "explicit curve parameters refused" \
-  'unless algorithm.size == 2 && algorithm[1].universal?(DerTag::OBJECT_IDENTIFIER)' 'if false'
+mutations=$((mutations + 1))
+par cache_step prove_broken "a point off the curve taken" "a point off the curve refused" \
+  '    return "a point that is not on #{curve}" unless check.valid?' ''
+mutations=$((mutations + 1))
+par cache_step prove_broken "a coordinate past p taken" "a coordinate past p refused" \
+  '    return "a coordinate not below the field'"'"'s prime" unless x < group.p && y < group.p' ''
+mutations=$((mutations + 1))
+par cache_step prove_broken "explicit parameters read as a curve's name" "explicit curve parameters refused" \
+  'unless algorithm.size == 2 && algorithm[1].universal?(DerTag::OBJECT_IDENTIFIER)
+      return' 'if false
+      return'
 
+par_wait
 echo
 if [ "$status" -eq 0 ]; then
   echo "the std/ecdsa exercise holds ($mutations breaks caught)"

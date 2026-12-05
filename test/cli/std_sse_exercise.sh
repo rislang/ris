@@ -43,6 +43,7 @@ export RIS_PATH="$REPO/src${PSEP}$REPO/samples/ris"
 build_and_run() {
   local label="$1" name="$2"
   shift 2
+  local began=$SECONDS
   if ! "$RIS" build "$@" -o "$WORK/$name" "$REPO/test/cli/std_sse_exercise.ri" \
        >"$WORK/$name.build.log" 2>&1; then
     echo "$label: build failed"
@@ -50,8 +51,11 @@ build_and_run() {
     status=1
     return 1
   fi
+  echo "timing: $label build $((SECONDS - began))s" >&2
+  began=$SECONDS
   "$WORK/$name" >"$WORK/$name.out" 2>&1
   local exit_code=$?
+  echo "timing: $label run $((SECONDS - began))s" >&2
   sed 's/^/  /' "$WORK/$name.out"
   if [ "$exit_code" -ne 0 ]; then
     echo "$label: exited $exit_code"
@@ -62,65 +66,53 @@ build_and_run() {
 }
 
 echo "== the std/sse exercise, plain build"
-build_and_run "plain" sse-plain
+build_and_run "plain" sse-plain -D exercise_peer
 if ! grep -q "ALL CHECKS PASSED" "$WORK/sse-plain.out" 2>/dev/null; then
   echo "plain: missing pass sentinel"
   status=1
 fi
 
-echo
-echo "== the same program with optimisation on (--release)"
-build_and_run "release" sse-release --release >/dev/null
-if ! grep -q "ALL CHECKS PASSED" "$WORK/sse-release.out" 2>/dev/null; then
-  echo "release: missing pass sentinel"
-  status=1
-fi
+# The release build is independent of the plain executable's peer checks
+# and mutation builds. Its status is joined before the final verdict.
+(
+  status=0
+  echo
+  echo "== the same program with optimisation on (--release)"
+  build_and_run "release" sse-release --release >/dev/null
+  if ! grep -q "ALL CHECKS PASSED" "$WORK/sse-release.out" 2>/dev/null; then
+    echo "release: missing pass sentinel"
+    status=1
+  fi
+  echo "$status" > "$WORK/release.rc"
+) > "$WORK/release.log" 2>&1 &
+release_pid=$!
 
 echo
 echo "== what a stream refuses before it is written"
-refuses() { # refuses <label> <name> <phrase> <statement>
-  local label="$1" name="$2" phrase="$3" statement="$4"
-  printf 'module main\n\nimport std/sse::{SSE, EventWriter}\nimport std/http::{BodyWriter}\nimport std/socket::{IyiSocket}\n\nw = EventWriter.new(BodyWriter.new(IyiSocket.listen("127.0.0.1", 0), true))\n%s\nputs "answered"\n' \
-    "$statement" > "$WORK/$name.ri"
-  if ! "$RIS" build -o "$WORK/$name" "$WORK/$name.ri" > "$WORK/$name.build" 2>&1; then
-    echo "  $label: the program did not build"
-    sed -n '1,8p' "$WORK/$name.build"
-    status=1
-    return
-  fi
-  "$WORK/$name" > "$WORK/$name.out" 2>&1
-  local code=$?
-  if [ "$code" -eq 0 ]; then
-    echo "  $label: it answered instead of refusing"
-    status=1
-  elif ! grep -qF "$phrase" "$WORK/$name.out"; then
-    echo "  $label: refused, but not with '$phrase'"
-    tail -2 "$WORK/$name.out"
-    status=1
+# Each refusal uses the plain build in a fresh process.
+refuses() {
+  local label="$1" name="$2" phrase="$3" code
+  "$WORK/sse-plain" refuse "$name" > "$WORK/refusal.out" 2>&1
+  code=$?
+  if [ "$code" -ne 0 ] && grep -qF "$phrase" "$WORK/refusal.out"; then
+    echo "  $label: exits $code at its diagnostic"
   else
-    printf '  %s: exits %s at "%s"\n' "$label" "$code" "$(grep -m1 -oF "$phrase" "$WORK/$name.out")"
+    echo "  $label: missing refusal (exit $code)"
+    tail -2 "$WORK/refusal.out"
+    status=1
   fi
 }
-refuses "an event type with a line break" event_break 'SSE: an event type cannot hold a line break: "a\nb"' \
-  'w.send("x", event: "a\nb")'
-refuses "an id with a CR" id_cr 'SSE: an id cannot hold a line break or a NUL: "1\r"' \
-  'w.send("x", id: "1\r")'
-refuses "an id with a NUL" id_nul 'SSE: an id cannot hold a line break or a NUL' \
-  'w.send("x", id: "1" + String.new(1) { |p| p[0] = 0_u8 })'
-refuses "a negative retry" retry_negative 'SSE: a retry is 0 or more milliseconds, not -5' \
-  'w.send("x", retry: -5)'
-refuses "data that is not UTF-8" data_bytes 'SSE: the data is not UTF-8' \
-  'w.send("a" + String.new(1) { |p| p[0] = 0xFF_u8 })'
-refuses "a comment that is not UTF-8" comment_bytes 'SSE: a comment is not UTF-8' \
-  'w.comment(String.new(1) { |p| p[0] = 0xC0_u8 })'
-refuses "a stream's own Content-Type" stream_type "SSE: Content-Type is the stream's own, text/event-stream" \
-  'res = Std::Http::Outgoing.new; res.header("content-type", "text/plain"); SSE.stream(res) { |events| nil }'
-refuses "a client's own Last-Event-ID" open_header "SSE: Last-Event-ID is the stream's own header; the last event ID is last_event_id:" \
-  'SSE.open("http://127.0.0.1:9/", {"Last-Event-ID" => "3"}) { |e| true }'
-refuses "a last_event_id with a line break" open_id 'SSE: an id cannot hold a line break or a NUL: "a\nb"' \
-  'SSE.open("http://127.0.0.1:9/", last_event_id: "a\nb") { |e| true }'
-refuses "fewer than no reconnections" open_reconnects 'SSE: reconnects is 0 or more, not -1' \
-  'SSE.open("http://127.0.0.1:9/", reconnects: -1) { |e| true }'
+refuses "an event type with a line break" event_break 'SSE: an event type cannot hold a line break: "a\nb"'
+refuses "an id with a CR" id_cr 'SSE: an id cannot hold a line break or a NUL: "1\r"'
+refuses "an id with a NUL" id_nul 'SSE: an id cannot hold a line break or a NUL'
+refuses "a negative retry" retry_negative 'SSE: a retry is 0 or more milliseconds, not -5'
+refuses "data that is not UTF-8" data_bytes 'SSE: the data is not UTF-8'
+refuses "a comment that is not UTF-8" comment_bytes 'SSE: a comment is not UTF-8'
+refuses "a stream's own Content-Type" stream_type "SSE: Content-Type is the stream's own, text/event-stream"
+refuses "a client's own Last-Event-ID" open_header "SSE: Last-Event-ID is the stream's own header; the last event ID is last_event_id:"
+refuses "a last_event_id with a line break" open_id 'SSE: an id cannot hold a line break or a NUL: "a\nb"'
+refuses "fewer than no reconnections" open_reconnects 'SSE: reconnects is 0 or more, not -1'
+
 
 # The interpretation of §9.2.6 transcribed in Python, written apart from
 # the module: the stream decoded whole (Python's UTF-8 decoder with
@@ -472,100 +464,135 @@ fi
 
 echo
 echo "== proving the checks can fail when the module is broken"
+. "$REPO/test/cli/parallel_proofs.sh"
+# The parser mutations need no HTTP peer or client. Keep the exact same
+# assertions, with only the unrelated later sections and peer modes out.
+REPO="$REPO" WORK="$WORK" "$PY" - <<'PYTHON'
+import os
+from pathlib import Path
+repo, work = Path(os.environ["REPO"]), Path(os.environ["WORK"])
+source = (repo / "test/cli/std_sse_exercise.ri").read_text()
+prefix = source[:source.index("args = Program.args")]
+checks = source[source.index('puts "== the standard') :]
+server = checks.index('puts "\\n== the server')
+reconnect = checks.index('puts "\\n== reconnection')
+failing = checks.index('puts "\\n== failing')
+(work / "proof-parser.ri").write_text(prefix + checks[:server])
+retained = "retained_text = String::Builder.new\n"
+(work / "proof-server.ri").write_text(
+    prefix + retained + checks[server:reconnect])
+(work / "proof-reconnect.ri").write_text(
+    prefix + retained + checks[reconnect:failing])
+(work / "proof-failing.ri").write_text(
+    prefix + "outcome = String::Builder.new\n" + checks[failing:])
+PYTHON
+
 prove_broken() { # prove_broken <label> <phrase> <old> <new>
-  rm -rf "$WORK/patched"
-  mkdir -p "$WORK/patched/std"
+  proof_defer "${FUNCNAME[0]}" "$@" 2>/dev/null && return 0 # proof_jobs.sh
+  rm -rf "$WORK/patched.$PROOF_ID"
+  mkdir -p "$WORK/patched.$PROOF_ID/std"
   if [ -z "$PY" ]; then
     echo "  no python3 on this machine, so the $1 proof is unmeasured"
     return
   fi
-  if ! OLD="$3" NEW="$4" "$PY" - <<PY
+  local program
+  case "$PROOF_ID" in
+    [1-9]|10|11) program="$WORK/proof-parser.ri" ;;
+    12|13|14|16) program="$WORK/proof-server.ri" ;;
+    15|17|18|19) program="$WORK/proof-reconnect.ri" ;;
+    20) program="$WORK/proof-failing.ri" ;;
+    *) echo "unknown SSE proof: $PROOF_ID"; status=1; return ;;
+  esac
+  # A fifth argument names another std file: the writer's fault is kept
+  # by http's BodyWriter.
+  if ! OLD="$3" NEW="$4" FILE="${5:-sse.ri}" "$PY" - <<PY
 import os
 from pathlib import Path
-src = Path("$REPO/src/std/sse.ri").read_text()
+name = os.environ["FILE"]
+src = Path("$REPO/src/std/" + name).read_text()
 if os.environ["OLD"] not in src:
     raise SystemExit("patch site missing")
-Path("$WORK/patched/std/sse.ri").write_text(src.replace(os.environ["OLD"], os.environ["NEW"], 1))
+Path("$WORK/patched.$PROOF_ID/std/" + name).write_text(src.replace(os.environ["OLD"], os.environ["NEW"], 1))
 PY
   then
     echo "  the $1 patch did not apply"
     status=1
-  elif RIS_PATH="$WORK/patched${PSEP}$REPO/src${PSEP}$REPO/samples/ris" "$RIS" run "$REPO/test/cli/std_sse_exercise.ri" >"$WORK/mut.out" 2>&1; then
+  elif RIS_PATH="$WORK/patched.$PROOF_ID${PSEP}$REPO/src${PSEP}$REPO/samples/ris" "$RIS" run "$program" >"$WORK/mut.$PROOF_ID.out" 2>&1; then
     echo "  the exercise PASSED on $1"
     status=1
-  elif grep -qF "$2" "$WORK/mut.out"; then
+  elif grep -qF "$2" "$WORK/mut.$PROOF_ID.out"; then
     echo "  $1 is caught"
   else
     echo "  $1 failed, but not where it should have:"
-    tail -2 "$WORK/mut.out" | sed 's/^/    /'
+    tail -2 "$WORK/mut.$PROOF_ID.out" | sed 's/^/    /'
     status=1
   fi
 }
-prove_broken "a leading BOM kept" "a leading BOM is dropped" \
+proof prove_broken "a leading BOM kept" "a leading BOM is dropped" \
   '        line = line[3, line.bytesize - 3]
 ' ''
-prove_broken "a CR alone not a line end" "CR alone ends a line" \
+proof prove_broken "a CR alone not a line end" "CR alone ends a line" \
   '      if c == 10_u8 || c == 13_u8
         line = text[start, i - start]' '      if c == 10_u8
         line = text[start, i - start]'
-prove_broken "the LF of a CRLF split between pieces read as a blank line" "a CRLF split between pieces is one line end" \
+proof prove_broken "the LF of a CRLF split between pieces read as a blank line" "a CRLF split between pieces is one line end" \
   '      i = 1 if p[0] == 10_u8
 ' ''
-prove_broken "every leading space stripped" "one space stripped" \
+proof prove_broken "every leading space stripped" "one space stripped" \
   '      if !value.empty? && value[0] == 32_u8
         value = value[1, value.bytesize - 1]' '      while !value.empty? && value[0] == 32_u8
         value = value[1, value.bytesize - 1]'
-prove_broken "the data's last LF kept" "the introduction's three messages" \
+proof prove_broken "the data's last LF kept" "the introduction's three messages" \
   '    data = data[0, data.bytesize - 1] if !data.empty? && data[-1] == 10_u8
 ' ''
-prove_broken "an id with a NUL taken" "an id with a NUL is ignored" \
+proof prove_broken "an id with a NUL taken" "an id with a NUL is ignored" \
   "unless value.includes?('\\0')" 'if true'
-prove_broken "the last event ID set at the id field" "the last event ID is set at the blank line" \
+proof prove_broken "the last event ID set at the id field" "the last event ID is set at the blank line" \
   '        @id << value
 ' '        @id << value
         @last_id.clear
         @last_id << value
 '
-prove_broken "an empty retry read as 0" "retry: digits alone" \
+proof prove_broken "an empty retry read as 0" "retry: digits alone" \
   '    return nil if text.bytesize == 0
     p = text
 ' '    p = text
 '
-prove_broken "the event type carried to the next event" "the type does not carry over" \
+proof prove_broken "the event type carried to the next event" "the type does not carry over" \
   '          @data.clear
           @kind.clear' '          @data.clear'
-prove_broken "a blank line without data dispatching" "the four blocks" \
-  '    if @data.length == 0
-      @kind.clear
-      return nil
-    end
-' ''
-prove_broken "ill-formed bytes passed through" "ill-formed bytes are U+FFFD" \
+proof prove_broken "a blank line without data dispatching" "the four blocks" \
+  '    if @data.length == 0' '    if @data.length < 0'
+proof prove_broken "ill-formed bytes passed through" "ill-formed bytes are U+FFFD" \
   'line = SSE.clean(bytes)' 'line = bytes'
-prove_broken "multi-line data written on one data: line" "the lines SSE.stream writes" \
+proof prove_broken "multi-line data written on one data: line" "the lines SSE.stream writes" \
   '      if byte == 10_u8 || byte == 13_u8
         yield text[start, at - start]' '      if false
         yield text[start, at - start]'
-prove_broken "a client gone not kept" "a client gone ends the stream's loop" \
-  '    @fault = got
-' ''
-prove_broken "Last-Event-ID not sent" "last_event_id: goes out as Last-Event-ID" \
+proof prove_broken "a client gone not kept" "a client gone ends the stream's loop" \
+  '    @writer.failed?' '    false'
+proof prove_broken "Last-Event-ID not sent" "last_event_id: goes out as Last-Event-ID" \
   'sent["Last-Event-ID"] = id' ''
-prove_broken "an id with a control character sent" "contains a control character" \
+proof prove_broken "an id with a control character sent" "contains a control character" \
   'if last.bytesize > 0 && !HTTP.control?(last)' 'if last.bytesize > 0'
-prove_broken "a reconnection's parser started with no ID" "a resumed stream keeps its place" \
+proof prove_broken "a reconnection's parser started with no ID" "last_event_id: goes out as Last-Event-ID" \
   '    parser.resume(last)' ''
-prove_broken "the stream's retry ignored" "the stream's retry sets the delay" \
+proof prove_broken "the stream's retry ignored" "the stream's retry sets the delay" \
   '      if ms = parser.retry
         delay = ms
       end
 ' ''
-prove_broken "the no-event count never started again" "a connection that brings an event starts the count again" \
+proof prove_broken "the no-event count never started again" "a connection that brings an event starts the count again" \
   'misses = parser.dispatched > 0_i64 ? 0 : misses + 1' 'misses = misses + 1'
-prove_broken "a status other than 200 read as a stream" "a 204 fails the connection" \
+proof prove_broken "a status other than 200 read as a stream" "a 204 fails the connection" \
   'return SSEError.new("the server answered #{status}, not 200", status) unless status == 200' ''
-prove_broken "any Content-Type read as a stream" "text/plain fails the connection" \
+proof prove_broken "any Content-Type read as a stream" "text/plain fails the connection" \
   'unless type && SSE.event_stream?(type)' 'if false'
+proofs_done
+
+wait "$release_pid" || status=1
+cat "$WORK/release.log"
+[ "$(cat "$WORK/release.rc" 2>/dev/null)" = 0 ] || status=1
 
 echo
 if [ "$status" -eq 0 ]; then

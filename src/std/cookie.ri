@@ -350,10 +350,6 @@ pub struct Cookie
     String.build { |w| to_set_cookie(w) }
   end
 
-  def copy_to(owner) -> self
-    Tape.owner_copy(self, owner)
-  end
-
   def to_set_cookie -> String
     String.build { |writer| to_set_cookie(writer) }
   end

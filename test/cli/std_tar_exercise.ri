@@ -49,7 +49,7 @@ end
 # Zeros, as many as asked, from one buffer: a source for an entry past
 # 8 GiB that costs no memory and no time to make.
 class ZeroSource < IyiIO
-  ZEROS = "\u0000" * 65536
+  ZEROS = "\u0000" * (4 * 1024 * 1024)
 
   def initialize(@head: String, @left: Int64)
     super(-1_i64, 16, false)
@@ -65,7 +65,7 @@ class ZeroSource < IyiIO
     end
     n = @left < count.to_i64 ? @left.to_i32 : count
     @left = @left - n.to_i64
-    n == 65536 ? ZEROS : "\u0000" * n
+    ZEROS[0, n]
   end
 
   # The reader asks for bytes appended to its own text.
@@ -390,8 +390,8 @@ Dir.mkdir_p(work)
 t0 = 1700000000_i64
 
 puts "== round trips"
-binary = bytes_of(100000, 7)
-text = text_of(300000)
+binary = bytes_of(4097, 7)
+text = text_of(8193)
 split_name = "dir/" + "p" * 60 + "/" + "q" * 80 + ".txt"
 long_name = "dir/" + "L" * 180
 specs = [
@@ -471,6 +471,18 @@ puts "== streaming reads"
   end
   assert_true i == specs.size, "every entry streamed at #{max}"
 end
+# Cross the default read boundary once; tiny reads above need only small
+# entries to exercise the same framing and end-of-entry transitions.
+boundary_memory = Memory.new
+boundary_writer = TarWriter.new(boundary_memory)
+boundary_writer.add("boundary.bin", bytes_of(65537, 7))
+boundary_writer.finish
+boundary_input = Memory.new(boundary_memory.to_s)
+boundary_reader = TarReader.new(boundary_input)
+boundary_entry = boundary_reader.next_entry.as(TarEntry)
+assert_true boundary_entry.read(65536).as(String).bytesize == 65536, "a full 64 KiB read"
+assert_true boundary_entry.read(65536).as(String).bytesize == 1, "one byte across the 64 KiB boundary"
+assert_str "", boundary_entry.read(65536).as(String), "the boundary entry ends"
 # Data not read is read past; data half read is too, and the rest of it
 # is what read_all answers.
 memory_3 = Memory.new(round)
@@ -579,34 +591,46 @@ assert_true tl[0][0].type == TarType::CharDevice && tl[2][0].type == TarType::Fi
 assert_true tl[5][0].file? && tl[5][1] == "7", "a contiguous file is a file"
 puts "  v7, GNU, base-256, signed checksums, pax records, global headers, long names, types"
 
-puts "== past 8 GiB"
-big = 8589934593_i64
-sink = CountingSink.new
-w2 = TarWriter.new(sink)
-w2.add("big.bin", ZeroSource.new("", big), big, mtime: Time.unix(t0))
-w2.finish
-head = sink.head.to_s
-assert_true head.byte_index("19 size=8589934593\n") != nil, "past 8 GiB: a pax size record"
-assert_true head[1024 + 124, 12] == "00000000000\u0000", "past 8 GiB: the header's size field is zero"
-total = 1536_i64 + big + 511_i64 + 1024_i64
-total = total + (10240_i64 - total % 10240_i64) % 10240_i64
-assert_true sink.total == total, "past 8 GiB: #{sink.total} bytes written, #{total} wanted"
-zero_source = ZeroSource.new(head[0, 1536], total - 1536_i64)
-r2 = TarReader.new(zero_source)
-e = r2.next_entry.as(TarEntry)
-assert_true e.size == big && e.format == TarFormat::Pax, "past 8 GiB: the size read back from pax"
-assert_true e.read_all.is_a?(TarError), "past 8 GiB: read_all refuses what a string cannot hold"
-seen = 0_i64
-while true
-  piece = e.read(65536).as(String)
-  break if piece.empty?
-  seen = seen + piece.bytesize.to_i64
+def past_8_gib(t0: Int64) -> Nil
+  big = 8589934593_i64
+  sink = CountingSink.new
+  w2 = TarWriter.new(sink)
+  w2.add("big.bin", ZeroSource.new("", big), big, mtime: Time.unix(t0))
+  w2.finish
+  puts "  the 64-bit size was written"
+  head = sink.head.to_s
+  assert_true head.byte_index("19 size=8589934593\n") != nil, "past 8 GiB: a pax size record"
+  assert_true head[1024 + 124, 12] == "00000000000\u0000", "past 8 GiB: the header's size field is zero"
+  total = 1536_i64 + big + 511_i64 + 1024_i64
+  total = total + (10240_i64 - total % 10240_i64) % 10240_i64
+  assert_true sink.total == total, "past 8 GiB: #{sink.total} bytes written, #{total} wanted"
+  zero_source = ZeroSource.new(head[0, 1536], total - 1536_i64)
+  r2 = TarReader.new(zero_source)
+  e = r2.next_entry.as(TarEntry)
+  assert_true e.size == big && e.format == TarFormat::Pax, "past 8 GiB: the size read back from pax"
+  assert_true e.read_all.is_a?(TarError), "past 8 GiB: read_all refuses what a string cannot hold"
+  seen = 0_i64
+  while true
+    piece = e.read(4 * 1024 * 1024).as(String)
+    break if piece.empty?
+    seen = seen + piece.bytesize.to_i64
+  end
+  assert_true seen == big && r2.next_entry.as(TarEntry | Nil).nil?, "past 8 GiB: every byte read, then the end"
+  r3 = TarReader.new(ZeroSource.new(head[0, 1536], total - 1536_i64))
+  r3.next_entry.as(TarEntry)
+  assert_true r3.next_entry.as(TarEntry | Nil).nil?, "past 8 GiB: read past unread"
+  puts "  #{big} bytes written and read back, size in pax"
+  nil
 end
-assert_true seen == big && r2.next_entry.as(TarEntry | Nil).nil?, "past 8 GiB: every byte read, then the end"
-r3 = TarReader.new(ZeroSource.new(head[0, 1536], total - 1536_i64))
-r3.next_entry.as(TarEntry)
-assert_true r3.next_entry.as(TarEntry | Nil).nil?, "past 8 GiB: read past unread"
-puts "  #{big} bytes written and read back, size in pax"
+
+puts "== past 8 GiB"
+# A mutation proof that breaks nothing here passes --no-big: the 8 GiB
+# written and read back are most of the program's time.
+if Program.args.size > 1 && Program.args[1] == "--no-big"
+  puts "  skipped (--no-big)"
+else
+  past_8_gib(t0)
+end
 
 puts "== gzip"
 mem3 = Memory.new
@@ -637,8 +661,13 @@ puts "== bzip2"
 # The archive through `Bzip2.compress`, read back through the magic; a
 # block CRC, the stream's combined CRC and a cut are each refused, the
 # CRCs at the end, where the rest of the stream is read.
-bz = Bzip2.compress(round, 1)
-assert_str want, expect_lines(bz, "bzip2 read: every entry as it was written"), "bzip2 read: every entry as it was written"
+# Encoder behavior belongs to std/bzip2's exercise; this small archive
+# covers tar's bzip2 detection and trailer errors. Python's fixtures below
+# retain every entry type through each compressed container.
+bz_plain = raw("small.txt", '0', 13_i64) + padded("hello, world\n") + END_BLOCKS
+bz_want = expect_lines(bz_plain, "small bzip2 source")
+bz = Bzip2.compress(bz_plain, 1)
+assert_str bz_want, expect_lines(bz, "bzip2 read: every entry as it was written"), "bzip2 read: every entry as it was written"
 memory_6 = Memory.new(bz)
 r6 = TarReader.new(memory_6)
 r6.next_entry
@@ -652,7 +681,7 @@ refused(patched(bz, 10, bytes([bz.byte_at(10).to_i32 ^ 1])), "tar: the bzip2 str
 # the CRC's 32 bits end at most seven bits before the stream does.
 refused(patched(bz, bz.bytesize - 2, bytes([bz.byte_at(bz.bytesize - 2).to_i32 ^ 1])), "tar: the bzip2 stream is corrupt: bzip2: the stream's combined CRC does not match", "a bzip2 combined CRC that disagrees is refused at the end")
 refused(bz[0, bz.bytesize // 2], "tar: the bzip2 stream is corrupt", "a bzip2 stream cut short")
-puts "  #{bz.bytesize} bytes bzip2 for #{round.bytesize}"
+puts "  #{bz.bytesize} bytes bzip2 for #{bz_plain.bytesize}"
 
 puts "== xz"
 # std/xz has no compressor, so the archive is one Python's `tarfile` wrote
@@ -859,8 +888,18 @@ if !scratch && File.exists?(work + "/index.txt")
     stem = name.ends_with?(".gz") ? name[0, name.bytesize - 7] : (name.ends_with?(".bz2") ? name[0, name.bytesize - 8] : (name.ends_with?(".xz") ? name[0, name.bytesize - 7] : name[0, name.bytesize - 4]))
     expected = File.read(work + "/" + stem + ".expect")
     assert_str expected, expect_lines(data, name), "#{name}: entries as Python read them"
-    from_file = entries_in_file(work + "/" + name)
-    assert_true from_file == count_of(expected, "entry\t"), "#{name} from the file: every entry"
+    # Check every archive's metadata; exercise file IO and extraction on
+    # one archive per container/format rather than parsing all three times.
+    from_file = count_of(expected, "entry\t")
+    exercise_io = name.starts_with?("py-ustar.") || name == "py-gnu.tar" || name == "py-pax.tar" || name == "py-special.tar"
+    if exercise_io
+      from_file = entries_in_file(work + "/" + name)
+      assert_true from_file == count_of(expected, "entry\t"), "#{name} from the file: every entry"
+    end
+    unless exercise_io
+      puts "  #{name}: #{from_file} entries"
+      next
+    end
     out_dir = work + "/x-" + stem
     FileUtils.rm_rf(out_dir)
     done = extract_bytes(data, out_dir)

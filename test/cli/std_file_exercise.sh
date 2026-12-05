@@ -14,6 +14,8 @@
 #     info on a nonexistent path, a path with a NUL in it, and real_path
 #     through a file; and, on Linux, that `exists?` of a FIFO answers.
 set -u
+# lib/proof_jobs.sh: these proofs run here, not as jobs:
+PROOFS_INLINE="its programs write at a WORK path built in"
 
 REPO="$(cd "$(dirname "$0")/../.." && pwd)"
 
@@ -60,10 +62,13 @@ export IYI_FILE_SANDBOX="$WORK/sandbox"
 export TMPDIR="$WORK/sandbox"
 mkdir -p "$WORK/sandbox"
 
+. "$REPO/test/cli/lib/shared_program.sh"
+
 build_and_run() {
   local label="$1" name="$2"
   shift 2
-  if ! "$RIS" build "$@" -o "$WORK/$name" "$REPO/test/cli/std_file_exercise.ri" \
+  exercise_reuse "$name" && return 0
+  if ! "$RIS" build ${RIS_SHARED_PROGRAM_FLAG:+--release} "$@" -o "$WORK/$name" "$REPO/test/cli/std_file_exercise.ri" \
        >"$WORK/$name.build.log" 2>&1; then
     echo "$label: build failed"
     tail -12 "$WORK/$name.build.log"
@@ -78,10 +83,11 @@ build_and_run() {
     status=1
     return 1
   fi
+  exercise_remember "$name" || { status=1; return 1; }
   return 0
 }
 
-echo "== the std/file exercise, plain build"
+echo "== the std/file exercise, program build"
 build_and_run "plain" file-plain
 if ! grep -q "ALL CHECKS PASSED" "$WORK/file-plain.out" 2>/dev/null; then
   echo "plain: missing pass sentinel"
@@ -108,7 +114,7 @@ done
 [ "$status" -eq 0 ] && echo "  sections reported"
 
 echo
-echo "== the same program with optimisation on (--release)"
+echo "== the release program"
 build_and_run "release" file-release --release >/dev/null
 if ! grep -q "ALL CHECKS PASSED" "$WORK/file-release.out" 2>/dev/null; then
   echo "release: missing pass sentinel"
@@ -616,6 +622,7 @@ fi
 # program answers. refusal_broken <label> <dir> <std|prelude> <old> <new>
 # <expression>
 refusal_broken() {
+  proof_defer "${FUNCNAME[0]}" "$@" 2>/dev/null && return 0 # proof_jobs.sh
   if [ -z "$PY" ]; then
     echo "  $1: no python3 on this machine, so the proof is unmeasured"
     return

@@ -60,10 +60,13 @@ trap 'rm -rf "$WORK"' EXIT
 status=0
 export RIS_PATH="$REPO/src${PSEP}$REPO/samples/ris"
 
+. "$REPO/test/cli/lib/shared_program.sh"
+
 build_and_run() {
   local label="$1" name="$2"
   shift 2
-  if ! "$RIS" build "$@" -o "$WORK/$name" "$REPO/test/cli/std_ocsp_exercise.ri" \
+  exercise_reuse "$name" && return 0
+  if ! "$RIS" build ${RIS_SHARED_PROGRAM_FLAG:+--release} "$@" -o "$WORK/$name" "$REPO/test/cli/std_ocsp_exercise.ri" \
        >"$WORK/$name.build.log" 2>&1; then
     echo "$label: build failed"
     tail -12 "$WORK/$name.build.log"
@@ -78,10 +81,11 @@ build_and_run() {
     status=1
     return 1
   fi
+  exercise_remember "$name" || { status=1; return 1; }
   return 0
 }
 
-echo "== the std/ocsp exercise, plain build"
+echo "== the std/ocsp exercise, program build"
 build_and_run "plain" ocsp-plain
 if ! grep -q "ALL CHECKS PASSED" "$WORK/ocsp-plain.out" 2>/dev/null; then
   echo "plain: missing pass sentinel"
@@ -101,7 +105,7 @@ done
 [ "$status" -eq 0 ] && echo "  sections reported"
 
 echo
-echo "== the same program with optimisation on (--release)"
+echo "== the release program"
 build_and_run "release" ocsp-release --release >/dev/null
 if ! grep -q "ALL CHECKS PASSED" "$WORK/ocsp-release.out" 2>/dev/null; then
   echo "release: missing pass sentinel"
@@ -607,12 +611,14 @@ echo "== proving the checks can fail when the module is broken"
 # in a subshell of its own, MUT_JOBS at a time, with a compiler cache of
 # its own, as std/tls's are; the answers are printed in order at the end.
 MUT_JOBS="${MUT_JOBS:-4}"
+. "$REPO/test/cli/lib/seed_cache.sh"
 mutations=0
 mutation_pids=""
 mkdir -p "$WORK/mutres"
 prove_copy() { # prove_copy <n> <dir> <label> <phrase>
   local n="$1" W="$2" label="$3" phrase="$4"
   export RIS_CACHE_DIR="$W/cache"
+  seed_cache "$W/cache"
   if ! RIS_PATH="$W/patched${PSEP}$REPO/src${PSEP}$REPO/samples/ris" "$RIS" build -o "$W/x" \
        "$REPO/test/cli/std_ocsp_exercise.ri" >"$W/build.log" 2>&1; then
     printf '  the %s copy did not build:\n%s\n' "$label" "$(tail -3 "$W/build.log" | sed 's/^/    /')" >"$WORK/mutres/$n"
@@ -631,6 +637,7 @@ prove_copy() { # prove_copy <n> <dir> <label> <phrase>
   fi
 }
 prove_broken() {
+  proof_defer "${FUNCNAME[0]}" "$@" 2>/dev/null && return 0 # proof_jobs.sh
   mutations=$((mutations + 1))
   local n="$mutations" W="$WORK/mut-$mutations"
   if [ -z "$PY" ]; then

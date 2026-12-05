@@ -88,12 +88,18 @@ class Iyi::TapeCallGraph
     body.is_a?(Primitive) && body.name == "proc_call"
   end
 
+  @contracts = Hash(UInt64, Tuple(String, Contract)).new
+
   def contract(target : Def) : Contract?
     if text = target.ris_call_contract
+      if saved = @contracts[target.object_id]?
+        return saved[1] if saved[0] == text
+      end
       result = Contract.decode(text)
       unless result.parameters.size == target.args.size + 1
         target.raise "invalid tape contract; rebuild the module with --emit-rimod"
       end
+      @contracts[target.object_id] = {text, result}
       result
     elsif target.is_a?(External)
       Contract.new(Array(Int32).new(target.args.size + 1, 0))
@@ -117,12 +123,20 @@ class Iyi::TapeCallGraph
     property shrink : TapeShrinkChecker::Summary?
   end
 
+  @type_names = Hash(Type, String).new
+
+  def type_name(type : Type) : String
+    @type_names[type] ||= type.to_s
+  end
+
   getter program : Program
   getter defs = Hash(UInt64, Def).new
   getter effects = Hash(UInt64, Effect).new
   @edges = Hash(UInt64, Set(UInt64)).new
   @targets = Hash(UInt64, Array(Def)?).new
   @reachable = Hash(UInt64, Set(UInt64)).new
+
+  @building_effects = true
 
   def initialize(@program, node : ASTNode)
     node.accept Graph.new(self, nil)
@@ -131,11 +145,11 @@ class Iyi::TapeCallGraph
     solve_effects(node)
     # Runtime callees are opaque bodies but can still execute a lexical
     # callback. Keep their outgoing callback edges in cycle reachability.
+    # Components answer most reach queries in linear time; a full closure
+    # per def was quadratic in the program's size.
+    find_components
     @edges.each_key do |id|
-      reached = Set(UInt64).new
-      @edges[id].each { |to| collect_reachable(to, reached) }
-      @reachable[id] = reached
-      @effects[id]?.try { |effect| effect.cyclic = reached.includes?(id) }
+      @effects[id]?.try { |effect| effect.cyclic = cyclic_id?(id) }
     end
     # A runtime def is opaque to the checks, but whether it answers a
     # growing value it made (`split`'s Array) is read from its body as a
@@ -147,9 +161,10 @@ class Iyi::TapeCallGraph
     loop do
       changed = false
       answering.each do |target|
+        effect = @effects[target.object_id]
+        next if effect.allocating
         summary = Result.new(self)
         fresh = summary.value(target.body)
-        effect = @effects[target.object_id]
         if (fresh || summary.returns) && !effect.allocating
           effect.allocating = true
           changed = true
@@ -157,6 +172,7 @@ class Iyi::TapeCallGraph
       end
       break unless changed
     end
+    @building_effects = false
   end
 
   # Runtime bodies are opaque to safety proofs, but their known allocation
@@ -168,26 +184,55 @@ class Iyi::TapeCallGraph
     root.accept Effects.new(self)
     @program.const_initializers.each { |i| i.value.accept Effects.new(self) }
     @program.class_var_initializers.each { |i| i.node.accept Effects.new(self) }
-    loop do
+    # A def is scanned again only when a callee it read gains an effect.
+    # The flags only ever turn on, so this reaches the full sweeps' fixed
+    # point; full sweeps scanned every body about ten times.
+    queued = @effect_defs.keys.to_set
+    work = Deque(UInt64).new(@effect_defs.keys)
+    @effect_seen = @effect_defs.size
+    while id = work.shift?
+      queued.delete(id)
+      target = @effect_defs[id]
+      effect = @effects[id]
+      next if effect.allocation && effect.suspension
+      scan = Effects.new(self)
+      @effect_user = id
+      target.body.accept scan
+      @effect_user = nil
       changed = false
-      @effect_defs.each_value do |target|
-        scan = Effects.new(self)
-        target.body.accept scan
-        effect = @effects[target.object_id]
-        if scan.allocation && !effect.allocation
-          effect.allocation = true
-          changed = true
-        end
-        if scan.suspension && !effect.suspension
-          effect.suspension = true
-          changed = true
-        end
+      if scan.allocation && !effect.allocation
+        effect.allocation = true
+        changed = true
       end
-      break unless changed
+      if scan.suspension && !effect.suspension
+        effect.suspension = true
+        changed = true
+      end
+      # A def first met in this scan is scanned in turn.
+      @effect_defs.each_key { |other| work << other if queued.add?(other) } if @effect_defs.size > @effect_seen
+      @effect_seen = @effect_defs.size
+      next unless changed
+      @effect_users[id]?.try &.each { |user| work << user if queued.add?(user) }
+    end
+  end
+
+  @effect_user : UInt64? = nil
+  @effect_users = Hash(UInt64, Set(UInt64)).new
+  @effect_seen = 0
+
+  # The def being scanned reads *target*'s effect.
+  def effect_read(target : Def)
+    if user = @effect_user
+      (@effect_users[target.object_id] ||= Set(UInt64).new) << user
     end
   end
 
   def effect_reach(target : Def)
+    # During graph construction contracts and runtime seeds are fixed.
+    # Seed each definition once; subsequent sweeps only propagate effects.
+    return if @building_effects && @effect_defs.has_key?(target.object_id)
+    # Once built, the flags below are set the same way on every visit.
+    return if !@building_effects && @effect_reached.includes?(target.object_id)
     effect = @effects[target.object_id] ||= Effect.new
     effect.suspension ||= TapeRules.runtime?(@program, target.location) &&
                           (threaded?(target) ||
@@ -197,32 +242,49 @@ class Iyi::TapeCallGraph
       effect.allocating ||= checked.allocation && growing_type?(target.type?)
       effect.suspension ||= checked.suspension
     end
+    @effect_reached << target.object_id unless @building_effects
     return if target.iyi_from_artifact? && !target.iyi_body_travelled?
     return if @effect_defs.has_key?(target.object_id)
     @effect_defs[target.object_id] = target
     target.body.accept Effects.new(self)
   end
 
-  def allocates?(node : ASTNode) : Bool
+  @effect_reached = Set(UInt64).new
+  # Built effects are final: a node's scan answers the same each time.
+  # Keyed by identity, which also keeps the node alive.
+  @scans = Hash(ASTNode, Tuple(Bool, Bool)).new.compare_by_identity
+
+  private def scan_effects(node : ASTNode) : Tuple(Bool, Bool)
+    return scan_effects_uncached(node) if @building_effects
+    @scans.fetch(node) { @scans[node] = scan_effects_uncached(node) }
+  end
+
+  private def scan_effects_uncached(node : ASTNode) : Tuple(Bool, Bool)
     scan = Effects.new(self)
     node.accept scan
-    scan.allocation
+    {scan.allocation, scan.suspension}
+  end
+
+  def allocates?(node : ASTNode) : Bool
+    scan_effects(node)[0]
   end
 
   def suspends?(node : ASTNode) : Bool
-    scan = Effects.new(self)
-    node.accept scan
-    scan.suspension
+    scan_effects(node)[1]
   end
 
   # Whether a round running *node* can get tape data back that `allocates?`
   # does not see: a `yield` or rescue here, or a proc call here or in a
   # callee (a callee's `yield` is this call's block, which is visited).
   def hands_back?(node : ASTNode) : Bool
-    scan = HandsBack.new(self)
-    node.accept scan
-    scan.found
+    @hands_back.fetch(node) do
+      scan = HandsBack.new(self)
+      node.accept scan
+      @hands_back[node] = scan.found
+    end
   end
+
+  @hands_back = Hash(ASTNode, Bool).new.compare_by_identity
 
   def calls_proc?(target : Def) : Bool
     @calls_proc.fetch(target.object_id) do
@@ -336,6 +398,7 @@ class Iyi::TapeCallGraph
                       TAKES.includes?(node.name)
       @graph.targets(node).try &.each do |target|
         @graph.effect_reach(target)
+        @graph.effect_read(target)
         effect = @graph.effects[target.object_id]
         # Runtime proc dispatch is an implementation detail, not an
         # unknown user callback. Lexical callbacks are visited at the call.
@@ -349,6 +412,7 @@ class Iyi::TapeCallGraph
 
     def visit(node : ProcLiteral)
       @graph.effect_reach(node.def)
+      @graph.effect_read(node.def)
       effect = @graph.effects[node.def.object_id]
       @allocation ||= effect.allocation
       @suspension ||= effect.suspension
@@ -460,22 +524,94 @@ class Iyi::TapeCallGraph
     @edges[from]?.try &.each { |id| collect_reachable(id, seen) }
   end
 
+  @component = Hash(UInt64, Int32).new
+  @component_size = Hash(Int32, Int32).new
+
+  # Tarjan's strongly connected components over the call edges.
+  private def find_components
+    index = Hash(UInt64, Int32).new
+    low = Hash(UInt64, Int32).new
+    stack = [] of UInt64
+    on_stack = Set(UInt64).new
+    counter = 0
+    @edges.each_key do |root|
+      next if index.has_key?(root)
+      work = [{root, @edges[root]?.try(&.to_a) || [] of UInt64, 0}]
+      index[root] = low[root] = counter
+      counter += 1
+      stack << root
+      on_stack << root
+      until work.empty?
+        id, succ, i = work.last
+        if i < succ.size
+          work[-1] = {id, succ, i + 1}
+          to = succ[i]
+          if !index.has_key?(to)
+            index[to] = low[to] = counter
+            counter += 1
+            stack << to
+            on_stack << to
+            work << {to, @edges[to]?.try(&.to_a) || [] of UInt64, 0}
+          elsif on_stack.includes?(to)
+            low[id] = Math.min(low[id], index[to])
+          end
+        else
+          work.pop
+          if parent = work.last?
+            low[parent[0]] = Math.min(low[parent[0]], low[id])
+          end
+          if low[id] == index[id]
+            component = @component_size.size
+            size = 0
+            loop do
+              member = stack.pop
+              on_stack.delete(member)
+              @component[member] = component
+              size += 1
+              break if member == id
+            end
+            @component_size[component] = size
+          end
+        end
+      end
+    end
+  end
+
+  # Whether a path of one or more call edges leads from *id* back to it.
+  private def cyclic_id?(id : UInt64) : Bool
+    @component_size[@component[id]] > 1 || @edges[id]?.try(&.includes?(id)) == true
+  end
+
+  # Whether a path of one or more call edges leads from *from* to *to*.
+  private def reachable_id?(from : UInt64, to : UInt64) : Bool
+    return false unless @edges.has_key?(from)
+    return cyclic_id?(from) if from == to
+    return false unless @component.has_key?(to)
+    return true if @component[from] == @component[to]
+    # Different components: one way at most. An edge back settles it.
+    return false if @edges[to]?.try(&.includes?(from))
+    reached = @reachable[from] ||= begin
+      seen = Set(UInt64).new
+      @edges[from].each { |id| collect_reachable(id, seen) }
+      seen
+    end
+    reached.includes?(to)
+  end
+
   # Whether *target* is *owner* or can call back into it.
   def reaches?(target : Def, owner : Def) : Bool
-    target.same?(owner) ||
-      @reachable[target.object_id]?.try(&.includes?(owner.object_id)) == true
+    target.same?(owner) || reachable_id?(target.object_id, owner.object_id)
   end
 
   def in_cycle?(target : Def) : Bool
     @edges[target.object_id]?.try(&.any? { |id|
-      id == target.object_id || @reachable[id]?.try(&.includes?(target.object_id)) == true
+      id == target.object_id || reachable_id?(id, target.object_id)
     }) == true
   end
 
   def cycle?(owner : Def, call : Call) : Bool
     targets(call).try(&.any? do |target|
-      target.same?(owner) ||
-        @reachable[target.object_id]?.try(&.includes?(owner.object_id)) == true
+      target.same?(owner) || reachable_id?(target.object_id, owner.object_id)
     end) || false
   end
 
@@ -510,11 +646,19 @@ class Iyi::TapeCallGraph
     growing_type?(node.type?)
   end
 
+  @growing_types = Hash(Type, Bool).new
+
   private def growing_type?(type : Type?) : Bool
     return false unless type
+    @growing_types.fetch(type) do
+      @growing_types[type] = growing_type_uncached?(type)
+    end
+  end
+
+  private def growing_type_uncached?(type : Type) : Bool
     type = type.remove_typedef
     return type.union_types.any? { |t| growing_type?(t) } if type.is_a?(UnionType)
-    name = type.to_s
+    name = type_name(type)
     name == "String::Builder" || name.starts_with?("Array(") ||
       name.starts_with?("RisTree(") || TapeOwnerChecker.owner?(@program, type)
   end

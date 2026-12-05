@@ -5,16 +5,8 @@
 @[NoSpec("compiler runtime predates spec-required; proofs follow")]
 struct String
   def split(separator: String) -> Array(String)
+    return split(separator, nil) if separator.empty?
     pieces = Array(String).new
-    if separator.bytesize == 0
-      i = 0
-      while i < bytesize
-        width = point_width(i)
-        pieces << self[i, width]
-        i += width
-      end
-      return pieces
-    end
     start = 0
     while at = byte_index(separator, start)
       pieces << self[start, at - start]
@@ -85,7 +77,7 @@ struct String
 
   def chomp -> String
     return self[0, bytesize - 2] if bytesize >= 2 && self[bytesize - 2] == 13_u8 && self[bytesize - 1] == 10_u8
-    return self[0, bytesize - 1] if bytesize >= 1 && self[bytesize - 1] == 10_u8
+    return self[0, bytesize - 1] if bytesize >= 1 && (self[bytesize - 1] == 10_u8 || self[bytesize - 1] == 13_u8)
     self
   end
 
@@ -97,20 +89,9 @@ struct String
     byte_index(search, offset)
   end
 
-  def count(search: String) -> Int32
-    return 0 if search.bytesize == 0
-    n = 0
-    at = 0
-    while found = byte_index(search, at)
-      n += 1
-      at = found + search.bytesize
-    end
-    n
-  end
-
   # Every *search* replaced by *replacement*.
   def gsub(search: String, replacement: String) -> String
-    return self if search.bytesize == 0
+    return gsub(search) { replacement } if search.empty?
     String.build(bytesize) do |w|
       start = 0
       while at = byte_index(search, start)
@@ -138,8 +119,7 @@ struct String
       stop = bytesize
       while stop > 0
         start = char_start(stop)
-        point = point_at(start, stop - start)
-        writer << (point < 0 ? 0xFFFD : point).unsafe_chr
+        writer.append(self[start, stop - start])
         stop = start
       end
     end
@@ -193,19 +173,27 @@ struct String
   end
 
   def ljust(width: Int32, pad: Char = ' ') -> String
-    return self if bytesize >= width
+    count = character_count
+    return self if count >= width
     String.build(width) do |w|
       w.append(self)
-      (width - bytesize).times { w << pad }
+      (width - count).times { w << pad }
     end
   end
 
   def rjust(width: Int32, pad: Char = ' ') -> String
-    return self if bytesize >= width
+    count = character_count
+    return self if count >= width
     String.build(width) do |w|
-      (width - bytesize).times { w << pad }
+      (width - count).times { w << pad }
       w.append(self)
     end
+  end
+
+  private def character_count -> Int32
+    count = 0
+    each_char { |_| count += 1 }
+    count
   end
 end
 

@@ -156,10 +156,22 @@ echo
 echo "== failure proofs: checks fail when Indexable is broken"
 # Proves that the exercise checks are load-bearing by running against
 # a patched copy of src/std/indexable.ri via RIS_PATH.
+# A fifth argument names the file patched instead: Array's own methods
+# live in the runtime (src/ris/tape_indexable.ri), copied whole.
 prove_fails() {
+  proof_defer "${FUNCNAME[0]}" "$@" 2>/dev/null && return 0 # proof_jobs.sh
   local label="$1" dir="$2" expected_phrase="$3" sed_script="$4"
-  mkdir -p "$WORK/$dir/std"
-  sed "$sed_script" "$REPO/src/std/indexable.ri" > "$WORK/$dir/std/indexable.ri"
+  local file="${5:-std/indexable.ri}"
+  mkdir -p "$WORK/$dir/std" "$WORK/$dir/ris"
+  case "$file" in
+    ris/*) cp "$REPO"/src/ris/*.ri "$WORK/$dir/ris/" ;;
+  esac
+  sed "$sed_script" "$REPO/src/$file" > "$WORK/$dir/$file"
+  if cmp -s "$REPO/src/$file" "$WORK/$dir/$file"; then
+    echo "  $label: the patch changed nothing"
+    status=1
+    return
+  fi
 
   if ! RIS_PATH="$WORK/$dir${PSEP}$REPO/src${PSEP}$REPO/samples/ris" "$RIS" run \
        "$REPO/test/cli/std_indexable_exercise.ri" >"$WORK/$dir.out" 2>&1; then
@@ -180,22 +192,22 @@ prove_fails() {
 
 # 0. The pairs of each_cartesian with the inner loop dropped.
 prove_fails "each_cartesian yields every pair" broken_cartesian "each_cartesian: every pair" \
-  's/^      other.each { |b| yield a, b }$/      yield a, other[0]/'
+  's/^      other.each { |b| yield a, b }$/      yield a, other[0]/' ris/tape_indexable.ri
 
 # 1. Break negative index resolution: without wrap, a[-1] fails out of bounds
-prove_fails "negative index resolution" broken_neg "assertion failed: fetch negative in bounds" \
+prove_fails "negative index resolution" broken_neg "index -1 out of range for 5 elements" \
   's/index = size + index if index < 0/# negative wrap removed/'
 
 # 2. Break fetch default fallback: return 0 instead of default
-prove_fails "fetch default fallback" broken_fetch "assertion failed: fetch out of bounds default" \
+prove_fails "fetch default fallback" broken_fetch "assertion failed: seq fetch default" \
   's/default$/0/'
 
 # 3. Break bsearch binary search: return nil unconditionally
-prove_fails "bsearch binary search" broken_bsearch "assertion failed: bsearch found" \
+prove_fails "bsearch binary search" broken_bsearch "assertion failed: seq bsearch" \
   's/idx ? unsafe_fetch(idx) : nil/nil/'
 
 # 4. Break values_at: skip last element
-prove_fails "values_at lookup" broken_values "expected .10,50,30., got" \
+prove_fails "values_at lookup" broken_values "expected .1,3,5., got" \
   's/while i < indexes.size/while i < indexes.size - 1/'
 
 # 5. Break rotate_in_place: the middle reversal skipped leaves the copy wrong
@@ -204,7 +216,7 @@ prove_fails "rotate_in_place reversal" broken_rotate "expected .3,2,10,101,4., g
 
 # 6. Break delete_if: keep everything
 prove_fails "delete_if compaction" broken_delete_if "expected .1,3,5,99., got" \
-  's/unsafe_set_size(kept)/unsafe_set_size(size)/'
+  's/^        __remove_slot(i)$/        i += 1/' ris/tape_indexable.ri
 
 # 7. Break the sample of a count: an element past the first n never takes
 #    a slot, so the three are always the first three, shuffled.

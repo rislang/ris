@@ -74,6 +74,7 @@ cleanup() {
 trap cleanup EXIT
 
 status=0
+. "$REPO/test/cli/lib/par.sh"
 export RIS_PATH="$REPO/src${PSEP}$REPO/samples/ris"
 
 build() {
@@ -93,6 +94,23 @@ local_run() {
   "$1" "$2" >"$3" 2>&1
 }
 
+# The release build runs beside the plain one, into this WORK.
+TOP_WORK="$WORK"
+release_step() {
+  local WORK="$TOP_WORK"
+echo
+echo "== the same program with optimisation on (--release)"
+if build autocert-release --release; then
+  local_run "$WORK/autocert-release" "$WORK/release-cache" "$WORK/release.out"
+  if grep -q "ALL CHECKS PASSED" "$WORK/release.out"; then
+    echo "  ALL CHECKS PASSED"
+  else
+    echo "  FAIL: --release: $(tail -2 "$WORK/release.out")"
+    status=1
+  fi
+fi
+}
+par release_step
 echo "== the std/autocert exercise, plain build"
 if build autocert-plain; then
   local_run "$WORK/autocert-plain" "$WORK/local-cache" "$WORK/plain.out"
@@ -116,18 +134,8 @@ for phrase in "== the directory cache" "== the host policy, before the CA" "== a
 done
 [ "$status" -eq 0 ] && echo "  sections reported"
 
-echo
-echo "== the same program with optimisation on (--release)"
-if build autocert-release --release; then
-  local_run "$WORK/autocert-release" "$WORK/release-cache" "$WORK/release.out"
-  if grep -q "ALL CHECKS PASSED" "$WORK/release.out"; then
-    echo "  ALL CHECKS PASSED"
-  else
-    echo "  FAIL: --release: $(tail -2 "$WORK/release.out")"
-    status=1
-  fi
-fi
 
+par_wait
 echo
 echo "== the cache the exercise wrote, by Python's os.stat and cryptography"
 if [ -z "$ORACLE" ]; then
@@ -266,9 +274,19 @@ else
   status=1
 fi
 apart=""
+# The three typechecks and the artifact builds below run at once.
 for target in x86_64-linux-gnu aarch64-linux-gnu x86_64-linux-musl; do
-  if ! "$RIS" build --no-codegen --target "$target" -o "$WORK/cross" "$REPO/test/cli/std_autocert_exercise.ri" >"$WORK/cross.log" 2>&1; then
-    echo "  $target: $(grep -m1 -E 'Error|BUG' "$WORK/cross.log")"
+  { "$RIS" build --no-codegen --target "$target" -o "$WORK/cross-$target" "$REPO/test/cli/std_autocert_exercise.ri" >"$WORK/cross-$target.log" 2>&1
+    echo $? >"$WORK/cross-$target.rc"; } &
+done
+mkdir -p "$WORK/r1"
+(cd "$WORK/r1" && "$RIS" build --emit-rimod mods -o from-source "$REPO/test/cli/std_autocert_exercise.ri" &&
+  "$RIS" build --use-rimod mods -o from-artifact "$REPO/test/cli/std_autocert_exercise.ri") >"$WORK/r1/build.log" 2>&1 &
+r1_pid=$!
+wait $(jobs -p | grep -vx "$r1_pid")
+for target in x86_64-linux-gnu aarch64-linux-gnu x86_64-linux-musl; do
+  if [ "$(cat "$WORK/cross-$target.rc" 2>/dev/null)" != 0 ]; then
+    echo "  $target: $(grep -m1 -E 'Error|BUG' "$WORK/cross-$target.log")"
     apart="$apart $target"
   fi
 done
@@ -278,9 +296,7 @@ if [ -n "$apart" ]; then
 else
   echo "  the exercise typechecks for x86_64-linux-gnu, aarch64-darwin, x86_64-windows-msvc, aarch64-linux-gnu, x86_64-linux-musl"
 fi
-mkdir -p "$WORK/r1"
-if (cd "$WORK/r1" && "$RIS" build --emit-rimod mods -o from-source "$REPO/test/cli/std_autocert_exercise.ri" &&
-  "$RIS" build --use-rimod mods -o from-artifact "$REPO/test/cli/std_autocert_exercise.ri") >"$WORK/r1/build.log" 2>&1; then
+if wait "$r1_pid"; then
   local_run "$WORK/r1/from-artifact" "$WORK/r1/cache" "$WORK/r1/artifact.out"
   # Compared byte for byte: the exercise prints no port, count or wording
   # of the system's, which differ run to run and platform to platform.
@@ -307,9 +323,19 @@ echo "== proving the checks can fail when the modules are broken"
 # (test/cli/std_autocert_client.py), which run only where Pebble does.
 mutations=0
 caught=0
-prove_broken() {
-  local module="$1" label="$2" phrase="$3" part="$4"
+# A proof on the exercise's own parts runs beside the others; one against
+# Pebble runs alone, as every Pebble proof shares its servers and ports.
+# A proof run beside the others counts its catch in a file.
+prove() {
   mutations=$((mutations + 1))
+  case "$4" in
+    local | cache | alpn) par_proof prove_broken "$@" ;;
+    *) prove_broken "$@" ;;
+  esac
+}
+prove_broken() {
+  proof_defer "${FUNCNAME[0]}" "$@" 2>/dev/null && return 0 # proof_jobs.sh
+  local module="$1" label="$2" phrase="$3" part="$4"
   if [ -z "$PY" ]; then
     echo "  no python here, so the $label proof is unmeasured"
     return
@@ -331,7 +357,15 @@ prove_broken() {
       fi
       ;;
   esac
-  rm -rf "$WORK/patched" "$WORK/mutant-cache" "$WORK/mutant-alpn" "$WORK/pebble/cache" "$WORK/pebble/renew-cache" "$WORK/pebble/unknown-cache" "$WORK/pebble/root-"*.pem
+  # In a step beside the others these are links to a Pebble proof's files:
+  # drop them, so writes here do not go through to its files.
+  rm -rf "$WORK/patched" "$WORK/mutant-cache" "$WORK/mutant-alpn" \
+    "$WORK/mutant" "$WORK/mutant.build.log" "$WORK/mut.out"
+  # Only a Pebble proof, which runs alone, clears Pebble's shared files.
+  case "$part" in
+    local | cache | alpn) ;;
+    *) rm -rf "$WORK/pebble/cache" "$WORK/pebble/renew-cache" "$WORK/pebble/unknown-cache" "$WORK/pebble/root-"*.pem ;;
+  esac
   mkdir -p "$WORK/patched/std"
   if ! OLD="$5" NEW="$6" "$PY" - <<PY
 import os
@@ -370,44 +404,48 @@ PY
   elif grep -F -e "ASSERTION FAILED: $phrase" -e "FAIL: $phrase" "$WORK/mut.out" >/dev/null; then
     echo "  $label is caught"
     caught=$((caught + 1))
+    : >"$TOP_WORK/caught.$BASHPID"
   else
     echo "  $label failed, but not where it should have:"
     grep -m2 -E "FAIL|ASSERTION" "$WORK/mut.out" | sed 's/^/    /'
     status=1
   fi
 }
-prove_broken autocert "the host policy ignored" "a disallowed name is refused before the CA is asked" local \
+prove autocert "the host policy ignored" "a disallowed name is refused before the CA is asked" local \
   '    return AutocertError.new("#{name.inspect} is not a name this manager answers for") unless @host_policy.call(name)' \
   '    nil'
-prove_broken autocert "the challenge certificate shown beside other protocols" "a challenge certificate is shown under acme-tls/1 alone" local \
+prove autocert "the challenge certificate shown beside other protocols" "a challenge certificate is shown under acme-tls/1 alone" local \
   '    if alpn && alpn.size == 1 && alpn[0] == AcmeTlsAlpn01::PROTOCOL' \
   '    if @alpn_challenges.has_key?(name)'
-prove_broken autocert "a private key written world-readable" "cache files are 0600" cache \
+prove autocert "a private key written world-readable" "cache files are 0600" cache \
   'File.open(temporary, "w", perm: 0o600)' 'File.open(temporary, "w", perm: 0o644)'
-prove_broken autocert "no single flight: each handshake its own order" "ten concurrent first connections create one order" ten \
+prove autocert "no single flight: each handshake its own order" "ten concurrent first connections create one order" ten \
   '    if running = @flights[name]?' '    if running = nil.as(AutocertFlight?)'
-prove_broken autocert "the cache not read" "the cache survives a restart: no new order" restart \
+prove autocert "the cache not read" "the cache survives a restart: no new order" restart \
   '    text = @cache.get(name)' '    text = nil.as(String?)'
-prove_broken autocert "renewal never scheduled" "a renewal before expiry: new handshakes see a new serial" renewal \
+prove autocert "renewal never scheduled" "a renewal before expiry: new handshakes see a new serial" renewal \
   '              renew(name, due, flight)' '              nil'
-prove_broken tls "std/tls's identity source not asked in TLS 1.3" "under acme-tls/1 alone the challenge certificate is shown" alpn \
+prove tls "std/tls's identity source not asked in TLS 1.3" "under acme-tls/1 alone the challenge certificate is shown" alpn \
   '        given = source.call(server_name, alpn, left_ms)' '        given = nil.as(TlsIdentity | TlsError | Nil)'
-prove_broken tls "std/tls's identity source not asked in TLS 1.2" "a TLS 1.2 client is shown the same certificate" first \
+prove tls "std/tls's identity source not asked in TLS 1.2" "a TLS 1.2 client is shown the same certificate" first \
   '      given = source.call(offer.server_name, offer.alpn, left_ms)' '      given = nil.as(TlsIdentity | TlsError | Nil)'
 # Each break below is the module as it was before the 0.19.0 PKI
 # review's findings 2 and 3, one rule at a time.
-prove_broken autocert "a cached chain kept unchecked" "a cached chain from a CA the manager does not trust is not shown" local \
+prove autocert "a cached chain kept unchecked" "a cached chain from a CA the manager does not trust is not shown" local \
   '    verified = X509.verify(identity.leaf, chain[1, chain.size - 1], trust!, name)' '    verified = chain'
-prove_broken autocert "an issued chain kept unchecked" "a chain from a CA the manager does not trust is refused, not cached" unknown \
+prove autocert "an issued chain kept unchecked" "a chain from a CA the manager does not trust is refused, not cached" unknown \
   '    verified = X509.verify(identity.leaf, chain[1, chain.size - 1], trust!, name)' '    verified = chain'
-prove_broken autocert "a handshake's wait not cut to its deadline" "without run, a handshake waiting for an order ends by its" local \
+prove autocert "a handshake's wait not cut to its deadline" "without run, a handshake waiting for an order ends by its" local \
   '    cut = left_ms ? left_ms < limit : false' '    cut = false'
-prove_broken autocert "an order run in the handshake that asked, with run running" "with run, the order goes on past its handshake" local \
+prove autocert "an order run in the handshake that asked, with run running" "with run, the order goes on past its handshake" local \
   '    if @running' '    if false'
-prove_broken autocert "an order cancelled at the deadline remembered as a failure" "without run, an order cancelled at the deadline is not remembered as a failure" local \
+prove autocert "an order cancelled at the deadline remembered as a failure" "without run, an order cancelled at the deadline is not remembered as a failure" local \
   '      return made if flight.abandoned' ''
-prove_broken tls "std/tls's identity source not told the time left" "without run, a handshake waiting for an order ends by its" local \
+prove tls "std/tls's identity source not told the time left" "without run, a handshake waiting for an order ends by its" local \
   '    return nil if @deadline_ns == 0_i64' '    return nil'
+
+par_wait
+caught=$(ls "$WORK" | grep -c '^caught\.')
 
 echo
 if [ "$status" -eq 0 ]; then

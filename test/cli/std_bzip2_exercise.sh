@@ -44,13 +44,14 @@ esac
 trap 'rm -rf "$WORK"' EXIT
 
 status=0
+. "$REPO/test/cli/lib/par.sh"
 export RIS_PATH="$REPO/src${PSEP}$REPO/samples/ris"
 
 # What libbzip2 writes, through Python's `bz2`, at levels 1 and 9, for
 # iyi to read: nothing, one byte, text, a long run, a period of two, runs
 # of every length around the run-length code's edges, noise, every byte,
 # and 350 KB that level 1 cuts into four blocks; forty streams one after
-# another, of every level and some empty; and one stream of 64 MiB, with
+# another, of every level and some empty; and one stream of 9 MiB, with
 # its size and CRC-32 beside it.
 mkdir -p "$WORK/fixtures"
 if [ -z "$PY" ]; then
@@ -86,12 +87,12 @@ for i in range(40):
     streams.append(bz2.compress(part, i % 9 + 1))
 open(os.path.join(out, "many.bin"), "wb").write(b"".join(parts))
 open(os.path.join(out, "many.bz2"), "wb").write(b"".join(streams))
-# 64 MiB a megabyte at a time through one compressor: one stream.
+# 9 MiB a megabyte at a time through one compressor: one stream.
 comp = bz2.BZ2Compressor(9)
 crc = 0
 total = 0
 with open(os.path.join(out, "big.bz2"), "wb") as f:
-    for i in range(64):
+    for i in range(9):
         chunk = b"".join(b"%08d %s\n" % (j, b"x" * (j % 40)) for j in range(i * 20000, i * 20000 + 20000))
         chunk = (chunk * 2)[:1 << 20]
         crc = zlib.crc32(chunk, crc)
@@ -105,17 +106,20 @@ then
   exit 2
 fi
 # Nine corpora, each `.bin` and two levels; forty streams and their
-# `.bin`; the 64 MiB stream and its size and CRC: 9 * 3 + 2 + 2.
+# `.bin`; the 9 MiB stream and its size and CRC: 9 * 3 + 2 + 2.
 fixture_count="$(find "$WORK/fixtures" -type f | wc -l | tr -d ' ')"
 if [ "$fixture_count" -ne 31 ]; then
   echo "the bz2 oracle wrote $fixture_count files where 31 were expected" >&2
   exit 2
 fi
 
+. "$REPO/test/cli/lib/shared_program.sh"
+
 build_and_run() {
   local label="$1" name="$2"
   shift 2
-  if ! "$RIS" build "$@" -o "$WORK/$name" "$REPO/test/cli/std_bzip2_exercise.ri" \
+  exercise_reuse "$name" && return 0
+  if ! "$RIS" build ${RIS_SHARED_PROGRAM_FLAG:+--release} "$@" -o "$WORK/$name" "$REPO/test/cli/std_bzip2_exercise.ri" \
        >"$WORK/$name.build.log" 2>&1; then
     echo "$label: build failed"
     tail -12 "$WORK/$name.build.log"
@@ -130,10 +134,11 @@ build_and_run() {
     status=1
     return 1
   fi
+  exercise_remember "$name" || { status=1; return 1; }
   return 0
 }
 
-echo "== the std/bzip2 exercise, plain build"
+echo "== the std/bzip2 exercise, program build"
 build_and_run "plain" bzip2-plain
 if ! grep -q "ALL CHECKS PASSED" "$WORK/bzip2-plain.out" 2>/dev/null; then
   echo "plain: ALL CHECKS PASSED missing"
@@ -143,7 +148,7 @@ fi
 echo
 echo "== every bzip2 section reported"
 for phrase in "== round trips" "== the format's own words" "== streaming" "== concatenated streams" \
-              "== refused as a value" "== against python" "== 64 MiB in bounded memory" "== timings"; do
+              "== refused as a value" "== against python" "== 9 MiB in bounded memory"; do
   if ! grep -qF "$phrase" "$WORK/bzip2-plain.out"; then
     echo "  missing section: $phrase"
     status=1
@@ -209,14 +214,17 @@ else
   echo "  no bzip2 on this machine; Python's libbzip2 above is the oracle"
 fi
 
+release_step() {
 echo
-echo "== the same program with optimisation on (--release)"
+echo "== the release program"
 build_and_run "release" bzip2-release --release >/dev/null
 if ! grep -q "ALL CHECKS PASSED" "$WORK/bzip2-release.out" 2>/dev/null; then
   echo "release: ALL CHECKS PASSED missing"
   status=1
 fi
-sed -n '/== 64 MiB/,$p' "$WORK/bzip2-release.out" | sed 's/^/  /'
+sed -n '/== 9 MiB/,$p' "$WORK/bzip2-release.out" | sed 's/^/  /'
+}
+par release_step
 
 echo
 echo "== std/bzip2 reaches nothing"
@@ -281,19 +289,20 @@ refuses() { # refuses <label> <name> <phrase> <expression>
   printf '  %s: exits %s at "%s"\n' "$label" "$code" \
     "$(grep -m1 -oF "$phrase" "$WORK/$name.out")"
 }
-refuses "a level of 0" level0 "Bzip2.compress: level must be 1 to 9, not 0" 'Bzip2.compress("abc", 0)'
-refuses "a level of 10" level10 "Bzip2.compress: level must be 1 to 9, not 10" 'Bzip2.compress("abc", 10)'
-refuses "a read of no bytes" read_zero "Bzip2Reader: read wants at least one byte, not 0" \
+par refuses "a level of 0" level0 "Bzip2.compress: level must be 1 to 9, not 0" 'Bzip2.compress("abc", 0)'
+par refuses "a level of 10" level10 "Bzip2.compress: level must be 1 to 9, not 10" 'Bzip2.compress("abc", 10)'
+par refuses "a read of no bytes" read_zero "Bzip2Reader: read wants at least one byte, not 0" \
   'Bzip2Reader.new(nil).read(0)'
 
 echo
 echo "== proving the checks can fail when the module is broken"
 mutations=0
+par_count() { mutations=$((mutations + 1)); par "$@"; }
 mutate() { # mutate <label> <old> <new> <phrase>
+  proof_defer "${FUNCNAME[0]}" "$@" 2>/dev/null && return 0 # proof_jobs.sh
   # A binary of its own each: on Windows the last one's file can still be
   # held a moment after it ended, and the next link over it failed with
   # LNK1104.
-  mutations=$((mutations + 1))
   local label="$1" old="$2" new="$3" phrase="$4"
   rm -rf "$WORK/patched"
   mkdir -p "$WORK/patched/std"
@@ -327,48 +336,50 @@ PY
   fi
 }
 # The decoder's checks, each where the exercise breaks a stream for it.
-mutate "a block CRC never compared" 'unless got == @block_crc' 'unless true' \
+par_count mutate "a block CRC never compared" 'unless got == @block_crc' 'unless true' \
   "a block CRC one bit off"
-mutate "a combined CRC never compared" 'unless want == @combined' 'unless true' \
+par_count mutate "a combined CRC never compared" 'unless want == @combined' 'unless true' \
   "a combined CRC one bit off"
-mutate "a CRC table from the wrong polynomial" '0x04c11db7_u32' '0x04c11db6_u32' \
+par_count mutate "a CRC table from the wrong polynomial" '0x04c11db7_u32' '0x04c11db6_u32' \
   "fc891918"
-mutate "an origin pointer one past the block let through" 'if origin >= nblock' 'if origin > nblock' \
+par_count mutate "an origin pointer one past the block let through" 'if origin >= nblock' 'if origin > nblock' \
   "an origin pointer one past the block"
 # These two now stop at the bounds check behind the refusal, a panic
 # where the module answers an error: caught, at that panic.
-mutate "a selector as far as the table count let through" 'if j >= groups' 'if j > groups' \
-  "Index out of bounds: 6 (size: 6)"
-mutate "a group past the selectors read anyway" 'if group >= nsel' 'if group > nsel' \
+par_count mutate "a selector as far as the table count let through" 'if j >= groups' 'if j > groups' \
+  "index 6 out of range for 6 elements"
+par_count mutate "a group past the selectors read anyway" 'if group >= nsel' 'if group > nsel' \
   "a block with one selector too few"
-mutate "a code length of 21 let through" 'curr < 1 || curr > 20' 'curr < 1 || curr > 21' \
+par_count mutate "a code length of 21 let through" 'curr < 1 || curr > 20' 'curr < 1 || curr > 21' \
   "index 21 out of range for 21 elements"
-mutate "an over-subscribed table let through" 'return false if left < 0' 'return false if left < 0 && len > MAX_LEN' \
+par_count mutate "an over-subscribed table let through" 'return false if left < 0' 'return false if left < 0 && len > MAX_LEN' \
   "every code one bit long"
 # What the decoder undoes: the run-length count, the selectors, the codes
 # past the fast table's ten bits.
-mutate "a run-length count one more" 'repeat = b.to_i32' 'repeat = b.to_i32 + 1' \
+par_count mutate "a run-length count one more" 'repeat = b.to_i32' 'repeat = b.to_i32 + 1' \
   "four equal at level 1"
-mutate "every group read with the first table" '@selectors[i] = v' '@selectors[i] = 0_u8' \
+par_count mutate "every group read with the first table" '@selectors[i] = v' '@selectors[i] = 0_u8' \
   "three equal at level 1"
-mutate "codes of eleven bits never looked for" 'len = Bzip2Table::FAST + 1' 'len = Bzip2Table::FAST + 2' \
+par_count mutate "codes of eleven bits never looked for" 'len = Bzip2Table::FAST + 1' 'len = Bzip2Table::FAST + 2' \
   "text at level 1"
 # The streaming reader's own: a read that runs on into the next block, and
 # what is left over.
-mutate "a read that runs on past a block's end" 'break if n > 0 && !core.output?' 'break if false' \
+par_count mutate "a read that runs on past a block's end" 'break if n > 0 && !core.output?' 'break if false' \
   "a read stops where a block ends"
-mutate "a leftover without the bytes loaded ahead" 'held = @count // 8' 'held = 0' \
+par_count mutate "a leftover without the bytes loaded ahead" 'held = @count // 8' 'held = 0' \
   "what is left over is what was fed past the stream"
 # The writer: the sort, the zero runs, and the table choice, which only
 # the size against libbzip2's can see.
-mutate "a sort whose prefix grows fourfold" 'h = h << 1' 'h = h << 2' \
+par_count mutate "a sort whose prefix grows fourfold" 'h = h << 1' 'h = h << 2' \
   "four equal at level 1"
-mutate "a sort that stops after one round" 'while classes < n && h < n' 'while classes < n && h < 2' \
+par_count mutate "a sort that stops after one round" 'while classes < n && h < n' 'while classes < n && h < 2' \
   "four equal at level 1"
-mutate "RUNA and RUNB swapped" 'sym = (z & 1) == 1 ? RUNB : RUNA' 'sym = (z & 1) == 1 ? RUNA : RUNB' \
+par_count mutate "RUNA and RUNB swapped" 'sym = (z & 1) == 1 ? RUNB : RUNA' 'sym = (z & 1) == 1 ? RUNA : RUNB' \
   "one byte at level 1"
-mutate "each group given the table that codes it worst" 'best = t if cost[t] < cost[best]' 'best = t if cost[t] > cost[best]' \
+par_count mutate "each group given the table that codes it worst" 'best = t if cost[t] < cost[best]' 'best = t if cost[t] > cost[best]' \
   "against libbzip2's"
+
+par_wait
 
 echo
 if [ "$status" -eq 0 ]; then

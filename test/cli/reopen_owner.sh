@@ -32,7 +32,7 @@ end
 module Owner::Space
 end
 RI
-"$RIS" build "$WORK/main.ri" -o "$WORK/main" > "$WORK/log" 2>&1 ||
+"$RIS" build --no-codegen "$WORK/main.ri" -o "$WORK/main" > "$WORK/log" 2>&1 ||
   fail "warning must allow build: $(tail -10 "$WORK/log")"
 for name in Value Box Space; do
   grep -F "Cannot reopen Owner::$name here; it belongs to owner" \
@@ -46,7 +46,7 @@ sed '/^struct Owner/i\@[Reopen("reviewed value extension")]' \
   > "$WORK/marked.ri"
 # Keep the module path and source filename in agreement.
 cp "$WORK/marked.ri" "$WORK/main.ri"
-"$RIS" build "$WORK/main.ri" -o "$WORK/main" > "$WORK/log" 2>&1 ||
+"$RIS" build --no-codegen "$WORK/main.ri" -o "$WORK/main" > "$WORK/log" 2>&1 ||
   fail "marked build: $(tail -10 "$WORK/log")"
 if grep -F 'Cannot reopen Owner::' "$WORK/log"; then
   fail 'mark did not silence warning'
@@ -58,7 +58,7 @@ for mark in '@[Reopen]' '@[Reopen("")]' '@[Reopen(1)]' '@[Reopen("a", "b")]' \
   '@[Reopen(reason: "a")]' '@[Reopen("   ")]'; do
   sed "s/@\[Reopen(\"reviewed value extension\")\]/$mark/" \
     "$WORK/marked.ri" > "$WORK/main.ri"
-  if "$RIS" build "$WORK/main.ri" -o "$WORK/main" > "$WORK/log" 2>&1; then
+  if "$RIS" build --no-codegen "$WORK/main.ri" -o "$WORK/main" > "$WORK/log" 2>&1; then
     fail "accepted invalid mark $mark"
   fi
   grep -F '@[Reopen] requires one nonblank reason string' \
@@ -73,7 +73,7 @@ end
 module ::IyiFloatText
 end
 RI
-"$RIS" build "$WORK/main.ri" -o "$WORK/main" > "$WORK/log" 2>&1 ||
+"$RIS" build --no-codegen "$WORK/main.ri" -o "$WORK/main" > "$WORK/log" 2>&1 ||
   fail "prelude reopening: $(tail -10 "$WORK/log")"
 for name in Int32 Object IyiFloatText; do
   grep -F "Cannot reopen $name here; it belongs to prelude" \
@@ -85,7 +85,7 @@ module main
 import std/big
 puts 1
 RI
-"$RIS" build "$WORK/main.ri" -o "$WORK/main" > "$WORK/log" 2>&1 ||
+"$RIS" build --no-codegen "$WORK/main.ri" -o "$WORK/main" > "$WORK/log" 2>&1 ||
   fail "std import build: $(tail -10 "$WORK/log")"
 if grep -F 'Cannot reopen' "$WORK/log"; then
   fail 'std import emitted a reopening warning'
@@ -101,7 +101,7 @@ struct Local
   VALUE = 1
 end
 RI
-"$RIS" build "$WORK/main.ri" -o "$WORK/main" > "$WORK/log" 2>&1 ||
+"$RIS" build --no-codegen "$WORK/main.ri" -o "$WORK/main" > "$WORK/log" 2>&1 ||
   fail "owner build: $(tail -10 "$WORK/log")"
 if grep -F 'Cannot reopen' "$WORK/log"; then fail 'owner warning'; fi
 cat > "$WORK/main.ri" <<'RI'
@@ -111,7 +111,7 @@ def number -> Int32
   1
 end
 RI
-if "$RIS" build "$WORK/main.ri" -o "$WORK/main" > "$WORK/log" 2>&1; then
+if "$RIS" build --no-codegen "$WORK/main.ri" -o "$WORK/main" > "$WORK/log" 2>&1; then
   fail 'accepted mark on def'
 fi
 grep -F '@[Reopen] marks a class, struct or module' "$WORK/log" >/dev/null ||
@@ -130,7 +130,7 @@ extend_root
 class Root
 end
 RI
-"$RIS" build "$WORK/main.ri" -o "$WORK/main" > "$WORK/log" 2>&1 ||
+"$RIS" build --no-codegen "$WORK/main.ri" -o "$WORK/main" > "$WORK/log" 2>&1 ||
   fail "alias/macro build: $(tail -10 "$WORK/log")"
 [ "$(grep -c 'Cannot reopen Object here' "$WORK/log")" -eq 2 ] ||
   fail 'alias and macro must each warn'
@@ -144,7 +144,7 @@ class ::Object
   end
 end
 RI
-"$RIS" build "$WORK/main.ri" -o "$WORK/main" > "$WORK/log" 2>&1 ||
+"$RIS" build --no-codegen "$WORK/main.ri" -o "$WORK/main" > "$WORK/log" 2>&1 ||
   fail "nested build: $(tail -10 "$WORK/log")"
 grep -F 'Cannot reopen Int32 here' "$WORK/log" >/dev/null ||
   fail 'outer mark suppressed nested declaration'
@@ -160,11 +160,11 @@ struct Owner::Value
   @number = 1
 end
 RI
-"$RIS" build --emit-rimod "$WORK/mods" "$WORK/main.ri" \
+"$RIS" build --no-codegen --emit-rimod "$WORK/mods" "$WORK/main.ri" \
   -o "$WORK/main" > "$WORK/log" 2>&1 ||
   fail "artifact emit: $(tail -10 "$WORK/log")"
 mv "$WORK/owner.ri" "$WORK/owner.source"
-RIS_PATH="$WORK/mods:$REPO/src" "$RIS" build "$WORK/main.ri" \
+RIS_PATH="$WORK/mods:$REPO/src" "$RIS" build --no-codegen "$WORK/main.ri" \
   -o "$WORK/main" > "$WORK/log" 2>&1 ||
   fail "artifact build: $(tail -15 "$WORK/log")"
 grep -F 'Cannot reopen Owner::Value here; it belongs to owner' \
@@ -176,7 +176,7 @@ import std/colorize
 import std/colorize::{Colorize}
 puts Colorize::Object(Int32).new(1).to_s
 RI
-"$RIS" build "$WORK/main.ri" -o "$WORK/main" > "$WORK/log" 2>&1 ||
+"$RIS" build --no-codegen "$WORK/main.ri" -o "$WORK/main" > "$WORK/log" 2>&1 ||
   fail "Colorize wrapper: $(tail -10 "$WORK/log")"
 if grep -F 'Cannot reopen Object here' "$WORK/log"; then
   fail 'marked Colorize root Object warned'
@@ -255,7 +255,7 @@ for expression in '1.to_big' '1.cis' 'String.format("%d", 1)' \
   '"x".graphemes'; do
   cat "$WORK/imports" > "$WORK/main.ri"
   printf '%s\n' "$expression" >> "$WORK/main.ri"
-  if "$RIS" build "$WORK/main.ri" -o "$WORK/main" > "$WORK/log" 2>&1; then
+  if "$RIS" build --no-codegen "$WORK/main.ri" -o "$WORK/main" > "$WORK/log" 2>&1; then
     fail "import still adds a foreign member: $expression"
   fi
   grep -F 'undefined method' "$WORK/log" >/dev/null ||
@@ -284,7 +284,7 @@ module main
 import std/$library
 puts 1
 RI
-  RIS_PATH="$WORK/lib:$REPO/src" "$RIS" build "$WORK/main.ri" \
+  RIS_PATH="$WORK/lib:$REPO/src" "$RIS" build --no-codegen "$WORK/main.ri" \
     -o "$WORK/main" > "$WORK/log" 2>&1 || fail "$library warning build"
   grep -F 'Cannot reopen Object here; it belongs to prelude' \
     "$WORK/log" >/dev/null || fail "$library kept std's quiet exemption"

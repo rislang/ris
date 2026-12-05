@@ -45,10 +45,13 @@ done
 status=0
 export RIS_PATH="$REPO/src${PSEP}$REPO/samples/ris"
 
+. "$REPO/test/cli/lib/shared_program.sh"
+
 build_and_run() {
   local label="$1" name="$2"
   shift 2
-  if ! "$RIS" build "$@" -o "$WORK/$name" "$REPO/test/cli/std_reference_storage_exercise.ri" \
+  exercise_reuse "$name" && return 0
+  if ! "$RIS" build ${RIS_SHARED_PROGRAM_FLAG:+--release} "$@" -o "$WORK/$name" "$REPO/test/cli/std_reference_storage_exercise.ri" \
        >"$WORK/$name.build.log" 2>&1; then
     echo "$label: build failed"
     tail -12 "$WORK/$name.build.log"
@@ -63,10 +66,11 @@ build_and_run() {
     status=1
     return 1
   fi
+  exercise_remember "$name" || { status=1; return 1; }
   return 0
 }
 
-echo "== the std/reference_storage exercise, plain build"
+echo "== the std/reference_storage exercise, program build"
 build_and_run "plain" reference_storage-plain
 if ! grep -q "ALL CHECKS PASSED" "$WORK/reference_storage-plain.out" 2>/dev/null; then
   echo "plain: missing pass sentinel"
@@ -79,7 +83,7 @@ for phrase in \
   "== size and alignment" \
   "== stack allocation and unsafe_construct" \
   "== manual pre_initialize and initialize" \
-  "== heap allocation and custom storage" \
+  "== custom storage in place" \
   "== equality and hash" \
   "== uninitialized storage with a reference field" \
   "== string representation"; do
@@ -91,7 +95,7 @@ done
 [ "$status" -eq 0 ] && echo "  sections reported"
 
 echo
-echo "== the same program with optimisation on (--release)"
+echo "== the release program"
 build_and_run "release" reference_storage-release --release >/dev/null
 if ! grep -q "ALL CHECKS PASSED" "$WORK/reference_storage-release.out" 2>/dev/null; then
   echo "release: missing pass sentinel"

@@ -11,6 +11,14 @@ class Iyi::TapeChecker
   def self.possible_string?(type : Type?) : Bool
     return false unless type
     type = type.remove_typedef
+    if cache = type.program.ris_tape_facts.try(&.strings)
+      cache.fetch(type) { cache[type] = possible_string_uncached?(type) }
+    else
+      possible_string_uncached?(type)
+    end
+  end
+
+  private def self.possible_string_uncached?(type : Type) : Bool
     return type.union_types.any? { |part| possible_string?(part) } if type.is_a?(UnionType)
     type.to_s == "String"
   end
@@ -19,6 +27,14 @@ class Iyi::TapeChecker
   # retain their allocation ABI unless explicitly marked @[OnTape].
   # Extensions do not change the storage of the original declaration.
   def self.class_instance?(program : Program, type : Type) : Bool
+    if cache = program.ris_tape_facts.try(&.classes)
+      cache.fetch(type) { cache[type] = class_instance_uncached?(program, type) }
+    else
+      class_instance_uncached?(program, type)
+    end
+  end
+
+  private def self.class_instance_uncached?(program : Program, type : Type) : Bool
     return false unless program.tape_scopes?
     type = type.remove_typedef
     type = type.base_type if type.is_a?(VirtualType)
@@ -32,6 +48,14 @@ class Iyi::TapeChecker
   end
 
   def self.tape?(program : Program, type : Type) : Bool
+    if cache = program.ris_tape_facts.try(&.tape)
+      cache.fetch(type) { cache[type] = tape_uncached?(program, type) }
+    else
+      tape_uncached?(program, type)
+    end
+  end
+
+  private def self.tape_uncached?(program : Program, type : Type) : Bool
     type = type.remove_typedef
     return true if class_instance?(program, type)
     return true if TapeOwnerChecker.owner?(program, type)
@@ -49,7 +73,17 @@ class Iyi::TapeChecker
 
   # The tape type *type* holds, directly or through a union, a tuple or a
   # pointer, or nil.
-  def self.tape_in(program : Program, type : Type, visiting = Set(Type).new) : Type?
+  # Semantic cleanup fixes type identities before tape analysis. Cache only
+  # complete searches: a recursive search's visited set can hide a result.
+  def self.tape_in(program : Program, type : Type) : Type?
+    if cache = program.ris_tape_facts.try(&.held)
+      cache.fetch(type) { cache[type] = tape_in(program, type, Set(Type).new) }
+    else
+      tape_in(program, type, Set(Type).new)
+    end
+  end
+
+  def self.tape_in(program : Program, type : Type, visiting : Set(Type)) : Type?
     return nil unless visiting.add?(type)
     return type if tape?(program, type)
     case type

@@ -52,12 +52,16 @@ esac
 trap 'rm -rf "$WORK"' EXIT
 
 status=0
+. "$REPO/test/cli/lib/par.sh"
 export RIS_PATH="$REPO/src${PSEP}$REPO/samples/ris"
+
+. "$REPO/test/cli/lib/shared_program.sh"
 
 build_and_run() {
   local label="$1" name="$2"
   shift 2
-  if ! "$RIS" build "$@" -o "$WORK/$name" "$REPO/test/cli/std_asn1_exercise.ri" \
+  exercise_reuse "$name" && return 0
+  if ! "$RIS" build ${RIS_SHARED_PROGRAM_FLAG:+--release} "$@" -o "$WORK/$name" "$REPO/test/cli/std_asn1_exercise.ri" \
        >"$WORK/$name.build.log" 2>&1; then
     echo "$label: build failed"
     tail -12 "$WORK/$name.build.log"
@@ -72,10 +76,11 @@ build_and_run() {
     status=1
     return 1
   fi
+  exercise_remember "$name" || { status=1; return 1; }
   return 0
 }
 
-echo "== the std/asn1 exercise, plain build"
+echo "== the std/asn1 exercise, program build"
 build_and_run "plain" asn1-plain
 if ! grep -q "ALL CHECKS PASSED" "$WORK/asn1-plain.out" 2>/dev/null; then
   echo "plain: missing pass sentinel"
@@ -94,7 +99,7 @@ done
 [ "$status" -eq 0 ] && echo "  sections reported"
 
 echo
-echo "== the same program with optimisation on (--release)"
+echo "== the release program"
 build_and_run "release" asn1-release --release >/dev/null
 if ! grep -q "ALL CHECKS PASSED" "$WORK/asn1-release.out" 2>/dev/null; then
   echo "release: missing pass sentinel"
@@ -262,8 +267,13 @@ when "time"
 end
 puts "accepted"
 RIS
+# Built once; each case runs the binary.
+if ! "$RIS" build -o "$WORK/refuse" "$WORK/refuse.ri" >"$WORK/refuse.build" 2>&1; then
+  echo "  refuse.ri did not build: $(grep -m1 -E 'Error|BUG' "$WORK/refuse.build")"
+  status=1
+fi
 refuse() { # refuse <case> <phrase>
-  if "$RIS" run "$WORK/refuse.ri" -- "$1" >"$WORK/refuse.out" 2>&1; then
+  if "$WORK/refuse" "$1" >"$WORK/refuse.out" 2>&1; then
     echo "  $1 was accepted: $(tr -d '\r' <"$WORK/refuse.out" | tail -1)"
     status=1
   elif ! grep -qF -e "$2" "$WORK/refuse.out"; then
@@ -273,17 +283,18 @@ refuse() { # refuse <case> <phrase>
     echo "  $1: $(tr -d '\r' <"$WORK/refuse.out" | grep -oF -e "$2" | head -1)"
   fi
 }
-refuse indefinite "asn1: an indefinite length, which is BER's and not DER's at offset 1"
-refuse integer "asn1: an INTEGER with a redundant leading byte at offset 2"
-refuse time "asn1: a UTCTime of 3 bytes, where DER writes YYMMDDHHMMSSZ at offset 0"
+par refuse indefinite "asn1: an indefinite length, which is BER's and not DER's at offset 1"
+par refuse integer "asn1: an INTEGER with a redundant leading byte at offset 2"
+par refuse time "asn1: a UTCTime of 3 bytes, where DER writes YYMMDDHHMMSSZ at offset 0"
 
 echo
 echo "== proving the checks can fail when the module is broken"
 # prove_broken <label> <phrase> <old> <new>: the exercise must fail on a
 # copy of the module with <old> replaced, at the check that names <phrase>.
 mutations=0
+par_count() { mutations=$((mutations + 1)); par "$@"; }
 prove_broken() {
-  mutations=$((mutations + 1))
+  proof_defer "${FUNCNAME[0]}" "$@" 2>/dev/null && return 0 # proof_jobs.sh
   rm -rf "$WORK/patched"
   mkdir -p "$WORK/patched/std"
   if [ -z "$PY" ]; then
@@ -312,56 +323,58 @@ PY
     status=1
   fi
 }
-prove_broken "an indefinite length read as empty" "an indefinite length refused" \
+par_count prove_broken "an indefinite length read as empty" "an indefinite length refused" \
   '      return Asn1Error.new("an indefinite length, which is BER'"'"'s and not DER'"'"'s", at - 1)' '      size = 0'
-prove_broken "a short length taken in the long form" "a short length in the long form refused" \
+par_count prove_broken "a short length taken in the long form" "a short length in the long form refused" \
   'if long < 128' 'if false'
-prove_broken "a length's leading zero taken" "a length with a leading zero refused" \
+par_count prove_broken "a length's leading zero taken" "a length with a leading zero refused" \
   '      return Asn1Error.new("a length with a leading zero byte", at) if data[at] == 0_u8' ''
-prove_broken "a low tag number taken in the high form" "a low tag number in the high form refused" \
+par_count prove_broken "a low tag number taken in the high form" "a low tag number in the high form refused" \
   '      return Asn1Error.new("a tag number of #{tag} written in the high form", start) if tag < 0x1F' ''
-prove_broken "bytes after the value taken" "bytes after the value refused" \
+par_count prove_broken "bytes after the value taken" "bytes after the value refused" \
   'if value.end_offset != bytes.size' 'if false'
-prove_broken "a constructed INTEGER taken" "a constructed INTEGER refused" \
+par_count prove_broken "a constructed INTEGER taken" "a constructed INTEGER refused" \
   'if constructed && tag != DerTag::SEQUENCE && tag != DerTag::SET' 'if false'
-prove_broken "a redundant INTEGER byte taken" "a redundant 0x00 refused" \
+par_count prove_broken "a redundant INTEGER byte taken" "a redundant 0x00 refused" \
   'if (first == 0x00_u8 && second < 0x80_u8) || (first == 0xFF_u8 && second >= 0x80_u8)' 'if false'
 # An ENUMERATED taken for an INTEGER: the shape that let an ECDSA signature
 # with r or s tagged 0x0a verify.
-prove_broken "an ENUMERATED read as an INTEGER" "an ENUMERATED asked as an INTEGER refused" \
+par_count prove_broken "an ENUMERATED read as an INTEGER" "an ENUMERATED asked as an INTEGER refused" \
   'unless universal?(DerTag::INTEGER)' 'unless universal?(DerTag::INTEGER) || universal?(DerTag::ENUMERATED)'
-prove_broken "a subidentifier's leading 0x80 taken" "a subidentifier with a leading 0x80 refused" \
+par_count prove_broken "a subidentifier's leading 0x80 taken" "a subidentifier with a leading 0x80 refused" \
   '      return Asn1Error.new("a subidentifier with a leading 0x80 byte", at) if @data[at] == 0x80_u8' ''
-prove_broken "a set unused bit taken" "an unused bit set refused" \
+par_count prove_broken "a set unused bit taken" "an unused bit set refused" \
   'if unused > 0 && last & ((1_u8 << unused) - 1_u8) != 0_u8' 'if false'
-prove_broken "any non-zero byte read as TRUE" "a BOOLEAN of 0x01 refused" \
+par_count prove_broken "any non-zero byte read as TRUE" "a BOOLEAN of 0x01 refused" \
   'return true if byte == 0xFF_u8' 'return true if byte != 0x00_u8'
-prove_broken "UTCTime's century turning at 49" "UTCTime 49 is 2049" \
+par_count prove_broken "UTCTime's century turning at 49" "UTCTime 49 is 2049" \
   'year = yy >= 50 ? 1900 + yy : 2000 + yy' 'year = yy >= 49 ? 1900 + yy : 2000 + yy'
 # std/time's `Time.utc` panics on a day the month does not have, so without
 # this module's own check the refusal becomes that panic instead of a value.
-prove_broken "a day past the month's taken" "invalid day: 29 for year 2023 month 2" \
+par_count prove_broken "a day past the month's taken" "invalid day: 29 for year 2023 month 2" \
   'unless day >= 1 && day <= days' 'unless day >= 1 && day <= 31'
-prove_broken "a fraction's scale dropped" "a fraction of a second" \
+par_count prove_broken "a fraction's scale dropped" "a fraction of a second" \
   '        (9 - count).times { nanos = nanos * 10 }' ''
-prove_broken "a fraction ending in 0 taken" "a fraction ending in 0 refused" \
-  '        return Asn1Error.new("a GeneralizedTime fraction that ends in 0", end_offset - 2) if @data[end_offset - 2] == '"'"'0'"'"'.ord.to_u8' ''
-prove_broken "a PrintableString that takes anything" "a * in a PrintableString refused" \
+par_count prove_broken "a fraction ending in 0 taken" "a fraction ending in 0 refused" \
+  '          return keep_result(Asn1Error.new("a GeneralizedTime fraction that ends in 0", value.end_offset - 2)) if value.data[value.end_offset - 2] == '"'"'0'"'"'.ord.to_u8' ''
+par_count prove_broken "a PrintableString that takes anything" "a * in a PrintableString refused" \
   '{ |b| DerText.printable?(b) }' '{ |b| true }'
-prove_broken "an overlong UTF-8 lead taken" "an overlong form refused" \
+par_count prove_broken "an overlong UTF-8 lead taken" "an overlong form refused" \
   'if b >= 0xC2_u8 && b <= 0xDF_u8' 'if b >= 0xC0_u8 && b <= 0xDF_u8'
 # In Int32 a UniversalString's code with its top bit set was negative,
 # under the U+10FFFF bound, and `chr` panicked on it.
-prove_broken "a UniversalString's code read in Int32" "out of char range" \
+par_count prove_broken "a UniversalString's code read in Int32" "out of char range" \
   '      code = 0_i64
       width.times { |k| code = (code << 8) | @data[i + k].to_i64 }' \
   '      code = 0
       width.times { |k| code = (code << 8) | @data[i + k].to_i32 }'
-prove_broken "the walk without its depth bound" "a value 65 deep refused" \
+par_count prove_broken "the walk without its depth bound" "a value 65 deep refused" \
   '      return Asn1Error.new("a value nested deeper than #{MAX_DEPTH}", current.offset) if depth > MAX_DEPTH' ''
-prove_broken "the first two arcs split at 39" "sha256WithRSAEncryption" \
+par_count prove_broken "the first two arcs split at 39" "sha256WithRSAEncryption" \
   'head = first < 40 ? "0.#{first}" : (first < 80 ? "1.#{first - 40}" : "2.#{first - 80}")' \
   'head = first < 39 ? "0.#{first}" : (first < 79 ? "1.#{first - 39}" : "2.#{first - 79}")'
+
+par_wait
 
 echo
 if [ "$status" -eq 0 ]; then

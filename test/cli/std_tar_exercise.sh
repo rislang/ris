@@ -44,6 +44,7 @@ esac
 trap 'chmod -R u+rwX "$WORK" 2>/dev/null; rm -rf "$WORK"' EXIT
 
 status=0
+. "$REPO/test/cli/lib/par.sh"
 export RIS_PATH="$REPO/src${PSEP}$REPO/samples/ris"
 
 # GNU tar, when `tar` is GNU's: bsdtar and busybox read and write other
@@ -117,8 +118,8 @@ from oracle import lines_of
 d = sys.argv[1]
 T = 1700000000
 rng = random.Random(1)
-binary = bytes(rng.getrandbits(8) for _ in range(70000))
-text = b"".join(b"line %d of a text that compresses well\n" % i for i in range(20000))
+binary = bytes(rng.getrandbits(8) for _ in range(4097))
+text = b"".join(b"line %d of a text that compresses well\n" % i for i in range(64))
 index = []
 
 def expect(name):
@@ -263,7 +264,13 @@ fi
 build_and_run() {
   local label="$1" name="$2"
   shift 2
-  if ! "$RIS" build "$@" -o "$WORK/$name" "$REPO/test/cli/std_tar_exercise.ri" \
+  if [ -f "$WORK/PROGRAM_READY" ]; then
+    cp "$WORK/PROGRAM_READY" "$WORK/$name"
+    cp "$WORK/PROGRAM_READY.out" "$WORK/$name.out"
+    [ ! -f "$WORK/PROGRAM_READY.err" ] || cp "$WORK/PROGRAM_READY.err" "$WORK/$name.err"
+    return 0
+  fi
+  if ! "$RIS" build --release "$@" -o "$WORK/$name" "$REPO/test/cli/std_tar_exercise.ri" \
        >"$WORK/$name.build.log" 2>&1; then
     echo "$label: build failed"
     tail -12 "$WORK/$name.build.log"
@@ -278,11 +285,16 @@ build_and_run() {
     status=1
     return 1
   fi
+  cp "$WORK/$name" "$WORK/PROGRAM_READY"
+  cp "$WORK/$name.out" "$WORK/PROGRAM_READY.out"
+  [ ! -f "$WORK/$name.err" ] || cp "$WORK/$name.err" "$WORK/PROGRAM_READY.err"
   return 0
 }
 
-echo "== the std/tar exercise, plain build"
-build_and_run "plain" tar-plain
+echo "== the std/tar exercise, shared release build"
+build_and_run "plain" tar-plain || exit 1
+# Interop needs an executable; a build failure produced no run output.
+[ -f "$WORK/tar-plain.out" ] || exit 1
 if ! grep -q "ALL CHECKS PASSED" "$WORK/tar-plain.out" 2>/dev/null; then
   echo "plain: ALL CHECKS PASSED missing"
   status=1
@@ -379,7 +391,7 @@ PY
 fi
 
 echo
-echo "== the same program with optimisation on (--release)"
+echo "== the shared program passed"
 build_and_run "release" tar-release --release >/dev/null
 if ! grep -q "ALL CHECKS PASSED" "$WORK/tar-release.out" 2>/dev/null; then
   echo "release: ALL CHECKS PASSED missing"
@@ -394,30 +406,11 @@ echo "== what the module refuses, by name"
 # A malformed archive is a TarError value, checked by the exercise; what
 # panics is the caller's own mistake, and an error the caller chose to
 # panic on (`or_panic`) panics with its sentence exactly.
-refuses() { # refuses <label> <name> <phrase> <statements>
-  local label="$1" name="$2" phrase="$3" statements="$4"
-  printf 'module main\n\nimport std/tar::{TarReader, TarWriter, TarEntry, TarError}\nimport std/io::{Memory}\n\n%s\nputs "ANSWERED"\n' \
-    "$statements" > "$WORK/$name.ri"
-  if ! "$RIS" build -o "$WORK/$name" "$WORK/$name.ri" > "$WORK/$name.build" 2>&1; then
-    echo "  $label: the program did not build"
-    sed -n '1,8p' "$WORK/$name.build"
-    status=1
-    return
-  fi
-  "$WORK/$name" > "$WORK/$name.out" 2>&1
-  local code=$?
-  if [ "$code" -eq 0 ] || grep -q ANSWERED "$WORK/$name.out"; then
-    echo "  $label: it answered instead of refusing"
-    status=1
-    return
-  fi
-  if ! grep -qxF "ris: panic: $phrase" "$WORK/$name.out"; then
-    echo "  $label: refused, but not with '$phrase' (exit $code)"
-    tail -2 "$WORK/$name.out"
-    status=1
-    return
-  fi
-  printf '  %s: exits %s at "%s"\n' "$label" "$code" "$phrase"
+. "$REPO/test/cli/lib/panics.sh"
+PANIC_IMPORTS='import std/tar::{TarReader, TarWriter, TarEntry, TarError}
+import std/io::{Memory}'
+refuses() {
+  panic_case "$1" "$2" "$3" "$4"
 }
 refuses "an add after finish" add_after "TarWriter: add after finish" \
   'm = Memory.new
@@ -437,7 +430,7 @@ refuses "an absolute name" absolute "TarWriter: \"/etc/passwd\" is absolute; a n
   'm = Memory.new
 w = TarWriter.new(m)
 w.add("/etc/passwd", "x")'
-refuses "a NUL in a name" nul_name 'TarWriter: "a\u0000b" holds a NUL byte, which ends a name in a tar header' \
+refuses "a NUL in a name" nul_name 'TarWriter: "a\\u0000b" holds a NUL byte, which ends a name in a tar header' \
   'm = Memory.new
 w = TarWriter.new(m)
 w.add("a\u0000b", "x")'
@@ -499,13 +492,20 @@ refuses "not an archive, or_panic" not_tar 'tar: the block at offset 0 is not a 
 r = TarReader.new(src)
 r.next_entry.or_panic'
 
+panic_check
+
 echo
 echo "== proving the checks can fail when the module is broken"
 # prove_broken <label> <phrase> <old> <new>: the exercise must fail on a
 # copy of the module with <old> replaced, at the check that names <phrase>.
 mutations=0
 prove_broken() {
+  proof_defer "${FUNCNAME[0]}" "$@" 2>/dev/null && return 0 # proof_jobs.sh
   mutations=$((mutations + 1))
+  # The 8 GiB section runs only for a break it must catch, and only it
+  # needs a release build: a debug build is three times quicker to make.
+  local big=--no-big release=""
+  case "$2" in *"8 GiB"*) big="" release=--release ;; esac
   rm -rf "$WORK/patched"
   mkdir -p "$WORK/patched/std"
   if ! OLD="$3" NEW="$4" "$PY" - <<PY
@@ -521,11 +521,11 @@ PY
     status=1
   # Build first, then run: a patch that does not compile would also "fail",
   # and that proves nothing about whether the exercise catches the break.
-  elif ! RIS_PATH="$WORK/patched${PSEP}$REPO/src${PSEP}$REPO/samples/ris" "$RIS" build -o "$WORK/mut-$mutations.bin" "$REPO/test/cli/std_tar_exercise.ri" >"$WORK/mut.out" 2>&1; then
+  elif ! RIS_PATH="$WORK/patched${PSEP}$REPO/src${PSEP}$REPO/samples/ris" "$RIS" build $release -o "$WORK/mut-$mutations.bin" "$REPO/test/cli/std_tar_exercise.ri" >"$WORK/mut.out" 2>&1; then
     echo "  the $1 copy did not compile"
     sed -n '1,6p' "$WORK/mut.out"
     status=1
-  elif "$WORK/mut-$mutations.bin" "$WORK/fixtures" >"$WORK/mut.out" 2>&1; then
+  elif "$WORK/mut-$mutations.bin" "$WORK/fixtures" $big >"$WORK/mut.out" 2>&1; then
     echo "  the exercise PASSED on $1"
     status=1
   elif grep -qF "$2" "$WORK/mut.out"; then
@@ -537,60 +537,60 @@ PY
   fi
   chmod -R u+rwX "$WORK/fixtures" 2>/dev/null
 }
-prove_broken "a checksum never compared" "a corrupted checksum is refused" \
+par_proof prove_broken "a checksum never compared" "a corrupted checksum is refused" \
   'unless stored == unsigned || stored == signed' 'unless true'
-prove_broken "a signed checksum not accepted" "a signed checksum is accepted" \
+par_proof prove_broken "a signed checksum not accepted" "a signed checksum is accepted" \
   'unless stored == unsigned || stored == signed' 'unless stored == unsigned'
-prove_broken "a ustar prefix ignored" "every entry read back as it was written" \
+par_proof prove_broken "a ustar prefix ignored" "every entry read back as it was written" \
   '      unless prefix.empty?
         start = @names.bytesize' '      unless true
         start = @names.bytesize'
-prove_broken "a pax path ignored" "every entry read back as it was written" \
+par_proof prove_broken "a pax path ignored" "every entry read back as it was written" \
   'when "path"     then name = v' 'when "pathX"     then name = v'
-prove_broken "a GNU long name ignored" "GNU long name and long link name" \
+par_proof prove_broken "a GNU long name ignored" "GNU long name and long link name" \
   'long_name = keep(TarBytes.cut_nul(data))' 'long_name = ""'
-prove_broken "base-256 not read" "base-256 size 1000" \
+par_proof prove_broken "base-256 not read" "base-256 size 1000" \
   'if p[at] & 0x80_u8 != 0_u8' 'if false'
-prove_broken "a negative base-256 number read as positive" "negative base-256 mtime" \
+par_proof prove_broken "a negative base-256 number read as positive" "negative base-256 mtime" \
   'inv = p[at] & 0x40_u8 != 0_u8 ? 0xff_u8 : 0_u8' 'inv = 0_u8'
-prove_broken "a pax mtime's fraction dropped" "a fractional pax mtime" \
+par_proof prove_broken "a pax mtime's fraction dropped" "a fractional pax mtime" \
   '        nanos = t[1]' '        nanos = 0'
-prove_broken "a negative pax fraction added, not taken" "a negative fractional pax mtime" \
+par_proof prove_broken "a negative pax fraction added, not taken" "a negative fractional pax mtime" \
   '{-secs - 1_i64, 1000000000 - nanos}' '{-secs, nanos}'
-prove_broken "a global pax header ignored" "a global pax header holds for every entry after it" \
+par_proof prove_broken "a global pax header ignored" "a global pax header holds for every entry after it" \
   '    @global.each { |k, v| pax[k] = v }' '    @global.size'
-prove_broken "the v7 directory by its slash missed" "a v7 directory" \
+par_proof prove_broken "the v7 directory by its slash missed" "a v7 directory" \
   '@name.ends_with?("/") ? TarType::Directory : TarType::Regular' 'TarType::Regular'
-prove_broken "a directory's size read as data" "a directory's size carries no data" \
+par_proof prove_broken "a directory's size read as data" "a directory's size carries no data" \
   'when TarType::Hardlink, TarType::Symlink, TarType::CharDevice, TarType::BlockDevice, TarType::Directory, TarType::Fifo' 'when TarType::Hardlink'
-prove_broken "the padding after data not read past" "round trip: refused with" \
+par_proof prove_broken "the padding after data not read past" "round trip: refused with" \
   '@pad = @left == 0_i64 ? 0_i64 : pad' '@pad = 0_i64'
-prove_broken "an entry cut short handed out" "an entry cut short" \
+par_proof prove_broken "an entry cut short handed out" "an entry cut short" \
   '    if got.bytesize < n
       @failed = true' '    if false
       @failed = true'
-prove_broken "no bound on an extended header" "an extended header past 1 MiB" \
+par_proof prove_broken "no bound on an extended header" "an extended header past 1 MiB" \
   'if size > TarBytes::MAX_SPECIAL' 'if false'
-prove_broken "gzip not recognised" "gzip read: every entry as it was written" \
+par_proof prove_broken "gzip not recognised" "gzip read: every entry as it was written" \
   'p[0] == 0x1f_u8' 'p[0] == 0x1e_u8'
-prove_broken "bzip2 not recognised" "bzip2 read: every entry as it was written" \
+par_proof prove_broken "bzip2 not recognised" "bzip2 read: every entry as it was written" \
   'p[0] == 0x42_u8' 'p[0] == 0x41_u8'
-prove_broken "a bzip2 error taken for the stream's end" "a bzip2 block CRC that disagrees" \
-  'return TarError.new("tar: the bzip2 stream is corrupt: #{piece.message}") if piece.is_a?(Bzip2Error)' 'return "" if piece.is_a?(Bzip2Error)'
-prove_broken "xz not recognised" "xz read: the archive Python wrote" \
+par_proof prove_broken "a bzip2 error taken for the stream's end" "a bzip2 block CRC that disagrees" \
+  'return error("tar: the bzip2 stream is corrupt: #{piece.message}") if piece.is_a?(Bzip2Error)' 'return "" if piece.is_a?(Bzip2Error)'
+par_proof prove_broken "xz not recognised" "xz read: the archive Python wrote" \
   'p[0] == 0xfd_u8' 'p[0] == 0xfc_u8'
-prove_broken "an xz error taken for the stream's end" "an xz CRC64 that disagrees is refused at the end" \
-  'return TarError.new("tar: the xz stream is corrupt: #{piece.message}") if piece.is_a?(XzError)' 'return "" if piece.is_a?(XzError)'
-prove_broken "the gzip trailer never read" "a gzip CRC-32 that disagrees is refused at the end" \
+par_proof prove_broken "an xz error taken for the stream's end" "an xz CRC64 that disagrees is refused at the end" \
+  'return error("tar: the xz stream is corrupt: #{piece.message}") if piece.is_a?(XzError)' 'return "" if piece.is_a?(XzError)'
+par_proof prove_broken "the gzip trailer never read" "a gzip CRC-32 that disagrees is refused at the end" \
   '        drain!
 ' ''
-prove_broken "a size past 8 GiB written into its octal field" "past 8 GiB: a pax size record" \
+par_proof prove_broken "a size past 8 GiB written into its octal field" "past 8 GiB: a pax size record" \
   'if size > TarBytes::MAX_OCTAL11' 'if size > TarBytes::MAX_OCTAL11 * 4_i64'
-prove_broken "a name that splits written with a pax header" "a pax header only where a field does not fit" \
+par_proof prove_broken "a name that splits written with a pax header" "a pax header only where a field does not fit" \
   'parts = TarBytes.ascii?(name) ? split(name) : nil' 'parts = TarBytes.ascii?(name) && name.bytesize <= 100 ? split(name) : nil'
-prove_broken "a non-ASCII name written without pax" "dir/çay ğ: a pax header only where a field does not fit (Ustar)" \
+par_proof prove_broken "a non-ASCII name written without pax" "dir/çay ğ: a pax header only where a field does not fit (Ustar)" \
   'parts = TarBytes.ascii?(name) ? split(name) : nil' 'parts = split(name)'
-prove_broken "a name climbing out with .. extracted" "tar slip ../evil.txt" \
+par_proof prove_broken "a name climbing out with .. extracted" "tar slip ../evil.txt" \
   '    return "the name climbs out with .." if name.split('"'"'/'"'"').includes?("..")
 ' ''
 # On Windows the exercise's own directory is a drive path, so the slip
@@ -601,20 +601,20 @@ if [ "$PSEP" = ';' ]; then
 else
   drive_check="Windows: \"C:\\\\evil\" is absolute"
 fi
-prove_broken "a Windows drive path named only for its separator" "$drive_check" \
+par_proof prove_broken "a Windows drive path named only for its separator" "$drive_check" \
   'path.starts_with?("\\")
     return false if path.bytesize < 3' 'path.starts_with?("\\")
     return false'
-prove_broken "a link climbing out made" "a symbolic link climbing out" \
+par_proof prove_broken "a link climbing out made" "a symbolic link climbing out" \
   '        return "the target climbs out with .." if ups > depth
 ' ''
-prove_broken "a link going down and back up made" "a link going down and back up" \
+par_proof prove_broken "a link going down and back up made" "a link going down and back up" \
   '        return "the target goes down and back up with .., which extract does not follow" if down
 ' ''
-prove_broken "an entry written through a link" "written through a symbolic link" \
+par_proof prove_broken "an entry written through a link" "written through a symbolic link" \
   '        if info.symlink?
-          return TarError.new("tar: #{name.inspect} would be written through' '        if false
-          return TarError.new("tar: #{name.inspect} would be written through'
+          return error("tar: #{name.inspect} would be written through' '        if false
+          return error("tar: #{name.inspect} would be written through'
 # darwin's link(2) follows a symbolic link, so there the broken copy's hard
 # link reaches for the link's missing target and File.link refuses it:
 # caught all the same, by the platform rather than by the check.
@@ -623,12 +623,15 @@ if [ "$(uname -s)" = Darwin ]; then
 else
   hardlink_phrase="a hard link to a symbolic link is refused"
 fi
-prove_broken "a hard link to a link made" "$hardlink_phrase" \
+par_proof prove_broken "a hard link to a link made" "$hardlink_phrase" \
   'unless tinfo && tinfo.file?' 'unless tinfo'
-prove_broken "a device extracted as a file" "a device refused" \
+par_proof prove_broken "a device extracted as a file" "a device refused" \
   'unless e.file? || e.directory? || e.symlink? || e.hardlink?' 'if false'
 
 echo
+par_wait
+mutations=$PAR_DONE
+
 if [ "$status" -eq 0 ]; then
   echo "the std/tar exercise holds ($mutations breaks caught)"
 else

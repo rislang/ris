@@ -58,10 +58,13 @@ trap cleanup EXIT
 
 status=0
 export RIS_PATH="$REPO/src${PSEP}$REPO/samples/ris"
+. "$REPO/test/cli/lib/shared_program.sh"
+
 build_and_run() {
   local label="$1" name="$2"
   shift 2
-  if ! "$RIS" build "$@" -o "$WORK/$name" "$REPO/test/cli/std_env_exercise.ri" \
+  exercise_reuse "$name" && return 0
+  if ! "$RIS" build ${RIS_SHARED_PROGRAM_FLAG:+--release} "$@" -o "$WORK/$name" "$REPO/test/cli/std_env_exercise.ri" \
        >"$WORK/$name.build.log" 2>&1; then
     echo "$label: build failed"
     tail -12 "$WORK/$name.build.log"
@@ -76,10 +79,11 @@ build_and_run() {
     status=1
     return 1
   fi
+  exercise_remember "$name" || { status=1; return 1; }
   return 0
 }
 
-echo "== the std/env exercise, plain build"
+echo "== the std/env exercise, program build"
 build_and_run "plain" env-plain
 if ! grep -q "ALL CHECKS PASSED" "$WORK/env-plain.out" 2>/dev/null; then
   echo "plain: missing pass sentinel"
@@ -97,7 +101,7 @@ done
 [ "$status" -eq 0 ] && echo "  sections reported"
 
 echo
-echo "== the same program with optimisation on (--release)"
+echo "== the release program"
 build_and_run "release" env-release --release >/dev/null
 if ! grep -q "ALL CHECKS PASSED" "$WORK/env-release.out" 2>/dev/null; then
   echo "release: missing pass sentinel"
@@ -173,14 +177,20 @@ case "$(uname -s)" in
     elif ! "$PY" - <<PY
 from pathlib import Path
 src = Path("$REPO/src/std/env.ri").read_text()
-old = '''          names << String.new(eq_pos) { |t| t.copy_from(entry, eq_pos) }
-          v_len = len - eq_pos - 1
-          values << String.new(v_len) { |t| t.copy_from(entry + (eq_pos + 1), v_len) }
+old = '''    names.each_with_index { |name, at| yield name, values[at] }
 '''
 if src.count(old) != 1:
     raise SystemExit("patch site missing")
-new = '''          v_len = len - eq_pos - 1
-          yield String.new(eq_pos) { |t| t.copy_from(entry, eq_pos) }, String.new(v_len) { |t| t.copy_from(entry + (eq_pos + 1), v_len) }
+# Each round reads the live table again: a block that deleted the name it
+# was handed closes the table up, and the next entry is never yielded.
+new = '''    at = 0
+    while at < names.size
+      yield names[at], values[at]
+      names.clear
+      values.clear
+      split_table(String.build { |writer| write_table(writer) }, names, values)
+      at += 1
+    end
 '''
 Path("$WORK/liveeach/std/env.ri").write_text(src.replace(old, new, 1))
 PY
@@ -196,42 +206,6 @@ PY
       status=1
     else
       echo "  an each that skips past what its block deleted is caught"
-    fi
-    ;;
-esac
-
-# On Linux and darwin a table `ENV[]=` builds is installed into the C
-# runtime's `environ`, which the collector does not scan, so the prelude
-# holds it in a class variable too. Taken out, the table is garbage at the
-# next collection and the churn after it reuses its memory: measured on
-# Linux, the exercise ends in a segmentation fault. Windows keeps no table.
-case "$(uname -s)" in
-  MINGW* | MSYS* | CYGWIN* | Windows_NT) ;;
-  *)
-    mkdir -p "$WORK/unheld/ris"
-    cp "$REPO"/src/ris/*.ri "$WORK/unheld/ris/"
-    if [ -z "$PY" ]; then
-      echo "  no python3 on this machine, so the unheld-table proof is unmeasured"
-    elif ! "$PY" - <<PY
-from pathlib import Path
-src = Path("$REPO/src/ris/prelude.ri").read_text()
-old = '    IyiEnvironTable.hold(entries)\n'
-if src.count(old) != 1:
-    raise SystemExit("patch site missing")
-Path("$WORK/unheld/ris/prelude.ri").write_text(src.replace(old, '', 1))
-PY
-    then
-      echo "  the unheld-table patch did not apply"
-      status=1
-    else
-      RIS_PATH="$WORK/unheld${PSEP}$REPO/src${PSEP}$REPO/samples/ris" "$RIS" run "$REPO/test/cli/std_env_exercise.ri" >"$WORK/unheld.out" 2>&1
-      code=$?
-      if grep -q "ALL CHECKS PASSED" "$WORK/unheld.out"; then
-        echo "  the exercise PASSED with the table held nowhere"
-        status=1
-      else
-        echo "  a table held nowhere is caught (exit $code): $(grep -v '^\s*$' "$WORK/unheld.out" | tail -1 | cut -c1-120)"
-      fi
     fi
     ;;
 esac

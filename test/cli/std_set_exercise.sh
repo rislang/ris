@@ -171,6 +171,7 @@ echo "== proving the checks can fail when the algebra is broken"
 # argument names it: `-` is the prelude's, and the prelude is read from the
 # first entry of the search path that has one, so the whole of it is copied.
 prove_fails() { # prove_fails <label> <name> <phrase> <python replace-expression> [std/set.ri|ris/set.ri]
+  proof_defer "${FUNCNAME[0]}" "$@" 2>/dev/null && return 0 # proof_jobs.sh
   local label="$1" name="$2" phrase="$3" replace="$4" file="${5:-std/set.ri}"
   if [ -z "$PY" ]; then
     echo "  $label: skipped, no working python3 to make the broken copy with"
@@ -216,13 +217,13 @@ open('$WORK/$name/$file', 'w').write(broken)
 }
 
 prove_fails "intersection that unions" broken_and "assertion failed for intersection" \
-  "src.replace('result.add(v) if other.has_member?(v)', 'result.add(v)')"
+  "src.replace('a.each { |v| result.add(v) if b.has_member?(v) }', 'a.each { |v| result.add(v) }')"
 prove_fails "subset test that ignores membership" broken_subset "assertion failed for subset_of? same size" \
   "src.replace('each { |v| return false unless other.has_member?(v) }', '')"
 prove_fails "equality that ignores membership" broken_eq "assertion failed for == sees a different member" \
   "src.replace('size == other.size && subset_of?(other)', 'size == other.size')"
 prove_fails "symmetric difference missing one side" broken_xor "assertion failed for symmetric difference" \
-  "src.replace('other.each { |v| result.add(v) unless has_member?(v) }', '')"
+  "src.replace('b.each { |v| result.add(v.as(T)) unless a.has_member?(v) }', '')"
 # Equality as it was, restricted to `Set(T)`: a set of a wider element type
 # is not taken, and `Object#==` answers false for the same members.
 prove_fails "equality restricted to its own element type again" broken_eq_type "assertion failed for == of a wider element type" \

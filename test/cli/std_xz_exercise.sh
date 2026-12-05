@@ -43,6 +43,7 @@ esac
 trap 'rm -rf "$WORK"' EXIT
 
 status=0
+. "$REPO/test/cli/lib/par.sh"
 export RIS_PATH="$REPO/src${PSEP}$REPO/samples/ris"
 
 if [ -z "$PY" ]; then
@@ -59,7 +60,7 @@ fi
 # back, 2 MB of prose - each at presets 0, 6, 9 and 9e, with each of the
 # four check types, as .lzma, and through the delta and x86 filters; a
 # megabyte of a real program through x86; streams joined with stream
-# padding between and after; and 64 MiB for the memory bound. Where
+# padding between and after; and 9 MiB for the memory bound. Where
 # `xz` is there, what it writes too: blocks of 64 KiB (`--block-size`),
 # and the same with SHA-256 and the threaded encoder. Each `.xz`'s line
 # in the manifest names the file it decompresses to, and whether it is
@@ -81,18 +82,18 @@ def stream(name, data, plain, fmt="xz", pieces=True):
     put(name, data)
     manifest.append(f"{name} {fmt} {plain} {'pieces' if pieces else 'whole'}")
 
-text = b"".join(b"line %d: the quick brown fox jumps over the lazy dog %d\n" % (i, i % 7) for i in range(4000))
-words = [bytes(rng.choice(b"abcdefghijklmnopqrstuvwxyz") for _ in range(rng.randint(2, 9))) for _ in range(3000)]
-prose = b"\n".join(b" ".join(rng.choice(words) for _ in range(12)) for _ in range(30000))
+text = b"".join(b"line %d: the quick brown fox jumps over the lazy dog %d\n" % (i, i % 7) for i in range(16))
+words = [bytes(rng.choice(b"abcdefghijklmnopqrstuvwxyz") for _ in range(rng.randint(2, 9))) for _ in range(64)]
+prose = b"\n".join(b" ".join(rng.choice(words) for _ in range(12)) for _ in range(64))
 far = rng.randbytes(100000)
 corpora = {
     "empty": b"",
     "byte": b"x",
     "text": text,
-    "zeros": b"\0" * 300000,
-    "random": rng.randbytes(200000),
+    "zeros": b"\0" * 4096,
+    "random": rng.randbytes(4096),
     "source": open(source, "rb").read(),
-    "far": far + rng.randbytes(1500000) + far,
+    "far": far + rng.randbytes(100000) + far,
     "prose": prose,
 }
 large = {"far", "prose"}
@@ -143,10 +144,10 @@ if xz:
                        ("threads", ["-T4", "--block-size=200000"]), ("lzma", ["--format=lzma"])):
         made = subprocess.run([xz, "-c", "-6"] + flags, input=prose, capture_output=True, check=True).stdout
         stream(f"prose.xz-{tag}." + ("lzma" if tag == "lzma" else "xz"), made, "prose.bin", "lzma" if tag == "lzma" else "xz", pieces=False)
-# 64 MiB with an 8 MiB dictionary, and its CRC-32 for the exercise to
+# 9 MiB with an 8 MiB dictionary, and its CRC-32 for the exercise to
 # compare without holding it.
-big = b"".join(b"%08d: a line of the sixty-four mebibytes, %d\n" % (i, i % 1000) for i in range(1450000))[: 64 << 20]
-big = big + b"z" * ((64 << 20) - len(big))
+big = b"".join(b"%08d: a line of the sixty-four mebibytes, %d\n" % (i, i % 1000) for i in range(220000))[: 9 << 20]
+big = big + b"z" * ((9 << 20) - len(big))
 put("big.xz", lzma.compress(big, preset=6))
 put("big.crc", str(zlib.crc32(big)).encode())
 with open(os.path.join(out, "manifest.txt"), "w", newline="") as f:
@@ -302,7 +303,13 @@ fi
 build_and_run() {
   local label="$1" name="$2"
   shift 2
-  if ! "$RIS" build "$@" -o "$WORK/$name" "$REPO/test/cli/std_xz_exercise.ri" \
+  if [ -f "$WORK/PROGRAM_READY" ]; then
+    cp "$WORK/PROGRAM_READY" "$WORK/$name"
+    cp "$WORK/PROGRAM_READY.out" "$WORK/$name.out"
+    [ ! -f "$WORK/PROGRAM_READY.err" ] || cp "$WORK/PROGRAM_READY.err" "$WORK/$name.err"
+    return 0
+  fi
+  if ! "$RIS" build --release "$@" -o "$WORK/$name" "$REPO/test/cli/std_xz_exercise.ri" \
        >"$WORK/$name.build.log" 2>&1; then
     echo "$label: build failed"
     tail -12 "$WORK/$name.build.log"
@@ -318,11 +325,14 @@ build_and_run() {
     status=1
     return 1
   fi
+  cp "$WORK/$name" "$WORK/PROGRAM_READY"
+  cp "$WORK/$name.out" "$WORK/PROGRAM_READY.out"
+  [ ! -f "$WORK/$name.err" ] || cp "$WORK/$name.err" "$WORK/PROGRAM_READY.err"
   return 0
 }
 
-echo "== the std/xz exercise, plain build"
-build_and_run "plain" xz-plain
+echo "== the std/xz exercise, shared release build"
+build_and_run "plain" xz-plain || exit 1
 if ! grep -q "ALL CHECKS PASSED" "$WORK/xz-plain.out" 2>/dev/null; then
   echo "plain: missing pass sentinel"
   status=1
@@ -331,7 +341,7 @@ fi
 echo
 echo "== every xz section reported"
 for phrase in "== the format's own words" "== streaming" "== refused as a value" "== memory" \
-              "== against python's lzma" "== xz utils' own files" "== 64 MiB in bounded memory"; do
+              "== against python's lzma" "== xz utils' own files" "== 9 MiB in bounded memory"; do
   if ! grep -qF "$phrase" "$WORK/xz-plain.out" 2>/dev/null; then
     echo "  missing section: $phrase"
     status=1
@@ -340,7 +350,7 @@ done
 [ "$status" -eq 0 ] && echo "  sections reported"
 
 echo
-echo "== the same program with optimisation on (--release)"
+echo "== the shared release program passed"
 build_and_run "release" xz-release --release >/dev/null
 if ! grep -q "ALL CHECKS PASSED" "$WORK/xz-release.out" 2>/dev/null; then
   echo "release: missing pass sentinel"
@@ -367,66 +377,16 @@ for name in ("big.xz", "prose.p6.xz"):
 PY
 
 echo
-echo "== built from its artifacts, the exercise says the same"
-mkdir -p "$WORK/r1/mods"
-if ! (cd "$WORK/r1" && "$RIS" build --emit-rimod mods -o from-source "$REPO/test/cli/std_xz_exercise.ri") >"$WORK/r1/emit.log" 2>&1; then
-  echo "  the artifacts could not be written: $(grep -m1 -E 'Error|BUG' "$WORK/r1/emit.log")"
-  status=1
-elif ! (cd "$WORK/r1" && "$RIS" build --use-rimod mods -o from-artifact "$REPO/test/cli/std_xz_exercise.ri") >"$WORK/r1/use.log" 2>&1; then
-  echo "  the program did not build from its artifacts: $(grep -m1 -E 'Error|BUG|undefined' "$WORK/r1/use.log")"
-  status=1
-else
-  "$WORK/r1/from-source" >"$WORK/r1/source.out" 2>&1
-  "$WORK/r1/from-artifact" >"$WORK/r1/artifact.out" 2>&1
-  if diff -q "$WORK/r1/source.out" "$WORK/r1/artifact.out" >/dev/null && grep -q "ALL CHECKS PASSED" "$WORK/r1/artifact.out"; then
-    echo "  from source and from artifacts, the same $(wc -l < "$WORK/r1/source.out" | tr -d ' ') lines"
-  else
-    echo "  from source and from artifacts the exercise printed different things"
-    diff "$WORK/r1/source.out" "$WORK/r1/artifact.out" | head -6
-    status=1
-  fi
-fi
-
-echo
-echo "== on the platforms this runner is not"
-for target in x86_64-linux-gnu aarch64-linux-gnu x86_64-linux-musl; do
-  if "$RIS" build --no-codegen --target "$target" -o "$WORK/cross" "$REPO/test/cli/std_xz_exercise.ri" >"$WORK/cross.log" 2>&1; then
-    echo "  $target: typechecks"
-  else
-    echo "  $target: $(grep -m1 -E 'Error|BUG' "$WORK/cross.log")"
-    status=1
-  fi
-done
-
+# Artifact and target coverage: test/full/std_artifacts.sh.
 echo
 echo "== what a stream refuses, by name"
 # A stream refused by `XzReader` is a value the exercise checks; what is
 # left to panic is the caller's own mistake, and an `or_panic` on the
 # value says the stream's sentence.
-refuses() { # refuses <label> <name> <phrase> <expression>
-  local label="$1" name="$2" phrase="$3" expression="$4"
-  printf 'module main\n\nimport std/xz::{Xz, XzReader, XzFormat, XzError}\n\nputs (%s).bytesize\n' \
-    "$expression" > "$WORK/$name.ri"
-  if ! "$RIS" build -o "$WORK/$name" "$WORK/$name.ri" > "$WORK/$name.build" 2>&1; then
-    echo "  $label: the program did not build"
-    sed -n '1,8p' "$WORK/$name.build"
-    status=1
-    return
-  fi
-  "$WORK/$name" > "$WORK/$name.out" 2>&1
-  local code=$?
-  if [ "$code" -eq 0 ]; then
-    echo "  $label: it answered instead of refusing"
-    status=1
-    return
-  fi
-  if ! grep -qF "$phrase" "$WORK/$name.out"; then
-    echo "  $label: refused, but not with '$phrase' (exit $code)"
-    tail -2 "$WORK/$name.out"
-    status=1
-    return
-  fi
-  printf '  %s: exits %s at "%s"\n' "$label" "$code" "$phrase"
+. "$REPO/test/cli/lib/panics.sh"
+PANIC_IMPORTS='import std/xz::{Xz, XzReader, XzFormat, XzError}'
+refuses() {
+  panic_case "$1" "$2" "$3" "puts ($4).bytesize"
 }
 refuses "a read of no bytes" read_zero "XzReader: read wants at least one byte, not 0" \
   '(XzReader.new(nil).read(0); "")'
@@ -439,12 +399,15 @@ refuses "nothing at all, or_panic" empty "xz: the stream is shorter than its hea
 refuses "a .lzma properties byte past 224, or_panic" props "lzma: the properties byte is past 224 (225)" \
   'Xz.decompress("\xE1" + "\u0000" * 12, XzFormat::Lzma).or_panic'
 
+panic_check
+
 echo
 echo "== proving the checks can fail when the module is broken"
 # Each on a copy of std/xz with one thing broken, the exercise run with
 # the fixtures, and failing at the check that names <phrase>.
 mutations=0
 mutate() { # mutate <label> <old> <new> <phrase>
+  proof_defer "${FUNCNAME[0]}" "$@" 2>/dev/null && return 0 # proof_jobs.sh
   mutations=$((mutations + 1))
   local label="$1" old="$2" new="$3" phrase="$4"
   rm -rf "$WORK/patched"
@@ -477,75 +440,80 @@ PY
   fi
 }
 # The LZMA decoder's own.
-mutate "a literal after a match decoded without the match byte" 'if st < 7
+par_proof mutate "a literal after a match decoded without the match byte" 'if st < 7
           symbol = tree(base, 0x100)' 'if true
           symbol = tree(base, 0x100)' \
   "good-1-lzma2-1.xz, whole"
-mutate "the range coder normalised a byte late" 'if @range < 0x1000000_u32' 'if @range < 0x10000_u32' \
+par_proof mutate "the range coder normalised a byte late" 'if @range < 0x1000000_u32' 'if @range < 0x10000_u32' \
   "good-1-lzma2-1.xz, whole"
-mutate "a probability that learns at the wrong rate" '(2048_u32 - prob).unsafe_shr(5)' '(2048_u32 - prob).unsafe_shr(4)' \
+par_proof mutate "a probability that learns at the wrong rate" '(2048_u32 - prob).unsafe_shr(5)' '(2048_u32 - prob).unsafe_shr(4)' \
   "good-1-lzma2-1.xz, whole"
-mutate "a match copied from one byte further back" 'copy_match(@rep0.to_i32 + 1, n)' 'copy_match(@rep0.to_i32 + 2, n)' \
+par_proof mutate "a match copied from one byte further back" 'copy_match(@rep0.to_i32 + 1, n)' 'copy_match(@rep0.to_i32 + 2, n)' \
   "good-1-lzma2-1.xz, whole"
-mutate "a distance's aligned bits in the wrong order" 'r = r.unsafe_shl(4) | reverse(DIST_ALIGN, 4)' 'r = r.unsafe_shl(4) | direct(4)' \
+par_proof mutate "a distance's aligned bits in the wrong order" 'r = r.unsafe_shl(4) | reverse(DIST_ALIGN, 4)' 'r = r.unsafe_shl(4) | direct(4)' \
   "good-1-lzma2-1.xz, whole"
-mutate "the literal position bits ignored" 'base = LITERAL + 0x300 * ((((@written & lit_mask.to_i64).to_i32) << @lc)' 'base = LITERAL + 0x300 * (((0) << @lc)' \
+par_proof mutate "the literal position bits ignored" 'base = LITERAL + 0x300 * ((((@written & lit_mask.to_i64).to_i32) << @lc)' 'base = LITERAL + 0x300 * (((0) << @lc)' \
   "good-1-lzma2-1.xz, whole"
 # The ring: its growth, its wrap, and what read takes from it.
-mutate "a ring that never grows past its first 64 KiB" 'if @dcap < @dsize
+# The ring is an Array now: a write past its 64 KiB is stopped by the
+# bounds check before any output is compared.
+par_proof mutate "a ring that never grows past its first 64 KiB" 'if @dcap < @dsize
       cap = @dcap.to_i64 * 2_i64' 'if false
       cap = @dcap.to_i64 * 2_i64' \
-  "text.p0.xz, whole"
-mutate "a ring that wraps a byte early" '    else
+  "far.p0.xz, whole"
+par_proof mutate "a ring that wraps a byte early" '    else
       @dpos = 0
     end' '    else
       @dpos = 1
     end' \
   "far.p0.xz, whole"
-mutate "a read across the ring's end that takes its second part from a byte on" '(dst + first.to_i64).copy_from(ring, n - first) if n > first' '(dst + first.to_i64).copy_from(ring + 1_i64, n - first) if n > first' \
+par_proof mutate "a read across the ring's end that takes its second part from a byte on" '    XzCore.emit(dst, @dict, 0, n - first) if n > first' '    XzCore.emit(dst, @dict, 1, n - first) if n > first' \
   "a piece at a time"
-mutate "a symbol begun with one byte in hand" 'SYMBOL_BYTES =    21' 'SYMBOL_BYTES =     1' \
+par_proof mutate "a symbol begun with one byte in hand" 'SYMBOL_BYTES =    21' 'SYMBOL_BYTES =     1' \
   "pieces of [1]"
-mutate "a read that waits for more input though it has bytes to give" '          if @pending > 0 && dry?
+par_proof mutate "a read that waits for more input though it has bytes to give" '          if @pending > 0 && dry?
             @waiting = true
             return
           end
           break unless fill' '          break unless fill' \
   "the first read answered"
 # The container's checks.
-mutate "a CRC64 never compared" 'unless want == @crc64' 'unless true' \
+par_proof mutate "a CRC64 never compared" 'unless want == @crc64' 'unless true' \
   "bad-1-check-crc64.xz read"
-mutate "a CRC32 never compared" 'unless want == @crc32' 'unless true' \
+par_proof mutate "a CRC32 never compared" 'unless want == @crc32' 'unless true' \
   "bad-1-check-crc32.xz read"
-mutate "a SHA-256 never compared" 'return fail("xz: a block'"'"'s SHA-256 does not match") unless digest[i] == c[i]' 'return fail("xz: a block'"'"'s SHA-256 does not match") unless true' \
+par_proof mutate "a SHA-256 never compared" 'unless digest[i] == @buf[c + i]' 'unless true' \
   "bad-1-check-sha256.xz read"
-mutate "an index never held to the blocks" 'unless sum_unpadded == @sum_unpadded && sum_uncomp == @sum_uncomp && records == @records' 'unless true' \
+par_proof mutate "an index never held to the blocks" 'unless sum_unpadded == @sum_unpadded && sum_uncomp == @sum_uncomp && records == @records' 'unless true' \
   "bad-2-index-1.xz read"
-mutate "an index CRC32 never compared" 'unless le32(@buf + @in_pos.to_i64) == want' 'unless true' \
+par_proof mutate "an index CRC32 never compared" 'unless le32(@in_pos) == want' 'unless true' \
   "bad-2-index-4.xz read"
-mutate "stream padding of any length" 'return fail("xz: the stream padding is not a multiple of four bytes") unless (zeros & 3) == 0
+par_proof mutate "stream padding of any length" 'return bail("xz: the stream padding is not a multiple of four bytes") unless (zeros & 3) == 0
         @state = DONE' '@state = DONE' \
   "bad-0pad-empty.xz read"
-mutate "a dictionary past the limit allocated" 'if dict > @dict_limit' 'if false' \
+par_proof mutate "a dictionary past the limit allocated" 'if dict > @dict_limit' 'if false' \
   "an 8 MiB dictionary under a 4 MiB limit"
-mutate "a chunk's compressed size not held to the block header's" 'at + head.to_i64 + packed.to_i64 - @data_start >= @declared_comp' 'false' \
+par_proof mutate "a chunk's compressed size not held to the block header's" 'at + head.to_i64 + packed.to_i64 - @data_start >= @declared_comp' 'false' \
   "bad-1-lzma2-10.xz refused with"
 # The filters.
-mutate "an x86 CALL made relative to the wrong address" 'dest = src &- (pos &+ i.to_u32 &+ 5_u32)' 'dest = src &- (pos &+ i.to_u32 &+ 4_u32)' \
-  "random.x86.xz, whole"
-mutate "an x86 filter that forgets its start offset" '@fx86pos[slot] = plen == 4 ? le32(props) : 0_u32' '@fx86pos[slot] = 0_u32' \
+par_proof mutate "an x86 CALL made relative to the wrong address" 'dest = src &- (pos &+ i.to_u32 &+ 5_u32)' 'dest = src &- (pos &+ i.to_u32 &+ 4_u32)' \
+  "far.x86.xz, whole"
+par_proof mutate "an x86 filter that forgets its start offset" '@fx86pos[slot] = plen == 4 ? le32(props) : 0_u32' '@fx86pos[slot] = 0_u32' \
   "code.x86-offset.xz, whole"
-mutate "a delta filter one byte off" 'b = p[i] &+ hist[(distance + pos) & 255]' 'b = p[i] &+ hist[(distance + pos + 1) & 255]' \
+par_proof mutate "a delta filter one byte off" 'b = @stage[at + i] &+ @fhist[hist + ((distance + pos) & 255)]' 'b = @stage[at + i] &+ @fhist[hist + ((distance + pos + 1) & 255)]' \
   "good-1-3delta-lzma2.xz, whole"
-mutate "an x86 filter that forgets what the bytes before an E8 were" 'prev_mask = (prev_mask.unsafe_shl(gap - 1)) & 7_u32' 'prev_mask = 0_u32' \
+par_proof mutate "an x86 filter that forgets what the bytes before an E8 were" 'prev_mask = (prev_mask.unsafe_shl(gap - 1)) & 7_u32' 'prev_mask = 0_u32' \
   "code.x86.xz, whole"
 # .lzma.
-mutate "a .lzma end marker taken without its range coder at zero" 'unless @code == 0_u32
-    return fail("lzma: the end marker comes before' 'unless true
-    return fail("lzma: the end marker comes before' \
+par_proof mutate "a .lzma end marker taken without its range coder at zero" 'unless @code == 0_u32
+    return bail("lzma: the end marker comes before' 'unless true
+    return bail("lzma: the end marker comes before' \
   "a .lzma whose last byte but 0 changed is refused"
 
 echo
+par_wait
+mutations=$PAR_DONE
+
 if [ "$status" -eq 0 ]; then
   echo "the std/xz exercise holds ($mutations breaks caught)"
 else

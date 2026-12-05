@@ -326,6 +326,28 @@ def round_trip(label: String, data: String) -> Nil
   puts "  #{label}: #{data.bytesize} -> #{raw.bytesize} bytes, back the same three ways"
 end
 
+# Each large-corpus level can run independently in the same executable.
+def exercise_level(dir: String, name: String, level: Int32) -> {Int32, Int64}
+  plain = File.read("#{dir}/#{name}.bin")
+  t0 = __iyi_monotonic_ns
+  raw = Deflate.compress(plain, level)
+  t1 = __iyi_monotonic_ns
+  assert_true Deflate.decompress(raw) == plain, "#{name} at level #{level} reads back"
+  File.write("#{dir}/#{name}.#{level}.ri.raw", raw)
+  if name != "l_big" || level == 6
+    File.write("#{dir}/#{name}.#{level}.ri.zlib", Zlib.compress(plain, level))
+    File.write("#{dir}/#{name}.#{level}.ri.gzip", Gzip.compress(plain, level))
+  end
+  {raw.bytesize, (t1 - t0).to_i64}
+end
+
+level_args = Program.args
+if level_args.size == 4 && level_args[1] == "level"
+  size, ns = exercise_level(level_args[0], level_args[2], level_args[3].to_i)
+  puts ns
+  __iyi_exit(0)
+end
+
 puts "== round trips"
 round_trip "nothing", ""
 round_trip "one byte", "x"
@@ -884,21 +906,13 @@ if args.size > 0
   # level 6 only), for zlib to read and to size against its own; and
   # each level's time over the 10 MB.
   ["l_text", "l_source", "l_json", "l_random", "l_repeat", "l_empty", "l_one", "l_big"].each do |name|
+    next if name == "l_big" && args.size > 1 && args[1] == "split-big"
     plain = File.read("#{dir}/#{name}.bin")
     sizes = [] of Int32
     speeds = [] of String
     10.times do |level|
-      t0 = __iyi_monotonic_ns
-      raw = Deflate.compress(plain, level)
-      t1 = __iyi_monotonic_ns
-      assert_true Deflate.decompress(raw) == plain, "#{name} at level #{level} reads back"
-      File.write("#{dir}/#{name}.#{level}.ri.raw", raw)
-      if name != "l_big" || level == 6
-        File.write("#{dir}/#{name}.#{level}.ri.zlib", Zlib.compress(plain, level))
-        File.write("#{dir}/#{name}.#{level}.ri.gzip", Gzip.compress(plain, level))
-      end
-      sizes << raw.bytesize
-      ns = (t1 - t0).to_i64
+      size, ns = exercise_level(dir, name, level)
+      sizes << size
       ns = 1_i64 if ns < 1_i64
       speeds << "#{level}: #{ns // 1000000} ms, #{plain.bytesize.to_i64 * 1000_i64 // ns} MB/s".copy_to(Program.tape)
     end

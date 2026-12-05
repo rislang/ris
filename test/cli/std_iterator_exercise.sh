@@ -176,6 +176,7 @@ echo
 echo "== proving the checks can fail when an iterator mechanism is broken"
 
 prove_fails() {
+  proof_defer "${FUNCNAME[0]}" "$@" 2>/dev/null && return 0 # proof_jobs.sh
   local label="$1" dir="$2" phrase="$3" sed_script="$4"
   mkdir -p "$WORK/$dir/std"
   if [ -d "$WORK/foundation/std" ]; then

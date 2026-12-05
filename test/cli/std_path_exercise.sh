@@ -57,10 +57,13 @@ case "$(uname -s)" in
   MINGW* | MSYS* | CYGWIN* | Windows_NT) export MSYS2_ENV_CONV_EXCL="HOME;PWD" ;;
 esac
 
+. "$REPO/test/cli/lib/shared_program.sh"
+
 build_and_run() {
   local label="$1" name="$2"
   shift 2
-  if ! "$RIS" build "$@" -o "$WORK/$name" "$REPO/test/cli/std_path_exercise.ri" \
+  exercise_reuse "$name" && return 0
+  if ! "$RIS" build ${RIS_SHARED_PROGRAM_FLAG:+--release} "$@" -o "$WORK/$name" "$REPO/test/cli/std_path_exercise.ri" \
        >"$WORK/$name.build.log" 2>&1; then
     echo "$label: build failed"
     tail -12 "$WORK/$name.build.log"
@@ -75,10 +78,11 @@ build_and_run() {
     status=1
     return 1
   fi
+  exercise_remember "$name" || { status=1; return 1; }
   return 0
 }
 
-echo "== the std/path exercise, plain build"
+echo "== the std/path exercise, program build"
 build_and_run "plain" path-plain
 if ! grep -q "ALL CHECKS PASSED" "$WORK/path-plain.out" 2>/dev/null; then
   echo "plain: missing pass sentinel"
@@ -130,7 +134,7 @@ PY
 fi
 
 echo
-echo "== the same program with optimisation on (--release)"
+echo "== the release program"
 build_and_run "release" path-release --release >/dev/null
 if ! grep -q "ALL CHECKS PASSED" "$WORK/path-release.out" 2>/dev/null; then
   echo "release: missing pass sentinel"
@@ -166,6 +170,7 @@ fi
 # module is patched the way the proof above patches it, and the run's
 # output must carry *expect*.
 caught_at() {
+  proof_defer "${FUNCNAME[0]}" "$@" 2>/dev/null && return 0 # proof_jobs.sh
   local label="$1" old="$2" new="$3" expect="$4"
   rm -rf "$WORK/patched_fix" && mkdir -p "$WORK/patched_fix/std"
   OLD="$old" NEW="$new" "$PY" - <<PY
@@ -208,7 +213,7 @@ if [ -n "$PY" ]; then
   # first one a join that drops the drive reaches.
   caught_at "a root joined onto a drive path answered by itself" \
     'if own && their.nil?
-        return Path.new(concat(own, part), @kind)
+        return concat(own, part)
       end' '# a half anchor taken whole' \
     'expands onto the base'
 fi

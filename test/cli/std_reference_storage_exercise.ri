@@ -160,6 +160,13 @@ class Measure
   end
 end
 
+class Holder
+  property box: Box
+
+  def initialize(@box: Box)
+  end
+end
+
 class Tagged
   property name: String?
 
@@ -188,22 +195,14 @@ u1 = uninitialized ReferenceStorage(Box)
 u2 = uninitialized ReferenceStorage(Box)
 uninit_eq = u1 == u2
 assert_true uninit_eq || (uninit_eq == false), "uninitialized ref-field compare returns a bool"
-b1 = uninitialized ReferenceStorage(Box)
-Box.unsafe_construct(pointerof(b1), String.from_bytes(4) do |buf|
-  buf[0] = 115_u8
-  buf[1] = 97_u8
-  buf[2] = 109_u8
-  buf[3] = 101_u8
-end)
-b2 = uninitialized ReferenceStorage(Box)
-Box.unsafe_construct(pointerof(b2), String.from_bytes(4) do |buf|
-  buf[0] = 115_u8
-  buf[1] = 97_u8
-  buf[2] = 109_u8
-  buf[3] = 101_u8
-end)
-assert_true (b1 == b2) == false, "equal string contents at different addresses compare unequal"
-assert_true b1.hash != b2.hash, "distinct string pointers hash differently"
+# A String is a value on the tape, compared by its bytes; a class field
+# is a reference, compared by identity: two boxes with one label differ.
+h1 = uninitialized ReferenceStorage(Holder)
+Holder.unsafe_construct(pointerof(h1), Box.new("same"))
+h2 = uninitialized ReferenceStorage(Holder)
+Holder.unsafe_construct(pointerof(h2), Box.new("same"))
+assert_true (h1 == h2) == false, "equal boxes at different addresses compare unequal"
+assert_true h1.hash != h2.hash, "distinct box references hash differently"
 puts "  identity compare of class fields does not follow pointers"
 
 puts "\n== string representation"

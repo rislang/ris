@@ -526,6 +526,10 @@ pub class TarReader
   # What is wrong, the sentences of every TarError this reader answers;
   # only grows, so an error kept (the reader's own @failed) stays.
   @error_text: String::Builder
+  # Where `take` gathers its bytes, cleared each time: a local grown in
+  # an owner's def took fresh space per call that was never given back
+  # (TODO.md, owner-local growth), 8 GiB for an 8 GiB entry.
+  @gather: String::Builder
 
   # The archive *io* holds from where it is, plain or compressed: its
   # first block is read here, to pick the decoder.
@@ -553,6 +557,7 @@ pub class TarReader
     @pax = {} of String => String
     @entry = nil
     @error_text = String::Builder.new(128)
+    @gather = String::Builder.new(TarBytes::BLOCK)
     # The first block says whether the stream is gzip (1f 8b), bzip2
     # ("BZh" and a block-size digit) or xz (FD 37 7A 58 5A 00).
     while head.bytesize < TarBytes::BLOCK
@@ -838,18 +843,25 @@ pub class TarReader
     taken(take_text(n))
   end
 
-  # The bytes as a flat String, which moves down (SPEC 1.5); a decoder's
-  # failure sets @gather_failed.
+  # The bytes as a fresh flat String, which moves down (SPEC 1.5),
+  # gathered in @gather; a decoder's failure sets @gather_failed.
   private def take_text(n: Int32) -> String
+    gather(n)
+    @gather.to_s.dup
+  end
+
+  # Up to *n* bytes into @gather, how many came; for `skip`, which
+  # needs no copy of them.
+  private def gather(n: Int32) -> Int32
     @gather_failed = false
-    sink = ""
+    @gather.clear
     if @inflater || @bzip2 || @xz
-      pump(sink, n)
+      pump(@gather, n)
     else
-      plain(sink, n)
+      plain(@gather, n)
     end
-    @offset = @offset + sink.bytesize.to_i64
-    sink
+    @offset = @offset + @gather.bytesize.to_i64
+    @gather.bytesize
   end
 
   private def taken(text: String) -> String | TarError
@@ -913,8 +925,9 @@ pub class TarReader
     left = count
     while left > 0_i64
       n = left < 65536_i64 ? left.to_i32 : 65536
-      got = take(n)!
-      return error("tar: the archive ends inside #{what}") if got.bytesize < n
+      got = gather(n)
+      return failure if @gather_failed
+      return error("tar: the archive ends inside #{what}") if got < n
       left = left - n.to_i64
     end
     nil
@@ -1214,7 +1227,7 @@ pub class TarWriter
     header(name, "", 48_u8, size, mode, mtime, uid, gid, uname, gname)
     left = size
     while left > 0_i64
-      piece = source.read_bytes(left < 65536_i64 ? left.to_i32 : 65536)
+      piece = source.read_bytes(left < 4194304_i64 ? left.to_i32 : 4194304)
       raise "TarWriter: #{name.inspect} is to hold #{size} bytes, and its source ended after #{size - left}" if piece.empty?
       emit(piece)
       left = left - piece.bytesize.to_i64

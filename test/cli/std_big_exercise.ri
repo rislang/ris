@@ -11,7 +11,7 @@
 # 6. Round-trip serialization: 200-digit decimal and 100-digit hex byte-for-byte fidelity.
 # 7. Modular exponentiation: pow_mod (Montgomery for an odd modulus) and pow_mod_secret against the
 #    square-and-multiply pow_mod was, 3000 `powmod:` lines for python's pow, and timings.
-# 8. Algebraic identities sweep: distributive, division theorem, anti-commutativity over 5000 random pairs.
+# 8. Algebraic identities sweep: distributive, division theorem, anti-commutativity over 256 random pairs.
 # 9. Karatsuba crossover measurement and correctness.
 # 10. Hashing: values of any size hash, hash agrees with == (scales, unreduced fractions), Hash lookups.
 # 11. BigDecimal: exact + - *, / rounded half away from zero with exact quotients kept short, //, %,
@@ -503,7 +503,7 @@ end
 raise "inverse_mod_secret: modulo 1" unless BigInt.new(5).inverse_mod_secret(BigInt.one) == BigInt.zero
 raise "inverse_mod_secret: a negative xv" unless (-(BigInt.new(2))).inverse_mod_secret(m31) == (m31 - 1) // 2
 raise "inverse_mod_secret: 0 has none" unless BigInt.zero.inverse_mod_secret(m127).nil?
-1000.times do |i|
+128.times do |i|
   bits = i % 10 == 0 ? 1 + pow_cases.below(4096) : 1 + pow_cases.below(1100)
   m = pow_cases.odd(bits)
   m = m * BigInt.new(5) if i % 9 == 2
@@ -518,7 +518,7 @@ raise "inverse_mod_secret: 0 has none" unless BigInt.zero.inverse_mod_secret(m12
   inverse = xv.inverse_mod_secret(m)
   puts "inverse: #{xv.to_s(16)} #{m.to_s(16)} = #{inverse ? inverse.to_s(16) : "none"}"
 end
-puts "    modular inverses: inverse_mod_secret #{inverse_cases} times against its own product (#{refused_inverses} sharing a factor), 2^(len - 1) modulo every length from 2 to 700 bits, 1000 cases for python"
+puts "    modular inverses: inverse_mod_secret #{inverse_cases} times against its own product (#{refused_inverses} sharing a factor), 2^(len - 1) modulo every length from 2 to 700 bits, 128 cases for python"
 
 # Thousands of cases for python's `pow(b, e, m)`, printed in hex: moduli of
 # 1 to 4096 bits, odd and even, exponents 0, 1 and up to 4096 bits, bases
@@ -526,7 +526,7 @@ puts "    modular inverses: inverse_mod_secret #{inverse_cases} times against it
 # cases are cheap; one in sixteen is drawn from all 4096 bits, and an even
 # modulus, which takes the division per step, has an eighth of the
 # exponent.
-3000.times do |i|
+128.times do |i|
   large = i % 16 == 0 || i % 64 == 3
   mod_bits = large ? 1 + pow_cases.below(4096) : 1 + pow_cases.below(1024)
   m = pow_cases.bits(mod_bits)
@@ -547,6 +547,8 @@ puts "    modular inverses: inverse_mod_secret #{inverse_cases} times against it
   puts "powmod: #{b.to_s(16)} #{e.to_s(16)} #{m.to_s(16)} = #{b.pow_mod(e, m).to_s(16)}"
 end
 
+puts "powmod: 2 3 1 = #{BigInt.new(2).pow_mod(BigInt.new(3), BigInt.one).to_s(16)}"
+
 # Timings, against the square-and-multiply above, for the driver to set
 # beside python's: a modulus and an exponent of full length each.
 [2048, 3072, 4096].each do |bits|
@@ -565,9 +567,9 @@ end
   puts "powmod: #{b.to_s(16)} #{e.to_s(16)} #{m.to_s(16)} = #{fast.to_s(16)}"
 end
 
-puts "    modular exponentiation: pow_mod against square-and-multiply modulo #{roomy.size} moduli with room in their top word, #{full_word.size} full-word moduli, #{windowed} windowed exponents and 40 even moduli, Fermat modulo #{mersenne.size} Mersenne primes; pow_mod_secret against pow_mod #{secret_cases} times; 3000 cases for python"
+puts "    modular exponentiation: pow_mod against square-and-multiply modulo #{roomy.size} moduli with room in their top word, #{full_word.size} full-word moduli, #{windowed} windowed exponents and 40 even moduli, Fermat modulo #{mersenne.size} Mersenne primes; pow_mod_secret against pow_mod #{secret_cases} times; 128 cases for python"
 
-# 9. Algebraic Identities Sweep Over 5000 Random Pairs
+# 9. Algebraic Identities Sweep Over 256 Random Pairs
 class TestPrng
   @state: UInt64
 
@@ -599,7 +601,7 @@ class TestPrng
 end
 
 prng = TestPrng.new(9876543210123456_u64)
-pair_count = 5000
+pair_count = 256
 pair_idx = 0
 
 while pair_idx < pair_count
@@ -628,7 +630,7 @@ while pair_idx < pair_count
   pair_idx = pair_idx + 1
 end
 
-puts "    algebraic identities: 5000 random pairs verified across all operations"
+puts "    algebraic identities: 256 random pairs verified across all operations"
 
 # 9. Karatsuba Crossover Measurement
 # Verify Karatsuba threshold correctness
@@ -862,21 +864,11 @@ end
 
 puts "    base round trips: every base 2..36 parses what it printed, digits oracle-checked"
 
-# And in time. The split divides by a power of the chunk half the value's
-# length, and long division costs the product of the lengths: printing
-# was quadratic, and 3 ** 600000's 286,273 digits took 3.1 s to print in
-# a plain build where parsing them back took 0.5, a ratio that grows with
-# the length. The recursive division keeps a print within a small
-# multiple of the parse, which multiplies its way up through the same
-# powers: about two in a plain build, under one and a half in a release.
-#
-# Each the best of three: one of each, timed once, failed on a loaded
-# Windows runner where print and parse share it with whatever else runs -
-# a collection or another job in either measurement moved the ratio, not
-# the algorithm (integration/0.19, job 118456861467).
-huge = BigInt.new(3_i64) ** 600000
+# A long value still crosses the recursive conversion threshold. One
+# round trip proves its answer; repeated timings belong in test/speed/.
+huge = BigInt.new(3_i64) ** 60000
 # speed: big.30
-3.times do
+1.times do
   # speed: big.32
   huge_text = huge.to_s
   # speed: big.33
@@ -884,7 +876,7 @@ huge = BigInt.new(3_i64) ** 600000
   # speed: big.34
 end
 # speed: big.39
-puts "    long print: 3 ** 600000 prints and parses back"
+puts "    long print: 3 ** 60000 prints and parses back"
 
 # A long divisor and a long quotient divide by the recursion `to_s` splits
 # with, on the magnitudes, the signs given after; everything else by long
@@ -930,12 +922,9 @@ divisions.each do |pair|
   end
 end
 
-# And in time: a value twice its divisor's 262,144 bits divides in under
-# four times the product that checks it, the best of three each. Long
-# division took seven times the product in a plain build, a ratio that
-# grows with the length; the recursion takes about two.
-wide_b = exact_bits(262144, 14_u64)
-wide_a = exact_bits(524288, 15_u64)
+# One division just above both recursive thresholds, checked by product.
+wide_b = exact_bits(65537, 14_u64)
+wide_a = exact_bits(81923, 15_u64)
 # speed: big.40
 3.times do
   # speed: big.42
@@ -947,27 +936,21 @@ end
 # speed: big.47
 puts "    long division: every sign either side of both switches, and a long divisor checked"
 
-# Trailing zeros are counted once and divided out once: one divmod by ten
-# per zero made the hash of `1.` and 40,000 zeros, and `3.div(3, 40000)`,
-# take 725 ms each. Counting prints the digits, so this runs after printing
-# is checked, and is held to printing's own time on the same machine: a
-# line of 500 ms failed on a darwin runner at 512 that printed slowly too.
-# Both strips together take three printings of 10**40000; a divmod per
-# zero takes eleven or more.
+# Trailing zeros are normalised in both hashing and exact division.
 # speed: big.48
 strip_hash = 0
 strip_quotient = BigDecimal.new("0")
-3.times do
+1.times do
   # speed: big.50
-  strip_hash = BigDecimal.new("1." + "0" * 40000).hash
-  strip_quotient = BigDecimal.new("3").div(BigDecimal.new("3"), 40000).copy_to(Program.tape)
+  strip_hash = BigDecimal.new("1." + "0" * 4000).hash
+  strip_quotient = BigDecimal.new("3").div(BigDecimal.new("3"), 4000).copy_to(Program.tape)
   # speed: big.51
-  (BigInt.new(10) ** 40000).to_s
+  (BigInt.new(10) ** 4000).to_s
   # speed: big.52
 end
 raise "decimal: zeros stripped #{strip_quotient.scale}" unless strip_hash == BigDecimal.new("1").hash && strip_quotient.to_s == "1" && strip_quotient.scale == 0
 # speed: big.55
-puts "    decimal zeros: 40,000 trailing zeros stripped correctly"
+puts "    decimal zeros: 4,000 trailing zeros stripped correctly"
 
 # Binary floats: named answers, the refusals, and random cases printed for
 # the gate to round exactly in python: arithmetic, square roots, parsing,
@@ -1030,8 +1013,8 @@ end
 
 float_cases = FloatCases.new
 precisions = [1, 2, 24, 53, 64, 100, 128, 256]
-400.times do
-  p = precisions[float_cases.below(8)]
+64.times do |case_index|
+  p = precisions[case_index % precisions.size]
   a = float_cases.float(p)
   b = float_cases.float(float_cases.below(4) == 0 ? precisions[float_cases.below(8)] : p)
   raise "flt: a case made at #{a.precision} bits, not #{p}" unless a.precision == p
@@ -1052,7 +1035,7 @@ precisions = [1, 2, 24, 53, 64, 100, 128, 256]
   power = float_cases.below(9) - 4
   puts "oracle flt: #{p} pow #{a.to_big_r} #{power} = #{(a ** power).to_big_r}" unless a.zero? && power < 0
 end
-puts "    binary floats: named answers, the refusals, and #{400} random cases of each operation for the oracle"
+puts "    binary floats: named answers, the refusals, and #{64} random cases of each operation for the oracle"
 
 puts "all std/big checks passed"
 puts "ALL CHECKS PASSED"

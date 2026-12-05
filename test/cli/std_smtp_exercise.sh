@@ -47,6 +47,7 @@ esac
 trap 'rm -rf "$WORK"' EXIT
 
 status=0
+. "$REPO/test/cli/lib/par.sh"
 export RIS_PATH="$REPO/src${PSEP}$REPO/samples/ris"
 
 build_and_run() {
@@ -72,6 +73,8 @@ build_and_run() {
 
 echo "== the std/smtp exercise, plain build"
 build_and_run "plain" smtp-plain
+# Interop needs an executable; a build failure produced no run output.
+[ -f "$WORK/smtp-plain.out" ] || exit 1
 if ! grep -q "ALL CHECKS PASSED" "$WORK/smtp-plain.out" 2>/dev/null; then
   echo "plain: missing pass sentinel"
   status=1
@@ -87,13 +90,16 @@ for phrase in "== a whole session" "== dot-stuffing" "== reply codes" "== EHLO a
 done
 [ "$status" -eq 0 ] && echo "  sections reported"
 
-echo
-echo "== the same program with optimisation on (--release)"
-build_and_run "release" smtp-release --release >/dev/null
-if ! grep -q "ALL CHECKS PASSED" "$WORK/smtp-release.out" 2>/dev/null; then
-  echo "release: missing pass sentinel"
-  status=1
-fi
+release_step() {
+  echo
+  echo "== the same program with optimisation on (--release)"
+  build_and_run "release" smtp-release --release >/dev/null
+  if ! grep -q "ALL CHECKS PASSED" "$WORK/smtp-release.out" 2>/dev/null; then
+    echo "release: missing pass sentinel"
+    status=1
+  fi
+}
+par release_step
 
 # One SMTP session, written by hand: the server says what its scenario
 # has it say, checks AUTH's credentials, undoes DATA's dots, and writes
@@ -133,7 +139,7 @@ def line():
     if got: record["heard"].append(got.decode("utf-8", "replace").rstrip("\r\n"))
     return got
 if scenario == "silent":
-    time.sleep(4)
+    line()  # The client closes when its read deadline expires.
     done()
 say("220-test.example ESMTP ready\r\n220 written in Python\r\n")
 while True:
@@ -277,6 +283,8 @@ session() {
   "$PY" "$WORK/judge.py" "$2" "$WORK/log.json" "$WORK/client.out"
 }
 
+session_step() { session "$@" || status=1; }
+
 SCENARIOS="plain starttls tls cram bad-password reject drop drop-data silent wrong-cert utf8"
 
 echo
@@ -323,8 +331,9 @@ PY
   for scenario in $SCENARIOS; do
     roots="$WORK/certs/roots.pem"
     [ "$scenario" = wrong-cert ] && roots="$WORK/certs/other-roots.pem"
-    session "$WORK/smtp-plain" "$scenario" "$roots" || status=1
+    par session_step "$WORK/smtp-plain" "$scenario" "$roots"
   done
+  par_wait
 fi
 
 echo
@@ -339,36 +348,51 @@ import std/mail::{Mail}
 
 # A session to a listener that never answers, which these never reach.
 listener = IyiSocket.listen("127.0.0.1", 0)
-client = SmtpClient.new(IyiSocket.connect("127.0.0.1", listener.local_port).or_panic, "localhost", "client.example", 1000)
+client = SmtpClient.new("127.0.0.1", listener.local_port, SmtpSecurity::Cleartext, nil, "client.example", 1000)
 case Program.args[0]
 when "timeout"
-  SmtpClient.connect("127.0.0.1", 25, SmtpSecurity::Cleartext, TlsConfig.new, nil, 0)
+  c = SmtpClient.new("127.0.0.1", 25, SmtpSecurity::Cleartext, nil, nil, 0)
+  nil
 when "helo"
-  SmtpClient.connect("127.0.0.1", 25, SmtpSecurity::Cleartext, TlsConfig.new, "two words")
+  c2 = SmtpClient.new("127.0.0.1", 25, SmtpSecurity::Cleartext, nil, "two words")
+  nil
 when "no-recipients"
   client.send("a@x.test", [] of String, "x")
+  nil
 when "angle"
   client.send("a@x.test", ["b@x.test>"], "x")
+  nil
 when "command-break"
   client.command("NOOP\r\nRSET")
+  nil
 when "password-break"
   client.auth("ann", "pass\r\nQUIT")
+  nil
 when "no-from"
   m = Mail::Message.new
   m.to << Mail::Address.new("b@x.test")
   client.send(m)
+  nil
 when "no-date"
-  m = Mail::Message.new
-  m.from = Mail::Address.new("a@x.test")
-  m.to << Mail::Address.new("b@x.test")
-  client.send(m)
+  m2 = Mail::Message.new
+  m2.from = Mail::Address.new("a@x.test")
+  m2.to << Mail::Address.new("b@x.test")
+  client.send(m2)
+  nil
 when "or-panic"
-  SmtpClient.connect("127.0.0.1", listener.local_port, SmtpSecurity::Cleartext, TlsConfig.new, nil, 300).or_panic
+  c3 = SmtpClient.new("127.0.0.1", listener.local_port, SmtpSecurity::Cleartext, nil, nil, 300)
+  c3.connect.or_panic
+  nil
 end
 puts "accepted"
 RIS
+# Built once; each case runs the binary.
+if ! "$RIS" build -o "$WORK/refuse" "$WORK/refuse.ri" >"$WORK/refuse.build" 2>&1; then
+  echo "  refuse.ri did not build: $(grep -m1 -E 'Error|BUG' "$WORK/refuse.build")"
+  status=1
+fi
 refuse() { # refuse <case> <phrase>
-  if "$RIS" run "$WORK/refuse.ri" -- "$1" >"$WORK/refuse.out" 2>&1; then
+  if "$WORK/refuse" "$1" >"$WORK/refuse.out" 2>&1; then
     echo "  $1 was accepted: $(tr -d '\r' <"$WORK/refuse.out" | tail -1)"
     status=1
   elif ! grep -qF -e "$2" "$WORK/refuse.out"; then
@@ -378,16 +402,17 @@ refuse() { # refuse <case> <phrase>
     echo "  $1: $(tr -d '\r' <"$WORK/refuse.out" | grep -oF -e "$2" | head -1)"
   fi
 }
-refuse timeout "SMTP: a timeout is a count of milliseconds, at least 1, not 0"
-refuse helo "SMTP: the EHLO name \"two words\" is not a name"
-refuse no-recipients "SMTP: a message with no recipients"
-refuse angle "SMTP: \"b@x.test>\" is not an address to put in angle brackets"
-refuse command-break "SMTP: a command holds a line break"
-refuse password-break "SMTP: a user name or password holds a line break"
-refuse no-from "SMTP: a message has no From"
-refuse no-date "mail: a message has no Date"
+par refuse timeout "SMTP: a timeout is a count of milliseconds, at least 1, not 0"
+par refuse helo "SMTP: the EHLO name \"two words\" is not a name"
+par refuse no-recipients "SMTP: a message with no recipients"
+par refuse angle "SMTP: \"b@x.test>\" is not an address to put in angle brackets"
+par refuse command-break "SMTP: a command holds a line break"
+par refuse password-break "SMTP: a user name or password holds a line break"
+par refuse no-from "SMTP: a message has no From"
+par refuse no-date "mail: a message has no Date"
 # An error value is not a panic until it is asked to be one.
-refuse or-panic "SMTP: reading from 127.0.0.1 failed: cannot read from socket: timed out"
+par refuse or-panic "SMTP: reading from 127.0.0.1 failed: cannot read from socket: timed out"
+par_wait
 
 echo
 echo "== proving the checks can fail when the module is broken"
@@ -396,6 +421,7 @@ echo "== proving the checks can fail when the module is broken"
 # names <phrase> - or, given a scenario, the client against the Python
 # server must, saying <phrase>.
 prove_broken() {
+  proof_defer "${FUNCNAME[0]}" "$@" 2>/dev/null && return 0 # proof_jobs.sh
   if [ -z "$PY" ]; then
     echo "  no python3 on this machine, so the $1 proof is unmeasured"
     return
@@ -435,65 +461,66 @@ PY
     status=1
   fi
 }
-prove_broken "a dot at a line's start sent once" "a lone dot" \
+par_proof prove_broken "a dot at a line's start sent once" "a lone dot" \
   'io.push(46_u8) if start && b == 46_u8' 'io.push(46_u8) if false && b == 46_u8'
-prove_broken "a bare LF sent bare" "LF and CR become CRLF" \
+par_proof prove_broken "a bare LF sent bare" "LF and CR become CRLF" \
   '        io << "\r\n"
         i = i + 1 if b == 13_u8' '        io.push(b)
         i = i + 1 if b == 13_u8'
-prove_broken "a reply's continuation taken for its end" "EHLO was refused: 220 second line" \
-  'return SmtpReply.new(code, lines) unless line.bytesize > 3 && p[3] == 45_u8' 'return SmtpReply.new(code, lines)'
-prove_broken "codes that disagree taken" "a reply whose codes disagree" \
+par_proof prove_broken "a reply's continuation taken for its end" "EHLO was refused: 220 second line" \
+  'return SmtpReply.new(code, lines[start, lines.size - start]) unless line.bytesize > 3 && p[3] == 45_u8' 'return SmtpReply.new(code, lines[start, lines.size - start])'
+par_proof prove_broken "codes that disagree taken" "a reply whose codes disagree" \
   'if code != 0 && this != code' 'if false'
-prove_broken "EHLO's first line taken for an extension" "the greeting line of EHLO is not an extension" \
+par_proof prove_broken "EHLO's first line taken for an extension" "the greeting line of EHLO is not an extension" \
   '      if i > 0
         space = line.index' '      if i >= 0
         space = line.index'
-prove_broken "a refused recipient passed over" "a refused recipient is its 550" \
-  'unless answer.code == 250 || answer.code == 251' 'unless true'
-prove_broken "no RSET after a refused recipient" "the server waited for \"RSET\"" \
+par_proof prove_broken "a refused recipient passed over" "a refused recipient is its 550" \
+  'unless recipient_reply.code == 250 || recipient_reply.code == 251' 'unless true'
+par_proof prove_broken "no RSET after a refused recipient" "the server waited for \"RSET\"" \
   '        reset = command("RSET")
-        return reset if reset.is_a?(SmtpError)' '        reset = nil'
-prove_broken "HELO never tried" "EHLO was refused: 502" \
+        return retain(reset) if reset.is_a?(SmtpError)' '        reset = nil'
+par_proof prove_broken "HELO never tried" "EHLO was refused: 502" \
   'if answer.code == 500 || answer.code == 502 || answer.code == 504' 'if false'
-prove_broken "SIZE not asked of the server" "the server waited for \"MAIL FROM:<ANN@EXAMPLE.COM> SIZE=\"" \
+par_proof prove_broken "SIZE not asked of the server" "the server waited for \"MAIL FROM:<ANN@EXAMPLE.COM> SIZE=\"" \
   'params = " SIZE=#{wire.bytesize}" + params' 'params = "" + params'
-prove_broken "8-bit data sent without 8BITMIME" "8-bit data is not sent to a server without 8BITMIME" \
+par_proof prove_broken "8-bit data sent without 8BITMIME" "8-bit data is not sent to a server without 8BITMIME" \
   '      elsif !wide
         return SmtpError.new("the message has bytes past ASCII' '      elsif false
         return SmtpError.new("the message has bytes past ASCII'
-prove_broken "SMTPUTF8 not asked for" "MAIL FROM asks for SMTPUTF8" \
+par_proof prove_broken "SMTPUTF8 not asked for" "MAIL FROM asks for SMTPUTF8" \
   'params = params + " SMTPUTF8"' 'params = params + ""'
-prove_broken "a password sent in the clear" "AUTH over cleartext is refused" \
+par_proof prove_broken "a password sent in the clear" "AUTH over cleartext is refused" \
   'unless tls? || @cleartext_auth' 'unless true'
-prove_broken "PLAIN without its first NUL" "PLAIN's message is NUL, user, NUL, password" \
+par_proof prove_broken "PLAIN without its first NUL" "PLAIN's message is NUL, user, NUL, password" \
   'Base64.encode("\u0000" + user + "\u0000" + password)' 'Base64.encode(user + "\u0000" + password)'
-prove_broken "CRAM-MD5 keyed with the challenge" "RFC 2195's response to its challenge" \
+par_proof prove_broken "CRAM-MD5 keyed with the challenge" "RFC 2195's response to its challenge" \
   'HMAC.hexdigest(MD5, password, challenge)' 'HMAC.hexdigest(MD5, challenge, password)'
-prove_broken "a reply line unbounded" "a line too long" \
-  'if (nl || @held.bytesize) > MAX_LINE + 1' 'if false'
-prove_broken "a reply unbounded in lines" "a reply too long" \
-  'if lines.size >= MAX_LINES' 'if false'
-prove_broken "bytes after STARTTLS's 220 taken" "bytes after STARTTLS's 220" \
-  'unless @held.empty?' 'if false'
-prove_broken "STARTTLS not required" "and heard \"STARTTLS" \
+par_proof prove_broken "a reply line unbounded" "a line too long" \
+  'if (nl || held.bytesize) > MAX_LINE + 1' 'if false'
+par_proof prove_broken "a reply unbounded in lines" "a reply too long" \
+  'if lines.size - start >= MAX_LINES' 'if false'
+par_proof prove_broken "bytes after STARTTLS's 220 taken" "bytes after STARTTLS's 220" \
+  'unless @read_at == @input.bytesize' 'if false'
+par_proof prove_broken "STARTTLS not required" "and heard \"STARTTLS" \
   'unless @extensions.has_key?("STARTTLS")' 'if false'
-prove_broken "no timeout on a read" "a server that says nothing times out" \
+par_proof prove_broken "no timeout on a read" "a server that says nothing times out" \
   'socket.read_timeout_ms = timeout_ms' 'socket.read_timeout_ms = nil'
 if [ -n "$SCENARIOS" ]; then
-  prove_broken "no EHLO after STARTTLS" "starttls:" \
+  par_proof prove_broken "no EHLO after STARTTLS" "starttls:" \
     '      problem = secure(config)
       return problem if problem
       problem = hello' '      problem = secure(config)
       return problem if problem
       problem = nil' starttls
-  prove_broken "the handshake skipped after STARTTLS" "starttls:" \
+  par_proof prove_broken "the handshake skipped after STARTTLS" "starttls:" \
     '      problem = secure(config)
       return problem if problem
       problem = hello' '      problem = nil
       return problem if problem
       problem = hello' starttls
 fi
+par_wait
 
 echo
 if [ "$status" -eq 0 ]; then

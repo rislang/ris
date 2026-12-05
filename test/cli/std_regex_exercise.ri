@@ -432,6 +432,8 @@ assert_true named["year"] == "2024" && named["month"] == "06" && names == {1 => 
 assert_true Regex.compile("(a)(?:b)(?<c>c)").capture_count == 2, "a non-capturing group is not counted"
 wide = must(Regex.compile("リ(ス)").match("クリスタル"))
 assert_true wide.begin(0) == 1 && wide.end(0) == 3 && wide.begin(1) == 2, "begin and end count characters"
+ill_formed = must(Regex.compile("x").match("\x80x"))
+assert_true ill_formed.begin(0) == 1 && ill_formed.end(0) == 2, "an ill-formed byte is one character before a match"
 assert_true wide.byte_begin(0) == 3 && wide.byte_end(0) == 9 && wide.byte_begin(1) == 6, "byte_begin and byte_end count bytes"
 assert_str "ク", wide.pre_match, "pre_match on multi-byte text"
 assert_str "タル", wide.post_match, "post_match on multi-byte text"

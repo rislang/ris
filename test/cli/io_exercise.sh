@@ -79,6 +79,7 @@ echo
 echo "== the checks fail when the mechanism is broken"
 
 prove_fails() {
+  proof_defer "${FUNCNAME[0]}" "$@" 2>/dev/null && return 0 # proof_jobs.sh
   local label="$1" dir="$2" phrase="$3" script="$4"
   local file="${5:-io.ri}"
   mkdir -p "$WORK/$dir/ris"

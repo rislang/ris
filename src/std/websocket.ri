@@ -1018,7 +1018,7 @@ pub class WebSocket
   # the next must fall in (§3 of RFC 3629: no overlong forms, no
   # surrogates, nothing past U+10FFFF) packed into one number otherwise;
   # -1 once a byte is wrong. A text message is whole when it ends at 0.
-  protected def self.utf8_scan(src, at: Int32, count: Int32, state: Int32) -> Int32
+  protected def self.utf8_scan(src: String | Array(UInt8), at: Int32, count: Int32, state: Int32) -> Int32
     return -1 if state < 0
     need = state & 255
     low = (state >> 8) & 255

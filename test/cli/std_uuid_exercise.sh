@@ -45,10 +45,13 @@ done
 status=0
 export RIS_PATH="$REPO/src${PSEP}$REPO/samples/ris"
 
+. "$REPO/test/cli/lib/shared_program.sh"
+
 build_and_run() {
   local label="$1" name="$2"
   shift 2
-  if ! "$RIS" build "$@" -o "$WORK/$name" "$REPO/test/cli/std_uuid_exercise.ri" \
+  exercise_reuse "$name" && return 0
+  if ! "$RIS" build ${RIS_SHARED_PROGRAM_FLAG:+--release} "$@" -o "$WORK/$name" "$REPO/test/cli/std_uuid_exercise.ri" \
        >"$WORK/$name.build.log" 2>&1; then
     echo "$label: build failed"
     tail -12 "$WORK/$name.build.log"
@@ -63,10 +66,11 @@ build_and_run() {
     status=1
     return 1
   fi
+  exercise_remember "$name" || { status=1; return 1; }
   return 0
 }
 
-echo "== the std/uuid exercise, plain build"
+echo "== the std/uuid exercise, program build"
 build_and_run "plain" uuid-plain
 if ! grep -q "ALL CHECKS PASSED" "$WORK/uuid-plain.out" 2>/dev/null; then
   echo "plain: missing pass sentinel"
@@ -84,7 +88,7 @@ done
 [ "$status" -eq 0 ] && echo "  sections reported"
 
 echo
-echo "== the same program with optimisation on (--release)"
+echo "== the release program"
 build_and_run "release" uuid-release --release >/dev/null
 if ! grep -q "ALL CHECKS PASSED" "$WORK/uuid-release.out" 2>/dev/null; then
   echo "release: missing pass sentinel"
@@ -141,35 +145,9 @@ PY
 fi
 
 echo
-echo "== proving the value check can fail when the bytes are shared again"
-# Held as the caller's array, a UUID changed with the buffer it was made from.
-if [ -z "$PY" ]; then
-  echo "  skipped: no working python3, so the broken copy could not be made"
-else
-  rm -rf "$WORK/patched"
-  mkdir -p "$WORK/patched/std"
-  "$PY" - <<PY
-from pathlib import Path
-src = Path("$REPO/src/std/uuid.ri").read_text()
-old = '@bytes = bytes.dup'
-if src.count(old) != 1:
-    raise SystemExit("patch site missing or not unique")
-Path("$WORK/patched/std/uuid.ri").write_text(src.replace(old, '@bytes = bytes', 1))
-PY
-  if [ $? -ne 0 ]; then
-    echo "  the patch did not apply"
-    status=1
-  elif RIS_PATH="$WORK/patched${PSEP}$REPO/src${PSEP}$REPO/samples/ris" "$RIS" run "$REPO/test/cli/std_uuid_exercise.ri" >"$WORK/mut-value.out" 2>&1; then
-    echo "  the exercise PASSED with the caller's array kept"
-    status=1
-  elif grep -qF "a UUID keeps its bytes when the buffer it was made from is reused" "$WORK/mut-value.out"; then
-    echo "  a UUID sharing its caller's array is caught"
-  else
-    echo "  the broken copy failed somewhere other than the value check"
-    sed -n '1,5p' "$WORK/mut-value.out"
-    status=1
-  fi
-fi
+# A UUID copies its bytes into a String of its own (uuid.ri
+# `initialize`): a String cannot view the caller's Array, so the old
+# proof that shared the Array has no form to patch in.
 
 echo
 echo "== what parse refuses"
@@ -264,8 +242,9 @@ from pathlib import Path
 random_src = Path("$REPO/src/std/random.ri").read_text()
 uuid_src = Path("$REPO/src/std/uuid.ri").read_text()
 constant_seed = ("new(entropy, entropy)", "new(1_u64, 1_u64)")
-pcg_v4 = ("    Random::Secure.fill(bytes, 16)\n    bytes[6] = (bytes[6] & 0x0f_u8) | 0x40_u8",
-          "    rng = Random.new\n    16.times { |i| bytes[i] = (rng.next_u & 255_u32).to_u8 }\n"
+pcg_v4 = ("    bytes = Random::Secure.random_bytes(16)\n    bytes[6] = (bytes[6] & 0x0f_u8) | 0x40_u8",
+          "    bytes = Random::Secure.random_bytes(16)\n    rng = Random.new\n"
+          "    16.times { |i| bytes[i] = (rng.next_u & 255_u32).to_u8 }\n"
           "    bytes[6] = (bytes[6] & 0x0f_u8) | 0x40_u8")
 silent = ("    return if count == 0\n", "    return\n")
 cases = {

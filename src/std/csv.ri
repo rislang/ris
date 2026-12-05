@@ -537,9 +537,11 @@ pub class CSVReader
 
   # The reader's one error, its message in the reader's own builder.
   private def bail(text: String, line: Int32, column: Int32) -> CSVError
-    @message.clear
+    # Appended, never cleared: a row or header read before may still
+    # be in use, and a clear would shrink the storage under it.
+    from = @message.length
     @message.append(text)
-    error = CSVError.new(@message.finish, line, column)
+    error = CSVError.new(@message.finish[from, @message.length - from], line, column)
     @failed = error
     @done = true
     error
@@ -728,10 +730,10 @@ pub class CSVReader
 
   private def read_failed -> CSVError
     @read_failed = false
-    @message.clear
+    from = @message.length
     @message << "csv: the stream's read failed at line " << @line
     @message << ", column " << @column
-    error = CSVError.new(@message.finish, @line, @column)
+    error = CSVError.new(@message.finish[from, @message.length - from], @line, @column)
     @failed = error
     @done = true
     error
@@ -740,10 +742,10 @@ pub class CSVReader
   # Written straight into the reader's builder: the refusal is the
   # reader's, not this def's scratch.
   private def too_long -> CSVError
-    @message.clear
+    from = @message.length
     @message << "csv: the field at line " << @line << ", column " << @column
     @message << " is past the 2147483647 bytes a string holds"
-    error = CSVError.new(@message.finish, @line, @column)
+    error = CSVError.new(@message.finish[from, @message.length - from], @line, @column)
     @failed = error
     @done = true
     error

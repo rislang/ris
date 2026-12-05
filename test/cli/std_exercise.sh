@@ -41,6 +41,7 @@ esac
 trap 'rm -rf "$WORK"' EXIT
 
 status=0
+. "$REPO/test/cli/lib/par.sh"
 
 run_case() {
   local label="$1" name="$2"
@@ -92,6 +93,7 @@ echo
 echo "== proving the checks can fail when foundation is broken"
 
 prove_fails() {
+  proof_defer "${FUNCNAME[0]}" "$@" 2>/dev/null && return 0 # proof_jobs.sh
   local label="$1" dir="$2" file="$3" phrase="$4" sed_script="$5"
   mkdir -p "$WORK/$dir/std"
   cp -R "$REPO/src/std/." "$WORK/$dir/std/"
@@ -122,36 +124,36 @@ prove_fails() {
 }
 
 # 1. Comparable operator < inverted
-prove_fails "Comparable < inverted" no_lt "traits.ri" "Comparable: <" \
+par_proof prove_fails "Comparable < inverted" no_lt "traits.ri" "Comparable: <" \
   's/(self <=> other) < 0/(self <=> other) > 0/'
 
 # 2. Comparable clamp broken (returns max instead of min when low)
-prove_fails "Comparable clamp broken" no_clamp "traits.ri" "Comparable: clamp min" \
+par_proof prove_fails "Comparable clamp broken" no_clamp "traits.ri" "Comparable: clamp min" \
   's/return min if self < min/return max if self < min/'
 
 # 3. Enumerable present? inverted
-prove_fails "Enumerable present? inverted" no_present "enumerable.ri" "enum: present? true" \
+par_proof prove_fails "Enumerable present? inverted" no_present "enumerable.ri" "enum: present? true" \
   's/!empty?/empty?/'
 
 # 4. Enumerable minmax inverted
-prove_fails "Enumerable minmax inverted" no_minmax "enumerable.ri" "enum: minmax? min" \
+par_proof prove_fails "Enumerable minmax inverted" no_minmax "enumerable.ri" "enum: minmax? min" \
   's/{low, high}/{high, low}/'
 
 # 5. Enumerable each_cons_pair skips yields
-prove_fails "Enumerable each_cons_pair broken" no_cons_pair "enumerable.ri" "enum: each_cons_pair" \
+par_proof prove_fails "Enumerable each_cons_pair broken" no_cons_pair "enumerable.ri" "enum: each_cons_pair" \
   's/yield previous\.as(Elem), e if started/previous = nil/'
 
 # 6. Enumerable to_h corrupted
-prove_fails "Enumerable to_h corrupted" no_to_h "enumerable.ri" "enum: to_h" \
+par_proof prove_fails "Enumerable to_h corrupted" no_to_h "enumerable.ri" "enum: to_h" \
   's/result\[pair\[0\]\] = pair\[1\]/result[pair[0]] = 0/'
 
 # 6b. `take` pulling past the nth element again: with the guard for a
 #     zero count gone, `take(0)` pulls an element and keeps it.
-prove_fails "take(0) pulls an element" take_zero_pulls "enumerable.ri" "enum: take pulls no element past the nth" \
+par_proof prove_fails "take(0) pulls an element" take_zero_pulls "enumerable.ri" "enum: take pulls no element past the nth" \
   's/^    return result if n == 0$/    result/'
 
 # 7. String hash_key is the length
-prove_fails "Hashable String hash_key is length" no_strhash "traits.ri" "Hashable: String hash_key is the string" \
+par_proof prove_fails "Hashable String hash_key is length" no_strhash "traits.ri" "Hashable: String hash_key is the string" \
   's/hash # FNV, not the length/size/'
 
 # 8. The rest of the tower's `hash`, which `impl Hashable` promised and did
@@ -159,62 +161,62 @@ prove_fails "Hashable String hash_key is length" no_strhash "traits.ri" "Hashabl
 #    `Int8#hash` was `Object#hash` — the type's id, one slot for every value
 #    of the type. Renaming the definition puts the program back where it was,
 #    and `Int8` is the first of the six the exercise asks.
-prove_fails "the tower's hash falls back to the type id" no_inthash "int.ri" "hash: Int8 values differ" \
+par_proof prove_fails "the tower's hash falls back to the type id" no_inthash "int.ri" "hash: Int8 values differ" \
   's/def hash -> Int32/def hash_elsewhere -> Int32/'
 
 # 9. The same for `Float32`, whose `hash` lives in `std/float`. `Float64`'s
 #    is the prelude's, as every prelude type's is, so a table of doubles
 #    spreads without an import.
-prove_fails "Float32 hash falls back to the type id" no_floathash "float.ri" "hash: Float32 values differ" \
+par_proof prove_fails "Float32 hash falls back to the type id" no_floathash "float.ri" "hash: Float32 values differ" \
   's/def hash -> Int32/def hash_elsewhere -> Int32/'
 
 # 10. And the import itself is load-bearing, not decoration: `std/traits` is
 #     the only module this exercise imports for the scalars, so taking the
 #     `std/float` line out of it leaves `Float32` hashing to its type id
 #     however complete `std/float` is.
-prove_fails "traits without its std/float import" no_floatimport "traits.ri" "hash: Float32 values differ" \
+par_proof prove_fails "traits without its std/float import" no_floatimport "traits.ri" "hash: Float32 values differ" \
   's|^import std/float$||'
 
 # 11. A list built by `appended` handed to the copying constructor, which is
 #     the second of the three copies an append used to make.
-prove_fails "an append that copies twice" no_owning "list.ri" "list: an append copies the list once" \
+par_proof prove_fails "an append that copies twice" no_owning "list.ri" "list: an append copies the list once" \
   's/List(T).owning(copy)/List(T).new(copy)/'
 
 # 12. And the constructor that stops copying: the caller's array becomes the
 #     list's, and the caller's next push lands in the list.
-prove_fails "a list that keeps the caller's array" no_copy "list.ri" "list: the caller's array is not the list's" \
+par_proof prove_fails "a list that keeps the caller's array" no_copy "list.ri" "list: the caller's array is not the list's" \
   's/@items = items.dup/@items = items/'
 
 # 12b. A list's iterator copied into the adaptor built on it (a struct again).
-prove_fails "a list iterator copied into its adaptor" copied_list_iter "list.ri" "list: an adaptor shares its iterator" \
+par_proof prove_fails "a list iterator copied into its adaptor" copied_list_iter "list.ri" "list: an adaptor shares its iterator" \
   's/^pub class ListIterator(T)/pub struct ListIterator(T)/'
-prove_fails "a slice iterator copied into its adaptor" copied_slice_iter "slice.ri" "slice: an adaptor shares its iterator" \
+par_proof prove_fails "a slice iterator copied into its adaptor" copied_slice_iter "slice.ri" "slice: an adaptor shares its iterator" \
   's/^pub class SliceIterator(T)/pub struct SliceIterator(T)/'
 
 # 13-15. A nil element read back as "no previous element": the nil test
 #     each of the three used before the flag, put back.
-prove_fails "each_cons_pair skips the pair after a nil" nil_cons_pair "enumerable.ri" "enum: each_cons_pair after a nil element" \
+par_proof prove_fails "each_cons_pair skips the pair after a nil" nil_cons_pair "enumerable.ri" "enum: each_cons_pair after a nil element" \
   's/yield previous\.as(Elem), e if started/yield previous.as(Elem), e unless previous.nil?/'
-prove_fails "chunk_while joins the element after a nil" nil_chunk_while "enumerable.ri" "enum: chunk_while after a nil element" \
+par_proof prove_fails "chunk_while joins the element after a nil" nil_chunk_while "enumerable.ri" "enum: chunk_while after a nil element" \
   's/if !started || (yield previous\.as(Elem), e)/if previous.nil? || (yield previous.as(Elem), e)/'
-prove_fails "reduce? restarts at a nil" nil_reduce "enumerable.ri" "enum: reduce? from a nil element" \
+par_proof prove_fails "reduce? restarts at a nil" nil_reduce "enumerable.ri" "enum: reduce? from a nil element" \
   's/acc = found ? (yield acc\.as(Elem), e) : e/acc = acc.nil? ? e : (yield acc.as(Elem), e)/'
 
 # 16-18. The same nil test in `max_by`, `min_by` and `minmax_by`, put back:
 #     the element, not the key, deciding there was none. A panic has no
 #     assertion after it, so the proof is the sentence the check's call
 #     stops with.
-prove_fails "max_by refuses a nil answer" nil_max_by "enumerable.ri" "panic: max_by of an empty collection" \
+par_proof prove_fails "max_by refuses a nil answer" nil_max_by "enumerable.ri" "panic: max_by of an empty collection" \
   's/raise "max_by of an empty collection" if entry\[1\]\.nil?/raise "max_by of an empty collection" if entry[0].nil?/'
-prove_fails "min_by refuses a nil answer" nil_min_by "enumerable.ri" "panic: min_by of an empty collection" \
+par_proof prove_fails "min_by refuses a nil answer" nil_min_by "enumerable.ri" "panic: min_by of an empty collection" \
   's/raise "min_by of an empty collection" if entry\[1\]\.nil?/raise "min_by of an empty collection" if entry[0].nil?/'
-prove_fails "minmax_by refuses a nil answer" nil_minmax_by "enumerable.ri" "panic: minmax_by of an empty collection" \
+par_proof prove_fails "minmax_by refuses a nil answer" nil_minmax_by "enumerable.ri" "panic: minmax_by of an empty collection" \
   's/raise "minmax_by of an empty collection" if entry\[2\]\.nil?/raise "minmax_by of an empty collection" if entry[0].nil?/'
 
 # 19. `includes?` asking anything but `==` again: a hash, which agrees for
 #     two NaNs. (`<=>`, which it asked once, no longer compiles here: the
 #     exercise asks it of a list of arrays now, and an array has no `<=>`.)
-prove_fails "includes? by hash" hash_includes "enumerable.ri" "enum: includes? asks ==" \
+par_proof prove_fails "includes? by hash" hash_includes "enumerable.ri" "enum: includes? asks ==" \
   's/return true if e == value/return true if e.hash == value.hash/'
 
 echo
@@ -433,179 +435,9 @@ else
 fi
 
 echo
-echo "== every std module compiles alone and writes its artifact"
-# `iyi doc FILE` compiles the module on its own, front end only, and writes
-# the artifact a consumer would read - which is where R-2 asks every
-# exported signature for its types (IyiMod.check_types_written), and
-# where an enum nested in an exported class ended the build on a BUG.
-# Fifteen modules could not be packaged, and nothing here noticed, because
-# every gate compiles its module from source inside a program.
-unpackaged=""
-for source in "$REPO"/src/std/*.ri; do
-  name="$(basename "$source" .ri)"
-  if ! "$RIS" doc "$source" > "$WORK/doc_$name.txt" 2>&1; then
-    unpackaged="$unpackaged $name"
-    echo "  $name: $(grep -m1 -E 'Error|BUG' "$WORK/doc_$name.txt" | cut -c1-140)"
-  fi
-done
-if [ -n "$unpackaged" ]; then
-  echo "  FAIL: cannot be written as an artifact:$unpackaged"
-  status=1
-else
-  echo "  every module under src/std writes its artifact"
-fi
-
-echo
-echo "== every std module exercise runs from artifacts as it runs from source"
-# The other half of the question above. Writing an artifact is the
-# producer's side; this is R-1's consumer side, which nothing measured:
-# build each exercise with `--emit-rimod`, build the same program again
-# with `--use-rimod`, and compare what the two binaries print. Twenty-one
-# of the sixty did that when it was first asked, and the thirty-nine that
-# did not each named a different thing a module never carried — a class
-# hierarchy's `<`, a `@[Primitive]`, an enum's members, a body whose symbol
-# the consumer keys differently, the `using` (the keyword `import X::{...}`
-# replaced) written inside a reopened type. Every one of those is a defect
-# a consumer meets and no gate here could see, because every other gate
-# compiles its module from source.
-#
-# The output is compared and not merely the exit status: a program that
-# links against the wrong body runs fine and answers differently, which is
-# the failure this is most worth catching.
-unconsumable=""
-for source in "$REPO"/test/cli/std_*_exercise.ri; do
-  name="$(basename "$source" .ri)"
-  work="$WORK/r1/$name"
-  mkdir -p "$work/mods"
-  if ! (cd "$work" && "$RIS" build --emit-rimod mods -o from-source "$source") \
-       > "$work/emit.log" 2>&1; then
-    unconsumable="$unconsumable $name"
-    why="$(grep -m1 -E 'Error|BUG' "$work/emit.log" | cut -c1-140)"
-    # A failure with no Error line was seen twice, under a loaded machine,
-    # and its log was gone with the work directory: name its last lines.
-    [ -n "$why" ] || why="no Error line; it ended: $(tail -3 "$work/emit.log" | tr '\n' ' ' | cut -c1-200)"
-    echo "  $name: cannot write its artifacts: $why"
-    continue
-  fi
-  (cd "$work" && "$RIS" build --use-rimod mods -o from-artifact "$source") \
-    > "$work/use.log" 2>&1
-  use_status=$?
-  if [ "$use_status" -ne 0 ]; then
-    unconsumable="$unconsumable $name"
-    # A failure with no such line printed the name and nothing after it:
-    # std_compress_exercise did, once, and the next runs consumed it
-    # cleanly. The status and the log's last line say what it was.
-    said="$(grep -m1 -E 'Error|BUG|undefined' "$work/use.log")"
-    [ -n "$said" ] || said="exits $use_status: $(tail -n 1 "$work/use.log")"
-    echo "  $name: $(printf '%s' "$said" | cut -c1-140)"
-    continue
-  fi
-  "$work/from-source" > "$work/source.out" 2>&1
-  source_status=$?
-  "$work/from-artifact" > "$work/artifact.out" 2>&1
-  artifact_status=$?
-  if [ "$source_status" -ne "$artifact_status" ]; then
-    unconsumable="$unconsumable $name"
-    echo "  $name: exits $artifact_status from its artifacts and $source_status from source"
-    # The end of the run that failed, which is where its check is named:
-    # the head of the one that passed said nothing about why.
-    failed_out="$work/source.out"
-    [ "$artifact_status" -ne 0 ] && failed_out="$work/artifact.out"
-    tail -n 6 "$failed_out" | sed 's/^/    /'
-    continue
-  fi
-  # Four exercises print something no two builds can agree on, and for them
-  # the exit status is the whole of the promise: each raises on its own
-  # assertions, so a wrong answer is a non-zero exit either way.
-  #
-  #   * `std_big_exercise` prints how long three exponentiations took, for
-  #     its driver to set beside Python's, and raises if the fast one is
-  #     not three times the old.
-  #   * `std_time_exercise` prints the clock.
-  #
-  # Named rather than guessed at. A rule that decided this by running the
-  # binary twice would pass the clock and still fail the collector, whose
-  # two runs agree with each other and not across builds.
-  case "$name" in
-    std_big_exercise | std_time_exercise)
-      continue
-      ;;
-  esac
-  if ! cmp -s "$work/source.out" "$work/artifact.out"; then
-    unconsumable="$unconsumable $name"
-    echo "  $name: runs differently from its artifacts"
-    diff "$work/source.out" "$work/artifact.out" | sed -n '1,6p' | sed 's/^/    /'
-  fi
-done
-if [ -n "$unconsumable" ]; then
-  echo "  FAIL: cannot be consumed as artifacts:$unconsumable"
-  status=1
-else
-  echo "  all $(ls "$REPO"/test/cli/std_*_exercise.ri | wc -l | tr -d ' ') exercises answer the same from source and from artifacts"
-fi
-
-echo
-echo "== a panic std raises names no site from its artifact either"
-# A panic the library raises prints no site, the library's own line not
-# being where the bug is - but that test knew `src/std/` and not an
-# artifact's path, and from artifacts `Deque#pop` of an empty deque printed
-# `at mods\std\deque.rimod:297`, which its build from source did not.
-site="$WORK/r1/panic_site"
-mkdir -p "$site/mods"
-printf 'import std/deque::{Deque}\n\nDeque(Int32).new.pop\n' > "$site/pop.ri"
-if (cd "$site" && "$RIS" build --emit-rimod mods -o from-source pop.ri \
-      && "$RIS" build --use-rimod mods -o from-artifact pop.ri) > "$site/build.log" 2>&1; then
-  "$site/from-source" > "$site/source.out" 2>&1
-  "$site/from-artifact" > "$site/artifact.out" 2>&1
-  # The first line and the absence of a site, not the whole stream: darwin
-  # prints a backtrace after it, and its addresses differ between builds.
-  if [ "$(head -1 "$site/source.out")" != "$(head -1 "$site/artifact.out")" ] || grep -q '^  at ' "$site/artifact.out"; then
-    echo "  FAIL: from artifacts the panic reads"; sed -n '1,4p' "$site/artifact.out" | sed 's/^/    /'
-    status=1
-  else
-    echo "  both print: $(head -1 "$site/artifact.out")"
-  fi
-else
-  echo "  FAIL: did not build: $(grep -m1 -E 'Error|BUG' "$site/build.log" | cut -c1-140)"
-  status=1
-fi
-
-echo
-echo "== and on the platforms this runner is not"
-# The front end only, which is where a platform differs: a module's
-# `{% if flag?(:darwin) %}` branch declares a different `lib` with
-# different `fun`s, and nothing outside darwin ever read one. That is how
-# the section above passed here and failed there — `undefined fun
-# 'opendir' for LibC` — a whole day after it was written.
-#
-# `--no-codegen` because the answer is what a consumer's front end
-# resolves, and because it costs half a second per exercise instead of
-# five: the whole sweep over four targets is a minute.
-unportable=""
-for target in aarch64-linux-gnu x86_64-linux-musl; do
-  for source in "$REPO"/test/cli/std_*_exercise.ri; do
-    name="$(basename "$source" .ri)"
-    work="$WORK/cross/$target/$name"
-    mkdir -p "$work/mods"
-    if ! (cd "$work" && "$RIS" build --no-codegen --target "$target" \
-            --emit-rimod mods -o out "$source") > "$work/emit.log" 2>&1; then
-      unportable="$unportable $target/$name"
-      echo "  $target $name: cannot write its artifacts: $(grep -m1 -E 'Error|BUG' "$work/emit.log" | cut -c1-120)"
-      continue
-    fi
-    if ! (cd "$work" && "$RIS" build --no-codegen --target "$target" \
-            --use-rimod mods -o out2 "$source") > "$work/use.log" 2>&1; then
-      unportable="$unportable $target/$name"
-      echo "  $target $name: $(grep -m1 -E 'Error|BUG' "$work/use.log" | cut -c1-120)"
-    fi
-  done
-done
-if [ -n "$unportable" ]; then
-  echo "  FAIL: cannot be consumed on another platform:$unportable"
-  status=1
-else
-  echo "  every exercise reads its own artifacts on Linux aarch64 and x86_64 musl"
-fi
+echo "== every std module from its artifact: test/full/std_artifacts.sh"
+# Writing, reading and cross-checking every module's artifact rebuilds
+# every exercise twice: it runs in the full gate (test/ris/full.sh).
 
 echo
 echo "== every std module together, beside std/bool, on every platform"
@@ -652,6 +484,8 @@ elif ! bash "$REPO/test/cli/std_siblings.sh"; then
 fi
 
 echo
+par_wait
+
 if [ "$status" -eq 0 ]; then
   echo "Standard library foundation: traits, cmp, enumerable (71 methods), list,"
   echo "and derives all pass plain and optimised, and each check is proven"

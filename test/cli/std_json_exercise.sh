@@ -51,12 +51,16 @@ for candidate in python3 python; do
 done
 
 status=0
+. "$REPO/test/cli/lib/par.sh"
 export RIS_PATH="$REPO/src${PSEP}$REPO/samples/ris"
+
+. "$REPO/test/cli/lib/shared_program.sh"
 
 build_and_run() {
   local label="$1" name="$2"
   shift 2
-  if ! "$RIS" build "$@" -o "$WORK/$name" "$REPO/test/cli/std_json_exercise.ri" \
+  exercise_reuse "$name" && return 0
+  if ! "$RIS" build ${RIS_SHARED_PROGRAM_FLAG:+--release} "$@" -o "$WORK/$name" "$REPO/test/cli/std_json_exercise.ri" \
        >"$WORK/$name.build.log" 2>&1; then
     echo "$label: build failed"
     tail -12 "$WORK/$name.build.log"
@@ -72,10 +76,11 @@ build_and_run() {
     status=1
     return 1
   fi
+  exercise_remember "$name" || { status=1; return 1; }
   return 0
 }
 
-echo "== the std/json exercise, plain build"
+echo "== the std/json exercise, program build"
 build_and_run "plain" json-plain
 if ! grep -aq "ALL CHECKS PASSED" "$WORK/json-plain.out" 2>/dev/null; then
   echo "plain: missing pass sentinel"
@@ -123,7 +128,7 @@ PY
 fi
 
 echo
-echo "== the same program with optimisation on (--release)"
+echo "== the release program"
 build_and_run "release" json-release --release >/dev/null
 if ! grep -aq "ALL CHECKS PASSED" "$WORK/json-release.out" 2>/dev/null; then
   echo "release: missing pass sentinel"
@@ -158,39 +163,39 @@ refuses() { # refuses <label> <name> <phrase> <statements>
   printf '  %s: exits %s at "%s"\n' "$label" "$code" \
     "$(grep -m1 -o "$phrase.*" "$WORK/$name.out")"
 }
-refuses "one past UInt64 max" u64_over "expected Int, not Float" \
+par refuses "one past UInt64 max" u64_over "expected Int, not Float" \
   'puts JSON.from_json("18446744073709551616", UInt64)'
-refuses "a negative integer past Int64 into UInt64" u64_neg_big "expected Int, not Float" \
+par refuses "a negative integer past Int64 into UInt64" u64_neg_big "expected Int, not Float" \
   'puts JSON.from_json("-9223372036854775809", UInt64)'
-refuses "a negative integer into UInt64" u64_neg "integer -1 out of UInt64 range" \
+par refuses "a negative integer into UInt64" u64_neg "integer -1 out of UInt64 range" \
   'puts JSON.from_json("-1", UInt64)'
-refuses "a fraction into UInt64" u64_frac "expected Int, not Float" \
+par refuses "a fraction into UInt64" u64_frac "expected Int, not Float" \
   'puts JSON.from_json("1.5", UInt64)'
-refuses "an exponent into UInt64" u64_exp "expected Int, not Float" \
+par refuses "an exponent into UInt64" u64_exp "expected Int, not Float" \
   'puts JSON.from_json("1e3", UInt64)'
 refuses "a repeated key in read_object" pull_dup "duplicate key 'a' at line 1, column 8" \
   'p = PullParser.new("{\"a\":1,\"a\":2}"); p.read_object { |k| p.skip }; puts p.kind'
-refuses "a repeated key past the thirty-second" wide_dup "duplicate key 'k3' at line 1, column 342" \
+par refuses "a repeated key past the thirty-second" wide_dup "duplicate key 'k3' at line 1, column 342" \
   'p = PullParser.new("{" + (0...40).map { |i| "\"k#{i}\":#{i}" }.join(",") + ",\"k3\":0}"); p.read_object { |k| p.read_int }'
-refuses "a repeated key in on_key" onkey_dup "duplicate key 'a' at line 1, column 8" \
+par refuses "a repeated key in on_key" onkey_dup "duplicate key 'a' at line 1, column 8" \
   'p = PullParser.new("{\"a\":1,\"a\":2}"); p.on_key("b") { p.skip }; puts p.kind'
-refuses "a repeated key skipped over" skip_dup "duplicate key 'a' at line 1, column 10" \
+par refuses "a repeated key skipped over" skip_dup "duplicate key 'a' at line 1, column 10" \
   'p = PullParser.new("[{\"a\":{},\"a\":2}]"); p.skip; puts p.kind'
-refuses "a repeated key in a document" hash_dup "duplicate key 'a' at line 1, column 8" \
+par refuses "a repeated key in a document" hash_dup "duplicate key 'a' at line 1, column 8" \
   'puts JSON.parse("{\"a\":1,\"a\":2}").size'
-refuses "to_s with an array still open" open_array "to_s with an array still open" \
+par refuses "to_s with an array still open" open_array "to_s with an array still open" \
   'b = Builder.new; b.start_array; b.number(1); puts b.to_s'
-refuses "to_s with an object still open" open_object "to_s with an object still open" \
+par refuses "to_s with an object still open" open_object "to_s with an object still open" \
   'b = Builder.new; b.start_object; b.field("k"); puts b.to_s'
-refuses "to_s with no value written" no_value "to_s with no value written" \
+par refuses "to_s with no value written" no_value "to_s with no value written" \
   'b = Builder.new; puts b.to_s'
-refuses "a build that wrote nothing" build_empty "build wrote no value" \
+par refuses "a build that wrote nothing" build_empty "build wrote no value" \
   'puts JSON.build { |b| }'
-refuses "a build that left an array open" build_open "to_s with an array still open" \
+par refuses "a build that left an array open" build_open "to_s with an array still open" \
   'puts JSON.build { |b| b.start_array }'
-refuses "a float into Int32 | String" union_float "expected (Int32 | String), not Float" \
+par refuses "a float into Int32 | String" union_float "expected (Int32 | String), not Float" \
   'puts JSON.from_json("1.5", Int32 | String)'
-refuses "an integer past Int32 into Int32 | String" union_range "integer 5000000000 out of (Int32 | String) range" \
+par refuses "an integer past Int32 into Int32 | String" union_range "integer 5000000000 out of (Int32 | String) range" \
   'puts JSON.from_json("5000000000", Int32 | String)'
 
 echo
@@ -210,21 +215,22 @@ compile_refuses() { # compile_refuses <label> <name> <phrase> <fields>
     echo "  $label: $(grep -m1 -o "$phrase.*" "$WORK/$name.build")"
   fi
 }
-compile_refuses "an option JSON::Field does not have" unknown_option "a: name is not an option" \
+par compile_refuses "an option JSON::Field does not have" unknown_option "a: name is not an option" \
   '  @[JSON::Field(name: "x")]
   getter a: Int32'
-compile_refuses "a key that is not a string" number_key "a: key: is a string, not 5" \
+par compile_refuses "a key that is not a string" number_key "a: key: is a string, not 5" \
   '  @[JSON::Field(key: 5)]
   getter a: Int32'
-compile_refuses "two fields under one key" one_key "two fields from the key \"b\"" \
+par compile_refuses "two fields under one key" one_key "two fields from the key \"b\"" \
   '  @[JSON::Field(key: "b")]
   getter a: Int32
   getter b: Int32'
-compile_refuses "a field never read with neither a default nor nil" unread "a: a field that is not read needs a default, or a type that admits nil" \
+par compile_refuses "a field never read with neither a default nor nil" unread "a: a field that is not read needs a default, or a type that admits nil" \
   '  @[JSON::Field(ignore: true)]
   getter a: Int32'
-compile_refuses "a union whose array member would be a guess" two_arrays "JSON cannot read (Array(Int32) | Array(String)): which of Array(Int32) and Array(String) a value is read into would be a guess" \
+par compile_refuses "a union whose array member would be a guess" two_arrays "JSON cannot read (Array(Int32) | Array(String)): which of Array(Int32) and Array(String) a value is read into would be a guess" \
   '  getter a: Array(Int32) | Array(String)'
+par_wait
 echo
 echo "== proving the checks can fail when a repeated key is accepted"
 if [ -z "$PY" ]; then
@@ -282,6 +288,7 @@ fi
 echo
 echo "== proving the checks can fail when the reader's shape is broken"
 broken() { # broken <label> <phrase> <old> <new>
+  proof_defer "${FUNCNAME[0]}" "$@" 2>/dev/null && return 0 # proof_jobs.sh
   if [ -z "$PY" ]; then
     echo "  $1: skipped, no working python3 to make the broken copy with"
     return
@@ -312,52 +319,53 @@ PY
 # The walk check's own mutations (a hash for every object's keys, a
 # substring for every key or number) are gone with the code they broke:
 # keys are compared in the parser's own text and numbers read in place.
-broken "a number scaled by the wrong power" "ASSERTION FAILED" \
+par_proof broken "a number scaled by the wrong power" "ASSERTION FAILED" \
   'f = mantissa.to_f64 / POW10[0 - power]' 'f = mantissa.to_f64 / POW10[1 - power]'
-broken "a derive that refuses a missing key without its name" "a missing field refused by name" \
+par_proof broken "a derive that refuses a missing key without its name" "a missing field refused by name" \
   'has no key #{ \{{ json_key_{{ field[:name][1..].id }} }}.inspect }' 'is missing a key'
-broken "a derive that reads a null into the other type" "ASSERTION FAILED\|expected" \
+par_proof broken "a derive that reads a null into the other type" "ASSERTION FAILED\|expected" \
   '              unless json_doc.null?(json_at_{{ field[:name][1..].id }})
                 {{ field[:name].id }} = typeof({{ field[:name].id }} || raise(""))' '              unless false
                 {{ field[:name].id }} = typeof({{ field[:name].id }} || raise(""))'
-broken "a repeat past the scanned keys let through" "a repeat past the scanned keys" \
+par_proof broken "a repeat past the scanned keys let through" "a repeat past the scanned keys" \
   'repeated_key(key, mark) if @key_hashes.has_key?(hash)' 'nil'
-broken "bytes that are not UTF-8 written through by to_json" "writes bytes that are not a code point as U+FFFD\|invalid UTF-8 byte" \
+par_proof broken "bytes that are not UTF-8 written through by to_json" "writes bytes that are not a code point as U+FFFD\|invalid UTF-8 byte" \
   'length = utf8_sequence_at(bytes, i)
         if length < 0
           if ascii_only' 'length = ascii_only ? utf8_sequence_at(bytes, i) : 1
         if length < 0
           if ascii_only'
-broken "a null refused for a field with a default" "a null for a field with a default its type does not admit keeps the default" \
+par_proof broken "a null refused for a field with a default" "a null for a field with a default its type does not admit keeps the default" \
   'if json_at_{{ field[:name][1..].id }} >= 0 && !json_doc.null?(json_at_{{ field[:name][1..].id }})' 'if json_at_{{ field[:name][1..].id }} >= 0'
 # JSON::Field's options and the enums, each broken where it is applied.
-broken "a JSON::Field key ignored when written" "renamed, ignored, emit_null: false, converted and enums written" \
+par_proof broken "a JSON::Field key ignored when written" "renamed, ignored, emit_null: false, converted and enums written" \
   "          \{% json_key = json_ann && json_ann[:key] ? json_ann[:key] : {{ field[:name][1..] }} %}" \
   "          \{% json_key = {{ field[:name][1..] }} %}"
-broken "emit_null: false ignored" "renamed, ignored, emit_null: false, converted and enums written" \
+par_proof broken "emit_null: false ignored" "renamed, ignored, emit_null: false, converted and enums written" \
   "= json_ann && json_ann[:emit_null] == false %}" "= false %}"
-broken "a converter passed over when written" "renamed, ignored, emit_null: false, converted and enums written" \
+par_proof broken "a converter passed over when written" "renamed, ignored, emit_null: false, converted and enums written" \
   '\{{ json_converter_{{ field[:name][1..].id }} }}.to_json({{ field[:name].id }}, json)' '::Std::Json::JSON.write_value({{ field[:name].id }}, json)'
-broken "an ignored field read anyway" "an ignored field keeps its default" \
+par_proof broken "an ignored field read anyway" "an ignored field keeps its default" \
   '        \{% json_read = !(json_ann && (json_ann[:ignore] || json_ann[:ignore_deserialize])) %}' '        \{% json_read = !(json_ann && json_ann[:ignore_deserialize]) %}'
-broken "an enum written by its own name" "renamed, ignored, emit_null: false, converted and enums written" \
+par_proof broken "an enum written by its own name" "renamed, ignored, emit_null: false, converted and enums written" \
   'if member = T.from_value?(val.value)
         b.string(underscore(member.to_s))' 'if member = T.from_value?(val.value)
         b.string(member.to_s)'
-broken "an enum name matched as written" "is no Bench::StdJsonExercise::Shade member\|ASSERTION FAILED" \
+par_proof broken "an enum name matched as written" "is no Bench::StdJsonExercise::Shade member\|ASSERTION FAILED" \
   '    wanted = enum_key(text)' '    wanted = text'
 # A union: written as one type, which is issue #135 back; a member's branch
 # dropped where it is written and where it is read. The written member is
 # an enum because an `Int32` member never reaches `Object#__json_write`:
 # its own `write_value` overload takes it when the program runs, and a copy
 # that dropped `Int32` there passed.
-broken "a union written as one type, as before #135" "undefined method 'to_json' for Int32" \
+par_proof broken "a union written as one type, as before #135" "undefined method 'to_json' for Int32" \
   'val.__json_write(b)' 'val.to_json(b)'
-broken "a union written without its enum members" "a derived type and an Any as members" \
+par_proof broken "a union written without its enum members" "a derived type and an Any as members" \
   '::Std::Json::JSON.write_value(self, json)' '::Std::Json::JSON.write_value(self, json) unless self.is_a?(::Enum)'
-broken "a union read without its Int32 member" "an integer into the first integer member that holds it" \
+par_proof broken "a union read without its Int32 member" "an integer into the first integer member that holds it" \
   'return int.to_i32 if int >= -2147483648_i64 && int <= 2147483647_i64' 'nil'
 
+par_wait
 echo
 if [ "$status" -eq 0 ]; then
   echo "the std/json exercise holds"

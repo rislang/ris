@@ -1,0 +1,113 @@
+#!/usr/bin/env bash
+# Runner regressions use tiny scripts, without invoking the compiler.
+set -euo pipefail
+# The runner's own settings must not leak in from a gate run.
+unset RIS_PROOFS RIS_PROOFS_BASE RIS_CACHE_DIR
+repo=$(cd "$(dirname "$0")/../.." && pwd)
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+mkdir -p "$work/test/cli" "$work/bin"
+cp "$repo/test/cli/exercises.sh" "$work/test/cli/"
+mkdir -p "$work/test/cli/lib"
+cp "$repo/test/cli/lib/proof_jobs.sh" "$work/test/cli/lib/"
+printf '#!/bin/sh\necho ris-test\n' > "$work/bin/ris"
+chmod +x "$work/bin/ris"
+printf '#!/bin/sh\nsleep 2\nexit 1\n' \
+  > "$work/test/cli/std_big_exercise.sh"
+if RIS="$work/bin/ris" EXERCISE_LOGS="$work/logs" \
+    EXERCISE_TIMEOUT=1 bash "$work/test/cli/exercises.sh" \
+    std_big_exercise.sh > "$work/out" 2>&1; then
+  echo 'FAILED: a known-broken exercise timeout passed the gate'
+  exit 1
+fi
+grep -Eq '^FAILED +std_big_exercise.sh \(timed out, [1-9][0-9]*s\)' \
+  "$work/out"
+
+# Proof selection: the quick gate (RIS_PROOFS=changed) skips the proofs
+# of an exercise whose module equals main's; full.sh's pass
+# (RIS_PROOFS=unchanged) runs just those, with proofs.
+rm -f "$work/test/cli/std_big_exercise.sh"
+mkdir -p "$work/src/std"
+for m in aaa bbb; do
+  echo "# $m" > "$work/src/std/$m.ri"
+  printf '#!/bin/sh\necho "skip=${RIS_SKIP_PROOFS:-}"\n' \
+    > "$work/test/cli/std_${m}_exercise.sh"
+done
+git -C "$work" init -q -b main
+git -C "$work" add -A
+git -C "$work" -c user.name=t -c user.email=t@t commit -qm base
+echo "# changed" >> "$work/src/std/aaa.ri"
+RIS="$work/bin/ris" EXERCISE_LOGS="$work/logs2" RIS_PROOFS=changed \
+  bash "$work/test/cli/exercises.sh" > "$work/out2" 2>&1 || { cat "$work/out2"; exit 1; }
+grep -qx 'skip=' "$work/logs2/std_aaa_exercise.sh.log" ||
+  { echo 'FAILED: a changed module lost its proofs'; exit 1; }
+grep -qx 'skip=1' "$work/logs2/std_bbb_exercise.sh.log" ||
+  { echo 'FAILED: an unchanged module ran its proofs'; exit 1; }
+RIS="$work/bin/ris" EXERCISE_LOGS="$work/logs3" RIS_PROOFS=unchanged \
+  bash "$work/test/cli/exercises.sh" > "$work/out3" 2>&1
+[ ! -e "$work/logs3/std_aaa_exercise.sh.log" ] &&
+  grep -qx 'skip=' "$work/logs3/std_bbb_exercise.sh.log" ||
+  { echo 'FAILED: RIS_PROOFS=unchanged ran the wrong proofs'; exit 1; }
+# Order: the last run's slowest script starts first, and the run
+# writes its times for the next.
+mkdir -p "$work/.build/check-cache"
+printf '1 std_aaa_exercise.sh\n5 std_bbb_exercise.sh\n' \
+  > "$work/.build/check-cache/exercise-times"
+RIS="$work/bin/ris" EXERCISE_LOGS="$work/logs4" JOBS=1 \
+  bash "$work/test/cli/exercises.sh" > "$work/out4" 2>&1
+grep -E '^ok ' "$work/out4" | awk '{ print $2 }' | tr '\n' ' ' |
+  grep -qx 'std_bbb_exercise.sh std_aaa_exercise.sh ' ||
+  { echo 'FAILED: the slowest exercise did not start first'; exit 1; }
+grep -q ' std_aaa_exercise.sh$' "$work/.build/check-cache/exercise-times" ||
+  { echo 'FAILED: the run kept no times'; exit 1; }
+
+# Proof jobs (lib/proof_jobs.sh): each proof runs after the script, on
+# the variables and WORK the script had when it asked, with a limit of
+# its own; one that fails, or runs past the limit, fails the run by name.
+rm -f "$work/test/cli/std_aaa_exercise.sh" "$work/test/cli/std_bbb_exercise.sh"
+cat > "$work/test/cli/std_ccc_exercise.sh" <<'SH'
+#!/usr/bin/env bash
+set -u
+WORK=$(mktemp -d "$(dirname "$0")/.work/XXXXXX")
+trap 'rm -rf "$WORK"' EXIT
+status=0
+seen=before
+echo before > "$WORK/state"
+broken() {
+  proof_defer "${FUNCNAME[0]}" "$@" 2>/dev/null && return 0 # proof_jobs.sh
+  local label="$1" how="$2"
+  if [ "$(cat "$WORK/state")" != before ] || [ "$seen" != before ]; then
+    echo "$label: lost its state"; status=1; return
+  fi
+  echo after > "$WORK/state"
+  case "$how" in
+    fail) echo "$label: the exercise PASSED on a broken module"; status=1 ;;
+    slow) sleep 5 ;;
+    *) echo "$label: caught" ;;
+  esac
+}
+broken "one" ok
+broken "two" fail
+broken "three" slow
+broken "four" ok
+seen=after
+echo after > "$WORK/state"
+SH
+t0=$(date +%s)
+if RIS="$work/bin/ris" EXERCISE_LOGS="$work/logs5" EXERCISE_TIMEOUT=2 \
+    bash "$work/test/cli/exercises.sh" std_ccc_exercise.sh \
+    > "$work/out5" 2>&1; then
+  cat "$work/out5"; echo 'FAILED: failing proof jobs passed the run'; exit 1
+fi
+grep -q '^ok  *std_ccc_exercise.sh' "$work/out5" &&
+  grep -q '^FAILED  *std_ccc_exercise.sh proof "two" (exit' "$work/out5" &&
+  grep -q '^FAILED  *std_ccc_exercise.sh proof "three" (timed out' \
+    "$work/out5" &&
+  ! grep -q 'proof "one"\|proof "four"\|lost its state' "$work/out5" &&
+  grep -q '4 proofs (2 failed)' "$work/out5" ||
+  { cat "$work/out5"; echo 'FAILED: proof jobs misreported'; exit 1; }
+[ $(( $(date +%s) - t0 )) -lt 15 ] ||
+  { echo 'FAILED: proof jobs did not run at once'; exit 1; }
+[ -z "$(ls -A "$work/test/cli/.work" 2>/dev/null)" ] ||
+  { echo 'FAILED: proof jobs left their copies'; exit 1; }
+echo 'exercises runner: PASS'

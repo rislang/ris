@@ -51,10 +51,13 @@ done
 status=0
 export RIS_PATH="$REPO/src${PSEP}$REPO/samples/ris"
 
+. "$REPO/test/cli/lib/shared_program.sh"
+
 build_and_run() {
   local label="$1" name="$2"
   shift 2
-  if ! "$RIS" build "$@" -o "$WORK/$name" "$REPO/test/cli/std_udp_exercise.ri" \
+  exercise_reuse "$name" && return 0
+  if ! "$RIS" build ${RIS_SHARED_PROGRAM_FLAG:+--release} "$@" -o "$WORK/$name" "$REPO/test/cli/std_udp_exercise.ri" \
        >"$WORK/$name.build.log" 2>&1; then
     echo "$label: build failed"
     tail -12 "$WORK/$name.build.log"
@@ -69,10 +72,11 @@ build_and_run() {
     status=1
     return 1
   fi
+  exercise_remember "$name" || { status=1; return 1; }
   return 0
 }
 
-echo "== the std/udp exercise, plain build"
+echo "== the std/udp exercise, program build"
 build_and_run "plain" udp-plain
 if ! grep -q "ALL CHECKS PASSED" "$WORK/udp-plain.out" 2>/dev/null; then
   echo "plain: missing pass sentinel"
@@ -90,7 +94,7 @@ done
 [ "$status" -eq 0 ] && echo "  sections reported"
 
 echo
-echo "== the same program with optimisation on (--release)"
+echo "== the release program"
 build_and_run "release" udp-release --release >/dev/null
 if ! grep -q "ALL CHECKS PASSED" "$WORK/udp-release.out" 2>/dev/null; then
   echo "release: missing pass sentinel"
@@ -211,10 +215,8 @@ RIS
 
 refuses_body "a Datagram index that is not 0, 1, or 2" dg_index "Datagram index -1 is not 0, 1, or 2" <<'RIS'
 module main
-import std/udp::{Datagram, Bytes}
-buf = Bytes.new(1)
-buf[0] = 120_u8
-dg = Datagram.new(buf, "h", 7)
+import std/udp::{Datagram}
+dg = Datagram.new("x", "h", 7)
 puts dg[-1]
 RIS
 
@@ -303,44 +305,30 @@ server = UdpSocket.bind("127.0.0.1", 0)
 port = server.local_port
 client = UdpSocket.client
 
-answered = ""
+# Each task answers through its value: a task may not assign the
+# spawner's locals (SPEC 5.1). 1 is cancelled, 2 the datagram expected.
+WORDS = ["", "cancelled", "after a wait", "datagram", "nil"]
+answered = 0
 group do |g|
-  g.spawn do
+  task = g.spawn do
     case dg = server.receive_datagram
     in Cancelled
-      answered = "cancelled"
+      1
     in Datagram
-      answered = dg.text
+      dg.text == "after a wait" ? 2 : 3
     end
-    nil
   end
   g.spawn do
     sleep(50)
     client.send_to("after a wait", "127.0.0.1", port)
     nil
   end
+  answered = task.value.as(Int32)
 end
-puts "parked receive answered: #{answered}"
+puts "parked receive answered: #{WORDS[answered]}"
 
-other = UdpSocket.bind("127.0.0.1", 0)
-closed_answer = ""
-group do |g|
-  g.spawn do
-    case other.receive_datagram
-    in Cancelled
-      closed_answer = "cancelled"
-    in Datagram
-      closed_answer = "datagram"
-    end
-    nil
-  end
-  g.spawn do
-    sleep(50)
-    other.close
-    nil
-  end
-end
-puts "closed under a parked receive: #{closed_answer}"
+# A socket closed under a parked receive is not asked: the receiving
+# task owns its socket (SPEC 5.1), so no other task can close it.
 
 # A group cancelled by a sibling's error releases the parked receive too,
 # and the ? variant asked beside a parked sibling answers nil at once.
@@ -353,21 +341,22 @@ end
 
 third = UdpSocket.bind("127.0.0.1", 0)
 third_port = third.local_port
-cancel_answer = ""
-probe_answer = ""
+fourth = UdpSocket.bind("127.0.0.1", 0)
 group do |g|
   g.spawn do
     r = third.receive_datagram
-    cancel_answer = r.is_a?(Cancelled) ? "cancelled" : "datagram"
+    RisBoard.post(r.is_a?(Cancelled) ? 1 : 3)
     0
   end
   g.spawn do
     sleep(10)
-    probe_answer = third.receive_datagram?.nil? ? "nil" : "datagram"
+    RisBoard.post(fourth.receive_datagram?.nil? ? 4 : 3)
     Boom.new
   end
 end
-puts "sibling error under a parked receive: #{cancel_answer}, probe beside it: #{probe_answer}"
+probe_answer = RisBoard.take(Int32).as(Int32)
+cancel_answer = RisBoard.take(Int32).as(Int32)
+puts "sibling error under a parked receive: #{WORDS[cancel_answer]}, probe beside it: #{WORDS[probe_answer]}"
 RIS
 if ! "$RIS" build -o "$WORK/park" "$WORK/park.ri" > "$WORK/park.build" 2>&1; then
   echo "  the parking program did not build:"
@@ -375,7 +364,6 @@ if ! "$RIS" build -o "$WORK/park" "$WORK/park.ri" > "$WORK/park.build" 2>&1; the
   status=1
 elif timeout 10 "$WORK/park" > "$WORK/park.out" 2>&1; then
   if grep -q "parked receive answered: after a wait" "$WORK/park.out" &&
-     grep -q "closed under a parked receive: cancelled" "$WORK/park.out" &&
      grep -q "sibling error under a parked receive: cancelled, probe beside it: nil" "$WORK/park.out"; then
     echo "  the sibling ran under a parked receive, and close woke it with Cancelled"
   else
@@ -467,10 +455,8 @@ PY
   else
     cat > "$WORK/dg_idx.ri" <<'RIS'
 module main
-import std/udp::{Datagram, Bytes}
-buf = Bytes.new(1)
-buf[0] = 120_u8
-dg = Datagram.new(buf, "h", 7)
+import std/udp::{Datagram}
+dg = Datagram.new("x", "h", 7)
 puts dg[-1]
 RIS
     if RIS_PATH="$WORK/patched_dg${PSEP}$REPO/src${PSEP}$REPO/samples/ris" "$RIS" run "$WORK/dg_idx.ri" >"$WORK/dg_mut.out" 2>&1; then
@@ -489,6 +475,7 @@ echo "== proving the refusal checks can fail when the module is broken"
 # (and darwin); Windows is told not to report it, so a copy that forgets
 # it there changes nothing. Measured on Linux.
 breaks_udp() { # breaks_udp <label> <dir> <phrase> <old> <new>
+  proof_defer "${FUNCNAME[0]}" "$@" 2>/dev/null && return 0 # proof_jobs.sh
   local label="$1" dir="$2" phrase="$3"
   mkdir -p "$WORK/$dir/std"
   OLD="$4" NEW="$5" "$PY" - <<PY
@@ -522,7 +509,7 @@ if [ -z "$PY" ]; then
   echo "  skipped: no working python3, so the broken copy could not be made"
 elif [ "$(uname -s)" = Linux ]; then
   breaks_udp "a send the refusal is reported to, not sent again" refused_send "cannot send on UDP socket" \
-    "    res = UdpSocket.__sys_send(@fd, bytes.to_unsafe, bytes.size.to_u64) if UdpSocket.__is_refused(res)
+    "    res = UdpSocket.__sys_send(@fd, buffer, count.to_u64) if UdpSocket.__is_refused(res)
 " ""
   breaks_udp "a receive? the refusal is reported to" refused_now "cannot receive from UDP socket" \
     "next if count < 0_i64 && (UdpSocket.__is_eintr(count) || UdpSocket.__is_refused(count))
@@ -539,12 +526,12 @@ elif [ "$(uname -s)" = Linux ]; then
       return count.to_i32 if count >= 0_i64
       # A datagram"
   breaks_udp "a bind? that raises its refusal" bind_raises "panic: cannot bind UDP socket to 127.0.0.1" \
-    '      return SocketError.new("bind UDP socket to #{IyiSocket.endpoint(host, port)}", code, nil, why)' \
-    '      raise "cannot bind UDP socket to #{IyiSocket.endpoint(host, port)}: #{why}"'
+    '    SocketError.new("bind UDP socket to #{IyiSocket.endpoint(host, port)}", code, nil, UdpSocket.refusal_of(code, false))' \
+    '    raise "cannot bind UDP socket to #{IyiSocket.endpoint(host, port)}: #{UdpSocket.refusal_of(code, false)}"'
   breaks_udp "a bind? that answers a socket for a refused bind" bind_ignores "a held port's bind? answers a SocketError" \
-    "    bound = __sys_bind(fd, addr, addrlen)
+    "    bound = __sys_bind(fd, addr.to_unsafe, addrlen)
     if bound < 0" \
-    "    bound = __sys_bind(fd, addr, addrlen)
+    "    bound = __sys_bind(fd, addr.to_unsafe, addrlen)
     if false"
 fi
 

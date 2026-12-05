@@ -262,7 +262,7 @@ puts "    transformations: tr, delete, squeeze, count, and center verified"
 # 9. UTF-8 awareness and byte/character boundaries
 # Multi-byte test string: "héllo" contains 2-byte UTF-8 character 'é' (\xC3\xA9).
 s_utf8 = "héllo"
-raise "utf8: size counts characters" unless s_utf8.size == 5
+raise "utf8: size counts bytes" unless s_utf8.size == 6
 raise "utf8: bytesize counts bytes" unless s_utf8.bytesize == 6
 # Indexing is byte-indexed:
 raise "utf8: byte indexing byte 0" unless s_utf8[0] == 104_u8
@@ -277,21 +277,21 @@ raise "utf8: char ord" unless c_accent.ord == 233
 raise "utf8: char bytesize" unless c_accent.bytesize == 2
 raise "utf8: char to_s" unless c_accent.to_s == "é"
 raise "utf8: char to_s bytesize" unless c_accent.to_s.bytesize == 2
-raise "utf8: char to_s size" unless c_accent.to_s.size == 1
+raise "utf8: char to_s size" unless c_accent.to_s.size == 2
 
 # Padding, which is asked for to line a column up, so its width is the one
-# `size` reports and not the byte count: padded by bytes, `"héllo"` in a
+# `chars.size` reports and not the byte count: padded by bytes, `"héllo"` in a
 # seven-wide column came out six characters long.
 padded_right = s_utf8.ljust(7, '.')
-raise "utf8: ljust width" unless padded_right.size == 7
+raise "utf8: ljust width" unless padded_right.chars.size == 7
 raise "utf8: ljust bytes" unless padded_right.bytesize == 8
 raise "utf8: ljust content" unless padded_right == "héllo.."
 padded_left = s_utf8.rjust(7, '.')
-raise "utf8: rjust width" unless padded_left.size == 7
+raise "utf8: rjust width" unless padded_left.chars.size == 7
 raise "utf8: rjust content" unless padded_left == "..héllo"
 # And a pad that is itself multi-byte travels whole, not as its low byte.
 wide_pad = s_utf8.rjust(7, '·')
-raise "utf8: wide pad width" unless wide_pad.size == 7
+raise "utf8: wide pad width" unless wide_pad.chars.size == 7
 raise "utf8: wide pad bytes" unless wide_pad.bytesize == 10
 raise "utf8: wide pad content" unless wide_pad == "··héllo"
 # A width that already fits is the string, and ASCII pads as it always did.
@@ -361,7 +361,7 @@ raise "utf8: each_line" unless lines_seen.size == 3 && lines_seen[1] == "second"
 # UTF-8 reverse preserves multi-byte characters intact:
 reversed = s_utf8.reverse
 raise "utf8: reverse content" unless reversed == "olléh"
-raise "utf8: reverse size" unless reversed.size == 5
+raise "utf8: reverse size" unless reversed.chars.size == 5
 raise "utf8: reverse bytesize" unless reversed.bytesize == 6
 # A `\r` with no newline after it is text.
 cr_lines = [] of String
@@ -390,9 +390,9 @@ raise "utf8: sub char block two bytes" unless "héllo".sub('é') { |c| "[#{c}]" 
 raise "utf8: gsub char block" unless "a☃b☃".gsub('☃') { |c| "x" } == "axbx"
 raise "utf8: gsub char block two bytes" unless "aÿbÿ".gsub('ÿ') { |c| "<#{c}>" } == "a<ÿ>b<ÿ>"
 raise "utf8: tr range to one" unless "abc".tr("a-c", "é") == "ééé"
-raise "utf8: center width" unless "héllo".center(9, '.').size == 9
+raise "utf8: center width" unless "héllo".center(9, '.').chars.size == 9
 raise "utf8: center content" unless "héllo".center(9, '.') == "..héllo.."
-raise "utf8: center multi-byte pad" unless "héllo".center(9, "·").size == 9
+raise "utf8: center multi-byte pad" unless "héllo".center(9, "·").chars.size == 9
 # And the ASCII the same methods have always answered
 raise "utf8: ascii lstrip" unless "xxhi".lstrip('x') == "hi"
 raise "utf8: ascii tr" unless "abc".tr("ab", "x") == "xxc"
@@ -416,7 +416,7 @@ raise "utf8: past U+10FFFF, overlong and surrogate bytes are U+FFFD each" unless
 raise "utf8: delete writes U+FFFD for a byte that begins no character" unless lead_a.delete("z") == "\uFFFDA" && quoted.delete("b") == "a\uFFFD\"\""
 raise "utf8: tr and squeeze write U+FFFD for it too" unless lead_a.tr("é", "e") == "\uFFFDA" && lead_a.squeeze("z") == "\uFFFDA" && lead_a.squeeze == "\uFFFDA" && past.squeeze == "\uFFFD"
 raise "utf8: split empty after a byte that begins no character" unless stray.split("", 2) == ["\uFFFD", "ab"] && lead_a.split("") == ["\uFFFD", "A"]
-puts "    a byte that begins no character is one U+FFFD in size, chars, delete, tr, squeeze and split"
+puts "    a byte that begins no character is one U+FFFD in chars, delete, tr, squeeze and split"
 
 # The same characters found from the back or one at a time: `reverse`,
 # `chop` and `strip` with a set took every `10xxxxxx` byte with the lead
@@ -451,9 +451,9 @@ built = begin
   io = ""; io << "aé€" << '🎉'
   io
 end
-raise "utf8: a built string counts its code points when asked" unless built.size == 4
-raise "utf8: a built string's count stays what it was" unless built.size == 4 && built.bytesize == 10
-puts "    a built string counts its characters when asked, once"
+raise "utf8: a built string decodes its code points" unless built.chars.size == 4
+raise "utf8: a built string keeps its bytes and characters" unless built.chars.size == 4 && built.bytesize == 10
+puts "    a built string counts bytes and decodes its characters"
 
 # An empty search matches before every character and at the end, as `sub`
 # matches it at the start: `"abc".gsub("", "-")` answered `"abc"`.

@@ -146,7 +146,7 @@ def assert_str(expected: String, actual: String, msg: String) -> Nil
 end
 
 import std/sse::{SSE, SSEError, Event, EventParser, EventWriter}
-import std/http::{HTTP, HTTPError, Incoming, Outgoing, Response, Server}
+import std/http::{HTTP, HTTPError, Incoming, Outgoing, Response, Server, BodyWriter}
 import std/socket::{IyiSocket, SocketError}
 
 def bytes(list: Array(Int32)) -> String
@@ -406,63 +406,97 @@ end
 
 args = Program.args
 
-# `serve`: a port, then streams until /stop, for Python and curl.
-if args.size > 0 && args[0] == "serve"
-  serving = RisExerciseServer.port
-  routes = Routes.new
-  RisExerciseServer.answer(serving, 0, RisSse1Handler, print_port: true)
-  __iyi_exit(0)
-end
-
-# `corpus FILE`: each line a stream in hex, fed in pieces of 1 to 7
-# bytes; a case's events a line each, `E` and the type, data and ID in
-# hex, then `L` the last event ID and `R` the reconnection time.
-if args.size > 1 && args[0] == "corpus"
-  seed = 12345_i64
-  # A line each, the empty stream an empty line; the file's last line
-  # end leaves one more piece, which is none.
-  lines = File.read(args[1]).split('\n')
-  lines.pop
-  lines.each do |line|
-    text = unhex(line)
-    parser = EventParser.new
-    at = 0
-    while at < text.bytesize
-      seed = (seed * 1103515245_i64 + 12345_i64) % 2147483648_i64
-      size = (seed % 7_i64).to_i32 + 1
-      parser.feed(text[at, size]) do |e|
-        puts "E #{hex(e.event)} #{hex(e.data)} #{hex(e.id)}"
-      end
-      at = at + size
+# Only the plain executable serves as a peer for the shell's probes.
+{% if flag?(:exercise_peer) %}
+  # Runtime refusals use the same compiled program, in fresh processes.
+  if args.size > 1 && args[0] == "refuse"
+    w = EventWriter.new(BodyWriter.new(IyiSocket.listen("127.0.0.1", 0), true))
+    case args[1]
+    when "event_break"
+      w.send("x", event: "a\nb")
+    when "id_cr"
+      w.send("x", id: "1\r")
+    when "id_nul"
+      w.send("x", id: "1" + "\u0000")
+    when "retry_negative"
+      w.send("x", retry: -5)
+    when "data_bytes"
+      w.send("a" + "\xFF")
+    when "comment_bytes"
+      w.comment("\xC0")
+    when "stream_type"
+      res = Std::Http::Outgoing.new
+      res.header("content-type", "text/plain")
+      SSE.stream(res) { |events| nil }
+    when "open_header"
+      SSE.open("http://127.0.0.1:9/", {"Last-Event-ID" => "3"}) { |e| true }
+    when "open_id"
+      SSE.open("http://127.0.0.1:9/", last_event_id: "a\nb") { |e| true }
+    when "open_reconnects"
+      SSE.open("http://127.0.0.1:9/", reconnects: -1) { |e| true }
     end
-    parser.finish
-    puts "L #{hex(parser.last_event_id)} R #{parser.retry || "-"}"
+    puts "answered"
+    __iyi_exit(0)
   end
-  __iyi_exit(0)
-end
 
-# `client BASE`: the Python server's streams, read; a line each for what
-# came and how each ended.
-if args.size > 1 && args[0] == "client"
-  base = args[1]
-  got = SSE.open(base + "/drop", {"X-Probe" => "1"}, retry: 5000, reconnects: 1) do |e|
-    puts "event #{hex(e.event)} #{hex(e.data)} #{hex(e.id)}"
-    true
+  # `serve`: a port, then streams until /stop, for Python and curl.
+  if args.size > 0 && args[0] == "serve"
+    serving = RisExerciseServer.port
+    routes = Routes.new
+    RisExerciseServer.answer(serving, 0, RisSse1Handler, print_port: true)
+    __iyi_exit(0)
   end
-  puts "drop: #{outcome_text(got)}"
-  forever_seen = 0
-  got = SSE.open(base + "/forever", last_event_id: "41") do |e|
-    forever_seen = forever_seen + 1
-    puts "forever #{e.data} #{e.id}"
-    forever_seen < 3
+
+  # `corpus FILE`: each line a stream in hex, fed in pieces of 1 to 7
+  # bytes; a case's events a line each, `E` and the type, data and ID in
+  # hex, then `L` the last event ID and `R` the reconnection time.
+  if args.size > 1 && args[0] == "corpus"
+    seed = 12345_i64
+    # A line each, the empty stream an empty line; the file's last line
+    # end leaves one more piece, which is none.
+    lines = File.read(args[1]).split('\n')
+    lines.pop
+    lines.each do |line|
+      text = unhex(line)
+      parser = EventParser.new
+      at = 0
+      while at < text.bytesize
+        seed = (seed * 1103515245_i64 + 12345_i64) % 2147483648_i64
+        size = (seed % 7_i64).to_i32 + 1
+        parser.feed(text[at, size]) do |e|
+          puts "E #{hex(e.event)} #{hex(e.data)} #{hex(e.id)}"
+        end
+        at = at + size
+      end
+      parser.finish
+      puts "L #{hex(parser.last_event_id)} R #{parser.retry || "-"}"
+    end
+    __iyi_exit(0)
   end
-  puts "forever: #{outcome_text(got)}"
-  got = SSE.open(base + "/plain", retry: 10) { |e| true }
-  puts "plain: #{outcome_text(got)}"
-  got = SSE.open(base + "/quiet", retry: 10, reconnects: 2) { |e| true }
-  puts "quiet: #{outcome_text(got)}"
-  __iyi_exit(0)
-end
+
+  # `client BASE`: the Python server's streams, read; a line each for what
+  # came and how each ended.
+  if args.size > 1 && args[0] == "client"
+    base = args[1]
+    got = SSE.open(base + "/drop", {"X-Probe" => "1"}, retry: 5000, reconnects: 1) do |e|
+      puts "event #{hex(e.event)} #{hex(e.data)} #{hex(e.id)}"
+      true
+    end
+    puts "drop: #{outcome_text(got)}"
+    forever_seen = 0
+    got = SSE.open(base + "/forever", last_event_id: "41") do |e|
+      forever_seen = forever_seen + 1
+      puts "forever #{e.data} #{e.id}"
+      forever_seen < 3
+    end
+    puts "forever: #{outcome_text(got)}"
+    got = SSE.open(base + "/plain", retry: 10) { |e| true }
+    puts "plain: #{outcome_text(got)}"
+    got = SSE.open(base + "/quiet", retry: 10, reconnects: 2) { |e| true }
+    puts "quiet: #{outcome_text(got)}"
+    __iyi_exit(0)
+  end
+{% end %}
 
 puts "== the standard's examples"
 # §9.2's own streams. Where the standard's text says a stream is

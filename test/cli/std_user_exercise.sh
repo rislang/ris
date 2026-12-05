@@ -73,10 +73,13 @@ status=0
 export RIS_PATH="$REPO/src${PSEP}$REPO/samples/ris"
 EXERCISE="$REPO/test/cli/std_user_exercise.ri"
 
+. "$REPO/test/cli/lib/shared_program.sh"
+
 build_and_run() {
   local label="$1" name="$2"
   shift 2
-  if ! "$RIS" build "$@" -o "$WORK/$name" "$EXERCISE" >"$WORK/$name.build.log" 2>&1; then
+  exercise_reuse "$name" && return 0
+  if ! "$RIS" build ${RIS_SHARED_PROGRAM_FLAG:+--release} "$@" -o "$WORK/$name" "$EXERCISE" >"$WORK/$name.build.log" 2>&1; then
     echo "$label: build failed"
     tail -12 "$WORK/$name.build.log"
     status=1
@@ -95,6 +98,7 @@ build_and_run() {
     status=1
     return 1
   fi
+  exercise_remember "$name" || { status=1; return 1; }
   return 0
 }
 
@@ -181,7 +185,7 @@ PY
   MISSING_UID="$(sed -n 4p "$WORK/missing")"
 fi
 
-echo "== the std/user exercise, plain build"
+echo "== the std/user exercise, program build"
 build_and_run "plain" user-plain
 
 echo
@@ -203,7 +207,7 @@ done
 [ "$status" -eq 0 ] && echo "  sections reported"
 
 echo
-echo "== the same program with optimisation on (--release)"
+echo "== the release program"
 build_and_run "release" user-release --release >/dev/null && echo "  passed"
 
 echo

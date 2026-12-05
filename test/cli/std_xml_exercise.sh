@@ -54,10 +54,13 @@ todo() { # todo <label> <what std/xml lacks>
 }
 export RIS_PATH="$REPO/src${PSEP}$REPO/samples/ris"
 
+. "$REPO/test/cli/lib/shared_program.sh"
+
 build_and_run() {
   local label="$1" name="$2"
   shift 2
-  if ! "$RIS" build "$@" -o "$WORK/$name" "$REPO/test/cli/std_xml_exercise.ri" \
+  exercise_reuse "$name" && return 0
+  if ! "$RIS" build ${RIS_SHARED_PROGRAM_FLAG:+--release} "$@" -o "$WORK/$name" "$REPO/test/cli/std_xml_exercise.ri" \
        >"$WORK/$name.build.log" 2>&1; then
     echo "$label: build failed"
     tail -12 "$WORK/$name.build.log"
@@ -73,10 +76,11 @@ build_and_run() {
     status=1
     return 1
   fi
+  exercise_remember "$name" || { status=1; return 1; }
   return 0
 }
 
-echo "== the std/xml exercise, plain build"
+echo "== the std/xml exercise, program build"
 build_and_run "plain" xml-plain
 if ! grep -q "ALL CHECKS PASSED" "$WORK/xml-plain.out" 2>/dev/null; then
   echo "plain: missing pass sentinel"
@@ -94,14 +98,14 @@ done
 [ "$status" -eq 0 ] && echo "  round trip, escaping, refusals, limits, xpath and its oracle cases all reported"
 
 echo
-echo "== the same program with optimisation on (--release)"
+echo "== the release program"
 build_and_run "release" xml-release --release >/dev/null
 if ! grep -q "ALL CHECKS PASSED" "$WORK/xml-release.out" 2>/dev/null; then
   echo "release: missing pass sentinel"
   status=1
 fi
 if ! diff <(grep '^oracle ' "$WORK/xml-plain.out") <(grep '^oracle ' "$WORK/xml-release.out") >/dev/null 2>&1; then
-  echo "  release build printed different oracle lines than the plain build"
+  echo "  release build printed different oracle lines than the program build"
   status=1
 fi
 
@@ -457,6 +461,7 @@ todo "an attribute name past ASCII in a US-ASCII document" "to_xml writes it"
 echo
 echo "== proving the checks can fail when the module is broken"
 mutate() { # mutate <label> <old> <new> <phrase>
+  proof_defer "${FUNCNAME[0]}" "$@" 2>/dev/null && return 0 # proof_jobs.sh
   local label="$1" old="$2" new="$3" phrase="$4"
   if [ -z "$PY" ]; then
     echo "  $label: skipped, no working python3 to make the broken copy with"
@@ -530,7 +535,7 @@ mutate "XML declaration attributes in any order" \
 mutate "any text as a version" \
   '        if !TapeParser.version_number?(attr_val)' '        if false' 'accepted .*1<0'
 mutate "a declaration running into the next" \
-  '      fail("expected '"'"'>'"'"' to end the #{what}")' '      nil' 'accepted .*ELEMENT a ANY'
+  '      bail("expected '"'"'>'"'"' to end the #{what}")' '      nil' 'accepted .*ELEMENT a ANY'
 mutate "a content model group joined by both , and |" \
   '          if groups.last != 0_u8 && groups.last != b' '          if false' 'accepted .*(a,b|c)'
 mutate "an attribute-list default not given" \
@@ -557,8 +562,8 @@ mutate "a code point past 0x7F taken to start and continue a name" \
     return true if cp <= 0x2FF' 'accepted "<a.*b/>"'
 mutate "no space after <!DOCTYPE" \
   '    if !skip_whitespace
-      fail("expected whitespace after <!DOCTYPE")' '    if !skip_whitespace && false
-      fail("expected whitespace after <!DOCTYPE")' 'accepted .*DOCTYPEa'
+      bail("expected whitespace after <!DOCTYPE")' '    if !skip_whitespace && false
+      bail("expected whitespace after <!DOCTYPE")' 'accepted .*DOCTYPEa'
 mutate "a reference in an entity value that is not a name" \
   '    if !TapeParser.name_shaped?(ref)' '    if false' 'accepted .*a]b'
 mutate "no byte budget on entity expansion" \

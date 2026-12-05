@@ -172,7 +172,7 @@ site_check() {
 }
 
 error_site_check() {
-  run_program error_site 'module main\n\nstruct Gone\n  def initialize\n  end\nend\n\nimpl Error for Gone\n  def message -> String\n    "gone"\n  end\nend\n\ndef fetch -> Int32 | Gone\n  Gone.new\nend\n\nvalue = assert_ok { fetch }\nputs value\n'
+  run_program error_site 'module main\n\nstruct Gone\n  include Error\n\n  def initialize\n  end\n\n  def message -> String\n    "gone"\n  end\nend\n\ndef fetch -> Int32 | Gone\n  Gone.new\nend\n\nvalue = assert_ok { fetch }\nputs value\n'
   local code=$?
   [ "$code" -eq 1 ] || { echo "  error site: a failing assert_ok exited $code, not 1"; return 1; }
   has_lines error_site "ris: panic: assert_ok failed" "    actual: Main::Gone (an error: \"gone\")" || return 1
@@ -231,6 +231,7 @@ prove_fails() { # prove_fails <label> <dir> <phrase> <sed script>
 }
 
 prove_driver_fails() { # prove_driver_fails <label> <dir> <check> <sed script>
+  proof_defer "${FUNCNAME[0]}" "$@" 2>/dev/null && return 0 # proof_jobs.sh
   local label="$1" dir="$2" check="$3" script="$4"
   patch_prelude "$dir" "$script" || { status=1; return; }
   if LIBRARY="$WORK/$dir${PSEP}$REPO/src" "$check" > "$WORK/$dir/said" 2>&1; then

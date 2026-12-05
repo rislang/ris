@@ -58,6 +58,7 @@ esac
 trap 'rm -rf "$WORK"' EXIT
 
 status=0
+. "$REPO/test/cli/lib/par.sh"
 export RIS_PATH="$REPO/src${PSEP}$REPO/samples/ris"
 
 build_and_run() {
@@ -81,6 +82,19 @@ build_and_run() {
   return 0
 }
 
+# The release build runs beside the plain one, into this WORK.
+TOP_WORK="$WORK"
+release_step() {
+  local WORK="$TOP_WORK"
+echo
+echo "== the same program with optimisation on (--release)"
+build_and_run "release" rsa-release --release >/dev/null
+if ! grep -q "ALL CHECKS PASSED" "$WORK/rsa-release.out" 2>/dev/null; then
+  echo "release: missing pass sentinel"
+  status=1
+fi
+}
+par release_step
 echo "== the std/rsa exercise, plain build"
 build_and_run "plain" rsa-plain
 if ! grep -q "ALL CHECKS PASSED" "$WORK/rsa-plain.out" 2>/dev/null; then
@@ -98,14 +112,9 @@ for phrase in "== signatures Python's cryptography made" "== keys that are not k
 done
 [ "$status" -eq 0 ] && echo "  sections reported"
 
-echo
-echo "== the same program with optimisation on (--release)"
-build_and_run "release" rsa-release --release >/dev/null
-if ! grep -q "ALL CHECKS PASSED" "$WORK/rsa-release.out" 2>/dev/null; then
-  echo "release: missing pass sentinel"
-  status=1
-fi
 
+par_wait
+section_1() {
 echo
 echo "== 600 signatures held to Python's cryptography"
 # Six keys, the odd sizes for PSS's short encoding; each signature over
@@ -195,6 +204,8 @@ PY
     status=1
   fi
 fi
+}
+par section_1
 
 echo
 echo "== 240 signatures this makes, checked by Python's cryptography"
@@ -326,6 +337,7 @@ PY
   "$WORK/rsa-release" time "$WORK/keys/k3.pem" 40 | sed 's/^/  /'
 fi
 
+section_2() {
 echo
 echo "== every RSA root certificate's own signature"
 BUNDLE=""
@@ -372,6 +384,8 @@ PY
     status=1
   fi
 fi
+}
+par section_2
 
 echo
 echo "== an error value's sentence, through .or_panic"
@@ -416,6 +430,7 @@ else
   echo "  rsa: a signature over SHA-1, which this checks and does not make"
 fi
 
+section_3() {
 echo
 echo "== doc, format, other platforms and artifacts"
 if "$RIS" doc "$REPO/src/std/rsa.ri" >"$WORK/doc.txt" 2>&1 && grep -q "sign_pss" "$WORK/doc.txt"; then
@@ -431,9 +446,16 @@ else
   status=1
 fi
 apart=""
+# The three typechecks run at once, each with its own log.
 for target in x86_64-linux-gnu aarch64-linux-gnu x86_64-linux-musl; do
-  if ! "$RIS" build --no-codegen --target "$target" -o "$WORK/cross" "$REPO/test/cli/std_rsa_exercise.ri" >"$WORK/cross.log" 2>&1; then
-    echo "  $target: $(grep -m1 -E 'Error|BUG' "$WORK/cross.log")"
+  { "$RIS" build --no-codegen --target "$target" -o "$WORK/cross-$target" "$REPO/test/cli/std_rsa_exercise.ri" >"$WORK/cross-$target.log" 2>&1
+    echo $? >"$WORK/cross-$target.rc"; } &
+  cross_pids="${cross_pids:-} $!"
+done
+wait $cross_pids
+for target in x86_64-linux-gnu aarch64-linux-gnu x86_64-linux-musl; do
+  if [ "$(cat "$WORK/cross-$target.rc" 2>/dev/null)" != 0 ]; then
+    echo "  $target: $(grep -m1 -E 'Error|BUG' "$WORK/cross-$target.log")"
     apart="$apart $target"
   fi
 done
@@ -459,14 +481,17 @@ else
   echo "  FAIL: the artifacts did not build: $(grep -m1 -E 'Error|BUG' "$WORK/r1/build.log")"
   status=1
 fi
+}
+par section_3
 
 echo
 echo "== proving the checks can fail when the module is broken"
 # prove_broken <label> <phrase> <old> <new>: the exercise must fail on a
 # copy of the module with <old> replaced, at the check that names <phrase>.
 mutations=0
+par_count() { mutations=$((mutations + 1)); par "$@"; }
 prove_broken() {
-  mutations=$((mutations + 1))
+  proof_defer "${FUNCNAME[0]}" "$@" 2>/dev/null && return 0 # proof_jobs.sh
   rm -rf "$WORK/patched"
   mkdir -p "$WORK/patched/std"
   if [ -z "$PY" ]; then
@@ -495,87 +520,91 @@ PY
     status=1
   fi
 }
-prove_broken "PKCS #1 v1.5 checked by its first two bytes" "expected false, got true" \
+par_count prove_broken "PKCS #1 v1.5 checked by its first two bytes" "expected false, got true" \
   '    em == expected' '    em[0, 2] == expected[0, 2]'
-prove_broken "a signature past the modulus opened" "expected false, got true" \
-  '    return nil unless s < @modulus' ''
-prove_broken "a signature of any length opened" "expected false, got true" \
-  '    return nil unless signature.size == @size' ''
-prove_broken "PSS without its 0xBC" "expected false, got true" \
+par_count prove_broken "a signature past the modulus opened" "expected false, got true" \
+  '    elsif !((s = BigInt.from_bytes(signature)) < @modulus)' '    elsif (s = BigInt.from_bytes(signature)).nil?'
+par_count prove_broken "a signature of any length opened" "expected false, got true" \
+  '    if signature.size != @size' '    if false'
+par_count prove_broken "PSS without its 0xBC" "expected false, got true" \
   '    return false unless em[em_len - 1] == 0xBC_u8' ''
-prove_broken "PSS with its top bits unchecked" "expected false, got true" \
+par_count prove_broken "PSS with its top bits unchecked" "expected false, got true" \
   '    return false unless top == 0 || em[0] >> (8 - top) == 0_u8' ''
-prove_broken "PSS padding with any bytes" "expected false, got true" \
+par_count prove_broken "PSS padding with any bytes" "expected false, got true" \
   '      return false unless db[i] == 0_u8' ''
-prove_broken "MGF1's counter little-endian" "expected true, got false" \
+par_count prove_broken "MGF1's counter little-endian" "expected true, got false" \
   'block = seed + [(counter >> 24).to_u8, ((counter >> 16) & 0xFF_u32).to_u8,
                       ((counter >> 8) & 0xFF_u32).to_u8, (counter & 0xFF_u32).to_u8]' \
   'block = seed + [(counter & 0xFF_u32).to_u8, ((counter >> 8) & 0xFF_u32).to_u8,
                       ((counter >> 16) & 0xFF_u32).to_u8, (counter >> 24).to_u8]'
-prove_broken "PSS encoded in the modulus's bits" "expected true, got false" \
+par_count prove_broken "PSS encoded in the modulus's bits" "expected true, got false" \
   '    em_bits = @bits - 1' '    em_bits = @bits'
-prove_broken "SHA-384's DigestInfo with SHA-256's OID" "expected true, got false" \
+par_count prove_broken "SHA-384's DigestInfo with SHA-256's OID" "expected true, got false" \
   '"3041300d060960864801650304020205000430"' '"3041300d060960864801650304020105000430"'
-prove_broken "a salt of nothing when none is named" "a PSS salt as long as the hash when none is named" \
+par_count prove_broken "a salt of nothing when none is named" "a PSS salt as long as the hash when none is named" \
   's_len = salt_length || hash.size' 's_len = salt_length || 0'
-prove_broken "an even modulus taken" "an even modulus refused" \
+par_count prove_broken "an even modulus taken" "an even modulus refused" \
   '    return RsaError.new("an even modulus, which is no product of two odd primes") if n.even?' ''
-prove_broken "an exponent of any size taken" "an exponent past 31 bits refused" \
+par_count prove_broken "an exponent of any size taken" "an exponent past 31 bits refused" \
   'if ebits > 31' 'if ebits > 64'
-prove_broken "rsaEncryption's parameters unchecked" "rsaEncryption without its NULL refused" \
-  'unless oid == RSA_ENCRYPTION
-    unless algorithm.size == 2 && algorithm[1].universal?(DerTag::NULL) && !algorithm[1].null.is_a?(Asn1Error)' 'unless oid == RSA_ENCRYPTION
-    if false'
+par_count prove_broken "rsaEncryption's parameters unchecked" "rsaEncryption without its NULL refused" \
+  'not rsaEncryption (#{RSA_ENCRYPTION})") unless oid == RSA_ENCRYPTION
+    unless algorithm.size == 2 && algorithm[1].universal?(DerTag::NULL) && !algorithm[1].null.is_a?(Asn1Error)
+      raise' 'not rsaEncryption (#{RSA_ENCRYPTION})") unless oid == RSA_ENCRYPTION
+    if false
+      raise'
 # The private key's own checks, each against the key the exercise breaks
 # for it, and the signing.
-prove_broken "a private key's p times q unchecked" "a modulus that is not p times q refused" \
+par_count prove_broken "a private key's p times q unchecked" "a modulus that is not p times q refused" \
   '    return RsaError.new("a private key whose p times q is not its modulus") unless bp * bq == n' ''
-prove_broken "a private key's d unchecked" "a d that is not e's inverse refused" \
+par_count prove_broken "a private key's d unchecked" "a d that is not e's inverse refused" \
   "unless (e * bd) % p1.lcm(q1) == one" "if false"
-prove_broken "a private key's dp unchecked" "a dp that is not d's residue refused" \
+par_count prove_broken "a private key's dp unchecked" "a dp that is not d's residue refused" \
   '    return RsaError.new("a private key whose dp is not d mod (p - 1)") unless bd % p1 == bdp' ''
-prove_broken "a private key's dq unchecked" "a dq that is not d's residue refused" \
+par_count prove_broken "a private key's dq unchecked" "a dq that is not d's residue refused" \
   '    return RsaError.new("a private key whose dq is not d mod (q - 1)") unless bd % q1 == bdq' ''
-prove_broken "a private key's qi unchecked" "a qi that is not q's inverse refused" \
+par_count prove_broken "a private key's qi unchecked" "a qi that is not q's inverse refused" \
   'unless bqi < bp && (bqi * bq) % bp == one' 'if false'
 # Without the check a p of 1 is no error value: lcm(0, q - 1) is 0, and
 # the d check divides by it.
-prove_broken "p and q unchecked: a p of 1 panics" "modulo by zero" \
+par_count prove_broken "p and q unchecked: a p of 1 panics" "modulo by zero" \
   'unless bp > one && bq > one' 'if false'
-prove_broken "a 1024-bit key taken for signing" "a 1024-bit key refused for signing" \
+par_count prove_broken "a 1024-bit key taken for signing" "a 1024-bit key refused for signing" \
   '  MIN_BITS        = 2048' '  MIN_BITS        = 1024'
-prove_broken "a key of three primes read as two" "a key of more than two primes refused" \
+par_count prove_broken "a key of three primes read as two" "a key of more than two primes refused" \
   '    if version.is_a?(Int64) && version == 1_i64' '    if false'
-prove_broken "an RSASSA-PSS key read as rsaEncryption" "an RSASSA-PSS key refused by name" \
+par_count prove_broken "an RSASSA-PSS key read as rsaEncryption" "an RSASSA-PSS key refused by name" \
   ' if oid == RSASSA_PSS' ' if false'
-prove_broken "a PKCS #8 key's parameters unchecked" "a PKCS #8 key without rsaEncryption's NULL refused" \
+par_count prove_broken "a PKCS #8 key's parameters unchecked" "a PKCS #8 key without rsaEncryption's NULL refused" \
   'unless oid == RsaPublicKey::RSA_ENCRYPTION
     unless algorithm.size == 2 && algorithm[1].universal?(DerTag::NULL) && !algorithm[1].null.is_a?(Asn1Error)' 'unless oid == RsaPublicKey::RSA_ENCRYPTION
     if false'
-prove_broken "an encrypted key read as base64" "an encrypted key refused by name" \
+par_count prove_broken "an encrypted key read as base64" "an encrypted key refused by name" \
   '    if text.includes?("-----BEGIN ENCRYPTED PRIVATE KEY-----") || text.includes?(ENCRYPTED_PKCS1)' '    if false'
 # A fault in one half of the CRT: the check before the signature goes out
 # must be what stops it, by its own sentence.
-prove_broken "a fault in the CRT's first half" "does not check against its own public key, which a fault makes" \
+par_count prove_broken "a fault in the CRT's first half" "does not check against its own public key, which a fault makes" \
   '    s1 = (c % @p).pow_mod_secret(@dp, @p)' '    s1 = (c % @p).pow_mod_secret(@dp, @p) + BigInt.new(1)'
-prove_broken "the blinding left on the signature" "does not check against its own public key, which a fault makes" \
+par_count prove_broken "the blinding left on the signature" "does not check against its own public key, which a fault makes" \
   '    s = ((s2 + h * @q) * r_inverse) % n' '    s = (s2 + h * @q) % n'
-prove_broken "the blinding taken off by another number's inverse" "does not check against its own public key, which a fault makes" \
+par_count prove_broken "the blinding taken off by another number's inverse" "does not check against its own public key, which a fault makes" \
   '        inverse = r.inverse_mod_secret(n)' '        inverse = (r + BigInt.new(2)).inverse_mod_secret(n)'
-prove_broken "the CRT's recombination by p's inverse" "does not check against its own public key, which a fault makes" \
+par_count prove_broken "the CRT's recombination by p's inverse" "does not check against its own public key, which a fault makes" \
   '    h = (@qi * (s1 - s2)) % @p' '    h = (s1 - s2) % @p'
-prove_broken "PKCS #1 v1.5 signed with a block type of 2" "PKCS #1 v1.5 over SHA256 as cryptography signs it" \
+par_count prove_broken "PKCS #1 v1.5 signed with a block type of 2" "PKCS #1 v1.5 over SHA256 as cryptography signs it" \
   '    em[1] = 1_u8
     em[size - t.size - 1] = 0_u8' '    em[1] = 2_u8
     em[size - t.size - 1] = 0_u8'
-prove_broken "a PSS salt a byte short of the hash" "a PSS signature over SHA256 checks with a salt as long as the hash" \
+par_count prove_broken "a PSS salt a byte short of the hash" "a PSS signature over SHA256 checks with a salt as long as the hash" \
   '    db = Array(UInt8).new(db_len - h_len - 1, 0_u8) + [1_u8] + salt' '    db = Array(UInt8).new(db_len - h_len, 0_u8) + [1_u8] + salt[1, h_len - 1]'
-prove_broken "PSS signed without the eight zero bytes" "a PSS signature over SHA256 checks with a salt as long as the hash" \
+par_count prove_broken "PSS signed without the eight zero bytes" "a PSS signature over SHA256 checks with a salt as long as the hash" \
   '    h = hash.digest(Array(UInt8).new(8, 0_u8) + m_hash + salt)' '    h = hash.digest(m_hash + salt)'
-prove_broken "PSS's mask over the salt, not H" "a PSS signature over SHA256 checks with a salt as long as the hash" \
+par_count prove_broken "PSS's mask over the salt, not H" "a PSS signature over SHA256 checks with a salt as long as the hash" \
   '    mask = RsaBytes.mgf1(hash, h, db_len)
     masked = ' '    mask = RsaBytes.mgf1(hash, salt, db_len)
     masked = '
+
+par_wait
 
 echo
 if [ "$status" -eq 0 ]; then

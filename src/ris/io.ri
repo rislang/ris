@@ -283,7 +283,7 @@ class IyiIO
     end
     text = writer.finish
     return nil if text.empty? && @eof
-    chomp ? text.chomp : text
+    chomp && text.ends_with?('\n') ? text.chomp : text
   end
 
   def gets(chomp: Bool = false) -> String?

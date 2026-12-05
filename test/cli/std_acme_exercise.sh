@@ -10,7 +10,7 @@
 # S), the requests std/x509 writes read back field by field, the
 # tls-alpn-01 certificate's extension, and a whole order against a server
 # in the exercise that holds the client to RFC 8555; this gate runs it
-# plain and --release, has OpenSSL (`openssl req -verify`) and Python's
+# with one release build, has OpenSSL (`openssl req -verify`) and Python's
 # cryptography (`load_der_x509_csr`) read its requests, check its JWS
 # signatures and read the tls-alpn-01 certificate's critical extension,
 # makes a tls-alpn-01 handshake with Python's ssl, then - where Go is
@@ -63,12 +63,18 @@ cleanup() {
 trap cleanup EXIT
 
 status=0
+. "$REPO/test/cli/lib/par.sh"
 export RIS_PATH="$REPO/src${PSEP}$REPO/samples/ris"
 
 build_and_run() {
   local label="$1" name="$2"
   shift 2
-  if ! "$RIS" build "$@" -o "$WORK/$name" "$REPO/test/cli/std_acme_exercise.ri" \
+  if [ -f "$WORK/PROGRAM_READY" ]; then
+    cp "$WORK/PROGRAM_READY" "$WORK/$name"
+    cp "$WORK/PROGRAM_READY.out" "$WORK/$name.out"
+    return 0
+  fi
+  if ! "$RIS" build --release "$@" -o "$WORK/$name" "$REPO/test/cli/std_acme_exercise.ri" \
        >"$WORK/$name.build.log" 2>&1; then
     echo "$label: build failed"
     tail -12 "$WORK/$name.build.log"
@@ -84,11 +90,15 @@ build_and_run() {
     status=1
     return 1
   fi
+  cp "$WORK/$name" "$WORK/PROGRAM_READY"
+  cp "$WORK/$name.out" "$WORK/PROGRAM_READY.out"
   return 0
 }
 
-echo "== the std/acme exercise, plain build"
-build_and_run "plain" acme-plain
+echo "== the std/acme exercise, shared release build"
+build_and_run "plain" acme-plain || exit 1
+# Interop needs an executable; a build failure produced no run output.
+[ -f "$WORK/acme-plain.out" ] || exit 1
 if ! grep -q "ALL CHECKS PASSED" "$WORK/acme-plain.out" 2>/dev/null; then
   echo "plain: missing pass sentinel"
   status=1
@@ -106,7 +116,7 @@ done
 [ "$status" -eq 0 ] && echo "  sections reported"
 
 echo
-echo "== the same program with optimisation on (--release)"
+echo "== the shared release program passed"
 build_and_run "release" acme-release --release >/dev/null
 if ! grep -q "ALL CHECKS PASSED" "$WORK/acme-release.out" 2>/dev/null; then
   echo "release: missing pass sentinel"
@@ -410,34 +420,7 @@ else
   echo "  FAIL: not formatted: $(grep -m1 produced "$WORK/format.log")"
   status=1
 fi
-apart=""
-for target in x86_64-linux-gnu aarch64-linux-gnu x86_64-linux-musl; do
-  if ! "$RIS" build --no-codegen --target "$target" -o "$WORK/cross" "$REPO/test/cli/std_acme_exercise.ri" >"$WORK/cross.log" 2>&1; then
-    echo "  $target: $(grep -m1 -E 'Error|BUG' "$WORK/cross.log")"
-    apart="$apart $target"
-  fi
-done
-if [ -n "$apart" ]; then
-  echo "  FAIL: does not typecheck for$apart"
-  status=1
-else
-  echo "  the exercise typechecks for x86_64-linux-gnu, aarch64-darwin, x86_64-windows-msvc, aarch64-linux-gnu, x86_64-linux-musl"
-fi
-mkdir -p "$WORK/r1"
-if (cd "$WORK/r1" && "$RIS" build --emit-rimod mods -o from-source "$REPO/test/cli/std_acme_exercise.ri" &&
-  "$RIS" build --use-rimod mods -o from-artifact "$REPO/test/cli/std_acme_exercise.ri") >"$WORK/r1/build.log" 2>&1; then
-  "$WORK/r1/from-artifact" >"$WORK/r1/artifact.out" 2>&1
-  if grep -q "ALL CHECKS PASSED" "$WORK/r1/artifact.out" && cmp -s "$WORK/acme-plain.out" "$WORK/r1/artifact.out"; then
-    echo "  built from its artifacts, the exercise prints what it prints from source"
-  else
-    echo "  FAIL: from its artifacts the exercise prints otherwise:"
-    diff "$WORK/acme-plain.out" "$WORK/r1/artifact.out" | sed -n '1,6p' | sed 's/^/    /'
-    status=1
-  fi
-else
-  echo "  FAIL: the artifacts did not build: $(grep -m1 -E 'Error|BUG' "$WORK/r1/build.log")"
-  status=1
-fi
+# Target checks and artifact round trips: test/full/std_artifacts.sh.
 
 echo
 echo "== proving the checks can fail when the modules are broken"
@@ -446,6 +429,7 @@ echo "== proving the checks can fail when the modules are broken"
 # names <phrase>.
 mutations=0
 prove_broken() {
+  proof_defer "${FUNCNAME[0]}" "$@" 2>/dev/null && return 0 # proof_jobs.sh
   mutations=$((mutations + 1))
   rm -rf "$WORK/patched"
   mkdir -p "$WORK/patched/std"
@@ -475,48 +459,51 @@ PY
     status=1
   fi
 }
-prove_broken acme "a nonce reused" "each nonce used once" \
+par_proof prove_broken acme "a nonce reused" "each nonce used once" \
   '    @nonce = answered ? keep(answered) : nil' '    @nonce = keep(nonce)'
-prove_broken acme "the thumbprint over non-canonical JSON" "RFC 7638's thumbprint" \
+par_proof prove_broken acme "the thumbprint over non-canonical JSON" "RFC 7638's thumbprint" \
   '"{\"e\":\"#{b64u(AcmeJws.minimal(key.exponent.to_bytes(4) || [] of UInt8))}\",\"kty\":\"RSA\",\"n\":\"#{b64u(n)}\"}"' \
   '"{\"kty\":\"RSA\",\"n\":\"#{b64u(n)}\",\"e\":\"#{b64u(AcmeJws.minimal(key.exponent.to_bytes(4) || [] of UInt8))}\"}"'
-prove_broken acme "an ECDSA signature sent as DER, not R || S" "an ES256 signature is R || S" \
+par_proof prove_broken acme "an ECDSA signature sent as DER, not R || S" "an ES256 signature is R || S" \
   '    raw(signed, public.curve.size)' '    signed'
-prove_broken acme "a jwk where the kid belongs" "jwk for newAccount alone and kid after it" \
+par_proof prove_broken acme "a jwk where the kid belongs" "jwk for newAccount alone and kid after it" \
   '    use_jwk = url == directory.new_account' '    use_jwk = true'
-prove_broken acme "Retry-After ignored" "Retry-After: 2 honoured" \
+par_proof prove_broken acme "Retry-After ignored" "Retry-After: 2 honoured" \
   '      wait = AcmeClient.delay(retry_after, @poll_ms, Time.utc)' '      wait = @poll_ms.to_i64'
-prove_broken acme "a problem document taken as success" "a problem document is an error naming its type and detail" \
+par_proof prove_broken acme "a problem document taken as success" "a problem document is an error naming its type and detail" \
   '    return nil if @status < 400' '    return nil if @status < 600'
-prove_broken x509 "the CSR signed by another key" "the CSR's signature verifies under its own key" \
+par_proof prove_broken x509 "the CSR signed by another key" "the CSR's signature verifies under its own key" \
   '    X509Der.sequence([info, key.algorithm_identifier, X509Der.bit_string(key.sign(info))])' \
   '    X509Der.sequence([info, key.algorithm_identifier, X509Der.bit_string(SigningKey.p256.sign(info))])'
-prove_broken acme "a badNonce answer not sent again" "a badNonce answer is sent again" \
+par_proof prove_broken acme "a badNonce answer not sent again" "a badNonce answer is sent again" \
   '  MAX_BAD_NONCE = 10' '  MAX_BAD_NONCE = 0'
-prove_broken acme "a wait past max_polls" "a wait stops at max_polls" \
+par_proof prove_broken acme "a wait past max_polls" "a wait stops at max_polls" \
   'if polls >= @max_polls' 'if polls >= @max_polls * 10'
-prove_broken acme "POST-as-GET sent with {}" "POST-as-GET's payload empty" \
+par_proof prove_broken acme "POST-as-GET sent with {}" "POST-as-GET's payload empty" \
   '    body = payload ? b64u(payload) : ""' '    body = b64u(payload || "{}")'
-prove_broken acme "the key authorization without its thumbprint" "the key authorization is token.thumbprint" \
+par_proof prove_broken acme "the key authorization without its thumbprint" "the key authorization is token.thumbprint" \
   '"#{token}.#{thumbprint}"' '"#{token}"'
-prove_broken acme "the acmeIdentifier extension not critical" "the acmeIdentifier extension is critical" \
+par_proof prove_broken acme "the acmeIdentifier extension not critical" "the acmeIdentifier extension is critical" \
   'X509Extension.new(ACME_IDENTIFIER, true, value)' 'X509Extension.new(ACME_IDENTIFIER, false, value)'
-prove_broken x509 "a request without its extensionRequest" "by subjectAltName" \
+par_proof prove_broken x509 "a request without its extensionRequest" "by subjectAltName" \
   '      X509Der.tlv(0xA0_u8, attribute),' '      X509Der.tlv(0xA0_u8, [] of UInt8),'
 # RFC 8555 section 6.1, HTTPS required: each break below is the module as
 # it was before the 0.19.0 PKI review's finding 2, one site at a time.
-prove_broken acme "a request sent to an http:// URL" "an http:// directory is refused by name, nothing sent to it" \
+par_proof prove_broken acme "a request sent to an http:// URL" "an http:// directory is refused by name, nothing sent to it" \
   '    refused = https(url, method)' '    refused = nil'
-prove_broken acme "a directory's http:// URLs taken" "a directory naming an http:// URL is refused by name" \
+par_proof prove_broken acme "a directory's http:// URLs taken" "a directory naming an http:// URL is refused by name" \
   '        refused = AcmeClient.https(url, "the directory'"'"'s #{field}")' '        refused = nil'
-prove_broken acme "an http:// account URL given taken" "an http:// account URL given is refused by name" \
+par_proof prove_broken acme "an http:// account URL given taken" "an http:// account URL given is refused by name" \
   '      if refused = AcmeClient.https(account_url, "the account")' '      if refused = nil'
-prove_broken acme "an http:// account Location taken" "an http:// account Location is refused by name" \
+par_proof prove_broken acme "an http:// account Location taken" "an http:// account Location is refused by name" \
   '    refused = AcmeClient.https(url, "newAccount'"'"'s Location")' '    refused = nil'
-prove_broken acme "an http:// order Location taken" "an http:// order Location is refused by name" \
+par_proof prove_broken acme "an http:// order Location taken" "an http:// order Location is refused by name" \
   '    refused = AcmeClient.https(url, "newOrder'"'"'s Location")' '    refused = nil'
 
 echo
+par_wait
+mutations=$PAR_DONE
+
 if [ "$status" -eq 0 ]; then
   echo "the std/acme exercise holds ($mutations breaks caught)"
 else

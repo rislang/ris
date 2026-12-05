@@ -45,10 +45,13 @@ trap 'rm -rf "$WORK"' EXIT
 status=0
 export RIS_PATH="$REPO/src${PSEP}$REPO/samples/ris"
 
+. "$REPO/test/cli/lib/shared_program.sh"
+
 build_and_run() {
   local label="$1" name="$2"
   shift 2
-  if ! "$RIS" build "$@" -o "$WORK/$name" "$REPO/test/cli/std_benchmark_exercise.ri" \
+  exercise_reuse "$name" && return 0
+  if ! "$RIS" build ${RIS_SHARED_PROGRAM_FLAG:+--release} "$@" -o "$WORK/$name" "$REPO/test/cli/std_benchmark_exercise.ri" \
        >"$WORK/$name.build.log" 2>&1; then
     echo "$label: build failed"
     tail -12 "$WORK/$name.build.log"
@@ -63,10 +66,11 @@ build_and_run() {
     status=1
     return 1
   fi
+  exercise_remember "$name" || { status=1; return 1; }
   return 0
 }
 
-echo "== the std/benchmark exercise, plain build"
+echo "== the std/benchmark exercise, program build"
 build_and_run "plain" benchmark-plain
 if ! grep -q "ALL CHECKS PASSED" "$WORK/benchmark-plain.out" 2>/dev/null; then
   echo "plain: missing pass sentinel"
@@ -107,7 +111,7 @@ else
 fi
 
 echo
-echo "== the same program with optimisation on (--release)"
+echo "== the release program"
 build_and_run "release" benchmark-release --release >/dev/null
 if ! grep -q "ALL CHECKS PASSED" "$WORK/benchmark-release.out" 2>/dev/null; then
   echo "release: missing pass sentinel"
@@ -120,6 +124,7 @@ echo "== proving the checks can fail when the module is broken"
 # <old> made <new>, has to fail - or, given `output`, print a column this
 # module does not measure, which only this script can see.
 prove() {
+  proof_defer "${FUNCNAME[0]}" "$@" 2>/dev/null && return 0 # proof_jobs.sh
   local label="$1" old="$2" new="$3" how="${4:-exit}"
   if [ -z "$PY" ]; then
     echo "  $label: no python3 on this machine, so the proof is unmeasured"

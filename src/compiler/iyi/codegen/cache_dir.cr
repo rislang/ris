@@ -209,12 +209,19 @@ module Iyi
       ENV["RIS_CACHE_DIR"]? || !ENV["CRYSTAL_CACHE_DIR"]? ? "RIS_CACHE_DIR" : "CRYSTAL_CACHE_DIR"
     end
 
+    # ris: RIS_CACHE_KEEP raises the ten for a cache many programs share
+    # (test/ris/check.sh builds hundreds in one; at ten each build found
+    # its directory evicted and compiled cold).
+    private def keep_count : Int32
+      ENV["RIS_CACHE_KEEP"]?.try(&.to_i?).try { |n| n > 0 ? n : nil } || 10
+    end
+
     private def cleanup_dirs(entries)
       entries
         .select { |dir| Dir.exists?(dir) }
         .sort_by! { |dir| File.info?(dir).try(&.modification_time) || Time.unix(0) }
         .reverse!
-        .skip(10)
+        .skip(keep_count)
         .each { |name| remove_unless_in_use(name) }
     end
 

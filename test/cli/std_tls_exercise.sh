@@ -89,12 +89,32 @@ SERVER_PID=""
 trap '[ -n "$SERVER_PID" ] && kill "$SERVER_PID" 2>/dev/null; rm -rf "$WORK"' EXIT
 
 status=0
+# Hold OpenSSL's stdin open until its one connection ends, without sleep.
+cat >"$WORK/open_stdin.py" <<'PYOPEN'
+import signal
+import subprocess
+import sys
+
+peer = subprocess.Popen(sys.argv[1:], stdin=subprocess.PIPE)
+
+def stop(signum, frame):
+    if peer.poll() is None:
+        peer.terminate()
+
+signal.signal(signal.SIGTERM, stop)
+signal.signal(signal.SIGINT, stop)
+sys.exit(peer.wait())
+PYOPEN
+
 export RIS_PATH="$REPO/src${PSEP}$REPO/samples/ris"
+
+. "$REPO/test/cli/lib/shared_program.sh"
 
 build_and_run() {
   local label="$1" name="$2"
   shift 2
-  if ! "$RIS" build "$@" -o "$WORK/$name" "$REPO/test/cli/std_tls_exercise.ri" \
+  exercise_reuse "$name" && return 0
+  if ! "$RIS" build ${RIS_SHARED_PROGRAM_FLAG:+--release} "$@" -o "$WORK/$name" "$REPO/test/cli/std_tls_exercise.ri" \
        >"$WORK/$name.build.log" 2>&1; then
     echo "$label: build failed"
     tail -12 "$WORK/$name.build.log"
@@ -109,11 +129,14 @@ build_and_run() {
     status=1
     return 1
   fi
+  exercise_remember "$name" || { status=1; return 1; }
   return 0
 }
 
-echo "== the std/tls exercise, plain build"
+echo "== the std/tls exercise, program build"
 build_and_run "plain" tls-plain
+# Interop needs an executable; a build failure produced no run output.
+[ -f "$WORK/tls-plain.out" ] || exit 1
 if ! grep -q "ALL CHECKS PASSED" "$WORK/tls-plain.out" 2>/dev/null; then
   echo "plain: missing pass sentinel"
   status=1
@@ -130,7 +153,7 @@ done
 [ "$status" -eq 0 ] && echo "  sections reported"
 
 echo
-echo "== the same program with optimisation on (--release)"
+echo "== the release program"
 build_and_run "release" tls-release --release >/dev/null
 if ! grep -q "ALL CHECKS PASSED" "$WORK/tls-release.out" 2>/dev/null; then
   echo "release: missing pass sentinel"
@@ -149,9 +172,10 @@ if [ -z "$PY" ] || ! "$PY" -c 'from cryptography.hazmat.primitives.asymmetric im
 else
   "$PY" "$REPO/test/cli/std_tls_server.py" "$SERVER_DIR" >"$WORK/server.log" 2>&1 &
   SERVER_PID=$!
-  for _ in $(seq 1 120); do
+  ris_ready_until=$((SECONDS + 60))
+  while [ "$SECONDS" -lt "$ris_ready_until" ]; do
     [ -s "$SERVER_DIR/port" ] && break
-    sleep 0.5
+    sleep 0.01
   done
   if [ ! -s "$SERVER_DIR/port" ]; then
     # The end of the log, where Python names the exception: its first five
@@ -244,9 +268,10 @@ else
     port="$("$PY" -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])')"
     "$OPENSSL" s_server -accept "127.0.0.1:$port" -www "$@" >"$WORK/s_server.log" 2>&1 </dev/null &
     pid=$!
-    for _ in $(seq 1 50); do
+    ris_ready_until=$((SECONDS + 5))
+    while [ "$SECONDS" -lt "$ris_ready_until" ]; do
       "$PY" -c "import socket; socket.create_connection(('127.0.0.1', $port), 1).close()" 2>/dev/null && break
-      sleep 0.1
+      sleep 0.01
     done
     got="$("$WORK/tls-release" get "$port" "$PKI/ca.pem" "$host" "$alpn" ${identity[@]+"${identity[@]}"} 2>&1)"
     kill "$pid" 2>/dev/null
@@ -279,9 +304,10 @@ else
     "$OPENSSL" s_server -accept "127.0.0.1:$port" -www -tls1_3 -cert "$PKI/p256.pem" -key "$PKI/p256.key" \
       >"$CW/s_server-alert.log" 2>&1 </dev/null &
     pid=$!
-    for _ in $(seq 1 50); do
+    ris_ready_until=$((SECONDS + 5))
+    while [ "$SECONDS" -lt "$ris_ready_until" ]; do
       "$PY" -c "import socket; socket.create_connection(('127.0.0.1', $port), 1).close()" 2>/dev/null && break
-      sleep 0.1
+      sleep 0.01
     done
     "$1" get "$port" "$PKI/ca.pem" example.com >/dev/null 2>&1
     sleep 0.3
@@ -309,15 +335,16 @@ else
     # probe of the port would be that one connection, so its ACCEPT is
     # waited for instead.
     : >"$CW/s_server-export.log"
-    { sleep 6 | "$OPENSSL" s_server -accept "127.0.0.1:$port" -naccept 1 -tls1_3 -cert "$PKI/p256.pem" -key "$PKI/p256.key" \
-      -keymatexport "EXPERIMENTAL iyi" -keymatexportlen 16 >"$CW/s_server-export.log" 2>&1; } &
+    "$PY" "$WORK/open_stdin.py" "$OPENSSL" s_server -accept "127.0.0.1:$port" -naccept 1 -tls1_3 -cert "$PKI/p256.pem" -key "$PKI/p256.key" \
+      -keymatexport "EXPERIMENTAL iyi" -keymatexportlen 16 >"$CW/s_server-export.log" 2>&1 &
     pid=$!
-    for _ in $(seq 1 50); do
+    ris_ready_until=$((SECONDS + 5))
+    while [ "$SECONDS" -lt "$ris_ready_until" ]; do
       grep -q ACCEPT "$CW/s_server-export.log" && break
-      sleep 0.1
+      sleep 0.01
     done
     got="$(TLS_EXPORT="EXPERIMENTAL iyi" "$1" get "$port" "$PKI/ca.pem" localhost 2>&1 | grep -o 'exported=[0-9a-f]*' | cut -d= -f2)"
-    # The server goes when its stdin ends, after the connection.
+    # OpenSSL exits after the connection; no timed stdin holder remains.
     wait "$pid" 2>/dev/null
     theirs="$(grep -o 'Keying material: [0-9A-Fa-f]*' "$CW/s_server-export.log" | head -1 | cut -d' ' -f3 | tr 'A-F' 'a-f')"
     if [ -n "$got" ] && [ "$got" = "$theirs" ]; then
@@ -350,9 +377,10 @@ else
       "$OPENSSL" s_server -accept "127.0.0.1:$port" -www -msg -tls1_3 -cert "$PKI/$first.pem" -key "$PKI/$first.key" \
         -cert2 "$PKI/$second.pem" -key2 "$PKI/$second.key" -servername "$name" -servername_fatal >"$CW/s_server-sni.log" 2>&1 </dev/null &
       pid=$!
-      for _ in $(seq 1 50); do
+      ris_ready_until=$((SECONDS + 5))
+      while [ "$SECONDS" -lt "$ris_ready_until" ]; do
         "$PY" -c "import socket; socket.create_connection(('127.0.0.1', $port), 1).close()" 2>/dev/null && break
-        sleep 0.1
+        sleep 0.01
       done
       got="$("$bin" get "$port" "$PKI/ca.pem" "$host" 2>&1)"
       sleep 0.2
@@ -395,9 +423,10 @@ else
       "$OPENSSL" s_server -accept "127.0.0.1:$port" -www -tls1_3 -cert "$PKI/p256.pem" -key "$PKI/p256.key" $extra \
         >"$CW/s_server-resume.log" 2>&1 </dev/null &
       pid=$!
-      for _ in $(seq 1 50); do
+      ris_ready_until=$((SECONDS + 5))
+      while [ "$SECONDS" -lt "$ris_ready_until" ]; do
         "$PY" -c "import socket; socket.create_connection(('127.0.0.1', $port), 1).close()" 2>/dev/null && break
-        sleep 0.1
+        sleep 0.01
       done
       got="$("$1" resume "$port" "$PKI/ca.pem" localhost - 3 2>&1)"
       kill "$pid" 2>/dev/null
@@ -478,9 +507,10 @@ else
     "$OPENSSL" s_server -accept "127.0.0.1:$port" -www -tls1_3 -cert "$PKI/p256.pem" -key "$PKI/p256.key" -groups X25519MLKEM768 \
       >"$CW/s_server-hybrid.log" 2>&1 </dev/null &
     pid=$!
-    for _ in $(seq 1 50); do
+    ris_ready_until=$((SECONDS + 5))
+    while [ "$SECONDS" -lt "$ris_ready_until" ]; do
       "$PY" -c "import socket; socket.create_connection(('127.0.0.1', $port), 1).close()" 2>/dev/null && break
-      sleep 0.1
+      sleep 0.01
     done
     got="$("$1" get "$port" "$PKI/ca.pem" localhost 2>&1)"
     kill "$pid" 2>/dev/null
@@ -560,9 +590,10 @@ if [ "$windows" = yes ] || ! command -v "$OPENSSL" >/dev/null 2>&1 || [ -z "$PY"
 else
   free_port() { "$PY" -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])'; }
   wait_port() {
-    for _ in $(seq 1 50); do
+    ris_ready_until=$((SECONDS + 5))
+    while [ "$SECONDS" -lt "$ris_ready_until" ]; do
       "$PY" -c "import socket; socket.create_connection(('127.0.0.1', $1), 1).close()" 2>/dev/null && return 0
-      sleep 0.1
+      sleep 0.01
     done
   }
   # tls12_round <binary>: the binary's std/tls client against TLS 1.2
@@ -1121,9 +1152,10 @@ print("session_reused=%s peer=%s %s" % (reused, peer, said[said.index("resumed="
     "$WORK/tls-release" serve "$dir" 1000 >"$WORK/serve-$kind.log" 2>&1 &
     SERVE_PID=$!
     SERVE_LOG="$WORK/serve-$kind.log"
-    for _ in $(seq 1 100); do
+    ris_ready_until=$((SECONDS + 10))
+    while [ "$SECONDS" -lt "$ris_ready_until" ]; do
       [ -s "$dir/port" ] && break
-      sleep 0.1
+      sleep 0.01
     done
     if [ ! -s "$dir/port" ]; then
       echo "  the $kind server did not start:"
@@ -1438,9 +1470,10 @@ PY
   "$WORK/tls-release" serve "$M" 1000 >"$WORK/serve-mtls.log" 2>&1 &
   SERVE_PID=$!
   SERVE_LOG="$WORK/serve-mtls.log"
-  for _ in $(seq 1 100); do
+  ris_ready_until=$((SECONDS + 10))
+  while [ "$SECONDS" -lt "$ris_ready_until" ]; do
     [ -s "$M/port" ] && break
-    sleep 0.1
+    sleep 0.01
   done
   if [ ! -s "$M/port" ]; then
     echo "  the server that asks did not start:"
@@ -1517,9 +1550,10 @@ s.on("error", e => console.log("error", e.message));
   "$WORK/tls-release" serve "$O" 1000 >"$WORK/serve-mtls-optional.log" 2>&1 &
   SERVE_PID=$!
   SERVE_LOG="$WORK/serve-mtls-optional.log"
-  for _ in $(seq 1 100); do
+  ris_ready_until=$((SECONDS + 10))
+  while [ "$SECONDS" -lt "$ris_ready_until" ]; do
     [ -s "$O/port" ] && break
-    sleep 0.1
+    sleep 0.01
   done
   port="$(cat "$O/port" 2>/dev/null || echo 1)"
   if "$PY" "$REPO/test/cli/std_tls_client.py" "$port" "$SRV/roots.pem" --mtls "$M" mtls-optional-none mtls-ok mtls-bad-cv mtls-untrusted >"$WORK/client-mtls-optional.out" 2>&1; then
@@ -1583,9 +1617,10 @@ server12_round() {
     [ -n "${2:-}" ] && : >"$CW/srv12/client-optional"
     TLS_MIN_VERSION=1.2 "$bin" serve "$CW/srv12" 1000 >"$CW/serve12.log" 2>&1 &
     pid=$!
-    for _ in $(seq 1 100); do
+    ris_ready_until=$((SECONDS + 10))
+    while [ "$SECONDS" -lt "$ris_ready_until" ]; do
       [ -s "$CW/srv12/port" ] && break
-      sleep 0.1
+      sleep 0.01
     done
     port="$(cat "$CW/srv12/port" 2>/dev/null || echo 1)"
   }
@@ -1718,9 +1753,10 @@ with ctx.wrap_socket(socket.create_connection(("127.0.0.1", int(sys.argv[1])), t
           before="$(wc -l <"$CW/serve12.log")"
           curl -sS --http1.1 --tls-max 1.2 ${norevoke[@]+"${norevoke[@]}"} \
             --cacert "$SRV/roots.pem" --resolve "localhost:$port:127.0.0.1" "https://localhost:$port/" 2>&1
-          for _ in $(seq 1 30); do
+          ris_ready_until=$((SECONDS + 3))
+          while [ "$SECONDS" -lt "$ris_ready_until" ]; do
             [ "$(wc -l <"$CW/serve12.log")" -gt "$before" ] && break
-            sleep 0.1
+            sleep 0.01
           done
           tail -n +"$((before + 1))" "$CW/serve12.log"
         }
@@ -2033,9 +2069,10 @@ done
 # it waits for would otherwise hold the gate.
 ech_reap() {
   local _
-  for _ in $(seq 1 100); do
+  ris_ready_until=$((SECONDS + 10))
+  while [ "$SECONDS" -lt "$ris_ready_until" ]; do
     kill -0 "$1" 2>/dev/null || break
-    sleep 0.1
+    sleep 0.01
   done
   kill "$1" 2>/dev/null
   wait "$1" 2>/dev/null
@@ -2067,9 +2104,10 @@ else
   mkdir -p "$WORK/ech-go" "$WORK/ech-iyi"
   "$WORK/ech-oracle" server "$WORK/ech-go" 3 >"$WORK/ech-go/server.out" 2>&1 &
   pid=$!
-  for _ in $(seq 1 100); do
+  ris_ready_until=$((SECONDS + 10))
+  while [ "$SECONDS" -lt "$ris_ready_until" ]; do
     [ -s "$WORK/ech-go/port" ] && break
-    sleep 0.1
+    sleep 0.01
   done
   "$WORK/tls-release" ech-get "$(cat "$WORK/ech-go/port" 2>/dev/null || echo 1)" "$WORK/ech-go" >"$WORK/ech-go/client.out" 2>&1
   ech_reap "$pid"
@@ -2083,9 +2121,10 @@ else
     "held ech=true name=inner.test group=CurveP256 alpn=h2 hellos=2 read=hello"
   "$WORK/tls-release" ech-serve "$WORK/ech-iyi" 3 secp256r1 >"$WORK/ech-iyi/server.out" 2>&1 &
   pid=$!
-  for _ in $(seq 1 100); do
+  ris_ready_until=$((SECONDS + 10))
+  while [ "$SECONDS" -lt "$ris_ready_until" ]; do
     [ -s "$WORK/ech-iyi/port" ] && break
-    sleep 0.1
+    sleep 0.01
   done
   "$WORK/ech-oracle" client "$(cat "$WORK/ech-iyi/port" 2>/dev/null || echo 1)" "$WORK/ech-iyi" >"$WORK/ech-iyi/client.out" 2>&1
   ech_reap "$pid"
@@ -2125,9 +2164,10 @@ if [ "$served" = yes ]; then
       rm -f "$dir/port"
       TLS_MIN_VERSION="$version" "$WORK/tls-release" serve "$dir" "$count" >"$WORK/time-$kind.log" 2>&1 &
       pid=$!
-      for _ in $(seq 1 100); do
+      ris_ready_until=$((SECONDS + 10))
+      while [ "$SECONDS" -lt "$ris_ready_until" ]; do
         [ -s "$dir/port" ] && break
-        sleep 0.1
+        sleep 0.01
       done
       "$PY" - "$(cat "$dir/port" 2>/dev/null || echo 1)" "$SRV/roots.pem" "$kind" "$version" "$pinned" <<'PY'
 import socket, ssl, statistics, sys, time
@@ -2243,9 +2283,16 @@ else
   status=1
 fi
 apart=""
+# The three typechecks run at once, each with its own log.
 for target in x86_64-linux-gnu aarch64-linux-gnu x86_64-linux-musl; do
-  if ! "$RIS" build --no-codegen --target "$target" -o "$WORK/cross" "$REPO/test/cli/std_tls_exercise.ri" >"$WORK/cross.log" 2>&1; then
-    echo "  $target: $(grep -m1 -E 'Error|BUG' "$WORK/cross.log")"
+  { "$RIS" build --no-codegen --target "$target" -o "$WORK/cross-$target" "$REPO/test/cli/std_tls_exercise.ri" >"$WORK/cross-$target.log" 2>&1
+    echo $? >"$WORK/cross-$target.rc"; } &
+  cross_pids="${cross_pids:-} $!"
+done
+wait $cross_pids
+for target in x86_64-linux-gnu aarch64-linux-gnu x86_64-linux-musl; do
+  if [ "$(cat "$WORK/cross-$target.rc" 2>/dev/null)" != 0 ]; then
+    echo "  $target: $(grep -m1 -E 'Error|BUG' "$WORK/cross-$target.log")"
     apart="$apart $target"
   fi
 done
@@ -2274,9 +2321,10 @@ if (cd "$WORK/r1" && "$RIS" build --emit-rimod mods -o from-source "$REPO/test/c
     cp "$SRV/rsa2048/chain.pem" "$SRV/rsa2048/key.pem" "$WORK/r1/srv/"
     "$WORK/r1/from-artifact" serve "$WORK/r1/srv" 1 >"$WORK/r1/serve.log" 2>&1 &
     pid=$!
-    for _ in $(seq 1 100); do
+    ris_ready_until=$((SECONDS + 10))
+    while [ "$SECONDS" -lt "$ris_ready_until" ]; do
       [ -s "$WORK/r1/srv/port" ] && break
-      sleep 0.1
+      sleep 0.01
     done
     got="$("$WORK/r1/from-source" get "$(cat "$WORK/r1/srv/port" 2>/dev/null || echo 1)" "$SRV/roots.pem" localhost 2>&1)"
     wait "$pid" 2>/dev/null
@@ -2311,6 +2359,7 @@ echo "== proving the checks can fail when the module is broken"
 # (`client-hybrid`) or the server before s_client (`server-hybrid`); or
 # OCSP stapling with OpenSSL, the client before s_server -status_file
 # (`ocsp-client`) or the server before s_client -status (`ocsp-server`).
+. "$REPO/test/cli/lib/seed_cache.sh"
 mutations=0
 # A scenario's break is caught by the scenario failing, by name - "FAILED:
 # <scenario>: " - whether the broken client then holds a connection or
@@ -2349,6 +2398,7 @@ prove_copy() {
   local n="$1" W="$2" label="$3" phrase="$4" mode="${7:-trace}" rc
   CW="$W"
   export RIS_CACHE_DIR="$W/cache"
+  seed_cache "$W/cache"
   # A copy judged by one line of a round is asked that line alone, wherever
   # the round would have asked it; the others prove nothing about the
   # copy. A copy of the server judged by one scenario of the scripted
@@ -2439,9 +2489,10 @@ prove_copy() {
       [ "$mode" = server-mtls-optional ] && : >"$W/srv/client-optional"
       "$W/tlsx" serve "$W/srv" 1000 >"$W/serve.log" 2>&1 &
       pid=$!
-      for _ in $(seq 1 100); do
+      ris_ready_until=$((SECONDS + 10))
+      while [ "$SECONDS" -lt "$ris_ready_until" ]; do
         [ -s "$W/srv/port" ] && break
-        sleep 0.1
+        sleep 0.01
       done
       if [ "$mode" = server-hybrid ]; then
         hybrid_served "$(cat "$W/srv/port" 2>/dev/null || echo 1)" ed25519 >"$W/mut.out" 2>&1
@@ -2474,6 +2525,7 @@ prove_copy() {
   rm -rf "$W"
 }
 prove_broken() {
+  proof_defer "${FUNCNAME[0]}" "$@" 2>/dev/null && return 0 # proof_jobs.sh
   mutations=$((mutations + 1))
   local n="$mutations" mode="${5:-trace}" W="$WORK/mut-$mutations"
   if [ -z "$PY" ] || { [ "$mode" = scenarios ] && [ "$scripted" = no ]; } ||

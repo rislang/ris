@@ -236,6 +236,7 @@ echo "== each fix undone in a copy of its module, caught by its regression input
 # <old> written back as <new>, which the regression inputs must fail on
 # with <phrase> in what they say.
 fix_proof() {
+  proof_defer "${FUNCNAME[0]}" "$@" 2>/dev/null && return 0 # proof_jobs.sh
   local label="$1" module="$2" phrase="$3" old="$4" new="$5"
   local name="undo$((++proofs))"
   if [ -z "$PY" ]; then

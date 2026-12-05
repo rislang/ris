@@ -109,7 +109,8 @@ class Scripted
         @socket.close
         return
       when "SILENT"
-        sleep(3000)
+        # Stay silent until the timed-out client closes its connection.
+        @socket.read(1)
         @socket.close
         return
       else

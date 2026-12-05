@@ -31,6 +31,8 @@
 #      step's add made a plain load and store, which loses adds only when
 #      tasks really run at the same instant.
 set -u
+# lib/proof_jobs.sh: these proofs run here, not as jobs:
+PROOFS_INLINE="its proofs run a timeout helper from its own WORK"
 
 REPO="$(cd "$(dirname "$0")/../.." && pwd)"
 RIS="${RIS:-$REPO/bin/ris}"
@@ -167,7 +169,7 @@ step "a deadlock across threads is a diagnosis, not a hang"
 cat > paralleldeadlock.ri <<'RIS'
 module paralleldeadlock
 
-record Never, n : Int32
+record Never, n: Int32
 
 group do |g|
   g.spawn_parallel do
@@ -228,6 +230,7 @@ end'
 # Each a copy of src/ris with one line of concurrency.ri changed, built
 # against through RIS_PATH; nothing in the tree is touched.
 broken() { # name, awk program
+  proof_defer "${FUNCNAME[0]}" "$@" 2>/dev/null && return 0 # proof_jobs.sh
   mkdir -p "$1/ris"
   cp "$REPO"/src/ris/*.ri "$1/ris/"
   awk "$2" "$REPO/src/ris/concurrency.ri" > "$1/ris/concurrency.ri"
@@ -239,6 +242,7 @@ broken() { # name, awk program
   fi
 }
 caught() { # name, expected FAIL text, step arguments...
+  proof_defer "${FUNCNAME[0]}" "$@" 2>/dev/null && return 0 # proof_jobs.sh
   local name="$1" want="$2"
   shift 2
   timeout -k 5 120 "./$name-run" "$@" > "$name.txt" 2>&1
@@ -266,7 +270,9 @@ broken unflagged '/def self.cancel\(fiber/ { incancel = 1 } incancel && /^    fi
 caught unflagged 'tasks waiting in the pool ran uncancelled' cancel --watch=60000
 
 step "failure proof: a plain add loses counts when tasks run at the same instant"
-if [ "$CORES" -lt 2 ]; then
+if [ -n "${RIS_SKIP_PROOFS:-}" ]; then
+  echo "  skipped: module unchanged (the quick gate)"
+elif [ "$CORES" -lt 2 ]; then
   echo "  one core here: two tasks cannot be at the same instant, so the proof is not run"
 else
   if ! "$RIS" build --release -Dparallel_plain_add "$REPO/test/cli/parallel_exercise.ri" -o plainadd > build-plainadd.log 2>&1; then

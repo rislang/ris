@@ -45,12 +45,31 @@ for candidate in python3 python; do
 done
 
 status=0
+. "$REPO/test/cli/lib/par.sh"
+# Keep compiler directory locks private to each parallel step.
+cache_step() {
+  local base="${RIS_CACHE_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}/ris}"
+  export RIS_CACHE_DIR="$WORK/compiler-cache"
+  mkdir -p "$RIS_CACHE_DIR"
+  local program="${0##*/}" entry
+  program="${program%.sh}.ri"
+  for entry in "$base"/*; do
+    [ -e "$entry" ] || continue
+    if [ -f "$entry" ] || [[ "$entry" == *"$program" ]]; then
+      cp -R "$entry" "$RIS_CACHE_DIR/" || { status=1; return; }
+    fi
+  done
+  "$@"
+}
 export RIS_PATH="$REPO/src${PSEP}$REPO/samples/ris"
+
+. "$REPO/test/cli/lib/shared_program.sh"
 
 build_and_run() {
   local label="$1" name="$2"
   shift 2
-  if ! "$RIS" build "$@" -o "$WORK/$name" "$REPO/test/cli/std_math_exercise.ri" \
+  exercise_reuse "$name" && return 0
+  if ! "$RIS" build ${RIS_SHARED_PROGRAM_FLAG:+--release} "$@" -o "$WORK/$name" "$REPO/test/cli/std_math_exercise.ri" \
        >"$WORK/$name.build.log" 2>&1; then
     echo "$label: build failed"
     tail -12 "$WORK/$name.build.log"
@@ -65,6 +84,7 @@ build_and_run() {
     status=1
     return 1
   fi
+  exercise_remember "$name" || { status=1; return 1; }
   return 0
 }
 
@@ -488,7 +508,7 @@ fi
 [ -z "$ORACLE" ] && echo "exp, exp2, expm1, log, log1p, log2, log10, pow, sinh, cosh and tanh against the oracle: not compared here, because there is no C compiler or no python3 to build and drive the oracle with"
 [ -z "$ORACLE_CM" ] && echo "erf, erfc, asinh, acosh, atanh, atan, asin, acos, sin, cos, tan, lgamma, tgamma, the Bessel functions, cbrt, hypot and atan2 against the oracle: not compared here, because its CORE-MATH part did not build or run"
 
-echo "== the std/math exercise, plain build"
+echo "== the std/math exercise, program build"
 build_and_run "plain" math-plain
 if ! grep -q "ALL CHECKS PASSED" "$WORK/math-plain.out" 2>/dev/null; then
   echo "plain: missing pass sentinel"
@@ -526,7 +546,7 @@ fi
 [ "$status" -eq 0 ] && echo "  sections reported"
 
 echo
-echo "== the same program with optimisation on (--release)"
+echo "== the release program"
 build_and_run "release" math-release --release >/dev/null
 if ! grep -q "ALL CHECKS PASSED" "$WORK/math-release.out" 2>/dev/null; then
   echo "release: missing pass sentinel"
@@ -568,6 +588,7 @@ fi
 echo
 echo "== proving the checks can fail when the module is broken"
 mutate() { # mutate <label> <old> <new> [<old2> <new2>]: math.ri's, then the prelude's float.ri's
+  proof_defer "${FUNCNAME[0]}" "$@" 2>/dev/null && return 0 # proof_jobs.sh
   local label="$1" old="$2" new="$3" old2="${4:-}" new2="${5:-}"
   if [ -z "$PY" ]; then
     echo "  $label: skipped, no working python3 to make the broken copy with"
@@ -607,81 +628,81 @@ PY
     status=1
   fi
 }
-mutate "a subnormal left unscaled by frexp" 'bits = IyiFloatText.bits_of(value * TWO_54)' 'bits = IyiFloatText.bits_of(value)'
+par cache_step mutate "a subnormal left unscaled by frexp" 'bits = IyiFloatText.bits_of(value * TWO_54)' 'bits = IyiFloatText.bits_of(value)'
 # The proofs below change a function by a unit or two in the last place,
 # which the relative checks above cannot see and the oracle can; without
 # the oracle, or its CORE-MATH part, they are not proven here.
 if [ -n "$ORACLE" ]; then
-  mutate "exp's polynomial a term short" 'r2 * r2 * (EXP_C4 + r * EXP_C5)' 'r2 * r2 * EXP_C4'
-  mutate "exp's reduction without ln2's low part" 'r = value + kd * EXP_NEGLN2HI + kd * EXP_NEGLN2LO' 'r = value + kd * EXP_NEGLN2HI'
-  mutate "exp's subnormal result rounded twice" '      y = (hi + lo) - 1.0' '      y = y * 1.0'
-  mutate "pow's logarithm a term short" 'ar2 * (POW_A5 + r * POW_A6)' 'ar2 * POW_A5'
-  mutate "pow's product with y not split" '    ehi = yhi * lhi
+  par cache_step mutate "exp's polynomial a term short" 'r2 * r2 * (EXP_C4 + r * EXP_C5)' 'r2 * r2 * EXP_C4'
+  par cache_step mutate "exp's reduction without ln2's low part" 'r = value + kd * EXP_NEGLN2HI + kd * EXP_NEGLN2LO' 'r = value + kd * EXP_NEGLN2HI'
+  par cache_step mutate "exp's subnormal result rounded twice" '      y = (hi + lo) - 1.0' '      y = y * 1.0'
+  par cache_step mutate "pow's logarithm a term short" 'ar2 * (POW_A5 + r * POW_A6)' 'ar2 * POW_A5'
+  par cache_step mutate "pow's product with y not split" '    ehi = yhi * lhi
     elo = ylo * lhi + exp * llo' '    ehi = exp * hi
     elo = exp * lo'
-  mutate "pow's logarithm without its table's tail" '    lo1 = kd * POW_LN2LO + logctail' '    lo1 = kd * POW_LN2LO'
-  mutate "log near one squaring r in one part" '      lo = lo + LOG_B0 * rlo * (rhi + r)' '      lo = lo * 1.0'
-  mutate "log's reduction without c's low part" ' - IyiFloatText.from_bits(table[i * 4 + 3])) * invc' ') * invc'
-  mutate "log's polynomial a term short" 'r2 * (LOG_A3 + r * LOG_A4)' 'r2 * LOG_A3'
-  mutate "log10 without log10(2)'s low part" '    z = y * LOG10_2LO + LOG10_IVLN10 * log(x)' '    z = LOG10_IVLN10 * log(x)'
-  mutate "expm1 without its reduction's correction" '    e = x * (e - c) - c' '    e = x * e'
-  mutate "log1p without the correction for 1 + x" '        c = c / u' '        c = 0.0'
-  mutate "exp2's polynomial a term short" 'r2 * r2 * (EXP2_C4 + r * EXP2_C5)' 'r2 * r2 * EXP2_C4'
-  mutate "log2 near one with r in one part" '      hi = rhi * LOG2_INVLN2HI
+  par cache_step mutate "pow's logarithm without its table's tail" '    lo1 = kd * POW_LN2LO + logctail' '    lo1 = kd * POW_LN2LO'
+  par cache_step mutate "log near one squaring r in one part" '      lo = lo + LOG_B0 * rlo * (rhi + r)' '      lo = lo * 1.0'
+  par cache_step mutate "log's reduction without c's low part" ' - IyiFloatText.from_bits(table[i * 4 + 3])) * invc' ') * invc'
+  par cache_step mutate "log's polynomial a term short" 'r2 * (LOG_A3 + r * LOG_A4)' 'r2 * LOG_A3'
+  par cache_step mutate "log10 without log10(2)'s low part" '    z = y * LOG10_2LO + LOG10_IVLN10 * log(x)' '    z = LOG10_IVLN10 * log(x)'
+  par cache_step mutate "expm1 without its reduction's correction" '    e = x * (e - c) - c' '    e = x * e'
+  par cache_step mutate "log1p without the correction for 1 + x" '        c = c / u' '        c = 0.0'
+  par cache_step mutate "exp2's polynomial a term short" 'r2 * r2 * (EXP2_C4 + r * EXP2_C5)' 'r2 * r2 * EXP2_C4'
+  par cache_step mutate "log2 near one with r in one part" '      hi = rhi * LOG2_INVLN2HI
       lo = rlo * LOG2_INVLN2HI + r * LOG2_INVLN2LO' '      hi = r * LOG2_INVLN2HI
       lo = r * LOG2_INVLN2LO'
-  mutate "sinh's middle branch from 1 rather than 2^-28" '      return h * (2.0 * t - t * t / (t + 1.0)) if ix < 0x3ff00000_i64' '      return h * (2.0 * t - t * t / (t + 1.0)) if ix < 0x3e300000_i64'
-  mutate "cosh by exp below 0.5 ln 2" '      if ix < 0x3fd62e43_i64' '      if ix < 0x3c800000_i64'
-  mutate "tanh by one expm1 below 1" '      if ix >= 0x3ff00000_i64' '      if ix >= 0x3c800000_i64'
-  mutate "log2's reduction without c's low part" ' - IyiFloatText.from_bits(table[i * 4 + 3])) * invc
+  par cache_step mutate "sinh's middle branch from 1 rather than 2^-28" '      return h * (2.0 * t - t * t / (t + 1.0)) if ix < 0x3ff00000_i64' '      return h * (2.0 * t - t * t / (t + 1.0)) if ix < 0x3e300000_i64'
+  par cache_step mutate "cosh by exp below 0.5 ln 2" '      if ix < 0x3fd62e43_i64' '      if ix < 0x3c800000_i64'
+  par cache_step mutate "tanh by one expm1 below 1" '      if ix >= 0x3ff00000_i64' '      if ix >= 0x3c800000_i64'
+  par cache_step mutate "log2's reduction without c's low part" ' - IyiFloatText.from_bits(table[i * 4 + 3])) * invc
     rhi' ') * invc
     rhi'
   # Edges the relative checks let through and the oracle does not.
-  mutate "log10's exponent rounded the other way below one" '    i = k < 0_i64 ? 1_i64 : 0_i64' '    i = 0_i64'
-  mutate "pow's odd power of a negative base positive" 'sign_bias = 0x40000_u64 if yint == 1' 'sign_bias = 0_u64 if yint == 1'
-  mutate "exp2's overflow scale halved" '        return 2.0 * (scale + scale * tmp)' '        return scale + scale * tmp'
+  par cache_step mutate "log10's exponent rounded the other way below one" '    i = k < 0_i64 ? 1_i64 : 0_i64' '    i = 0_i64'
+  par cache_step mutate "pow's odd power of a negative base positive" 'sign_bias = 0x40000_u64 if yint == 1' 'sign_bias = 0_u64 if yint == 1'
+  par cache_step mutate "exp2's overflow scale halved" '        return 2.0 * (scale + scale * tmp)' '        return scale + scale * tmp'
 else
   echo "  the last-bit proofs of exp, exp2, expm1, log, log1p, log2, log10, pow, sinh, cosh and tanh: not run, no oracle here"
 fi
 if [ -n "$ORACLE_CM" ]; then
   # erf and erfc fall back to an exact path when the fast one cannot
   # prove its rounding, so what is broken here is shared by both.
-  mutate "erf's fast two-sum without its low part" '    {hi, b - e}' '    {hi, 0.0}'
-  mutate "erfc past 2.88 without 1/x's low part" '    yl = yh * fma(x * -1.0, yh, 1.0)' '    yl = 0.0'
-  mutate "erfc of a negative with 1 + erf rounded" '      h, t = erf_fast_two_sum(1.0, h)' '      h, t = {1.0 + h, 0.0}'
-  mutate "asinh's fast two-sum without its low part" '    {s, y - z}' '    {s, 0.0}'
-  mutate "acosh near 1 without the square root's correction" '      sl = Math.fma(sh, sh, zt * -1.0) * (sh * iz)' '      sl = 0.0'
-  mutate "atanh's 1 - |x| rounded" '    qh, ql = asinh_fast_two_sub(1.0, ax)' '    qh, ql = {1.0 - ax, 0.0}'
-  mutate "atan's, asin's and acos's fast two-sum without its low part" '    {s, y - z}
+  par cache_step mutate "erf's fast two-sum without its low part" '    {hi, b - e}' '    {hi, 0.0}'
+  par cache_step mutate "erfc past 2.88 without 1/x's low part" '    yl = yh * fma(x * -1.0, yh, 1.0)' '    yl = 0.0'
+  par cache_step mutate "erfc of a negative with 1 + erf rounded" '      h, t = erf_fast_two_sum(1.0, h)' '      h, t = {1.0 + h, 0.0}'
+  par cache_step mutate "asinh's fast two-sum without its low part" '    {s, y - z}' '    {s, 0.0}'
+  par cache_step mutate "acosh near 1 without the square root's correction" '      sl = Math.fma(sh, sh, zt * -1.0) * (sh * iz)' '      sl = 0.0'
+  par cache_step mutate "atanh's 1 - |x| rounded" '    qh, ql = asinh_fast_two_sub(1.0, ax)' '    qh, ql = {1.0 - ax, 0.0}'
+  par cache_step mutate "atan's, asin's and acos's fast two-sum without its low part" '    {s, y - z}
   end
 
   private def self.invtrig_fastsum' '    {s, 0.0}
   end
 
   private def self.invtrig_fastsum'
-  mutate "lgamma's and tgamma's fast two-sum without its low part" '    {s, y - z}
+  par cache_step mutate "lgamma's and tgamma's fast two-sum without its low part" '    {s, y - z}
   end
 
   private def self.gamma_twosum' '    {s, 0.0}
   end
 
   private def self.gamma_twosum'
-  mutate "sin's, cos's and tan's 128-bit product without its middle carry" '    hi = (xh &* yh) &+ lh.unsafe_shr(32_u64) &+ hl.unsafe_shr(32_u64) &+ mid.unsafe_shr(32_u64)' '    hi = (xh &* yh) &+ lh.unsafe_shr(32_u64) &+ hl.unsafe_shr(32_u64)'
-  mutate "tan below 2 pi reduced without 1/(2 pi)'s low part" '      l = fma(-9.839338337591243e-18, x, l)
+  par cache_step mutate "sin's, cos's and tan's 128-bit product without its middle carry" '    hi = (xh &* yh) &+ lh.unsafe_shr(32_u64) &+ hl.unsafe_shr(32_u64) &+ mid.unsafe_shr(32_u64)' '    hi = (xh &* yh) &+ lh.unsafe_shr(32_u64) &+ hl.unsafe_shr(32_u64)'
+  par cache_step mutate "tan below 2 pi reduced without 1/(2 pi)'s low part" '      l = fma(-9.839338337591243e-18, x, l)
     else
       tt = TAN_T.to_unsafe' '      l = l * 1.0
     else
       tt = TAN_T.to_unsafe'
-  mutate "cos below 2 pi reduced without 1/(2 pi)'s low part" '      l = fma(-9.839338337591243e-18, x, l)
+  par cache_step mutate "cos below 2 pi reduced without 1/(2 pi)'s low part" '      l = fma(-9.839338337591243e-18, x, l)
       err1 = 4.554824318475813e-32 * h' '      l = l * 1.0
       err1 = 4.554824318475813e-32 * h'
-  mutate "sin below 2^31 reduced without pi/2^14's low part" '    rl = k * -7.474650873702107e-21' '    rl = 0.0'
-  mutate "j0 below 2 with its numerator a term short" '    r2 = r[3] + z * r[4]' '    r2 = r[3]'
-  mutate "yn's recurrence adding where it subtracts" '        b = ((i &+ i).to_f64 / x) * b - a' '        b = ((i &+ i).to_f64 / x) * b + a'
-  mutate "cbrt's residual without its cube's low part" '    y3l = fma(y, y2, y3 * -1.0) + y * y2l' '    y3l = 0.0'
-  mutate "hypot's square without its low part" '    dx2 = fma(x, x, x2 * -1.0)' '    dx2 = 0.0'
-  mutate "atan2's quotient without the divisor's low part" '    zl = rdh * (fma(dh, zh * -1.0, nh) + (nl - (nh * rdh) * dl))' '    zl = rdh * (fma(dh, zh * -1.0, nh) + nl)'
-  mutate "atan2's slow product left unnormalised" '      rex = rex &- 1_i64' '      rex = rex &- 0_i64'
+  par cache_step mutate "sin below 2^31 reduced without pi/2^14's low part" '    rl = k * -7.474650873702107e-21' '    rl = 0.0'
+  par cache_step mutate "j0 below 2 with its numerator a term short" '    r2 = r[3] + z * r[4]' '    r2 = r[3]'
+  par cache_step mutate "yn's recurrence adding where it subtracts" '        b = ((i &+ i).to_f64 / x) * b - a' '        b = ((i &+ i).to_f64 / x) * b + a'
+  par cache_step mutate "cbrt's residual without its cube's low part" '    y3l = fma(y, y2, y3 * -1.0) + y * y2l' '    y3l = 0.0'
+  par cache_step mutate "hypot's square without its low part" '    dx2 = fma(x, x, x2 * -1.0)' '    dx2 = 0.0'
+  par cache_step mutate "atan2's quotient without the divisor's low part" '    zl = rdh * (fma(dh, zh * -1.0, nh) + (nl - (nh * rdh) * dl))' '    zl = rdh * (fma(dh, zh * -1.0, nh) + nl)'
+  par cache_step mutate "atan2's slow product left unnormalised" '      rex = rex &- 1_i64' '      rex = rex &- 0_i64'
   # The software arm runs where the processor's instruction can be
   # refused: x86_64, whose proofs refuse it in the prelude. aarch64 always
   # fuses with its own instruction and never reaches `soft_fma`, so there
@@ -689,40 +710,41 @@ if [ -n "$ORACLE_CM" ]; then
   # while the oracle's files were compiled as source.
   case "$(uname -m)" in
     x86_64 | amd64 | AMD64)
-      mutate "fma as a product and a sum" '      soft_fma(a, b, c)' '      a * b + c' '      fuses == 1' '      false'
-      mutate "the software fma's fast path without its round to odd" '      if err != 0.0
+      par cache_step mutate "fma as a product and a sum" '      soft_fma(a, b, c)' '      a * b + c' '      fuses == 1' '      false'
+      par cache_step mutate "the software fma's fast path without its round to odd" '      if err != 0.0
         bits = IyiFloatText.bits_of(v)' '      if false
         bits = IyiFloatText.bits_of(v)' '      fuses == 1' '      false'
-      mutate "fma's product not shifted to z's side" '          rhi = rhi.unsafe_shr(d.to_u64)' '          rhi = rhi &+ 0_u64' '      fuses == 1' '      false'
-      mutate "a single's fma rounded twice" '        bits = bits | 1_u64' '        bits = bits &+ 0_u64' '      fuses == 1' '      false' ;;
+      par cache_step mutate "fma's product not shifted to z's side" '          rhi = rhi.unsafe_shr(d.to_u64)' '          rhi = rhi &+ 0_u64' '      fuses == 1' '      false'
+      par cache_step mutate "a single's fma rounded twice" '        bits = bits | 1_u64' '        bits = bits &+ 0_u64' '      fuses == 1' '      false' ;;
     *)
       echo "  the software fma's four proofs: not run here, because $(uname -m) fuses with its own instruction and never runs the software arm" ;;
   esac
   # And the instruction with its operands in the wrong order, b * c + a,
   # where the instruction is what runs.
   if [ "$(uname -s) $(uname -m)" = "Linux x86_64" ] && grep -qw fma /proc/cpuinfo; then
-    mutate "vfmadd with its operands in the wrong order" '' '' 'vfmadd213sd $3, $2, $0' 'vfmadd231sd $3, $2, $0'
+    par cache_step mutate "vfmadd with its operands in the wrong order" '' '' 'vfmadd213sd $3, $2, $0' 'vfmadd231sd $3, $2, $0'
   else
     echo "  vfmadd with its operands in the wrong order: not proven here, because this is not an x86_64 Linux with FMA3"
   fi
 else
   echo "  the fma proofs: not run, no python3 to write the cases with"
 fi
-mutate "exp's overflow scale a power off" 'return 5.486124068793689e+303 * (scale + scale * tmp)' 'return 2.7430620343968443e+303 * (scale + scale * tmp)'
-mutate "atan2 blind to the sign of zero" '        return y if ix == 0_u64' '        return y'
-mutate "isqrt without halving its root" '        res = (res >> 1) + bit' '        res = res + bit'
-mutate "ilogb one past the exponent" '    frexp(value)[1] - 1' '    frexp(value)[1]'
-mutate "erf of a single answered as a double" '  def self.erf(value: Float32) -> Float32
+par cache_step mutate "exp's overflow scale a power off" 'return 5.486124068793689e+303 * (scale + scale * tmp)' 'return 2.7430620343968443e+303 * (scale + scale * tmp)'
+par cache_step mutate "atan2 blind to the sign of zero" '        return y if ix == 0_u64' '        return y'
+par cache_step mutate "isqrt without halving its root" '        res = (res >> 1) + bit' '        res = res + bit'
+par cache_step mutate "ilogb one past the exponent" '    frexp(value)[1] - 1' '    frexp(value)[1]'
+par cache_step mutate "erf of a single answered as a double" '  def self.erf(value: Float32) -> Float32
     erf(value.to_f64).to_f32' '  def self.erf(value: Float32) -> Float64
     erf(value.to_f64)'
-mutate "gcd on the positive side" 'x = signed && a > 0 ? zero - a : a' 'x = a.abs'
-mutate "gcd of an unsigned pair on the negative side" 'signed = zero &- 1 < zero' 'signed = true'
-mutate "max of integers answering the smaller" '      a < b ? b : a' '      a < b ? a : b'
-mutate "min of integers answering the larger" '      b < a ? b : a' '      b < a ? a : b'
-mutate "max of doubles compared as integers are, blind to NaN" '{% if T == ::Float64 || T == ::Float32 %}
+par cache_step mutate "gcd on the positive side" 'x = signed && a > 0 ? zero - a : a' 'x = a.abs'
+par cache_step mutate "gcd of an unsigned pair on the negative side" 'signed = zero &- 1 < zero' 'signed = true'
+par cache_step mutate "max of integers answering the smaller" '      a < b ? b : a' '      a < b ? a : b'
+par cache_step mutate "min of integers answering the larger" '      b < a ? b : a' '      b < a ? a : b'
+par cache_step mutate "max of doubles compared as integers are, blind to NaN" '{% if T == ::Float64 || T == ::Float32 %}
       ieee_max(a, b)' '{% if false %}
       ieee_max(a, b)'
 
+par_wait
 echo
 if [ "$status" -eq 0 ]; then
   echo "the std/math exercise holds"

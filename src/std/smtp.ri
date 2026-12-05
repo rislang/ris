@@ -180,7 +180,7 @@ pub class SmtpClient
                  @security: SmtpSecurity = SmtpSecurity::StartTls,
                  config: TlsConfig? = nil, helo: String? = nil,
                  @timeout_ms: Int32 = TIMEOUT_MS)
-    raise "SMTP: a timeout must be at least 1 ms" if @timeout_ms < 1
+    raise "SMTP: a timeout is a count of milliseconds, at least 1, not #{@timeout_ms}" if @timeout_ms < 1
     if name = helo
       raise "SMTP: the EHLO name #{name.inspect} is not a name" if name.empty? || SmtpClient.unsafe?(name) || name.includes?(" ")
     end

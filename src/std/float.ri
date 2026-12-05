@@ -297,7 +297,9 @@ import std/number
         if r == 0.0{{ sfx.id }}
           return other < 0.0{{ sfx.id }} ? -0.0{{ sfx.id }} : 0.0{{ sfx.id }}
         end
-        if (r < 0.0{{ sfx.id }}) != (other < 0.0{{ sfx.id }})
+        negative_r = r < 0.0{{ sfx.id }}
+      negative_other = other < 0.0{{ sfx.id }}
+      if negative_r != negative_other
           r = r + other
         end
         r
@@ -321,7 +323,9 @@ import std/number
           raise "division by zero" if other == 0.0
           r = remainder(other)
           q = (self - r) / other
-          if r != 0.0 && (r < 0.0) != (other < 0.0)
+          negative_r = r < 0.0
+          negative_other = other < 0.0
+          if r != 0.0 && negative_r != negative_other
             q = q - 1.0
           end
           return q if q != q

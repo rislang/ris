@@ -55,45 +55,60 @@ status=0
 # from a build that never made a `Stop`, and `std_iterator` read that one.
 # The claim here is per program - its own modules' artifacts, their source
 # gone - so the directory is too.
-for sample in $SAMPLES; do
+# The samples are independent: each builds at once in the background,
+# and its report prints in list order.
+emit_one() {
+  local sample=$1
   if ! "$RIS" build --emit-rimod "mods-$sample" -o "from-source-$sample" "$sample.ri" >"emit-$sample.log" 2>&1; then
     echo "$sample: writing artifacts failed"
     tail -5 "emit-$sample.log"
-    status=1
-    continue
+    return 1
   fi
   if ! "./from-source-$sample" >"out-source-$sample.txt" 2>&1; then
     echo "$sample: source program failed"
     tail -5 "out-source-$sample.txt"
-    status=1
+    return 1
   fi
-done
+}
+each_sample() { # each_sample <fn>: run <fn> per sample at once, report in order
+  local sample
+  for sample in $SAMPLES; do
+    ( "$1" "$sample" >"report-$1-$sample.txt" 2>&1 || echo failed >"failed-$1-$sample" ) &
+  done
+  wait
+  for sample in $SAMPLES; do
+    cat "report-$1-$sample.txt"
+    [ -e "failed-$1-$sample" ] && status=1
+  done
+}
+each_sample emit_one
 
 # Every module's source, gone — so a build that reads one has nothing to fall
 # back to.
 rm -rf app std boot kemal
 
-for sample in $SAMPLES; do
-  [ -f "from-source-$sample" ] || continue
+use_one() {
+  local sample=$1
+  [ -f "from-source-$sample" ] || return 0
   if ! "$RIS" build --use-rimod "mods-$sample" -o "from-artifact-$sample" "$sample.ri" >"use-$sample.log" 2>&1; then
     echo "$sample: building from artifacts failed"
     tail -12 "use-$sample.log"
-    status=1
-    continue
+    return 1
   fi
   if ! "./from-artifact-$sample" >"out-artifact-$sample.txt" 2>&1; then
     echo "$sample: artifact program failed"
     tail -5 "out-artifact-$sample.txt"
-    status=1
+    return 1
   fi
   if diff -q "out-source-$sample.txt" "out-artifact-$sample.txt" >/dev/null; then
     echo "$sample: identical output"
   else
     echo "$sample: OUTPUT DIFFERS"
     diff "out-source-$sample.txt" "out-artifact-$sample.txt" | head -10
-    status=1
+    return 1
   fi
-done
+}
+each_sample use_one
 
 # `calc` on what Windows pipes, and on input with an error. cmd's `echo`
 # ends the line in CRLF and the lexer had no case for `\r`: `echo 2 + 3 *

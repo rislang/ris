@@ -43,6 +43,22 @@ case "$(uname -s)" in
 esac
 
 status=0
+. "$REPO/test/cli/lib/par.sh"
+# Keep compiler directory locks private to each parallel step.
+cache_step() {
+  local base="${RIS_CACHE_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}/ris}"
+  export RIS_CACHE_DIR="$WORK/compiler-cache"
+  mkdir -p "$RIS_CACHE_DIR"
+  local program="${0##*/}" entry
+  program="${program%.sh}.ri"
+  for entry in "$base"/*; do
+    [ -e "$entry" ] || continue
+    if [ -f "$entry" ] || [[ "$entry" == *"$program" ]]; then
+      cp -R "$entry" "$RIS_CACHE_DIR/" || { status=1; return; }
+    fi
+  done
+  "$@"
+}
 
 run_case() {
   local label="$1" name="$2"
@@ -160,6 +176,7 @@ fi
 echo
 echo "== the checks fail when the socket mechanism is broken"
 prove_fails() {
+  proof_defer "${FUNCNAME[0]}" "$@" 2>/dev/null && return 0 # proof_jobs.sh
   # $5, when given, is a build flag: a proof about what an optimised build
   # inlines has to be built with `--release`.
   local label="$1" dir="$2" phrase="$3" script="$4" flag="${5:-}"
@@ -206,18 +223,18 @@ prove_fails() {
 }
 
 # 1. Broken payload reception
-prove_fails "message payload mismatch" badpayload "message_exchange:" \
+par cache_step prove_fails "message payload mismatch" badpayload "message_exchange:" \
   '{ sub(/^      received > 0_i64 \? received\.to_i32 : 0$/, "      room[0] = 63_u8 if received > 0_i64; received > 0_i64 ? received.to_i32 : 0"); print }'
 
 # 2. Broken short read (clamping buffer size below 16 bytes alters chunk size)
-prove_fails "short read size mismatch" badshort "short_read:" \
+par cache_step prove_fails "short read size mismatch" badshort "short_read:" \
   '{ sub(/^        max_bytes\.to_u64\)$/, "        (max_bytes < 16 ? 1 : max_bytes).to_u64)"); print }'
 # 3. Broken closed peer detection (does not answer empty string on EOF)
-prove_fails "closed peer EOF missed" badoff "closed_peer:" \
+par cache_step prove_fails "closed peer EOF missed" badoff "closed_peer:" \
   '{ sub(/^      return got unless got\.nil\?$/, "      return (got.is_a?(String) \\&\\& got.empty? ? \"eof_missed\" : got) unless got.nil?"); print }'
 # A returned String must own its bytes on the caller's tape. Rebuilding a
 # raw view is refused; finish is the safe result form.
-prove_fails "a read returning a view of reclaimed storage" heapread "small_read:" \
+par cache_step prove_fails "a read returning a view of reclaimed storage" heapread "small_read:" \
   '/private def read_ready/ { inside = 1 }
    inside && /^    writer\.finish$/ {
      print "    max_bytes == 65536 ? String.new(writer.finish.to_unsafe, received.to_i32) : writer.finish"
@@ -227,25 +244,25 @@ prove_fails "a read returning a view of reclaimed storage" heapread "small_read:
    { print }'
 
 # The peer's name asked of this end: `getsockname` for `getpeername`.
-prove_fails "the peer's address read from this end" peername "remote_port:" \
+par cache_step prove_fails "the peer's address read from this end" peername "remote_port:" \
   '{ sub(/return nil if IyiSocket.__sys_getpeername\(@state\.value\.fd, addr, pointerof\(len\)\) < 0$/, "return nil if IyiSocket.__sys_getsockname(@state.value.fd, addr, pointerof(len)) < 0"); print }'
 
 # Nagle left on: at the connected end, at the accepted end, and a
 # `nodelay = false` that sets nothing.
-prove_fails "a connected socket left with Nagle on" nagleconnect "nodelay: the connected end" \
+par cache_step prove_fails "a connected socket left with Nagle on" nagleconnect "nodelay: the connected end" \
   '{ sub(/^    __send_at_once\(fd, family\)$/, ""); print }'
-prove_fails "an accepted socket left with Nagle on" nagleaccept "nodelay: the accepted end" \
+par cache_step prove_fails "an accepted socket left with Nagle on" nagleaccept "nodelay: the accepted end" \
   '{ sub(/^        IyiSocket.__send_at_once\(client_fd, @state\.value\.family\)$/, ""); print }'
-prove_fails "nodelay = false that sets nothing" naglesetter "nodelay: TCP_NODELAY still set" \
+par cache_step prove_fails "nodelay = false that sets nothing" naglesetter "nodelay: TCP_NODELAY still set" \
   '{ sub(/^    IyiSocket.__sys_set_nodelay\(@state\.value\.fd, on\) unless @state\.value\.family == AF_UNIX$/, ""); print }'
 
 # 5. A write to a gone peer panicking, as it did
-prove_fails "a gone peer is a panic" panicwrite "cannot write to socket" \
+par cache_step prove_fails "a gone peer is a panic" panicwrite "cannot write to socket" \
   '{ sub(/return SocketError.new\("write to socket", n < 0_i64 \? IyiSocket.__sys_code\(n\) : 0\) if n <= 0_i64/, "raise \"cannot write to socket\" if n <= 0_i64"); print }'
 
 # 5b. `localhost` raced ::1 first, as a name with a route to ::1 is: the
 #     refusal names the two the other way round.
-prove_fails "localhost raced ::1 first" localhostorder "localhost_race:" \
+par cache_step prove_fails "localhost raced ::1 first" localhostorder "localhost_race:" \
   '{ sub(/race\(address, port, loopback, timeout_ms\)/, "race(address, port, loopback.reversed, timeout_ms)"); print }'
 # 5c. The attempt delay an hour: ::1 starts only once 127.0.0.1 has been
 #     refused, which Windows takes 2 s to do. Elsewhere the refusal is at
@@ -253,7 +270,7 @@ prove_fails "localhost raced ::1 first" localhostorder "localhost_race:" \
 #     with a listener that drops SYNs.
 case "$(uname -s)" in
   MINGW* | MSYS* | CYGWIN* | Windows_NT)
-    prove_fails "localhost's ::1 waiting for 127.0.0.1's refusal" localhostserial "localhost_v6:" \
+    par cache_step prove_fails "localhost's ::1 waiting for 127.0.0.1's refusal" localhostserial "localhost_v6:" \
       '{ sub(/ATTEMPT_DELAY_MS = 250/, "ATTEMPT_DELAY_MS = 3600000"); print }' ;;
   *)
     echo "  localhost's ::1 waiting for 127.0.0.1's refusal: Windows' 2 s refusal shows it, proved there" ;;
@@ -267,7 +284,7 @@ esac
 #     copy is the same program and nothing can catch it there.
 case "$(uname -s)" in
   MINGW* | MSYS* | CYGWIN* | Windows_NT)
-    prove_fails "a ConnectEx parked without the connect's bound" connectunbound "connect_bound:" \
+    par cache_step prove_fails "a ConnectEx parked without the connect's bound" connectunbound "connect_bound:" \
       '{ sub(/res = __sys_connect\(fd, addr, family, ms\)/, "res = __sys_connect(fd, addr, family, -1)"); print }' ;;
   *)
     echo "  a ConnectEx parked without the connect's bound: the POSIX arms' connect never waits, proved on Windows" ;;
@@ -275,35 +292,39 @@ esac
 
 # 6. The write without MSG_NOSIGNAL: on Linux the kernel's SIGPIPE ends the
 #    process at the first write to the gone peer, with nothing printed.
-case "$(uname -s)" in
-  Linux)
-    mkdir -p "$WORK/sigpipe/std"
-    cp -R "$REPO/src/std/." "$WORK/sigpipe/std/"
-    awk '{ sub(/len.to_i64, 0x4000_i64, 0_i64, 0_i64\)/, "len.to_i64, 0_i64, 0_i64, 0_i64)"); print }' \
-      "$REPO/src/std/socket.ri" > "$WORK/sigpipe/std/socket.ri"
-    if cmp -s "$REPO/src/std/socket.ri" "$WORK/sigpipe/std/socket.ri"; then
-      echo "  SIGPIPE on a gone peer: the patch changed nothing"
-      status=1
-    elif ! RIS_PATH="$WORK/sigpipe${PSEP}$REPO/src" "$RIS" build -o "$WORK/sigpipe/program" \
-         "$REPO/test/cli/socket_exercise.ri" >"$WORK/sigpipe/build.log" 2>&1; then
-      echo "  SIGPIPE on a gone peer: the patched library did not build"
-      status=1
-    else
-      # The runner may inherit SIGPIPE ignored. Python resets it for exec.
-      python3 - "$WORK/sigpipe/program" >"$WORK/sigpipe/out" 2>&1 <<'PYTHON'
+prove_sigpipe() {
+  proof_defer "${FUNCNAME[0]}" "$@" 2>/dev/null && return 0 # proof_jobs.sh
+  mkdir -p "$WORK/sigpipe/std"
+  cp -R "$REPO/src/std/." "$WORK/sigpipe/std/"
+  awk '{ sub(/len.to_i64, 0x4000_i64, 0_i64, 0_i64\)/, "len.to_i64, 0_i64, 0_i64, 0_i64)"); print }' \
+    "$REPO/src/std/socket.ri" > "$WORK/sigpipe/std/socket.ri"
+  if cmp -s "$REPO/src/std/socket.ri" "$WORK/sigpipe/std/socket.ri"; then
+    echo "  SIGPIPE on a gone peer: the patch changed nothing"
+    status=1
+  elif ! RIS_PATH="$WORK/sigpipe${PSEP}$REPO/src" "$RIS" build -o "$WORK/sigpipe/program" \
+       "$REPO/test/cli/socket_exercise.ri" >"$WORK/sigpipe/build.log" 2>&1; then
+    echo "  SIGPIPE on a gone peer: the patched library did not build"
+    status=1
+  else
+    # The runner may inherit SIGPIPE ignored. Python resets it for exec.
+    python3 - "$WORK/sigpipe/program" >"$WORK/sigpipe/out" 2>&1 <<'PYTHON'
 import subprocess
 import sys
 code = subprocess.run([sys.argv[1]], restore_signals=True).returncode
 sys.exit(128 - code if code < 0 else code)
 PYTHON
-      code=$?
-      if [ "$code" -eq 141 ] && ! grep -q "disconnect: ok" "$WORK/sigpipe/out"; then
-        echo "  SIGPIPE on a gone peer: killed by the signal at the disconnect (exit 141)"
-      else
-        echo "  SIGPIPE on a gone peer: exited $code, so the check does not see it"
-        status=1
-      fi
-    fi ;;
+    code=$?
+    if [ "$code" -eq 141 ] && ! grep -q "disconnect: ok" "$WORK/sigpipe/out"; then
+      echo "  SIGPIPE on a gone peer: killed by the signal at the disconnect (exit 141)"
+    else
+      echo "  SIGPIPE on a gone peer: exited $code, so the check does not see it"
+      status=1
+    fi
+  fi
+}
+case "$(uname -s)" in
+  Linux)
+    prove_sigpipe "SIGPIPE on a gone peer" ;;
   *)
     echo "  SIGPIPE on a gone peer: Linux's MSG_NOSIGNAL, proved there" ;;
 esac
@@ -311,6 +332,7 @@ esac
 # A socket has one task owner under SPEC 5.1. The compile refusal
 # above replaces the old two-waiter mutation proof: that program cannot
 # be expressed with a safe socket API until it supports split endpoints.
+par_wait
 echo "  one waiter per fd: shared socket refused at compile time"
 
 # 11. An io wait that ends before its deadline and stays in the sleep heap:
@@ -321,41 +343,45 @@ echo "  one waiter per fd: shared socket refused at compile time"
 #     showing it - a sleep writes its own deadline over the old one, and a
 #     fiber already woken is not queued twice - and on Linux this proof
 #     reported the exercise passing with the deadline left behind.
-mkdir -p "$WORK/stale/ris"
-cp -R "$REPO/src/ris/." "$WORK/stale/ris/"
-awk '{ sub(/return unless fiber\.io_timed$/, "return"); print }' \
-  "$REPO/src/ris/concurrency.ri" > "$WORK/stale/ris/concurrency.ri"
-if cmp -s "$REPO/src/ris/concurrency.ri" "$WORK/stale/ris/concurrency.ri"; then
-  echo "  a deadline left behind: the patch changed nothing"
-  status=1
-elif ! RIS_PATH="$WORK/stale${PSEP}$REPO/src" "$RIS" build -o "$WORK/stale/program" \
-     "$REPO/test/cli/socket_exercise.ri" >"$WORK/stale/build.log" 2>&1; then
-  echo "  a deadline left behind: the patched prelude did not build"
-  status=1
-else
-  timeout 60 "$WORK/stale/program" >"$WORK/stale/out" 2>&1
-  code=$?
-  if [ "$code" -eq 0 ] && ! grep -q "ris: panic" "$WORK/stale/out"; then
-    echo "  a deadline left behind: the exercise still passed, so it does not test this"
+prove_deadline() {
+  proof_defer "${FUNCNAME[0]}" "$@" 2>/dev/null && return 0 # proof_jobs.sh
+  mkdir -p "$WORK/stale/ris"
+  cp -R "$REPO/src/ris/." "$WORK/stale/ris/"
+  awk '{ sub(/return unless fiber\.io_timed$/, "return"); print }' \
+    "$REPO/src/ris/concurrency.ri" > "$WORK/stale/ris/concurrency.ri"
+  if cmp -s "$REPO/src/ris/concurrency.ri" "$WORK/stale/ris/concurrency.ri"; then
+    echo "  a deadline left behind: the patch changed nothing"
     status=1
-  elif ! grep -q -E "timeout: (a read with no deadline|the read's old deadline)" "$WORK/stale/out"; then
-    echo "  a deadline left behind: failed (exit $code), but not at a deadline's check"
-    tail -2 "$WORK/stale/out" | sed 's/^/    /'
+  elif ! RIS_PATH="$WORK/stale${PSEP}$REPO/src" "$RIS" build -o "$WORK/stale/program" \
+       "$REPO/test/cli/socket_exercise.ri" >"$WORK/stale/build.log" 2>&1; then
+    echo "  a deadline left behind: the patched prelude did not build"
     status=1
   else
-    echo "  a deadline left behind: caught (exit $code: $(grep -m1 -E "timeout: (a read with no deadline|the read's old deadline)" "$WORK/stale/out" | sed 's/^ris: panic: //'))"
+    timeout 60 "$WORK/stale/program" >"$WORK/stale/out" 2>&1
+    code=$?
+    if [ "$code" -eq 0 ] && ! grep -q "ris: panic" "$WORK/stale/out"; then
+      echo "  a deadline left behind: the exercise still passed, so it does not test this"
+      status=1
+    elif ! grep -q -E "timeout: (a read with no deadline|the read's old deadline)" "$WORK/stale/out"; then
+      echo "  a deadline left behind: failed (exit $code), but not at a deadline's check"
+      tail -2 "$WORK/stale/out" | sed 's/^/    /'
+      status=1
+    else
+      echo "  a deadline left behind: caught (exit $code: $(grep -m1 -E "timeout: (a read with no deadline|the read's old deadline)" "$WORK/stale/out" | sed 's/^ris: panic: //'))"
+    fi
   fi
-fi
+}
+prove_deadline "a deadline left behind"
 
 # 8. An IPv6 address written without its `::`, or a family forgotten.
-prove_fails "ipv6 written uncompressed" badsix "ipv6:" \
+par cache_step prove_fails "ipv6 written uncompressed" badsix "ipv6:" \
   '{ sub(/best_size = 1$/, "best_size = 8"); print }'
-prove_fails "an IPv6 socket made as IPv4" badfamily "cannot bind socket to \[::1\]:0" \
+par cache_step prove_fails "an IPv6 socket made as IPv4" badfamily "cannot bind socket to \[::1\]:0" \
   '{ sub(/^      return AF_INET6$/, "      return AF_INET"); print }'
 
 # 9. A unix listener whose close leaves its file: the path cannot be bound
 #    again.
-prove_fails "a unix listener's file left behind" unixleft "cannot bind socket to .*the address is in use" \
+par cache_step prove_fails "a unix listener's file left behind" unixleft "cannot bind socket to .*the address is in use" \
   '/^  def close -> Nil$/ { inside = 1 }
    inside && /^      if path\.is_a\?\(String\)$/ {
      sub(/if path/, "if false \\&\\& path"); inside = 0
@@ -363,19 +389,19 @@ prove_fails "a unix listener's file left behind" unixleft "cannot bind socket to
    { print }'
 # A unix socket that says it is not one, which std/tls would then ask the
 # port of.
-prove_fails "a unix socket taken for TCP" unixtcp "unix?: the unix ends say false" \
+par cache_step prove_fails "a unix socket taken for TCP" unixtcp "unix?: the unix ends say false" \
   '{ sub(/^    @state\.value\.family == AF_UNIX$/, "    false"); print }'
 
 # 10. A read whose deadline passes and which waits on regardless.
-prove_fails "a read timeout not kept" untimed "timeout: the read answered" \
+par cache_step prove_fails "a read timeout not kept" untimed "timeout: the read answered" \
   '{ sub(/return SocketError.timed_out\("read from socket"\) unless waited/, ""); print }'
 
 # 4. Broken local port (answers 0 instead of assigned ephemeral port)
-prove_fails "local port returns 0" badport "local_port failed:" \
+par cache_step prove_fails "local port returns 0" badport "local_port failed:" \
   '{ sub(/\(high << 8\) \| low/, "0"); print }'
 
 # A read the socket refuses taken for a clean end: `read_failed?` says no.
-prove_fails "a refused socket read taken for the end" quiet_end "stream: a timed-out read" \
+par cache_step prove_fails "a refused socket read taken for the end" quiet_end "stream: a timed-out read" \
   '{ sub(/return -1_i64 if got.is_a\?\(SocketError\)/, "return 0_i64 if got.is_a?(SocketError)"); print }'
 
 # 12. A read whose second receive met the peer's reset and dropped it: the
@@ -383,19 +409,20 @@ prove_fails "a refused socket read taken for the end" quiet_end "stream: a timed
 #     a complete one. The exercise measures it on Linux.
 case "$(uname -s)" in
   Linux)
-    prove_fails "a reset dropped after a full chunk" reset_dropped "reset_after_chunk:" \
+    par cache_step prove_fails "a reset dropped after a full chunk" reset_dropped "reset_after_chunk:" \
       '{ sub(/^      return nil if IyiSocket\.__sys_would_block\?\(received\)$/, "      return nil if IyiSocket.__sys_would_block?(received); return writer.finish"); print }'
     # 13. A half-close that ends nothing: the peer waits for an end that
     #     never comes. And one that ends both halves: the answer sent
     #     after it is lost. Each patches the Linux arm, so it is measured
     #     there.
-    prove_fails "a half-close that ends nothing" shutdown_none "close_write: the peer's read waited" \
+    par cache_step prove_fails "a half-close that ends nothing" shutdown_none "close_write: the peer's read waited" \
       '{ sub(/__sys3\(SYS_SHUTDOWN, fd.to_i64, 1_i64, 0_i64\)/, "0_i64"); print }'
-    prove_fails "a half-close that ends both halves" shutdown_both "close_write: the answer after the end" \
+    par cache_step prove_fails "a half-close that ends both halves" shutdown_both "close_write: the answer after the end" \
       '{ sub(/__sys3\(SYS_SHUTDOWN, fd.to_i64, 1_i64, 0_i64\)/, "__sys3(SYS_SHUTDOWN, fd.to_i64, 2_i64, 0_i64)"); print }'
     ;;
 esac
 
+par_wait
 echo
 echo "== what is not a port, and what is not an address"
 
@@ -433,41 +460,41 @@ refuses() { # refuses <label> <name> <phrase> <expression>
     "$(grep -m1 -o "$phrase.*" "$WORK/$name.out")"
 }
 
-refuses "a port past sixteen bits" port_big "is not a port" \
+par cache_step refuses "a port past sixteen bits" port_big "is not a port" \
   "IyiSocket.listen(70000, 1).local_port"
-refuses "a negative port" port_neg "is not a port" \
+par cache_step refuses "a negative port" port_neg "is not a port" \
   "IyiSocket.listen(-1, 1).local_port"
-refuses "an address with too many digits" addr_long "cannot resolve address" \
+par cache_step refuses "an address with too many digits" addr_long "cannot resolve address" \
   "IyiSocket.connect(\"999999999999.1.1.1\", 80).or_panic.closed?"
-refuses "an octet past 255" addr_octet "cannot resolve address" \
+par cache_step refuses "an octet past 255" addr_octet "cannot resolve address" \
   "IyiSocket.connect(\"256.1.1.1\", 80).or_panic.closed?"
-refuses "an octet with a leading zero" addr_octal "cannot resolve address: \"010.1.1.1\": an octet with a leading zero" \
+par cache_step refuses "an octet with a leading zero" addr_octal "cannot resolve address: \"010.1.1.1\": an octet with a leading zero" \
   "IyiSocket.connect(\"010.1.1.1\", 80).or_panic.closed?"
-refuses "a one-digit leading zero" addr_octal_short "cannot resolve address: \"01.2.3.4\"" \
+par cache_step refuses "a one-digit leading zero" addr_octal_short "cannot resolve address: \"01.2.3.4\"" \
   "IyiSocket.connect(\"01.2.3.4\", 80).or_panic.closed?"
-refuses "a host with a leading space, shown inspected" addr_space "cannot resolve address: \" 1.2.3.4\"" \
+par cache_step refuses "a host with a leading space, shown inspected" addr_space "cannot resolve address: \" 1.2.3.4\"" \
   "IyiSocket.parse_ip(\" 1.2.3.4\").b0"
-refuses "a host with a trailing space, shown inspected" addr_tspace "cannot resolve address: \"1.2.3.4 \"" \
+par cache_step refuses "a host with a trailing space, shown inspected" addr_tspace "cannot resolve address: \"1.2.3.4 \"" \
   "IyiSocket.parse_ip(\"1.2.3.4 \").b0"
-refuses "an IPv6 address given to the IPv4 parser, named as such" addr_v6 "cannot resolve address: \"::1\": an IPv6 address, which \`parse_ipv6\` reads" \
+par cache_step refuses "an IPv6 address given to the IPv4 parser, named as such" addr_v6 "cannot resolve address: \"::1\": an IPv6 address, which \`parse_ipv6\` reads" \
   "IyiSocket.parse_ip(\"::1\").b0"
 # `localhost` is matched without regard to case and with one trailing
 # dot, the way a name written fully qualified has it; two are not a name.
-refuses "localhost with two trailing dots" addr_two_dots "cannot resolve address: \"localhost..\"" \
+par cache_step refuses "localhost with two trailing dots" addr_two_dots "cannot resolve address: \"localhost..\"" \
   "IyiSocket.parse_ip(\"localhost..\").b0"
-refuses "an IPv6 zone" addr_zone "cannot resolve address: \"fe80::1%eth0\": a zone" \
+par cache_step refuses "an IPv6 zone" addr_zone "cannot resolve address: \"fe80::1%eth0\": a zone" \
   "IyiSocket.parse_ipv6(\"fe80::1%eth0\")"
-refuses "seven IPv6 groups and no gap" addr_seven "7 groups, not eight" \
+par cache_step refuses "seven IPv6 groups and no gap" addr_seven "7 groups, not eight" \
   "IyiSocket.parse_ipv6(\"1:2:3:4:5:6:7\")"
-refuses "a gap with eight groups beside it" addr_nine "stands for nothing" \
+par cache_step refuses "a gap with eight groups beside it" addr_nine "stands for nothing" \
   "IyiSocket.parse_ipv6(\"1:2:3:4::5:6:7:8\")"
-refuses "a trailing colon" addr_trailing "a trailing colon" \
+par cache_step refuses "a trailing colon" addr_trailing "a trailing colon" \
   "IyiSocket.parse_ipv6(\"1::2:\")"
-refuses "a unix socket path past the platform's room" unix_long "is 300 bytes, and the platform's limit is" \
+par cache_step refuses "a unix socket path past the platform's room" unix_long "is 300 bytes, and the platform's limit is" \
   "IyiSocket.listen_unix(\"/\" * 300).local_address"
-refuses "a negative timeout" timeout_negative "negative timeout: -1" \
+par cache_step refuses "a negative timeout" timeout_negative "negative timeout: -1" \
   "IyiSocket.listen(0).read_timeout_ms = -1"
-refuses "an empty unix socket path" unix_empty "a unix socket path is empty" \
+par cache_step refuses "an empty unix socket path" unix_empty "a unix socket path is empty" \
   "IyiSocket.connect_unix(\"\").or_panic.closed?"
 # A port somebody listens on is theirs, whichever address either side
 # names. On Windows a bind to 127.0.0.1:P went through while 0.0.0.0:P
@@ -479,9 +506,9 @@ refuses "an empty unix socket path" unix_empty "a unix socket path is empty" \
 case "$(uname -s)" in
   Darwin) echo "  a port held on another address: darwin lets a more specific bind through, by BSD's design; not asked" ;;
   *)
-    refuses "a port held on every address, bound on one" port_held_any "cannot bind socket to 127.0.0.1:[0-9]*: [a-z]" \
+    par cache_step refuses "a port held on every address, bound on one" port_held_any "cannot bind socket to 127.0.0.1:[0-9]*: [a-z]" \
       "IyiSocket.listen(\"127.0.0.1\", IyiSocket.listen(\"0.0.0.0\", 0).local_port).local_port"
-    refuses "a port held on one address, bound on every one" port_held_one "cannot bind socket to 0.0.0.0:[0-9]*: [a-z]" \
+    par cache_step refuses "a port held on one address, bound on every one" port_held_one "cannot bind socket to 0.0.0.0:[0-9]*: [a-z]" \
       "IyiSocket.listen(\"0.0.0.0\", IyiSocket.listen(\"127.0.0.1\", 0).local_port).local_port"
     ;;
 esac
@@ -489,15 +516,16 @@ esac
 # and the refusal was "error 10049", a number with no sentence.
 case "$(uname -s)" in
   MINGW* | MSYS* | CYGWIN* | Windows_NT)
-    refuses "a connect to the wildcard address" connect_any "not an address this host can use" \
+    par cache_step refuses "a connect to the wildcard address" connect_any "not an address this host can use" \
       "IyiSocket.connect(\"0.0.0.0\", IyiSocket.listen(\"0.0.0.0\", 0).local_port).or_panic.closed?"
     ;;
 esac
-refuses "a port asked of a unix socket" unix_port "a unix socket has no port" \
+par cache_step refuses "a port asked of a unix socket" unix_port "a unix socket has no port" \
   "IyiSocket.listen_unix(\"$WORK/port.sock\").local_port"
-refuses "a dotted tail past six groups" addr_tail "a dotted tail after more than six groups" \
+par cache_step refuses "a dotted tail past six groups" addr_tail "a dotted tail after more than six groups" \
   "IyiSocket.parse_ipv6(\"1:2:3:4:5:6:7:1.2.3.4\")"
 
+par_wait
 echo
 echo "== a closed socket says so"
 
@@ -529,12 +557,13 @@ refuses_after_close() { # refuses_after_close <label> <name> <statements on a cl
   fi
   printf '  %s: exits %s at "socket is closed"\n' "$label" "$code"
 }
-refuses_after_close "a read after close" closed_read 'puts c.read(10).or_panic.inspect'
-refuses_after_close "a write after close" closed_write 'puts c.write("x").or_panic'
-refuses_after_close "an empty write after close" closed_write_empty 'puts c.write("").or_panic'
-refuses_after_close "local_port after close" closed_port 'puts c.local_port'
-refuses_after_close "accept after close" closed_accept 'puts l.accept.or_panic.closed?'
+par cache_step refuses_after_close "a read after close" closed_read 'puts c.read(10).or_panic.inspect'
+par cache_step refuses_after_close "a write after close" closed_write 'puts c.write("x").or_panic'
+par cache_step refuses_after_close "an empty write after close" closed_write_empty 'puts c.write("").or_panic'
+par cache_step refuses_after_close "local_port after close" closed_port 'puts c.local_port'
+par cache_step refuses_after_close "accept after close" closed_accept 'puts l.accept.or_panic.closed?'
 
+par_wait
 echo
 if [ "$status" -eq 0 ]; then
   echo "Sockets: connect, accept, message exchange, short reads, closed peer,"

@@ -77,10 +77,13 @@ if [ -d /dev/shm ] && [ -w /dev/shm ] && [ "$(stat -c %d /dev/shm 2>/dev/null)" 
   OTHER="$SHM_WORK"
 fi
 
+. "$REPO/test/cli/lib/shared_program.sh"
+
 build_and_run() {
   local label="$1" name="$2"
   shift 2
-  if ! "$RIS" build "$@" -o "$WORK/$name" "$REPO/test/cli/std_file_utils_exercise.ri" \
+  exercise_reuse "$name" && return 0
+  if ! "$RIS" build ${RIS_SHARED_PROGRAM_FLAG:+--release} "$@" -o "$WORK/$name" "$REPO/test/cli/std_file_utils_exercise.ri" \
        >"$WORK/$name.build.log" 2>&1; then
     echo "$label: build failed"
     tail -12 "$WORK/$name.build.log"
@@ -98,10 +101,11 @@ build_and_run() {
     status=1
     return 1
   fi
+  exercise_remember "$name" || { status=1; return 1; }
   return 0
 }
 
-echo "== the std/file_utils exercise, plain build"
+echo "== the std/file_utils exercise, program build"
 build_and_run "plain" fu-plain
 if ! grep -q "ALL CHECKS PASSED" "$WORK/fu-plain.out" 2>/dev/null; then
   echo "plain: missing pass sentinel"
@@ -124,7 +128,7 @@ done
 [ "$status" -eq 0 ] && echo "  sections reported"
 
 echo
-echo "== the same program with optimisation on (--release)"
+echo "== the release program"
 build_and_run "release" fu-release --release >/dev/null
 if grep -q "ALL CHECKS PASSED" "$WORK/fu-release.out" 2>/dev/null; then
   echo "  release: ALL CHECKS PASSED"
@@ -407,6 +411,7 @@ echo "== proving the checks can fail when the module is broken"
 # into itself is a walk that only the length of a path ends.
 n=0
 prove_broken() {
+  proof_defer "${FUNCNAME[0]}" "$@" 2>/dev/null && return 0 # proof_jobs.sh
   if [ -z "$PY" ]; then
     echo "  no python3 on this machine, so the $1 proof is unmeasured"
     return
@@ -453,10 +458,10 @@ PY
 # removed - the order of the Linux CI container's overlay filesystem
 # (tls/audit, job 118133490145). Either is the removal broken.
 prove_broken "a removal that follows a link" "a link's target survives rm_r: the directory outside the tree" \
-  '        child_info = File.info?(child, follow_symlinks: false)
-        remove_entry(child, child_info) if child_info' \
-  '        child_info = File.info?(child)
-        remove_entry(child, child_info) if child_info' \
+  '          child_info = File.info?(child, follow_symlinks: false)
+          remove_entry(child, child_info) if child_info' \
+  '          child_info = File.info?(child)
+          remove_entry(child, child_info) if child_info' \
   "ASSERTION FAILED: rm_r of a tree with links in it"
 # Windows' lstat of `link\` is the link, separator or none, and the bits
 # a file keeps there are one: the exercise asks both only elsewhere.
@@ -467,14 +472,9 @@ prove_broken "link/ followed to its directory" "a link's target survives rm_r of
   '    while n > 1 && separator?(bytes[n - 1])' '    while false && separator?(bytes[n - 1])'
 fi
 prove_broken "a file read whole" "a 64 MiB copy allocates" \
-  '    buffer = Pointer(UInt8).malloc(PIECE.to_u64)' \
+  '    buffer = Array(UInt8).new(PIECE, 0_u8).to_unsafe' \
   '    whole = File.read(from)
-    __iyi_file_write(sink, whole.to_unsafe.as(Void*), whole.bytesize.to_u64)
-    __iyi_close(source)
-    __iyi_close(sink)
-    File.chmod(to, mode)
-    return if mode >= 0
-    buffer = Pointer(UInt8).malloc(PIECE.to_u64)'
+    buffer = Array(UInt8).new(whole.bytesize + PIECE, 0_u8).to_unsafe'
 if [ "$PSEP" != ';' ]; then
 prove_broken "permission bits dropped" "cp onto a file gives it the source's bits" \
   '    __iyi_close(sink)
@@ -511,9 +511,9 @@ prove_broken "the bytes after the last word left uncompared" "compare_file sees 
       return false' '    while false
       return false'
 prove_broken "a link to a directory copied as a directory" "cp_r copies a link out of the tree as a link" \
-  '    if info.symlink?
-' '    info = File.info(from) if info.symlink? && Dir.exists?(from)
-    if info.symlink?
+  '      if current.symlink?
+' '      current = File.info?(source) || current if current.symlink? && Dir.exists?(source)
+      if current.symlink?
 '
 
 echo

@@ -277,10 +277,11 @@ end
 
 group do |g|
   g.spawn do
-    # Long enough for the proof whose child sleeps twenty seconds out.
-    slept = sleep(45000)
+    # Long enough for the proof whose child sleeps four seconds out, short
+    # enough that a proof which hangs a check is caught in the gate's time.
+    slept = sleep(12000)
     # The checks' end cancels it, so only a timeout reaches the failure.
-    bail("a check did not finish within 45 seconds") unless slept.is_a?(Cancelled)
+    bail("a check did not finish within 12 seconds") unless slept.is_a?(Cancelled)
     0
   end
 
@@ -377,11 +378,15 @@ group do |g|
         entries = entries + 1
       end
     end
-    # On the program's tape, which outlives the table's use.
+    # This scope owns the table until ENV.delete below replaces it.
     doubled = Pointer(UInt8*).new(RisRegion.tape_bytes(((entries + 3) * 8).to_u64))
     entries.times { |i| doubled[i] = was[i] }
+    # Both entries live in this scope, across Process.run. Allocating in
+    # the loop freed each entry before the child read the table.
+    entry_bytes = Pointer(UInt8).new(RisRegion.tape_bytes(64_u64))
     ["IYI_PROCESS_TWICE=first", "IYI_PROCESS_TWICE=second"].each_with_index do |text, i|
-      entry = Pointer(UInt8).new(RisRegion.tape_bytes((text.bytesize + 1).to_u64))
+      raise "environment fixture entry exceeds its slot" if text.bytesize >= 32
+      entry = entry_bytes + i.to_i64 * 32_i64
       text.bytesize.times { |at| entry[at] = text[at] }
       entry[text.bytesize] = 0_u8
       doubled[entries + i] = entry
@@ -465,7 +470,7 @@ group do |g|
   started = __iyi_monotonic_ns
   group do |h|
     runner = h.spawn do
-      answer = Process.run(me, ["sleep", "20000"])
+      answer = Process.run(me, ["sleep", "4000"])
       answer.is_a?(Cancelled) ? answer : 0
     end
     h.spawn do
@@ -476,7 +481,7 @@ group do |g|
   end
   waited = elapsed_ms(started)
   bail("the run answered #{outcome}") unless outcome == "cancelled"
-  bail("the cancelled run took #{waited} ms: its child was not ended") unless waited < 10000
+  bail("the cancelled run took #{waited} ms: its child was not ended") unless waited < 2000
   puts "  answered Cancelled, with its child ended"
   {% if flag?(:win32) %}
     # And what the child started: only the child was ended, and its own

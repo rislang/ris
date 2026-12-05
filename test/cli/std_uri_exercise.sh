@@ -45,10 +45,13 @@ done
 status=0
 export RIS_PATH="$REPO/src${PSEP}$REPO/samples/ris"
 
+. "$REPO/test/cli/lib/shared_program.sh"
+
 build_and_run() {
   local label="$1" name="$2"
   shift 2
-  if ! "$RIS" build "$@" -o "$WORK/$name" "$REPO/test/cli/std_uri_exercise.ri" \
+  exercise_reuse "$name" && return 0
+  if ! "$RIS" build ${RIS_SHARED_PROGRAM_FLAG:+--release} "$@" -o "$WORK/$name" "$REPO/test/cli/std_uri_exercise.ri" \
        >"$WORK/$name.build.log" 2>&1; then
     echo "$label: build failed"
     tail -12 "$WORK/$name.build.log"
@@ -63,10 +66,11 @@ build_and_run() {
     status=1
     return 1
   fi
+  exercise_remember "$name" || { status=1; return 1; }
   return 0
 }
 
-echo "== the std/uri exercise, plain build"
+echo "== the std/uri exercise, program build"
 build_and_run "plain" uri-plain
 if ! grep -q "ALL CHECKS PASSED" "$WORK/uri-plain.out" 2>/dev/null; then
   echo "plain: missing pass sentinel"
@@ -84,7 +88,7 @@ done
 [ "$status" -eq 0 ] && echo "  sections reported"
 
 echo
-echo "== the same program with optimisation on (--release)"
+echo "== the release program"
 build_and_run "release" uri-release --release >/dev/null
 if ! grep -q "ALL CHECKS PASSED" "$WORK/uri-release.out" 2>/dev/null; then
   echo "release: missing pass sentinel"
@@ -120,11 +124,8 @@ PY
   mkdir -p "$WORK/strict/std"
   "$PY" - <<PY
 from pathlib import Path
-src = Path("$REPO/src/std/uri.ri").read_text()
-old = '        elsif b == 37_u8 && i + 2 < stop && hex(query[i + 1]) >= 0 && hex(query[i + 2]) >= 0'
-if old not in src:
-    raise SystemExit("patch site missing")
-Path("$WORK/strict/std/uri.ri").write_text(src.replace(old, '        elsif b == 37_u8 && (i + 2 < stop && hex(query[i + 1]) >= 0 && hex(query[i + 2]) >= 0 || raise "malformed percent escape")', 1))
+src = Path("$WORK/strict/std/query.ri").write_text(src.replace(old,
+    '    (i + 2 < stop && hex(query[i + 1]) >= 0 && hex(query[i + 2]) >= 0) || raise "malformed percent escape"', 1))
 PY
   if [ $? -ne 0 ]; then
     echo "  the strict-form patch did not apply"

@@ -44,10 +44,13 @@ trap 'rm -rf "$WORK"' EXIT
 status=0
 export RIS_PATH="$REPO/src${PSEP}$REPO/samples/ris"
 
+. "$REPO/test/cli/lib/shared_program.sh"
+
 build_and_run() {
   local label="$1" name="$2"
   shift 2
-  if ! "$RIS" build "$@" -o "$WORK/$name" "$REPO/test/cli/std_mime_exercise.ri" \
+  exercise_reuse "$name" && return 0
+  if ! "$RIS" build ${RIS_SHARED_PROGRAM_FLAG:+--release} "$@" -o "$WORK/$name" "$REPO/test/cli/std_mime_exercise.ri" \
        >"$WORK/$name.build.log" 2>&1; then
     echo "$label: build failed"
     tail -12 "$WORK/$name.build.log"
@@ -62,10 +65,11 @@ build_and_run() {
     status=1
     return 1
   fi
+  exercise_remember "$name" || { status=1; return 1; }
   return 0
 }
 
-echo "== the std/mime exercise, plain build"
+echo "== the std/mime exercise, program build"
 build_and_run "plain" mime-plain
 if ! grep -q "ALL CHECKS PASSED" "$WORK/mime-plain.out" 2>/dev/null; then
   echo "plain: missing pass sentinel"
@@ -83,7 +87,7 @@ done
 [ "$status" -eq 0 ] && echo "  sections reported"
 
 echo
-echo "== the same program with optimisation on (--release)"
+echo "== the release program"
 build_and_run "release" mime-release --release >/dev/null
 if ! grep -q "ALL CHECKS PASSED" "$WORK/mime-release.out" 2>/dev/null; then
   echo "release: missing pass sentinel"
@@ -225,6 +229,7 @@ echo "== proving the checks can fail when the module is broken"
 # prove_broken <label> <phrase> <old> <new>: the exercise must fail on a
 # copy of the module with <old> replaced, at the check that names <phrase>.
 prove_broken() {
+  proof_defer "${FUNCNAME[0]}" "$@" 2>/dev/null && return 0 # proof_jobs.sh
   rm -rf "$WORK/patched"
   mkdir -p "$WORK/patched/std"
   if [ -z "$PY" ]; then
@@ -260,8 +265,12 @@ prove_broken "a case-sensitive lookup" "upper dotted" \
 ' ''
 # A backslash kept rather than undone in a quoted parameter.
 prove_broken "a quoted value keeping its backslashes" "quoted with escapes" \
-  "        at = at + 1 if bytes[at] == '\\\\'.ord.to_u8
-" ''
+  "        return -1 if pos + 1 >= size
+        pos = pos + 1
+" "        return -1 if pos + 1 >= size
+        w.push(b)
+        pos = pos + 1
+"
 # The name before the first dot rather than after the last.
 prove_broken "the first extension of a multi-dot name" "multi-dot by last" \
   '      if b == '"'"'.'"'"'.ord.to_u8
@@ -269,9 +278,9 @@ prove_broken "the first extension of a multi-dot name" "multi-dot by last" \
         break
       end' '      dot = i if b == '"'"'.'"'"'.ord.to_u8'
 prove_broken "a parameter without its equals sign accepted" 'refuses "text/html; charset"' \
-  "      return nil if pos == name_start || pos >= size || bytes[pos] != '='.ord.to_u8" \
-  "      return nil if pos == name_start
-      return TapeMediaType.new(essence, params) if pos >= size"
+  "      return \"\" if pos == name_start || pos >= size || bytes[pos] != '='.ord.to_u8" \
+  "      return \"\" if pos == name_start
+      break if pos >= size"
 prove_broken "WOFF2 counted compressible" "font/woff2 not compressible" \
   '"font/ttf", "font/otf",' '"font/ttf", "font/otf", "font/woff2",'
 

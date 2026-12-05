@@ -757,7 +757,7 @@ struct String
 
   def center(width: Int32, pad: String) -> String
     raise "empty padding" if pad.empty?
-    count = size
+    count = character_count
     return self if width <= count
     extra = width - count
     left = extra // 2

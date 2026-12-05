@@ -81,8 +81,6 @@
 @[NoSpec("std API predates spec-required; proofs follow")]
 module std/bzip2
 
-import std/static_array::{StaticArray}
-
 import std/int
 
 # What `Bzip2Reader#read` and `Bzip2.decompress` answer for a stream they
@@ -641,7 +639,7 @@ class Bzip2Decode
     return bail("bzip2: block #{@blocks} has no selectors") if nsel < 1
     # Each selector is its table's place in a move-to-front list, in
     # unary.
-    pos = StaticArray(UInt8, 6).new(0_u8)
+    pos = Array(UInt8).new(6, 0_u8)
     i = 0
     while i < groups
       pos[i] = i.to_u8
@@ -1193,7 +1191,7 @@ class Bzip2Encode
     end
 
     # The bytes the block uses, numbered in order.
-    used = StaticArray(Bool, 256).new(false)
+    used = Array(Bool).new(256, false)
     i = 0
     while i < 256
       used[i] = false
@@ -1204,7 +1202,7 @@ class Bzip2Encode
       used[block[i].to_i32] = true
       i = i + 1
     end
-    unseq_to_seq = StaticArray(Int32, 256).new(0)
+    unseq_to_seq = Array(Int32).new(256, 0)
     in_use = 0
     i = 0
     while i < 256
@@ -1224,7 +1222,7 @@ class Bzip2Encode
       freq[i] = 0
       i = i + 1
     end
-    yy = StaticArray(Int32, 256).new(0)
+    yy = Array(Int32).new(256, 0)
     i = 0
     while i < in_use
       yy[i] = i
@@ -1301,7 +1299,7 @@ class Bzip2Encode
     nsel = (nmtf + GROUP - 1) // GROUP
     selectors = Array(Int32).new(nsel, 0)
     rfreq = Array(Int32).new(6 * MAX_ALPHA, 0)
-    cost = StaticArray(Int32, 6).new(0)
+    cost = Array(Int32).new(6, 0)
     iter = 0
     while iter < ITERS
       i = 0
@@ -1411,7 +1409,7 @@ class Bzip2Encode
     # The tables and the selectors, move-to-front and in unary.
     sink.put(groups, 3)
     sink.put(nsel, 15)
-    pos = StaticArray(Int32, 6).new(0)
+    pos = Array(Int32).new(6, 0)
     i = 0
     while i < groups
       pos[i] = i

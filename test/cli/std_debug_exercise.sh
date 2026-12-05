@@ -135,6 +135,8 @@ forbidden_undef() {
 # source into a harness that hands it the table.
 line_reader_names() { # line_reader_names <debug.ri> <name> -> prints what it resolved
   local src="$1" name="$2"
+  # The table is a StaticArray, off the tape: the lifted reader walks it
+  # by pointer, as it walks a mapped section.
   "$PY" - "$src" "$WORK/$name.ri" <<'PY'
 import sys
 lines = open(sys.argv[1]).read().split("\n")
@@ -152,8 +154,8 @@ program = [0, 9, 2] + list((0x1000).to_bytes(8, "little")) + [3, 41, 5, 7, 1, 2,
 after_length = [3, 0] + list(len(header).to_bytes(4, "little")) + header + program
 table = list(len(after_length).to_bytes(4, "little")) + after_length
 open(sys.argv[2], "w").write(
-    "struct LineReader\n" + body + "\nend\n\n" +
-    "table = [" + ", ".join("%d_u8" % b for b in table) + "]\n" +
+    "import std/static_array::{StaticArray}\n\nstruct LineReader\n" + body + "\nend\n\n" +
+    "table = StaticArray[" + ", ".join("%d_u8" % b for b in table) + "]\n" +
     "puts LineReader.resolve_line(0x1004_u64, table.to_unsafe, table.size.to_i64).inspect\n")
 PY
   "$RIS" build -o "$WORK/$name" "$WORK/$name.ri" > "$WORK/$name.build" 2>&1 || {

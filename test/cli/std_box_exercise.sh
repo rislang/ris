@@ -45,10 +45,13 @@ trap 'rm -rf "$WORK"' EXIT
 status=0
 export RIS_PATH="$REPO/src${PSEP}$REPO/samples/ris"
 
+. "$REPO/test/cli/lib/shared_program.sh"
+
 build_and_run() {
   local label="$1" name="$2"
   shift 2
-  if ! "$RIS" build --spec "$@" -o "$WORK/$name" "$REPO/src/std/box.ri" \
+  exercise_reuse "$name" && return 0
+  if ! "$RIS" build ${RIS_SHARED_PROGRAM_FLAG:+--release} --spec "$@" -o "$WORK/$name" "$REPO/src/std/box.ri" \
        >"$WORK/$name.build.log" 2>&1; then
     echo "$label: build failed"
     tail -12 "$WORK/$name.build.log"
@@ -69,10 +72,11 @@ build_and_run() {
     status=1
     return 1
   fi
+  exercise_remember "$name" || { status=1; return 1; }
   return 0
 }
 
-echo "== the std/box blocks, plain build"
+echo "== the std/box blocks, program build"
 build_and_run "plain" box-plain
 if ! grep -q "ok  spec box.1 " "$WORK/box-plain.out" 2>/dev/null; then
   echo "plain: missing pass sentinel"

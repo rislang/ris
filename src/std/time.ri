@@ -2237,7 +2237,7 @@ pub struct Time
   # `Time::Format::RFC_3339.parse` reads the same grammar and answers a
   # `TimeParseError` instead, for text the program did not write itself.
   def self.parse_rfc3339(str: String | String) -> Time
-    Format::RFC_3339.parse(str).or_panic
+    Format::RFC_3339.read_or_panic(str)
   end
 
   # Reads *string* by *pattern*'s directives (see `Time::Format`). A text
@@ -3775,6 +3775,20 @@ pub struct Time
 
       def self.parse(str: String | String) -> Time | TimeParseError
         answer(str, read(str))
+      end
+
+      # *str* read as `parse` reads it, or a panic with the refusal's
+      # sentence. The Time is `read`'s own answer: `parse(str).or_panic`
+      # took it out of a union a callee made, which the tape check cannot
+      # prove holds nothing of this def's scratch (SPEC 1.9, 3.6).
+      def self.read_or_panic(str: String) -> Time
+        checked(read(str))
+      end
+
+      # The Time `read` answered, or a panic with its refusal's message.
+      private def self.checked(read: Time | String) -> Time
+        raise read[4, read.bytesize - 4] if read.is_a?(String)
+        read
       end
 
       # What `read` answered: the time, or a refusal of *str* whose

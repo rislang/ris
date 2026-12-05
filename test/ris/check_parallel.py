@@ -5,10 +5,11 @@ check.sh stays the one list of checks. Its header (settings and the
 expect helper) runs before each block; the blocks are its top-level
 statements (see split), so a block must not read a variable
 another block set. heap_check.py runs after all parallel jobs finish.
-Each job gets its own TMPDIR and compiler cache (RIS_CACHE_DIR). A job
-that runs past RIS_CHECK_TIMEOUT seconds (default 300) is killed with
-its processes and reported FAILED, so one hung test cannot hold the
-suite.
+Each job gets its own TMPDIR; all share one compiler cache
+(RIS_CHECK_CACHE, default .build/check-cache). Ordinary
+jobs that run past RIS_CHECK_TIMEOUT seconds (default 60) are killed
+with their processes and reported FAILED. The exercise gate runs after
+the pool and retains its own per-script bounds.
 RIS_CHECK_SERIAL=1 bash test/ris/check.sh runs it in order.
 RIS_CHECK_MATCH selects blocks by regex and skips unrelated heap workloads.
 RIS_CHECK_SKIP drops blocks by regex: macOS skips its Linux-only checks.
@@ -24,6 +25,7 @@ import signal
 import subprocess
 import sys
 import tempfile
+import time
 
 ROOT = Path(__file__).resolve().parents[2]
 SCRIPT = ROOT / "test/ris/check.sh"
@@ -31,18 +33,20 @@ SCRIPT = ROOT / "test/ris/check.sh"
 
 def split():
     lines = SCRIPT.read_text().splitlines()
-    end = lines.index("}") + 1  # the expect helper closes the header
+    # The expect helper closes the header (helpers above it end in "}" too).
+    end = lines.index("}", lines.index("expect() {")) + 1
     # Drop the cd: jobs run in ROOT. The heap gate stays outside the pool.
     header = [line for line in lines[:end] if not line.startswith("cd ")]
     stop = lines.index(
         "# Run heap workloads after the other gates to avoid compiler contention."
     )
-    # A block starts at a top-level comment, `out=$(`, `expect` or `for`
+    # A block starts at a top-level comment, `out=$(`, `expect`, `for` or
+    # a `check_` helper call
     # once every `if`/`for`/`while`/`case` and quote above it is closed.
     blocks, block, depth, quoted = [], [], 0, False
     for line in lines[end:stop]:
         starts = line.startswith(
-            ("#", "out=$(", "result=$(", "expect ", "for "))
+            ("#", "out=$(", "result=$(", "expect ", "for ", "check_"))
         if not line.strip():
             continue
         # A `for` right after `out=$(` reads that output: keep them together.
@@ -73,22 +77,42 @@ def run(header, block, scratch, index):
     tmp.mkdir()
     script = tmp / "check.sh"
     script.write_text("\n".join(header + block + ['exit "$status"']) + "\n")
-    # A compiler cache of its own: two jobs building one .ri (variants of
-    # a gate) shared ~/.cache/iyi/<path> and raced on its object files.
+    # One compiler cache for every job, kept between runs: a fresh cache
+    # per job rebuilt the prelude and std in each (45 s for std/http). The
+    # compiler holds compiler.lock while it builds in a program's
+    # directory, so two jobs building one .ri take turns.
     env = dict(os.environ, TMPDIR=str(tmp), RIS_CHECK_SERIAL="1",
-               RIS_CACHE_DIR=str(tmp / "cache"))
-    limit = int(os.environ.get("RIS_CHECK_TIMEOUT", "300"))
+               RIS_CACHE_DIR=CACHE, RIS_CACHE_KEEP="1000")
+    limit = int(os.environ.get("RIS_CHECK_TIMEOUT", "60"))
+    if any("bash test/cli/exercises.sh" in line for line in block):
+        # Not one test: a runner whose scripts have 60 s each, and whose
+        # total counts in check.sh's budget (full.sh's, with every proof).
+        limit = int(os.environ.get("RIS_CHECK_BUDGET", "300"))
+    t0 = time.monotonic()
     job = subprocess.Popen(["bash", str(script)], cwd=ROOT, env=env,
                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                            text=True, start_new_session=True)
     try:
         out, _ = job.communicate(timeout=limit)
-        return job.returncode, out
+        code = job.returncode
     except subprocess.TimeoutExpired:
         os.killpg(job.pid, signal.SIGKILL)
         out, _ = job.communicate()
-        first = next((line for line in block if line.strip()), "")
-        return 1, f"{out}FAILED   timeout after {limit}s: {first.strip()}\n"
+        out += f"FAILED   timeout after {limit}s: {name(block)}\n"
+        code = 1
+    TIMES.append((time.monotonic() - t0, name(block)))
+    return code, out
+
+
+TIMES = []
+CACHE = os.environ.get("RIS_CHECK_CACHE", str(ROOT / ".build/check-cache"))
+
+
+def name(block):
+    """The block's first line that is not a comment, for timing reports."""
+    lines = [line.strip() for line in block if line.strip()]
+    return next((line for line in lines if not line.startswith("#")),
+                lines[0] if lines else "")[:70]
 
 
 def heap(scratch):
@@ -121,22 +145,36 @@ def main():
             print(f"FAIL: RIS_CHECK_SHARD={shard} is not k/n with 1 <= k <= n")
             return 1
         blocks = blocks[k - 1::n]
-    workers = int(os.environ.get("RIS_CHECK_JOBS", os.cpu_count() or 1))
+    workers = int(os.environ.get("RIS_CHECK_JOBS", min(16, os.cpu_count() or 1)))
     with tempfile.TemporaryDirectory(prefix="ris-check-") as scratch:
+        exercises = []
         with concurrent.futures.ThreadPoolExecutor(workers) as pool:
-            jobs = [pool.submit(run, header, block, scratch, index)
-                    for index, block in enumerate(blocks)]
+            jobs = []
+            for index, block in enumerate(blocks):
+                if any("bash test/cli/exercises.sh" in line or
+                       "bash test/cli/tape_check_timing.sh" in line
+                       for line in block):
+                    exercises.append((index, block))
+                else:
+                    jobs.append(pool.submit(run, header, block, scratch, index))
             status = 0
             for job in jobs:
                 code, out = job.result()
                 sys.stdout.write(out)
                 sys.stdout.flush()
                 status |= code != 0
+        for index, block in exercises:
+            code, out = run(header, block, scratch, index)
+            sys.stdout.write(out)
+            sys.stdout.flush()
+            status |= code != 0
         if not pattern and (not shard or shard == "heap"):
             code, out = heap(scratch)
             sys.stdout.write(out)
             sys.stdout.flush()
             status |= code != 0
+    for secs, first in sorted(TIMES, reverse=True)[:5]:
+        print(f"slowest  {secs:5.1f}s {first}")
     label = "selected ris checks" if pattern else "all ris checks"
     if shard:
         label = f"ris checks, shard {shard}"

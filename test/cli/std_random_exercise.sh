@@ -45,10 +45,13 @@ done
 status=0
 export RIS_PATH="$REPO/src${PSEP}$REPO/samples/ris"
 
+. "$REPO/test/cli/lib/shared_program.sh"
+
 build_and_run() {
   local label="$1" name="$2"
   shift 2
-  if ! "$RIS" build "$@" -o "$WORK/$name" "$REPO/test/cli/std_random_exercise.ri" \
+  exercise_reuse "$name" && return 0
+  if ! "$RIS" build ${RIS_SHARED_PROGRAM_FLAG:+--release} "$@" -o "$WORK/$name" "$REPO/test/cli/std_random_exercise.ri" \
        >"$WORK/$name.build.log" 2>&1; then
     echo "$label: build failed"
     tail -12 "$WORK/$name.build.log"
@@ -63,10 +66,11 @@ build_and_run() {
     status=1
     return 1
   fi
+  exercise_remember "$name" || { status=1; return 1; }
   return 0
 }
 
-echo "== the std/random exercise, plain build"
+echo "== the std/random exercise, program build"
 build_and_run "plain" random-plain
 if ! grep -q "ALL CHECKS PASSED" "$WORK/random-plain.out" 2>/dev/null; then
   echo "plain: missing pass sentinel"
@@ -84,7 +88,7 @@ done
 [ "$status" -eq 0 ] && echo "  sections reported"
 
 echo
-echo "== the same program with optimisation on (--release)"
+echo "== the release program"
 build_and_run "release" random-release --release >/dev/null
 if ! grep -q "ALL CHECKS PASSED" "$WORK/random-release.out" 2>/dev/null; then
   echo "release: missing pass sentinel"
@@ -272,7 +276,10 @@ else
   # inclusive range that leaves its end out: each must be caught by the
   # check written for it, named by the phrase after the patch.
   for label in bounded stream static any secure bulk bias32 bias64 inclusive; do
-    rm -rf "$WORK/patched" && mkdir -p "$WORK/patched/std"
+    # StaticArray's shuffle lives in the runtime: the prelude is copied
+    # whole so one of its files can be patched.
+    rm -rf "$WORK/patched" && mkdir -p "$WORK/patched/std" "$WORK/patched/ris"
+    cp "$REPO"/src/ris/*.ri "$WORK/patched/ris/"
     phrase="$(PROOF="$label" "$PY" - <<PY
 import os
 from pathlib import Path
@@ -280,7 +287,7 @@ src = Path("$REPO/src/std/random.ri").read_text()
 proofs = {
     "bounded": ("result.unsafe_mod(bound).to_i32", "0", ""),
     "stream": ("@inc = (sequence << 1) | 1_u64", "@inc = (seed << 1) | 1_u64", ""),
-    "static": ("    i = N - 1\n", "    i = N - 2\n", ""),
+    "static": ("    i = N - 1\n    while i > 0\n", "    i = N - 2\n    while i > 0\n", "", "ris/tape_core.ri"),
     "any": ("new(seed.to_u64, sequence.to_u64)", "new(seed.to_u64, 0_u64)", ""),
     "secure": ("    return if count == 0\n", "    return\n", "10,000 secure draws hold only"),
     "bulk": ("    Secure.__sys_fill(buffer.to_unsafe, buffer.size)\n", "    Secure.__sys_fill(buffer.to_unsafe, 0)\n", "secure 128-bit tokens repeat"),
@@ -291,10 +298,13 @@ proofs = {
     "inclusive": ("      span = span + 1_u64\n    end\n    first &+ below(span).to_u32",
                   "    end\n    first &+ below(span).to_u32", "rand(-3..3) draws each"),
 }
-old, new, phrase = proofs[os.environ["PROOF"]]
+proof = proofs[os.environ["PROOF"]]
+old, new, phrase = proof[:3]
+name = proof[3] if len(proof) > 3 else "std/random.ri"
+src = Path("$REPO/src/" + name).read_text()
 if src.count(old) != 1:
     raise SystemExit("patch site missing or not unique")
-Path("$WORK/patched/std/random.ri").write_text(src.replace(old, new, 1))
+Path("$WORK/patched/" + name).write_text(src.replace(old, new, 1))
 print(phrase)
 PY
 )"

@@ -335,12 +335,20 @@ pub struct Regex
     # Where group *n* begins, in characters, as the other library counts:
     # `/リ(ス)/.match("クリスタル").begin(0)` is 1 where `byte_begin` is 3.
     def begin(n: Int32 = 0) -> Int32
-      @string[0, byte_begin(n)].size
+      characters_before(byte_begin(n))
     end
 
     # Where group *n* ends, in characters.
     def end(n: Int32 = 0) -> Int32
-      @string[0, byte_end(n)].size
+      characters_before(byte_end(n))
+    end
+
+    # Decode the prefix as String#each_char does, including one replacement
+    # character per ill-formed byte (`String#size` counts bytes).
+    private def characters_before(stop: Int32) -> Int32
+      count = 0
+      @string[0, stop].each_char { |_| count += 1 }
+      count
     end
 
     # The text group *n* matched, or nil for a group that took no part or

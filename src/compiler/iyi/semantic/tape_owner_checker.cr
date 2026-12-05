@@ -8,6 +8,14 @@ class Iyi::TapeOwnerChecker
   end
 
   def self.owner?(program : Program, type : Type) : Bool
+    if cache = program.ris_tape_facts.try(&.owners)
+      cache.fetch(type) { cache[type] = owner_uncached?(program, type) }
+    else
+      owner_uncached?(program, type)
+    end
+  end
+
+  private def self.owner_uncached?(program : Program, type : Type) : Bool
     type = type.remove_typedef
     type = type.base_type if type.is_a?(VirtualType)
     return false unless TapeChecker.class_instance?(program, type)

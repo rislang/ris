@@ -51,12 +51,31 @@ esac
 trap 'rm -rf "$WORK"' EXIT
 
 status=0
+. "$REPO/test/cli/lib/par.sh"
+# Keep compiler directory locks private to each parallel step.
+cache_step() {
+  local base="${RIS_CACHE_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}/ris}"
+  export RIS_CACHE_DIR="$WORK/compiler-cache"
+  mkdir -p "$RIS_CACHE_DIR"
+  local program="${0##*/}" entry
+  program="${program%.sh}.ri"
+  for entry in "$base"/*; do
+    [ -e "$entry" ] || continue
+    if [ -f "$entry" ] || [[ "$entry" == *"$program" ]]; then
+      cp -R "$entry" "$RIS_CACHE_DIR/" || { status=1; return; }
+    fi
+  done
+  "$@"
+}
 export RIS_PATH="$REPO/src${PSEP}$REPO/samples/ris"
+
+. "$REPO/test/cli/lib/shared_program.sh"
 
 build_and_run() {
   local label="$1" name="$2"
   shift 2
-  if ! "$RIS" build "$@" -o "$WORK/$name" "$REPO/test/cli/std_otp_exercise.ri" \
+  exercise_reuse "$name" && return 0
+  if ! "$RIS" build ${RIS_SHARED_PROGRAM_FLAG:+--release} "$@" -o "$WORK/$name" "$REPO/test/cli/std_otp_exercise.ri" \
        >"$WORK/$name.build.log" 2>&1; then
     echo "$label: build failed"
     tail -12 "$WORK/$name.build.log"
@@ -71,10 +90,11 @@ build_and_run() {
     status=1
     return 1
   fi
+  exercise_remember "$name" || { status=1; return 1; }
   return 0
 }
 
-echo "== the std/otp exercise, plain build"
+echo "== the std/otp exercise, program build"
 build_and_run "plain" otp-plain
 if ! grep -q "ALL CHECKS PASSED" "$WORK/otp-plain.out" 2>/dev/null; then
   echo "plain: missing pass sentinel"
@@ -92,7 +112,7 @@ done
 [ "$status" -eq 0 ] && echo "  sections reported"
 
 echo
-echo "== the same program with optimisation on (--release)"
+echo "== the release program"
 build_and_run "release" otp-release --release >/dev/null
 if ! grep -q "ALL CHECKS PASSED" "$WORK/otp-release.out" 2>/dev/null; then
   echo "release: missing pass sentinel"
@@ -102,10 +122,9 @@ fi
 # The oracles below write an iyi program of their cases, run it, and read
 # what it printed against Python's answers.
 HELPERS='def b(hex: String) -> Array(UInt8)
-  p = hex.to_unsafe
   Array(UInt8).new(hex.bytesize // 2) do |i|
-    hi = p[i * 2].to_i32
-    lo = p[i * 2 + 1].to_i32
+    hi = hex[i * 2].to_i32
+    lo = hex[i * 2 + 1].to_i32
     hi = hi >= 97 ? hi - 87 : hi - 48
     lo = lo >= 97 ? lo - 87 : lo - 48
     (hi * 16 + lo).to_u8
@@ -114,11 +133,12 @@ end
 
 def hex(bytes: Array(UInt8)) -> String
   digits = "0123456789abcdef"
-  text = ""
+  io = ""
   bytes.each do |x|
-    text = text + digits[x.to_i32 >> 4].to_s + digits[x.to_i32 & 15].to_s
+    io << digits[x.to_i32 >> 4, 1]
+    io << digits[x.to_i32 & 15, 1]
   end
-  text
+  io
 end
 '
 
@@ -354,8 +374,24 @@ when "parse-or-panic"
 end
 puts "accepted"
 RIS
+# One unchanged refusal program serves every argument below.
+refusal_built=0
+if "$RIS" build -o "$WORK/refuse" "$WORK/refuse.ri" \
+     >"$WORK/refuse.build" 2>&1; then
+  refusal_built=1
+else
+  status=1
+fi
+run_refusal() {
+  if [ "$refusal_built" -eq 1 ]; then
+    "$WORK/refuse" "$@"
+  else
+    cat "$WORK/refuse.build"
+    return 1
+  fi
+}
 refuse() { # refuse <case> <phrase>
-  if "$RIS" run "$WORK/refuse.ri" -- "$1" >"$WORK/refuse.out" 2>&1; then
+  if run_refusal "$1" >"$WORK/refuse.out" 2>&1; then
     echo "  $1 was accepted: $(tr -d '\r' <"$WORK/refuse.out" | tail -1)"
     status=1
   elif ! grep -qF -e "$2" "$WORK/refuse.out"; then
@@ -386,6 +422,7 @@ echo "== proving the checks can fail when the module is broken"
 # prove_broken <label> <phrase> <old> <new>: the exercise must fail on a
 # copy of the module with <old> replaced, at the check that names <phrase>.
 prove_broken() {
+  proof_defer "${FUNCNAME[0]}" "$@" 2>/dev/null && return 0 # proof_jobs.sh
   rm -rf "$WORK/patched"
   mkdir -p "$WORK/patched/std"
   if [ -z "$PY" ]; then
@@ -416,27 +453,28 @@ PY
 }
 # SHA-1's MAC is 20 bytes, so byte 19 is its last and RFC 4226 still
 # passes: the longer hashes are where it shows.
-prove_broken "the truncation offset read from byte 19 whatever the hash" "RFC 6238 SHA256 at 59" \
+par cache_step prove_broken "the truncation offset read from byte 19 whatever the hash" "RFC 6238 SHA256 at 59" \
   'offset = mac[mac.size - 1].to_i32 & 15' 'offset = mac[19].to_i32 & 15'
-prove_broken "the truncation offset cut to three bits" "RFC 4226 count" \
+par cache_step prove_broken "the truncation offset cut to three bits" "RFC 4226 count" \
   'offset = mac[mac.size - 1].to_i32 & 15' 'offset = mac[mac.size - 1].to_i32 & 7'
-prove_broken "the counter's bytes little-endian" "RFC 4226 count 1" \
+par cache_step prove_broken "the counter's bytes little-endian" "RFC 4226 count 1" \
   'message[k] = ((counter >> (56 - 8 * k)) & 255_i64).to_u8' 'message[k] = ((counter >> (8 * k)) & 255_i64).to_u8'
-prove_broken "a window one step short ahead" "a code one step ahead verifies" \
+par cache_step prove_broken "a window one step short ahead" "a code one step ahead verifies" \
   'while k <= window' 'while k < window'
-prove_broken "a window one step long behind" "a code two steps behind does not verify" \
+par cache_step prove_broken "a window one step long behind" "a code two steps behind does not verify" \
   'k = -window' 'k = -window - 1'
-prove_broken "every step thirty seconds" "a step of 60" \
+par cache_step prove_broken "every step thirty seconds" "a step of 60" \
   'unix_time // step.to_i64' 'unix_time // 30_i64'
-prove_broken "SHA-512 asked for and SHA-256 used" "RFC 6238 SHA512 at 59" \
+par cache_step prove_broken "SHA-512 asked for and SHA-256 used" "RFC 6238 SHA512 at 59" \
   'HMAC.digest(SHA512, secret, message)' 'HMAC.digest(SHA256, secret, message)'
-prove_broken "an escape's digits both the low nibble" "the key URI format's example" \
-  'io.write_byte(hex[b.to_i32 >> 4])' 'io.write_byte(hex[b.to_i32 & 15])'
-prove_broken "+ kept in a parameter" "+ as a space" \
-  'buffer[o] = plus && b == 43_u8 ? 32_u8 : b' 'buffer[o] = b'
-prove_broken "issuers that disagree taken" "issuers that disagree" \
+par cache_step prove_broken "an escape's digits both the low nibble" "the key URI format's example" \
+  'io.write_byte(hex.byte_at(b.to_i32 >> 4))' 'io.write_byte(hex.byte_at(b.to_i32 & 15))'
+par cache_step prove_broken "+ kept in a parameter" "+ as a space" \
+  'w.push(plus && b == 43_u8 ? 32_u8 : b)' 'w.push(b)'
+par cache_step prove_broken "issuers that disagree taken" "issuers that disagree" \
   'if colon >= 0 && label_issuer != issuer_text' 'if false'
 
+par_wait
 echo
 if [ "$status" -eq 0 ]; then
   echo "the std/otp exercise holds"

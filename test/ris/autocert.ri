@@ -243,8 +243,10 @@ group do |service|
   same = view.identity_for("localhost", nil, 1)
   raise "remembered failure" unless same.is_a?(TlsError) &&
                                     same.message.includes?("autocert: the local CA refused this order")
-  remaining = until_ms - Time.utc.to_unix_ms
-  sleep(remaining.to_i32 + 10) if remaining > 0
+  # Expire the persisted failure deterministically; the boundary above
+  # checks the exact deadline without waiting for wall-clock time.
+  expired = "0\n" + stored.split("\n", 2)[1]
+  AutocertDirCache.new(failure_config.cache_dir).put("localhost.error", expired)
   retried = view.identity_for("localhost", nil)
   raise "retry after expiry" unless retried.is_a?(TlsError) &&
                                     count(failure_config) == 2

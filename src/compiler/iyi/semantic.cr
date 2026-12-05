@@ -15,6 +15,17 @@ require "./semantic/*"
 # - check recursive structs (RecursiveStructChecker): check that structs are not recursive (impossible to codegen)
 
 class Iyi::Program
+  class RisTapeFacts
+    getter held = Hash(Type, Type?).new
+    getter tape = Hash(Type, Bool).new
+    getter classes = Hash(Type, Bool).new
+    getter owners = Hash(Type, Bool).new
+    getter strings = Hash(Type, Bool).new
+    getter runtime = Hash(String, Bool).new
+  end
+
+  property ris_tape_facts : RisTapeFacts? = nil
+
   # Runs semantic analysis on the given node, returning a node
   # that's typed. In the process types and methods are defined in
   # this program.
@@ -74,6 +85,7 @@ class Iyi::Program
     end
 
     @progress_tracker.stage("Semantic (tape check)") do
+      self.ris_tape_facts = RisTapeFacts.new
       # Definition probes check types with fabricated inputs, not storage.
       # Only executable callers supply lifetimes to the tape analyses.
       tape_root = if result.is_a?(Expressions)
@@ -107,6 +119,8 @@ class Iyi::Program
         Prof.span("tape: TapeScopeChecker") { TapeScopeChecker.new(self, tape_graph).run(tape_root) }
         Prof.span("tape: TapeCheckFreeChecker") { TapeCheckFreeChecker.new(self).run(tape_root) }
         Prof.span("tape: TapeScannerHint") { TapeScannerHint.new(self).run(tape_root) }
+      ensure
+        self.ris_tape_facts = nil
       end
     end
 

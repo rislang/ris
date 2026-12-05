@@ -44,10 +44,13 @@ trap 'rm -rf "$WORK"' EXIT
 status=0
 export RIS_PATH="$REPO/src${PSEP}$REPO/samples/ris"
 
+. "$REPO/test/cli/lib/shared_program.sh"
+
 build_and_run() {
   local label="$1" name="$2"
   shift 2
-  if ! "$RIS" build "$@" -o "$WORK/$name" "$REPO/test/cli/std_csv_exercise.ri" \
+  exercise_reuse "$name" && return 0
+  if ! "$RIS" build ${RIS_SHARED_PROGRAM_FLAG:+--release} "$@" -o "$WORK/$name" "$REPO/test/cli/std_csv_exercise.ri" \
        >"$WORK/$name.build.log" 2>&1; then
     echo "$label: build failed"
     tail -12 "$WORK/$name.build.log"
@@ -62,10 +65,11 @@ build_and_run() {
     status=1
     return 1
   fi
+  exercise_remember "$name" || { status=1; return 1; }
   return 0
 }
 
-echo "== the std/csv exercise, plain build"
+echo "== the std/csv exercise, program build"
 build_and_run "plain" csv-plain
 if ! grep -q "ALL CHECKS PASSED" "$WORK/csv-plain.out" 2>/dev/null; then
   echo "plain: missing pass sentinel"
@@ -85,7 +89,7 @@ done
 [ "$status" -eq 0 ] && echo "  sections reported"
 
 echo
-echo "== the same program with optimisation on (--release)"
+echo "== the release program"
 build_and_run "release" csv-release --release >/dev/null
 if ! grep -q "ALL CHECKS PASSED" "$WORK/csv-release.out" 2>/dev/null; then
   echo "release: missing pass sentinel"
@@ -139,11 +143,13 @@ if args[0] == "read"
   input = File.open(args[1])
   if args.size > 4
     reader = CSVReader.new(input, separator: sep, quote: quote, headers: true)
-    names = reader.headers.or_panic
+    # Copied: the checker takes the header for a view of the row that
+    # `next` clears (it is a copy in the reader's own builder).
+    names = reader.headers.or_panic.copy_to(Program.tape)
     puts names.map { |h| hex(h) }.join(" ")
-    reader.each do |row|
+    while row = reader.next.or_panic
       puts names.map { |h| (f = row[h]?) ? hex(f) : "-" }.join(" ")
-    end.or_panic
+    end
   else
     plain = CSVReader.new(input, separator: sep, quote: quote)
     while row = plain.next_row.or_panic
@@ -296,20 +302,32 @@ import std/io::{Memory}
 
 case Program.args[0]
 when "line-end-separator"
-  CSVReader.new("a", separator: '\n')
+  r = CSVReader.new("a", separator: '\n')
+  nil
 when "wide-quote"
-  CSVReader.new("a", quote: 'ğ')
+  r2 = CSVReader.new("a", quote: 'ğ')
+  nil
 when "same-separator-and-quote"
-  CSVWriter.new(Memory.new, separator: '"')
+  m = Memory.new
+  w = CSVWriter.new(m, separator: '"')
+  nil
 when "bad-line-end"
-  CSVWriter.new(Memory.new, line_end: "\n\n")
+  m2 = Memory.new
+  w2 = CSVWriter.new(m2, line_end: "\n\n")
+  nil
 when "unknown-name"
-  row = CSVReader.new("a,b\n1,2\n", headers: true).next.or_panic
+  r3 = CSVReader.new("a,b\n1,2\n", headers: true)
+  row = r3.next.or_panic
   puts row["missing"] if row
+  nil
 when "no-header-row"
-  CSVReader.new("a,b\n").headers
+  r4 = CSVReader.new("a,b\n")
+  r4.headers
+  nil
 when "malformed-or-panic"
-  CSVReader.new("a,b\nc\"d\n").each { |row| puts row.size }.or_panic
+  r5 = CSVReader.new("a,b\nc\"d\n")
+  r5.each { |row| puts row.size }.or_panic
+  nil
 end
 puts "accepted"
 RIS
@@ -340,7 +358,7 @@ if [ -z "$PY" ]; then
 elif ! "$PY" - <<PY
 from pathlib import Path
 src = Path("$REPO/src/std/csv.ri").read_text()
-old = 'quoted ? take(field.finish, size) : text[start, size]'
+old = 'quoted ? field.finish[from, size] : text[start, size]'
 if old not in src:
     raise SystemExit("patch site missing")
 Path("$WORK/patched/std/csv.ri").write_text(src.replace(old, 'text[start, 0]', 1))
@@ -359,6 +377,7 @@ fi
 # for it - not at an earlier one, and not by failing to compile.
 mutations=0
 broken() { # broken <label> <old> <new> <phrase>
+  proof_defer "${FUNCNAME[0]}" "$@" 2>/dev/null && return 0 # proof_jobs.sh
   # A binary of its own each: on Windows the last one's file can still be
   # held a moment after it ended, and the next link over it failed with
   # LNK1104.
@@ -412,20 +431,41 @@ broken "the LF of a CRLF read as a blank row" 'if b == 10_u8 && @prev_cr && fiel
 broken "a bare field's run carried past the separator" '(state == BARE && c == @sep)' 'false' "ASSERTION FAILED: a separator ends a bare field"
 broken "the column counted in bytes" '@column = @column + 1 if (c & 0xC0_u8) != 0x80_u8' '@column = @column + 1' "ASSERTION FAILED: the column in characters, not bytes"
 broken "a CRLF inside quotes counted twice" '@line = @line + 1 unless @prev_cr' '@line = @line + 1' "ASSERTION FAILED: lines inside quotes are counted, a CRLF once"
-broken "a quote in a bare field kept by the reader" 'return fail(CSVError.new("csv: unexpected quote at line #{@line}, column #{@column}", @line, @column))' 'return too_long unless append(@pos, 1)' "ASSERTION FAILED: a quote inside an unquoted field is an error value"
-broken "an unclosed quote read as a field" $'if state == QUOTED\n      return fail' $'if false\n      return fail' "ASSERTION FAILED: a quote still open at the end"
+broken "a quote in a bare field kept by the reader" 'return bail("csv: unexpected quote at line #{@line}, column #{@column}", @line, @column)' 'return too_long unless append(@pos, 1)' "ASSERTION FAILED: a quote inside an unquoted field is an error value"
+broken "an unclosed quote read as a field" $'if state == QUOTED\n      return bail' $'if false\n      return bail' "ASSERTION FAILED: a quote still open at the end"
 broken "a UTF-16 document read as UTF-8" 'if @limit >= 2 && ((p.byte_at(0) == 0xFF_u8' 'if false && ((p.byte_at(0) == 0xFF_u8' "ASSERTION FAILED: a UTF-16 document is an error"
 broken "same_size not held" 'elsif got.size != @width' 'elsif false' "ASSERTION FAILED: same_size refuses a short row"
 broken "the reader goes on after an error" $'if failed = @failed\n      return failed\n    end\n    return nil if @done\n    unless @begun' $'return nil if @done\n    unless @begun' "ASSERTION FAILED: after an error the reader answers it again"
 broken "strip keeps trailing spaces" 'while n > 0 && space?(@field[n - 1])' 'while false && n > 0' "ASSERTION FAILED: strip drops trailing spaces"
 broken "blank lines under a header made rows" 'next if got.empty? && @has_headers' 'next if false' "ASSERTION FAILED: rows by header name, blank lines passed over"
-broken "a repeated header name answering its first column" '@index[head[i]] = i' '@index[head[i]] = i unless @index.has_key?(head[i])' "ASSERTION FAILED: a repeated header name answers its last column"
+broken "a repeated header name answering its first column" '@index[@head[i]] = i' '@index[@head[i]] = i unless @index.has_key?(@head[i])' "ASSERTION FAILED: a repeated header name answers its last column"
 broken "the writer leaving a separator bare" 'return true if b == @sep || b == @quote' 'return true if b == @quote' "ASSERTION FAILED: a field holding the separator or a line break is quoted"
 broken "the writer leaving a quote single" $'@io.write(f[from, i + 1 - from])\n        put(@quote)' '@io.write(f[from, i + 1 - from])' "ASSERTION FAILED: a quote is doubled inside quotes"
 broken "the writer leaving a lone empty field bare" 'if @quote_all || lone || marked || needs_quotes?(f)' 'if @quote_all || marked || needs_quotes?(f)' "ASSERTION FAILED: the writer quotes a row of one empty field"
 broken "the writer leaving end spaces bare" 'return true if first == 32_u8 || first == 9_u8 || last == 32_u8 || last == 9_u8' '' "ASSERTION FAILED: a field with spaces at its ends is quoted"
 broken "the writer leaving a leading U+FEFF bare" "marked = @rows == 0 && i == 0 && f.starts_with?('\\uFEFF')" 'marked = false' "ASSERTION FAILED: the writer quotes only the first field for its U+FEFF"
-broken "the whole stream held in memory" $'    more = io.read_bytes(CHUNK)\n    if more.bytesize == 0\n      @ended = true\n      if' $'    more = io.read_all\n    if more.bytesize == 0\n      @ended = true\n      if' "bytes alive, under 1 MiB"
+# Each chunk kept behind the next: the whole stream stays in memory.
+broken "the whole stream held in memory" '    @chunk.clear
+    got = io.read_str(CHUNK, @chunk)
+    if got == 0
+      @ended = true
+      # The refusal is made after the row'"'"'s loop: made here, it would
+      # clear the message a view may still read.
+      @read_failed = io.read_failed?
+      return false
+    end
+    @text = @chunk.finish
+' '    kept = @chunk.length
+    got = io.read_str(CHUNK, @chunk)
+    if got == 0
+      @ended = true
+      # The refusal is made after the row'"'"'s loop: made here, it would
+      # clear the message a view may still read.
+      @read_failed = io.read_failed?
+      return false
+    end
+    @text = @chunk.finish[kept, got]
+' "KiB alive, under 1 MiB"
 
 echo
 if [ "$status" -eq 0 ]; then

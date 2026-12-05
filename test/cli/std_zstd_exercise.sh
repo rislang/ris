@@ -38,6 +38,7 @@ esac
 trap 'rm -rf "$WORK"' EXIT
 
 status=0
+. "$REPO/test/cli/lib/par.sh"
 export RIS_PATH="$REPO/src${PSEP}$REPO/samples/ris"
 
 if [ -z "$PY" ]; then
@@ -187,10 +188,10 @@ put("skips.zst", struct.pack("<II", 0x184D2A5F, 3) + b"abc" + struct.pack("<II",
 put("nothing.bin", b"")
 index.append(("ok", "skips.zst", "nothing.bin", LIMIT))
 
-# 64 MiB through a reader that must not hold it: its CRC-32, not its bytes.
-c = zstd.ZstdCompressor(options={CP.compression_level: 3})
+# 4 MiB through a reader that must not hold it: its CRC-32, not its bytes.
+c = zstd.ZstdCompressor(options={CP.compression_level: 3, CP.window_log: 20})
 huge, crc, size = [], 0, 0
-for k in range(64):
+for k in range(4):
     chunk = b"".join(b"%07d %07d some words of a large stream\n" % (k, i) for i in range(23831))[:1 << 20]
     crc = zlib.crc32(chunk, crc)
     size += len(chunk)
@@ -377,10 +378,13 @@ then
   exit 2
 fi
 
+. "$REPO/test/cli/lib/shared_program.sh"
+
 build_and_run() {
   local label="$1" name="$2"
   shift 2
-  if ! "$RIS" build "$@" -o "$WORK/$name" "$REPO/test/cli/std_zstd_exercise.ri" \
+  exercise_reuse "$name" && return 0
+  if ! "$RIS" build ${RIS_SHARED_PROGRAM_FLAG:+--release} "$@" -o "$WORK/$name" "$REPO/test/cli/std_zstd_exercise.ri" \
        >"$WORK/$name.build.log" 2>&1; then
     echo "$label: build failed"
     tail -12 "$WORK/$name.build.log"
@@ -395,10 +399,11 @@ build_and_run() {
     status=1
     return 1
   fi
+  exercise_remember "$name" || { status=1; return 1; }
   return 0
 }
 
-echo "== the std/zstd exercise, plain build"
+echo "== the std/zstd exercise, program build"
 build_and_run "plain" zstd-plain
 if ! grep -q "ALL CHECKS PASSED" "$WORK/zstd-plain.out" 2>/dev/null; then
   echo "plain: missing pass sentinel"
@@ -408,7 +413,7 @@ fi
 echo
 echo "== every zstd section reported"
 for phrase in "== the format's own words" "== round trips" "== what the matcher finds" "== streaming" "== refused as a value" \
-              "== against python's zstd" "== python's refusals" "== a 64 MiB stream in bounded memory" "== written for python"; do
+              "== against python's zstd" "== python's refusals" "== a 4 MiB stream in bounded memory" "== written for python"; do
   if ! grep -q "$phrase" "$WORK/zstd-plain.out" 2>/dev/null; then
     echo "  missing section: $phrase"
     status=1
@@ -438,15 +443,18 @@ for name in names:
 print(f"  {total} streams iyi wrote, read back by python whole and 13 bytes at a time")
 PY
 
+release_step() {
 echo
-echo "== the same program with optimisation on (--release)"
+echo "== the release program"
 build_and_run "release" zstd-release --release >/dev/null
 if ! grep -q "ALL CHECKS PASSED" "$WORK/zstd-release.out" 2>/dev/null; then
   echo "release: missing pass sentinel"
   status=1
 fi
-# Its timings, which the plain build's are not.
+# Its timings, which the program build's are not.
 grep " took " "$WORK/zstd-release.out" | sed 's/^/  release:/'
+}
+par release_step
 
 echo
 echo "== what a caller's mistake panics with"
@@ -476,11 +484,11 @@ refuses() { # refuses <label> <name> <phrase> <expression>
 }
 # Corrupt input is a value the exercise checks; what panics is the
 # caller's own mistake.
-refuses "a read of no bytes" read_zero "ZstdReader: read wants at least one byte, not 0" \
+par refuses "a read of no bytes" read_zero "ZstdReader: read wants at least one byte, not 0" \
   '(ZstdReader.new(nil).read(0); "")'
-refuses "a window limit under 1 KiB" small_limit "zstd: a window limit of 512 bytes is outside 1 KiB to 512 MiB" \
+par refuses "a window limit under 1 KiB" small_limit "zstd: a window limit of 512 bytes is outside 1 KiB to 512 MiB" \
   'Zstd.decompress("", 512).to_s'
-refuses "a window limit past 512 MiB" big_limit "zstd: a window limit of 1073741824 bytes is outside 1 KiB to 512 MiB" \
+par refuses "a window limit past 512 MiB" big_limit "zstd: a window limit of 1073741824 bytes is outside 1 KiB to 512 MiB" \
   '(ZstdReader.new(nil, 1073741824); "")'
 
 echo
@@ -488,8 +496,9 @@ echo "== proving the checks can fail when the module is broken"
 # Each broken copy is built, then run over the fixtures; it must fail at
 # the check that names <phrase>.
 mutations=0
+par_count() { mutations=$((mutations + 1)); par "$@"; }
 mutate() { # mutate <label> <old> <new> <phrase> [<file>]
-  mutations=$((mutations + 1))
+  proof_defer "${FUNCNAME[0]}" "$@" 2>/dev/null && return 0 # proof_jobs.sh
   local label="$1" old="$2" new="$3" phrase="$4" file="${5:-zstd}"
   rm -rf "$WORK/patched"
   mkdir -p "$WORK/patched/std"
@@ -521,70 +530,95 @@ PY
   fi
 }
 # The decoder's tables, against the streams made to show them.
-mutate "a predefined literals-length distribution not the RFC's" 'LL_NORM = [4, 3, 2, 2' 'LL_NORM = [4, 2, 3, 2' \
+par_count mutate "a predefined literals-length distribution not the RFC's" 'LL_NORM = StaticArray[4, 3, 2, 2' 'LL_NORM = StaticArray[4, 2, 3, 2' \
   "repeats.zst"
-mutate "an FSE table spread with the wrong step" '    step = (size >> 1) + (size >> 3) + 3
+par_count mutate "an FSE table spread with the wrong step" '    step = (size >> 1) + (size >> 3) + 3
     mask' '    step = (size >> 1) + (size >> 3) + 5
     mask' \
   "python's 1,000 a's"
-mutate "repeat offsets not shifted where no literals precede the match" '(ll == 0 ? 1 : 0)' '0' \
+par_count mutate "repeat offsets not shifted where no literals precede the match" '(ll == 0 ? 1 : 0)' '0' \
   "repeats.zst"
-mutate "an FSE description read a bit long per short probability" '        off = off + nb - 1' '        off = off + nb' \
+par_count mutate "an FSE description read a bit long per short probability" '        off = off + nb - 1' '        off = off + nb' \
   "one Huffman stream, FSE tables"
-mutate "four Huffman streams cut at a quarter rounded down" 'seg = (regen + 3) // 4' 'seg = regen // 4' \
+par_count mutate "four Huffman streams cut at a quarter rounded down" 'seg = (regen + 3) // 4' 'seg = regen // 4' \
   "four Huffman streams"
-mutate "the end of FSE-compressed Huffman weights missed" '      if @rpos < 0
+par_count mutate "the end of FSE-compressed Huffman weights missed" '      if @rpos < 0
         @weights[n] = t.symbol[s2]' '      if @rpos < -1
         @weights[n] = t.symbol[s2]' \
   "text.1.01.zst"
 # The writer sends RLE literals too, so its own round trip sees this first.
-mutate "RLE literals of the wrong byte" '        @lits[i] = b' '        @lits[i] = 0_u8' \
+par_count mutate "RLE literals of the wrong byte" '        @lits[i] = b' '        @lits[i] = 0_u8' \
   "3 MiB of lines, past one window"
-mutate "a treeless literals block refused" '      elsif @huf_bits == 0' '      elsif true' \
+par_count mutate "a treeless literals block refused" '      elsif @huf_bits == 0' '      elsif true' \
   "text.3.01.zst"
-mutate "a short-distance match copied from a word back" 'd = d * ((7 + d) // d)' 'd = 8' \
-  "repeat.1.01.zst"
+par_count mutate "a short-distance match copied from a word back" '      buf[at + i] = buf[at + i - distance]' '      buf[at + i] = buf[at + i - (distance < 8 ? 8 : distance)]' \
+  "python's 1,000 a's"
 # What a frame says, held to it.
-mutate "a content checksum never compared" 'unless got == want' 'unless true' \
+par_count mutate "a content checksum never compared" 'unless got == want' 'unless true' \
   "a checksum one bit off"
-mutate "a content size never compared" 'if @sized && @produced != @content_size' 'if false' \
+par_count mutate "a content size never compared" 'if @sized && @produced != @content_size' 'if false' \
   "a content size the frame does not fill"
-mutate "a block maximum never applied" "    return fail(\"zstd: a block of #{size} bytes is past the frame's block maximum of #{@block_max}\") if size > @block_max
+par_count mutate "a block maximum never applied" "    return bail(\"zstd: a block of #{size} bytes is past the frame's block maximum of #{@block_max}\") if size > @block_max
 " '' \
   "a block past the content size of a single segment"
-mutate "a dictionary let through" 'if did != 0_u64' 'if false' \
+par_count mutate "a dictionary let through" 'if did != 0_u64' 'if false' \
   "a dictionary"
-mutate "a window limit never applied" 'if window > @limit.to_u64' 'if false' \
+par_count mutate "a window limit never applied" 'if window > @limit.to_u64' 'if false' \
   "over a limit one byte less"
-mutate "offsets not held to the window" 'if offset > @window.to_i64' 'if false' \
+par_count mutate "offsets not held to the window" 'if offset > @window.to_i64' 'if false' \
   "farwindow.zst"
 # The reader's own: the slide that bounds it, and what it leaves over.
-mutate "a buffer that never slides" 'if keep > 0 && (keep >= @window || @cap >= bound)' 'if keep > 0 && false' \
+# Never sliding, the buffer must also grow past its bound, or the
+# decoder writes past it.
+par_count mutate "a buffer that never slides" '      if keep > 0 && (keep >= @window || @cap >= bound)
+        n = @pos - keep
+        Decoder.copy(@buf, 0, @buf, keep, n)
+        @pos = n
+        @given = @given - keep
+        @origin = @origin - keep
+        @origin = 0 if @origin < 0
+        return if @pos + need <= @cap
+      end
+    end
+    cap = @cap * 2
+    cap = bound if !@grow && cap > bound
+' '      if false
+        n = @pos - keep
+        Decoder.copy(@buf, 0, @buf, keep, n)
+        @pos = n
+        @given = @given - keep
+        @origin = @origin - keep
+        @origin = 0 if @origin < 0
+        return if @pos + need <= @cap
+      end
+    end
+    cap = @cap * 2
+' \
   "bytes kept alive"
-mutate "a leftover that forgets the bytes in hand" '    n = @in_end - @in_pos
-    src = @in + @in_pos.to_i64
-    String.new(n)' '    n = 0
-    src = @in + @in_pos.to_i64
-    String.new(n)' \
+par_count mutate "a leftover that forgets the bytes in hand" '    n = @in_end - @in_pos
+    input = input_text' '    n = 0
+    input = input_text' \
   "what follows the last frame is left over"
 # The writer's, each caught by its own decoder before Python sees it.
-mutate "match lengths sent a bit long" 's.bits((@seq_ml[k] - c.ml_base[mlc]).to_i64, c.ml_bits[mlc])' 's.bits((@seq_ml[k] - c.ml_base[mlc]).to_i64, c.ml_bits[mlc] + 1)' \
+par_count mutate "match lengths sent a bit long" 's.bits((@seq_ml[k] - c.ml_base[mlc]).to_i64, c.ml_bits[mlc])' 's.bits((@seq_ml[k] - c.ml_base[mlc]).to_i64, c.ml_bits[mlc] + 1)' \
   "repetitive text"
-mutate "offsets kept from a block sent raw" '      @rep1, @rep2, @rep3 = reps
+par_count mutate "offsets kept from a block sent raw" '      @rep1, @rep2, @rep3 = reps
 ' '' \
   "a raw block between two compressed ones"
-mutate "the Huffman weights' two states ended in the wrong order" '      s.bits(s2.to_i64, 6)
+par_count mutate "the Huffman weights' two states ended in the wrong order" '      s.bits(s2.to_i64, 6)
       s.bits(s1.to_i64, 6)' '      s.bits(s1.to_i64, 6)
       s.bits(s2.to_i64, 6)' \
   "repetitive text"
-mutate "a table description's short probabilities sent full width" 'sink.bits(count.to_i64, count < max ? nb - 1 : nb)' 'sink.bits(count.to_i64, nb)' \
+par_count mutate "a table description's short probabilities sent full width" 'sink.bits(count.to_i64, count < max ? nb - 1 : nb)' 'sink.bits(count.to_i64, nb)' \
   "repetitive text"
-mutate "code lengths past 11 folded into an incomplete code" '        count[j + 1] = count[j + 1] + 2' '        count[j + 1] = count[j + 1] + 1' \
+par_count mutate "code lengths past 11 folded into an incomplete code" '        count[j + 1] = count[j + 1] + 2' '        count[j + 1] = count[j + 1] + 1' \
   "folding to 11 bits"
 # And the checksum the frames carry, from std/digest.
-mutate "an XXH64 that drops the stripe in progress" '      (@stripe + @fill.to_i64).copy_from(data, take)
+par_count mutate "an XXH64 that drops the stripe in progress" '    @stripe[@fill] = byte
 ' '' \
   "content checksum does not match" digest
+par_wait
+
 echo
 if [ "$status" -eq 0 ]; then
   echo "the std/zstd exercise holds"

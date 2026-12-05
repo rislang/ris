@@ -26,10 +26,26 @@ then
 fi
 RIS=${RIS:-./bin/ris}
 status=0
-# By default the blocks below run on every core (check_parallel.py).
+# A debug compiler runs the tape checks about three times slower, and the
+# gate's 60 s steps and 300 s budget are set for a release one.
+if [ -z "${RIS_CHECK_SERIAL:-}" ] &&
+    "$RIS" --version 2>&1 | grep -q "not built in release mode"; then
+  echo "check.sh: $RIS is a debug build; run: make ris release=1" >&2
+  exit 2
+fi
+# By default the blocks below use at most 16 workers (check_parallel.py).
+# The quick gate has 300 s (AGENTS.md, Time budget); RIS_CHECK_BUDGET may
+# raise it on a slower machine only.
 if [ -z "${RIS_CHECK_SERIAL:-}" ]; then
+  start=$SECONDS
   python3 test/ris/check_parallel.py; rc=$?
   bash scripts/kill-tests.sh
+  took=$((SECONDS - start)) budget=${RIS_CHECK_BUDGET:-300}
+  echo "check.sh: ${took}s (budget ${budget}s)"
+  if [ "$took" -gt "$budget" ]; then
+    echo "FAIL: check.sh took ${took}s, over its ${budget}s budget"
+    rc=1
+  fi
   exit $rc
 fi
 
@@ -65,6 +81,44 @@ heap_trap() {
   echo "FAILED   $name: expected $want ${3:-} ${4:-}: $out"
   status=1
 } # heap_trap
+
+# One step each, so check_parallel.py runs them side by side: a program
+# under test/ris that must run and print nothing; a test/cli program
+# built, then run until it prints its line WANT (NAME|WANT); a test/cli
+# program the checker must accept whole.
+check_quiet() {
+  local name=$1 out code
+  out=$("$RIS" run "test/ris/$name.ri" 2>&1); code=$?
+  if [ "$code" -eq 0 ] && [ -z "$out" ]; then
+    echo "runs     $name"
+  else
+    echo "FAILED   $name: $out"; status=1
+  fi
+}
+check_cli() {
+  local pair=$1 name want bin out
+  name=${pair%%|*} want=${pair#*|}
+  bin=$(mktemp -d)/$name
+  if ! out=$("$RIS" build -o "$bin" "test/cli/$name.ri" 2>&1); then
+    echo "FAILED   cli $name: build: $(tail -5 <<<"$out")"; status=1
+  elif out=$(RIS_H2_POOL_PENDING=1 timeout 180 "$bin" 2>&1) &&
+       grep -qxF -- "$want" <<<"$out" && ! grep -q '^FAIL' <<<"$out"; then
+    echo "runs     cli $name"
+  else
+    echo "FAILED   cli $name: $(tail -5 <<<"$out")"; status=1
+  fi
+  rm -rf "$(dirname "$bin")"
+}
+check_whole() {
+  local name=$1 out
+  if out=$(RIS_SCOPE_ERRORS=all "$RIS" build --no-codegen \
+      "test/cli/$name.ri" 2>&1); then
+    echo "builds   cli $name"
+  else
+    echo "FAILED   cli $name: build: $(grep -m3 -e '^refused' -e '^Error' \
+      <<<"$out")"; status=1
+  fi
+}
 
 expect() {
   local name=$1 needle=$2 out
@@ -116,16 +170,14 @@ for name in yield_owner_field yield_clone_attrs svcb_store \
 done
 # Split in three parallel blocks: one held them all for 107 s alone,
 # near the 300 s job deadline under load (check_parallel.py).
-for name in sse_reconnect_id rsa_string_message response_owner \
-  typed_group_results multipart_owner enumerable_results \
-  const_folded_size zstd_whole_result; do
-  out=$("$RIS" run "test/ris/$name.ri" 2>&1); code=$?
-  if [ "$code" -eq 0 ] && [ -z "$out" ]; then
-    echo "runs     $name"
-  else
-    echo "FAILED   $name: $out"; status=1
-  fi
-done
+check_quiet sse_reconnect_id
+check_quiet rsa_string_message
+check_quiet response_owner
+check_quiet typed_group_results
+check_quiet multipart_owner
+check_quiet enumerable_results
+check_quiet const_folded_size
+check_quiet zstd_whole_result
 # cookie_pairs and incoming_form compile std/http: a block of their own.
 for name in cookie_pairs incoming_form; do
   out=$("$RIS" run "test/ris/$name.ri" 2>&1); code=$?
@@ -136,17 +188,19 @@ for name in cookie_pairs incoming_form; do
   fi
 done
 # client_open_block compiles std/http's client: about 45 s on its own.
-for name in big_shift_right owner_reference client_open_block \
-  udp_handoff joined_task_borrow pointer_equal refill_branch_loop \
-  struct_owner_through union_text_view bound_logger signing_key_made \
-  toml_header_path yaml_seq_hash; do
-  out=$("$RIS" run "test/ris/$name.ri" 2>&1); code=$?
-  if [ "$code" -eq 0 ] && [ -z "$out" ]; then
-    echo "runs     $name"
-  else
-    echo "FAILED   $name: $out"; status=1
-  fi
-done
+check_quiet big_shift_right
+check_quiet owner_reference
+check_quiet client_open_block
+check_quiet udp_handoff
+check_quiet joined_task_borrow
+check_quiet pointer_equal
+check_quiet refill_branch_loop
+check_quiet struct_owner_through
+check_quiet union_text_view
+check_quiet bound_logger
+check_quiet signing_key_made
+check_quiet toml_header_path
+check_quiet yaml_seq_hash
 expect yield_owner_field 'cannot return a value made in this block'
 expect block_item_downcase 'cannot store data made in this block'
 expect def_scratch_struct 'cannot store data made in this block'
@@ -500,6 +554,15 @@ else
 fi
 
 # One colon form (SPEC 7.7): new forms build, old ones are refused.
+# spec: 3.6@47d91b08
+# The shrink checker answers the same in every solve order.
+out=$(RIS="$RIS" bash test/cli/shrink_order.sh 2>&1)
+if [ "$?" -eq 0 ]; then
+  echo "runs     shrink_order"
+else
+  echo "FAILED   shrink_order: $out"; status=1
+fi
+
 out=$(RIS="$RIS" bash test/cli/colon_forms.sh 2>&1)
 if [ "$?" -eq 0 ]; then
   printf '%s\n' "$out"
@@ -2459,7 +2522,7 @@ fi
 # take_into refills a client's slot per resumption, growing nothing.
 out=$(timeout 300 "$RIS" run test/ris/tls_session_tickets.ri 2>&1)
 if [ "$?" = 0 ] && [ "$(grep -c '^PASS: ' <<<"$out")" = 4 ]; then
-  echo 'runs     tls_session_tickets (100000 tickets, resumptions, flat RSS)'
+  echo 'runs     tls_session_tickets (20000 tickets, resumptions, flat RSS)'
 else
   echo "FAILED   tls_session_tickets: $out"; status=1
 fi
@@ -3868,51 +3931,23 @@ fi
 # assigned anew resumed the old session. task_stack: a debug build's
 # deep inlined frame overran a task's stack. idle_yield: a new connection
 # waited behind its task's idle keep-alive one until that ended (SPEC 5.6).
-for pair in 'number_exercise|all number checks passed' \
-    'task_stack|task stack: deep inlined frame fits' \
-    'std_http_resume|ALL CHECKS PASSED' \
-    'std_http_idle_yield|ALL CHECKS PASSED'; do
-  name=${pair%%|*} want=${pair#*|}
-  bin=$(mktemp -d)/$name
-  if ! out=$("$RIS" build -o "$bin" "test/cli/$name.ri" 2>&1); then
-    echo "FAILED   cli $name: build: $(tail -5 <<<"$out")"; status=1
-  elif out=$(RIS_H2_POOL_PENDING=1 timeout 180 "$bin" 2>&1) &&
-       grep -qxF -- "$want" <<<"$out" && ! grep -q '^FAIL' <<<"$out"; then
-    echo "runs     cli $name"
-  else
-    echo "FAILED   cli $name: $(tail -5 <<<"$out")"; status=1
-  fi
-  rm -rf "$(dirname "$bin")"
-done
-
+check_cli 'number_exercise|all number checks passed'
+check_cli 'task_stack|task stack: deep inlined frame fits'
+check_cli 'std_http_idle_yield|ALL CHECKS PASSED'
 # std_http_stop and http2_exercise serve many connections at once:
 # macOS skips them (RIS_CHECK_SKIP), as it serves one (SPEC 7.1).
-for pair in 'std_http_stop|ALL CHECKS PASSED' \
-    'http2_exercise|ALL CHECKS PASSED'; do
-  name=${pair%%|*} want=${pair#*|}
-  bin=$(mktemp -d)/$name
-  if ! out=$("$RIS" build -o "$bin" "test/cli/$name.ri" 2>&1); then
-    echo "FAILED   cli $name: build: $(tail -5 <<<"$out")"; status=1
-  elif out=$(RIS_H2_POOL_PENDING=1 timeout 180 "$bin" 2>&1) &&
-       grep -qxF -- "$want" <<<"$out" && ! grep -q '^FAIL' <<<"$out"; then
-    echo "runs     cli $name"
-  else
-    echo "FAILED   cli $name: $(tail -5 <<<"$out")"; status=1
-  fi
-  rm -rf "$(dirname "$bin")"
-done
-
 # test/cli programs that once built and then were refused unseen: the
 # checker must still accept them whole (every refusal reported).
-for name in std_big_exercise std_websocket_exercise; do
-  if out=$(RIS_SCOPE_ERRORS=all "$RIS" build --no-codegen \
-      "test/cli/$name.ri" 2>&1); then
-    echo "builds   cli $name"
-  else
-    echo "FAILED   cli $name: build: $(grep -m3 -e '^refused' -e '^Error' \
-      <<<"$out")"; status=1
-  fi
-done
+check_whole std_big_exercise
+check_whole std_websocket_exercise
+
+# A class instance on the tape starts on 16 bytes (UInt128 fields).
+out=$("$RIS" run --release test/ris/aligned_instance.ri 2>&1)
+if [ "$out" = "aligned_instance ok" ]; then
+  echo "runs     aligned_instance"
+else
+  echo "FAILED   aligned_instance: $out"; status=1
+fi
 
 # Macro evaluation sees literals inside program-owned initializers.
 out=$("$RIS" run test/ris/macro_literal_constant.ri 2>&1)
@@ -3920,6 +3955,30 @@ if [ "$out" = "macro_literal_constant ok" ]; then
   echo "runs     macro_literal_constant"
 else
   echo "FAILED   macro_literal_constant: $out"; status=1
+fi
+
+if ! bash test/cli/exercises_test.sh; then
+  status=1
+fi
+
+# Every test/cli/*_exercise.sh, at most 8 at once; any failure fails.
+# The quick gate runs the mutation proofs of changed exercises only;
+# full.sh sets RIS_PROOFS=all.
+if RIS="$RIS" RIS_PROOFS="${RIS_PROOFS:-changed}" \
+    bash test/cli/exercises.sh >/tmp/ris-exercises.$$ 2>&1; then
+  echo "runs     exercises ($(tail -1 /tmp/ris-exercises.$$))"
+else
+  echo "FAILED   exercises: $(tail -1 /tmp/ris-exercises.$$)"
+  grep '^FAILED' /tmp/ris-exercises.$$
+  status=1
+fi
+rm -f /tmp/ris-exercises.$$
+
+# Measure the compiler alone, after the exercise workers have finished.
+if out=$(RIS="$RIS" bash test/cli/tape_check_timing.sh 2>&1); then
+  echo "runs     tape_check_timing: $out"
+else
+  echo "FAILED   tape_check_timing: $out"; status=1
 fi
 
 # Run heap workloads after the other gates to avoid compiler contention.

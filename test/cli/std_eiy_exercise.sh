@@ -206,6 +206,7 @@ with open(path, 'w') as f:
 }
 
 prove_fails() { # prove_fails <label> <dir> <named check> <python replace expression>
+  proof_defer "${FUNCNAME[0]}" "$@" 2>/dev/null && return 0 # proof_jobs.sh
   local label="$1" dir="$2" check="$3" replace="$4"
   echo
   echo "== negative proof: $label is caught"

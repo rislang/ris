@@ -60,15 +60,19 @@ esac
 trap 'rm -rf "$WORK"' EXIT
 
 status=0
+. "$REPO/test/cli/lib/par.sh"
 export RIS_PATH="$REPO/src${PSEP}$REPO/samples/ris"
 
 # The exercise's own standard input is closed off: its terminal-free checks
 # run a copy of itself with pipes on all three streams, and nothing here
 # should wait on whoever started the gate.
+. "$REPO/test/cli/lib/shared_program.sh"
+
 build_and_run() {
   local label="$1" name="$2"
   shift 2
-  if ! "$RIS" build "$@" -o "$WORK/$name" "$REPO/test/cli/std_term_exercise.ri" \
+  exercise_reuse "$name" && return 0
+  if ! "$RIS" build ${RIS_SHARED_PROGRAM_FLAG:+--release} "$@" -o "$WORK/$name" "$REPO/test/cli/std_term_exercise.ri" \
        >"$WORK/$name.build.log" 2>&1; then
     echo "$label: build failed"
     tail -12 "$WORK/$name.build.log"
@@ -83,6 +87,7 @@ build_and_run() {
     status=1
     return 1
   fi
+  exercise_remember "$name" || { status=1; return 1; }
   return 0
 }
 
@@ -123,7 +128,7 @@ with open(status + ".part", "w") as f:
     f.write(str(code))
 os.rename(status + ".part", status)
 while True:
-    time.sleep(60)
+    signal.pause()
 """)
 RUNS = itertools.count()
 
@@ -478,7 +483,7 @@ print(f"  {len(failures)} failed" if failures else "  all pty checks held")
 sys.exit(1 if failures else 0)
 PY
 
-echo "== the std/term exercise, plain build"
+echo "== the std/term exercise, program build"
 build_and_run "plain" term-plain
 if ! grep -q "ALL CHECKS PASSED" "$WORK/term-plain.out" 2>/dev/null; then
   echo "plain: missing pass sentinel"
@@ -500,7 +505,7 @@ done
 [ "$status" -eq 0 ] && echo "  sections reported"
 
 echo
-echo "== the same program with optimisation on (--release)"
+echo "== the release program"
 build_and_run "release" term-release --release >/dev/null
 if ! grep -q "ALL CHECKS PASSED" "$WORK/term-release.out" 2>/dev/null; then
   echo "release: missing pass sentinel"
@@ -510,7 +515,7 @@ else
 fi
 
 echo
-echo "== inside a pseudo-terminal, plain build (Python pty, stty, termios)"
+echo "== inside a pseudo-terminal, program build (Python pty, stty, termios)"
 if [ -z "$PTY" ]; then
   echo "  no Python pty, termios or stty on this machine, so the terminal half is unmeasured"
 elif [ -x "$WORK/term-plain" ]; then
@@ -599,6 +604,7 @@ echo "== proving the checks can fail when the module is broken"
 # <phrase>. <where> is `plain` for the terminal-free exercise, or the
 # driver's section names for the pseudo-terminal half.
 prove_broken() {
+  proof_defer "${FUNCNAME[0]}" "$@" 2>/dev/null && return 0 # proof_jobs.sh
   local label="$1" phrase="$2" where="$3"
   rm -rf "$WORK/patched"
   mkdir -p "$WORK/patched/std"
@@ -651,51 +657,53 @@ PY
 }
 case "$(uname -s)" in
   Linux)
-    prove_broken "tty? answering yes for anything" "tty? is false for a pipe on standard input" plain \
+    par_proof prove_broken "tty? answering yes for anything" "tty? is false for a pipe on standard input" plain \
       '      return false if fd > 2147483647_i64
       __iyi_isatty(fd.to_i32)' '      true'
     # The Linux arm's VMIN is byte 23; one short writes VTIME twice and
     # leaves the VMIN of 5 the driver sets before every run.
-    prove_broken "VMIN written at the wrong byte" "FAIL: VMIN 1 and VTIME 0" raw \
+    par_proof prove_broken "VMIN written at the wrong byte" "FAIL: VMIN 1 and VTIME 0" raw \
       'VMIN_AT     = 17 + 6' 'VMIN_AT     = 16 + 6'
     ;;
 esac
 # Both platforms' arms of the refusal, so the proof means something on the
 # one that compiles each: the POSIX line alone left Windows' intact.
-prove_broken "a refusal that is not reported" "raw refuses a pipe and does not run the block" plain \
+par_proof prove_broken "a refusal that is not reported" "raw refuses a pipe and does not run the block" plain \
   '    {% if flag?(:win32) %}
       return TermError.new(operation, fd, code, false) if code != 0
     {% else %}
       return TermError.new(operation, fd, code, code != 25) if code != 0
     {% end %}
 ' ''
-prove_broken "the prompt on standard output" "a password piped in is read" plain \
+par_proof prove_broken "the prompt on standard output" "a password piped in is read" plain \
   'STDERR.write(prompt) unless prompt.empty?' 'STDOUT.write(prompt) unless prompt.empty?'
-prove_broken "raw mode that keeps ICANON" "FAIL: a byte arrives without a newline" raw \
+par_proof prove_broken "raw mode that keeps ICANON" "FAIL: a byte arrives without a newline" raw \
   'clear(mode, 3, ECHO | ECHONL | ICANON | ISIG | IEXTEN)' 'clear(mode, 3, ECHO | ECHONL | ISIG | IEXTEN)'
-prove_broken "raw mode that keeps ISIG" "FAIL: Ctrl-C is byte 3, not a signal" raw \
+par_proof prove_broken "raw mode that keeps ISIG" "FAIL: Ctrl-C is byte 3, not a signal" raw \
   'clear(mode, 3, ECHO | ECHONL | ICANON | ISIG | IEXTEN)' 'clear(mode, 3, ECHO | ECHONL | ICANON | IEXTEN)'
-prove_broken "echo off that keeps ECHO" "FAIL: and nothing of it was echoed" noecho \
+par_proof prove_broken "echo off that keeps ECHO" "FAIL: and nothing of it was echoed" noecho \
   'clear(mode, 3, ECHO | ECHOE | ECHOK | ECHONL)' 'clear(mode, 3, ECHOE | ECHOK | ECHONL)'
-prove_broken "a password read without ICANON back on" "FAIL: a password typed in raw mode is read as an edited line" password-in-raw \
+par_proof prove_broken "a password read without ICANON back on" "FAIL: a password typed in raw mode is read as an edited line" password-in-raw \
   'set(mode, 3, ICANON | ISIG)' 'set(mode, 3, ISIG)'
-prove_broken "the mode restored only when the block returns" "FAIL: panic-raw: the termios is the one before" panic \
+par_proof prove_broken "the mode restored only when the block returns" "FAIL: panic-raw: the termios is the one before" panic \
   '    defer set_mode(fd, saved)
     yield' '    answer = yield
     set_mode(fd, saved)
     answer'
-prove_broken "the mode never restored" 'FAIL: raw: `stty -g` before and after agree' raw \
+par_proof prove_broken "the mode never restored" 'FAIL: raw: `stty -g` before and after agree' raw \
   '    defer set_mode(fd, saved)
 ' ''
-prove_broken "rows and columns swapped" "FAIL: 37 rows by 101 columns" size \
+par_proof prove_broken "rows and columns swapped" "FAIL: 37 rows by 101 columns" size \
   '      rows = bytes[0].to_i32 | (bytes[1].to_i32 << 8)
       columns = bytes[2].to_i32 | (bytes[3].to_i32 << 8)' '      columns = bytes[0].to_i32 | (bytes[1].to_i32 << 8)
       rows = bytes[2].to_i32 | (bytes[3].to_i32 << 8)'
-prove_broken "a 0 by 0 terminal given as a size" "FAIL: 0 by 0 is no size" size \
+par_proof prove_broken "a 0 by 0 terminal given as a size" "FAIL: 0 by 0 is no size" size \
   '    return nil if rows <= 0 || columns <= 0
 ' ''
 
+par_wait
 echo
+
 if [ "$status" -eq 0 ]; then
   echo "std/term: all plain, release, pseudo-terminal, refusal and mutation checks passed"
 else

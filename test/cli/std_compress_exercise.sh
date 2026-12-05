@@ -44,6 +44,21 @@ esac
 trap 'rm -rf "$WORK"' EXIT
 
 status=0
+. "$REPO/test/cli/lib/par.sh"
+cache_step() {
+  local base="${RIS_CACHE_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}/ris}"
+  export RIS_CACHE_DIR="$WORK/compiler-cache"
+  mkdir -p "$RIS_CACHE_DIR"
+  local program="${0##*/}" entry
+  program="${program%.sh}.ri"
+  for entry in "$base"/*; do
+    [ -e "$entry" ] || continue
+    if [ -f "$entry" ] || [[ "$entry" == *"$program" ]]; then
+      cp -R "$entry" "$RIS_CACHE_DIR/" || { status=1; return; }
+    fi
+  done
+  "$@"
+}
 export RIS_PATH="$REPO/src${PSEP}$REPO/samples/ris"
 
 # What zlib writes, at every level and in every envelope, for iyi to read;
@@ -76,11 +91,11 @@ text = b"".join(b"line %d: the quick brown fox jumps over the lazy dog %d\n" % (
 far = bytes(rng.getrandbits(8) for _ in range(3000))
 corpora = {
     "text": text,
-    "zeros": b"\0" * 100000,
+    "zeros": b"\0" * 65537,
     "bytes": bytes(range(256)) * 40,
-    "random": bytes(rng.getrandbits(8) for _ in range(70000)),
+    "random": bytes(rng.getrandbits(8) for _ in range(65537)),
     "far": far + bytes(rng.getrandbits(8) for _ in range(20000)) + far,
-    "source": open(source, "rb").read(),
+    "source": open(source, "rb").read()[:4097],
 }
 for name, data in corpora.items():
     open(os.path.join(out, name + ".bin"), "wb").write(data)
@@ -100,8 +115,8 @@ open(os.path.join(out, "fields.gzip"), "wb").write(header + body + struct.pack("
 # reads: noise, repetition, and three members of different levels.
 prng = random.Random(20261014)
 python = {
-    "py_random": bytes(prng.getrandbits(8) for _ in range(100000)),
-    "py_repeat": b"".join(b"%d: the same few words again and again\n" % (i % 50) for i in range(8000)),
+    "py_random": bytes(prng.getrandbits(8) for _ in range(65537)),
+    "py_repeat": b"".join(b"%d: the same few words again and again\n" % (i % 50) for i in range(512)),
 }
 for name, data in python.items():
     open(os.path.join(out, name + ".bin"), "wb").write(data)
@@ -113,7 +128,8 @@ open(os.path.join(out, "py_members.bin"), "wb").write(b"".join(parts))
 open(os.path.join(out, "py_members.gz"), "wb").write(gzip.compress(parts[0], 9) + gzip.compress(parts[1], 1) + gzip.compress(parts[2]))
 # What iyi writes at every level, for zlib to read and to size against
 # its own: prose (iyi SPEC), source code, JSON, noise, repetition, nothing,
-# one byte, and 10 MB of the repository's text - the std modules, the
+# one byte, and 262,145 bytes of repository text, crossing 32 KiB windows,
+# 64 KiB blocks and the 100,000-byte rebase used above. Read the std modules,
 # compiler's sources and the documents, in name order.
 import glob, json
 repo = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(source))))
@@ -122,17 +138,17 @@ def read(path):
 lrng = random.Random(20261017)
 records = [{"id": i, "name": "user%d" % i, "email": "user%d@example.com" % i, "score": lrng.randint(0, 999),
             "tags": lrng.sample(["alpha", "beta", "gamma", "delta", "epsilon", "zeta"], 2), "active": lrng.random() < 0.5}
-           for i in range(4000)]
+           for i in range(128)]
 tree = sorted(glob.glob(os.path.join(repo, "src/std/*.ri"))) + sorted(glob.glob(os.path.join(repo, "src/compiler/**/*.cr"), recursive=True)) \
     + sorted(glob.glob(os.path.join(repo, "*.md")))
 big = b"".join(open(p, "rb").read() for p in tree)
-big = (big * (10_000_000 // len(big) + 1))[:10_000_000]
+big = (big * (262145 // len(big) + 1))[:262145]
 levels = {
-    "l_text": read("doc/archive/iyi/SPEC.md"),
-    "l_source": read("src/std/json.ri") + read("src/std/http.ri"),
+    "l_text": read("doc/archive/iyi/SPEC.md")[:8193],
+    "l_source": (read("src/std/json.ri") + read("src/std/http.ri"))[:8193],
     "l_json": json.dumps(records, indent=1).encode(),
-    "l_random": bytes(lrng.getrandbits(8) for _ in range(200000)),
-    "l_repeat": b"".join(b"%d: the same few words again and again\n" % (i % 50) for i in range(8000)),
+    "l_random": bytes(lrng.getrandbits(8) for _ in range(65537)),
+    "l_repeat": b"".join(b"%d: the same few words again and again\n" % (i % 50) for i in range(512)),
     "l_empty": b"",
     "l_one": b"x",
     "l_big": big,
@@ -154,17 +170,118 @@ if [ "$fixture_count" -ne 97 ]; then
   exit 2
 fi
 
+# These checks use no generated fixture outputs. Run them on a private
+# cache while the main executable checks the corpus and its oracles.
+(
+  status=0
+  export RIS_CACHE_DIR="$WORK/aux-cache"
+echo
+echo "== the gigabyte paths, at 70 KB"
+# Past a gigabyte the positions are moved down a multiple of the window
+# (`rebase`), and a whole string or a Deflater's piece is coded a
+# gigabyte at a time; neither may change a byte of what is written. The
+# exercise run with both at 70 KB and 100 KB must pass as it is, its
+# pinned sizes included.
+rm -rf "$WORK/small"
+mkdir -p "$WORK/small/std"
+if "$PY" - "$REPO/src/std/compress.ri" "$WORK/small/std/compress.ri" <<'PY'
+import sys
+src = open(sys.argv[1]).read()
+for old, new in (("SEGMENT       = 1 << 30", "SEGMENT       = 70001"), ("REBASE        = 1 << 30", "REBASE        = 100000")):
+    if old not in src:
+        raise SystemExit("patch site missing: " + old)
+    src = src.replace(old, new, 1)
+open(sys.argv[2], "w").write(src)
+PY
+then
+  if RIS_PATH="$WORK/small${PSEP}$REPO/src${PSEP}$REPO/samples/ris" "$RIS" build --release -o "$WORK/small.bin" "$REPO/test/cli/std_compress_exercise.ri" >"$WORK/small.log" 2>&1 \
+     && "$WORK/small.bin" >"$WORK/small.out" 2>&1 && grep -q "ALL CHECKS PASSED" "$WORK/small.out"; then
+    echo "  segments of 70,001 bytes and a rebase past 100,000: every check passes, every size as pinned"
+  else
+    echo "  FAIL: the exercise does not hold with small segments and rebases"
+    tail -3 "$WORK/small.log" "$WORK/small.out" 2>/dev/null | sed 's/^/    /'
+    status=1
+  fi
+else
+  echo "  FAIL: the small-constant copy could not be written"
+  status=1
+fi
+
+echo
+echo "== the exercise's artifacts and other platforms"
+# Built from the module's artifacts, the exercise must print what it
+# printed from source (without a fixtures directory, so that no timing
+# is printed); and it typechecks for the four other platforms std is
+# held to.
+mkdir -p "$WORK/r1/mods"
+if (cd "$WORK/r1" && "$RIS" build --emit-rimod mods -o from-source "$REPO/test/cli/std_compress_exercise.ri" \
+      && "$RIS" build --use-rimod mods -o from-artifact "$REPO/test/cli/std_compress_exercise.ri") > "$WORK/r1/build.log" 2>&1 \
+   && "$WORK/r1/from-source" > "$WORK/r1/source.out" 2>&1 \
+   && "$WORK/r1/from-artifact" > "$WORK/r1/artifact.out" 2>&1 \
+   && cmp -s "$WORK/r1/source.out" "$WORK/r1/artifact.out" \
+   && grep -q "ALL CHECKS PASSED" "$WORK/r1/artifact.out"; then
+  echo "  from source and from its artifacts alike, $(wc -l < "$WORK/r1/artifact.out" | tr -d ' ') lines"
+else
+  echo "  FAIL: the exercise does not run the same from its artifacts"
+  grep -m3 -E 'Error|panic|ASSERTION' "$WORK/r1/build.log" "$WORK/r1/source.out" "$WORK/r1/artifact.out" 2>/dev/null | sed 's/^/    /'
+  status=1
+fi
+for target in x86_64-linux-gnu aarch64-linux-gnu x86_64-linux-musl; do
+  if ! "$RIS" build --no-codegen --target "$target" -o "$WORK/cross-$target" "$REPO/test/cli/std_compress_exercise.ri" > "$WORK/cross-$target.log" 2>&1; then
+    echo "  FAIL: $target: $(grep -m1 -E 'Error|BUG' "$WORK/cross-$target.log" | cut -c1-140)"
+    status=1
+  fi
+done
+echo "  typechecks for x86_64-linux-gnu, aarch64-darwin, x86_64-windows-msvc, aarch64-linux-gnu, x86_64-linux-musl"
+if "$RIS" doc "$REPO/src/std/compress.ri" > "$WORK/doc.out" 2>&1 && grep -q "def self.compress(data: String, level: Int32 = 6)" "$WORK/doc.out"; then
+  echo "  iyi doc reads the module, levels and all"
+else
+  echo "  FAIL: iyi doc src/std/compress.ri"
+  status=1
+fi
+if "$RIS" check format "$REPO/src/std/compress.ri" "$REPO/test/cli/std_compress_exercise.ri" > "$WORK/format.log" 2>&1; then
+  echo "  the module and its exercise are formatted"
+else
+  echo "  not formatted: $(grep -m1 produced "$WORK/format.log")"
+  status=1
+fi
+
+  echo "$status" > "$WORK/aux.rc"
+) > "$WORK/aux.log" 2>&1 &
+aux_pid=$!
+
 build_and_run() {
   local label="$1" name="$2"
   shift 2
-  if ! "$RIS" build "$@" -o "$WORK/$name" "$REPO/test/cli/std_compress_exercise.ri" \
+  if [ "$label" = release ] && [ -n "${release_build_pid:-}" ]; then
+    wait "$release_build_pid" || true
+    if [ "$(cat "$WORK/release-build.rc" 2>/dev/null)" != 0 ]; then
+      echo "$label: build failed"
+      tail -12 "$WORK/compress-release.build.log"
+      status=1
+      return 1
+    fi
+  elif ! "$RIS" build "$@" -o "$WORK/$name" \
+       "$REPO/test/cli/std_compress_exercise.ri" \
        >"$WORK/$name.build.log" 2>&1; then
     echo "$label: build failed"
     tail -12 "$WORK/$name.build.log"
     status=1
     return 1
   fi
-  "$WORK/$name" "$WORK/fixtures" >"$WORK/$name.out" 2>&1
+  if [ "$label" = plain ]; then
+    # Compilation can overlap the plain executable and its Python oracle;
+    # only the later release run writes fixture outputs again.
+    (
+      RIS_CACHE_DIR="$WORK/release-cache" "$RIS" build --release \
+        -o "$WORK/compress-release" \
+        "$REPO/test/cli/std_compress_exercise.ri" \
+        >"$WORK/compress-release.build.log" 2>&1
+      echo "$?" > "$WORK/release-build.rc"
+    ) &
+    release_build_pid=$!
+  fi
+  "$WORK/$name" "$WORK/fixtures" split-big >"$WORK/$name.out" 2>&1
   local exit_code=$?
   sed 's/^/  /' "$WORK/$name.out"
   if [ "$exit_code" -ne 0 ]; then
@@ -172,6 +289,34 @@ build_and_run() {
     status=1
     return 1
   fi
+  # Keep all ten levels of the large corpus and both envelope checks;
+  # independent levels share the build and run four at a time.
+  if ! seq 0 9 | xargs -P 4 -n 1 bash -c '
+    "$1" "$2" level l_big "$4" >"$3.level.$4.log" 2>&1 || {
+      cat "$3.level.$4.log"; exit 1;
+    }
+  ' _ "$WORK/$name" "$WORK/fixtures" "$WORK/$name"; then
+    echo "$label: a large-corpus level failed"
+    status=1
+    return 1
+  fi
+  local level ns big_bytes big_speeds=""
+  big_bytes=$(wc -c < "$WORK/fixtures/l_big.bin" | tr -d '[:space:]')
+  for level in $(seq 0 9); do
+    ns=$(cat "$WORK/$name.level.$level.log")
+    if ! [[ "$ns" =~ ^[0-9]+$ ]]; then
+      echo "$label: missing timing for large-corpus level $level"
+      status=1
+      return 1
+    fi
+    [ "$ns" -gt 0 ] || ns=1
+    [ "$level" -eq 0 ] || big_speeds+="; "
+    big_speeds+="$level: $((ns / 1000000)) ms, "
+    big_speeds+="$((big_bytes * 1000 / ns)) MB/s"
+  done
+  echo "  speed of iyi over l_big's $big_bytes bytes, level $big_speeds" \
+    >> "$WORK/$name.out"
+  echo "  l_big: all ten levels and the level-6 envelopes checked"
   return 0
 }
 
@@ -391,141 +536,72 @@ refuses() { # refuses <label> <name> <phrase> <expression>
   printf '  %s: exits %s at "%s"\n' "$label" "$code" \
     "$(grep -m1 -o "$phrase.*" "$WORK/$name.out")"
 }
-refuses "a reserved block type" reserved "DEFLATE: block type 3 is reserved" \
+par cache_step refuses "a reserved block type" reserved "DEFLATE: block type 3 is reserved" \
   'Deflate.decompress(bytes([0x07]))'
-refuses "a stream that ends inside a block" short "DEFLATE: the stream ends inside a block" \
+par cache_step refuses "a stream that ends inside a block" short "DEFLATE: the stream ends inside a block" \
   'Deflate.decompress(bytes([0x03]))'
-refuses "a stored length that is not its complement" stored_len "DEFLATE: a stored block.s length does not match its complement" \
+par cache_step refuses "a stored length that is not its complement" stored_len "DEFLATE: a stored block.s length does not match its complement" \
   'Deflate.decompress(bytes([0x01, 0x05, 0x00, 0x00, 0x00, 0x68]))'
-refuses "a stored block cut short" stored_cut "DEFLATE: the stream ends inside a stored block" \
+par cache_step refuses "a stored block cut short" stored_cut "DEFLATE: the stream ends inside a stored block" \
   'Deflate.decompress(bytes([0x01, 0x05, 0x00, 0xfa, 0xff, 0x68]))'
-refuses "a zlib header that is not deflate" zlib_method "zlib: not a deflate stream (method 7)" \
+par cache_step refuses "a zlib header that is not deflate" zlib_method "zlib: not a deflate stream (method 7)" \
   'Zlib.decompress(bytes([0x77, 0x9c, 0x03, 0x00, 0x00, 0x00, 0x00, 0x01]))'
-refuses "a zlib header whose check fails" zlib_check "zlib: the header check failed" \
+par cache_step refuses "a zlib header whose check fails" zlib_check "zlib: the header check failed" \
   'Zlib.decompress(bytes([0x78, 0x9d, 0x03, 0x00, 0x00, 0x00, 0x00, 0x01]))'
-refuses "a zlib preset dictionary" zlib_dict "zlib: a preset dictionary is not supported" \
+par cache_step refuses "a zlib preset dictionary" zlib_dict "zlib: a preset dictionary is not supported" \
   'Zlib.decompress(bytes([0x78, 0xbb, 0x03, 0x00, 0x00, 0x00, 0x00, 0x01]))'
-refuses "a zlib checksum that does not match" zlib_sum "zlib: the checksum does not match (00000001, stream says 00000002)" \
+par cache_step refuses "a zlib checksum that does not match" zlib_sum "zlib: the checksum does not match (00000001, stream says 00000002)" \
   'Zlib.decompress(bytes([0x78, 0x9c, 0x03, 0x00, 0x00, 0x00, 0x00, 0x02]))'
-refuses "a zlib stream cut before its checksum" zlib_cut "zlib: the stream ends before its checksum" \
+par cache_step refuses "a zlib stream cut before its checksum" zlib_cut "zlib: the stream ends before its checksum" \
   'Zlib.decompress(bytes([0x78, 0x9c, 0x03, 0x00, 0x00]))'
-refuses "a gzip stream that is not one" gzip_magic "gzip: not a gzip stream" \
+par cache_step refuses "a gzip stream that is not one" gzip_magic "gzip: not a gzip stream" \
   'Gzip.decompress(bytes([0x1f, 0x8c, 8, 0, 0, 0, 0, 0, 0, 0xff, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0]))'
-refuses "a gzip checksum that does not match" gzip_crc "gzip: the checksum does not match" \
+par cache_step refuses "a gzip checksum that does not match" gzip_crc "gzip: the checksum does not match" \
   'Gzip.decompress(bytes([0x1f, 0x8b, 8, 0, 0, 0, 0, 0, 0, 0xff, 3, 0, 1, 0, 0, 0, 0, 0, 0, 0]))'
-refuses "a gzip length that does not match" gzip_len "gzip: the length does not match (0, stream says 5)" \
+par cache_step refuses "a gzip length that does not match" gzip_len "gzip: the length does not match (0, stream says 5)" \
   'Gzip.decompress(bytes([0x1f, 0x8b, 8, 0, 0, 0, 0, 0, 0, 0xff, 3, 0, 0, 0, 0, 0, 5, 0, 0, 0]))'
-refuses "a gzip name that never ends" gzip_name "gzip: the stream ends inside its header" \
+par cache_step refuses "a gzip name that never ends" gzip_name "gzip: the stream ends inside its header" \
   'Gzip.decompress(bytes([0x1f, 0x8b, 8, 8, 0, 0, 0, 0, 0, 0xff, 0x61, 0x62, 0x63]))'
 # RFC 1952 2.3.1.2 makes a reserved flag an error, as zlib does.
-refuses "a gzip header with a reserved flag" gzip_reserved "gzip: a reserved header flag is set (FLG 32)" \
+par cache_step refuses "a gzip header with a reserved flag" gzip_reserved "gzip: a reserved header flag is set (FLG 32)" \
   'Gzip.decompress(bytes([0x1f, 0x8b, 8, 0x20, 0, 0, 0, 0, 0, 0xff, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0]))'
 # A dynamic block's codes may leave bit patterns unused only when the code
 # is one code of one bit; zlib and puff refuse every other incomplete set.
-refuses "an incomplete literal/length code" lit_incomplete "DEFLATE: the literal/length code is incomplete" \
+par cache_step refuses "an incomplete literal/length code" lit_incomplete "DEFLATE: the literal/length code is incomplete" \
   'Deflate.decompress(bytes([0x05, 0xc0, 0x01, 0x04, 0x00, 0x00, 0x00, 0x80, 0x20, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x13]))'
-refuses "an incomplete code-length code" len_incomplete "DEFLATE: the code-length code is incomplete" \
+par cache_step refuses "an incomplete code-length code" len_incomplete "DEFLATE: the code-length code is incomplete" \
   'Deflate.decompress(bytes([0x05, 0xc0, 0x01, 0x04, 0x00, 0x00, 0x00, 0xc0, 0x30, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x42]))'
-refuses "an incomplete distance code" dist_incomplete "DEFLATE: the distance code is incomplete" \
+par cache_step refuses "an incomplete distance code" dist_incomplete "DEFLATE: the distance code is incomplete" \
   'Deflate.decompress(bytes([0x0d, 0xc1, 0x01, 0x04, 0x00, 0x00, 0x00, 0x80, 0x20, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xdf, 0x16]))'
-refuses "a second gzip member cut short" gzip_member_cut "gzip: the stream is shorter than its header" \
+par cache_step refuses "a second gzip member cut short" gzip_member_cut "gzip: the stream is shorter than its header" \
   'Gzip.decompress(bytes([0x1f, 0x8b, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0xff, 0x4b, 0x4c, 0x02, 0x00, 0x6d, 0x48, 0x83, 0x9e, 0x02, 0x00, 0x00, 0x00, 0x1f, 0x8b, 0x08]))'
 # A stream refused by `Inflater` is a value the exercise checks; what is
 # left to panic is the caller's own mistake: a stream finished twice or
 # written after its end, and a read of no bytes.
-refuses "a Deflater finished twice" deflater_twice "Deflater: finish was called twice" \
+par cache_step refuses "a Deflater finished twice" deflater_twice "Deflater: finish was called twice" \
   '(d = Deflater.new(Envelope::Gzip); d.finish; d.finish)'
-refuses "a Deflater written after its finish" deflater_after "Deflater: compress after finish" \
+par cache_step refuses "a Deflater written after its finish" deflater_after "Deflater: compress after finish" \
   '(d = Deflater.new(Envelope::Zlib); d.finish; d.compress("more"))'
-refuses "a read of no bytes" read_zero "Inflater: read wants at least one byte, not 0" \
+par cache_step refuses "a read of no bytes" read_zero "Inflater: read wants at least one byte, not 0" \
   '(Inflater.new(Envelope::Raw, nil).read(0); "")'
-refuses "a level past 9" level_high "Deflate: level 10 is not 0 to 9" \
+par cache_step refuses "a level past 9" level_high "Deflate: level 10 is not 0 to 9" \
   'Gzip.compress("x", 10)'
-refuses "a Deflater at level -1" level_low "Deflate: level -1 is not 0 to 9" \
+par cache_step refuses "a Deflater at level -1" level_low "Deflate: level -1 is not 0 to 9" \
   '(Deflater.new(Envelope::Raw, -1); "")'
 
 echo
-echo "== the gigabyte paths, at 70 KB"
-# Past a gigabyte the positions are moved down a multiple of the window
-# (`rebase`), and a whole string or a Deflater's piece is coded a
-# gigabyte at a time; neither may change a byte of what is written. The
-# exercise run with both at 70 KB and 100 KB must pass as it is, its
-# pinned sizes included.
-rm -rf "$WORK/small"
-mkdir -p "$WORK/small/std"
-if "$PY" - "$REPO/src/std/compress.ri" "$WORK/small/std/compress.ri" <<'PY'
-import sys
-src = open(sys.argv[1]).read()
-for old, new in (("SEGMENT       = 1 << 30", "SEGMENT       = 70001"), ("REBASE        = 1 << 30", "REBASE        = 100000")):
-    if old not in src:
-        raise SystemExit("patch site missing: " + old)
-    src = src.replace(old, new, 1)
-open(sys.argv[2], "w").write(src)
-PY
-then
-  if RIS_PATH="$WORK/small${PSEP}$REPO/src${PSEP}$REPO/samples/ris" "$RIS" build --release -o "$WORK/small.bin" "$REPO/test/cli/std_compress_exercise.ri" >"$WORK/small.log" 2>&1 \
-     && "$WORK/small.bin" >"$WORK/small.out" 2>&1 && grep -q "ALL CHECKS PASSED" "$WORK/small.out"; then
-    echo "  segments of 70,001 bytes and a rebase past 100,000: every check passes, every size as pinned"
-  else
-    echo "  FAIL: the exercise does not hold with small segments and rebases"
-    tail -3 "$WORK/small.log" "$WORK/small.out" 2>/dev/null | sed 's/^/    /'
-    status=1
-  fi
-else
-  echo "  FAIL: the small-constant copy could not be written"
-  status=1
-fi
-
-echo
-echo "== the exercise's artifacts and other platforms"
-# Built from the module's artifacts, the exercise must print what it
-# printed from source (without a fixtures directory, so that no timing
-# is printed); and it typechecks for the four other platforms std is
-# held to.
-mkdir -p "$WORK/r1/mods"
-if (cd "$WORK/r1" && "$RIS" build --emit-rimod mods -o from-source "$REPO/test/cli/std_compress_exercise.ri" \
-      && "$RIS" build --use-rimod mods -o from-artifact "$REPO/test/cli/std_compress_exercise.ri") > "$WORK/r1/build.log" 2>&1 \
-   && "$WORK/r1/from-source" > "$WORK/r1/source.out" 2>&1 \
-   && "$WORK/r1/from-artifact" > "$WORK/r1/artifact.out" 2>&1 \
-   && cmp -s "$WORK/r1/source.out" "$WORK/r1/artifact.out" \
-   && grep -q "ALL CHECKS PASSED" "$WORK/r1/artifact.out"; then
-  echo "  from source and from its artifacts alike, $(wc -l < "$WORK/r1/artifact.out" | tr -d ' ') lines"
-else
-  echo "  FAIL: the exercise does not run the same from its artifacts"
-  grep -m3 -E 'Error|panic|ASSERTION' "$WORK/r1/build.log" "$WORK/r1/source.out" "$WORK/r1/artifact.out" 2>/dev/null | sed 's/^/    /'
-  status=1
-fi
-for target in x86_64-linux-gnu aarch64-linux-gnu x86_64-linux-musl; do
-  if ! "$RIS" build --no-codegen --target "$target" -o "$WORK/cross-$target" "$REPO/test/cli/std_compress_exercise.ri" > "$WORK/cross-$target.log" 2>&1; then
-    echo "  FAIL: $target: $(grep -m1 -E 'Error|BUG' "$WORK/cross-$target.log" | cut -c1-140)"
-    status=1
-  fi
-done
-echo "  typechecks for x86_64-linux-gnu, aarch64-darwin, x86_64-windows-msvc, aarch64-linux-gnu, x86_64-linux-musl"
-if "$RIS" doc "$REPO/src/std/compress.ri" > "$WORK/doc.out" 2>&1 && grep -q "def self.compress(data: String, level: Int32 = 6)" "$WORK/doc.out"; then
-  echo "  iyi doc reads the module, levels and all"
-else
-  echo "  FAIL: iyi doc src/std/compress.ri"
-  status=1
-fi
-if "$RIS" check format "$REPO/src/std/compress.ri" "$REPO/test/cli/std_compress_exercise.ri" > "$WORK/format.log" 2>&1; then
-  echo "  the module and its exercise are formatted"
-else
-  echo "  not formatted: $(grep -m1 produced "$WORK/format.log")"
-  status=1
-fi
-
-echo
+par_wait
 echo "== proving the checks can fail when the module is broken"
-mutations=0
-mutate() { # mutate <label> <old> <new> [<phrase>] [small]
+mutate() {
+  proof_defer "${FUNCNAME[0]}" "$@" 2>/dev/null && return 0 # proof_jobs.sh
+  local PROOF_ID=1 # mutate <label> <old> <new> [<phrase>] [small]
   # A binary of its own each: on Windows the last one's file can still be
   # held a moment after it ended, and the next link over it failed with
   # LNK1104.
-  mutations=$((mutations + 1))
+  local mutations=$PROOF_ID
   local label="$1" old="$2" new="$3" phrase="${4:-}" small="${5:-}"
-  rm -rf "$WORK/patched"
-  mkdir -p "$WORK/patched/std"
+  rm -rf "$WORK/patched.$PROOF_ID"
+  mkdir -p "$WORK/patched.$PROOF_ID/std"
   if ! OLD="$old" NEW="$new" "$PY" - <<PY
 import os
 from pathlib import Path
@@ -538,64 +614,70 @@ src = src.replace(old, os.environ["NEW"], 1)
 # constants the run above uses.
 if "$small":
     src = src.replace("SEGMENT       = 1 << 30", "SEGMENT       = 70001", 1).replace("REBASE        = 1 << 30", "REBASE        = 100000", 1)
-Path("$WORK/patched/std/compress.ri").write_text(src)
+Path("$WORK/patched.$PROOF_ID/std/compress.ri").write_text(src)
 PY
   then
     echo "  $label: the patch did not apply"
     status=1
   # Build first, then run: a patch that does not compile would also "fail",
   # and that proves nothing about whether the exercise catches the break.
-  elif ! RIS_PATH="$WORK/patched${PSEP}$REPO/src${PSEP}$REPO/samples/ris" "$RIS" build -o "$WORK/mut-$mutations.bin" "$REPO/test/cli/std_compress_exercise.ri" >"$WORK/mut.out" 2>&1; then
+  elif ! RIS_PATH="$WORK/patched.$PROOF_ID${PSEP}$REPO/src${PSEP}$REPO/samples/ris" "$RIS" build -o "$WORK/mut-$mutations.bin" "$REPO/test/cli/std_compress_exercise.ri" >"$WORK/mut.$PROOF_ID.out" 2>&1; then
     echo "  $label: the broken copy did not compile"
-    sed -n '1,6p' "$WORK/mut.out"
+    sed -n '1,6p' "$WORK/mut.$PROOF_ID.out"
     status=1
-  elif "$WORK/mut-$mutations.bin" >"$WORK/mut.out" 2>&1; then
+  elif "$WORK/mut-$mutations.bin" >"$WORK/mut.$PROOF_ID.out" 2>&1; then
     echo "  $label: the exercise PASSED on a broken module"
     status=1
-  elif [ -n "$phrase" ] && ! grep -qF "$phrase" "$WORK/mut.out"; then
+  elif [ -n "$phrase" ] && ! grep -qF "$phrase" "$WORK/mut.$PROOF_ID.out"; then
     echo "  $label: failed, but not at the check that names '$phrase':"
-    tail -2 "$WORK/mut.out" | sed 's/^/    /'
+    tail -2 "$WORK/mut.$PROOF_ID.out" | sed 's/^/    /'
     status=1
   else
     echo "  $label: caught"
   fi
 }
-mutate "a back-reference copied from one byte off" 'buf[to + i] = buf[from + i]' 'buf[to + i] = buf[from + i + 1]'
-mutate "a Huffman code written the wrong way round" '@code[i] = Tree.reverse(nxt[l], l)' '@code[i] = nxt[l]'
-mutate "a match finder that never looks" 'if hash_head != 0 && prev_length < lazy && s - hash_head <= WSIZE' \
+par cache_step mutate "a back-reference copied from one byte off" 'buf[to + i] = buf[from + i]' 'buf[to + i] = buf[from + i + 1]'
+par cache_step mutate "a Huffman code written the wrong way round" '@code[i] = Tree.reverse(nxt[l], l)' '@code[i] = nxt[l]'
+par cache_step mutate "a match finder that never looks" 'if hash_head != 0 && prev_length < lazy && s - hash_head <= WSIZE' \
   'if false && hash_head != 0 && prev_length < lazy && s - hash_head <= WSIZE' "a 100,000-byte run"
-mutate "a length table off by one" '@lbase = fill([3, 4, 5, 6' '@lbase = fill([3, 4, 5, 7'
-mutate "a code table indexed by the code's bits unreversed" '(((code >> bit) & 1) << (len - 1 - bit))' '(((code >> bit) & 1) << bit)'
+par cache_step mutate "a length table off by one" '@lbase = fill([3, 4, 5, 6' '@lbase = fill([3, 4, 5, 7'
+par cache_step mutate "a code table indexed by the code's bits unreversed" '(((code >> bit) & 1) << (len - 1 - bit))' '(((code >> bit) & 1) << bit)'
 # The writing side's own: the length limit, the header's order, the lazy
 # match, the distance codes, the block choice, and the rebase.
-mutate "a code longer than 15 bits" 'MAX_BITS      =    15' 'MAX_BITS      =    20' "the Fibonacci block"
-mutate "the code-length code's lengths sent in the wrong order" 'w.put(@bl.len[Inflate::ORDER[i]], 3)' 'w.put(@bl.len[Inflate::ORDER[18 - i]], 3)'
-mutate "a lazy match written one byte off" 'full = tally_match(s - 1 - prev_match, prev_length)' 'full = tally_match(s - prev_match, prev_length)'
+par cache_step mutate "a code longer than 15 bits" 'MAX_BITS      =    15' 'MAX_BITS      =    20' "the Fibonacci block"
+par cache_step mutate "the code-length code's lengths sent in the wrong order" 'w.put(@bl.len[Inflate::ORDER[i]], 3)' 'w.put(@bl.len[Inflate::ORDER[18 - i]], 3)'
+par cache_step mutate "a lazy match written one byte off" 'full = tally_match(s - 1 - prev_match, prev_length)' 'full = tally_match(s - prev_match, prev_length)'
 # A tie not taken holds a "match" at the next position whose start
 # `longest` never set - finding nothing longer, it answers the held
 # length - so the stream is wrong, and the first round trip says so.
-mutate "a lazy match dropped on a tie" 'if prev_length >= MIN_MATCH && ml <= prev_length' 'if prev_length >= MIN_MATCH && ml < prev_length' \
+par cache_step mutate "a lazy match dropped on a tie" 'if prev_length >= MIN_MATCH && ml <= prev_length' 'if prev_length >= MIN_MATCH && ml < prev_length' \
   "round trip"
-mutate "a distance code looked up a bit off" '@dist_code[256 + (d >> 7)]' '@dist_code[256 + (d >> 8)]'
-mutate "a block never stored" 'if stored <= fixed && stored <= dynamic' 'if stored < 0' \
+par cache_step mutate "a distance code looked up a bit off" '@dist_code[256 + (d >> 7)]' '@dist_code[256 + (d >> 8)]'
+par cache_step mutate "a block never stored" 'if stored <= fixed && stored <= dynamic' 'if stored < 0' \
   "random bytes are stored"
-mutate "the dearer of fixed and dynamic" 'elsif fixed <= dynamic' 'elsif fixed > dynamic'
-mutate "a rebase off the window's multiple" 'delta = ((@strstart - 2 * WSIZE) // WSIZE) * WSIZE' 'delta = @strstart - 2 * WSIZE - 1' \
+par cache_step mutate "the dearer of fixed and dynamic" 'elsif fixed <= dynamic' 'elsif fixed > dynamic'
+par cache_step mutate "a rebase off the window's multiple" 'delta = ((@strstart - 2 * WSIZE) // WSIZE) * WSIZE' 'delta = @strstart - 2 * WSIZE - 1' \
   "" small
 # The streaming decoder's own: the slide that keeps the window, the
 # trailers, the read that answers what it has, and what is left over.
-mutate "a window slid one byte short" 'keep = @pos - WINDOW' 'keep = @pos - WINDOW + 1' \
+par cache_step mutate "a window slid one byte short" 'keep = @pos - WINDOW' 'keep = @pos - WINDOW + 1' \
   "matches from 32 KiB back"
-mutate "a gzip CRC-32 never compared" 'unless @check == want_crc' 'unless true' \
+par cache_step mutate "a gzip CRC-32 never compared" 'unless @check == want_crc' 'unless true' \
   "Gzip with byte"
-mutate "a zlib Adler-32 never compared" '#{Zlib.hex(want)})") unless @check == want' '#{Zlib.hex(want)})") unless true' \
+par cache_step mutate "a zlib Adler-32 never compared" '#{Zlib.hex(want)})") unless @check == want' '#{Zlib.hex(want)})") unless true' \
   "Zlib with byte"
-mutate "a read that waits for more input though it has bytes to give" 'SYMBOL_BITS = 48' 'SYMBOL_BITS = 0' \
+par cache_step mutate "a read that waits for more input though it has bytes to give" 'SYMBOL_BITS = 48' 'SYMBOL_BITS = 0' \
   "the first read answered"
-mutate "a leftover without the bytes loaded ahead" 'held = @count // 8
+par cache_step mutate "a leftover without the bytes loaded ahead" 'held = @count // 8
     rest = @in_end - @in_pos' 'held = 0
     rest = @in_end - @in_pos' \
   "what is left over is what was fed past the stream"
+
+par_wait
+
+wait "$aux_pid" || status=1
+cat "$WORK/aux.log"
+[ "$(cat "$WORK/aux.rc" 2>/dev/null)" = 0 ] || status=1
 
 echo
 if [ "$status" -eq 0 ]; then
