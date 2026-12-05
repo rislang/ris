@@ -4813,7 +4813,7 @@ end").as(ClassDef)
           "module App::Upper\n\npub def hi : String\n  \"\"\nend\n"         => "a file's module header is its lower-case path, `module app/upper`",
           "struct U : Greet\nend\n"                                         => "not in its header: `include Greet`",
           "struct U implements Greet\nend\n"                                => "not in its header: `include Greet`",
-          "impl Greet, Loud for U\nend\n"                                   => "`impl Greet for U` and `impl Loud for U`",
+          "impl Greet, Loud for U\nend\n"                                   => "write `extend U with Greet, Loud`",
           "impl Greet for U, V\nend\n"                                      => "`impl Greet for U` and `impl Greet for V`",
           "impl Point\nend\n"                                               => "`impl Point` names no module",
           "def f : (Int32, String)\n  return 1, \"a\"\nend\n"               => "a tuple, `Tuple(Int32, String)`",

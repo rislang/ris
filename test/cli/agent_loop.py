@@ -813,16 +813,16 @@ def main():
          and "is not a valid ris source file" in refusals["bytes.ri"][1][0]["message"]
          and refusals["missing.ri"][1][0]["message"] == "no such file: missing.ri",
          f"{ {k: v[1] if isinstance(v[1], str) else [f['message'][:50] for f in v[1]] for k, v in refusals.items()} }")
-    jx_write("colon.ri", b"module colon\n\ndef f(x: Int32): Int32\n  x\nend\n\nputs f(1)\n")
+    jx_write("colon.ri", b"module colon\n\nputs 10000000000000000000\n")
     proc = check_json("colon.ri", cwd=jx)
     warned = proc.frames if proc.frames is not None else proc.stderr[:60]
-    jx_write("colonbad.ri", b"module colonbad\n\ndef f(x: Int32): Int32\n  x\nend\n\nputs f(1).nope\n")
+    jx_write("colonbad.ri", b"module colonbad\n\nputs 10000000000000000000\nputs 1.nope\n")
     proc_bad = check_json("colonbad.ri", cwd=jx)
     both = proc_bad.frames if proc_bad.frames is not None else proc_bad.stderr[:60]
     step("a warning is a frame marked as one, beside an error in the same array",
          proc.returncode == 0 and isinstance(warned, list)
-         and [(w["line"], w["column"], w.get("severity")) for w in warned] == [(3, 17, "warning")]
-         and "space required before colon" in warned[0]["message"]
+         and [(w["line"], w["column"], w.get("severity")) for w in warned] == [(3, 6, "warning")]
+         and "doesn't fit in an Int64" in warned[0]["message"]
          and proc_bad.returncode == 1 and isinstance(both, list)
          and [f.get("severity") for f in both] == [None, "warning"]
          and "undefined method 'nope'" in both[0]["message"],

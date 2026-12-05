@@ -37,19 +37,19 @@ pub module IntoBody
   expect def into_body -> String
 end
 
-impl IntoBody for String
+extend String with IntoBody
   def into_body -> String
     self
   end
 end
 
-impl IntoBody for Nil
+extend Nil with IntoBody
   def into_body -> String
     ""
   end
 end
 
-impl IntoBody for Int32
+extend Int32 with IntoBody
   def into_body -> String
     to_s
   end

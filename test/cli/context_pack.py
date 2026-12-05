@@ -48,7 +48,7 @@ TARGETS = {
 # pack carrying bodies, whatever its size says.
 BODY_MARKERS = {
     "samples/ris/webapp.ri": "join_paths",
-    "samples/ris/calc.ri": "evaluate(scope)!",
+    "samples/ris/calc.ri": "evaluate(scope, nodes)!",
 }
 
 THRESHOLD = 0.70

@@ -173,7 +173,7 @@ end
 #   possibly carrying an error of its own, so a second one leaving from there
 #   is the error-during-error problem. Handle it in the `defer` body.
 #
-# * `impl Error for String` here — the orphan rule (R-3). `Error` is the
+# * `extend String with Error` here — the orphan rule (R-3). `Error` is the
 #   compiler's and `String` is the prelude's, so neither belongs to a module
 #   this impl could be at home in, and every module that can name both would be
 #   free to write its own.

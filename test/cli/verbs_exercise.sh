@@ -825,7 +825,8 @@ fmt_gives "ends a literal where the parser does, at a comment after its \\" \
 fmt_gives "sets traits and impls apart by a blank line, as classes are" \
   $'module A\n  expect def value -> Int32\nend\nimpl A for B\nend\n' $'module A\n  expect def value -> Int32\nend\n\nimpl A for B\nend\n'
 # The parser's spacing warning named `crystal tool format`, and `iyi fmt`
-# printed it while rewriting exactly that spacing.
+# printed it while rewriting exactly that spacing. Formatting preserves
+# the old signature; `check types --fix` migrates it (def_signature.sh).
 printf 'module colon\n\ndef f(x: Int32): Int32\n  x\nend\n\nputs f(1)\n' > colon.ri
 cp colon.ri colonfmt.ri
 "$RIS" check types colon.ri > colon.out 2>&1

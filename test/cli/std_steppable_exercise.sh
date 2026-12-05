@@ -162,13 +162,13 @@ prove_fails "step arithmetic" mut1 "if gap == step_sign" "if gap != step_sign"
 prove_fails "exclusive boundary check" mut2 "elsif gap == 0 && !@exclusive" "elsif gap == 0"
 prove_fails "step direction validation" mut3 "if sign != step_sign" "if false"
 prove_fails "trait block iteration default" mut4 "yield item" "nil"
-# Deleting the impl only fails to compile; a step that yields nothing still
-# builds, so the exercise has to notice doubles no longer step.
-prove_fails "doubles do not step" mut6 "impl Steppable for Float64
-end" "impl Steppable for Float64
-  def step(*, to limit: self? = nil, by step_val: self, exclusive: ::Bool = false, &: self -> ::Nil) -> ::Nil
-  end
-end"
+# Deleting the extend only fails to compile; a step that yields nothing
+# for a double still builds, so the exercise has to notice doubles no
+# longer step.
+prove_fails "doubles do not step" mut6 "    iter = self.step(to: limit, by: step_val, exclusive: exclusive)
+    until" "    return if self.is_a?(::Float64)
+    iter = self.step(to: limit, by: step_val, exclusive: exclusive)
+    until"
 prove_fails "overflow-safe gap compare" mut5 "gap = ((limit - @step) <=> @current)" "tmp = @current + @step
     gap = ((limit - @step) <=> @current)"
 prove_fails "doubles subtract below zero" mut7 "use_sub = @current.is_a?(::Float) || " "use_sub = "

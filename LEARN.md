@@ -42,15 +42,17 @@ Text parameters take `String` and borrow it; nothing copies it to accept it.
 * One module system (SPEC 7.8): `module Duck` with `expect def quack ->
   String` lists what an includer writes, and `expect Comparable` asks
   for another module. A type takes it with `include Duck` in its own
-  body, beside `def quack`. `impl M for Int32` is only for another
-  module's type, in M's module. `trait` and `abstract def` are gone;
-  `ris check types --fix` rewrites them and moves own-type impls.
+  body, beside `def quack`. Another module's type takes it with
+  `extend Int32 with Duck` in Duck's module (SPEC 7.9): one line, or a
+  body holding only Duck's answers; `extend Array(T) with M` covers
+  every T. `trait`, `abstract def` and `impl` are gone; `ris check
+  types --fix` rewrites them and moves own-type impls.
 * `pub` exports. Every `pub def` writes all parameter and return types.
 * Foreign class, struct and module reopenings warn during rollout.
   Move members to their owner or a function taking the value. A local
   `@[Reopen("reason")]` suppresses that declaration's warning and appears
   in `ris unsafe`; JSON and Colorize keep their marked Object extensions.
-  Hard refusal is a later rollout stage. `impl` goes in the module's module.
+  Hard refusal is a later rollout stage. `extend` goes in the module's module.
 * Optional library operations take their value explicitly: `BigInt.new(n)`,
   `Std::Complex.cis(n)`, `sprintf(format, args)`, `NumberText.format(n)`,
   `Random.shuffle(array)`, `Std::Regex.gsub(text, pattern, replacement)`

@@ -789,9 +789,9 @@ class Iyi::Call
             iyi_union_lacks_trait(str, actual, wanted.as(Type), arg)
           else
             str << "`#{actual}` does not implement `#{wanted}`. Write "
-            str << "`impl #{wanted} for #{actual}` in the module that declares "
-            str << "`#{wanted}` or in the one that declares `#{actual}` — R-3 "
-            str << "allows those two and no others (iyi SPEC IV.4)"
+            str << "`include #{wanted}` in `#{actual}`'s own body, or "
+            str << "`extend #{actual} with #{wanted}` in the module that declares "
+            str << "`#{wanted}` (SPEC 7.8)"
           end
         end
 
@@ -841,10 +841,10 @@ class Iyi::Call
       else
         str << "Narrow the nil first (`if value = ...`) or give it an answer (`... || default`)"
       end
-      str << "; a nil with an answer of its own is `impl #{wanted} for Nil`, in the module that declares `#{wanted}`"
+      str << "; a nil with an answer of its own is `extend Nil with #{wanted}`, in the module that declares `#{wanted}`"
     else
       str << "A union's impl is not writable; write "
-      to_sentence(str, lacking.map { |type| "`impl #{wanted} for #{type}`" }, " and ")
+      to_sentence(str, lacking.map { |type| "`extend #{type} with #{wanted}`" }, " and ")
       str << ", each in the module that declares `#{wanted}` or in the one that declares the member — R-3 "
       str << "allows those two and no others (iyi SPEC IV.4)"
     end

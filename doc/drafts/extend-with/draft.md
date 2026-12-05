@@ -1,8 +1,8 @@
 # Draft: `extend X with M` replaces `impl M for X`
 
-Status: revised after EGM review 2 (2026-12-04); every item of both
-reviews in consolidated_review_report.md is answered below. Design
-draft only; no SPEC or code change. Needs a drift report after it lands.
+Status: implemented 2026-12-04 as SPEC 7.9, after EGM review 3; every
+review item in consolidated_review_report.md is answered below. Needs a
+drift report.
 Companions: doc/drafts/unified-module/draft.md (SPEC 7.8) and
 doc/drafts/no-reopen/draft.md (one owner per type). Moving the core
 contracts into the prelude is no-reopen stage 3's, not this draft's.
@@ -139,9 +139,9 @@ are contextual: they are keywords only in an extend header, so
 4. Own type refused: X owned by the current module takes M with
    `include M` in its first declaration (SPEC 7.8 rule 2).
 5. Target must be a type: `extend N with M`, N a module, is a blanket
-   impl (II.7) and is refused. The safe form is one extend per
-   concrete type (a bound, `where T has N`, is not built yet; see The
-   form).
+   impl (II.7) and is refused. For a non-generic type the safe form
+   is one extend per type; a bounded generic extend (`where T has
+   N`) cannot be written yet (see The form).
 6. M must be a contract: a mixin (field or `include`) or a module
    expecting nothing is refused, as `impl` is today.
 7. Generic: `extend Array(T) with M` covers every T; the target's
@@ -191,8 +191,8 @@ are contextual: they are keywords only in an extend header, so
 
 Rules 1-13 are local: X's declaration, each M's declaration and the
 extend site with what it imports (R-1). Rule 14 is the one program
-check, unchanged from today. The `.rimod` records each extend as it records an
-impl today.
+check, unchanged from today. The `.rimod` records each extend as it
+records an impl today.
 
 No cycle (IV.4): by rule 3 an extend site is M's module, and it names
 X, so it imports X's owner. The extend uses that edge, M's module ->
@@ -254,7 +254,7 @@ Each is a full sentence and names the safe form:
 * duplicate (rule 10): "Int32 already takes Show at std/show.ri:40;
   drop this one."
 * order (rule 11): "Ord expects Comparable, which Int32 does not take
-  yet; write `extend Int32 with Comparable, Ord`."
+  here; write `extend Int32 with Comparable, Ord`."
 * bare `extend M`: "Ruby's `extend M` is not ris; write `include M` in
   the type's body or `extend X with M`."
 * place: "`extend Int32 with Show` cannot stand here; write it in

@@ -553,6 +553,37 @@ module Iyi
     end
 
     def visit(node : ImplDef)
+      if (modules = node.ris_extend_modules) && node.ris_extend?
+        @str << "extend "
+        node.target.accept self
+        @str << " with "
+        modules.each_with_index do |(path, args), i|
+          @str << ", " if i > 0
+          path.accept self
+          if args
+            @str << '('
+            args.each_with_index do |arg, j|
+              @str << ", " if j > 0
+              arg.accept self
+            end
+            @str << ')'
+          end
+        end
+        if bounds = node.type_var_bounds
+          @str << " where "
+          bounds.each_with_index do |(name, bound), i|
+            @str << ", " if i > 0
+            @str << name << " has "
+            bound.accept self
+          end
+        end
+        return false if node.ris_bodyless?
+        newline
+        accept_with_indent(node.body)
+        append_indent
+        @str << "end"
+        return false
+      end
       @str << "impl "
       node.trait.accept self
       @str << " for "

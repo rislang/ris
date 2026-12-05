@@ -492,13 +492,13 @@ puts b.area
 EOF
 export RIS_PATH="$REPO/src${PSEP}$WORK/impls"
 "$RIS" mod context main.ri > surface.txt 2>&1
-if ! grep -q '^impl Shape for Box$' surface.txt; then
+if ! grep -q '^extend Box with Shape$' surface.txt; then
   echo "FAIL: the caller's view does not write the impl in iyi's own names"
-  grep -n 'impl ' surface.txt | sed 's/^/  /' | head -3
+  grep -n 'extend ' surface.txt | sed 's/^/  /' | head -3
   status=1
 elif ! grep -q '^  def area -> Int32$' surface.txt; then
   echo "FAIL: the caller's view names no method for an impl the caller calls"
-  sed -n '/^impl /,$p' surface.txt | sed 's/^/  /' | head -4
+  sed -n '/^extend /,$p' surface.txt | sed 's/^/  /' | head -4
   status=1
 else
   echo "the caller's view carries the methods an impl adds, in iyi's names"

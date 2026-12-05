@@ -37,6 +37,10 @@ a rename after 0.1.0 would break callers (doc/drafts/pool-t, Q5).
   Application checks keep their existing steps. Gates: test/ris/check.sh,
   test/cli/syntax_roundtrip.sh and test/cli/samples_roundtrip.sh.
 
+* Package reach analysis parses macro bodies as ris source, so new-form
+  def signatures do not hide the C declarations and runtime hooks in
+  std/io. Gate: test/cli/packages_get.sh.
+
 * the def signature, `def f(x: T) -> R | E` (ris SPEC 7.7): no tape
   in it, but the user put ris first. Parser, `fail` with its Error-member
   check and the old form's refusal with its `--fix` edit
@@ -54,6 +58,11 @@ a rename after 0.1.0 would break callers (doc/drafts/pool-t, Q5).
   `include M` in its body; `impl M for X` stays for another module's
   type. No tape in it; offer the forms and the `--fix` rewrite to iyi.
   Gate: test/cli/unified_module.sh.
+* `extend X with M` (ris SPEC 7.9, doc/drafts/extend-with) replaces
+  `impl M for X`: type first, several contracts on one line, a one-line
+  form, a body of answers only, and no `forall` on a generic target
+  (reverses iyi SPEC II.7 decision 1). No tape in it; offer the form
+  and the `--fix` rewrite to iyi. Gate: test/cli/extend_with.sh.
 * std/int keeps its type-generation macro inside RisBits, with absolute
   type names. Pure spec blocks then avoid program runners and their
   filesystem imports. Gate: test/ris/check.sh, spec module int.

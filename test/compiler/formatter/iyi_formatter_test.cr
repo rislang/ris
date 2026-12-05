@@ -1,4 +1,4 @@
-# spec: 7.8@b174f887
+# spec: 7.8@af80e648
 require "spec"
 require "../../../src/compiler/iyi/formatter"
 
@@ -107,6 +107,11 @@ describe "Formatter on iyi" do
   assert_iyi_format "module m\n\nimpl Show for Box(T) forall T\n  def show : String\n    \"b\"\n  end\nend"
   assert_iyi_format "module m\n\nimpl Show for Box(T) forall T : Show\n  def show : String\n    \"b\"\n  end\nend"
   assert_iyi_format "module m\n\nimpl Each for Nums\n  type Elem = Int32\n\n  def each(& : Int32 -> Nil) : Nil\n  end\nend"
+  # SPEC 7.9: `extend X with M`, one line or a body of answers.
+  assert_iyi_format "module m\n\nextend Int32 with Show, Ord\n  def show : String\n    \"i\"\n  end\nend"
+  assert_iyi_format "module m\n\nextend Int32 with Steppable\n\nputs 1"
+  assert_iyi_format "module m\n\nextend Box(T) with Show where T has Show\n  def show : String\n    \"b\"\n  end\nend"
+  assert_iyi_format "module m\n\nextend Tuple(*T) with Into(String)\n\nextend Int32 with Hop"
 
   # Headers the parser read as something they do not say, and fmt then
   # died on: a splat trait parameter it dropped, a trait spelled as a

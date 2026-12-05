@@ -148,6 +148,11 @@ jobs:
         run: bash test/cli/ri_only.sh
         env:
           RIS: ./bin/ris
+      - name: def signatures use SPEC 7.7's form
+        if: matrix.shard == 'heap'
+        run: bash test/cli/def_signature.sh
+        env:
+          RIS: ${{ github.workspace }}/bin/ris
       - name: every gate is reached by something
         if: matrix.shard == 'heap'
         run: python3 test/cli/gates_reachable.py

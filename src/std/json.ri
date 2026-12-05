@@ -197,70 +197,70 @@ end
 # after it; and refused there, with the field named, when they do not make
 # sense.
 pub macro serializable(declaration)
-  impl ::Std::Json::ToJSON for {{ declaration[:name].id }}
-    def to_json(json: ::Std::Json::Builder) -> Nil
-      \{% begin %}
-        \{% json_seen = [] of StringLiteral %}
+  include ::Std::Json::ToJSON
+
+  def to_json(json: ::Std::Json::Builder) -> Nil
+    \{% begin %}
+      \{% json_seen = [] of StringLiteral %}
+      {% for field in declaration[:fields] %}
+        \{% json_ivar = @type.instance_vars.find { |ivar| ivar.name.stringify == {{ field[:name][1..] }} } %}
+        \{% json_ann = json_ivar ? json_ivar.annotation(::Std::Json::JSON::Field) : nil %}
+        \{% if json_ann %}
+          \{% unless json_ann.args.empty? %}
+            \{% raise "JSON::Field on #{@type}'s #{ {{ field[:name][1..] }}.id } takes named options alone" %}
+          \{% end %}
+          \{% for json_option in json_ann.named_args.keys %}
+            \{% unless ["key", "ignore", "ignore_serialize", "ignore_deserialize", "emit_null", "converter"].includes?(json_option.stringify) %}
+              \{% raise "JSON::Field on #{@type}'s #{ {{ field[:name][1..] }}.id }: #{json_option} is not an option (key, ignore, ignore_serialize, ignore_deserialize, emit_null, converter)" %}
+            \{% end %}
+          \{% end %}
+          \{% if json_ann[:key] && !json_ann[:key].is_a?(StringLiteral) %}
+            \{% raise "JSON::Field on #{@type}'s #{ {{ field[:name][1..] }}.id }: key: is a string, not #{json_ann[:key]}" %}
+          \{% end %}
+        \{% end %}
+        \{% json_key = json_ann && json_ann[:key] ? json_ann[:key] : {{ field[:name][1..] }} %}
+        \{% json_converter = json_ann ? json_ann[:converter] : nil %}
+        \{% unless json_ann && (json_ann[:ignore] || json_ann[:ignore_serialize]) %}
+          \{% if json_seen.includes?(json_key) %}
+            \{% raise "#{@type} writes two fields as the key #{json_key}" %}
+          \{% end %}
+          \{% json_seen << json_key %}
+        \{% end %}
+        \{% json_write_{{ field[:name][1..].id }} = !(json_ann && (json_ann[:ignore] || json_ann[:ignore_serialize])) %}
+        \{% json_key_{{ field[:name][1..].id }} = json_key %}
+        \{% json_converter_{{ field[:name][1..].id }} = json_converter %}
+        \{% json_omit_null_{{ field[:name][1..].id }} = json_ann && json_ann[:emit_null] == false %}
+      {% end %}
+      json.object do
         {% for field in declaration[:fields] %}
-          \{% json_ivar = @type.instance_vars.find { |ivar| ivar.name.stringify == {{ field[:name][1..] }} } %}
-          \{% json_ann = json_ivar ? json_ivar.annotation(::Std::Json::JSON::Field) : nil %}
-          \{% if json_ann %}
-            \{% unless json_ann.args.empty? %}
-              \{% raise "JSON::Field on #{@type}'s #{ {{ field[:name][1..] }}.id } takes named options alone" %}
-            \{% end %}
-            \{% for json_option in json_ann.named_args.keys %}
-              \{% unless ["key", "ignore", "ignore_serialize", "ignore_deserialize", "emit_null", "converter"].includes?(json_option.stringify) %}
-                \{% raise "JSON::Field on #{@type}'s #{ {{ field[:name][1..] }}.id }: #{json_option} is not an option (key, ignore, ignore_serialize, ignore_deserialize, emit_null, converter)" %}
-              \{% end %}
-            \{% end %}
-            \{% if json_ann[:key] && !json_ann[:key].is_a?(StringLiteral) %}
-              \{% raise "JSON::Field on #{@type}'s #{ {{ field[:name][1..] }}.id }: key: is a string, not #{json_ann[:key]}" %}
-            \{% end %}
-          \{% end %}
-          \{% json_key = json_ann && json_ann[:key] ? json_ann[:key] : {{ field[:name][1..] }} %}
-          \{% json_converter = json_ann ? json_ann[:converter] : nil %}
-          \{% unless json_ann && (json_ann[:ignore] || json_ann[:ignore_serialize]) %}
-            \{% if json_seen.includes?(json_key) %}
-              \{% raise "#{@type} writes two fields as the key #{json_key}" %}
-            \{% end %}
-            \{% json_seen << json_key %}
-          \{% end %}
-          \{% json_write_{{ field[:name][1..].id }} = !(json_ann && (json_ann[:ignore] || json_ann[:ignore_serialize])) %}
-          \{% json_key_{{ field[:name][1..].id }} = json_key %}
-          \{% json_converter_{{ field[:name][1..].id }} = json_converter %}
-          \{% json_omit_null_{{ field[:name][1..].id }} = json_ann && json_ann[:emit_null] == false %}
-        {% end %}
-        json.object do
-          {% for field in declaration[:fields] %}
-            \{% if json_write_{{ field[:name][1..].id }} %}
-              {% if field[:type].nilable? %}
-                json_written = {{ field[:name].id }}
-                if json_written.nil?
-                  \{% unless json_omit_null_{{ field[:name][1..].id }} %}
-                    json.field(\{{ json_key_{{ field[:name][1..].id }} }})
-                    json.null
-                  \{% end %}
-                else
+          \{% if json_write_{{ field[:name][1..].id }} %}
+            {% if field[:type].nilable? %}
+              json_written = {{ field[:name].id }}
+              if json_written.nil?
+                \{% unless json_omit_null_{{ field[:name][1..].id }} %}
                   json.field(\{{ json_key_{{ field[:name][1..].id }} }})
-                  \{% if json_converter_{{ field[:name][1..].id }} %}
-                    \{{ json_converter_{{ field[:name][1..].id }} }}.to_json(json_written, json)
-                  \{% else %}
-                    ::Std::Json::JSON.write_value(json_written, json)
-                  \{% end %}
-                end
-              {% else %}
+                  json.null
+                \{% end %}
+              else
                 json.field(\{{ json_key_{{ field[:name][1..].id }} }})
                 \{% if json_converter_{{ field[:name][1..].id }} %}
-                  \{{ json_converter_{{ field[:name][1..].id }} }}.to_json({{ field[:name].id }}, json)
+                  \{{ json_converter_{{ field[:name][1..].id }} }}.to_json(json_written, json)
                 \{% else %}
-                  ::Std::Json::JSON.write_value({{ field[:name].id }}, json)
+                  ::Std::Json::JSON.write_value(json_written, json)
                 \{% end %}
-              {% end %}
-            \{% end %}
-          {% end %}
-        end
-      \{% end %}
-    end
+              end
+            {% else %}
+              json.field(\{{ json_key_{{ field[:name][1..].id }} }})
+              \{% if json_converter_{{ field[:name][1..].id }} %}
+                \{{ json_converter_{{ field[:name][1..].id }} }}.to_json({{ field[:name].id }}, json)
+              \{% else %}
+                ::Std::Json::JSON.write_value({{ field[:name].id }}, json)
+              \{% end %}
+            {% end %}
+          \{% end %}
+        {% end %}
+      end
+    \{% end %}
   end
 
   def to_json -> String
@@ -4176,7 +4176,7 @@ pub module WritesJSON
   expect def json(indent: String | Int32 | Nil = nil, ascii_only: Bool = false, &: Writer -> Nil) -> Nil
 end
 
-impl WritesJSON for String::Builder
+extend String::Builder with WritesJSON
   def json(indent: String | Int32 | Nil = nil, ascii_only: Bool = false, &: Std::Json::Writer -> Nil) -> Nil
     Std::Json::JSON.write(self, indent, ascii_only) { |j| yield j }
   end
