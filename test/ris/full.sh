@@ -46,7 +46,9 @@ for t in test/full/*.sh; do
     echo "ok       $t (${secs}s)"
   else
     echo "FAILED   $t (exit $rc, ${secs}s)"
-    tail -5 "$out/$n.log" | sed 's/^/    /'
+    # Its FAIL lines first: the tail alone may be ok lines.
+    { grep -m 12 -E 'FAIL|Error|Traceback' "$out/$n.log"
+      tail -5 "$out/$n.log"; } | sed 's/^/    /'
     status=1
   fi
 done

@@ -250,7 +250,10 @@ class Iyi::TapeCallGraph
     effect.suspension ||= TapeRules.runtime?(@program, target.location) &&
                           (threaded?(target) ||
                            {"sleep", "spawn", "receive", "send"}.includes?(target.name))
-    if checked = contract(target)
+    # A travelled body is scanned below: its contract joins every
+    # instantiation the producer made, so it would mark them all.
+    travelled = target.iyi_body_travelled?
+    if !travelled && (checked = contract(target))
       effect.allocation ||= checked.allocation
       effect.allocating ||= checked.allocation && growing_type?(target.type?)
       effect.suspension ||= checked.suspension

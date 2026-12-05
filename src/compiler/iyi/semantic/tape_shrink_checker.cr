@@ -1562,7 +1562,8 @@ class Iyi::TapeShrinkChecker
             end).empty?
           next if local_result
           if relative_path(destination, summary.seeds[0])
-            bits |= TapeCallGraph::Contract::STORE_SELF
+            # The receiver's data kept in its own fields stays with it.
+            bits |= TapeCallGraph::Contract::STORE_SELF unless index == 0
           else
             destinations = summary.seeds.map_with_index do |other, i|
               path = relative_path(destination, other)
@@ -1607,7 +1608,9 @@ class Iyi::TapeShrinkChecker
         end
         flags = [flags[0]] + origin.args.map do |arg|
           index = target.args.index { |actual| actual.name == arg.name }
-          index ? flags[index + 1] : TapeCallGraph::Contract::ALL
+          # An expansion that leaves the parameter out makes its default
+          # itself: nothing of the caller's is passed there.
+          index ? flags[index + 1] : 0
         end
       end
       checked = TapeCallGraph::Contract.new(flags, effect.allocation, effect.suspension,
@@ -3867,7 +3870,8 @@ class Iyi::TapeShrinkChecker
                   @unproved << node if @checking
                 end
               end
-              if bits & TapeCallGraph::Contract::STORE_SELF != 0
+              # STORE_SELF on the receiver itself keeps it in itself.
+              if bits & TapeCallGraph::Contract::STORE_SELF != 0 && i > 0
                 destinations = receiver.roots.flat_map { |r| aliases(r, call_env) }.uniq
                 store(destinations, input, call_env, node, replace: false)
               end
