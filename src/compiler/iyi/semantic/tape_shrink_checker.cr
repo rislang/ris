@@ -1401,6 +1401,25 @@ class Iyi::TapeShrinkChecker
     lines.sort.each { |line| STDERR.puts "SUMMARY #{line}" }
   end
 
+  # The size of every table a visit may read and later visits share: they
+  # only grow, so an equal size means no visit added a fact.
+  private def shared_facts
+    {@global_roots.size, @global_ids.size, @pooled_roots.size,
+     @parameter_roots.size, @default_roots.size, @fields.size,
+     @parents.size, @root_types.size, @root_births.size,
+     @root_scopes.size, @tape_kinds.size, @dead.size, @root_tapes.size,
+     @root_tape_sets.size, @text_roots.size, @text_copies.size,
+     @unmarked_texts.size, @runtime_made.size, @relevant_variables.size,
+     @folded_roots.size, @reset_summaries.size, @yields_fresh.size,
+     @yielded_roots.size, @made_texts.size, @yields_fresh_at.size,
+     @keeps_block.size, @keeps_yield.size, @discards_yield.size,
+     @dropped_tapes.size, @instance_makers.size, @copied_roots.size,
+     @growth_fallbacks.size, @handed.size, @made_unions.size,
+     @socket_errors_made.size, @answers_made.size,
+     @made_struct_calls.size, @allocating_structs.size,
+     @made_structs.size, @past_owner.size}
+  end
+
   def solve
     @graph.defs.each_value do |target|
       seeds = Array(UInt64).new(target.args.size + 1) { fresh }
@@ -1426,12 +1445,26 @@ class Iyi::TapeShrinkChecker
     # quiet one ends the solve: a summary read before its callee settled,
     # through an edge neither the call graph nor the reads above record,
     # is read again, so the answer cannot depend on the order.
+    # A visit is a function of the summaries it reads (each read is a
+    # recorded edge) and the shared root facts. A sweep skips a def when
+    # no summary it read changed and no visit added a fact since its last
+    # visit began: that visit would give the same answer again.
     full = false
+    tick = 0
+    facts_at = 0
+    stale = Set(UInt64).new
+    visited_at = Hash(UInt64, Int32).new(0)
     loop do
       changed = false
       order.each do |target|
         next unless dirty.delete(target.object_id)
         widen = (visits[target.object_id] += 1) > WIDEN_AFTER
+        next if full && !widen && !stale.delete(target.object_id) &&
+                facts_at < visited_at[target.object_id]
+        stale.delete(target.object_id)
+        tick += 1
+        visited_at[target.object_id] = tick
+        facts = shared_facts
         @root_sets.clear
         @solving = target.object_id
         @relevant_names = relevant_variables(target.body)
@@ -1502,10 +1535,15 @@ class Iyi::TapeShrinkChecker
           end)
         if updated != old || @store_kinds[target.object_id]? != old_kinds
           changed = true
-          callers[target.object_id]?.try { |ids| dirty.concat(ids) }
-          @summary_callers[target.object_id]?.try { |ids| dirty.concat(ids) }
+          {callers, @summary_callers}.each do |edges|
+            edges[target.object_id]?.try do |ids|
+              dirty.concat(ids)
+              stale.concat(ids)
+            end
+          end
           STDERR.puts "DBG missed edge: #{target.owner?.try { |o| type_name(o) }}##{target.name} #{target.location}" if full && ENV["RIS_DBG"]?
         end
+        facts_at = tick if shared_facts != facts
         save_summary(target, updated)
       end
       if !changed && !full
