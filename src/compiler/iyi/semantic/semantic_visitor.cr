@@ -543,7 +543,13 @@ abstract class Iyi::SemanticVisitor < Iyi::Visitor
   private def iyi_std_source?(filename : String) : Bool
     posix = ::Path[filename].to_posix.to_s
     return false unless index = posix.rindex("/std/")
-    File.file?(File.join(posix[0, index], "ris", "prelude.ri"))
+    return true if File.file?(File.join(posix[0, index], "ris", "prelude.ri"))
+    # ris: a patched copy of a std file on its own `RIS_PATH` entry is std
+    # too, when another entry holds the prelude (tests patch std that way).
+    root = posix[0, index]
+    entries = @program.iyi_path.entries
+    entries.any? { |entry| ::Path[entry].to_posix.to_s.chomp('/') == root } &&
+      entries.any? { |entry| File.file?(File.join(entry, "ris", "prelude.ri")) }
   end
 
   # iyi: whether *filename*, which *path* resolved to, is a `.cr` file of

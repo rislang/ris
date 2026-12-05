@@ -1602,7 +1602,7 @@ describe "Semantic: iyi" do
         end
         CODE
       assert_error code % {"def name : String\n    \"b\"\n  end", ""},
-        "Y#name is what impl A for Y answers with A's default"
+        "Y#name is what extend Y with A answers with A's default"
       assert_error code % {"def name : String\n    \"b\"\n  end", ""},
         "and impl B for Y answers it again with B's default. A type has one method of a name and parameters"
       assert_error code % {"abstract def name : String", "def name : String\n    \"b\"\n  end"},
@@ -1640,7 +1640,7 @@ describe "Semantic: iyi" do
         CODE
       assert_type(code % "") { int32 }
       assert_error code % "def tname : String\n    T.to_s\n  end",
-        "U#tname is what impl Conv(String) for U answers with Conv(String)'s default"
+        "U#tname is what extend U with Conv(String) answers with Conv(String)'s default"
     end
 
     # What stands for both traits by design is left alone: a method the type

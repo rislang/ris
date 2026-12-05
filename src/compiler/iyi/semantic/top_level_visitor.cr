@@ -2384,7 +2384,7 @@ class Iyi::TopLevelVisitor < Iyi::SemanticVisitor
   end
 
   private def iyi_default_answer(parent : Type, target_type : Type, default : Def) : String
-    "impl #{iyi_trait_label(parent)} for #{target_type} answers with #{iyi_trait_label(parent)}'s default#{iyi_collision_where(default)}"
+    "extend #{target_type} with #{iyi_trait_label(parent)} answers with #{iyi_trait_label(parent)}'s default#{iyi_collision_where(default)}"
   end
 
   private def iyi_collision_where(a_def : Def) : String

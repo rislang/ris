@@ -143,7 +143,7 @@ done
 # `app/exception`, a `Tuple`, a `Std::Traits::Hashable` and an `Exception`
 # there are those modules, and the source says `::` for that reason. The
 # artifact wrote the names without it, and the consumer stopped on
-# "App::Tuple is not a generic type" (an impl's target, a field, a class
+# "App::Tuple is not a generic type" (an extend's target, a field, a class
 # variable's type), on "undefined constant Std::Traits::Hashable" (a
 # supertrait) and on "App::Exception is not a class" (a superclass;
 # measured with Exception, which iyi now refuses to subclass, and kept
@@ -166,7 +166,7 @@ pub module Show
   expect def show -> String
 end
 
-impl Show for ::Tuple(*T) forall T
+extend ::Tuple(*T) with Show
   def show -> String
     "a tuple"
   end
@@ -318,8 +318,8 @@ refuses "two module headers in one file" "a file declares one module" -- "$RIS" 
 # An impl for a module that is not a trait gave every type including the
 # module the trait, with no impl of its own for R-3 to check: `struct Y;
 # include M` answered `is_a?(Show)` true and ran M's `show`.
-printf 'module Show\n  expect def show -> String\nend\n\nmodule M\nend\n\nimpl Show for M\n  def show -> String\n    "via M"\n  end\nend\n\nstruct Y\n  include M\nend\n\nputs Y.new.show\n' > implmodule.ri
-refuses "an impl for a module" "can't implement Show for M: M is a module, not a type" -- \
+printf 'module Show\n  expect def show -> String\nend\n\nmodule M\nend\n\nextend M with Show\n  def show -> String\n    "via M"\n  end\nend\n\nstruct Y\n  include M\nend\n\nputs Y.new.show\n' > implmodule.ri
+refuses "an impl for a module" "M is a module, not a type, so this is a blanket impl" -- \
   "$RIS" check types implmodule.ri
 # A header after an `import` is the file's only header in the wrong place.
 # It was told the file "already declares `no module`" and that
@@ -337,10 +337,10 @@ refuses "an import of a file with no module header" 'has no `module bare` header
 # A splat generic is bound the way it was declared. `impl Show for
 # Proc(Int32)` was told to write `Proc(T) forall T`, which was refused for
 # its arity, and `Tuple(*T) forall T` as if T were not a `forall` name.
-printf 'module Show\n  expect def show -> String\nend\n\nimpl Show for Proc(Int32)\n  def show -> String\n    "proc"\n  end\nend\n' > implproc.ri
-refuses "a specialised impl of a splat generic" 'Write `impl Show for Proc(*T, R) forall T, R`' -- \
+printf 'module Show\n  expect def show -> String\nend\n\nextend Proc(Int32) with Show\n  def show -> String\n    "proc"\n  end\nend\n' > implproc.ri
+refuses "a specialised impl of a splat generic" 'write `extend Proc(*T, R) with Show` for every T' -- \
   "$RIS" check types implproc.ri
-printf 'module Show\n  expect def show -> String\nend\n\nimpl Show for Proc(*T, R) forall T, R\n  def show -> String\n    "proc"\n  end\nend\n\nimpl Show for Tuple(*T) forall T\n  def show -> String\n    "tuple of #{size}"\n  end\nend\n\nputs(->{ 1 }.show)\nputs({1, "a"}.show)\n' > implsplat.ri
+printf 'module Show\n  expect def show -> String\nend\n\nextend Proc(*T, R) with Show\n  def show -> String\n    "proc"\n  end\nend\n\nextend Tuple(*T) with Show\n  def show -> String\n    "tuple of #{size}"\n  end\nend\n\nputs(->{ 1 }.show)\nputs({1, "a"}.show)\n' > implsplat.ri
 splat_out=$("$RIS" run implsplat.ri 2>&1 | tr -d '\r')
 if [ "$splat_out" = "$(printf 'proc\ntuple of 2')" ]; then
   echo "  the spelling it suggests, and Tuple(*T) forall T: both bind and run"
@@ -367,7 +367,7 @@ refuses "a program the kernel killed" "died of a memory fault" -- "$RIS" run wil
 # A generic struct holding a trait it implements, `Box(Show)` beside `impl
 # Show for Box(T) forall T`: the recursive-struct check never met
 # `Box(Show)`, and the compiler overflowed its stack laying it out.
-printf 'module Show\n  expect def show -> String\nend\n\nimpl Show for Int32\n  def show -> String\n    "i"\n  end\nend\n\nstruct Box(T)\n  def initialize(@value: T)\n  end\n\n  include Show\n\n  def show -> String\n    "B"\n  end\nend\n\nputs Box(Show).new(1).show\n' > recbox.ri
+printf 'module Show\n  expect def show -> String\nend\n\nextend Int32 with Show\n  def show -> String\n    "i"\n  end\nend\n\nstruct Box(T)\n  def initialize(@value: T)\n  end\n\n  include Show\n\n  def show -> String\n    "B"\n  end\nend\n\nputs Box(Show).new(1).show\n' > recbox.ri
 refuses "a generic struct holding a trait it implements" "recursive struct Box(Show) detected" -- "$RIS" run recbox.ri
 # `name!(1)`: the `!` is a propagation, and an argument list was told it
 # "takes no block".
@@ -467,7 +467,7 @@ fi
 # implements the trait: the union was laid out with the generic `Gen(T)`
 # among its members, and the build ended in "BUG: called create_llvm_type
 # for T".
-printf 'module Show\n  expect def show -> String\nend\n\nimpl Show for Int32\n  def show -> String\n    "i"\n  end\nend\n\nstruct Gen(T)\n  def initialize(@v: T)\n  end\n\n  include Show\n\n  def show -> String\n    "G"\n  end\nend\n\nclass Holder\n  def initialize(@s: Show?)\n  end\n\n  def s -> Show?\n    @s\n  end\nend\n\nputs Holder.new(nil).s.nil?\na = [nil, 1, Gen.new(2)] of Show?\na.each { |e| puts e.show if e }\n' > traitunion.ri
+printf 'module Show\n  expect def show -> String\nend\n\nextend Int32 with Show\n  def show -> String\n    "i"\n  end\nend\n\nstruct Gen(T)\n  def initialize(@v: T)\n  end\n\n  include Show\n\n  def show -> String\n    "G"\n  end\nend\n\nclass Holder\n  def initialize(@s: Show?)\n  end\n\n  def s -> Show?\n    @s\n  end\nend\n\nputs Holder.new(nil).s.nil?\na = [nil, 1, Gen.new(2)] of Show?\na.each { |e| puts e.show if e }\n' > traitunion.ri
 union_out=$("$RIS" run traitunion.ri 2>&1 | tr -d '\r')
 if [ "$union_out" = "$(printf 'true\ni\nG')" ]; then
   echo "  a nilable trait in a field and an array, a generic type implementing it: runs"
@@ -520,33 +520,37 @@ refuses "and the refusal is at the macro" "macrobyte.ri:1:6" -- "$RIS" check typ
 # first trait ran it - in one file, and across two libraries whose impls
 # R-3 allows one at a time.
 printf 'module app/clash_types\n\npub struct Y\nend\n\npub struct User\nend\n' > app/clash_types.ri
-printf 'import app/clash_types::{Y}\n\nmodule A\n  expect def name -> String\nend\n\nmodule B\n  expect def name -> String\nend\n\nimpl A for Y\n  def name -> String\n    "from A"\n  end\nend\n\nimpl B for Y\n  def name -> String\n    "from B"\n  end\nend\n\ndef via_a(x: A) -> String\n  x.name\nend\n\nputs via_a(Y.new)\n' > implclash.ri
-refuses "two traits' impls answering one method" 'App::ClashTypes::Y#name is what impl A for App::ClashTypes::Y answers' -- \
+printf 'import app/clash_types::{Y}\n\nmodule A\n  expect def name -> String\nend\n\nmodule B\n  expect def name -> String\nend\n\nextend Y with A\n  def name -> String\n    "from A"\n  end\nend\n\nextend Y with B\n  def name -> String\n    "from B"\n  end\nend\n\ndef via_a(x: A) -> String\n  x.name\nend\n\nputs via_a(Y.new)\n' > implclash.ri
+refuses "two traits' impls answering one method" 'App::ClashTypes::Y#name is what extend App::ClashTypes::Y with A answers' -- \
   "$RIS" check types implclash.ri
 mkdir -p clash/lib
-printf 'module lib/tx\n\npub module Tagged\n  expect def tag -> String\nend\n\nimpl Tagged for String\n  def tag -> String\n    "tx"\n  end\nend\n\npub def show(x: Tagged) -> String\n  "tx sees " + x.tag\nend\n' > clash/lib/tx.ri
-printf 'module lib/ty\n\npub module Marked\n  expect def tag -> String\nend\n\nimpl Marked for String\n  def tag -> String\n    "ty"\n  end\nend\n\npub def mark(x: Marked) -> String\n  "ty sees " + x.tag\nend\n' > clash/lib/ty.ri
+printf 'module lib/tx\n\npub module Tagged\n  expect def tag -> String\nend\n\nextend String with Tagged\n  def tag -> String\n    "tx"\n  end\nend\n\npub def show(x: Tagged) -> String\n  "tx sees " + x.tag\nend\n' > clash/lib/tx.ri
+printf 'module lib/ty\n\npub module Marked\n  expect def tag -> String\nend\n\nextend String with Marked\n  def tag -> String\n    "ty"\n  end\nend\n\npub def mark(x: Marked) -> String\n  "ty sees " + x.tag\nend\n' > clash/lib/ty.ri
 printf 'module main\n\nimport lib/tx::{show}\nimport lib/ty::{mark}\n\nputs show("s")\nputs mark("s")\n' > clash/main.ri
-refuses "two libraries' impls answering one method" 'String#tag is what impl Lib::Tx::Tagged for String answers' -- \
+refuses "two libraries' impls answering one method" 'String#tag is what extend String with Lib::Tx::Tagged answers' -- \
   "$RIS" check types clash/main.ri
 # And met through default methods, which reach the type by the impl's
 # include: `Named` and `Column` each defaulting `label` had a call through
 # `Named` print Column's.
-printf 'import app/clash_types::{User}\n\nmodule Named\n  expect def named_marker -> Nil\n  def label -> String\n    "named"\n  end\nend\n\nmodule Column\n  expect def column_marker -> Nil\n  def label -> String\n    "column"\n  end\nend\n\nimpl Named for User\n  def named_marker -> Nil\n  end\nend\n\nimpl Column for User\n  def column_marker -> Nil\n  end\nend\n\ndef via_named(x: Named) -> String\n  x.label\nend\n\nputs via_named(User.new)\n' > defaultclash.ri
-refuses "two traits' defaults answering one method" "and impl Column for App::ClashTypes::User answers it again with Column's default" -- \
+printf 'import app/clash_types::{User}\n\nmodule Named\n  expect def named_marker -> Nil\n  def label -> String\n    "named"\n  end\nend\n\nmodule Column\n  expect def column_marker -> Nil\n  def label -> String\n    "column"\n  end\nend\n\nextend User with Named\n  def named_marker -> Nil\n  end\nend\n\nextend User with Column\n  def column_marker -> Nil\n  end\nend\n\ndef via_named(x: Named) -> String\n  x.label\nend\n\nputs via_named(User.new)\n' > defaultclash.ri
+refuses "two traits' defaults answering one method" "and extend App::ClashTypes::User with Column answers it again with Column's default" -- \
   "$RIS" check types defaultclash.ri
 # A `def initialize` in a trait, or in an impl for a lib struct, is in a
 # type no `class` or `struct` declared: `check`, `build` and `vet` ended in
 # "Missing hash key: Wt (KeyError)" and a stack trace. A trait's
 # `initialize` is a default method like any other now, and an implementer
-# is made with it.
+# is made with it; an `extend` body answers only its contract (SPEC 7.8),
+# so one there is refused with a sentence, not a crash.
 printf '@[Ffi]\nmodule app/traitinit_ffi\n\nlib LibQ\n  struct CS\n    a: Int32\n  end\nend\n\npub alias CS = LibQ::CS\n' > app/traitinit_ffi.ri
-printf 'import app/traitinit_ffi::{CS}\n\npub module Wt\n  expect def v -> Int32\n  def initialize(x: Int32)\n  end\nend\n\nstruct B\n  include Wt\n  getter v: Int32 = 3\nend\n\n\npub module Tq\n  expect def zero -> Int32\nend\n\nimpl Tq for CS\n  def zero -> Int32\n    0\n  end\n  def initialize\n  end\nend\n\nputs B.new(1).v\nputs CS.new.a\n' > traitinit.ri
+printf 'import app/traitinit_ffi::{CS}\n\npub module Wt\n  expect def v -> Int32\n  def initialize(x: Int32)\n  end\nend\n\nstruct B\n  include Wt\n  getter v: Int32 = 3\nend\n\n\npub module Tq\n  expect def zero -> Int32\nend\n\nextend CS with Tq\n  def zero -> Int32\n    0\n  end\nend\n\nputs B.new(1).v\nputs CS.new.a\n' > traitinit.ri
 if "$RIS" run traitinit.ri > traitinit.out 2>&1 && [ "$(tr -d '\r' < traitinit.out)" = "$(printf '3\n0')" ]; then
-  echo "  an initialize in a trait and in an impl for a lib struct makes the value"
+  echo "  an initialize in a trait makes the value, beside an extend of a lib struct"
 else
-  echo "  an initialize in a trait or in an impl for a lib struct:"; sed -n '1,3p' traitinit.out; status=1
+  echo "  an initialize in a trait:"; sed -n '1,3p' traitinit.out; status=1
 fi
+printf 'import app/traitinit_ffi::{CS}\n\npub module Tq\n  expect def zero -> Int32\nend\n\nextend CS with Tq\n  def zero -> Int32\n    0\n  end\n  def initialize\n  end\nend\n\nputs CS.new.a\n' > extendinit.ri
+refuses "an initialize in an extend of a lib struct" '`def initialize` answers nothing' -- \
+  "$RIS" check types extendinit.ri
 # What a runner ended from outside leaves - `taskkill /F` runs no code
 # in it, so its program stays in the cache under the runner's own name -
 # the next run takes away once it is an hour old, and not before: a
