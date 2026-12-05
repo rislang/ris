@@ -107,3 +107,44 @@ puts values[0]
         assert refused.returncode != 0, refused.stdout
         assert "cannot store" in refused.stdout, refused.stdout
     print("refused  iyimod_tape (argument stores respect the owner scope)")
+
+# Two artifact-only refusals the source build never made: a receiver that
+# keeps its own data in its fields (std/xml's TapeParser#parse?) read as
+# storing itself, and a travelled generic body took the contract joined
+# over every instantiation, so pick(String) counted as allocating.
+with tempfile.TemporaryDirectory(prefix="ris-iyimod-facts-") as directory:
+    work = Path(directory)
+    (work / "app").mkdir()
+    (work / "app/pick.ri").write_text('''module app/pick
+pub def pick(text: String, type: T.class) -> T forall T
+  {% if T == ::String %}
+    text[0, 1]
+  {% else %}
+    T.new
+  {% end %}
+end
+''')
+    main = work / "main.ri"
+    main.write_text('''module main
+import app/pick
+import std/xml::{TapeParser}
+
+def refused(source: String) -> Nil
+  parser = TapeParser.new(source)
+  doc = parser.parse?
+  puts doc.nil?
+end
+
+words = Array(String).new
+made = App::Pick.pick("abc", Array(Int32))
+3.times { |i| words << App::Pick.pick("xyz", String) }
+puts words.size + made.size
+refused("<a")
+''')
+    for option in ("--emit-rimod", "--use-rimod"):
+        built = subprocess.run(
+            [str(RIS), "build", "--no-codegen", option, "mods", "-o", "out",
+             str(main)], cwd=work, text=True, stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT)
+        assert built.returncode == 0, (option, built.stdout[-800:])
+    print("runs     iyimod_tape (receiver and generic facts from artifacts)")

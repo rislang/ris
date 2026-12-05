@@ -66,10 +66,14 @@ def run(sent, settings=True):
 def goaway(sent, settings=True):
     return goaway_on(run(sent, settings))
 
+# Each check closes its connection when it is done: one left open holds
+# its server task, and a later connection SO_REUSEPORT hands that task's
+# listener waits behind it (SPEC 5.6 yields only between requests).
 def goaway_on(sock):
-    for kind, flags, stream, payload in frames_of(sock):
-        if kind == 7:
-            return int.from_bytes(payload[4:8], "big")
+    with sock:
+        for kind, flags, stream, payload in frames_of(sock):
+            if kind == 7:
+                return int.from_bytes(payload[4:8], "big")
     return None
 
 # What a refused client still sends, in two pieces after pauses: a server
@@ -87,10 +91,16 @@ def late(sock, rest):
 def goaway_late(sent, rest):
     sock = run(sent)
     broke = late(sock, rest)
-    return broke or goaway_on(sock)
+    if broke:
+        sock.close()
+        return broke
+    return goaway_on(sock)
 
 def status_late(sent, rest):
-    sock = socket.create_connection(("127.0.0.1", port), timeout=5)
+    with socket.create_connection(("127.0.0.1", port), timeout=5) as sock:
+        return status_late_on(sock, sent, rest)
+
+def status_late_on(sock, sent, rest):
     sock.sendall(sent)
     broke = late(sock, rest)
     if broke:
@@ -107,7 +117,10 @@ def status_late(sent, rest):
     return data.split(b"\r\n")[0].decode()
 
 def reset_then_ping(sent):
-    sock = run(sent)
+    with run(sent) as sock:
+        return reset_then_ping_on(sock)
+
+def reset_then_ping_on(sock):
     code = None
     for kind, flags, stream, payload in frames_of(sock):
         if kind == 3 and stream == 1 and code is None:
@@ -160,6 +173,7 @@ if not ONLY:
     else:
         failures += 1
         print(f"  FAIL: SETTINGS acknowledged {acked}, PING answered {pinged}")
+    sock.close()
 
 expect("the first frame not SETTINGS", lambda: goaway(frame(6, 0, 0, b"12345678"), settings=False), 1)
 expect("DATA on stream 0", lambda: goaway(frame(0, 0, 0, b"x")), 1)

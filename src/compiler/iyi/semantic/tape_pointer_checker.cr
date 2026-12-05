@@ -28,7 +28,11 @@ class Iyi::TapePointerChecker
   def reach(a_def : Def) : Nil
     return if @graph.opaque?(a_def) || !@seen.add?(a_def.object_id)
     if TapeRules.unsafe?(@program, a_def)
-      TapeFfiFlow.new(self).check(a_def)
+      # A travelled non-generic body was checked where its module was
+      # built; here its callees can be opaque, the flow cut short.
+      travelled = a_def.iyi_body_travelled? &&
+                  (a_def.free_vars.nil? || a_def.free_vars.try(&.empty?))
+      TapeFfiFlow.new(self).check(a_def) unless travelled
     else
       @defs << a_def
     end
