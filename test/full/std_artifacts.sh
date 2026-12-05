@@ -15,7 +15,9 @@
 # * the front end reads every exercise's artifacts for Linux aarch64 and
 #   x86_64 musl (a module's flag?(:darwin) branch declares other funs).
 #
-# The work runs ARTIFACT_JOBS at once (8 by default). Exits non-zero if
+# The work runs ARTIFACT_JOBS at once (20 by default): about 440 jobs of
+# 1-8 s each, some 2000 CPU seconds, so 8 took 270 s and 20 take ~100 s
+# on minitest; the http scripts beside it in full.sh use little CPU. Exits non-zero if
 # any check fails.
 set -u
 REPO="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -24,7 +26,7 @@ mkdir -p "$REPO/test/cli/.work"
 WORK="$(mktemp -d "$REPO/test/cli/.work/XXXXXX")"
 trap 'rm -rf "$WORK"' EXIT
 export REPO WORK
-JOBS="${ARTIFACT_JOBS:-8}"
+JOBS="${ARTIFACT_JOBS:-20}"
 status=0
 
 # One unit of work, run by xargs: prints one line per failure only.
