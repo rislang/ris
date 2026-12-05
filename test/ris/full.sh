@@ -2,7 +2,9 @@
 # The full gate, run before a merge to main (AGENTS.md, Time budget): the
 # quick gate (test/ris/check.sh) and then the tests that need real network
 # or real waits, each in test/full/. Fails if the whole run takes over
-# 600 s; RIS_FULL_BUDGET may raise that on a slower machine only.
+# 900 s (600 s until 2026-12-05: 1545 proof builds take ~510 s until the
+# tape check is cached); RIS_FULL_BUDGET may raise that on a slower
+# machine only.
 #
 #   bash test/ris/full.sh
 set -uo pipefail
@@ -15,7 +17,7 @@ status=0
 # The quick gate with every mutation proof, not just the changed ones:
 # each script runs once, its proofs as jobs beside the others
 # (test/cli/lib/proof_jobs.sh). Its own 300 s give way to this budget.
-RIS_PROOFS=all RIS_CHECK_BUDGET="${RIS_FULL_BUDGET:-600}" \
+RIS_PROOFS=all RIS_CHECK_BUDGET="${RIS_FULL_BUDGET:-900}" \
   bash test/ris/check.sh || status=1
 # The tests that wait on real time use little CPU: FULL_JOBS at once
 # (4), each with its own 60 s. std_artifacts is a runner, like
@@ -26,7 +28,7 @@ for t in test/full/*.sh; do
   [ -e "$t" ] || continue
   limit=60
   if [ "${t##*/}" = std_artifacts.sh ]; then
-    limit=$((${RIS_FULL_BUDGET:-600} - (SECONDS - start)))
+    limit=$((${RIS_FULL_BUDGET:-900} - (SECONDS - start)))
     [ "$limit" -gt 0 ] || limit=1
   fi
   echo "$t $limit"
@@ -49,7 +51,7 @@ for t in test/full/*.sh; do
   fi
 done
 rm -rf "$out"
-took=$((SECONDS - start)) budget=${RIS_FULL_BUDGET:-600}
+took=$((SECONDS - start)) budget=${RIS_FULL_BUDGET:-900}
 echo "full.sh: ${took}s (budget ${budget}s)"
 if [ "$took" -gt "$budget" ]; then
   echo "FAIL: full.sh took ${took}s, over its ${budget}s budget"

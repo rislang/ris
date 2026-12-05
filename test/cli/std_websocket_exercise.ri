@@ -1646,7 +1646,12 @@ group do |g|
     ws.connect("ws://127.0.0.1:#{echo_port}/through", proxy: proxy).or_panic
     ws.send("through the tunnel").or_panic
     assert_str "text \"through the tunnel\"", said(ws.receive), "an echo through the proxy"
+    # The proxy posts its CONNECT before the tunnel opens; this second
+    # post is read instead when no CONNECT came, so the check fails
+    # rather than waits.
+    raise "proxy queue full" unless RisBoard.post(RisWsProxy.new("no CONNECT".as_tape))
     assert_str "CONNECT 127.0.0.1:#{echo_port} HTTP/1.1 auth=ok", ris_ws_text(RisWsProxy), "the handshake through the proxy's tunnel"
+    assert_str "no CONNECT", ris_ws_text(RisWsProxy), "only one CONNECT"
     assert_str "/through proxy-auth=-", ris_ws_text(RisWsOrigin), "the credential at the proxy, and not at the server"
     ws.close
     refused = WebSocket.new

@@ -306,6 +306,11 @@ mutate() { # mutate <label> <old> <new> <phrase>
   local label="$1" old="$2" new="$3" phrase="$4"
   rm -rf "$WORK/patched"
   mkdir -p "$WORK/patched/std"
+  if ! "$PY" "$REPO/test/cli/lib/bzip2_proof.py" \
+      "$REPO/test/cli/std_bzip2_exercise.ri" "$phrase" "$WORK/proof.ri"; then
+    status=1
+    return
+  fi
   if ! OLD="$old" NEW="$new" "$PY" - <<PY
 import os
 from pathlib import Path
@@ -320,7 +325,7 @@ PY
     status=1
   # Build first, then run: a patch that does not compile would also "fail",
   # and that proves nothing about whether the exercise catches the break.
-  elif ! RIS_PATH="$WORK/patched${PSEP}$REPO/src${PSEP}$REPO/samples/ris" "$RIS" build -o "$WORK/mut-$mutations.bin" "$REPO/test/cli/std_bzip2_exercise.ri" >"$WORK/mut.out" 2>&1; then
+  elif ! RIS_PATH="$WORK/patched${PSEP}$REPO/src${PSEP}$REPO/samples/ris" "$RIS" build -o "$WORK/mut-$mutations.bin" "$WORK/proof.ri" >"$WORK/mut.out" 2>&1; then
     echo "  $label: the broken copy did not compile"
     sed -n '1,6p' "$WORK/mut.out"
     status=1

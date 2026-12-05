@@ -49,8 +49,16 @@ proof_defer() {
   for _pd_p in "$WORK"/* "$WORK"/.[!.]*; do
     [ -e "$_pd_p" ] || continue
     case "${_pd_p##*/}" in .cache|par.*) continue ;; esac
-    cp -RlL "$_pd_p" "$_pd_w/" 2>/dev/null || cp -RL "$_pd_p" "$_pd_w/" ||
-      return 1
+    # A failed try leaves its part behind, which the next would meet as
+    # "the same file": cleared first. A dangling symlink (a tar tree's
+    # long link) cannot be followed: the last try keeps links as links.
+    cp -RlL "$_pd_p" "$_pd_w/" 2>/dev/null || {
+      rm -rf "$_pd_w/${_pd_p##*/}"
+      cp -RL "$_pd_p" "$_pd_w/" 2>/dev/null
+    } || {
+      rm -rf "$_pd_w/${_pd_p##*/}"
+      cp -RP "$_pd_p" "$_pd_w/"
+    } || return 1
   done
   find "$_pd_w" -type f -links +1 -size -1024k -exec sh -c \
     'for f; do cp -p "$f" "$f.pd" && mv -f "$f.pd" "$f"; done' _ {} +

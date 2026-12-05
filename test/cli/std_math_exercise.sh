@@ -594,6 +594,11 @@ mutate() { # mutate <label> <old> <new> [<old2> <new2>]: math.ri's, then the pre
     echo "  $label: skipped, no working python3 to make the broken copy with"
     return 0
   fi
+  if ! "$PY" "$REPO/test/cli/lib/math_proof.py" \
+      "$REPO/test/cli/std_math_exercise.ri" "$label" "$WORK/proof.ri"; then
+    status=1
+    return
+  fi
   rm -rf "$WORK/patched"
   mkdir -p "$WORK/patched/std" "$WORK/patched/ris"
   cp -R "$REPO/src/ris/." "$WORK/patched/ris/"
@@ -617,10 +622,16 @@ PY
   # read "caught" without a check having seen the break - as did four
   # whose patch did not compile. So the failure has to be the program's:
   # a check's, or a panic the broken module ran into.
-  elif RIS_PATH="$WORK/patched${PSEP}$REPO/src${PSEP}$REPO/samples/ris" "$RIS" run "$REPO/test/cli/std_math_exercise.ri" -- $ORACLE >"$WORK/mut.out" 2>&1; then
+  elif ! RIS_PATH="$WORK/patched${PSEP}$REPO/src${PSEP}$REPO/samples/ris" \
+      "$RIS" build -o "$WORK/proof" "$WORK/proof.ri" \
+      >"$WORK/mut.out" 2>&1; then
+    echo "  $label: the broken copy did not compile"
+    tail -6 "$WORK/mut.out"
+    status=1
+  elif "$WORK/proof" $ORACLE >"$WORK/mut.out" 2>&1; then
     echo "  $label: the exercise PASSED on a broken module"
     status=1
-  elif grep -q "ASSERTION FAILED\|ris: panic:" "$WORK/mut.out"; then
+  elif grep -qF -f "$WORK/proof.ri.expected" "$WORK/mut.out"; then
     echo "  $label: caught"
   else
     echo "  $label: failed, but at no check:"
@@ -670,7 +681,14 @@ if [ -n "$ORACLE_CM" ]; then
   par cache_step mutate "erf's fast two-sum without its low part" '    {hi, b - e}' '    {hi, 0.0}'
   par cache_step mutate "erfc past 2.88 without 1/x's low part" '    yl = yh * fma(x * -1.0, yh, 1.0)' '    yl = 0.0'
   par cache_step mutate "erfc of a negative with 1 + erf rounded" '      h, t = erf_fast_two_sum(1.0, h)' '      h, t = {1.0 + h, 0.0}'
-  par cache_step mutate "asinh's fast two-sum without its low part" '    {s, y - z}' '    {s, 0.0}'
+  par cache_step mutate "sin's fast two-sum without its low part" '    {s, y - z}' '    {s, 0.0}'
+  par cache_step mutate "asinh's fast two-sum without its low part" '  private def self.asinh_fast_two_sum(x: Float64, y: Float64) -> {Float64, Float64}
+    s = x + y
+    z = s - x
+    {s, y - z}' '  private def self.asinh_fast_two_sum(x: Float64, y: Float64) -> {Float64, Float64}
+    s = x + y
+    z = s - x
+    {s, 0.0}'
   par cache_step mutate "acosh near 1 without the square root's correction" '      sl = Math.fma(sh, sh, zt * -1.0) * (sh * iz)' '      sl = 0.0'
   par cache_step mutate "atanh's 1 - |x| rounded" '    qh, ql = asinh_fast_two_sub(1.0, ax)' '    qh, ql = {1.0 - ax, 0.0}'
   par cache_step mutate "atan's, asin's and acos's fast two-sum without its low part" '    {s, y - z}

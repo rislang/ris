@@ -14,8 +14,8 @@
 # Eyeballs, RFC 8305), taken out, and the exercise must stop at the
 # section that rule holds.
 set -u
-# lib/proof_jobs.sh: these proofs run here, not as jobs:
-PROOFS_INLINE="its programs write resolv.conf at a WORK path built in"
+# Its programs write resolv.conf under TMPDIR, which is WORK: a proof job
+# (lib/proof_jobs.sh) gets TMPDIR rewritten to its own copy of WORK.
 
 REPO="$(cd "$(dirname "$0")/../.." && pwd)"
 # The gate runs the compiler the caller names; bin/ris is a POSIX shell
@@ -317,7 +317,7 @@ PY
     return
   fi
   local bound=60
-  [ "$phrase" = HANG ] && bound=15
+  [ "$phrase" = HANG ] && bound=10
   timeout -k 5 "$bound" "$WORK/$dir/program" >"$WORK/$dir/out" 2>&1
   local code=$?
   if [ "$code" -eq 0 ]; then

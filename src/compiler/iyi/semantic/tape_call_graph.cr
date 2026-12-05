@@ -22,30 +22,42 @@ class Iyi::TapeCallGraph
     alias Paths = Hash(Int32, Array(Array(String)))
     getter shrinks : Paths
     getter grows : Paths
+    alias Store = Tuple(Int32, Array(String), Int32, Array(String))
+    getter stores : Array(Store)
 
     def initialize(@parameters, @allocation = false, @suspension = false,
-                   @shrinks = Paths.new, @grows = Paths.new)
+                   @shrinks = Paths.new, @grows = Paths.new,
+                   @stores = [] of Store)
     end
 
     def self.decode(text : String) : Contract
       parts = text.split(';')
       raise ArgumentError.new("invalid tape call contract") unless ((parts.size == 4 && parts[0] == "3") ||
-        (parts.size == 6 && parts[0] == "4")) && {"0", "1"}.includes?(parts[1]) && {"0", "1"}.includes?(parts[2])
+        (parts.size == 6 && parts[0] == "4") ||
+        (parts.size == 7 && parts[0] == "5")) && {"0", "1"}.includes?(parts[1]) && {"0", "1"}.includes?(parts[2])
       flags = parts[3].split(',').map(&.to_i)
       raise ArgumentError.new("invalid tape parameter effects") unless flags.all? { |f| f >= 0 && f <= ALL }
-      shrinks = parts.size == 6 ? Paths.from_json(parts[4]) : Paths.new
-      grows = parts.size == 6 ? Paths.from_json(parts[5]) : Paths.new
+      shrinks = parts.size >= 6 ? Paths.from_json(parts[4]) : Paths.new
+      grows = parts.size >= 6 ? Paths.from_json(parts[5]) : Paths.new
       [shrinks, grows].each do |paths|
         unless paths.all? { |i, p| i >= 0 && i < flags.size && !p.empty? }
           raise ArgumentError.new("invalid tape field effects")
         end
       end
-      new(flags, parts[1] == "1", parts[2] == "1", shrinks, grows)
+      stores = parts.size == 7 ? Array(Store).from_json(parts[6]) : [] of Store
+      unless stores.all? { |s| s[0] >= 0 && s[0] < flags.size && s[2] >= 0 && s[2] < flags.size }
+        raise ArgumentError.new("invalid tape store effects")
+      end
+      new(flags, parts[1] == "1", parts[2] == "1", shrinks, grows, stores)
     rescue ex : JSON::ParseException | TypeCastError
       raise ArgumentError.new("invalid tape field effects")
     end
 
     def encode : String
+      unless stores.empty?
+        return "5;#{allocation ? 1 : 0};#{suspension ? 1 : 0};" +
+               "#{parameters.join(',')};#{shrinks.to_json};#{grows.to_json};#{stores.to_json}"
+      end
       # Whole-parameter effects retain the existing wire representation.
       # Only a proper field path needs the extended contract.
       if [shrinks, grows].all? do |effects|
@@ -66,7 +78,8 @@ class Iyi::TapeCallGraph
       Contract.new(flags, allocation || other.allocation,
         suspension || other.suspension,
         join_paths(other, SHRINK, shrinks, other.shrinks),
-        join_paths(other, GROW, grows, other.grows))
+        join_paths(other, GROW, grows, other.grows),
+        (stores + other.stores).uniq)
     end
 
     private def join_paths(other, bit, left, right) : Paths

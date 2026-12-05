@@ -113,6 +113,7 @@ panics_with() { # panics_with <label> <name> <phrase> <expression>
     echo "  $label: died with exit $code rather than a panic"
     tail -2 "$WORK/$name.out"
     status=1
+    status=1
     return
   fi
   if ! grep -q "$phrase" "$WORK/$name.out"; then
@@ -174,8 +175,15 @@ prove_fails() { # prove_fails <label> <dir> <file> <phrase> <sed script>
     return
   fi
 
+  if ! python3 "$REPO/test/cli/lib/proof_section.py" \
+      "$REPO/test/cli/collections_exercise.ri" "$phrase" \
+      "$WORK/$dir/proof.ri" "$dir"; then
+    status=1
+    return
+  fi
+
   if ! RIS_PATH="$WORK/$dir${PSEP}$REPO/src" "$RIS" build \
-       -o "$WORK/$dir/program" "$REPO/test/cli/collections_exercise.ri" \
+       -o "$WORK/$dir/program" "$WORK/$dir/proof.ri" \
        > "$WORK/$dir/build" 2>&1; then
     echo "  $label: the patched prelude did not build"
     sed -n '1,10p' "$WORK/$dir/build"
@@ -195,6 +203,7 @@ prove_fails() { # prove_fails <label> <dir> <file> <phrase> <sed script>
   fi
   if [ "$code" -eq 124 ]; then
     printf '  %s: the exercise stopped answering (timed out)\n' "$label"
+    status=1
     return
   fi
   if ! grep -q "$phrase" "$WORK/$dir/out"; then

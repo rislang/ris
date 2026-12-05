@@ -228,11 +228,15 @@ end
 def talked(got: WebSocket | Cancelled | SocketError | HTTPError | WebSocketError) -> String
   return "cancelled" if got.is_a?(Cancelled)
   return got.message unless got.is_a?(WebSocket)
-  first = heard(got.receive)
+  # A message views the WebSocket's buffer, which the next receive
+  # refills: each is written out before it.
+  out = ""
+  out << heard(got.receive)
   got.send("hello").or_panic
-  second = heard(got.receive)
+  out << " | "
+  out << heard(got.receive)
   got.close
-  first + " | " + second
+  out
 end
 
 args = Program.args
@@ -270,9 +274,15 @@ puts "https, no credential: " + through(bare, config, secure + "/echo?x=4")
 puts "http, no credential: " + said(HTTP.request("GET", plain + "/echo?x=5", proxy: bare, timeout_ms: 20000))
 puts "https, a wrong credential: " + through("http://gate:wrong@127.0.0.1:#{args[0]}", config, secure + "/echo?x=6")
 # WebSockets through the proxy: a CONNECT tunnel for ws:// as for wss://.
-puts "ws: " + talked(WebSocket.connect("ws://127.0.0.1:#{args[1]}/ws", proxy: proxy))
-puts "wss: " + talked(WebSocket.connect("wss://localhost:#{args[2]}/ws", proxy: proxy))
-puts "ws, no credential: " + talked(WebSocket.connect("ws://127.0.0.1:#{args[1]}/ws", proxy: bare))
+plain_ws = WebSocket.new
+puts "ws: " + talked(plain_ws.connect("ws://127.0.0.1:#{args[1]}/ws", proxy: proxy))
+secure_ws = WebSocket.new
+# The TLS inside the tunnel trusts this gate's root, as `through` does.
+trusting = HTTPClient.new(tls: config)
+puts "wss: " + talked(secure_ws.connect("wss://localhost:#{args[2]}/ws", proxy: proxy, client: trusting))
+trusting.close
+bare_ws = WebSocket.new
+puts "ws, no credential: " + talked(bare_ws.connect("ws://127.0.0.1:#{args[1]}/ws", proxy: bare))
 RIS
 # proxy_up / proxy_down: the proxy and the origin started and stopped,
 # their ports in PPORT, HPORT and SPORT, the proxy's log emptied.

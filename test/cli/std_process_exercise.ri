@@ -633,33 +633,47 @@ group do |g|
       puts "  refused with EMFILE, not permission denied"
 
       puts "== a TERM sent to a child as it starts is the child's"
-      # A sibling shell TERMs every child of this program, over and over,
-      # while this program waits for a TERM of its own and starts children
-      # one after another. One caught between its clone and its execve ran
-      # this program's handler, which told this program's Signal.wait.
-      killer = "while :; do for t in /proc/$PPID/task/*/children; do kids=; read -r kids < \"$t\"; " \
-               "for k in $kids; do [ \"$k\" = $$ ] || kill -TERM \"$k\" 2>/dev/null; done; done; done"
+      # A sibling shell TERMs each child of this program once, writing its
+      # pid down first, while this program waits for a TERM of its own (so
+      # its handler is installed) and starts sleeping children. A child the
+      # TERM met between its clone and its execve, with this program's
+      # handler still in place, ran the handler and lived on: a child the
+      # shell named that then ended 0 is that child. A child the shell
+      # never saw proves nothing and is started again.
+      named = "#{directory_of(me)}/iyi-process-termed.txt"
+      File.write(named, "")
+      killer = "seen=' '; while :; do for t in /proc/$PPID/task/*/children; do kids=; read -r kids < \"$t\"; " \
+               "for k in $kids; do [ \"$k\" = $$ ] && continue; case \"$seen\" in *\" $k \"*) continue;; esac; " \
+               "seen=\"$seen$k \"; echo $k >> \"$0\"; kill -TERM \"$k\" 2>/dev/null; done; done; done"
       spawned = 0
-      heard_term = false
+      termed = 0
+      lived = 0
       group do |h|
-        waiter = h.spawn do
-          got = Signal.wait(Signal::TERM)
-          got.is_a?(Cancelled) ? 0 : 1
+        h.spawn do
+          Signal.wait(Signal::TERM)
+          0
         end
         h.spawn do
-          Process.run("/bin/sh", ["-c", killer])
+          Process.run("/bin/sh", ["-c", killer, named])
           0
         end
         sleep(100)
-        while spawned < 1000 && !waiter.done?
-          Process.run("/bin/true")
+        while termed < 20 && spawned < 200 && lived == 0
+          child = started_child(Process.spawn("/bin/sleep", ["2"], output: Redirect::Null), "sleep")
+          pid = child.pid
+          ended = waited(child.wait, "sleep")
           spawned = spawned + 1
+          if File.read(named).split('\n').includes?(pid.to_s)
+            termed = termed + 1
+            lived = lived + 1 if ended.signal == 0
+          end
         end
         h.cancel_children
-        heard_term = waiter.value == 1
       end
-      bail("this program's Signal.wait heard a TERM sent to a child, after #{spawned} children") if heard_term
-      puts "  #{spawned} children started under a stream of TERMs, and none reached this program"
+      File.delete(named)
+      bail("this program's handler heard a TERM sent to a child, which lived on (#{lived} of #{termed})") if lived > 0
+      bail("only #{termed} of #{spawned} children were sent a TERM") if termed < 20
+      puts "  #{termed} children each sent one TERM as they started, and every one ended by it"
     {% end %}
   {% end %}
 

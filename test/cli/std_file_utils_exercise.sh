@@ -437,8 +437,15 @@ PY
     status=1
     return
   fi
-  TEST_SANDBOX="$dir/sandbox" FILE_UTILS_OTHER_DEVICE="$OTHER" timeout 300 "$dir/program" >"$dir/out" 2>&1
+  # A proof job runs after the script's trap removed its /dev/shm
+  # directory: the job makes its own second device.
+  local other="$OTHER"
+  if [ -n "$other" ] && [ ! -d "$other" ]; then
+    other="$(mktemp -d /dev/shm/iyi_file_utils.XXXXXX)"
+  fi
+  TEST_SANDBOX="$dir/sandbox" FILE_UTILS_OTHER_DEVICE="$other" timeout 300 "$dir/program" >"$dir/out" 2>&1
   local code=$?
+  [ "$other" = "$OTHER" ] || rm -rf "$other"
   chmod -R u+w "$dir" 2>/dev/null
   rm -rf "$dir/sandbox"
   if [ "$code" -eq 0 ]; then

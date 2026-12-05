@@ -109,7 +109,10 @@ class Scripted
         @socket.close
         return
       when "SILENT"
-        # Stay silent until the timed-out client closes its connection.
+        # Close after the client's 500 ms deadline. Without a read
+        # timeout the client then gets EOF, a named assertion failure,
+        # instead of hanging the mutation proof until its job limit.
+        @socket.read_timeout_ms = 1500
         @socket.read(1)
         @socket.close
         return
