@@ -29,7 +29,8 @@ import std/indexable
 
 import std/http::{HTTPClient, HTTPError, Response}
 import std/socket::{DnsUpstream, DnsLookup, IyiSocket, Resolver, SocketError}
-import std/tls::{TlsConfig, TlsEchKey, TlsError, TlsIdentity, TlsIdentitySource, TlsServer, TlsServerConfig}
+import std/hpke::{HpkeKem, HpkePrivateKey}
+import std/tls::{TlsConfig, TlsEchConfig, TlsEchKey, TlsError, TlsIdentity, TlsIdentitySource, TlsServer, TlsServerConfig}
 import std/dns::{DnsError, DnsTapeMessage, DnsTapeRecord}
 import std/udp::{UdpSocket}
 import std/x509::{RisCertificateStore, Certificate}
@@ -128,26 +129,31 @@ def push16(buf: Array(UInt8), value: Int32) -> Nil
 end
 
 # An HTTPS record's data: *priority*, *target* ("." for the root), and
-# *params*, each a key and its value, in increasing order of key.
-def https_data(priority: Int32, target: String, params: Array({Int32, Array(UInt8)}) = [] of {Int32, Array(UInt8)}) -> Array(UInt8)
+# *params*, the params written out (`param`), in increasing order of key.
+def https_data(priority: Int32, target: String, params: Array(UInt8) = [] of UInt8) -> Array(UInt8)
   buf = [] of UInt8
   push16(buf, priority)
   (target == "." ? [0_u8] : wire_name(target)).each { |byte| buf << byte }
-  params.each do |param|
-    push16(buf, param[0])
-    push16(buf, param[1].size)
-    param[1].each { |byte| buf << byte }
-  end
+  params.each { |byte| buf << byte }
   buf
 end
 
-def port_param(port: Int32) -> {Int32, Array(UInt8)}
-  value = [] of UInt8
-  push16(value, port)
-  {3, value}
+# A param as a record holds it: its *key*, the size of *value*, *value*.
+def param(key: Int32, value: Array(UInt8)) -> Array(UInt8)
+  buf = [] of UInt8
+  push16(buf, key)
+  push16(buf, value.size)
+  value.each { |byte| buf << byte }
+  buf
 end
 
-def alpn_param(ids: Array(String)) -> {Int32, Array(UInt8)}
+def port_param(port: Int32) -> Array(UInt8)
+  value = [] of UInt8
+  push16(value, port)
+  param(3, value)
+end
+
+def alpn_param(ids: Array(String)) -> Array(UInt8)
   value = [] of UInt8
   ids.each do |id|
     value << id.bytesize.to_u8
@@ -157,49 +163,119 @@ def alpn_param(ids: Array(String)) -> {Int32, Array(UInt8)}
       index = index + 1
     end
   end
-  {1, value}
+  param(1, value)
 end
 
-def ech_param(list: Array(UInt8)) -> {Int32, Array(UInt8)}
-  {5, list}
+def ech_param(list: Array(UInt8)) -> Array(UInt8)
+  param(5, list)
 end
 
-NO_DEFAULT_ALPN = {2, [] of UInt8}
+def no_default_alpn -> Array(UInt8)
+  param(2, [] of UInt8)
+end
 
 # The zone this program serves, which each check sets: the HTTPS records
 # of a name, the names with an A record (127.0.0.1), the names whose HTTPS
 # question is answered SERVFAIL; and every question asked, "name/TYPE".
+# It keeps text alone, each part growing in place on its owner's tape:
+# the orders, one a line, read back from the last that bears on a
+# question; and the questions, a "|" where `clear` started them afresh.
 class Zone
-  getter https = {} of String => Array(Array(UInt8))
-  getter addressed = [] of String
-  getter failing = [] of String
-  getter asked = [] of String
+  @orders = ""
+  @asked = ""
 
   # An order from the checks' task, which cannot touch this zone while
   # its task owns it (SPEC 5.1): "set NAME HEX...", "fail NAME",
   # "unfail", "clear" or "asked", answered "ok" or the questions asked.
   def order(text: String) -> String
-    words = text.split(' ')
-    case words[1]
-    when "set"
-      records = [] of Array(UInt8)
-      words.each_with_index do |word, i|
-        next if i < 3
-        bytes = [] of UInt8
-        (word.bytesize // 2).times { |k| bytes << word[k * 2, 2].to_i(16).to_u8 }
-        records << bytes
-      end
-      @https[words[2]] = records
-    when "fail"
-      @failing << words[2]
-    when "unfail"
-      @failing.clear
-    when "clear"
-      @asked.clear
-    when "asked"
-      return @asked.join(" ")
+    kind = text.split(' ')[1]
+    if kind == "clear"
+      @asked << "|"
+    elsif kind == "asked"
+      return last_part(@asked, '|').strip
+    else
+      @orders << text[6, text.bytesize - 6] << "\n"
     end
     "ok"
+  end
+
+  # The part of *text* after its last *mark*.
+  private def last_part(text: String, mark: Char) -> String
+    at = text.rindex(mark)
+    at ? text[at + 1, text.bytesize - at - 1] : text
+  end
+
+  # Where the last order's line that starts with *head* begins in the
+  # orders, after an "unfail" when *since_unfail*: -1 when none does. An
+  # index, not a view: the orders grow while it is read.
+  private def last_line(head: String, since_unfail: Bool) -> Int32
+    found = -1
+    at = 0
+    while at < @orders.bytesize
+      stop = at
+      while @orders.byte_at(stop) != '\n'.ord
+        stop = stop + 1
+      end
+      found = -1 if since_unfail && starts_at?(at, "unfail\n")
+      found = at if starts_at?(at, head)
+      at = stop + 1
+    end
+    found
+  end
+
+  # Whether the orders hold *text* at *at*.
+  private def starts_at?(at: Int32, text: String) -> Bool
+    return false if at + text.bytesize > @orders.bytesize
+    text.bytesize.times { |i| return false unless @orders.byte_at(at + i) == text.byte_at(i) }
+    true
+  end
+
+  # The records the last "set" of *name* holds, appended to *buf* as
+  # an answer's records of *type*; how many.
+  private def put_records(name: String, type: Int32, buf: Array(UInt8)) -> Int32
+    start = last_line("set #{name} ", false)
+    return 0 if start < 0
+    count = 0
+    # Each word after the name: a record's data in hex.
+    at = start + 4 + name.bytesize + 1
+    while at < @orders.bytesize && @orders.byte_at(at - 1) != '\n'.ord
+      stop = at
+      while @orders.byte_at(stop) != ' '.ord && @orders.byte_at(stop) != '\n'.ord
+        stop = stop + 1
+      end
+      size = (stop - at) // 2
+      buf << 0xC0_u8
+      buf << 12_u8
+      push16(buf, type)
+      push16(buf, 1)
+      push16(buf, 0)
+      push16(buf, 60)
+      push16(buf, size)
+      size.times { |k| buf << (hex_digit(@orders.byte_at(at + k * 2)) * 16 + hex_digit(@orders.byte_at(at + k * 2 + 1))).to_u8 }
+      count = count + 1
+      at = stop + 1
+    end
+    count
+  end
+
+  # Whether the last "addressed" order names *name*.
+  private def addressed?(name: String) -> Bool
+    start = last_line("addressed ", false)
+    return false if start < 0
+    at = start + 10
+    while at < @orders.bytesize && @orders.byte_at(at - 1) != '\n'.ord
+      stop = at
+      while @orders.byte_at(stop) != ' '.ord && @orders.byte_at(stop) != '\n'.ord
+        stop = stop + 1
+      end
+      return true if stop - at == name.bytesize && starts_at?(at, name)
+      at = stop + 1
+    end
+    false
+  end
+
+  private def hex_digit(byte: UInt8) -> Int32
+    byte >= 'a'.ord ? byte.to_i32 - 'a'.ord + 10 : byte.to_i32 - '0'.ord
   end
 
   # The answer to *query*: its header and question, and the records -
@@ -213,22 +289,30 @@ class Zone
     return nil if question.nil?
     name = parsed.question_name.downcase
     type = parsed.question_type
-    @asked << "#{name}/#{type == DnsTapeRecord::A ? "A" : (type == DnsTapeRecord::AAAA ? "AAAA" : (type == DnsTapeRecord::HTTPS ? "HTTPS" : type.to_s))}"
-    records = [] of Array(UInt8)
+    @asked << " " << name << "/" << (type == DnsTapeRecord::A ? "A" : (type == DnsTapeRecord::AAAA ? "AAAA" : (type == DnsTapeRecord::HTTPS ? "HTTPS" : type.to_s)))
     rcode = 0
-    if type == DnsTapeRecord::HTTPS
-      rcode = 2 if @failing.includes?(name)
-      records = @https[name]? || records
-    elsif type == DnsTapeRecord::A && @addressed.includes?(name)
-      records = [[127_u8, 0_u8, 0_u8, 1_u8]]
+    rcode = 2 if type == DnsTapeRecord::HTTPS && last_line("fail #{name}\n", true) >= 0
+    addressed = type == DnsTapeRecord::A && addressed?(name)
+    records = [] of UInt8
+    count = 0
+    if rcode == 0 && type == DnsTapeRecord::HTTPS
+      count = put_records(name, type, records)
+    elsif addressed
+      records << 0xC0_u8 << 12_u8
+      push16(records, type)
+      push16(records, 1)
+      push16(records, 0)
+      push16(records, 60)
+      push16(records, 4)
+      records << 127_u8 << 0_u8 << 0_u8 << 1_u8
+      count = 1
     end
-    records = [] of Array(UInt8) unless rcode == 0
     buf = [] of UInt8
     buf << query[0]
     buf << query[1]
     push16(buf, 0x8180 | rcode)
     push16(buf, 1)
-    push16(buf, records.size)
+    push16(buf, count)
     push16(buf, 0)
     push16(buf, 0)
     index = 12
@@ -236,16 +320,7 @@ class Zone
       buf << query[index]
       index = index + 1
     end
-    records.each do |data|
-      buf << 0xC0_u8
-      buf << 12_u8
-      push16(buf, type)
-      push16(buf, 1)
-      push16(buf, 0)
-      push16(buf, 60)
-      push16(buf, data.size)
-      data.each { |byte| buf << byte }
-    end
+    records.each { |byte| buf << byte }
     String.build(buf.size) { |writer| buf.each { |byte| writer.push(byte) } }
   end
 end
@@ -305,35 +380,91 @@ class ZoneLink
     nil
   end
 
-  def asked -> Array(String)
-    said = say("ORDER asked")
-    said.empty? ? [] of String : said.split(' ')
+  # The questions asked, "name/TYPE" each, a space between.
+  def asked -> String
+    say("ORDER asked")
   end
 end
 
-# What the TLS server saw, and how it is to answer: the configurations the
-# next connections are made under, in turn, before its own; the protocols
-# the last ClientHello offered; and how many connections it took.
+# A plan for the TLS server's next connections, sent by the checks'
+# task: 0 none, 1 the two servers that disagree, 2 the keyless one; 3
+# each connection in a task of its own, 4 one at a time again.
+record PlanOrder, plan: Int32
+
+# The TLS server's ECH key, written once before the tasks start: its
+# ECHConfigList and private key, program data each connection's task
+# reads to build the key on its own tape (SPEC 5.1).
+class ServerKey
+  @@list = ""
+  @@private = ""
+
+  def self.list -> String
+    @@list
+  end
+
+  def self.private -> String
+    @@private
+  end
+
+  def self.set(list: Array(UInt8), key: Array(UInt8)) -> Nil
+    @@list = String.build { |w| list.each { |byte| w.push(byte) } }.copy_to(Program.tape)
+    @@private = String.build { |w| key.each { |byte| w.push(byte) } }.copy_to(Program.tape)
+    nil
+  end
+end
+
+# What the TLS server saw: the protocols each ClientHello offered, the
+# last one's after the last "|" (the text grows in place).
 class Seen
-  property plans = [] of TlsServerConfig
-  property offered = "-"
-  property connections = 0
+  @offered = ""
+
+  # The protocols the last ClientHello offered, "-" for none or before
+  # the first.
+  def offered -> String
+    at = @offered.rindex('|')
+    at ? @offered[at + 1, @offered.bytesize - at - 1] : "-"
+  end
 
   # The source notes the ALPN offer and leaves the choice to the config.
   include TlsIdentitySource
 
   def identity_for(server_name: String?, alpn: Array(String)?, left_ms: Int32?) -> TlsIdentity | TlsError | Nil
-    @offered = alpn ? alpn.join(",") : "-"
+    @offered << "|" << (alpn ? alpn.join(",") : "-")
     nil
   end
 end
 
 # One connection to the TLS server listening as *id*: the handshake under
-# the next of *seen*'s plans, or *config*, then each request answered with
-# what the server saw, until the client closes.
-def serve_one(socket: IyiSocket, id: Int32, config: TlsServerConfig, seen: Seen) -> Nil
-  seen.connections = seen.connections + 1
-  under = seen.plans.shift? || config
+# the configuration of *kind* - 0 the server's own, with ServerKey; 1 and
+# 2 the two servers that disagree, each turning down the other's config
+# and sending its own; 3 one that holds no ECH keys, so that it turns
+# every encrypted ClientHello down and sends no configs to retry with -
+# then each request answered with what the server saw, until the client
+# closes.
+def serve_one(socket: IyiSocket, id: Int32, kind: Int32) -> Nil
+  seen = Seen.new
+  inner_identity = TlsIdentity.new(INNER_CERT_PEM + ROOT_PEM, INNER_KEY_PEM)
+  public_identity = TlsIdentity.new(PUBLIC_CERT_PEM + ROOT_PEM, PUBLIC_KEY_PEM)
+  under = TlsServerConfig.new(inner_identity)
+  keys = [] of TlsEchKey
+  if kind == 0
+    configs = TlsEchConfig.parse_list(ServerKey.list.bytes).as(Array(TlsEchConfig))
+    secret = HpkePrivateKey.from_bytes(HpkeKem::X25519Sha256, ServerKey.private).as(HpkePrivateKey)
+    keys << TlsEchKey.new(configs[0], secret)
+  elsif kind < 3
+    keys << TlsEchKey.generate("public.test", kind + 1).or_panic
+  end
+  under.add_identity(public_identity)
+  under.alpn = ["http/1.1"]
+  under.ech_keys = keys
+  under.identity_source = seen
+  answer_on(socket, id, under, seen)
+end
+
+# One connection to the TLS server listening as *id*: the handshake under
+# *under*, whose identity source is *seen*, then each request answered
+# with what the server saw, until the client closes.
+def answer_on(socket: IyiSocket, id: Int32, under: TlsServerConfig, seen: Seen) -> Nil
   conn = TlsServer.new(socket, under)
   if conn.accept(5000, early_data: false)
     socket.close
@@ -341,13 +472,15 @@ def serve_one(socket: IyiSocket, id: Int32, config: TlsServerConfig, seen: Seen)
   end
   # This connection's ClientHello's, read before the next one's.
   offered = seen.offered
+  # What came so far grows in place; a request ends at each blank line.
   held = ""
+  answered = 0
   while true
     got = conn.read
     break if got.is_a?(TlsError) || got.empty?
-    held = held + got
-    next unless held.includes?("\r\n\r\n")
-    held = ""
+    held << got
+    next unless held.split("\r\n\r\n").size - 1 > answered
+    answered = answered + 1
     body = "server=#{id} ech=#{conn.ech_accepted?} name=#{conn.server_name || "-"} outer=#{conn.outer_server_name || "-"} " +
            "alpn=#{conn.alpn_protocol || "-"} resumed=#{conn.resumed?} offered=#{offered}"
     conn.write("HTTP/1.1 200 OK\r\nContent-Length: #{body.bytesize}\r\n\r\n" + body)
@@ -357,9 +490,9 @@ end
 
 # `serve_one` in a task of its own in *g*: a kept connection waits on its
 # client while the next one is served.
-def serve_later(g: IyiGroup, socket: IyiSocket, id: Int32, config: TlsServerConfig, seen: Seen) -> Nil
+def serve_later(g: IyiGroup, socket: IyiSocket, id: Int32, kind: Int32) -> Nil
   g.spawn do
-    serve_one(socket, id, config, seen)
+    serve_one(socket, id, kind)
     0
   end
 end
@@ -377,37 +510,35 @@ def said(got: Response | HTTPError | SocketError | Cancelled, ports: Array({Int3
          in Cancelled
            "cancelled"
          end
-  ports.each { |port| text = replaced(text, port[0].to_s, port[1]) }
-  text
+  named(text, ports)
 end
 
-def configure_server(config: TlsServerConfig, public_identity: TlsIdentity,
-                     keys: Array(TlsEchKey), offered: Seen) -> Nil
-  config.add_identity(public_identity)
-  config.alpn = ["http/1.1"]
-  config.ech_keys = keys
-  config.identity_source = offered
+# *text* with each port of *ports* written as its name, in one pass.
+def named(text: String, ports: Array({Int32, String})) -> String
+  out = ""
+  at = 0
+  while at < text.bytesize
+    hit = -1
+    ports.each_with_index do |port, i|
+      digits = port[0].to_s
+      hit = i if hit < 0 && at + digits.bytesize <= text.bytesize && text[at, digits.bytesize] == digits
+    end
+    if hit >= 0
+      out << ports[hit][1]
+      at = at + ports[hit][0].to_s.bytesize
+    else
+      out << text[at, 1]
+      at = at + 1
+    end
+  end
+  out
 end
 
-key = TlsEchKey.generate("public.test", 1).or_panic
-list = TlsEchKey.config_list([key])
+
+made = TlsEchKey.generate("public.test", 1).or_panic
+list = TlsEchKey.config_list([made])
+ServerKey.set(list, made.private_key.bytes)
 stale = TlsEchKey.config_list([TlsEchKey.generate("public.test", 1).or_panic])
-seen = Seen.new
-inner_identity = TlsIdentity.new(INNER_CERT_PEM + ROOT_PEM, INNER_KEY_PEM)
-public_identity = TlsIdentity.new(PUBLIC_CERT_PEM + ROOT_PEM, PUBLIC_KEY_PEM)
-main = TlsServerConfig.new(inner_identity)
-configure_server(main, public_identity, [key], seen)
-# Two servers behind one address that disagree: each turns down the
-# other's config, and sends its own.
-first_of_two = TlsServerConfig.new(inner_identity)
-configure_server(first_of_two, public_identity, [TlsEchKey.generate("public.test", 2).or_panic], seen)
-second_of_two = TlsServerConfig.new(inner_identity)
-configure_server(second_of_two, public_identity, [TlsEchKey.generate("public.test", 3).or_panic], seen)
-# A server that holds no ECH keys: it turns every encrypted ClientHello
-# down and sends no configs to retry with.
-keyless = TlsServerConfig.new(inner_identity)
-configure_server(keyless, public_identity, [] of TlsEchKey, seen)
-
 listener = IyiSocket.listen("127.0.0.1", 0)
 port = listener.local_port
 # A second server, which a record the client cannot use names.
@@ -419,8 +550,7 @@ dead_port = nobody.local_port
 nobody.close
 dns = UdpSocket.bind("127.0.0.1", 0)
 zone = Zone.new
-zone.addressed << "inner.test"
-zone.addressed << "svc.test"
+zone.order("ORDER addressed inner.test svc.test")
 ports = [{other_port, "OTHER"}, {dead_port, "DEAD"}, {port, "PORT"}, {dns.local_port, "DNS"}]
 plain = Resolver.new(["127.0.0.1:#{dns.local_port}"], timeout_ms: 2000, attempts: 1)
 # The DNS task owns `zone` while the group runs (SPEC 5.1): the upstream
@@ -456,34 +586,89 @@ group do |g|
     dns.close
     0
   end
-  # One task per listener, each its own (SPEC 5.1).
+  # One task per listener, each its own (SPEC 5.1). The first one's
+  # plans for its next connections come from the checks' task by message
+  # (SPEC 5.2), read before each connection. It serves one connection at
+  # a time, under configurations of its own, so that a ticket one sent
+  # resumes the next; a check whose client keeps a connection while it
+  # makes another turns on connections in tasks of their own, each under
+  # a configuration of its own (orders 3 and 4).
   g.spawn do
-    while true
-      socket = listener.accept
-      break unless socket.is_a?(IyiSocket)
-      serve_later(g, socket, 1, main, seen)
+    seen = Seen.new
+    inner_identity = TlsIdentity.new(INNER_CERT_PEM + ROOT_PEM, INNER_KEY_PEM)
+    public_identity = TlsIdentity.new(PUBLIC_CERT_PEM + ROOT_PEM, PUBLIC_KEY_PEM)
+    configs = TlsEchConfig.parse_list(ServerKey.list.bytes).as(Array(TlsEchConfig))
+    secret = HpkePrivateKey.from_bytes(HpkeKem::X25519Sha256, ServerKey.private).as(HpkePrivateKey)
+    main = TlsServerConfig.new(inner_identity)
+    main.add_identity(public_identity)
+    main.alpn = ["http/1.1"]
+    main.ech_keys = [TlsEchKey.new(configs[0], secret)]
+    main.identity_source = seen
+    first_of_two = TlsServerConfig.new(inner_identity)
+    first_of_two.add_identity(public_identity)
+    first_of_two.alpn = ["http/1.1"]
+    first_of_two.ech_keys = [TlsEchKey.generate("public.test", 2).or_panic]
+    first_of_two.identity_source = seen
+    second_of_two = TlsServerConfig.new(inner_identity)
+    second_of_two.add_identity(public_identity)
+    second_of_two.alpn = ["http/1.1"]
+    second_of_two.ech_keys = [TlsEchKey.generate("public.test", 3).or_panic]
+    second_of_two.identity_source = seen
+    keyless = TlsServerConfig.new(inner_identity)
+    keyless.add_identity(public_identity)
+    keyless.alpn = ["http/1.1"]
+    keyless.identity_source = seen
+    plans = [] of Int32
+    spawning = false
+    group do |connections|
+      while true
+        socket = listener.accept
+        break unless socket.is_a?(IyiSocket)
+        while true
+          order = RisBoard.poll(PlanOrder)
+          break if order.is_a?(Cancelled)
+          got, ok = order
+          break unless ok && got
+          plans.clear if got.plan <= 2
+          plans << 1 << 2 if got.plan == 1
+          plans << 3 if got.plan == 2
+          spawning = true if got.plan == 3
+          spawning = false if got.plan == 4
+        end
+        kind = plans.shift? || 0
+        if spawning
+          serve_later(connections, socket, 1, kind)
+        else
+          answer_on(socket, 1, kind == 1 ? first_of_two : (kind == 2 ? second_of_two : (kind == 3 ? keyless : main)), seen)
+        end
+      end
     end
     listener.close
     0
   end
   g.spawn do
-    while true
-      socket = other_listener.accept
-      break unless socket.is_a?(IyiSocket)
-      serve_later(g, socket, 2, main, seen)
+    group do |connections|
+      while true
+        socket = other_listener.accept
+        break unless socket.is_a?(IyiSocket)
+        serve_later(connections, socket, 2, 1)
+      end
     end
     other_listener.close
     0
   end
   g.spawn do
     link = ZoneLink.new(dns_port)
+    # The server serves one connection at a time: each client is closed
+    # once its check is done.
     # Not asked for: no HTTPS question goes out, and the connection is the
     # one made without records, a GREASE encrypted_client_hello in it.
-    link.set(asked, [https_data(1, TARGET, [alpn_param(["h2"]), ech_param(list)])])
+    link.set(asked, [https_data(1, TARGET, alpn_param(["h2"]) + ech_param(list))])
     link.say("ORDER clear")
     off = HTTPClient.new(tls: base, resolver: plain)
-    check("off by default", "#{said(off.get(origin), ports)}, HTTPS asked #{link.asked.count(&.ends_with?("/HTTPS"))} times",
+    check("off by default", "#{said(off.get(origin), ports)}, HTTPS asked #{link.asked.split(' ').count(&.ends_with?("/HTTPS"))} times",
       "server=1 ech=false name=inner.test outer=- alpn=http/1.1 resumed=false offered=http/1.1,h2, HTTPS asked 0 times", failures)
+    off.close
 
     # Asked for: the record's ech encrypts the ClientHello, the server
     # opens it and answers for the name inside; its alpn goes first in the
@@ -491,68 +676,75 @@ group do |g|
     client = HTTPClient.new(tls: base, resolver: plain)
     client.use_https_records = true
     link.say("ORDER clear")
-    check("ech", "#{said(client.get(origin), ports)}; asked #{replaced(link.asked.join(" "), port.to_s, "PORT")}",
+    check("ech", "#{said(client.get(origin), ports)}; asked #{replaced(link.asked, port.to_s, "PORT")}",
       "server=1 ech=true name=inner.test outer=public.test alpn=http/1.1 resumed=false offered=h2,http/1.1; asked _PORT._https.inner.test/HTTPS inner.test/A inner.test/AAAA", failures)
+    client.close
 
     # The origin on 443, aliased to svc.test, whose record names the port:
     # the connection goes to svc.test's address and the record's port,
     # and is still for inner.test.
     link.set("inner.test", [https_data(0, "svc.test")])
-    link.set("svc.test", [https_data(1, ".", [port_param(port), ech_param(list)])])
+    link.set("svc.test", [https_data(1, ".", port_param(port) + ech_param(list))])
     link.say("ORDER clear")
     aliased = HTTPClient.new(tls: base, resolver: plain)
     aliased.use_https_records = true
-    check("alias, target and port", "#{said(aliased.get("https://inner.test/"), ports)}; asked #{link.asked.join(" ")}",
+    check("alias, target and port", "#{said(aliased.get("https://inner.test/"), ports)}; asked #{link.asked}",
       "server=1 ech=true name=inner.test outer=public.test alpn=http/1.1 resumed=false offered=http/1.1,h2; asked inner.test/HTTPS svc.test/HTTPS svc.test/A svc.test/AAAA", failures)
+    aliased.close
 
     # A config the server no longer holds: turned down, its certificate
     # checked for public.test, with the server's own configs to retry
     # with - and the retry, on a new connection, is taken.
-    link.set(asked, [https_data(1, TARGET, [ech_param(stale)])])
+    link.set(asked, [https_data(1, TARGET, ech_param(stale))])
     retrying = HTTPClient.new(tls: base, resolver: plain, idle: 0)
     retrying.use_https_records = true
     check("retry", "#{said(retrying.get(origin), ports)}, #{retrying.connections_made} connections",
       "server=1 ech=true name=inner.test outer=public.test alpn=http/1.1 resumed=false offered=http/1.1,h2, 2 connections", failures)
+    retrying.close
 
     # Two servers behind the address that each turn down the other's
     # configs: the retry is turned down too, and that is the failure - no
     # third connection (RFC 9849 section 6.1.6).
-    seen.plans = [first_of_two, second_of_two]
+    RisBoard.post(PlanOrder.new(1))
     twice = HTTPClient.new(tls: base, resolver: plain, idle: 0)
     twice.use_https_records = true
     turned = said(twice.get(origin), ports)
-    seen.plans.clear
+    RisBoard.post(PlanOrder.new(0))
     refused = turned.includes?("did not take the encrypted ClientHello") && turned.ends_with?("(ech_required)")
     check("retried once", "#{refused ? "ech_required" : turned}, #{twice.connections_made} connections", "ech_required, 2 connections", failures)
+    twice.close
 
     # A server with no keys sends no configs to retry with, which turns
     # ECH off there: the retry goes without it.
-    link.set(asked, [https_data(1, TARGET, [ech_param(list)])])
-    seen.plans = [keyless]
+    link.set(asked, [https_data(1, TARGET, ech_param(list))])
+    RisBoard.post(PlanOrder.new(2))
     disabled = HTTPClient.new(tls: base, resolver: plain, idle: 0)
     disabled.use_https_records = true
     check("ech turned off", "#{said(disabled.get(origin), ports)}, #{disabled.connections_made} connections",
       "server=1 ech=false name=inner.test outer=- alpn=http/1.1 resumed=false offered=http/1.1,h2, 2 connections", failures)
-    seen.plans.clear
+    disabled.close
+    RisBoard.post(PlanOrder.new(0))
 
     # A record whose protocols the client has none of is passed over: the
     # first names the other server, for h3 alone.
-    link.set(asked, [https_data(1, TARGET, [alpn_param(["h3"]), NO_DEFAULT_ALPN, port_param(other_port), ech_param(list)]),
-                         https_data(2, TARGET, [alpn_param(["h2"]), ech_param(list)])])
+    link.set(asked, [https_data(1, TARGET, alpn_param(["h3"]) + no_default_alpn + port_param(other_port) + ech_param(list)),
+                         https_data(2, TARGET, alpn_param(["h2"]) + ech_param(list))])
     passing = HTTPClient.new(tls: base, resolver: plain, idle: 0)
     passing.use_https_records = true
     check("an endpoint of no protocol the client has", said(passing.get(origin), ports),
       "server=1 ech=true name=inner.test outer=public.test alpn=http/1.1 resumed=false offered=h2,http/1.1", failures)
+    passing.close
 
     # Every endpoint encrypted: one that does not connect is the request's
     # failure, not a fall back to the origin in the clear (RFC 9848 5.1);
     # without ech the origin is tried after it.
-    link.set(asked, [https_data(1, TARGET, [port_param(dead_port), ech_param(list)])])
+    link.set(asked, [https_data(1, TARGET, port_param(dead_port) + ech_param(list))])
     reliant = HTTPClient.new(tls: base, resolver: plain, idle: 0)
     reliant.use_https_records = true
     stopped = said(reliant.get(origin), ports)
     check("no fallback past ech", stopped.includes?("connection refused") ? "connection refused" : stopped, "connection refused", failures)
-    link.set(asked, [https_data(1, TARGET, [port_param(dead_port)])])
+    reliant.close
+    link.set(asked, [https_data(1, TARGET, port_param(dead_port))])
     optional = HTTPClient.new(tls: base, resolver: plain, idle: 0)
     optional.use_https_records = true
     check("fallback without ech", said(optional.get(origin), ports),
@@ -565,11 +757,13 @@ group do |g|
     link.set(asked, [] of Array(UInt8))
     check("no records", said(optional.get(origin), ports),
       "server=1 ech=false name=inner.test outer=- alpn=http/1.1 resumed=true offered=http/1.1,h2", failures)
+    optional.close
     link.say("ORDER fail #{asked}")
     fallen = HTTPClient.new(tls: base, resolver: plain)
     fallen.use_https_records = true
     check("SERVFAIL in the clear", said(fallen.get(origin), ports),
       "server=1 ech=false name=inner.test outer=- alpn=http/1.1 resumed=false offered=http/1.1,h2", failures)
+    fallen.close
 
     # Over an encrypted upstream: the records come as they do in the
     # clear, and a failure is the request's (RFC 9460 section 3.1).
@@ -578,9 +772,10 @@ group do |g|
     failed = said(secured.get(origin), ports)
     check("SERVFAIL over an encrypted upstream", failed.includes?("SERVFAIL") && failed.includes?("not passed over") ? "refused" : failed, "refused", failures)
     link.say("ORDER unfail")
-    link.set(asked, [https_data(1, TARGET, [alpn_param(["h2"]), ech_param(list)])])
+    link.set(asked, [https_data(1, TARGET, alpn_param(["h2"]) + ech_param(list))])
     check("ech over an encrypted upstream", said(secured.get(origin), ports),
       "server=1 ech=true name=inner.test outer=public.test alpn=http/1.1 resumed=false offered=h2,http/1.1", failures)
+    secured.close
 
     # The record's configuration is made once: a kept connection carries
     # the next request, and a new one resumes by the ticket the first was
@@ -591,15 +786,19 @@ group do |g|
     again = said(kept.get(origin), ports)
     check("kept", "#{again}, #{kept.connections_made} made, #{kept.connections_reused} reused",
       "server=1 ech=true name=inner.test outer=public.test alpn=http/1.1 resumed=false offered=h2,http/1.1, 1 made, 1 reused", failures)
+    kept.close
     resuming = HTTPClient.new(tls: base, resolver: plain, idle: 0)
     resuming.use_https_records = true
     resuming.get(origin)
     check("resumed", said(resuming.get(origin), ports),
       "server=1 ech=true name=inner.test outer=public.test alpn=http/1.1 resumed=true offered=h2,http/1.1", failures)
+    resuming.close
 
     # A connection made in the clear is not taken under the record's ech,
     # and one made under it is not taken once records are off: the one
     # made in the clear is again.
+    # Its connections are kept while it makes others: each in a task.
+    RisBoard.post(PlanOrder.new(3))
     turning = HTTPClient.new(tls: base, resolver: plain)
     clear = said(turning.get(origin), ports)
     turning.use_https_records = true
@@ -610,6 +809,8 @@ group do |g|
       "server=1 ech=false name=inner.test outer=- alpn=http/1.1 resumed=false offered=http/1.1,h2 / " +
       "server=1 ech=true name=inner.test outer=public.test alpn=http/1.1 resumed=false offered=h2,http/1.1 / " +
       "server=1 ech=false name=inner.test outer=- alpn=http/1.1 resumed=false offered=http/1.1,h2, 2 made, 1 reused", failures)
+    turning.close
+    RisBoard.post(PlanOrder.new(4))
     # Nor a ticket: the one sent in the clear is not offered inside ECH,
     # nor the one sent inside it in a ClientHello that names the server in
     # the clear.
@@ -623,10 +824,13 @@ group do |g|
       "server=1 ech=false name=inner.test outer=- alpn=http/1.1 resumed=false offered=http/1.1,h2 / " +
       "server=1 ech=true name=inner.test outer=public.test alpn=http/1.1 resumed=false offered=h2,http/1.1 / " +
       "server=1 ech=false name=inner.test outer=- alpn=http/1.1 resumed=false offered=http/1.1,h2, 0 resumed", failures)
+    ticketed.close
 
     # ech_configs assigned in place, in a configuration of the client's
     # own (`TlsMadeUnder`): the connection kept from before, made in the
     # clear, does not carry the request that asks for ECH.
+    # Its connections are kept while it makes others: each in a task.
+    RisBoard.post(PlanOrder.new(3))
     own = TlsConfig.new
     own.roots = base.roots
     own.alpn = ["http/1.1"]
@@ -637,8 +841,9 @@ group do |g|
     check("ech_configs assigned in place", "#{before} / #{after}, #{mine.connections_made} made",
       "server=1 ech=false name=inner.test outer=- alpn=http/1.1 resumed=false offered=http/1.1 / " +
       "server=1 ech=true name=inner.test outer=public.test alpn=http/1.1 resumed=false offered=http/1.1, 2 made", failures)
+    mine.close
+    RisBoard.post(PlanOrder.new(4))
 
-    [off, client, aliased, retrying, twice, disabled, passing, reliant, optional, fallen, secured, kept, resuming, turning, ticketed, mine].each(&.close)
     g.cancel_children
     0
   end

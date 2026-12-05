@@ -228,11 +228,15 @@ end
 def talked(got: WebSocket | Cancelled | SocketError | HTTPError | WebSocketError) -> String
   return "cancelled" if got.is_a?(Cancelled)
   return got.message unless got.is_a?(WebSocket)
-  first = heard(got.receive)
+  # A message views the WebSocket's buffer, which the next receive
+  # refills: each is written out before it.
+  out = ""
+  out << heard(got.receive)
   got.send("hello").or_panic
-  second = heard(got.receive)
+  out << " | "
+  out << heard(got.receive)
   got.close
-  first + " | " + second
+  out
 end
 
 args = Program.args
@@ -273,7 +277,10 @@ puts "https, a wrong credential: " + through("http://gate:wrong@127.0.0.1:#{args
 plain_ws = WebSocket.new
 puts "ws: " + talked(plain_ws.connect("ws://127.0.0.1:#{args[1]}/ws", proxy: proxy))
 secure_ws = WebSocket.new
-puts "wss: " + talked(secure_ws.connect("wss://localhost:#{args[2]}/ws", proxy: proxy))
+# The TLS inside the tunnel trusts this gate's root, as `through` does.
+trusting = HTTPClient.new(tls: config)
+puts "wss: " + talked(secure_ws.connect("wss://localhost:#{args[2]}/ws", proxy: proxy, client: trusting))
+trusting.close
 bare_ws = WebSocket.new
 puts "ws, no credential: " + talked(bare_ws.connect("ws://127.0.0.1:#{args[1]}/ws", proxy: bare))
 RIS

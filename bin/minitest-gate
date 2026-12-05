@@ -9,8 +9,8 @@ here=$(cd "$(dirname "$0")/.." && pwd)
 rel=${here#"$HOME"/}
 rsync -a --delete --exclude .build --exclude .git "$here/" "minitest:$rel/"
 case $gate in
-  quick) cmd="RIS_PROOFS_BASE=HEAD timeout 600 test/ris/check.sh" ;;
-  full) cmd="timeout 900 test/ris/full.sh" ;;
+  quick) cmd="RIS_PROOFS_BASE=HEAD timeout 600 bash test/ris/check.sh" ;;
+  full) cmd="timeout 900 bash test/ris/full.sh" ;;
   *) echo "minitest-gate: quick or full" >&2; exit 2 ;;
 esac
 ssh minitest "cd ~/$rel &&

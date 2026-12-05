@@ -204,7 +204,7 @@ end
 
 import std/http::{HTTP, HTTPClient, Incoming, Outgoing, Response, Server, TlsStream, Upgraded}
 import std/socket::{IyiSocket, SocketError}
-import std/tls::{TlsIdentity, TlsClient, TlsConfig, TlsError, TlsServerConfig}
+import std/tls::{TlsIdentity, TlsClient, TlsConfig, TlsError, TlsServer, TlsServerConfig}
 import std/x509::{RisCertificateStore, Certificate}
 import std/file::{File}
 
@@ -385,6 +385,44 @@ if mode.empty?
     said << "\n"
   end
   check("the upgrades' last writes", said.finish.split("\n").reject(&.empty?).sorted.join(", "), "closed, closed", failures)
+  # A TLS goodbye on a socket closed under the connection: the server's
+  # close_notify is refused, not written to the closed socket, which
+  # `IyiSocket#write` answers by panicking.
+  under = IyiSocket.listen("127.0.0.1", 0)
+  under_port = under.local_port
+  goodbye = 1
+  group do |g|
+    server_task = g.spawn do
+      socket = under.accept
+      shut = 1
+      if socket.is_a?(IyiSocket)
+        identity = TlsIdentity.new(LEAF_PEM + ROOT_PEM, KEY_PEM)
+        server_config = TlsServerConfig.new(identity)
+        conn = TlsServer.new(socket, server_config)
+        if conn.accept(10000, early_data: false).nil?
+          conn.read
+          socket.close
+          refused = conn.close_write
+          shut = refused && refused.message.includes?("the socket under the connection is closed") ? 0 : 2
+        end
+        conn.abort
+      end
+      under.close
+      shut
+    end
+    pem_store_2 = RisCertificateStore.new
+    roots = pem_certs(pem_store_2, ROOT_PEM)
+    plain_config = TlsConfig.new
+    plain_config.roots = roots
+    client = TlsClient.new("localhost", plain_config)
+    if client.connect(under_port, 10000).nil?
+      client.write("hi")
+      client.read
+    end
+    client.close
+    goodbye = server_task.value.or(3)
+  end
+  check("a goodbye on a socket closed under the connection", goodbye.to_s, "0", failures)
   exit 1 unless failures.empty? && failed == 0
   puts "ALL CHECKS PASSED"
   exit 0

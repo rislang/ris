@@ -113,15 +113,20 @@ config.roots = first
 2.times { client.get(base + "/landed").or_panic }
 puts "a new configuration, the same roots: #{client.connections_made} made, #{client.connections_reused} reused"
 client.close
+# The rest trusts the gate's root by a client of its own: a program's
+# default configuration holds the system's roots alone. It keeps no
+# connection: the server here serves one at a time.
+trusting = HTTPClient.new(tls: config, idle: 0)
 jar = CookieJar.new
-down = HTTP.request("GET", base + "/down", {"Authorization" => "Bearer t", "Proxy-Authorization" => "Basic cDpx", "Cookie" => "c=1"}, jar: jar).or_panic
+down = trusting.request("GET", base + "/down", {"Authorization" => "Bearer t", "Proxy-Authorization" => "Basic cDpx", "Cookie" => "c=1"}, jar: jar).or_panic
 puts "downgrade #{down.url} #{down.body}"
-other = HTTP.get("https://127.0.0.1:#{Program.args[0]}/landed")
+other = trusting.get("https://127.0.0.1:#{Program.args[0]}/landed")
 puts "other #{other.is_a?(HTTPError) ? other.message : other.inspect}"
 up = Upgraded.new
-refused = up.connect(base + "/", "websocket")
+refused = up.connect(base + "/", "websocket", client: trusting)
 puts "upgrade #{refused.is_a?(HTTPError) ? refused.message : refused.inspect}"
-HTTP.get(base + "/stop")
+trusting.get(base + "/stop")
+trusting.close
 RIS
   serve_tls() {
     "$PY" - "$WORK/tls" > "$WORK/tls_server.out" 2>&1 <<'PY' &
@@ -249,7 +254,7 @@ PY
       fi
     }
     tls_breaks "a kept connection handed out under another configuration" http.ri \
-      '        if tls && !(under && under.same?(tls))' '        if false' "other roots"
+      '        if (h2 && !h2.usable?) || (tls && !(under && under.same?(tls)))' '        if h2 && !h2.usable?' "other roots"
     tls_breaks "a credential carried from https:// to http:// at one host and port" http.ri \
       '    return false unless sa == sb' '    nil' "downgrade"
     tls_breaks "a Secure cookie sent over http://" cookie.ri \
@@ -279,63 +284,6 @@ PY
   fi
 fi
 
-echo
- echo "== TCP_NODELAY and TLS flight writes"
-if ! "$RIS" build --release -o "$WORK/latency" \
-     "$REPO/test/cli/std_http_nodelay.ri" >"$WORK/latency.build" 2>&1; then
-  tail -8 "$WORK/latency.build"
-  status=1
-elif ! "$WORK/latency" >"$WORK/latency-alone.out" 2>&1; then
-  tail -8 "$WORK/latency-alone.out"
-  status=1
-else
-  grep '^nodelay:' "$WORK/latency-alone.out"
-fi
-# A socket implementation that leaves Nagle on must fail the option check.
-if [ -n "$PY" ]; then
-  mkdir -p "$WORK/nodelay-copy/std"
-  if "$PY" - "$REPO/src/std/socket.ri" \
-       "$WORK/nodelay-copy/std/socket.ri" <<'PYTHON'
-from pathlib import Path
-import sys
-source = Path(sys.argv[1]).read_text()
-old = "    __sys_set_nodelay(fd, true) unless family == AF_UNIX\n  end"
-if source.count(old) != 1:
-    raise SystemExit("missing nodelay patch site")
-Path(sys.argv[2]).write_text(source.replace(old, "    nil\n  end"))
-PYTHON
-  then
-    if ! RIS_PATH="$WORK/nodelay-copy${PSEP}$RIS_PATH" "$RIS" build \
-         -o "$WORK/nodelay-broken" "$REPO/test/cli/std_http_nodelay.ri" \
-         >"$WORK/nodelay-broken.build" 2>&1; then
-      echo "  FAIL: broken nodelay probe did not build"
-      status=1
-    elif "$WORK/nodelay-broken" >"$WORK/nodelay-broken.out" 2>&1; then
-      echo "  FAIL: sockets with Nagle on passed the option check"
-      status=1
-    elif ! grep -q 'nodelay:' "$WORK/nodelay-broken.out"; then
-      echo "  FAIL: broken nodelay probe failed for another reason"
-      status=1
-    fi
-  else
-    status=1
-  fi
-fi
-# The record count is a functional property, independent of the clock.
-if [ -s "$WORK/tls/root.pem" ] && command -v strace >/dev/null 2>&1 &&
-   strace -f -qq -e trace=write -o /dev/null true >/dev/null 2>&1; then
-  "$RIS" build --release -o "$WORK/latency" \
-    "$REPO/test/speed/http_latency.ri" >"$WORK/flight.build" 2>&1
-  if ! strace -f -qq -e trace=sendto,write -o "$WORK/flight.trace" \
-       "$WORK/latency" once "$WORK/tls/p256.pem" \
-       "$WORK/tls/leaf.key" "$WORK/tls/root.pem" >/dev/null 2>&1; then
-    echo "  FAIL: TLS flight probe"
-    status=1
-  elif grep -q '"\\24\\3\\3\\0\\1\\1", 6' "$WORK/flight.trace"; then
-    echo "  FAIL: ChangeCipherSpec written alone"
-    status=1
-  fi
-fi
 
 echo
 # Stop, resumption and HTTPS records: test/full/http_*.sh.

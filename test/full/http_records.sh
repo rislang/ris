@@ -117,8 +117,14 @@ else
   # "FAIL <line>:".
   records_breaks() {
     local label="$1" old="$2" new="$3" line="$4" module="${5:-http}" got
-    rm -rf "$WORK/recordsbreak" && mkdir -p "$WORK/recordsbreak/std"
-    if ! OLD="$old" NEW="$new" "$PY" - "$REPO/src/std/$module.ri" "$WORK/recordsbreak/std/$module.ri" <<'PY'
+    local B="$WORK/break$((++breaks))"
+    mkdir -p "$B/recordsbreak/std"
+    ( records_break_one "$@" ) >"$B/out" 2>&1 &
+  }
+  records_break_one() {
+    local label="$1" old="$2" new="$3" line="$4" module="${5:-http}" got
+    local status=0
+    if ! OLD="$old" NEW="$new" "$PY" - "$REPO/src/std/$module.ri" "$B/recordsbreak/std/$module.ri" <<'PY'
 import os, sys
 src = open(sys.argv[1], encoding="utf-8").read()
 if src.count(os.environ["OLD"]) != 1:
@@ -127,31 +133,44 @@ open(sys.argv[2], "w", encoding="utf-8", newline="\n").write(src.replace(os.envi
 PY
     then
       echo "  $label: the patch did not apply"
-      status=1
+      touch "$B/failed"
       return
     fi
-    if ! RIS_PATH="$WORK/recordsbreak${PSEP}$RIS_PATH" "$RIS" build -o "$WORK/records-broken" "$REPO/test/cli/std_http_https_records.ri" >"$WORK/records-broken.build" 2>&1; then
+    if ! RIS_PATH="$B/recordsbreak${PSEP}$RIS_PATH" "$RIS" build -o "$B/records-broken" "$REPO/test/cli/std_http_https_records.ri" >"$B/records-broken.build" 2>&1; then
       echo "  $label: the broken copy did not build"
-      sed -n '1,6p' "$WORK/records-broken.build" | sed 's/^/    /'
-      status=1
+      sed -n '1,6p' "$B/records-broken.build" | sed 's/^/    /'
+      touch "$B/failed"
       return
     fi
-    got="$(timeout 120 "$WORK/records-broken" 2>&1)"
+    got="$(timeout 120 "$B/records-broken" 2>&1)"
     if printf '%s\n' "$got" | grep -q "^FAIL $line:"; then
       echo "  $label: caught at \"$line\": $(printf '%s\n' "$got" | grep -m1 "^$line:" | cut -c1-110)"
     else
       echo "  $label: not caught at \"$line\""
       printf '%s\n' "$got" | grep '^FAIL' | sed 's/^/    /'
-      status=1
+      touch "$B/failed"
     fi
   }
+  breaks=0
   records_breaks "an HTTPS record's ech passed over" \
-    '        ech = bytes if configs.is_a?(Array(TlsEchConfig)) && configs.any? { |config| !config.hpke_suite.nil? }' '' "ech"
+    '        if configs.is_a?(Array(TlsEchConfig)) && configs.any? { |config| !config.hpke_suite.nil? }' '        if false' "ech"
   records_breaks "a turned-down ECH not retried" \
-    'if tls.is_a?(TlsError) && tls.alert == TlsAlert::ECH_REQUIRED && !config.ech_configs.nil? && address' \
-    'if tls.is_a?(TlsError) && tls.alert == TlsAlert::ECH_REQUIRED && !config.ech_configs.nil? && address && false' "retry"
+    'if problem && problem.alert == TlsAlert::ECH_REQUIRED && !config.ech_configs.nil? && address' \
+    'if problem && problem.alert == TlsAlert::ECH_REQUIRED && !config.ech_configs.nil? && address && false' "retry"
   records_breaks "the record's protocols not put first" \
-    'ordered = alpn.select { |protocol| listed.includes?(protocol) } + alpn.reject { |protocol| listed.includes?(protocol) }' 'ordered = alpn' "ech"
+    '        if listed.includes?(protocol)
+          protocols[protocol_at] = protocol
+          protocol_at += 1
+        end
+      end
+      alpn.each do |protocol|
+        unless listed.includes?(protocol)' '        if true
+          protocols[protocol_at] = protocol
+          protocol_at += 1
+        end
+      end
+      alpn.each do |protocol|
+        if false' "ech"
   records_breaks "an endpoint of no protocol the client has taken" \
     '      next unless spoken.any? { |protocol| offered.includes?(protocol) }' '' "an endpoint of no protocol the client has"
   records_breaks "the origin fallen back to past endpoints that all carry ech" \
@@ -161,13 +180,20 @@ PY
   records_breaks "a failed lookup over an encrypted upstream passed over" \
     'found.malformed? || resolver.upstreams.empty?' 'found.malformed? || true' "SERVFAIL over an encrypted upstream"
   records_breaks "a record's configuration made anew for each connection" \
-    'if found.nil? && held.ech == ech && held.alpn == alpn' 'if false' "resumed"
+    'elsif found.nil? && held.matches?(ech, alpn)' 'elsif false' "resumed"
   records_breaks "a connection kept from before records were asked for taken" \
     'current = keeping.https_current(origin, under)' 'current = keeping.https_current(origin, under) || under' "records turned on and off"
   # `TlsMadeUnder` is std/tls's, which std/http's kept connections and
   # tickets are both held to.
   records_breaks "ech_configs assigned in place not seen" \
-    '    return false unless @ech_configs == config.ech_configs' '' "ech_configs assigned in place" tls
+    '    return false unless ech_configs == config.ech_configs' '' "ech_configs assigned in place" tls
+  # The broken copies build at once, each in its own directory; their
+  # lines print in the order above.
+  wait
+  for i in $(seq 1 "$breaks"); do
+    cat "$WORK/break$i/out"
+    [ -e "$WORK/break$i/failed" ] && status=1
+  done
 fi
 
 echo

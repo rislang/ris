@@ -7375,7 +7375,9 @@ pub class TlsEchKey
     return TlsError.new("an ECH private key: #{key.message}") if key.is_a?(HpkeError)
     return TlsError.new("an ECH private key whose public key is not the ECHConfig's") unless key.public_key.bytes == parsed.public_key
     return TlsError.new("an ECHConfig no client here would use: its public_name, extensions or suites") unless parsed.hpke_suite
-    TlsEchKey.new(parsed, key)
+    # The key views this def's scratch, and a class is not copied down:
+    # it goes on the program's tape, as a server's few keys may (SPEC 1.9).
+    TlsEchKey.new(parsed, key).copy_to(Program.tape)
   end
 
   # The ECHConfigList of *keys*' configs, in their order: what a DNS HTTPS
