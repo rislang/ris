@@ -37,7 +37,7 @@ jobs:
           set +e
           $LLVM_CONFIG --version
           crystal --version
-          make ris > build.log 2>&1
+          make ris release=1 > build.log 2>&1
           rc=$?
           echo "make rc=$rc"
           tail -60 build.log | cut -c1-400

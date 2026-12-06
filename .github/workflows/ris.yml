@@ -49,7 +49,7 @@ jobs:
           - target: {arch: aarch64, runner: ubuntu-24.04-arm}
             shard: proofs
     runs-on: ${{ matrix.target.runner }}
-    timeout-minutes: 30
+    timeout-minutes: 60
     container:
       image: crystallang/crystal:1.21.0-build
       # check.sh serves many sockets. The stack is for the compiler: its tape
@@ -65,7 +65,7 @@ jobs:
       - name: LLVM 23 and the checks' tools
         run: bash .github/ci-setup.sh
       - name: Build ris
-        run: make ris
+        run: make ris release=1
       - name: Build the syntax roundtrip test
         # One more compiler-sized build: on a loaded runner it took over the
         # 300 s a check gets; check.sh's make then finds it built.
