@@ -299,18 +299,19 @@ def main():
 
 
     # 4a''. Advice an agent follows has to compile. For a nilable argument
-    # to a trait parameter the message said "Write `impl Show for (Int32 |
+    # to a contract parameter the message said "Write `impl Show for (Int32 |
     # Nil)`", which is refused as a union impl (iyi SPEC II.1).
     write("advice.ri", (
-        "trait Show\n  abstract def show -> String\nend\n\n"
-        "impl Show for Int32\n  def show -> String\n    \"i\"\n  end\nend\n\n"
+        "module Show\n  expect def show -> String\nend\n\n"
+        "extend Int32 with Show\n  def show -> String\n    \"i\"\n  end\nend\n\n"
         "def f(x: Show) -> String\n  x.show\nend\n\n"
         "v = Program.args.size > 10 ? 1 : nil\nputs f(v)\n"
     ))
     said = run("check", "types", "advice.ri", cwd=work).stderr
     step("a nilable argument to a trait is told to narrow, not to write a union impl",
          "`Nil` does not (iyi SPEC II.1). v can be nil here: narrow it first (`if v`)" in said
-         and "impl Show for (Int32 | Nil)" not in said, "")
+         and "impl Show for (Int32 | Nil)" not in said
+         and "extend (Int32 | Nil)" not in said, said[-300:])
     os.remove(os.path.join(work, "advice.ri"))  # later steps walk the directory
 
     # 4a'''. An error inside a macro's expansion is placed at the call, the
@@ -408,14 +409,21 @@ def main():
 
     # 4a-enum. `impl Enumerable` without its import was "can't implement
     # Enumerable(T), it's a generic module" - the compiler declares that
-    # module - where `impl Comparable` is told the import.
+    # module. `impl` is gone (SPEC 7.8): the refusal names the form, and
+    # that form needs no import.
     write("advice_enum.ri", (
         "struct Nums\nend\n\n"
         "impl Enumerable for Nums\n  def each(&: Int32 -> Nil) -> Nil\n  end\nend\n"
     ))
     said = run("check", "types", "advice_enum.ri", cwd=work).stderr
-    step("`impl Enumerable` without its import names the import",
-         "`Enumerable` comes with `import std/enumerable::{Enumerable}`" in said, "")
+    write("advice_enum.ri", (
+        "struct Nums\n  include Enumerable(Int32)\n\n"
+        "  def each(&: Int32 -> Nil) -> Nil\n  end\nend\n"
+    ))
+    step("`impl Enumerable` is told `include Enumerable`, which needs no import",
+         "write `include Enumerable` in Nums's body" in said
+         and run("check", "types", "advice_enum.ri", cwd=work).returncode == 0,
+         said[-300:])
     os.remove(os.path.join(work, "advice_enum.ri"))
 
     # 4b. the blind spot, closed as a language rule: an uncalled body is
@@ -477,7 +485,7 @@ def main():
     # reported now, each at its own line.
     shapes = (
         "module app7\n\n"
-        "abstract class Animal\n  abstract def name -> String\nend\n\n"
+        "abstract class Animal\n  expect def name -> String\nend\n\n"
         "class Dog < Animal\n  def name -> String\n    \"d\"\n  end\nend\n\n"
         "class C\n  def self.make -> Int32\n    \"not an int\"\n  end\nend\n\n"
         "def a(x: Animal) -> Int32\n  x.name\nend\n\n"
@@ -530,14 +538,14 @@ def main():
     # named in one run rather than the first.
     write("unbuilt.ri", (
         "module app4\n\n"
-        "trait B\n  abstract def name -> String\nend\n\n"
-        "class X\n  def initialize\n  end\n\n"
-        "  def helper -> Int32\n    \"nope\"\n  end\nend\n\n"
-        "impl B for X\n  def name -> String\n    bogus_method_call(1)\n  end\nend\n"
+        "module B\n  expect def name -> String\nend\n\n"
+        "class X\n  include B\n\n  def initialize\n  end\n\n"
+        "  def helper -> Int32\n    \"nope\"\n  end\n\n"
+        "  def name -> String\n    bogus_method_call(1)\n  end\nend\n"
     ))
     proc = run("check", "types", "unbuilt.ri", cwd=work)
     said = proc.stdout + proc.stderr
-    step("an unexported type's and an impl's bodies are typed with nothing built",
+    step("an unexported type's and a contract answer's bodies are typed with nothing built",
          proc.returncode == 1
          and "X#helper must return Int32 but it is returning String" in said
          and "undefined method 'bogus_method_call'" in said,
@@ -545,13 +553,13 @@ def main():
     proc = check_json("unbuilt.ri", cwd=work)
     lines = sorted({frame["line"] for frame in proc.frames
                     if "instantiating" not in frame["message"]})
-    step("and --json carries both, each at its own line", lines == [11, 18], f"lines {lines}")
+    step("and --json carries both, each at its own line", lines == [13, 18], f"lines {lines}")
     write("unbuilt.ri", (
         "module app4\n\n"
-        "trait B\n  abstract def name -> String\nend\n\n"
-        "class X\n  def initialize\n  end\n\n"
-        "  def helper -> Int32\n    1\n  end\nend\n\n"
-        "impl B for X\n  def name -> String\n    \"x\"\n  end\nend\n"
+        "module B\n  expect def name -> String\nend\n\n"
+        "class X\n  include B\n\n  def initialize\n  end\n\n"
+        "  def helper -> Int32\n    1\n  end\n\n"
+        "  def name -> String\n    \"x\"\n  end\nend\n"
     ))
     step("and the honest ones are clean",
          run("check", "types", "unbuilt.ri", cwd=work).returncode == 0, "")
@@ -577,7 +585,7 @@ def main():
     # definition. duck-typed generics never check this.
     write("bounded.ri", (
         "module app2\n\n"
-        "pub trait Sized\n  abstract def size() -> Int32\nend\n\n"
+        "pub module Sized\n  expect def size() -> Int32\nend\n\n"
         "pub def total(s: Sized) -> Int32\n  s.size() + s.length()\nend\n"
     ))
     proc = run("check", "types", "bounded.ri", cwd=work)
@@ -586,7 +594,7 @@ def main():
          "typed against the trait's witness")
     write("bounded.ri", (
         "module app2\n\n"
-        "pub trait Sized\n  abstract def size() -> Int32\nend\n\n"
+        "pub module Sized\n  expect def size() -> Int32\nend\n\n"
         "pub def total(s: Sized) -> Int32\n  s.size() * 2\nend\n"
     ))
     step("and the honest generic body is clean",

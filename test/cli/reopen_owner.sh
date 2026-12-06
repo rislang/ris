@@ -40,10 +40,11 @@ for name in Value Box Space; do
 done
 grep -F 'taking Owner::Value as an argument' "$WORK/log" >/dev/null ||
   fail 'warning must name safe form'
-sed '/^struct Owner/i\@[Reopen("reviewed value extension")]' \
-  "$WORK/main.ri" | sed '/^class Owner/i\@[Reopen("reviewed box extension")]' |
-  sed '/^module Owner/i\@[Reopen("reviewed namespace extension")]' \
-  > "$WORK/marked.ri"
+# awk, not `sed i\`: BSD sed refuses its one-line form.
+awk '/^struct Owner/ { print "@[Reopen(\"reviewed value extension\")]" }
+  /^class Owner/ { print "@[Reopen(\"reviewed box extension\")]" }
+  /^module Owner/ { print "@[Reopen(\"reviewed namespace extension\")]" }
+  { print }' "$WORK/main.ri" > "$WORK/marked.ri"
 # Keep the module path and source filename in agreement.
 cp "$WORK/marked.ri" "$WORK/main.ri"
 "$RIS" build --no-codegen "$WORK/main.ri" -o "$WORK/main" > "$WORK/log" 2>&1 ||
