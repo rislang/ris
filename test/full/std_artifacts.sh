@@ -47,9 +47,16 @@ one() {
       fi ;;
     r1)
       local name="$2" source="$REPO/test/cli/$2.ri" work="$WORK/r1/$2"
+      # Number crunchers run 30-40 s each unoptimised, twice past the
+      # 60 s limit; a release build runs them in 7 (std_big_exercise.sh
+      # builds release too).
+      local mode=()
+      case "$name" in
+        std_big_exercise | std_bzip2_exercise) mode=(--release) ;;
+      esac
       mkdir -p "$work/mods"
       if ! (cd "$work" &&
-          "$RIS" build --emit-rimod mods -o from-source "$source") \
+          "$RIS" build "${mode[@]}" --emit-rimod mods -o from-source "$source") \
           >"$work/emit.log" 2>&1; then
         local why
         why="$(grep -m1 -E 'Error|BUG' "$work/emit.log" | cut -c1-140)"
@@ -58,7 +65,7 @@ one() {
         echo "unconsumable $name: cannot write its artifacts: $why"
         return
       fi
-      (cd "$work" && "$RIS" build --use-rimod mods -o from-artifact \
+      (cd "$work" && "$RIS" build "${mode[@]}" --use-rimod mods -o from-artifact \
         "$source") >"$work/use.log" 2>&1
       local use=$?
       if [ "$use" -ne 0 ]; then
@@ -105,9 +112,14 @@ one() {
 }
 export -f one
 
+# An exercise on exercises.sh's BROKEN list fails from source too: its
+# artifacts prove nothing until it is fixed and taken off that list.
+broken=" $(sed -n '/^declare -A BROKEN=(/,/^)/s/^ *\[\([a-z0-9_]*\)\.sh\].*/\1/p' \
+  "$REPO/test/cli/exercises.sh" | tr '\n' ' ')"
 {
   for m in "$REPO"/src/std/*.ri; do echo "doc $(basename "$m" .ri)"; done
   for s in "$REPO"/test/cli/std_*_exercise.ri; do
+    case "$broken" in *" $(basename "$s" .ri) "*) continue ;; esac
     echo "r1 $(basename "$s" .ri)"
     for t in aarch64-linux-gnu x86_64-linux-musl; do
       echo "cross $t $(basename "$s" .ri)"

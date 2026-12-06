@@ -158,6 +158,8 @@ class Iyi::Def
     expansion.annotations = annotations
     expansion.special_vars = special_vars
     expansion.iyi_from_derive = iyi_from_derive?
+    # A body from an artifact was checked where its module was built.
+    expansion.iyi_body_travelled = iyi_body_travelled? if retain_body
     if owner = self.owner?
       expansion.owner = owner
     end
@@ -292,12 +294,29 @@ class Iyi::Def
 
     if expansion.iyi_from_artifact? && (text = ris_call_contract)
       checked = TapeCallGraph::Contract.decode(text)
-      flags = [checked.parameters[0]] + expansion.args.map do |arg|
-        index = args.index { |original| original.name == arg.name }
-        index ? (checked.parameters[index + 1]? || TapeCallGraph::Contract::ALL) : TapeCallGraph::Contract::ALL
+      # The expansion's parameters in the written def's numbering; field
+      # effects, stores and result fields follow them.
+      order = [0] + expansion.args.map do |arg|
+        args.index { |original| original.name == arg.name }.try { |i| i + 1 }
+      end
+      flags = order.map do |index|
+        index ? (checked.parameters[index]? || TapeCallGraph::Contract::ALL) : TapeCallGraph::Contract::ALL
+      end
+      paths = [checked.shrinks, checked.grows, checked.results].map do |effects|
+        mapped = TapeCallGraph::Contract::Paths.new
+        order.each_with_index do |old, i|
+          mapped[i] = effects[old] if old && effects.has_key?(old)
+        end
+        mapped
+      end
+      stores = checked.stores.compact_map do |entry|
+        source = order.index(entry[0])
+        destination = order.index(entry[2])
+        source && destination ? {source, entry[1], destination, entry[3]} : nil
       end
       expansion.ris_call_contract = TapeCallGraph::Contract.new(flags,
-        checked.allocation, checked.suspension).encode
+        checked.allocation, checked.suspension, paths[0], paths[1], stores,
+        paths[2]).encode
     end
     expansion
   end

@@ -55,4 +55,15 @@ describe Iyi::TapeCallGraph::Contract do
     end
   end
 
+  it "keeps result fields through encoding and joins" do
+    one = Iyi::TapeCallGraph::Contract.new([4],
+      results: {0 => [["@text"]]})
+    read = Iyi::TapeCallGraph::Contract.decode(one.encode)
+    read.results.should eq({0 => [["@text"]]})
+    other = Iyi::TapeCallGraph::Contract.new([4],
+      results: {0 => [["@other"]]})
+    read.join(other).results[0].should eq([["@text"], ["@other"]])
+    whole = Iyi::TapeCallGraph::Contract.decode("3;0;0;4")
+    read.join(whole).results.should be_empty
+  end
 end

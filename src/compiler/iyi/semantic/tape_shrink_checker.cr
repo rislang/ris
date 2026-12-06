@@ -1564,6 +1564,7 @@ class Iyi::TapeShrinkChecker
       effect = @graph.effects[target.object_id]
       shrink_paths = TapeCallGraph::Contract::Paths.new
       grow_paths = TapeCallGraph::Contract::Paths.new
+      result_paths = TapeCallGraph::Contract::Paths.new
       stores = [] of TapeCallGraph::Contract::Store
       flags = summary.seeds.map_with_index do |seed, index|
         bits = 0
@@ -1588,7 +1589,13 @@ class Iyi::TapeShrinkChecker
             result_roots.concat(contents.roots + contents.views.map(&.root))
           end
         end
-        bits |= TapeCallGraph::Contract::RESULT if result_roots.any? { |r| relative_path(r, seed) }
+        # Which of its fields: a reader answering a view of its builder
+        # field answers no text the call made (std/socket's DnsLookup#keep).
+        returned = result_roots.compact_map { |r| relative_path(r, seed) }.uniq
+        unless returned.empty?
+          bits |= TapeCallGraph::Contract::RESULT
+          result_paths[index] = returned unless returned.any?(&.empty?)
+        end
         # Keep a receiver store distinct from an unbounded escape. The
         # consumer can check the receiver's scope even without the body.
         retained = summary.retains.any? { |r| relative_path(r, seed) }
@@ -1631,7 +1638,7 @@ class Iyi::TapeShrinkChecker
         order = [0] + origin.args.map do |arg|
           target.args.index { |actual| actual.name == arg.name }.try { |i| i + 1 }
         end
-        [shrink_paths, grow_paths].each do |paths|
+        [shrink_paths, grow_paths, result_paths].each do |paths|
           mapped = TapeCallGraph::Contract::Paths.new
           order.each_with_index do |old, i|
             mapped[i] = paths[old] if old && paths.has_key?(old)
@@ -1652,7 +1659,7 @@ class Iyi::TapeShrinkChecker
         end
       end
       checked = TapeCallGraph::Contract.new(flags, effect.allocation, effect.suspension,
-        shrink_paths, grow_paths, stores.uniq)
+        shrink_paths, grow_paths, stores.uniq, result_paths)
       if old = origin.ris_call_contract
         checked = checked.join(TapeCallGraph::Contract.decode(old))
       end
@@ -1918,15 +1925,17 @@ class Iyi::TapeShrinkChecker
   # other path (whose slot dropped the view) never pairs with it.
   private def merge_branches(a : Value, b : Value, choice : UInt64) : Value
     return merge(a, b) if a.views == b.views
-    same = ->(x : View, y : View) { x.root == y.root && x.born == y.born && x.index == y.index }
-    only = ->(v : Value, other : Value, side : Bool) do
+    # Keyed lookups: a value with thousands of views made this quadratic.
+    keys_a = a.views.map { |y| {y.root, y.born, y.index} }.to_set
+    keys_b = b.views.map { |y| {y.root, y.born, y.index} }.to_set
+    only = ->(v : Value, other_keys : Set({UInt64, Int32, Bool}), side : Bool) do
       v.views.map do |x|
-        next x if other.views.any? { |y| same.call(x, y) }
+        next x if other_keys.includes?({x.root, x.born, x.index})
         next x if x.guards.any? { |g| g[0] == choice }
         x.copy_with(guards: x.guards + [{choice, side}])
       end
     end
-    Value.new((a.roots + b.roots).uniq, (only.call(a, b, true) + only.call(b, a, false)).uniq,
+    Value.new((a.roots + b.roots).uniq, (only.call(a, keys_b, true) + only.call(b, keys_a, false)).uniq,
       (a.procs + b.procs).uniq, a.unknown_proc || b.unknown_proc)
   end
 
@@ -3856,15 +3865,7 @@ class Iyi::TapeShrinkChecker
               named[arg.external_name]? || args[i]? || EMPTY
             end
             summarized = true
-            checked.stores.each do |source, source_path, destination, destination_path|
-              input = actuals[source]? || EMPTY
-              output = actuals[destination]? || EMPTY
-              roots = source_roots(input).flat_map { |r| aliases(r, env) }.uniq
-              incoming_roots = contract_roots(roots, [source_path], env)
-              destinations = contract_roots(output.roots, [destination_path], env)
-              store(destinations, Value.new(incoming_roots, input.views), call_env,
-                node, replace: false)
-            end
+            self_destinations : Array(UInt64)? = nil
             checked.parameters.each_with_index do |bits, i|
               # Field paths also model ordinary heap/scalar values. Only
               # a tape-capable formal can carry a borrowed storage effect.
@@ -3872,6 +3873,11 @@ class Iyi::TapeShrinkChecker
               next unless borrowed
               input = actuals[i]? || EMPTY
               roots = source_roots(input).flat_map { |r| aliases(r, env) }.uniq
+              # What the callee grows or shrinks is the argument's own
+              # storage, as a summary translates it: not the storage an
+              # Array argument's items view (std/socket's ask_upstream
+              # clearing `heard`, whose items view a builder).
+              own = (input.roots.empty? ? input.views.map(&.root) : input.roots).flat_map { |r| aliases(r, env) }.uniq
               # An unknown proc's argument: what its type's methods can
               # do decides (`handed_effect`); an object's effect is on
               # its fields, so a reference to it stays valid.
@@ -3883,9 +3889,9 @@ class Iyi::TapeShrinkChecker
               if bits & TapeCallGraph::Contract::SHRINK != 0 && !constructing
                 if found = handed ? handed_effect(handed, false) : WHOLE
                   shrunk = if paths = checked.shrinks[i]?
-                    contract_roots(roots, paths, env)
+                    contract_roots(own, paths, env)
                   else
-                    found == WHOLE ? roots : roots.flat_map { |r| found.map { |f| handed_field(r, f) } }.uniq
+                    found == WHOLE ? own : own.flat_map { |r| found.map { |f| handed_field(r, f) } }.uniq
                   end
                   shrink(shrunk, node, chain("#{node.name} (opaque contract)"), env)
                 end
@@ -3893,9 +3899,9 @@ class Iyi::TapeShrinkChecker
               if bits & TapeCallGraph::Contract::GROW != 0 && !constructing
                 if found = handed ? handed_effect(handed, false) : WHOLE
                   grown = if paths = checked.grows[i]?
-                    contract_roots(roots, paths, env)
+                    contract_roots(own, paths, env)
                   else
-                    found == WHOLE ? roots : roots.flat_map { |r| found.map { |f| handed_field(r, f) } }.uniq
+                    found == WHOLE ? own : own.flat_map { |r| found.map { |f| handed_field(r, f) } }.uniq
                   end
                   shrink(grown, node, chain("#{node.name} (opaque growth)"), env, true)
                 end
@@ -3910,12 +3916,44 @@ class Iyi::TapeShrinkChecker
               end
               # STORE_SELF on the receiver itself keeps it in itself.
               if bits & TapeCallGraph::Contract::STORE_SELF != 0 && i > 0
-                destinations = receiver.roots.flat_map { |r| aliases(r, call_env) }.uniq
-                store(destinations, input, call_env, node, replace: false)
+                # Where the receiver points before this call: a store of
+                # one argument made it alias that argument (a parameter),
+                # and the next argument then went into the parameter.
+                self_destinations ||= receiver.roots.flat_map { |r| aliases(r, call_env) }.uniq
+                store(self_destinations, input, call_env, node, replace: false)
               end
               if bits & TapeCallGraph::Contract::RESULT != 0
-                call_result = merge(call_result, input)
+                # Only a text answer is a view of those fields: a struct
+                # answer (DnsLookup#keep's DnsReply) is a value of its own,
+                # which a store into an Array must still see.
+                if (paths = checked.results[i]?) && node.type?.try { |t| type_name(t.remove_typedef) == "String" }
+                  # Views of the argument's own fields, as a summarized
+                  # reader answers: as roots, a field read of the answer
+                  # (`got.message`) made paths such as @bytes.@message.
+                  fields = input.roots.flat_map do |root|
+                    paths.map { |path| path.reduce(root) { |r, name| field_root(r, name) } }
+                  end.uniq
+                  call_result = merge(call_result,
+                    Value.new([] of UInt64, fields.map { |f| view(f) }))
+                else
+                  call_result = merge(call_result, input)
+                end
               end
+            end
+            # What the callee stores, it stores after its own growth and
+            # shrinking, as a summarized call does: a view it hands back
+            # is born after them, not before.
+            checked.stores.each do |source, source_path, destination, destination_path|
+              input = actuals[source]? || EMPTY
+              output = actuals[destination]? || EMPTY
+              roots = source_roots(input).flat_map { |r| aliases(r, env) }.uniq
+              incoming_roots = contract_roots(roots, [source_path], env)
+              # A local Array is a view of its allocation, as a summary
+              # translates it: with only its roots the store went nowhere.
+              holders = output.roots.empty? ? output.views.map(&.root) : output.roots
+              destinations = contract_roots(holders, [destination_path], env)
+              store(destinations, Value.new(incoming_roots, input.views), call_env,
+                node, replace: false)
             end
           end
         elsif summary
@@ -4107,7 +4145,7 @@ class Iyi::TapeShrinkChecker
     # its own shrinks (a reader refilling its row): a summarized call
     # consumes the receiver, not the views its slots carry.
     if summarized && !@text_only && !receiver.roots.empty?
-      held = env.slots.compact_map { |key, contents| contents.views if !contents.views.empty? && contains_root?(receiver.roots, key) }.flatten + held_before
+      held = env.slots.compact_map { |key, contents| contents.views if !contents.views.empty? && contains_root?(receiver.roots, key) }.flatten.concat(held_before).to_set
       receiver_type = one_class(node.obj.try(&.type?))
       class_receiver = receiver_type && class_instance?(receiver_type)
       unless held.empty? && !class_receiver
@@ -4128,7 +4166,7 @@ class Iyi::TapeShrinkChecker
       if summarized && !@text_only && !arg.roots.empty? &&
          (arg_type = one_class(node.args[i]?.try(&.type?))) &&
          class_instance?(arg_type)
-        held = env.slots.compact_map { |key, contents| contents.views if !contents.views.empty? && contains_root?(arg.roots, key) }.flatten
+        held = env.slots.compact_map { |key, contents| contents.views if !contents.views.empty? && contains_root?(arg.roots, key) }.flatten.to_set
         remaining = arg.views.reject do |borrow|
           held.includes?(borrow) || contains_root?(arg.roots, borrow.root)
         end

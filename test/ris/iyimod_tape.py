@@ -148,3 +148,153 @@ refused("<a")
             stderr=subprocess.STDOUT)
         assert built.returncode == 0, (option, built.stdout[-800:])
     print("runs     iyimod_tape (receiver and generic facts from artifacts)")
+
+# A def whose body travelled (std/dir's mkdir, a flag? macro) and has a
+# default argument: its expansion lost the travelled mark, so the FFI flow
+# check ran on a body whose lib callees are opaque here and refused it.
+with tempfile.TemporaryDirectory(prefix="ris-iyimod-default-") as directory:
+    work = Path(directory)
+    main = work / "main.ri"
+    main.write_text(f'''module main
+import std/dir::{{Dir}}
+Dir.mkdir("{work}/made")
+puts "made"
+''')
+    for option in ("--emit-rimod", "--use-rimod"):
+        built = subprocess.run(
+            [str(RIS), "build", "--no-codegen", option, "mods", "-o", "out",
+             str(main)], cwd=work, text=True, stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT)
+        assert built.returncode == 0, (option, built.stdout[-800:])
+    print("runs     iyimod_tape (travelled body with a default argument)")
+
+# An imported constructor storing a parameter and then fresh text: the
+# first store made the new value alias the parameter, so the second read
+# as fresh text stored into the parameter (std/dns's DnsError).
+with tempfile.TemporaryDirectory(prefix="ris-iyimod-fields-") as directory:
+    work = Path(directory)
+    (work / "app").mkdir()
+    (work / "app/err.ri").write_text('''module app/err
+@[OnTape]
+pub struct Err
+  getter name: String
+  getter detail: String
+  def initialize(@name: String, @detail: String)
+  end
+end
+''')
+    main = work / "main.ri"
+    main.write_text('''module main
+import app/err
+def make(host: String) -> App::Err::Err
+  text = ""
+  text << "bad " << host
+  App::Err::Err.new(host, text)
+end
+puts make("x").detail
+''')
+    for option in ("--emit-rimod", "--use-rimod"):
+        built = subprocess.run(
+            [str(RIS), "build", "--no-codegen", option, "mods", "-o", "out",
+             str(main)], cwd=work, text=True, stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT)
+        assert built.returncode == 0, (option, built.stdout[-800:])
+    print("runs     iyimod_tape (constructor stores a parameter, then text)")
+
+# An imported reader answering a view of its builder field: the contract
+# said only "the receiver", so the answer read as text the call made in
+# the loop round and could not outlive it (std/socket's DnsLookup#keep).
+with tempfile.TemporaryDirectory(prefix="ris-iyimod-result-") as directory:
+    work = Path(directory)
+    (work / "app").mkdir()
+    (work / "app/keep.ri").write_text('''module app/keep
+pub class Keeper
+  def initialize
+    @text = String::Builder.new(64)
+  end
+
+  def keep(text: String) -> String
+    from = @text.bytesize
+    @text << text
+    @text.finish[from, text.bytesize]
+  end
+end
+''')
+    main = work / "main.ri"
+    main.write_text('''module main
+import app/keep
+at = App::Keep::Keeper.new
+kept = ""
+i = 0
+while i < 3
+  word = ""
+  word << "w" << i.to_s
+  kept = at.keep(word)
+  i = i + 1
+end
+puts kept
+''')
+    for option in ("--emit-rimod", "--use-rimod"):
+        built = subprocess.run(
+            [str(RIS), "build", option, "mods", "-o", "app-bin",
+             str(main)], cwd=work, text=True, stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT)
+        assert built.returncode == 0, (option, built.stdout[-800:])
+        assert subprocess.check_output([str(work / "app-bin")], text=True) == "w2\n"
+    print("runs     iyimod_tape (a result views the receiver's field)")
+
+# An imported def that grows a field, then stores views of it into an
+# argument: the contract's store ran before its growth, so the stored
+# view read as born before the growth (std/socket's ask_upstream).
+with tempfile.TemporaryDirectory(prefix="ris-iyimod-order-") as directory:
+    work = Path(directory)
+    (work / "app").mkdir()
+    (work / "app/fill.ri").write_text('''module app/fill
+pub class Keeper
+  def initialize
+    @text = String::Builder.new(64)
+  end
+
+  def keep(text: String) -> String
+    from = @text.bytesize
+    @text << text
+    @text.finish[from, text.bytesize]
+  end
+end
+
+pub def fill(at: Keeper, answers: Array(String)) -> Nil
+  answers.clear
+  answers << at.keep("x")
+  nil
+end
+''')
+    main = work / "main.ri"
+    main.write_text('''module main
+import app/fill
+def gather(at: App::Fill::Keeper, answers: Array(String)) -> Nil
+  heard = [] of String
+  round = 0
+  while round < 2
+    round = round + 1
+    App::Fill.fill(at, heard)
+    answers.clear
+    each = 0
+    while each < heard.size
+      answers << heard[each]
+      each = each + 1
+    end
+  end
+  nil
+end
+at = App::Fill::Keeper.new
+sink = [] of String
+gather(at, sink)
+puts sink.size
+''')
+    for option in ("--emit-rimod", "--use-rimod"):
+        built = subprocess.run(
+            [str(RIS), "build", "--no-codegen", option, "mods", "-o", "out",
+             str(main)], cwd=work, text=True, stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT)
+        assert built.returncode == 0, (option, built.stdout[-800:])
+    print("runs     iyimod_tape (a contract stores after its growth)")
