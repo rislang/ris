@@ -21,8 +21,6 @@
 # and whether it holds - which is std/ecdsa's domain, not this module's;
 # signing is held instead to RFC 6979 and to Python, byte for byte.
 set -u
-# lib/proof_jobs.sh: these proofs run here, not as jobs:
-PROOFS_INLINE="its proofs read mut.out from a par step's WORK"
 
 REPO="$(cd "$(dirname "$0")/../.." && pwd)"
 
@@ -619,8 +617,13 @@ par_count prove_broken "SEC 1's curve unchecked" "an ECPrivateKey naming prime25
   '        return ("the private key names a curve that is not secp384r1") unless oid == P384Point::CURVE_OID' ''
 # With the curve check gone, (0, 0) still meets the second wall: the run
 # printed which refusal it met before the flipped bit failed it. One step,
-# as said_too reads the output that prove_broken just made.
-prove_and_say() { prove_broken "$1" "$2" "$3" "$4"; said_too "$5" "$6"; }
+# and one proof job, as said_too reads the output that prove_broken just
+# made.
+prove_and_say() {
+  proof_defer "${FUNCNAME[0]}" "$@" 2>/dev/null && return 0 # proof_jobs.sh
+  prove_broken "$1" "$2" "$3" "$4"
+  said_too "$5" "$6"
+}
 par_count prove_and_say "a peer point off the curve taken" "a point off the curve: accepted" \
   '    return EcdsaError.new("a point that is not on P-384") unless f.square(ym).to_bytes == right.to_bytes' '' \
   "with only the curve check gone, (0, 0) is refused as the point at infinity" \

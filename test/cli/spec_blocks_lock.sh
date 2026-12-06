@@ -134,7 +134,7 @@ mkdir test && mv x_test.ri test/
 grep -q "^1.1 " .spec.lock || fail "(f) --from-tags wrote no 1.1 line"
 cd ..
 (cd "$REPO" && "$RIS" check spec > "$WORK/f2.out" 2>&1) ||
-  { fail "(f) ris's own check spec"; tail -5 f2.out; }
+  { fail "(f) ris's own check spec"; tail -5 "$WORK/f2.out"; }
 [ -f "$REPO/.spec.lock" ] || fail "(f) ris has no .spec.lock"
 
 # (g) the hint for a missing package spec import, through site.

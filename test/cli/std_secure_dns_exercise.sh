@@ -353,6 +353,7 @@ PYTHON
 }
 
 run_mutant() {
+  proof_defer "${FUNCNAME[0]}" "$@" 2>/dev/null && return 0 # proof_jobs.sh
   local dir="$1" label="$2" phrase="$3"
   local proof_srv="$WORK/$dir/servers"
   mkdir -p "$proof_srv"
@@ -468,7 +469,10 @@ breaks "HTTPS records not parsed when they came over an upstream" httpsparse "do
   'malformed = @upstreams.empty? ? into.parse(found[index], owner) : DnsTapeMessage.malformed("an HTTPS record over an upstream, not read")'
 # One build holds every fault behind its own runtime guard. Every proof
 # enables only its fault in a fresh process, with private peer counters.
-if RIS_PATH="$WORK/mutants${PSEP}$REPO/src" "$RIS" build \
+# The quick gate skips the proofs, so the build too.
+if [ -n "${RIS_SKIP_PROOFS:-}" ]; then
+  echo "  skipped: the module is unchanged (RIS_SKIP_PROOFS)"
+elif RIS_PATH="$WORK/mutants${PSEP}$REPO/src" "$RIS" build \
     -o "$WORK/mutants/program" \
     "$REPO/test/cli/std_secure_dns_exercise.ri" \
     >"$WORK/mutants/build.log" 2>&1; then

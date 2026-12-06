@@ -71,7 +71,10 @@ jobs:
       image: crystallang/crystal:1.21.0-build
       # check.sh serves many sockets. The stack is for the compiler: its tape
       # checkers recurse past 8 MB on test/ris/std_small_tape.ri.
+      # Privileged so ci-setup.sh can raise vm.max_map_count to Ubuntu's
+      # 1048576: the runner's lower limit fails std_big ("mapping failed").
       options: >-
+        --privileged
         --ulimit nofile=65536:65536
         --ulimit stack=67108864:67108864
     name: "check.sh ${{ matrix.shard }}, ${{ matrix.target.arch }}"
@@ -263,6 +266,8 @@ jobs:
         env:
           RIS_CHECK_SHARD: ${{ matrix.shard }}
           RIS_CHECK_TIMEOUT: "600"
+          # The proofs jobs run every proof; a shard runs none.
+          RIS_PROOFS: none
       - name: Every mutation proof
         if: startsWith(matrix.shard, 'proofs')
         run: RIS_EXERCISES_SHARD="${SHARD#proofs }" bash test/cli/exercises.sh

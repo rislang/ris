@@ -103,18 +103,20 @@ export RIS_SHARE_EXERCISE=1
 # whose script or module differs from main (git diff main, untracked too).
 # The others export RIS_SKIP_PROOFS=1, which their proof helpers obey.
 # RIS_PROOFS=unchanged runs, with their proofs, just the exercises the
-# quick gate ran without them (full.sh).
+# quick gate ran without them (full.sh). RIS_PROOFS=none runs none: CI's
+# check shards, whose proofs the proofs jobs run, so a shard's time does
+# not depend on what a push touched.
 PROOFS="${RIS_PROOFS:-all}"
 case "$PROOFS" in
-  all|changed|unchanged) ;;
-  *) echo "exercises: RIS_PROOFS must be all, changed or unchanged" >&2
+  all|changed|unchanged|none) ;;
+  *) echo "exercises: RIS_PROOFS must be all, changed, unchanged or none" >&2
      exit 2 ;;
 esac
 # RIS_PROOFS_BASE names another base than main (a mirror whose main
 # lags, say).
 BASE="${RIS_PROOFS_BASE:-main}"
 changed=""
-if [ "$PROOFS" != all ]; then
+if [ "$PROOFS" = changed ] || [ "$PROOFS" = unchanged ]; then
   if ! changed=$( { git diff --name-only "$BASE" -- &&
       git ls-files --others --exclude-standard; } 2>/dev/null); then
     echo "exercises: no git diff against $BASE; running every proof"
@@ -124,7 +126,9 @@ fi
 # proofs_needed <script>: does a file the exercise proves differ from main?
 # Its own files, its std module (std_X: src/std/X.ri and src/std/X/), and
 # every src/ris or src/std path its script names; a script that patches
-# src/ris through a variable depends on all of src/ris.
+# src/ris through a variable depends on all of src/ris. A bare src/std/
+# (a RIS_PATH beside a patched copy) names no module: 17 scripts write it,
+# and one std change ran all their proofs.
 proofs_needed() {
   local s="$1" stem="${1%_exercise.sh}" deps f d
   [ "$PROOFS" = all ] && return 0
@@ -137,7 +141,7 @@ proofs_needed() {
   while IFS= read -r f; do
     [ -n "$f" ] || continue
     while IFS= read -r d; do
-      [ -n "$d" ] || continue
+      case "$d" in ""|src/std/) continue ;; esac
       case "$f" in "$d"*) return 0 ;; esac
     done <<<"$deps"
   done <<<"$changed"
@@ -232,6 +236,7 @@ while [ ${#queue[@]} -gt 0 ] || [ ${#pending[@]} -gt 0 ] ||
       s="${queue[0]}"; queue=("${queue[@]:1}")
       skip=0
       [ "$PROOFS" = changed ] && ! proofs_needed "$s" && skip=1
+      [ "$PROOFS" = none ] && skip=1
       run_script "$s" "$skip" &
       running[$!]="s $s"
       used=$((used + PAR_JOBS)); scripts_running=$((scripts_running + 1))

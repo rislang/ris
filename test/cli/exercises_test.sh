@@ -42,7 +42,8 @@ RIS="$work/bin/ris" EXERCISE_LOGS="$work/logs2" RIS_PROOFS=changed \
 grep -qx 'skip=' "$work/logs2/std_aaa_exercise.sh.log" ||
   { echo 'FAILED: a changed module lost its proofs'; exit 1; }
 grep -qx 'skip=1' "$work/logs2/std_bbb_exercise.sh.log" ||
-  { echo 'FAILED: an unchanged module ran its proofs'; exit 1; }
+  { echo 'FAILED: an unchanged module ran its proofs'
+    head -5 "$work/out2"; git -C "$work" status --short | head; exit 1; }
 RIS="$work/bin/ris" EXERCISE_LOGS="$work/logs3" RIS_PROOFS=unchanged \
   bash "$work/test/cli/exercises.sh" > "$work/out3" 2>&1
 [ ! -e "$work/logs3/std_aaa_exercise.sh.log" ] &&

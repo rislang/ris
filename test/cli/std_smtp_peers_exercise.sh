@@ -58,7 +58,6 @@ build_and_run() {
   return 0
 }
 
-build_and_run "plain" smtp-plain || exit 1
 release_step() {
   echo
   echo "== the same program with optimisation on (--release)"
@@ -68,7 +67,22 @@ release_step() {
     status=1
   fi
 }
-par release_step
+# Under exercises.sh std_smtp_exercise.sh builds the plain program: here
+# the one build is the release one, and the peers run against it.
+if [ -n "${RIS_SHARE_EXERCISE:-}" ]; then
+  echo "== the same program with optimisation on (--release)"
+  program=smtp-release
+  build_and_run "release" smtp-release --release >/dev/null || exit 1
+  if ! grep -q "ALL CHECKS PASSED" "$WORK/smtp-release.out" 2>/dev/null; then
+    echo "release: missing pass sentinel"
+    exit 1
+  fi
+else
+  # Beside the plain build: the two compile at once.
+  par release_step
+  build_and_run "plain" smtp-plain || exit 1
+  program=smtp-plain
+fi
 
 # One SMTP session, written by hand: the server says what its scenario
 # has it say, checks AUTH's credentials, undoes DATA's dots, and writes
@@ -300,7 +314,7 @@ PY
   for scenario in $SCENARIOS; do
     roots="$WORK/certs/roots.pem"
     [ "$scenario" = wrong-cert ] && roots="$WORK/certs/other-roots.pem"
-    par session_step "$WORK/smtp-plain" "$scenario" "$roots"
+    par session_step "$WORK/$program" "$scenario" "$roots"
   done
   par_wait
 fi

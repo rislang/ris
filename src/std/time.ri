@@ -4106,3 +4106,8 @@ spec 8.1  # A std module follows the standard its header names (an RFC, a fileâ€
   value.to_rfc3339(3, writer)
   Time.parse_rfc3339(writer.finish) == value
 end
+
+spec 8.1  # A std module follows the standard its header names (an RFC, a fileâ€¦
+  Time::Format::RFC_3339.read_or_panic("2024-02-29T12:30:45Z") ==
+    Time.parse_rfc3339("2024-02-29T12:30:45Z")
+end
