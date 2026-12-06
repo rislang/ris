@@ -38,9 +38,11 @@ esac
 # The oracle and the negative proofs are python, and a machine can answer
 # `python3` with a store stub that prints a refusal instead of running, so
 # the interpreter is resolved once and proven to run before it is trusted.
+# It is 3.13 or newer: 3.12 writes ::ffff:1.2.3.4 as ::ffff:102:304 and
+# classifies a mapped address by its IPv6 bits.
 PY=""
-for candidate in python3 python; do
-  if command -v "$candidate" >/dev/null 2>&1 && "$candidate" -c 'import ipaddress' >/dev/null 2>&1; then
+for candidate in python3 python python3.14 python3.13; do
+  if command -v "$candidate" >/dev/null 2>&1 && "$candidate" -c 'import ipaddress, sys; sys.exit(sys.version_info < (3, 13))' >/dev/null 2>&1; then
     PY="$candidate"
     break
   fi
@@ -624,7 +626,7 @@ echo "== against python's ipaddress"
 # prefix sets of up to 60 prefixes, with longest matches for 53 addresses,
 # the set in order, collapsed, and all of it again after a third deleted.
 if [ -z "$PY" ]; then
-  echo "  no python3 with ipaddress on this machine, so the corpus goes uncompared"
+  echo "  no python 3.13 or newer on this machine, so the corpus goes uncompared"
   status=1
 elif ! "$PY" "$WORK/oracle.py" "$WORK"; then
   echo "  the oracle did not run"

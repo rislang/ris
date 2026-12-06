@@ -206,8 +206,11 @@ module Iyi
     false
   end
 
+  # Asked by writing, everywhere: access(2) says yes to root for a
+  # directory that takes no file (/sys in a privileged container), and
+  # the linker then failed with "cannot open output file".
   def self.writable_directory?(directory : String) : Bool
-    {% if flag?(:win32) %}
+    begin
       probe = File.join(directory, ".ri-write-probe-#{Process.pid}")
       begin
         File.write(probe, "")
@@ -223,9 +226,7 @@ module Iyi
       end
       File.delete?(probe)
       true
-    {% else %}
-      File::Info.writable?(directory)
-    {% end %}
+    end
   end
 
   # iyi: *path* with each 8.3 short name in it spelled out, on Windows,

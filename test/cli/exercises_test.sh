@@ -2,7 +2,8 @@
 # Runner regressions use tiny scripts, without invoking the compiler.
 set -euo pipefail
 # The runner's own settings must not leak in from a gate run.
-unset RIS_PROOFS RIS_PROOFS_BASE RIS_CACHE_DIR
+unset RIS_PROOFS RIS_PROOFS_BASE RIS_CACHE_DIR RIS_EXERCISES_SHARD \
+  RIS_CHECK_SHARD EXERCISE_TIMEOUT JOBS PROOF_JOBS
 repo=$(cd "$(dirname "$0")/../.." && pwd)
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT

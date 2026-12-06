@@ -15,6 +15,13 @@ curl -fsSL https://apt.llvm.org/llvm-snapshot.gpg.key \
   > /etc/apt/trusted.gpg.d/apt.llvm.org.asc
 echo "deb http://apt.llvm.org/noble/ llvm-toolchain-noble-23 main" \
   > /etc/apt/sources.list.d/llvm.list
+# std_netip's oracle is python's ipaddress as of 3.13: 3.12 (noble's)
+# writes and classifies an IPv4-mapped address otherwise.
+curl -fsSL "https://keyserver.ubuntu.com/pks/lookup?op=get&search=0xF23C5A6CF475977595C89F51BA6932366A755776" \
+  > /etc/apt/trusted.gpg.d/deadsnakes.asc
+echo "deb https://ppa.launchpadcontent.net/deadsnakes/ppa/ubuntu noble main" \
+  > /etc/apt/sources.list.d/deadsnakes.list
 apt-get update -qq
-apt-get install -y -qq --no-install-recommends llvm-23-dev > /dev/null
+apt-get install -y -qq --no-install-recommends llvm-23-dev python3.13 \
+  > /dev/null
 llvm-config-23 --version

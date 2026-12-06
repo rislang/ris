@@ -19,7 +19,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: ["smoke", "1/4", "2/4", "3/4", "4/4", heap]
+        shard: ["smoke", "1/8", "2/8", "3/8", "4/8", "5/8", "6/8", "7/8", "8/8",
+                heap]
     runs-on: macos-15
     timeout-minutes: 90
     name: "macos arm64, ${{ matrix.shard }}"
@@ -27,6 +28,15 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+      # The checks' build cache from the last run of this shard: objects
+      # are reused when a program's IR is unchanged, and a cold release
+      # build of one exercise took 40-60 s of its 60 on a 4-CPU runner.
+      - name: Check cache
+        uses: actions/cache@v4
+        with:
+          path: .build/check-cache
+          key: ris-check-macos-arm64-${{ matrix.shard }}-${{ github.sha }}
+          restore-keys: ris-check-macos-arm64-${{ matrix.shard }}-
       - name: Crystal, coreutils and LLVM 23
         run: |
           brew install bash crystal coreutils llvm pkgconf

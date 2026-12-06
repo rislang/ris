@@ -29,7 +29,7 @@ concurrency:
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
-  # check.sh in four parts per target, each its own runner: the blocks in
+  # check.sh in eight parts per target, each its own runner: the blocks in
   # four shards and the heap gate alone (check_parallel.py). On one 4-CPU
   # runner the whole suite took 14 minutes. The CLI steps run with the heap
   # gate and in a fifth part, cli: in one they took over 30 minutes on arm.
@@ -43,8 +43,10 @@ jobs:
           - arch: aarch64
             runner: ubuntu-24.04-arm
         # Each k/n shard also runs the k-th of n parts of the exercises: all
-        # of them took over 300 s on a 4-CPU runner, a part about 160 s.
-        shard: ["1/4", "2/4", "3/4", "4/4", heap, cli]
+        # of them took over 300 s on a 4-CPU runner; a quarter of them with
+        # a quarter of the blocks took 220-410 s, so eighths.
+        shard: ["1/8", "2/8", "3/8", "4/8", "5/8", "6/8", "7/8", "8/8",
+                heap, cli]
         # Every mutation proof once per push, on one target, in eight parts:
         # a quarter took 540 s on 4 CPUs. The shards run only those of
         # exercises the push changed.
@@ -82,6 +84,15 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+      # The checks' build cache from the last run of this shard: objects
+      # are reused when a program's IR is unchanged, and a cold release
+      # build of one exercise took 40-60 s of its 60 on a 4-CPU runner.
+      - name: Check cache
+        uses: actions/cache@v4
+        with:
+          path: .build/check-cache
+          key: ris-check-${{ matrix.target.arch }}-${{ matrix.shard }}-${{ github.sha }}
+          restore-keys: ris-check-${{ matrix.target.arch }}-${{ matrix.shard }}-
       - name: LLVM 23 and the checks' tools
         run: bash .github/ci-setup.sh
       - name: Build ris

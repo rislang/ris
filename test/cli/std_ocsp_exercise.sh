@@ -529,7 +529,7 @@ else
   done
   "$X" dump "$WORK/all.in" 2>&1 | tr -d '\r' >"$WORK/ours.dump"
   "$PY" - "$WORK/all.in" "$WORK/theirs.dump" <<'PY'
-import sys
+import datetime, sys
 from cryptography import x509
 from cryptography.x509 import ocsp
 HASH = {"sha1": "1.3.14.3.2.26", "sha256": "2.16.840.1.101.3.4.2.1", "sha384": "2.16.840.1.101.3.4.2.2", "sha512": "2.16.840.1.101.3.4.2.3"}
@@ -538,6 +538,13 @@ REASON = {x509.ReasonFlags.unspecified: 0, x509.ReasonFlags.key_compromise: 1, x
           x509.ReasonFlags.certificate_hold: 6, x509.ReasonFlags.remove_from_crl: 8, x509.ReasonFlags.privilege_withdrawn: 9,
           x509.ReasonFlags.aa_compromise: 10}
 ts = lambda t: "-" if t is None else str(int(t.timestamp()))
+# cryptography before 43 (Ubuntu noble's 41) has no *_utc: its naive
+# times are UTC.
+def utc(o, name):
+    if hasattr(o, name + "_utc"):
+        return getattr(o, name + "_utc")
+    t = getattr(o, name)
+    return None if t is None else t.replace(tzinfo=datetime.timezone.utc)
 def dump(der):
     try:
         r = ocsp.load_der_ocsp_response(der)
@@ -546,7 +553,7 @@ def dump(der):
         parts = ["status=0"]
         name = r.responder_name
         parts.append("responder=" + ("name:" + name.public_bytes().hex() if name is not None else "key:" + r.responder_key_hash.hex()))
-        parts += [f"produced={ts(r.produced_at_utc)}", f"sigalg={r.signature_algorithm_oid.dotted_string}", f"certs={len(r.certificates)}"]
+        parts += [f"produced={ts(utc(r, "produced_at"))}", f"sigalg={r.signature_algorithm_oid.dotted_string}", f"certs={len(r.certificates)}"]
         try:
             nonce = r.extensions.get_extension_for_class(x509.OCSPNonce).value.nonce.hex()
         except x509.ExtensionNotFound:
@@ -555,8 +562,8 @@ def dump(der):
         for s in r.responses:
             reason = s.revocation_reason
             parts.append("single=" + ",".join([HASH[s.hash_algorithm.name], s.issuer_name_hash.hex(), s.issuer_key_hash.hex(),
-                         format(s.serial_number, "x"), s.certificate_status.name.lower(), ts(s.revocation_time_utc),
-                         "-" if reason is None else str(REASON[reason]), ts(s.this_update_utc), ts(s.next_update_utc)]))
+                         format(s.serial_number, "x"), s.certificate_status.name.lower(), ts(utc(s, "revocation_time")),
+                         "-" if reason is None else str(REASON[reason]), ts(utc(s, "this_update")), ts(utc(s, "next_update"))]))
         return ";".join(parts)
     except Exception:
         return "refused"
