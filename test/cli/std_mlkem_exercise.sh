@@ -149,7 +149,7 @@ if [ -z "$PY" ] || ! command -v curl >/dev/null 2>&1; then
 elif ! curl -sSfL --max-time 60 -o "$WORK/keygen.json" "$ACVP/ML-KEM-keyGen-FIPS203/internalProjection.json" 2>"$WORK/curl.log" ||
   ! curl -sSfL --max-time 60 -o "$WORK/encdec.json" "$ACVP/ML-KEM-encapDecap-FIPS203/internalProjection.json" 2>>"$WORK/curl.log"; then
   echo "  the ACVP files could not be fetched ($(tail -1 "$WORK/curl.log")), so only the vendored subset was checked"
-elif ! "$PY" - "$WORK/keygen.json" "$WORK/encdec.json" "$WORK/acvp-all.json" <<'PY'; then
+elif ! { "$PY" - "$WORK/keygen.json" "$WORK/encdec.json" "$WORK/acvp-all.json" <<'PY'
 import hashlib, json, sys
 wanted = {sys.argv[1]: "d7a62a2c3476957f56dd8d24f9004ea6776ccfe995ffe71a65bb9506dc9c7b1b",
           sys.argv[2]: "a556952ce869bb89c3a3196a701dad89647c193a34c86eafb61a9d710d5b810f"}
@@ -170,6 +170,7 @@ with open(sys.argv[3], "w", newline="\n") as f:
     json.dump(out, f)
 print("  " + ", ".join(f"{len(v)} {k}" for k, v in out.items()))
 PY
+}; then
   status=1
 elif "$WORK/mlkem-release" "$WORK/acvp-all.json" >"$WORK/acvp-all.out" 2>&1; then
   grep '^  [0-9]' "$WORK/acvp-all.out" | sed 's/^  /  checked: /'
@@ -209,7 +210,7 @@ elif ! "$OPENSSL" list -kem-algorithms 2>/dev/null | grep -q 'ML-KEM-768'; then
   echo "  $("$OPENSSL" version 2>&1 | head -1) has no ML-KEM-768 (OpenSSL has it from 3.5), so OpenSSL goes unasked"
 else
   echo "  $("$OPENSSL" version)"
-  if ! "$PY" - "$ORACLE" "$OPENSSL" "$WORK" <<'PY'; then
+  if ! { "$PY" - "$ORACLE" "$OPENSSL" "$WORK" <<'PY'
 import os, subprocess, sys
 oracle_bin, openssl, work = sys.argv[1], sys.argv[2], sys.argv[3]
 # Windows' compiler writes the binary with .exe after the name it was given.
@@ -314,6 +315,7 @@ oracle.stdin.close()
 oracle.wait()
 sys.exit(1 if failed else 0)
 PY
+  }; then
     status=1
   fi
 fi
@@ -331,7 +333,7 @@ if [ -n "$PY" ] && "$PY" -c 'from cryptography.hazmat.primitives.asymmetric impo
 fi
 if [ "$HAVE_MLKEM" -eq 0 ]; then
   echo "  no python cryptography with ML-KEM here ($([ -n "$PY" ] && "$PY" -c 'import cryptography; print("cryptography " + cryptography.__version__)' 2>/dev/null || echo "none")), so it goes unasked"
-elif ! "$PY" - "$ORACLE" <<'PY'; then
+elif ! { "$PY" - "$ORACLE" <<'PY'
 import os, subprocess, sys
 import cryptography
 from cryptography.hazmat.primitives.asymmetric import mlkem
@@ -382,6 +384,7 @@ oracle.stdin.close()
 oracle.wait()
 sys.exit(1 if failed else 0)
 PY
+}; then
   status=1
 fi
 
@@ -476,7 +479,7 @@ prove_broken() {
     echo "  no python3 on this machine, so the $1 proof is unmeasured"
     return
   fi
-  if ! OLD="$3" NEW="$4" "$PY" - <<PY
+  if ! { OLD="$3" NEW="$4" "$PY" - <<PY
 import os
 from pathlib import Path
 src = Path("$REPO/src/std/mlkem.ri").read_text()
@@ -484,7 +487,7 @@ if src.count(os.environ["OLD"]) != 1:
     raise SystemExit("patch site missing or not unique")
 Path("$WORK/patched/std/mlkem.ri").write_text(src.replace(os.environ["OLD"], os.environ["NEW"], 1))
 PY
-  then
+  }; then
     echo "  the $1 patch did not apply"
     status=1
   elif RIS_PATH="$WORK/patched${PSEP}$REPO/src${PSEP}$REPO/samples/ris" "$RIS" run "$REPO/test/cli/std_mlkem_exercise.ri" -- "$VECTORS" >"$WORK/mut.out" 2>&1; then

@@ -66,7 +66,7 @@ echo "  Python $("$PY" -c 'import sys; print(sys.version.split()[0])'); /bin/sh 
 echo
 echo "== the corpus, as Python's shlex answers it"
 mkdir -p "$WORK/corpus"
-if ! "$PY" - "$WORK/corpus" <<'PY'
+if ! { "$PY" - "$WORK/corpus" <<'PY'
 import os, random, shlex, sys
 out = sys.argv[1]
 r = random.Random(20261018)
@@ -112,7 +112,7 @@ with open(os.path.join(out, "join.txt"), "w", encoding="utf-8", newline="\n") as
     f.write("".join(h(shlex.join(a)) + "".join("\tw" + h(x) for x in a) + "\n" for a in lists))
 print(f"  {len(lines)} splits ({refused} refused), {len(args)} quotes, {len(lists)} joins written")
 PY
-then
+}; then
   echo "  the corpus could not be written"
   exit 1
 fi
@@ -168,7 +168,7 @@ echo "== what /bin/sh makes of the exercise's joins"
 if [ ! -f "$WORK/corpus/mine.txt" ]; then
   echo "  the exercise wrote no joins"
   status=1
-elif ! "$PY" - "$WORK/corpus" <<'PY'
+elif ! { "$PY" - "$WORK/corpus" <<'PY'
 import os, shutil, subprocess, sys
 out = sys.argv[1]
 lists = [[bytes.fromhex(w[1:]) for w in l.rstrip("\n").split("\t")[1:]] for l in open(os.path.join(out, "join.txt"))]
@@ -193,7 +193,7 @@ for sh in shells:
     print(f"  {sh}: {len(mine)} joins read back as their arguments" if not bad else f"  {sh}: disagrees")
 sys.exit(1 if bad else 0)
 PY
-then
+}; then
   status=1
 fi
 
@@ -267,14 +267,14 @@ prove_broken() {
   mutations=$((mutations + 1))
   rm -rf "$WORK/patched"
   mkdir -p "$WORK/patched/std"
-  if ! OLD="$3" NEW="$4" "$PY" - "$REPO/src/std/shlex.ri" "$WORK/patched/std/shlex.ri" <<'PY'
+  if ! { OLD="$3" NEW="$4" "$PY" - "$REPO/src/std/shlex.ri" "$WORK/patched/std/shlex.ri" <<'PY'
 import os, sys
 src = open(sys.argv[1], encoding="utf-8").read()
 if os.environ["OLD"] not in src:
     raise SystemExit("patch site missing: " + os.environ["OLD"])
 open(sys.argv[2], "w", encoding="utf-8", newline="\n").write(src.replace(os.environ["OLD"], os.environ["NEW"], 1))
 PY
-  then
+  }; then
     echo "  the $1 patch did not apply"
     status=1
   elif ! RIS_PATH="$WORK/patched${PSEP}$SEARCH" "$RIS" build -o "$WORK/mut-$mutations.bin" "$REPO/test/cli/std_shlex_exercise.ri" >"$WORK/mut.out" 2>&1; then

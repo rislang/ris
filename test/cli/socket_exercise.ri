@@ -380,8 +380,13 @@ six_client.close
 six_conn.close
 six.close
 wide = IyiSocket.listen("::", 0)
+# Another process may hold 127.0.0.1 at the same port number (parallel
+# tests): a connect that succeeds is a failure only if it queued here.
 four = IyiSocket.connect("127.0.0.1", wide.local_port)
-raise "ipv6: an IPv4 connect reached a listener on ::" unless four.is_a?(SocketError)
+if four.is_a?(IyiSocket)
+  four.close
+  raise "ipv6: an IPv4 connect reached a listener on ::" unless wide.accept_ready.nil?
+end
 wide.close
 # A refusal names an IPv6 peer in its brackets: `::1:57456` was an address
 # with no port.

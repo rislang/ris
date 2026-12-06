@@ -124,14 +124,14 @@ else
   records_break_one() {
     local label="$1" old="$2" new="$3" line="$4" module="${5:-http}" got
     local status=0
-    if ! OLD="$old" NEW="$new" "$PY" - "$REPO/src/std/$module.ri" "$B/recordsbreak/std/$module.ri" <<'PY'
+    if ! { OLD="$old" NEW="$new" "$PY" - "$REPO/src/std/$module.ri" "$B/recordsbreak/std/$module.ri" <<'PY'
 import os, sys
 src = open(sys.argv[1], encoding="utf-8").read()
 if src.count(os.environ["OLD"]) != 1:
     raise SystemExit("patch site missing or not unique")
 open(sys.argv[2], "w", encoding="utf-8", newline="\n").write(src.replace(os.environ["OLD"], os.environ["NEW"], 1))
 PY
-    then
+    }; then
       echo "  $label: the patch did not apply"
       touch "$B/failed"
       return

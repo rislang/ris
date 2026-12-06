@@ -124,7 +124,7 @@ echo "== proving the checks can fail when the module is broken"
 mkdir -p "$WORK/patched/std"
 if [ -z "$PY" ]; then
   echo "  no python3 on this machine, so the broken-module proof is unmeasured"
-elif ! "$PY" - <<PY
+elif ! { "$PY" - <<PY
 from pathlib import Path
 src = Path("$REPO/src/std/dir.ri").read_text()
 old = 'if entry != "." && entry != ".."'
@@ -132,7 +132,7 @@ if old not in src:
     raise SystemExit("patch site missing")
 Path("$WORK/patched/std/dir.ri").write_text(src.replace(old, 'if true', 1))
 PY
-then
+}; then
   echo "  the patch did not apply"
   status=1
 elif RIS_PATH="$WORK/patched${PSEP}$REPO/src${PSEP}$REPO/samples/ris" "$RIS" run "$REPO/test/cli/std_dir_exercise.ri" >"$WORK/mut.out" 2>&1; then
@@ -147,7 +147,7 @@ echo "== proving glob is caught when the matcher is dead"
 mkdir -p "$WORK/patched_glob/std"
 if [ -z "$PY" ]; then
   echo "  no python3 on this machine, so the broken-module proof is unmeasured"
-elif ! "$PY" - <<PY
+elif ! { "$PY" - <<PY
 from pathlib import Path
 src = Path("$REPO/src/std/dir.ri").read_text()
 old = "next unless File.match?(name, seg)"
@@ -155,7 +155,7 @@ if old not in src:
     raise SystemExit("glob patch site missing")
 Path("$WORK/patched_glob/std/dir.ri").write_text(src.replace(old, "next", 1))
 PY
-then
+}; then
   echo "  the glob patch did not apply"
   status=1
 elif RIS_PATH="$WORK/patched_glob${PSEP}$REPO/src${PSEP}$REPO/samples/ris" "$RIS" run "$REPO/test/cli/std_dir_exercise.ri" >"$WORK/mut_glob.out" 2>&1; then
@@ -213,13 +213,13 @@ dir_broken() {
     return
   fi
   mkdir -p "$WORK/$2/std"
-  if ! OLD="$3" NEW="$4" "$PY" - "$REPO/src/std/dir.ri" "$WORK/$2/std/dir.ri" <<'PY'
+  if ! { OLD="$3" NEW="$4" "$PY" - "$REPO/src/std/dir.ri" "$WORK/$2/std/dir.ri" <<'PY'
 import os, sys
 src = open(sys.argv[1]).read()
 assert src.count(os.environ["OLD"]) == 1
 open(sys.argv[2], "w").write(src.replace(os.environ["OLD"], os.environ["NEW"], 1))
 PY
-  then
+  }; then
     echo "  $1: the patch did not apply"
     status=1
     return

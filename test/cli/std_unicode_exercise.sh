@@ -180,7 +180,7 @@ mutate() {
     return 0
   fi
   mkdir -p "$dir/std"
-  if ! OLD="$old" NEW="$new" DST="$dir/std/unicode.ri" "$PY" - <<PY
+  if ! { OLD="$old" NEW="$new" DST="$dir/std/unicode.ri" "$PY" - <<PY
 import os
 from pathlib import Path
 src = Path("$REPO/src/std/unicode.ri").read_text()
@@ -189,7 +189,7 @@ if old not in src:
     raise SystemExit("patch site missing: " + old)
 Path(os.environ["DST"]).write_text(src.replace(old, os.environ["NEW"], 1))
 PY
-  then
+  }; then
     echo "  $label: the patch did not apply"
     status=1
   elif RIS_PATH="$dir${PSEP}$REPO/src${PSEP}$REPO/samples/ris" "$RIS" run "$REPO/test/cli/std_unicode_exercise.ri" >"$dir/out" 2>&1; then

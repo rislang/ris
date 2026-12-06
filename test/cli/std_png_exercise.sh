@@ -802,7 +802,7 @@ prove_broken() {
   mutations=$((mutations + 1))
   rm -rf "$WORK/patched"
   mkdir -p "$WORK/patched/std"
-  if ! OLD="$3" NEW="$4" "$PY" - <<PY
+  if ! { OLD="$3" NEW="$4" "$PY" - <<PY
 import os
 from pathlib import Path
 src = Path("$REPO/src/std/png.ri").read_text()
@@ -810,7 +810,7 @@ if os.environ["OLD"] not in src:
     raise SystemExit("patch site missing: " + os.environ["OLD"])
 Path("$WORK/patched/std/png.ri").write_text(src.replace(os.environ["OLD"], os.environ["NEW"], 1))
 PY
-  then
+  }; then
     echo "  the $1 patch did not apply"
     status=1
   # Build first, then run: a patch that does not compile would also "fail",

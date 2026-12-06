@@ -375,7 +375,7 @@ fi
 # And a binary float one unit off in its last place: the first product
 # that is not zero, moved by one place of its precision.
 if [ -n "$PY" ]; then
-  if "$PY" - "$WORK/big-plain.out" >"$WORK/flt-broken.out" 2>&1 <<'PY'
+  if { "$PY" - "$WORK/big-plain.out" >"$WORK/flt-broken.out" 2>&1 <<'PY'
 import sys
 from fractions import Fraction
 lines = open(sys.argv[1]).read().splitlines()
@@ -390,7 +390,7 @@ for i, line in enumerate(lines):
         break
 print("\n".join(lines))
 PY
-  then
+  }; then
     if "$PY" "$WORK/oracle.py" <"$WORK/flt-broken.out" >"$WORK/oracle-flt-broken.out" 2>&1; then
       echo "  the oracle accepted a product one place off, so it checks no binary float"
       status=1

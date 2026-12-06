@@ -217,7 +217,7 @@ PY
   if ! "$WORK/oracle" <"$WORK/x_in.txt" >"$WORK/x_got.txt" 2>&1; then
     echo "  the x25519 cases did not run: $(tail -1 "$WORK/x_got.txt")"
     status=1
-  elif ! "$PY" - "$WORK" <<'PY'
+  elif ! { "$PY" - "$WORK" <<'PY'
 import os, sys, json
 from cryptography.hazmat.primitives.asymmetric.x25519 import X25519PrivateKey, X25519PublicKey
 work = sys.argv[1]
@@ -242,7 +242,7 @@ if len(got) != len(cases):
 print(f"  {len(cases) - bad} of {len(cases)} cases agree with cryptography ({refused} refused by both); python computed the same secret from iyi's public key {back} times")
 sys.exit(1 if bad else 0)
 PY
-  then
+  }; then
     status=1
   fi
 else
@@ -311,7 +311,7 @@ PY
   if ! "$WORK/oracle" <"$WORK/e_in.txt" >"$WORK/e_got.txt" 2>&1; then
     echo "  the ed25519 cases did not run: $(tail -1 "$WORK/e_got.txt")"
     status=1
-  elif ! "$PY" - "$WORK" <<'PY'
+  elif ! { "$PY" - "$WORK" <<'PY'
 import os, sys, json
 from collections import Counter
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
@@ -351,7 +351,7 @@ if accepted["S + L"]:
     print("  a malleated signature (S + L) was accepted"); bad += 1
 sys.exit(1 if bad else 0)
 PY
-  then
+  }; then
     status=1
   fi
 else
@@ -502,7 +502,7 @@ prove_broken() {
     echo "  no python3 on this machine, so the $1 proof is unmeasured"
     return
   fi
-  if ! OLD="$3" NEW="$4" "$PY" - <<PY
+  if ! { OLD="$3" NEW="$4" "$PY" - <<PY
 import os
 from pathlib import Path
 src = Path("$REPO/src/std/curve25519.ri").read_text()
@@ -510,7 +510,7 @@ if src.count(os.environ["OLD"]) != 1:
     raise SystemExit("patch site missing or not unique")
 Path("$WORK/patched/std/curve25519.ri").write_text(src.replace(os.environ["OLD"], os.environ["NEW"], 1))
 PY
-  then
+  }; then
     echo "  the $1 patch did not apply"
     status=1
   elif RIS_PATH="$WORK/patched${PSEP}$REPO/src${PSEP}$REPO/samples/ris" "$RIS" run "$REPO/test/cli/std_curve25519_exercise.ri" >"$WORK/mut.out" 2>&1; then

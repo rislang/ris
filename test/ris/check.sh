@@ -27,8 +27,10 @@ fi
 RIS=${RIS:-./bin/ris}
 status=0
 # A debug compiler runs the tape checks about three times slower, and the
-# gate's 60 s steps and 300 s budget are set for a release one.
-if [ -z "${RIS_CHECK_SERIAL:-}" ] &&
+# gate's 60 s steps and 300 s budget are set for a release one. A CI
+# shard (RIS_CHECK_SHARD) is a part with its own RIS_CHECK_TIMEOUT: it
+# may run a debug build, and the whole-run budget is not its to keep.
+if [ -z "${RIS_CHECK_SERIAL:-}" ] && [ -z "${RIS_CHECK_SHARD:-}" ] &&
     "$RIS" --version 2>&1 | grep -q "not built in release mode"; then
   echo "check.sh: $RIS is a debug build; run: make ris release=1" >&2
   exit 2
@@ -42,7 +44,7 @@ if [ -z "${RIS_CHECK_SERIAL:-}" ]; then
   bash scripts/kill-tests.sh
   took=$((SECONDS - start)) budget=${RIS_CHECK_BUDGET:-300}
   echo "check.sh: ${took}s (budget ${budget}s)"
-  if [ "$took" -gt "$budget" ]; then
+  if [ -z "${RIS_CHECK_SHARD:-}" ] && [ "$took" -gt "$budget" ]; then
     echo "FAIL: check.sh took ${took}s, over its ${budget}s budget"
     rc=1
   fi

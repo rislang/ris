@@ -140,7 +140,7 @@ if [ "$CERTS" -eq 0 ] || ! command -v openssl >/dev/null 2>&1; then
   echo "  no certificates or no openssl here, so the structure goes uncompared"
 else
   "$WORK/asn1-plain" dump "$WORK"/der/*.der >"$WORK/dump.txt" 2>&1
-  if ! "$PY" - "$WORK/dump.txt" "$WORK"/der/*.der <<'PY'
+  if ! { "$PY" - "$WORK/dump.txt" "$WORK"/der/*.der <<'PY'
 import os, re, subprocess, sys
 # openssl's names for the universal tags, back to their numbers.
 names = {"BOOLEAN": 1, "INTEGER": 2, "BIT STRING": 3, "OCTET STRING": 4, "NULL": 5, "OBJECT": 6,
@@ -171,7 +171,7 @@ if bad:
     sys.exit(1)
 print(f"  {values} values in {len(sys.argv) - 2} certificates: offset, depth, header, length, form and tag as openssl reads them")
 PY
-  then
+  }; then
     status=1
   fi
 fi
@@ -182,7 +182,7 @@ if [ "$CERTS" -eq 0 ] || ! "$PY" -c 'from cryptography import x509' >/dev/null 2
   echo "  no certificates or no python cryptography here, so the fields go uncompared"
 else
   "$WORK/asn1-plain" fields "$WORK"/der/*.der >"$WORK/fields.txt" 2>&1
-  if ! "$PY" - "$WORK/fields.txt" "$WORK"/der/*.der <<'PY'
+  if ! { "$PY" - "$WORK/fields.txt" "$WORK"/der/*.der <<'PY'
 import os, sys, warnings
 warnings.simplefilter("ignore")  # a negative serial is read with a warning
 from cryptography import x509
@@ -207,7 +207,7 @@ if bad:
     sys.exit(1)
 print(f"  {len(want)} certificates: serial, signature algorithm, validity and every name attribute as cryptography reads them")
 PY
-  then
+  }; then
     status=1
   fi
 fi
@@ -301,7 +301,7 @@ prove_broken() {
     echo "  no python3 on this machine, so the $1 proof is unmeasured"
     return
   fi
-  if ! OLD="$3" NEW="$4" "$PY" - <<PY
+  if ! { OLD="$3" NEW="$4" "$PY" - <<PY
 import os
 from pathlib import Path
 src = Path("$REPO/src/std/asn1.ri").read_text(encoding="utf-8")
@@ -309,7 +309,7 @@ if src.count(os.environ["OLD"]) != 1:
     raise SystemExit("patch site missing or not one")
 Path("$WORK/patched/std/asn1.ri").write_text(src.replace(os.environ["OLD"], os.environ["NEW"], 1), encoding="utf-8")
 PY
-  then
+  }; then
     echo "  the $1 patch did not apply"
     status=1
   elif RIS_PATH="$WORK/patched${PSEP}$REPO/src${PSEP}$REPO/samples/ris" "$RIS" run "$REPO/test/cli/std_asn1_exercise.ri" >"$WORK/mut.out" 2>&1; then

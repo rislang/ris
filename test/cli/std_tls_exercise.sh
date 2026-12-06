@@ -2538,7 +2538,7 @@ prove_broken() {
     return
   fi
   mkdir -p "$W/patched/std"
-  if ! OLD="$3" NEW="$4" "$PY" - <<PY
+  if ! { OLD="$3" NEW="$4" "$PY" - <<PY
 import os
 from pathlib import Path
 src = Path("$REPO/src/std/tls.ri").read_text(encoding="utf-8")
@@ -2546,7 +2546,7 @@ if src.count(os.environ["OLD"]) != 1:
     raise SystemExit("patch site missing or not one")
 Path("$W/patched/std/tls.ri").write_text(src.replace(os.environ["OLD"], os.environ["NEW"], 1), encoding="utf-8")
 PY
-  then
+  }; then
     mutation_failed "$n" "  the $1 patch did not apply"
     return
   fi

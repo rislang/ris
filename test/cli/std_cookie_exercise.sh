@@ -139,7 +139,7 @@ if [ -z "$PY" ]; then
 elif ! "$WORK/cookie-plain" lines > "$WORK/lines.txt" 2>&1; then
   echo "  the lines did not print"
   status=1
-elif LINES_FILE="$WORK/lines.txt" "$PY" - <<'PY'
+elif { LINES_FILE="$WORK/lines.txt" "$PY" - <<'PY'
 import os, sys
 from http.cookies import SimpleCookie
 lines = open(os.environ["LINES_FILE"]).read().splitlines()
@@ -163,7 +163,7 @@ if len(lines) != 3:
 print("  three lines, every attribute read back" if not bad else "  Python read them otherwise")
 sys.exit(1 if bad else 0)
 PY
-then
+}; then
   :
 else
   status=1
@@ -187,7 +187,7 @@ else
     echo "  the server printed no port"
     status=1
     kill "$serve_pid" 2>/dev/null
-  elif PORT="$port" "$PY" - <<'PY'
+  elif { PORT="$port" "$PY" - <<'PY'
 import os, sys, urllib.request, http.cookiejar
 base = f"http://127.0.0.1:{os.environ['PORT']}"
 jar = http.cookiejar.CookieJar()
@@ -208,7 +208,7 @@ urllib.request.urlopen(base + "/stop", timeout=10).read()
 print("  set, sent back by path, and removed by Max-Age=0" if not bad else "  Python's jar disagrees")
 sys.exit(1 if bad else 0)
 PY
-  then
+  }; then
     wait "$serve_pid"
   else
     kill "$serve_pid" 2>/dev/null
@@ -226,7 +226,7 @@ prove_broken() { # prove_broken <label> <phrase> <old> <new>
     echo "  no python3 on this machine, so the $1 proof is unmeasured"
     return
   fi
-  if ! OLD="$3" NEW="$4" "$PY" - <<PY
+  if ! { OLD="$3" NEW="$4" "$PY" - <<PY
 import os
 from pathlib import Path
 src = Path("$REPO/src/std/cookie.ri").read_text()
@@ -234,7 +234,7 @@ if os.environ["OLD"] not in src:
     raise SystemExit("patch site missing")
 Path("$WORK/patched/std/cookie.ri").write_text(src.replace(os.environ["OLD"], os.environ["NEW"], 1))
 PY
-  then
+  }; then
     echo "  the $1 patch did not apply"
     status=1
   elif RIS_PATH="$WORK/patched${PSEP}$REPO/src${PSEP}$REPO/samples/ris" RIS_COOKIE_SECTION=cookies "$RIS" run \

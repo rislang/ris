@@ -381,7 +381,7 @@ else
       failed=1
     fi
     if "$PY" -c 'from cryptography.x509 import ocsp' >/dev/null 2>&1; then
-      if "$PY" - "$nonce" <<'PY'; then
+      if { "$PY" - "$nonce" <<'PY'
 import sys
 from cryptography import x509
 from cryptography.x509 import ocsp
@@ -398,6 +398,7 @@ ok = (ours == theirs and read.serial_number == good.serial_number and read.hash_
 print("  a request with a nonce: the bytes of Python's OCSPRequestBuilder, and read by its loader" if ok else "  FAIL a request with a nonce, as Python writes and reads it")
 sys.exit(0 if ok else 1)
 PY
+      }; then
         :
       else
         failed=1
@@ -427,7 +428,7 @@ if [ "$HAVE_OPENSSL" = no ] || [ "$HAVE_PY_OCSP" = no ] || ! [ -s "$L/root.pem" 
   echo "  no OpenSSL or no python cryptography with x509.ocsp here, so Python's responses go unjudged"
 else
   mkdir -p "$F"
-  if "$PY" - "$L" "$F" <<'PY'; then
+  if { "$PY" - "$L" "$F" <<'PY'
 import datetime as dt, sys
 from cryptography import x509
 from cryptography.x509 import ocsp
@@ -484,6 +485,7 @@ build("sha512", hash=hashes.SHA512())
 build("nonce", nonce=bytes(range(32)))
 open(f"{F}/list", "w", newline="\n").write("\n".join(lines) + "\n")
 PY
+  }; then
     awk -F'|' '{print $1"|"$2"|"$3"|"$4"|-"}' "$F/list" >"$F/ours.in"
     "$X" judge "$F/ours.in" 2>&1 | tr -d '\r' >"$F/ours.out"
     agreed=0
@@ -645,7 +647,7 @@ prove_broken() {
     return
   fi
   mkdir -p "$W/patched/std"
-  if ! OLD="$3" NEW="$4" MODULE="${5:-ocsp}" "$PY" - <<PY
+  if ! { OLD="$3" NEW="$4" MODULE="${5:-ocsp}" "$PY" - <<PY
 import os
 from pathlib import Path
 module = os.environ["MODULE"]
@@ -654,7 +656,7 @@ if src.count(os.environ["OLD"]) != 1:
     raise SystemExit("patch site missing or not one")
 Path("$W/patched/std/" + module + ".ri").write_text(src.replace(os.environ["OLD"], os.environ["NEW"], 1), encoding="utf-8", newline="\n")
 PY
-  then
+  }; then
     echo "  the $1 patch did not apply" >"$WORK/mutres/$n"
     touch "$WORK/mutres/failed"
     return

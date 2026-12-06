@@ -164,7 +164,7 @@ PY
   if ! "$RIS" run "$WORK/encode_cases.ri" >"$WORK/encode_got.txt" 2>&1; then
     echo "  the cases did not run: $(tail -1 "$WORK/encode_got.txt")"
     status=1
-  elif ! "$PY" - "$WORK" <<'PY'
+  elif ! { "$PY" - "$WORK" <<'PY'
 import os, sys
 work = sys.argv[1]
 got = open(os.path.join(work, "encode_got.txt")).read().splitlines()
@@ -175,7 +175,7 @@ for i, w, g in bad[:8]:
 print(f"  {len(want) - len(bad)} of {len(want)} answers on 300 random byte strings agree with python")
 sys.exit(1 if bad else 0)
 PY
-  then
+  }; then
     status=1
   fi
 fi
@@ -253,7 +253,7 @@ PY
   if ! "$RIS" run "$WORK/broken_cases.ri" >"$WORK/broken_got.txt" 2>&1; then
     echo "  the cases did not run: $(tail -1 "$WORK/broken_got.txt")"
     status=1
-  elif ! "$PY" - "$WORK" <<'PY'
+  elif ! { "$PY" - "$WORK" <<'PY'
 import os, sys
 work = sys.argv[1]
 got = open(os.path.join(work, "broken_got.txt")).read().splitlines()
@@ -265,7 +265,7 @@ kinds = open(os.path.join(work, "broken_kinds.txt")).read().strip()
 print(f"  {len(want) - len(bad)} of {len(want)} broken texts answered as python's verdict says ({kinds})")
 sys.exit(1 if bad else 0)
 PY
-  then
+  }; then
     status=1
   fi
 fi
@@ -323,7 +323,7 @@ prove_broken() {
     echo "  no python3 on this machine, so the $1 proof is unmeasured"
     return
   fi
-  if ! OLD="$3" NEW="$4" "$PY" - <<PY
+  if ! { OLD="$3" NEW="$4" "$PY" - <<PY
 import os
 from pathlib import Path
 src = Path("$REPO/src/std/base32.ri").read_text(encoding="utf-8")
@@ -331,7 +331,7 @@ if os.environ["OLD"] not in src:
     raise SystemExit("patch site missing")
 Path("$WORK/patched/std/base32.ri").write_text(src.replace(os.environ["OLD"], os.environ["NEW"], 1), encoding="utf-8")
 PY
-  then
+  }; then
     echo "  the $1 patch did not apply"
     status=1
   elif RIS_PATH="$WORK/patched${PSEP}$REPO/src${PSEP}$REPO/samples/ris" "$RIS" run "$REPO/test/cli/std_base32_exercise.ri" >"$WORK/mut.out" 2>&1; then

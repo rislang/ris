@@ -163,7 +163,7 @@ echo "== proving the checks can fail when the module is broken"
 mkdir -p "$WORK/patched/std"
 if [ -z "$PY" ]; then
   echo "  no python3 on this machine, so the broken-module proof is unmeasured"
-elif ! "$PY" - <<PY
+elif ! { "$PY" - <<PY
 from pathlib import Path
 src = Path("$REPO/src/std/float.ri").read_text()
 old = 'MAX          =  3.40282347e+38_f32'
@@ -171,7 +171,7 @@ if old not in src:
     raise SystemExit("patch site missing")
 Path("$WORK/patched/std/float.ri").write_text(src.replace(old, 'MAX          =  1.0_f32', 1))
 PY
-then
+}; then
   echo "  the patch did not apply"
   status=1
 elif RIS_PATH="$WORK/patched${PSEP}$REPO/src${PSEP}$REPO/samples/ris" "$RIS" run "$REPO/test/cli/std_float_exercise.ri" >"$WORK/mut.out" 2>&1; then
@@ -198,7 +198,7 @@ breaks() { # breaks <label> <name> <file under src/> <old> <new> <check>
   case "$file" in
     ris/*) cp -r "$REPO/src/ris" "$WORK/$name/" ;;
   esac
-  if ! SRC="$REPO/src/$file" DST="$WORK/$name/$file" OLD="$old" NEW="$new" "$PY" - <<'PY'
+  if ! { SRC="$REPO/src/$file" DST="$WORK/$name/$file" OLD="$old" NEW="$new" "$PY" - <<'PY'
 import os
 from pathlib import Path
 src = Path(os.environ["SRC"]).read_text()
@@ -207,7 +207,7 @@ if old not in src:
     raise SystemExit("patch site missing")
 Path(os.environ["DST"]).write_text(src.replace(old, os.environ["NEW"], 1))
 PY
-  then
+  }; then
     echo "  $label: the patch did not apply"
     status=1
     return

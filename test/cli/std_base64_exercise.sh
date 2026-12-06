@@ -128,7 +128,7 @@ broken() { # broken <label> <old> <new> [<phrase>]
   fi
   rm -rf "$WORK/patched"
   mkdir -p "$WORK/patched/std"
-  if ! OLD="$2" NEW="$3" "$PY" - <<PY
+  if ! { OLD="$2" NEW="$3" "$PY" - <<PY
 import os
 from pathlib import Path
 src = Path("$REPO/src/std/base64.ri").read_text()
@@ -137,7 +137,7 @@ if src.count(old) != 1:
     raise SystemExit("patch site missing or not unique")
 Path("$WORK/patched/std/base64.ri").write_text(src.replace(old, os.environ["NEW"], 1))
 PY
-  then
+  }; then
     echo "  $label: the patch did not apply"
     status=1
   # Build first, then run: a patch that does not compile would also "fail",

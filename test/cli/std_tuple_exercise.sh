@@ -130,7 +130,7 @@ prove_fails() { # prove_fails <label> <name> <phrase> <old> <new>
     return
   fi
   mkdir -p "$WORK/$name/std"
-  if ! "$PY" - "$old" "$new" <<PY
+  if ! { "$PY" - "$old" "$new" <<PY
 import sys
 from pathlib import Path
 src = Path("$REPO/src/std/tuple.ri").read_text()
@@ -139,7 +139,7 @@ if old not in src:
     raise SystemExit("patch site missing")
 Path("$WORK/$name/std/tuple.ri").write_text(src.replace(old, new, 1))
 PY
-  then
+  }; then
     echo "  $label: the patch did not apply"
     status=1
     return

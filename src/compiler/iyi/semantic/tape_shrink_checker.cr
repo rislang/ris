@@ -1156,8 +1156,14 @@ class Iyi::TapeShrinkChecker
 
   @reset_summaries = Hash(UInt64, Summary).new
 
+  # *order* other than nil solves in that order and stops after the
+  # summaries: RIS_SHRINK_ORDER=all compares orders in one build.
   def initialize(@program : Program, @graph : TapeCallGraph,
-                 @text_only : Bool = false)
+                 @text_only : Bool = false, @order : String? = nil)
+  end
+
+  def self.order_probes?
+    ENV["RIS_SHRINK_ORDER"]? == "all"
   end
 
   private def summary(target : Def) : Summary?
@@ -1335,7 +1341,7 @@ class Iyi::TapeShrinkChecker
   # post-order over the call graph, roots in definition order).
   private def solve_order(callers : Hash(UInt64, Set(UInt64))) : Array(Def)
     defs = @graph.defs.values
-    case ENV["RIS_SHRINK_ORDER"]?
+    case @order || ENV["RIS_SHRINK_ORDER"]?
     when "definition" then return defs
     when "reverse"    then return defs.reverse
     end
@@ -1398,6 +1404,9 @@ class Iyi::TapeShrinkChecker
       end
       text
     end
+    order = @order || ENV["RIS_SHRINK_ORDER"]?.try { |o| o == "all" ? nil : o }
+    kind = @text_only ? "text" : "shrink"
+    STDERR.puts "ORDER #{kind} #{order || "callee"}"
     lines.sort.each { |line| STDERR.puts "SUMMARY #{line}" }
   end
 
@@ -1556,7 +1565,7 @@ class Iyi::TapeShrinkChecker
     end
     @solving = nil
     dump_summaries if ENV["RIS_DBG_SUMMARY"]?
-    return if @text_only
+    return if @text_only || @order
     # Keep field effects precise across artifact boundaries.
     @graph.defs.each_value do |target|
       next if target.is_a?(External)

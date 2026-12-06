@@ -139,7 +139,7 @@ else
   prove_one() {
   local label="$1" want path got
     rm -rf "$WORK/patched" && mkdir -p "$WORK/patched/std"
-    if ! PROOF="$label" "$PY" - <<PY
+    if ! { PROOF="$label" "$PY" - <<PY
 import os
 from pathlib import Path
 src = Path("$REPO/src/std/complex.ri").read_text()
@@ -179,7 +179,7 @@ if old not in src:
     raise SystemExit("patch site missing")
 Path("$WORK/patched/std/complex.ri").write_text(src.replace(old, new, 1))
 PY
-    then
+    }; then
       echo "  $label: the patch did not apply"
       status=1
       return

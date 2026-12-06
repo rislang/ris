@@ -446,7 +446,7 @@ later() {
   (
     rm -rf "$WORK/$name"
     mkdir -p "$WORK/$name/std"
-    if OLD="$old" NEW="$new" "$PY" - "$REPO/src/std/$module" "$WORK/$name/std/$module" >"$WORK/$name.log" 2>&1 <<'PY'
+    if { OLD="$old" NEW="$new" "$PY" - "$REPO/src/std/$module" "$WORK/$name/std/$module" >"$WORK/$name.log" 2>&1 <<'PY'
 import os, sys
 src = open(sys.argv[1], encoding="utf-8").read()
 old = os.environ["OLD"]
@@ -454,7 +454,7 @@ if src.count(old) != 1:
     raise SystemExit("patch site missing or not unique: " + old)
 open(sys.argv[2], "w", encoding="utf-8", newline="\n").write(src.replace(old, os.environ["NEW"], 1))
 PY
-    then
+    }; then
       seed_cache "$WORK/$name/cache" "${program##*/}"
       RIS_CACHE_DIR="$WORK/$name/cache" RIS_PATH="$WORK/$name${PSEP}$REPO/src${PSEP}$REPO/samples/ris" \
         timeout 300 "$RIS" build -o "$WORK/$name.bin" "$program" >"$WORK/$name.log" 2>&1

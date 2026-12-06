@@ -188,7 +188,7 @@ else
     mkdir -p "$WORK/pebble"
     # Seven free ports, each held open until all are drawn so none is
     # drawn twice; the Pebbles' configs and the client's setup from them.
-    if ! "$PY" - "$WORK/pebble" "$certs" <<'PY'
+    if ! { "$PY" - "$WORK/pebble" "$certs" <<'PY'
 import json, socket, sys
 out, certs = sys.argv[1], sys.argv[2]
 held = []
@@ -216,7 +216,7 @@ for which, acme, mgmt in (("a", acme_a, mgmt_a), ("b", acme_b, mgmt_b)):
 json.dump(setup, open(f"{out}/setup.json", "w", newline="\n"))
 open(f"{out}/ports", "w", newline="\n").write(f"{acme_a} {acme_b} {dns}\n")
 PY
-    then
+    }; then
       echo "  FAIL: no ports for Pebble"
       status=1
     else
@@ -229,7 +229,7 @@ PY
           -dnsserver "127.0.0.1:$P_DNS" >"$WORK/pebble/pebble-$which.log" 2>&1 &
         PIDS="$PIDS $!"
       done
-      if ! "$PY" - "$P_A" "$P_B" "$certs/pebble.minica.pem" <<'PY'
+      if ! { "$PY" - "$P_A" "$P_B" "$certs/pebble.minica.pem" <<'PY'
 import ssl, sys, time, urllib.request
 ctx = ssl.create_default_context(cafile=sys.argv[3])
 deadline = time.time() + 30
@@ -243,7 +243,7 @@ for port in sys.argv[1:3]:
                 sys.exit(1)
             time.sleep(0.2)
 PY
-      then
+      }; then
         echo "  FAIL: the Pebbles did not come up in 30 s:"
         tail -3 "$WORK/pebble/pebble-a.log" "$WORK/pebble/pebble-b.log" | sed 's/^/    /'
         status=1
@@ -367,7 +367,7 @@ prove_broken() {
     *) rm -rf "$WORK/pebble/cache" "$WORK/pebble/renew-cache" "$WORK/pebble/unknown-cache" "$WORK/pebble/root-"*.pem ;;
   esac
   mkdir -p "$WORK/patched/std"
-  if ! OLD="$5" NEW="$6" "$PY" - <<PY
+  if ! { OLD="$5" NEW="$6" "$PY" - <<PY
 import os
 from pathlib import Path
 src = Path("$REPO/src/std/$module.ri").read_text(encoding="utf-8")
@@ -375,7 +375,7 @@ if src.count(os.environ["OLD"]) != 1:
     raise SystemExit("patch site missing or not one")
 Path("$WORK/patched/std/$module.ri").write_text(src.replace(os.environ["OLD"], os.environ["NEW"], 1), encoding="utf-8", newline="\n")
 PY
-  then
+  }; then
     echo "  the $label patch did not apply"
     status=1
     return

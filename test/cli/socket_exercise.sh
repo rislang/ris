@@ -205,8 +205,15 @@ prove_fails() {
     status=1
     return
   fi
-  RIS_TAPE_POISON=1 "$WORK/$dir/program" >"$WORK/$dir/out" 2>&1
+  # A broken copy may wait forever: held to 40 s, it fails by its name.
+  RIS_TAPE_POISON=1 timeout -k 5 40 "$WORK/$dir/program" >"$WORK/$dir/out" 2>&1
   local exit_code=$?
+  if [ "$exit_code" -eq 124 ] || [ "$exit_code" -eq 137 ]; then
+    echo "  $label: the patched exercise hung past 40 s"
+    sed -n '$p' "$WORK/$dir/out"
+    status=1
+    return
+  fi
   if [ "$exit_code" -eq 0 ]; then
     echo "  $label: the exercise still passed, so it does not test this"
     status=1
@@ -378,6 +385,12 @@ par cache_step prove_fails "ipv6 written uncompressed" badsix "ipv6:" \
   '{ sub(/best_size = 1$/, "best_size = 8"); print }'
 par cache_step prove_fails "an IPv6 socket made as IPv4" badfamily "cannot bind socket to \[::1\]:0" \
   '{ sub(/^      return AF_INET6$/, "      return AF_INET"); print }'
+
+# A listener on `::` left dual-stack: IPv4 connects queue at it.
+par cache_step prove_fails "a listener on :: taking IPv4 too" dualstack "ipv6: an IPv4 connect reached" \
+  '/def self.__sys_set_v6only/ { inside = 1 }
+   inside && /val = 1_i32/ { sub(/1_i32/, "0_i32"); inside = 0 }
+   { print }'
 
 # 9. A unix listener whose close leaves its file: the path cannot be bound
 #    again.

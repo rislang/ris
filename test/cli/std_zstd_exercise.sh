@@ -56,7 +56,7 @@ fi
 #   write   <plain>                           compressed by iyi to
 #   <plain>.ri.zst
 mkdir -p "$WORK/fixtures"
-if ! "$PY" - "$WORK/fixtures" "$REPO/src/std/zstd.ri" <<'PY'
+if ! { "$PY" - "$WORK/fixtures" "$REPO/src/std/zstd.ri" <<'PY'
 import os, random, struct, sys, time, zlib
 from compression import zstd
 CP = zstd.CompressionParameter
@@ -373,7 +373,7 @@ with open(os.path.join(out, "index.txt"), "w") as f:
     for entry in index:
         f.write("\t".join(str(x) for x in entry) + "\n")
 PY
-then
+}; then
   echo "the zstd oracle could not be written; nothing below would be measuring the module" >&2
   exit 2
 fi
@@ -502,7 +502,7 @@ mutate() { # mutate <label> <old> <new> <phrase> [<file>]
   local label="$1" old="$2" new="$3" phrase="$4" file="${5:-zstd}"
   rm -rf "$WORK/patched"
   mkdir -p "$WORK/patched/std"
-  if ! OLD="$old" NEW="$new" "$PY" - <<PY
+  if ! { OLD="$old" NEW="$new" "$PY" - <<PY
 import os
 from pathlib import Path
 src = Path("$REPO/src/std/$file.ri").read_text()
@@ -511,7 +511,7 @@ if old not in src:
     raise SystemExit("patch site missing: " + old)
 Path("$WORK/patched/std/$file.ri").write_text(src.replace(old, os.environ["NEW"], 1))
 PY
-  then
+  }; then
     echo "  $label: the patch did not apply"
     status=1
   elif ! RIS_PATH="$WORK/patched${PSEP}$REPO/src${PSEP}$REPO/samples/ris" "$RIS" build -o "$WORK/mut-$mutations.bin" "$REPO/test/cli/std_zstd_exercise.ri" >"$WORK/mut.out" 2>&1; then

@@ -58,7 +58,7 @@ if [ -z "$PY" ]; then
   echo "no python3 on this machine: the bz2 oracle cannot be written, so std/bzip2 goes unmeasured"
   exit 0
 fi
-if ! "$PY" - "$WORK/fixtures" <<'PY'
+if ! { "$PY" - "$WORK/fixtures" <<'PY'
 import bz2, os, random, sys, zlib
 out = sys.argv[1]
 rng = random.Random(20261017)
@@ -101,7 +101,7 @@ with open(os.path.join(out, "big.bz2"), "wb") as f:
     f.write(comp.flush())
 open(os.path.join(out, "big.expect"), "w").write("%d %08x\n" % (total, crc))
 PY
-then
+}; then
   echo "the bz2 oracle could not be written; nothing below would be measuring the module" >&2
   exit 2
 fi
@@ -311,7 +311,7 @@ mutate() { # mutate <label> <old> <new> <phrase>
     status=1
     return
   fi
-  if ! OLD="$old" NEW="$new" "$PY" - <<PY
+  if ! { OLD="$old" NEW="$new" "$PY" - <<PY
 import os
 from pathlib import Path
 src = Path("$REPO/src/std/bzip2.ri").read_text()
@@ -320,7 +320,7 @@ if old not in src:
     raise SystemExit("patch site missing: " + old)
 Path("$WORK/patched/std/bzip2.ri").write_text(src.replace(old, os.environ["NEW"], 1))
 PY
-  then
+  }; then
     echo "  $label: the patch did not apply"
     status=1
   # Build first, then run: a patch that does not compile would also "fail",

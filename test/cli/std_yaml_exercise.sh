@@ -258,7 +258,7 @@ prove_caught() {
     return
   fi
   mkdir -p "$WORK/patched_$name/std"
-  if ! OLD="$old" NEW="$new" COUNT="${6:-1}" SRC="$REPO/src/std/yaml.ri" DST="$WORK/patched_$name/std/yaml.ri" "$PY" - <<'PY'
+  if ! { OLD="$old" NEW="$new" COUNT="${6:-1}" SRC="$REPO/src/std/yaml.ri" DST="$WORK/patched_$name/std/yaml.ri" "$PY" - <<'PY'
 import os
 from pathlib import Path
 src = Path(os.environ["SRC"]).read_text()
@@ -267,7 +267,7 @@ if old not in src:
     raise SystemExit("patch site missing")
 Path(os.environ["DST"]).write_text(src.replace(old, os.environ["NEW"], int(os.environ["COUNT"])))
 PY
-  then
+  }; then
     echo "  the patch did not apply"
     status=1
   elif RIS_PATH="$WORK/patched_$name${PSEP}$REPO/src${PSEP}$REPO/samples/ris" timeout 60 "$RIS" run "$REPO/test/cli/std_yaml_exercise.ri" >"$WORK/$name.out" 2>&1; then

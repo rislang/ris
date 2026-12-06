@@ -155,7 +155,7 @@ else
 fi
 if [ -z "$PY" ] || ! "$PY" -c 'from cryptography import x509' >/dev/null 2>&1; then
   echo "  no python cryptography here, so the requests and signatures go unread by it"
-elif ! "$PY" - "$WORK/art" <<'PY'
+elif ! { "$PY" - "$WORK/art" <<'PY'
 import hashlib, sys
 from cryptography import x509
 from cryptography.exceptions import InvalidSignature
@@ -219,7 +219,7 @@ print("  load_der_x509_csr: 4 requests (P-256, P-384, RSA, Ed25519), each signat
 print(f"  JWS signatures verified by cryptography: {', '.join(checked)} (ES256 and ES384 as R || S, over RFC 7515 A.3's signing input)")
 print("  the tls-alpn-01 certificate: acmeIdentifier critical, holding the key authorization's SHA-256; one dNSName; self-signed")
 PY
-then
+}; then
   status=1
 fi
 
@@ -232,7 +232,7 @@ else
   "$WORK/acme-release" alpn-serve "$WORK/art" >"$WORK/alpn-serve.out" 2>&1 &
   serve_pid=$!
   PIDS="$PIDS $serve_pid"
-  if "$PY" - "$WORK/art" <<'PY'
+  if { "$PY" - "$WORK/art" <<'PY'
 import hashlib, os, socket, ssl, sys, time
 from cryptography import x509
 art = sys.argv[1]
@@ -256,7 +256,7 @@ ok = chosen == "acme-tls/1" and ext.critical and ext.value.value == b"\x04\x20" 
 print(f"  Python's ssl: ALPN chose {chosen}, the certificate names {names}, acmeIdentifier critical and holding the digest: {ok}")
 sys.exit(0 if ok else 1)
 PY
-  then
+  }; then
     wait "$serve_pid"
     if ! grep -q "alpn acme-tls/1" "$WORK/alpn-serve.out"; then
       echo "  FAIL: the server's side said: $(tr -d '\r' <"$WORK/alpn-serve.out" | tail -1)"
@@ -304,7 +304,7 @@ else
     mkdir -p "$WORK/pebble"
     # Six free ports, each held open until all six are drawn so none is
     # drawn twice; Pebble's config and the exercise's arguments from them.
-    if ! "$PY" - "$WORK/pebble" "$certs" <<'PY'
+    if ! { "$PY" - "$WORK/pebble" "$certs" <<'PY'
 import json, socket, sys
 out, certs = sys.argv[1], sys.argv[2]
 held = []
@@ -323,7 +323,7 @@ json.dump({"pebble": {"listenAddress": f"127.0.0.1:{acme}", "managementListenAdd
     open(f"{out}/config.json", "w", newline="\n"))
 open(f"{out}/ports", "w", newline="\n").write(" ".join(str(p) for p in ports) + "\n")
 PY
-    then
+    }; then
       echo "  FAIL: no ports for Pebble"
       status=1
     else
@@ -334,7 +334,7 @@ PY
       PEBBLE_VA_NOSLEEP=1 PEBBLE_WFE_NONCEREJECT=30 PEBBLE_AUTHZREUSE=0 "$GOBIN/pebble" -config "$WORK/pebble/config.json" \
         -dnsserver "127.0.0.1:$P_DNS" >"$WORK/pebble/pebble.log" 2>&1 &
       PIDS="$PIDS $!"
-      if ! "$PY" - "$P_ACME" "$P_CHALL" "$certs/pebble.minica.pem" <<'PY'
+      if ! { "$PY" - "$P_ACME" "$P_CHALL" "$certs/pebble.minica.pem" <<'PY'
 import socket, ssl, sys, time, urllib.request
 acme, chall, minica = int(sys.argv[1]), int(sys.argv[2]), sys.argv[3]
 ctx = ssl.create_default_context(cafile=minica)
@@ -348,7 +348,7 @@ while time.time() < deadline:
         time.sleep(0.2)
 sys.exit(1)
 PY
-      then
+      }; then
         echo "  FAIL: Pebble or challtestsrv did not come up in 30 s:"
         tail -3 "$WORK/pebble/pebble.log" "$WORK/pebble/challtestsrv.log" | sed 's/^/    /'
         status=1
@@ -442,7 +442,7 @@ prove_broken() {
     status=1
     return
   fi
-  if ! OLD="$4" NEW="$5" "$PY" - <<PY
+  if ! { OLD="$4" NEW="$5" "$PY" - <<PY
 import os
 from pathlib import Path
 src = Path("$REPO/src/std/$1.ri").read_text(encoding="utf-8")
@@ -450,7 +450,7 @@ if src.count(os.environ["OLD"]) != 1:
     raise SystemExit("patch site missing or not one")
 Path("$WORK/patched/std/$1.ri").write_text(src.replace(os.environ["OLD"], os.environ["NEW"], 1), encoding="utf-8", newline="\n")
 PY
-  then
+  }; then
     echo "  the $2 patch did not apply"
     status=1
   elif ! RIS_PATH="$WORK/patched${PSEP}$REPO/src${PSEP}$REPO/samples/ris" \

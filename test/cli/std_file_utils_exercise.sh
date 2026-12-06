@@ -166,7 +166,7 @@ echo
 echo "== cp_r against shutil.copytree, and filecmp"
 if [ -z "$PY" ]; then
   echo "  no python3 on this machine, so the comparison is unmeasured"
-elif ! "$PY" - "$WORK/oracle" "$TOOL" "$OTHER" <<'PY'
+elif ! { "$PY" - "$WORK/oracle" "$TOOL" "$OTHER" <<'PY'
 import filecmp, os, shutil, stat, subprocess, sys
 
 root, tool, other = sys.argv[1], sys.argv[2], sys.argv[3]
@@ -333,7 +333,7 @@ else:
     print("  no second device here (/dev/shm is not a tmpfs of its own), so mv against shutil.move is unmeasured")
 sys.exit(1 if failed else 0)
 PY
-then
+}; then
   status=1
 fi
 
@@ -419,14 +419,14 @@ prove_broken() {
   n=$((n + 1))
   local dir="$WORK/patched$n"
   mkdir -p "$dir/std"
-  if ! OLD="$3" NEW="$4" "$PY" - "$REPO/src/std/file_utils.ri" "$dir/std/file_utils.ri" <<'PY'
+  if ! { OLD="$3" NEW="$4" "$PY" - "$REPO/src/std/file_utils.ri" "$dir/std/file_utils.ri" <<'PY'
 import os, sys
 src = open(sys.argv[1], encoding="utf-8").read()
 if src.count(os.environ["OLD"]) != 1:
     raise SystemExit("patch site missing or not unique")
 open(sys.argv[2], "w", encoding="utf-8").write(src.replace(os.environ["OLD"], os.environ["NEW"], 1))
 PY
-  then
+  }; then
     echo "  the $1 patch did not apply"
     status=1
     return

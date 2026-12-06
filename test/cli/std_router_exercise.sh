@@ -323,7 +323,7 @@ else
     echo "  the server printed no port"
     status=1
     kill "$serve_pid" 2>/dev/null
-  elif PORT="$port" "$PY" - <<'PY'
+  elif { PORT="$port" "$PY" - <<'PY'
 import os, sys, http.client
 c = http.client.HTTPConnection("127.0.0.1", int(os.environ["PORT"]), timeout=10)
 bad = 0
@@ -365,7 +365,7 @@ ask("GET", "/stop")
 print("  a wildcard decoded, HEAD of a GET pattern, POST, two 405s with Allow, three 307s, a cleaned path, {$}, 404, 400" if not bad else "  Python disagrees")
 sys.exit(1 if bad else 0)
 PY
-  then
+  }; then
     wait "$serve_pid"
   else
     kill "$serve_pid" 2>/dev/null
@@ -383,7 +383,7 @@ prove_broken() { # prove_broken <label> <phrase> <old> <new>
     echo "  no python3 on this machine, so the $1 proof is unmeasured"
     return
   fi
-  if ! OLD="$3" NEW="$4" "$PY" - <<PY
+  if ! { OLD="$3" NEW="$4" "$PY" - <<PY
 import os
 from pathlib import Path
 src = Path("$REPO/src/std/router.ri").read_text()
@@ -391,7 +391,7 @@ if os.environ["OLD"] not in src:
     raise SystemExit("patch site missing")
 Path("$WORK/patched/std/router.ri").write_text(src.replace(os.environ["OLD"], os.environ["NEW"], 1))
 PY
-  then
+  }; then
     echo "  the $1 patch did not apply"
     status=1
   elif RIS_PATH="$WORK/patched${PSEP}$REPO/src${PSEP}$REPO/samples/ris" "$RIS" run "$REPO/test/cli/std_router_exercise.ri" >"$WORK/mut.out" 2>&1; then

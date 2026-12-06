@@ -70,7 +70,7 @@ fi
 # A socket implementation that leaves Nagle on must fail the option check.
 if [ -n "$PY" ]; then
   mkdir -p "$WORK/nodelay-copy/std"
-  if "$PY" - "$REPO/src/std/socket.ri" \
+  if { "$PY" - "$REPO/src/std/socket.ri" \
        "$WORK/nodelay-copy/std/socket.ri" <<'PYTHON'
 from pathlib import Path
 import sys
@@ -80,7 +80,7 @@ if source.count(old) != 1:
     raise SystemExit("missing nodelay patch site")
 Path(sys.argv[2]).write_text(source.replace(old, "    nil\n  end"))
 PYTHON
-  then
+  }; then
     if ! RIS_PATH="$WORK/nodelay-copy${PSEP}$RIS_PATH" "$RIS" build \
          -o "$WORK/nodelay-broken" "$REPO/test/cli/std_http_nodelay.ri" \
          >"$WORK/nodelay-broken.build" 2>&1; then

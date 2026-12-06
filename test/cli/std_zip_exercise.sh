@@ -64,7 +64,7 @@ if [ -z "$PY" ]; then
   echo "no python3 on this machine: the oracle cannot be produced"
   exit 1
 fi
-if ! "$PY" - "$WORK/fixtures" <<'PY'
+if ! { "$PY" - "$WORK/fixtures" <<'PY'
 import lzma, os, random, shutil, struct, subprocess, sys, zipfile, zlib
 
 d = sys.argv[1]
@@ -338,7 +338,7 @@ else:
 with open(os.path.join(d, "index.txt"), "w", newline="") as f:
     f.write("\n".join(index) + "\n")
 PY
-then
+}; then
   echo "the fixtures could not be written"
   exit 1
 fi
@@ -584,7 +584,7 @@ prove_broken() {
   mutations=$((mutations + 1))
   rm -rf "$WORK/patched"
   mkdir -p "$WORK/patched/std"
-  if ! OLD="$3" NEW="$4" "$PY" - <<PY
+  if ! { OLD="$3" NEW="$4" "$PY" - <<PY
 import os
 from pathlib import Path
 src = Path("$REPO/src/std/zip.ri").read_text()
@@ -592,7 +592,7 @@ if os.environ["OLD"] not in src:
     raise SystemExit("patch site missing: " + os.environ["OLD"])
 Path("$WORK/patched/std/zip.ri").write_text(src.replace(os.environ["OLD"], os.environ["NEW"], 1))
 PY
-  then
+  }; then
     echo "  the $1 patch did not apply"
     status=1
   # Build first, then run: a patch that does not compile would also "fail",

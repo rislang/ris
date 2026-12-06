@@ -161,7 +161,7 @@ PY
   if ! "$RIS" run "$WORK/scrypt_cases.ri" >"$WORK/scrypt_got.txt" 2>&1; then
     echo "  the scrypt cases did not run: $(tail -1 "$WORK/scrypt_got.txt")"
     status=1
-  elif ! "$PY" - "$WORK" <<'PY'
+  elif ! { "$PY" - "$WORK" <<'PY'
 import os, sys
 work = sys.argv[1]
 got = open(os.path.join(work, "scrypt_got.txt")).read().split()
@@ -172,7 +172,7 @@ for w, g in bad:
 print(f"  {len(want) - len(bad)} of {len(want)} random cases agree with hashlib.scrypt")
 sys.exit(1 if bad else 0)
 PY
-  then
+  }; then
     status=1
   fi
 fi
@@ -214,7 +214,7 @@ PY
   if ! "$RIS" run "$WORK/bcrypt_cases.ri" >"$WORK/bcrypt_got.txt" 2>&1; then
     echo "  the bcrypt cases did not run: $(tail -1 "$WORK/bcrypt_got.txt")"
     status=1
-  elif ! "$PY" - "$WORK" <<'PY'
+  elif ! { "$PY" - "$WORK" <<'PY'
 import bcrypt, os, sys
 work = sys.argv[1]
 got = open(os.path.join(work, "bcrypt_got.txt")).read().splitlines()
@@ -233,7 +233,7 @@ if len(verified) != 16 or len(hashed) != 10:
 print(f"  iyi verified {len(verified)} of python's hashes ($2a$, $2b$, $2y$) and python verified {len(hashed)} of iyi's")
 sys.exit(1 if bad else 0)
 PY
-  then
+  }; then
     status=1
   fi
 fi
@@ -375,7 +375,7 @@ prove_broken() {
     echo "  no python3 on this machine, so the $1 proof is unmeasured"
     return
   fi
-  if ! OLD="$3" NEW="$4" "$PY" - <<PY
+  if ! { OLD="$3" NEW="$4" "$PY" - <<PY
 import os
 from pathlib import Path
 src = Path("$REPO/src/std/password.ri").read_text()
@@ -383,7 +383,7 @@ if os.environ["OLD"] not in src:
     raise SystemExit("patch site missing")
 Path("$WORK/patched/std/password.ri").write_text(src.replace(os.environ["OLD"], os.environ["NEW"], 1))
 PY
-  then
+  }; then
     echo "  the $1 patch did not apply"
     status=1
   elif RIS_PATH="$WORK/patched${PSEP}$REPO/src${PSEP}$REPO/samples/ris" RIS_PASSWORD_SECTION="$section" "$RIS" run \

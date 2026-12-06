@@ -198,7 +198,7 @@ if [ -z "$PY" ]; then
 elif ! "$WORK/mime-plain" table >"$WORK/table.txt" 2>&1; then
   echo "  the table did not print"
   status=1
-elif ! ALLOWED="$ALLOWED" TABLE="$WORK/table.txt" "$PY" - <<'PY'
+elif ! { ALLOWED="$ALLOWED" TABLE="$WORK/table.txt" "$PY" - <<'PY'
 import mimetypes, os, sys
 builtin = mimetypes.MimeTypes().types_map[True]
 allowed = set(os.environ["ALLOWED"].splitlines())
@@ -221,7 +221,7 @@ for line in open(os.environ["TABLE"]):
 print(f"  {both} extensions compared, {bad} unexplained differences")
 sys.exit(1 if bad else 0)
 PY
-then
+}; then
   status=1
 fi
 
@@ -236,7 +236,7 @@ prove_broken() {
     echo "  no python3 on this machine, so the $1 proof is unmeasured"
     return
   fi
-  if ! OLD="$3" NEW="$4" "$PY" - <<PY
+  if ! { OLD="$3" NEW="$4" "$PY" - <<PY
 import os
 from pathlib import Path
 src = Path("$REPO/src/std/mime.ri").read_text()
@@ -244,7 +244,7 @@ if os.environ["OLD"] not in src:
     raise SystemExit("patch site missing")
 Path("$WORK/patched/std/mime.ri").write_text(src.replace(os.environ["OLD"], os.environ["NEW"], 1))
 PY
-  then
+  }; then
     echo "  the $1 patch did not apply"
     status=1
   elif RIS_PATH="$WORK/patched${PSEP}$REPO/src${PSEP}$REPO/samples/ris" "$RIS" run "$REPO/test/cli/std_mime_exercise.ri" >"$WORK/mut.out" 2>&1; then

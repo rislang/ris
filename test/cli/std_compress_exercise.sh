@@ -78,7 +78,7 @@ if [ -z "$PY" ]; then
   echo "no python3 on this machine: the zlib oracle cannot be written, so std/compress goes unmeasured"
   exit 0
 fi
-if ! "$PY" - "$WORK/fixtures" "$REPO/src/std/compress.ri" <<'PY'
+if ! { "$PY" - "$WORK/fixtures" "$REPO/src/std/compress.ri" <<'PY'
 import gzip, os, random, struct, sys, zlib
 out, source = sys.argv[1], sys.argv[2]
 
@@ -156,7 +156,7 @@ levels = {
 for name, data in levels.items():
     open(os.path.join(out, name + ".bin"), "wb").write(data)
 PY
-then
+}; then
   echo "the zlib oracle could not be written; nothing below would be measuring the module" >&2
   exit 2
 fi
@@ -184,7 +184,7 @@ echo "== the gigabyte paths, at 70 KB"
 # pinned sizes included.
 rm -rf "$WORK/small"
 mkdir -p "$WORK/small/std"
-if "$PY" - "$REPO/src/std/compress.ri" "$WORK/small/std/compress.ri" <<'PY'
+if { "$PY" - "$REPO/src/std/compress.ri" "$WORK/small/std/compress.ri" <<'PY'
 import sys
 src = open(sys.argv[1]).read()
 for old, new in (("SEGMENT       = 1 << 30", "SEGMENT       = 70001"), ("REBASE        = 1 << 30", "REBASE        = 100000")):
@@ -193,7 +193,7 @@ for old, new in (("SEGMENT       = 1 << 30", "SEGMENT       = 70001"), ("REBASE 
     src = src.replace(old, new, 1)
 open(sys.argv[2], "w").write(src)
 PY
-then
+}; then
   if RIS_PATH="$WORK/small${PSEP}$REPO/src${PSEP}$REPO/samples/ris" "$RIS" build --release -o "$WORK/small.bin" "$REPO/test/cli/std_compress_exercise.ri" >"$WORK/small.log" 2>&1 \
      && "$WORK/small.bin" >"$WORK/small.out" 2>&1 && grep -q "ALL CHECKS PASSED" "$WORK/small.out"; then
     echo "  segments of 70,001 bytes and a rebase past 100,000: every check passes, every size as pinned"
@@ -602,7 +602,7 @@ mutate() {
   local label="$1" old="$2" new="$3" phrase="${4:-}" small="${5:-}"
   rm -rf "$WORK/patched.$PROOF_ID"
   mkdir -p "$WORK/patched.$PROOF_ID/std"
-  if ! OLD="$old" NEW="$new" "$PY" - <<PY
+  if ! { OLD="$old" NEW="$new" "$PY" - <<PY
 import os
 from pathlib import Path
 src = Path("$REPO/src/std/compress.ri").read_text()
@@ -616,7 +616,7 @@ if "$small":
     src = src.replace("SEGMENT       = 1 << 30", "SEGMENT       = 70001", 1).replace("REBASE        = 1 << 30", "REBASE        = 100000", 1)
 Path("$WORK/patched.$PROOF_ID/std/compress.ri").write_text(src)
 PY
-  then
+  }; then
     echo "  $label: the patch did not apply"
     status=1
   # Build first, then run: a patch that does not compile would also "fail",

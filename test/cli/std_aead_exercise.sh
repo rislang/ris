@@ -231,7 +231,7 @@ while line = STDIN.read_line(chomp: true)
   end
 end
 RIS
-  if ! "$PY" - "$WORK" <<'PY'
+  if ! { "$PY" - "$WORK" <<'PY'
 import os, random, sys
 from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
@@ -326,7 +326,7 @@ open(os.path.join(work, "cases.txt"), "w").write("\n".join(cases) + "\n")
 import pickle
 pickle.dump(expected, open(os.path.join(work, "expected.pickle"), "wb"))
 PY
-  then
+  }; then
     echo "  the cases were not written"
     status=1
   elif ! "$RIS" build --release -o "$WORK/oracle" "$WORK/oracle.ri" >"$WORK/oracle.log" 2>&1; then
@@ -336,7 +336,7 @@ PY
   elif ! "$WORK/oracle" <"$WORK/cases.txt" >"$WORK/oracle.out" 2>"$WORK/oracle.err"; then
     echo "  the oracle program failed: $(tail -3 "$WORK/oracle.err")"
     status=1
-  elif ! "$PY" - "$WORK" <<'PY'
+  elif ! { "$PY" - "$WORK" <<'PY'
 import os, pickle, sys
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM, ChaCha20Poly1305
 
@@ -386,7 +386,7 @@ print(f"  AES-GCM {counts['gcm']} of 3000 and ChaCha20-Poly1305 {counts['cp']} o
 print(f"  ChaCha20 {counts['chacha']} of 500 and Poly1305 {counts['poly']} of 500 in random pieces, AES {counts['aes']} of 1000 blocks both ways")
 sys.exit(1 if bad or len(got) != len(expected) else 0)
 PY
-  then
+  }; then
     status=1
   fi
 fi
@@ -559,7 +559,7 @@ prove_broken() {
     echo "  no python3 on this machine, so the $1 proof is unmeasured"
     return
   fi
-  if ! OLD="$3" NEW="$4" "$PY" - <<PY
+  if ! { OLD="$3" NEW="$4" "$PY" - <<PY
 import os
 from pathlib import Path
 src = Path("$REPO/src/std/aead.ri").read_text()
@@ -567,7 +567,7 @@ if os.environ["OLD"] not in src:
     raise SystemExit("patch site missing")
 Path("$WORK/patched/std/aead.ri").write_text(src.replace(os.environ["OLD"], os.environ["NEW"], 1))
 PY
-  then
+  }; then
     echo "  the $1 patch did not apply"
     status=1
   elif RIS_PATH="$WORK/patched${PSEP}$REPO/src${PSEP}$REPO/samples/ris" "$RIS" run "$REPO/test/cli/std_aead_exercise.ri" >"$WORK/mut.out" 2>&1; then

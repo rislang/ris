@@ -34,7 +34,11 @@ def connect(alpn, timeout=20):
     ctx = ssl.create_default_context(cafile=root)
     ctx.set_alpn_protocols([alpn])
     raw = socket.create_connection(("127.0.0.1", port), timeout=timeout)
-    return ctx.wrap_socket(raw, server_hostname="localhost")
+    try:
+        return ctx.wrap_socket(raw, server_hostname="localhost")
+    except BaseException:
+        raw.close()
+        raise
 
 
 def drip(s, first, unit, every=0.5, limit=LIMIT):
@@ -103,7 +107,23 @@ for case in cases:
     if case == "cap":
         # Two connections hold both places; a third waits in the listen
         # queue - its handshake unanswered - until one of them closes.
-        a, b = connect("http/1.1"), connect("http/1.1")
+        # SO_REUSEPORT may queue b at a's listener (SPEC 5.6), where its
+        # handshake waits out a's 3 s head limit while the other place is
+        # free, and the third is served at once: b must be answered well
+        # inside that limit, or both are dropped and the pair tried again.
+        a = b = None
+        for attempt in range(10):
+            a = connect("http/1.1")
+            try:
+                b = connect("http/1.1", timeout=head_ms / 2000)
+                break
+            except (TimeoutError, ssl.SSLError, OSError):
+                a.close()
+                a = None
+        if b is None:
+            print("FAIL cap: no two connections were served at once in 10 tries")
+            failed += 1
+            continue
         seen = {}
 
         def third():

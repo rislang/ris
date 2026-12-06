@@ -185,7 +185,7 @@ fix_proof() { # fix_proof <label> <name> <phrase> <line it must not reach> <old>
     return
   fi
   mkdir -p "$WORK/$name/std"
-  if ! "$PY" - "$@" <<PY
+  if ! { "$PY" - "$@" <<PY
 import sys
 from pathlib import Path
 src = Path("$REPO/src/std/hpack.ri").read_text()
@@ -196,7 +196,7 @@ for k in range(0, len(pairs), 2):
     src = src.replace(pairs[k], pairs[k + 1])
 Path("$WORK/$name/std/hpack.ri").write_text(src)
 PY
-  then
+  }; then
     echo "  the patch for $label did not apply"
     status=1
   elif RIS_PATH="$WORK/$name${PSEP}$REPO/src${PSEP}$REPO/samples/ris" "$RIS" run "$REPO/test/cli/std_hpack_exercise.ri" >"$WORK/$name.out" 2>&1; then

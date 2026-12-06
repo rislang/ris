@@ -92,7 +92,7 @@ echo "== proving the checks can fail when the module is broken"
 mkdir -p "$WORK/patched/std"
 if [ -z "$PY" ]; then
   echo "  no python3 on this machine, so the broken-module proof is unmeasured"
-elif ! "$PY" - <<PY
+elif ! { "$PY" - <<PY
 from pathlib import Path
 src = Path("$REPO/src/std/bool.ri").read_text()
 old = 'self ? 1231 : 1237'
@@ -100,7 +100,7 @@ if old not in src:
     raise SystemExit("patch site missing")
 Path("$WORK/patched/std/bool.ri").write_text(src.replace(old, '1231', 1))
 PY
-then
+}; then
   echo "  the patch did not apply"
   status=1
 elif ! RIS_PATH="$WORK/patched${PSEP}$REPO/src${PSEP}$REPO/samples/ris" "$RIS" build --spec -o "$WORK/mut.bin" "$WORK/patched/std/bool.ri" >"$WORK/mut.out" 2>&1; then

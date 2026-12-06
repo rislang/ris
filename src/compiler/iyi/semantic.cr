@@ -104,12 +104,27 @@ class Iyi::Program
         # Before the shrink checker: a new Array per call is refused with
         # the refill message `ris fix` acts on, not as a scope store.
         Prof.span("tape: TapeRefillChecker") { TapeRefillChecker.new(self).run(tape_root) }
+        if TapeShrinkChecker.order_probes?
+          {"definition", "reverse"}.each do |order|
+            Prof.span("tape: shrink solve #{order}") do
+              TapeShrinkChecker.new(self, tape_graph, order: order).solve
+            end
+          end
+        end
         tape_shrink = TapeShrinkChecker.new(self, tape_graph)
         Prof.span("tape: shrink solve") { tape_shrink.solve }
         Prof.span("tape: TapeRecursionChecker") { TapeRecursionChecker.new(self, tape_graph).run(tape_root) }
         Prof.span("tape: TapeLifetimeChecker") { tape_root.accept TapeLifetimeChecker.new(self, tape_graph) }
         Prof.span("tape: shrink run") { tape_shrink.run(tape_root) }
         if TapeShrinkChecker.text_resets?(tape_graph, tape_root)
+          if TapeShrinkChecker.order_probes?
+            {"definition", "reverse"}.each do |order|
+              Prof.span("tape: text reset solve #{order}") do
+                TapeShrinkChecker.new(self, tape_graph, text_only: true,
+                  order: order).solve
+              end
+            end
+          end
           tape_text = TapeShrinkChecker.new(self, tape_graph, text_only: true)
           Prof.span("tape: text reset solve") { tape_text.solve }
           Prof.span("tape: text reset run") { tape_text.run(tape_root) }

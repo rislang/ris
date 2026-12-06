@@ -164,7 +164,7 @@ PY
   if ! "$RIS" run "$WORK/puny_cases.ri" >"$WORK/puny_got.txt" 2>&1; then
     echo "  the Punycode cases did not run: $(tail -1 "$WORK/puny_got.txt")"
     status=1
-  elif ! "$PY" - "$WORK" <<'PY'
+  elif ! { "$PY" - "$WORK" <<'PY'
 import os, sys
 work = sys.argv[1]
 got = open(os.path.join(work, "puny_got.txt"), encoding="utf-8").read().splitlines()
@@ -175,7 +175,7 @@ for i, w, g in bad[:10]:
 print(f"  {len(want) // 2 - len({i // 2 for i, _, _ in bad})} of {len(want) // 2} strings encode as python's codec does and decode from it")
 sys.exit(1 if bad or len(got) != len(want) else 0)
 PY
-  then
+  }; then
     status=1
   fi
 fi
@@ -237,7 +237,7 @@ PY
   if ! "$RIS" run "$WORK/name_cases.ri" >"$WORK/name_got.txt" 2>&1; then
     echo "  the name cases did not run: $(tail -1 "$WORK/name_got.txt")"
     status=1
-  elif ! "$PY" - "$WORK" <<'PY'
+  elif ! { "$PY" - "$WORK" <<'PY'
 import idna, json, os, sys
 work = sys.argv[1]
 cases = json.load(open(os.path.join(work, "names.json"), encoding="utf-8"))
@@ -294,7 +294,7 @@ print(f"  {len(cases['good'])} names agree with the idna package both ways, {cod
       f"(ß is ss there); {len(cases['refused'])} refused by both; {len(cases['differ'])} known differences hold as documented")
 sys.exit(1 if bad else 0)
 PY
-  then
+  }; then
     status=1
   fi
 fi
@@ -332,7 +332,7 @@ RIS
   if ! "$RIS" build --release -o "$WORK/prop" "$WORK/prop.ri" >"$WORK/prop.build.log" 2>&1 || ! "$WORK/prop" >"$WORK/prop.txt" 2>&1; then
     echo "  the property table did not build or run: $(tail -1 "$WORK/prop.build.log" "$WORK/prop.txt" 2>/dev/null | tail -1)"
     status=1
-  elif ! "$PY" - "$WORK" <<'PY'
+  elif ! { "$PY" - "$WORK" <<'PY'
 import os, sys, unicodedata
 import idna.idnadata as data
 from idna.intranges import intranges_contain
@@ -363,7 +363,7 @@ print(f"  {compared} assigned code points compared (Unicode {unicodedata.unidata
       f"and the {len(differ) - len(unexpected)} that differ are the outlined digits")
 sys.exit(1 if unexpected or {d[0] for d in differ} != known else 0)
 PY
-  then
+  }; then
     status=1
   fi
 fi
@@ -425,7 +425,7 @@ prove_broken() {
     echo "  no python3 on this machine, so the $1 proof is unmeasured"
     return
   fi
-  if ! OLD="$3" NEW="$4" "$PY" - <<PY
+  if ! { OLD="$3" NEW="$4" "$PY" - <<PY
 import os
 from pathlib import Path
 src = Path("$REPO/src/std/idna.ri").read_text(encoding="utf-8")
@@ -433,7 +433,7 @@ if os.environ["OLD"] not in src:
     raise SystemExit("patch site missing")
 Path("$WORK/patched/std/idna.ri").write_text(src.replace(os.environ["OLD"], os.environ["NEW"], 1), encoding="utf-8")
 PY
-  then
+  }; then
     echo "  the $1 patch did not apply"
     status=1
   elif RIS_PATH="$WORK/patched${PSEP}$REPO/src${PSEP}$REPO/samples/ris" "$RIS" run "$REPO/test/cli/std_idna_exercise.ri" >"$WORK/mut.out" 2>&1; then
