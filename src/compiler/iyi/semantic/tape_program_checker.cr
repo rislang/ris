@@ -560,7 +560,17 @@ class Iyi::TapeProgramChecker
 
   private def reach(target : Def, args : Array(Origin), receiver : Origin,
                     binding : Binding?) : Origin
-    return Origin::Unknown if @graph.opaque?(target)
+    if @graph.opaque?(target)
+      # A constant's initializer runs on the program tape: what an artifact's
+      # def makes there is program storage, and with program inputs alone it
+      # can view nothing else (`LANDER = UdpSocket.bind(...)` from std/udp's
+      # artifact; its source walk found the same).
+      if @program_context && !binding &&
+         ([receiver] + args).all? { |origin| origin.program? }
+        return new_origin(:program)
+      end
+      return Origin::Unknown
+    end
     unless @program_context
       inputs = [receiver] + args
       # Library code names no program root of a .ri file: it reaches one

@@ -429,3 +429,61 @@ puts base.resolve("c", texts).path
             stderr=subprocess.STDOUT)
         assert built.returncode == 0, (option, built.stdout[-800:])
     print("runs     iyimod_tape (text answered from a builder argument)")
+
+# A def written `-> Nil` whose body never returns was named `...:NoReturn`
+# by the producer; the consumer asked for `...:Nil` and was refused (std/io's
+# Sized#write, std/process's ProcessChild.become).
+with tempfile.TemporaryDirectory(prefix="ris-iyimod-noreturn-") as directory:
+    work = Path(directory)
+    (work / "app").mkdir()
+    (work / "app/stop.ri").write_text('''module app/stop
+pub class Stop
+  def halt(code: Int32) -> Nil
+    raise "halted #{code}"
+  end
+  def text(code: Int32) -> String
+    raise "no text #{code}"
+  end
+end
+''')
+    main = work / "main.ri"
+    main.write_text('''module main
+import app/stop
+stop = App::Stop::Stop.new
+stop.halt(3) if Program.args.size > 5
+puts stop.text(4) if Program.args.size > 5
+puts "kept"
+''')
+    for option in ("--emit-rimod", "--use-rimod"):
+        built = subprocess.run(
+            [str(RIS), "build", option, "mods", "-o", "out", str(main)],
+            cwd=work, text=True, stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT)
+        assert built.returncode == 0, (option, built.stdout[-800:])
+        out = subprocess.check_output([str(work / "out")], text=True)
+        assert out == "kept\n", out
+    print("runs     iyimod_tape (a NoReturn body behind a Nil header)")
+
+# A constant set from an artifact's def: its initializer runs on the
+# program tape, so the made object is program storage, and an artifact's
+# @[TapeUnsafe] header has no body to check (std/udp's
+# `LANDER = UdpSocket.bind(...)` was refused from the artifact only).
+with tempfile.TemporaryDirectory(prefix="ris-iyimod-const-") as directory:
+    work = Path(directory)
+    main = work / "main.ri"
+    main.write_text('''module main
+import std/udp::{UdpSocket}
+S = UdpSocket.bind("127.0.0.1", 0)
+puts S.local_port > 0
+puts S.receive_from?.nil? if Program.args.size > 5
+S.close
+''')
+    for option in ("--emit-rimod", "--use-rimod"):
+        built = subprocess.run(
+            [str(RIS), "build", option, "mods", "-o", "out", str(main)],
+            cwd=work, text=True, stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT)
+        assert built.returncode == 0, (option, built.stdout[-800:])
+        out = subprocess.check_output([str(work / "out")], text=True)
+        assert out == "true\n", out
+    print("runs     iyimod_tape (a constant made by an artifact's def)")

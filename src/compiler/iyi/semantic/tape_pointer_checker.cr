@@ -158,6 +158,10 @@ class Iyi::TapeFfiFlow
     # The `new` made from an `initialize` carries its annotations; the
     # `initialize` is checked itself.
     return if a_def.new?
+    # A def read from an artifact was checked by its module's own build: a
+    # header has no body, and a default-argument expansion that travelled
+    # carries the mark over a call (std/udp's `receive_from?`).
+    return if a_def.location.try(&.original_filename).try(&.ends_with?(".rimod"))
     pointers = [] of ASTNode
     yielders = [] of Call
     body_nodes(a_def.body) do |node|
