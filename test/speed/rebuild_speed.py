@@ -27,11 +27,9 @@ import time
 
 RIS = os.path.abspath(os.environ.get("RIS", "./bin/ris"))
 SAMPLES = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "samples", "ris"))
-# `std` moved out of the samples into the library, so it is copied from there.
-# Copying the whole of it does not change what this measures: the entry imports
-# `std/list` and the front end types lazily, so the modules nobody imports are
-# never compiled. The copy happens before the clock starts either way.
-STD = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "src", "std"))
+# std comes from the compiler's own path, as for any program: a copy in
+# the work directory has no prelude beside it, so it is user code, and
+# extend's rules refuse std's own answers there (SPEC 7.8).
 ROUNDS = 5
 
 ENTRY = """module main
@@ -76,7 +74,6 @@ def main():
     work = tempfile.mkdtemp(prefix="iyi-rebuild-speed")
     for sub in ("calc", "kemal", "app"):
         shutil.copytree(os.path.join(SAMPLES, sub), os.path.join(work, sub))
-    shutil.copytree(STD, os.path.join(work, "std"))
     with open(os.path.join(work, "main.ri"), "w") as f:
         f.write(ENTRY)
 
