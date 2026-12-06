@@ -339,8 +339,8 @@ par_proof broken "a null refused for a field with a default" "a null for a field
   'if json_at_{{ field[:name][1..].id }} >= 0 && !json_doc.null?(json_at_{{ field[:name][1..].id }})' 'if json_at_{{ field[:name][1..].id }} >= 0'
 # JSON::Field's options and the enums, each broken where it is applied.
 par_proof broken "a JSON::Field key ignored when written" "renamed, ignored, emit_null: false, converted and enums written" \
-  "          \{% json_key = json_ann && json_ann[:key] ? json_ann[:key] : {{ field[:name][1..] }} %}" \
-  "          \{% json_key = {{ field[:name][1..] }} %}"
+  "        \{% json_key = json_ann && json_ann[:key] ? json_ann[:key] : {{ field[:name][1..] }} %}" \
+  "        \{% json_key = {{ field[:name][1..] }} %}"
 par_proof broken "emit_null: false ignored" "renamed, ignored, emit_null: false, converted and enums written" \
   "= json_ann && json_ann[:emit_null] == false %}" "= false %}"
 par_proof broken "a converter passed over when written" "renamed, ignored, emit_null: false, converted and enums written" \

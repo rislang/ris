@@ -488,6 +488,7 @@ echo
 echo "== proving the checks can fail when the module is broken"
 # prove_broken <label> <phrase> <old> <new>: the exercise must fail on a
 # copy of the module with <old> replaced, at the check that names <phrase>.
+# [sites]: how many places <old> is at (1).
 mutations=0
 par_count() { mutations=$((mutations + 1)); par "$@"; }
 prove_broken() {
@@ -498,13 +499,15 @@ prove_broken() {
     echo "  no python3 on this machine, so the $1 proof is unmeasured"
     return
   fi
-  if ! { OLD="$3" NEW="$4" "$PY" - <<PY
+  # An optional fifth argument: how many sites <old> has, all replaced.
+  if ! { OLD="$3" NEW="$4" SITES="${5:-1}" "$PY" - <<PY
 import os
 from pathlib import Path
 src = Path("$REPO/src/std/rsa.ri").read_text(encoding="utf-8")
-if src.count(os.environ["OLD"]) != 1:
-    raise SystemExit("patch site missing or not one")
-Path("$WORK/patched/std/rsa.ri").write_text(src.replace(os.environ["OLD"], os.environ["NEW"], 1), encoding="utf-8")
+sites = int(os.environ["SITES"])
+if src.count(os.environ["OLD"]) != sites:
+    raise SystemExit("patch site missing or not %d" % sites)
+Path("$WORK/patched/std/rsa.ri").write_text(src.replace(os.environ["OLD"], os.environ["NEW"]), encoding="utf-8")
 PY
   }; then
     echo "  the $1 patch did not apply"
@@ -547,12 +550,10 @@ par_count prove_broken "an even modulus taken" "an even modulus refused" \
   '    return RsaError.new("an even modulus, which is no product of two odd primes") if n.even?' ''
 par_count prove_broken "an exponent of any size taken" "an exponent past 31 bits refused" \
   'if ebits > 31' 'if ebits > 64'
+# Every reader of a key holds the check: break them all.
 par_count prove_broken "rsaEncryption's parameters unchecked" "rsaEncryption without its NULL refused" \
-  'not rsaEncryption (#{RSA_ENCRYPTION})") unless oid == RSA_ENCRYPTION
-    unless algorithm.size == 2 && algorithm[1].universal?(DerTag::NULL) && !algorithm[1].null.is_a?(Asn1Error)
-      raise' 'not rsaEncryption (#{RSA_ENCRYPTION})") unless oid == RSA_ENCRYPTION
-    if false
-      raise'
+  'unless algorithm.size == 2 && algorithm[1].universal?(DerTag::NULL) && !algorithm[1].null.is_a?(Asn1Error)' \
+  'if false' 3
 # The private key's own checks, each against the key the exercise breaks
 # for it, and the signing.
 par_count prove_broken "a private key's p times q unchecked" "a modulus that is not p times q refused" \
