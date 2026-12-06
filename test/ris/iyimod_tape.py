@@ -298,3 +298,192 @@ puts sink.size
             stderr=subprocess.STDOUT)
         assert built.returncode == 0, (option, built.stdout[-800:])
     print("runs     iyimod_tape (a contract stores after its growth)")
+
+# A travelled body the consumer types dead past a call on an `expect def`
+# nothing includes there still stores what its contract says: the caller's
+# local Array then holds views of the keeper, not of itself (std/socket's
+# ask_upstreams reading `heard` after ask_upstream's upstream.exchange).
+with tempfile.TemporaryDirectory(prefix="ris-iyimod-expect-") as directory:
+    work = Path(directory)
+    (work / "app").mkdir()
+    (work / "app/fill.ri").write_text('''module app/fill
+@[OnTape]
+pub struct Reply
+  getter text: String
+  def initialize(@text: String)
+  end
+end
+
+pub class Keeper
+  def initialize
+    @text = String::Builder.new(64)
+  end
+
+  def keep(text: String) -> String
+    from = @text.bytesize
+    @text << text
+    @text.finish[from, text.bytesize]
+  end
+end
+
+pub module Up
+  expect def exchange(at: Keeper, replies: Array(String)) -> Bool
+end
+
+pub class Asker
+  def initialize
+    @ups = [] of Up
+  end
+
+  def gather(at: Keeper, answers: Array(Reply | Nil)) -> Nil
+    heard = [] of Reply | Nil
+    index = 0
+    while index < @ups.size
+      ask(@ups[index], at, heard)
+      index = index + 1
+    end
+    answers.clear
+    each = 0
+    while each < heard.size
+      one = heard[each]
+      each = each + 1
+      answers << one
+    end
+    nil
+  end
+
+  private def ask(up: Up, at: Keeper, answers: Array(Reply | Nil)) -> Nil
+    replies = [] of String
+    return nil if up.exchange(at, replies)
+    answers.clear
+    answers << Reply.new(at.keep("x"))
+    nil
+  end
+end
+''')
+    main = work / "main.ri"
+    main.write_text('''module main
+import app/fill
+at = App::Fill::Keeper.new
+sink = [] of App::Fill::Reply | Nil
+asker = App::Fill::Asker.new
+asker.gather(at, sink)
+puts sink.size
+''')
+    for option in ("--emit-rimod", "--use-rimod"):
+        built = subprocess.run(
+            [str(RIS), "build", "--no-codegen", option, "mods", "-o", "out",
+             str(main)], cwd=work, text=True, stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT)
+        assert built.returncode == 0, (option, built.stdout[-800:])
+    print("runs     iyimod_tape (a travelled body keeps its contract's stores)")
+
+# Text an imported def answers from a builder argument views the bytes
+# written into it, though its contract names no path (std/uri's
+# resolved_path): storing it into a struct is no store of fresh text.
+with tempfile.TemporaryDirectory(prefix="ris-iyimod-builder-") as directory:
+    work = Path(directory)
+    (work / "app").mkdir()
+    (work / "app/res.ri").write_text('''module app/res
+@[OnTape]
+pub struct Ref
+  property path: String
+  property scheme: String?
+  def initialize(@path: String, @scheme: String?)
+  end
+
+  def resolve(ref: Ref | String, texts: String::Builder) -> Ref
+    r = ref.is_a?(Ref) ? ref : Ref.new(ref, nil)
+    t = r
+    if r.scheme
+      t.path = Res.resolved(r.path, texts)
+      return t
+    end
+    t.scheme = @scheme
+    t.path = Res.resolved(r.path, texts)
+    t
+  end
+end
+
+module Res
+  def self.resolved(path: String, texts: String::Builder) -> String
+    at = texts.bytesize
+    parts = Array(String).new(4)
+    parts << path
+    parts.each { |part| texts << part }
+    texts.finish[at, texts.bytesize - at]
+  end
+end
+''')
+    main = work / "main.ri"
+    main.write_text('''module main
+import app/res
+texts = String::Builder.new(64)
+base = App::Res::Ref.new("a/b", "http")
+puts base.resolve("c", texts).path
+''')
+    for option in ("--emit-rimod", "--use-rimod"):
+        built = subprocess.run(
+            [str(RIS), "build", "--no-codegen", option, "mods", "-o", "out",
+             str(main)], cwd=work, text=True, stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT)
+        assert built.returncode == 0, (option, built.stdout[-800:])
+    print("runs     iyimod_tape (text answered from a builder argument)")
+
+# A def written `-> Nil` whose body never returns was named `...:NoReturn`
+# by the producer; the consumer asked for `...:Nil` and was refused (std/io's
+# Sized#write, std/process's ProcessChild.become).
+with tempfile.TemporaryDirectory(prefix="ris-iyimod-noreturn-") as directory:
+    work = Path(directory)
+    (work / "app").mkdir()
+    (work / "app/stop.ri").write_text('''module app/stop
+pub class Stop
+  def halt(code: Int32) -> Nil
+    raise "halted #{code}"
+  end
+  def text(code: Int32) -> String
+    raise "no text #{code}"
+  end
+end
+''')
+    main = work / "main.ri"
+    main.write_text('''module main
+import app/stop
+stop = App::Stop::Stop.new
+stop.halt(3) if Program.args.size > 5
+puts stop.text(4) if Program.args.size > 5
+puts "kept"
+''')
+    for option in ("--emit-rimod", "--use-rimod"):
+        built = subprocess.run(
+            [str(RIS), "build", option, "mods", "-o", "out", str(main)],
+            cwd=work, text=True, stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT)
+        assert built.returncode == 0, (option, built.stdout[-800:])
+        out = subprocess.check_output([str(work / "out")], text=True)
+        assert out == "kept\n", out
+    print("runs     iyimod_tape (a NoReturn body behind a Nil header)")
+
+# A constant set from an artifact's def: its initializer runs on the
+# program tape, so the made object is program storage, and an artifact's
+# @[TapeUnsafe] header has no body to check (std/udp's
+# `LANDER = UdpSocket.bind(...)` was refused from the artifact only).
+with tempfile.TemporaryDirectory(prefix="ris-iyimod-const-") as directory:
+    work = Path(directory)
+    main = work / "main.ri"
+    main.write_text('''module main
+import std/udp::{UdpSocket}
+S = UdpSocket.bind("127.0.0.1", 0)
+puts S.local_port > 0
+puts S.receive_from?.nil? if Program.args.size > 5
+S.close
+''')
+    for option in ("--emit-rimod", "--use-rimod"):
+        built = subprocess.run(
+            [str(RIS), "build", option, "mods", "-o", "out", str(main)],
+            cwd=work, text=True, stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT)
+        assert built.returncode == 0, (option, built.stdout[-800:])
+        out = subprocess.check_output([str(work / "out")], text=True)
+        assert out == "true\n", out
+    print("runs     iyimod_tape (a constant made by an artifact's def)")

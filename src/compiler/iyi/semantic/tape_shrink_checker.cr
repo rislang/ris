@@ -3185,6 +3185,25 @@ class Iyi::TapeShrinkChecker
     (root_tapes_of(source) || [] of UInt64).includes?(scope)
   end
 
+  # What a callee's checked contract stores, put into the caller's
+  # slots: it stores after its own growth and shrinking, as a summarized
+  # call does, so a view it hands back is born after them.
+  private def contract_stores(checked, actuals : Array(Value), env : Env,
+                              call_env : Env, node : ASTNode) : Nil
+    checked.stores.each do |source, source_path, destination, destination_path|
+      input = actuals[source]? || EMPTY
+      output = actuals[destination]? || EMPTY
+      roots = source_roots(input).flat_map { |r| aliases(r, env) }.uniq
+      incoming_roots = contract_roots(roots, [source_path], env)
+      # A local Array is a view of its allocation, as a summary
+      # translates it: with only its roots the store went nowhere.
+      holders = output.roots.empty? ? output.views.map(&.root) : output.roots
+      destinations = contract_roots(holders, [destination_path], env)
+      store(destinations, Value.new(incoming_roots, input.views), call_env,
+        node, replace: false)
+    end
+  end
+
   private def summary_marked?(target : Def) : Bool
     !TapeScopeChecker.parts(target.body).nil? ||
       !default_prefix(target.body).nil?
@@ -3935,7 +3954,16 @@ class Iyi::TapeShrinkChecker
                 # Only a text answer is a view of those fields: a struct
                 # answer (DnsLookup#keep's DnsReply) is a value of its own,
                 # which a store into an Array must still see.
-                if (paths = checked.results[i]?) && node.type?.try { |t| type_name(t.remove_typedef) == "String" }
+                text_answer = node.type?.try { |t| type_name(t.remove_typedef) == "String" } || false
+                # Text answered from a builder argument views the bytes
+                # written into it, as a summarized `texts.finish[at, n]`
+                # does: not the builder itself, nor what it was handed
+                # (std/uri's resolved_path, whose contract has no paths).
+                builder_input = i > 0 && target.args[i - 1]?.try(&.restriction).to_s == "String::Builder"
+                if text_answer && builder_input && !checked.results.has_key?(i)
+                  call_result = merge(call_result,
+                    Value.new([] of UInt64, input.roots.map { |root| view(root) }))
+                elsif (paths = checked.results[i]?) && text_answer
                   # Views of the argument's own fields, as a summarized
                   # reader answers: as roots, a field read of the answer
                   # (`got.message`) made paths such as @bytes.@message.
@@ -3952,18 +3980,7 @@ class Iyi::TapeShrinkChecker
             # What the callee stores, it stores after its own growth and
             # shrinking, as a summarized call does: a view it hands back
             # is born after them, not before.
-            checked.stores.each do |source, source_path, destination, destination_path|
-              input = actuals[source]? || EMPTY
-              output = actuals[destination]? || EMPTY
-              roots = source_roots(input).flat_map { |r| aliases(r, env) }.uniq
-              incoming_roots = contract_roots(roots, [source_path], env)
-              # A local Array is a view of its allocation, as a summary
-              # translates it: with only its roots the store went nowhere.
-              holders = output.roots.empty? ? output.views.map(&.root) : output.roots
-              destinations = contract_roots(holders, [destination_path], env)
-              store(destinations, Value.new(incoming_roots, input.views), call_env,
-                node, replace: false)
-            end
+            contract_stores(checked, actuals, env, call_env, node)
           end
         elsif summary
           # A proc obtained from a summary can execute a body outside
@@ -4125,6 +4142,14 @@ class Iyi::TapeShrinkChecker
             @made_struct_calls << node.object_id
             @current_struct_calls << node.object_id if answers_current_copy?(summary, actuals)
             call_result = merge(call_result, Value.new([node.object_id], [] of View))
+          end
+          # A travelled body the consumer typed dead past a call it has
+          # no implementation for (an `expect def` nothing includes here)
+          # still stores what the producer proved it stores: its checked
+          # contract says so (std/socket's ask_upstream filling `heard`).
+          if target.iyi_body_travelled? && summary.stores.empty? &&
+             (checked = @graph.contract(target))
+            contract_stores(checked, actuals, env, call_env, node)
           end
         else
           incomplete_result = true

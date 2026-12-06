@@ -19,7 +19,7 @@ class Iyi::CodeGenVisitor
 
   def target_def_fun(target_def, self_type) : LLVMTypedFunction
     self_type = iyi_artifact_self_type(target_def, self_type)
-    mangled_name = target_def.mangled_name(@program, self_type)
+    mangled_name = iyi_no_return_symbol(target_def, target_def.mangled_name(@program, self_type))
     iyi_record_unit_lib(target_def)
 
     # iyi: a method that takes a block is instantiated with the caller's block
@@ -152,6 +152,27 @@ class Iyi::CodeGenVisitor
     # nothing inherits from the two are the same type, which is why this reads
     # as a no-op everywhere else.
     defining.responds_to?(:virtual_type) ? defining.virtual_type : defining
+  end
+
+  # iyi: a mangled name ends in the def's type, and a producer whose body
+  # never returns (`raise`, `exec`) typed it NoReturn whatever its `-> Nil`
+  # says: `*Std::Io::Sized#write<Pointer(UInt8), Int32>:NoReturn`. The
+  # consumer reads the header's `-> Nil` (or `-> String`) and asked for
+  # `...:Nil`, which no artifact defines. A NoReturn call never answers, so
+  # the producer's symbol serves whatever the header says.
+  private def iyi_no_return_symbol(target_def, mangled_name : String) : String
+    return mangled_name unless target_def.iyi_from_artifact?
+    return mangled_name if @program.iyi_artifact_symbols.includes?(mangled_name)
+    # The type follows the last lone `:` (a path's `::` is not one).
+    at = mangled_name.size - 1
+    while at > 0
+      break if mangled_name[at] == ':' && mangled_name[at - 1] != ':' &&
+               mangled_name[at + 1]? != ':'
+      at -= 1
+    end
+    return mangled_name unless at > 0
+    other = "#{mangled_name[0, at]}:NoReturn"
+    @program.iyi_artifact_symbols.includes?(other) ? other : mangled_name
   end
 
   private def iyi_caller_instantiated?(target_def, self_type) : Bool
