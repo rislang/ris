@@ -200,7 +200,7 @@ PY
   if ! "$RIS" run "$WORK/code_cases.ri" >"$WORK/code_got.txt" 2>&1; then
     echo "  the cases did not run: $(tail -1 "$WORK/code_got.txt")"
     status=1
-  elif ! "$PY" - "$WORK" <<'PY'
+  elif ! { "$PY" - "$WORK" <<'PY'
 import os, sys
 work = sys.argv[1]
 got = open(os.path.join(work, "code_got.txt")).read().splitlines()
@@ -212,7 +212,7 @@ accepted = sum(1 for w in want if w[0] == "true")
 print(f"  {len(want) - len(bad)} of {len(want)} agree: 400 codes and 300 verifications ({accepted} accepted)")
 sys.exit(1 if bad else 0)
 PY
-  then
+  }; then
     status=1
   fi
 fi
@@ -294,7 +294,7 @@ PY
   if ! "$RIS" run "$WORK/uri_cases.ri" >"$WORK/uri_got.txt" 2>&1; then
     echo "  the cases did not run: $(tail -1 "$WORK/uri_got.txt")"
     status=1
-  elif ! "$PY" - "$WORK" <<'PY'
+  elif ! { "$PY" - "$WORK" <<'PY'
 import base64, json, os, sys, urllib.parse
 work = sys.argv[1]
 got = open(os.path.join(work, "uri_got.txt"), encoding="utf-8").read().split("\n--\n")
@@ -329,7 +329,7 @@ for w, g in wrong[:6]:
 print(f"  {len(want) - len(wrong)} of {len(want)} URIs python wrote read back to what it put in")
 sys.exit(1 if bad or wrong else 0)
 PY
-  then
+  }; then
     status=1
   fi
 fi
@@ -429,7 +429,7 @@ prove_broken() {
     echo "  no python3 on this machine, so the $1 proof is unmeasured"
     return
   fi
-  if ! OLD="$3" NEW="$4" "$PY" - <<PY
+  if ! { OLD="$3" NEW="$4" "$PY" - <<PY
 import os
 from pathlib import Path
 src = Path("$REPO/src/std/otp.ri").read_text(encoding="utf-8")
@@ -437,7 +437,7 @@ if os.environ["OLD"] not in src:
     raise SystemExit("patch site missing")
 Path("$WORK/patched/std/otp.ri").write_text(src.replace(os.environ["OLD"], os.environ["NEW"], 1), encoding="utf-8")
 PY
-  then
+  }; then
     echo "  the $1 patch did not apply"
     status=1
   elif RIS_PATH="$WORK/patched${PSEP}$REPO/src${PSEP}$REPO/samples/ris" "$RIS" run "$REPO/test/cli/std_otp_exercise.ri" >"$WORK/mut.out" 2>&1; then

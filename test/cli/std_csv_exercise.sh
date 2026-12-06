@@ -227,7 +227,7 @@ PY
     if ! "$WORK/oracle" write "$WORK/py.dump" "$ch_sep" "$ch_quote" "$WORK/iyi.csv" "$3" "$4" 2>"$WORK/oracle.err"; then
       echo "  $names: the writer failed: $(head -1 "$WORK/oracle.err")"
       status=1
-    elif ! "$PY" - "$WORK" "$ch_sep" "$ch_quote" <<'PY'
+    elif ! { "$PY" - "$WORK" "$ch_sep" "$ch_quote" <<'PY'
 import csv, sys
 work, sep, quote = sys.argv[1:4]
 sep = "\t" if sep == "tab" else sep
@@ -238,7 +238,7 @@ want = open(f"{work}/py.dump", newline="", encoding="utf-8").read()
 if got != want:
     raise SystemExit("python read the written rows differently")
 PY
-    then
+    }; then
       echo "  $names: the rows written here read differently in Python"
       status=1
     else
@@ -355,7 +355,7 @@ echo "== proving the checks can fail when the module is broken"
 mkdir -p "$WORK/patched/std"
 if [ -z "$PY" ]; then
   echo "  no python3 on this machine, so the broken-module proof is unmeasured"
-elif ! "$PY" - <<PY
+elif ! { "$PY" - <<PY
 from pathlib import Path
 src = Path("$REPO/src/std/csv.ri").read_text()
 old = 'quoted ? field.finish[from, size] : text[start, size]'
@@ -363,7 +363,7 @@ if old not in src:
     raise SystemExit("patch site missing")
 Path("$WORK/patched/std/csv.ri").write_text(src.replace(old, 'text[start, 0]', 1))
 PY
-then
+}; then
   echo "  the patch did not apply"
   status=1
 elif RIS_PATH="$WORK/patched${PSEP}$REPO/src${PSEP}$REPO/samples/ris" "$RIS" run "$REPO/test/cli/std_csv_exercise.ri" >"$WORK/mut.out" 2>&1; then
@@ -389,7 +389,7 @@ broken() { # broken <label> <old> <new> <phrase>
   fi
   rm -rf "$WORK/patched"
   mkdir -p "$WORK/patched/std"
-  if ! OLD="$2" NEW="$3" "$PY" - <<PY
+  if ! { OLD="$2" NEW="$3" "$PY" - <<PY
 import os
 from pathlib import Path
 src = Path("$REPO/src/std/csv.ri").read_text()
@@ -398,7 +398,7 @@ if src.count(old) != 1:
     raise SystemExit("patch site missing or not unique")
 Path("$WORK/patched/std/csv.ri").write_text(src.replace(old, os.environ["NEW"], 1))
 PY
-  then
+  }; then
     echo "  $label: the patch did not apply"
     status=1
   elif ! RIS_PATH="$WORK/patched${PSEP}$REPO/src${PSEP}$REPO/samples/ris" "$RIS" build -o "$WORK/mut-$mutations.bin" "$REPO/test/cli/std_csv_exercise.ri" >"$WORK/mut.out" 2>&1; then

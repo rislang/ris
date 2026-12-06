@@ -616,14 +616,14 @@ prove_broken() {
     echo "  no pseudo-terminal here, so the $label proof is unmeasured"
     return
   fi
-  if ! OLD="$4" NEW="$5" "$PY" - "$REPO/src/std/term.ri" "$WORK/patched/std/term.ri" <<'PY'
+  if ! { OLD="$4" NEW="$5" "$PY" - "$REPO/src/std/term.ri" "$WORK/patched/std/term.ri" <<'PY'
 import os, sys
 src = open(sys.argv[1]).read()
 if src.count(os.environ["OLD"]) != 1:
     raise SystemExit("patch site missing or not unique")
 open(sys.argv[2], "w").write(src.replace(os.environ["OLD"], os.environ["NEW"], 1))
 PY
-  then
+  }; then
     echo "  the $label patch did not apply"
     status=1
     return

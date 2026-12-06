@@ -110,7 +110,7 @@ def lines_of(path):
                                   ti.uname, ti.gname, ti.linkname, crc]))
     return "".join(l + "\n" for l in out)
 PY
-if ! GNUTAR="$GNUTAR" "$PY" - "$WORK/fixtures" "$WORK/oracle.py" <<'PY'
+if ! { GNUTAR="$GNUTAR" "$PY" - "$WORK/fixtures" "$WORK/oracle.py" <<'PY'
 import io, os, random, shutil, subprocess, sys, tarfile
 sys.path.insert(0, os.path.dirname(sys.argv[2]))
 from oracle import lines_of
@@ -256,7 +256,7 @@ if gnutar:
 with open(os.path.join(d, "index.txt"), "w", newline="") as f:
     f.write("\n".join(index) + "\n")
 PY
-then
+}; then
   echo "the fixtures could not be written"
   exit 1
 fi
@@ -508,7 +508,7 @@ prove_broken() {
   case "$2" in *"8 GiB"*) big="" release=--release ;; esac
   rm -rf "$WORK/patched"
   mkdir -p "$WORK/patched/std"
-  if ! OLD="$3" NEW="$4" "$PY" - <<PY
+  if ! { OLD="$3" NEW="$4" "$PY" - <<PY
 import os
 from pathlib import Path
 src = Path("$REPO/src/std/tar.ri").read_text()
@@ -516,7 +516,7 @@ if os.environ["OLD"] not in src:
     raise SystemExit("patch site missing: " + os.environ["OLD"])
 Path("$WORK/patched/std/tar.ri").write_text(src.replace(os.environ["OLD"], os.environ["NEW"], 1))
 PY
-  then
+  }; then
     echo "  the $1 patch did not apply"
     status=1
   # Build first, then run: a patch that does not compile would also "fail",

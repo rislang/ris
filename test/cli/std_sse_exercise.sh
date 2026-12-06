@@ -172,7 +172,7 @@ echo
 echo "== the parser against a Python transcription of §9.2.6, over a generated corpus"
 if [ -z "$PY" ]; then
   echo "  skipped: no working python3"
-elif ! WORK="$WORK" "$PY" - <<'PY'
+elif ! { WORK="$WORK" "$PY" - <<'PY'
 import os, random, sys
 sys.path.insert(0, os.environ["WORK"])
 from sse_reference import transcript
@@ -220,14 +220,14 @@ with open(os.path.join(os.environ["WORK"], "corpus.want"), "w") as f:
     for c in cases:
         f.write("\n".join(transcript(c)) + "\n")
 PY
-then
+}; then
   echo "  the corpus was not written"
   status=1
 elif ! "$WORK/sse-plain" corpus "$WORK/corpus.hex" > "$WORK/corpus.got" 2>&1; then
   echo "  the parser did not read the corpus"
   tail -3 "$WORK/corpus.got"
   status=1
-elif WORK="$WORK" "$PY" - <<'PY'
+elif { WORK="$WORK" "$PY" - <<'PY'
 import os, sys
 work = os.environ["WORK"]
 want = open(os.path.join(work, "corpus.want")).read().splitlines()
@@ -244,7 +244,7 @@ if want != got:
     sys.exit(1)
 print(f"  {cases} streams, the standard's six among them, {events} events: the same events, IDs and retries, fed in pieces of 1 to 7 bytes")
 PY
-then
+}; then
   :
 else
   status=1
@@ -273,7 +273,7 @@ else
       curl -sN --max-time 10 "http://127.0.0.1:$port/events" > "$WORK/curl.events" 2>/dev/null
       curl -sN --max-time 10 -H 'Last-Event-ID: 9' "http://127.0.0.1:$port/resume" > "$WORK/curl.resume" 2>/dev/null
     fi
-    if PORT="$port" WORK="$WORK" "$PY" - <<'PY'
+    if { PORT="$port" WORK="$WORK" "$PY" - <<'PY'
 import os, sys, time, http.client, shutil
 sys.path.insert(0, os.environ["WORK"])
 from sse_reference import parse
@@ -339,7 +339,7 @@ get("/stop")[1].read()
 print(f"  the stream byte for byte, its headers, chunked; seven events by the transcription; three ticks live, then {state.split()[2]} writes before the server saw Python gone; {curl_note}" if not bad else "  Python disagrees")
 sys.exit(1 if bad else 0)
 PY
-    then
+    }; then
       wait "$serve_pid"
     else
       kill "$serve_pid" 2>/dev/null
@@ -352,7 +352,7 @@ echo
 echo "== the client against a Python server that drops it"
 if [ -z "$PY" ]; then
   echo "  skipped: no working python3"
-elif WORK="$WORK" CLIENT="$WORK/sse-plain" "$PY" - <<'PY'
+elif { WORK="$WORK" CLIENT="$WORK/sse-plain" "$PY" - <<'PY'
 import os, socket, subprocess, sys, threading, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 seen = {"drop": [], "forever": [], "plain": [], "quiet": []}
@@ -456,7 +456,7 @@ if not bad:
     print(f"  five events over four connections cut mid-chunk, Last-Event-ID none, 2, 2, none, delays {gaps} ms; a 204, text/plain and three empty streams each end it as the standard has; false closes the connection")
 sys.exit(1 if bad else 0)
 PY
-then
+}; then
   :
 else
   status=1
@@ -505,7 +505,7 @@ prove_broken() { # prove_broken <label> <phrase> <old> <new>
   esac
   # A fifth argument names another std file: the writer's fault is kept
   # by http's BodyWriter.
-  if ! OLD="$3" NEW="$4" FILE="${5:-sse.ri}" "$PY" - <<PY
+  if ! { OLD="$3" NEW="$4" FILE="${5:-sse.ri}" "$PY" - <<PY
 import os
 from pathlib import Path
 name = os.environ["FILE"]
@@ -514,7 +514,7 @@ if os.environ["OLD"] not in src:
     raise SystemExit("patch site missing")
 Path("$WORK/patched.$PROOF_ID/std/" + name).write_text(src.replace(os.environ["OLD"], os.environ["NEW"], 1))
 PY
-  then
+  }; then
     echo "  the $1 patch did not apply"
     status=1
   elif RIS_PATH="$WORK/patched.$PROOF_ID${PSEP}$REPO/src${PSEP}$REPO/samples/ris" "$RIS" run "$program" >"$WORK/mut.$PROOF_ID.out" 2>&1; then

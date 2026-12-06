@@ -113,7 +113,7 @@ broken() {
   proof_defer "${FUNCNAME[0]}" "$@" 2>/dev/null && return 0 # proof_jobs.sh
   local label="$1" name="$2"
   mkdir -p "$WORK/$name/std"
-  if ! OLD="$3" NEW="$4" "$PY" - "$REPO/src/std/capsule.ri" "$WORK/$name/std/capsule.ri" <<'PY'
+  if ! { OLD="$3" NEW="$4" "$PY" - "$REPO/src/std/capsule.ri" "$WORK/$name/std/capsule.ri" <<'PY'
 import os, sys
 from pathlib import Path
 src = Path(sys.argv[1]).read_text()
@@ -122,7 +122,7 @@ if old not in src:
     raise SystemExit("patch site missing")
 Path(sys.argv[2]).write_text(src.replace(old, new, 1))
 PY
-  then
+  }; then
     echo "  $label: the patch did not apply"
     status=1
   elif ! RIS_PATH="$WORK/$name${PSEP}$REPO/src${PSEP}$REPO/samples/ris" "$RIS" build -o "$WORK/$name/exercise" "$REPO/test/cli/std_capsule_exercise.ri" >"$WORK/$name/build.log" 2>&1; then

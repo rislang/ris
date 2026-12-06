@@ -7,14 +7,14 @@ prove_broken() {
   fi
   rm -rf "$WORK/patched"
   mkdir -p "$WORK/patched/std"
-  if ! OLD="$3" NEW="$4" "$PY" - "$REPO/src/std/smtp.ri" "$WORK/patched/std/smtp.ri" <<'PY'
+  if ! { OLD="$3" NEW="$4" "$PY" - "$REPO/src/std/smtp.ri" "$WORK/patched/std/smtp.ri" <<'PY'
 import os, sys
 src = open(sys.argv[1], encoding="utf-8").read()
 if src.count(os.environ["OLD"]) != 1:
     raise SystemExit("patch site missing or not one")
 open(sys.argv[2], "w", encoding="utf-8").write(src.replace(os.environ["OLD"], os.environ["NEW"], 1))
 PY
-  then
+  }; then
     echo "  the $1 patch did not apply"
     status=1
     return

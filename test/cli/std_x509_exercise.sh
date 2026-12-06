@@ -270,7 +270,7 @@ open(sys.argv[1], "w").write("\n".join(cases) + "\n")
 open(sys.argv[2], "w").write("\n".join(want) + "\n")
 PY
   "$WORK/x509-release" verify "$WORK/cases.txt" >"$WORK/got.txt" 2>&1
-  if ! "$PY" - "$WORK/want.txt" "$WORK/got.txt" "$WORK/cases.txt" <<'PY'
+  if ! { "$PY" - "$WORK/want.txt" "$WORK/got.txt" "$WORK/cases.txt" <<'PY'
 import sys
 want = open(sys.argv[1]).read().split()
 got = [g.split(":")[0] for g in open(sys.argv[2]).read().splitlines()]
@@ -288,7 +288,7 @@ if bad:
 defects = {c.split()[-1] for c in cases}
 print(f"  {len(want)} verdicts as Python's: {want.count('true')} chains held, {want.count('false')} refused, over {len(defects)} kinds of defect")
 PY
-  then
+  }; then
     status=1
   fi
 fi
@@ -308,7 +308,7 @@ if [ -z "$PY" ] || ! command -v openssl >/dev/null 2>&1 || ! openssl verify -hel
   echo "  no python or no OpenSSL with -auth_level here, so the RSA floor goes uncompared"
 else
   mkdir -p "$WORK/weak"
-  if ! "$PY" - "$WORK/weak" <<'PY'
+  if ! { "$PY" - "$WORK/weak" <<'PY'
 import datetime as dt, subprocess, sys
 from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
@@ -348,12 +348,12 @@ for where in ("none", "leaf", "intermediate", "root"):
 open(f"{work}/cases.txt", "w").write("\n".join(cases) + "\n")
 open(f"{work}/want.txt", "w").write("\n".join(want) + "\n")
 PY
-  then
+  }; then
     echo "  the chains for OpenSSL could not be made"
     status=1
   else
     "$WORK/x509-release" verify "$WORK/weak/cases.txt" >"$WORK/weak/got.txt" 2>&1
-    if ! "$PY" - "$WORK/weak" <<'PY'
+    if ! { "$PY" - "$WORK/weak" <<'PY'
 import sys
 work = sys.argv[1]
 want = open(f"{work}/want.txt").read().split()
@@ -371,7 +371,7 @@ if want != ["true"] + ["false"] * 6:
     sys.exit(1)
 print(f"  {len(want)} verdicts as OpenSSL's at level 2: 2048-bit keys held; 1024 and 1536 bits refused at the leaf, the intermediate and the root")
 PY
-    then
+    }; then
       status=1
     fi
   fi
@@ -481,7 +481,7 @@ prove_broken() {
   fi
   # A sixth and seventh argument patch a second site of the same module:
   # a check whose reader repeats it (a `return` copy and a `raise` copy).
-  if ! OLD="$3" NEW="$4" MODULE="${5:-x509}" OLD2="${6:-}" NEW2="${7:-}" \
+  if ! { OLD="$3" NEW="$4" MODULE="${5:-x509}" OLD2="${6:-}" NEW2="${7:-}" \
       "$PY" - <<PY
 import os
 from pathlib import Path
@@ -496,7 +496,7 @@ for old, new in ((os.environ["OLD"], os.environ["NEW"]),
     src = src.replace(old, new, 1)
 Path("$WORK/patched/std/" + module + ".ri").write_text(src, encoding="utf-8")
 PY
-  then
+  }; then
     echo "  the $1 patch did not apply"
     status=1
   elif RIS_PATH="$WORK/patched${PSEP}$REPO/src${PSEP}$REPO/samples/ris" "$RIS" run "$REPO/test/cli/std_x509_exercise.ri" >"$WORK/mut.out" 2>&1; then

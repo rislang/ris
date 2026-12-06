@@ -136,7 +136,7 @@ broken() { # broken <label> <old> <new> <phrase>
   fi
   rm -rf "$WORK/patched"
   mkdir -p "$WORK/patched/std"
-  if ! OLD="$2" NEW="$3" "$PY" - <<PY
+  if ! { OLD="$2" NEW="$3" "$PY" - <<PY
 import os
 from pathlib import Path
 src = Path("$REPO/src/std/ini.ri").read_text()
@@ -145,7 +145,7 @@ if src.count(old) != 1:
     raise SystemExit("patch site missing or not unique")
 Path("$WORK/patched/std/ini.ri").write_text(src.replace(old, os.environ["NEW"], 1))
 PY
-  then
+  }; then
     echo "  $label: the patch did not apply"
     status=1
   elif ! RIS_PATH="$WORK/patched${PSEP}$REPO/src${PSEP}$REPO/samples/ris" "$RIS" build -o "$WORK/mut-$mutations.bin" "$REPO/test/cli/std_ini_exercise.ri" >"$WORK/mut.out" 2>&1; then

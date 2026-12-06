@@ -215,12 +215,13 @@ else
   # The known answers the exercise embeds for DHKEM(P-384) and
   # HKDF-SHA384 are what this HPKE answers now.
   "$PY" "$REPO/test/cli/std_hpke_oracle.py" answers >"$WORK/answers.json"
-  if "$PY" - "$REPO/test/cli/std_hpke_exercise.ri" "$WORK/answers.json" <<'PY'; then
+  if { "$PY" - "$REPO/test/cli/std_hpke_exercise.ri" "$WORK/answers.json" <<'PY'
 import json, sys
 src = open(sys.argv[1]).read()
 block = src.split("PYTHON_ANSWERS = <<-JSON\n", 1)[1].split("\n  JSON\n", 1)[0]
 sys.exit(json.loads(block) != json.load(open(sys.argv[2])))
 PY
+  }; then
     echo "  the exercise's known answers for P-384 and HKDF-SHA384 are the Python HPKE's"
   else
     echo "  FAIL the exercise's known answers for P-384 and HKDF-SHA384 are not what the Python HPKE answers"
@@ -383,7 +384,7 @@ prove_broken() {
     echo "  no python3 on this machine, so the $2 proof is unmeasured"
     return
   fi
-  if ! OLD="$4" NEW="$5" "$PY" - <<PY
+  if ! { OLD="$4" NEW="$5" "$PY" - <<PY
 import os
 from pathlib import Path
 src = Path("$REPO/src/std/$1.ri").read_text()
@@ -391,7 +392,7 @@ if src.count(os.environ["OLD"]) != 1:
     raise SystemExit("patch site missing or not unique")
 Path("$WORK/patched/std/$1.ri").write_text(src.replace(os.environ["OLD"], os.environ["NEW"], 1))
 PY
-  then
+  }; then
     echo "  the $2 patch did not apply"
     status=1
   elif RIS_PATH="$WORK/patched${PSEP}$REPO/src${PSEP}$REPO/samples/ris" "$RIS" run "$REPO/test/cli/std_hpke_exercise.ri" -- "$VECTORS" >"$WORK/mut.out" 2>&1; then

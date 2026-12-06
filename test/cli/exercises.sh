@@ -55,6 +55,20 @@ else
   scripts=()
   for f in test/cli/*_exercise.sh; do scripts+=("$(basename "$f")"); done
 fi
+# RIS_EXERCISES_SHARD=k/n keeps every n-th script from the k-th: a CI
+# shard of check.sh runs its part (check_parallel.py).
+if [ -n "${RIS_EXERCISES_SHARD:-}" ]; then
+  if ! [[ "$RIS_EXERCISES_SHARD" =~ ^([1-9][0-9]*)/([1-9][0-9]*)$ ]] ||
+      [ "${BASH_REMATCH[1]}" -gt "${BASH_REMATCH[2]}" ]; then
+    echo "exercises: RIS_EXERCISES_SHARD must be k/n, 1 <= k <= n" >&2
+    exit 2
+  fi
+  k=${BASH_REMATCH[1]} n=${BASH_REMATCH[2]} part=()
+  for i in "${!scripts[@]}"; do
+    [ $((i % n)) -eq $((k - 1)) ] && part+=("${scripts[$i]}")
+  done
+  scripts=("${part[@]}")
+fi
 for s in "${scripts[@]}"; do
   if [[ "$s" == */* || "$s" != *_exercise.sh || ! -f "test/cli/$s" ]]; then
     echo "exercises: unknown exercise: $s" >&2
@@ -155,10 +169,16 @@ fi
 
 # Each mutation proof is a job of its own (lib/proof_jobs.sh): a script
 # writes its proofs down, and they run after it, each with the same
-# limit, on PROOF_JOBS cores (16 by default) shared with the scripts.
+# limit, on PROOF_JOBS cores (CPUs, at most 16) shared with the scripts.
 . "$REPO/test/cli/lib/proof_jobs.sh"
 export -f proof_defer proof_job
-PROOF_JOBS="${PROOF_JOBS:-16}"
+# The default is the machine's CPUs, at most 16: on a 4-CPU runner 16
+# overcommitted it fourfold and sound scripts ran past their 60 s.
+cpus=$(nproc 2>/dev/null || getconf _NPROCESSORS_ONLN 2>/dev/null ||
+  sysctl -n hw.ncpu 2>/dev/null || echo 4)
+[ "$cpus" -gt 16 ] && cpus=16
+[ "$cpus" -lt "$PAR_JOBS" ] && cpus=$PAR_JOBS
+PROOF_JOBS="${PROOF_JOBS:-$cpus}"
 if ! [[ "$PROOF_JOBS" =~ ^[1-9][0-9]*$ ]] || [ "$PROOF_JOBS" -gt 16 ]; then
   echo "exercises: PROOF_JOBS must be between 1 and 16" >&2
   exit 2

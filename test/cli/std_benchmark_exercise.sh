@@ -131,7 +131,7 @@ prove() {
     return 0
   fi
   rm -rf "$WORK/patched" && mkdir -p "$WORK/patched/std"
-  if ! OLD="$old" NEW="$new" "$PY" - <<PY
+  if ! { OLD="$old" NEW="$new" "$PY" - <<PY
 import os
 from pathlib import Path
 src = Path("$REPO/src/std/benchmark.ri").read_text()
@@ -139,7 +139,7 @@ if os.environ["OLD"] not in src:
     raise SystemExit("patch site missing")
 Path("$WORK/patched/std/benchmark.ri").write_text(src.replace(os.environ["OLD"], os.environ["NEW"], 1))
 PY
-  then
+  }; then
     echo "  $label: the patch did not apply"
     status=1
   elif RIS_PATH="$WORK/patched${PSEP}$REPO/src${PSEP}$REPO/samples/ris" "$RIS" run "$REPO/test/cli/std_benchmark_exercise.ri" -- print >"$WORK/mut.out" 2>&1; then

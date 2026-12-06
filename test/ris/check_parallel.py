@@ -13,8 +13,8 @@ the pool and retains its own per-script bounds.
 RIS_CHECK_SERIAL=1 bash test/ris/check.sh runs it in order.
 RIS_CHECK_MATCH selects blocks by regex and skips unrelated heap workloads.
 RIS_CHECK_SKIP drops blocks by regex: macOS skips its Linux-only checks.
-RIS_CHECK_SHARD=k/n runs every n-th block from the k-th (1-based) and no
-heap gate; RIS_CHECK_SHARD=heap runs the heap gate alone. CI runs the n
+RIS_CHECK_SHARD=k/n runs every n-th block from the k-th (1-based), the
+k-th of n parts of the exercises, and no heap gate; RIS_CHECK_SHARD=heap runs the heap gate alone. CI runs the n
 block shards and the heap shard as separate jobs.
 """
 import concurrent.futures
@@ -144,7 +144,13 @@ def main():
         if not 1 <= k <= n:
             print(f"FAIL: RIS_CHECK_SHARD={shard} is not k/n with 1 <= k <= n")
             return 1
-        blocks = blocks[k - 1::n]
+        # The exercises block runs in every shard, on its k-th of n parts
+        # of the scripts (exercises.sh): whole, it takes over 300 s on a
+        # 4-CPU runner.
+        ex = [block for block in blocks
+              if any("bash test/cli/exercises.sh" in line for line in block)]
+        blocks = [block for block in blocks if block not in ex][k - 1::n] + ex
+        os.environ["RIS_EXERCISES_SHARD"] = shard
     workers = int(os.environ.get("RIS_CHECK_JOBS", min(16, os.cpu_count() or 1)))
     with tempfile.TemporaryDirectory(prefix="ris-check-") as scratch:
         exercises = []

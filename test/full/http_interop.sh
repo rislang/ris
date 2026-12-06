@@ -14,7 +14,7 @@ if "$RIS" build -o "$WORK/server" "$REPO/test/cli/std_http_server.ri" >"$WORK/se
   elif [ -z "$PY" ]; then
     echo "  skipped: no working python3, so its http.client was not run against the server"
     kill "$server_pid" 2>/dev/null
-  elif PORT="$port" "$PY" - <<'PY'
+  elif { PORT="$port" "$PY" - <<'PY'
 import http.client, os, shutil, subprocess, sys, gzip, zlib
 try:
     from compression import zstd  # Python 3.14
@@ -91,7 +91,7 @@ c.close()
 print("  requests on one connection, a chunked one, a megabyte, gzip whole and streamed, multipart, and stop; " + said)
 sys.exit(1 if bad else 0)
 PY
-  then
+  }; then
     wait "$server_pid"
     grep -q "^stopped$" "$WORK/server.out" || { echo "  the server did not return from serve"; status=1; }
   else

@@ -110,4 +110,23 @@ grep -q '^ok  *std_ccc_exercise.sh' "$work/out5" &&
   { echo 'FAILED: proof jobs did not run at once'; exit 1; }
 [ -z "$(ls -A "$work/test/cli/.work" 2>/dev/null)" ] ||
   { echo 'FAILED: proof jobs left their copies'; exit 1; }
+# bash 5.2's declare -f, which proof_defer writes a job's functions
+# with, moves a `then` into the heredoc of an if/elif/while condition
+# when the condition is not a function's first command. Such a
+# condition is braced: `if ! { cmd <<X` ... `X` `}; then`.
+# Each condition line is read with its continuation lines.
+bad=$(awk '
+  /^[ \t]*(if|elif|while|until) / &&
+      !/^[ \t]*(if|elif|while|until) (! )?\{/ {
+    c = $0; l = FNR
+    while (c ~ /\\$/ && (getline nx) > 0) c = c "\n" nx
+    t = c; gsub(/<<</, "", t)
+    if (t ~ /<<-?[\047"]?[A-Za-z_]/ && t !~ /<< /)
+      print FILENAME ":" l ": " c
+  }' "$repo"/test/cli/*.sh "$repo"/test/cli/lib/*.sh)
+if [ -n "$bad" ]; then
+  echo "FAILED: a heredoc in a condition needs braces: if ! { cmd <<X"
+  echo "$bad"
+  exit 1
+fi
 echo 'exercises runner: PASS'

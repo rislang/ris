@@ -113,7 +113,7 @@ echo "== proving the checks can fail when the module is broken"
 mkdir -p "$WORK/patched/std"
 if [ -z "$PY" ]; then
   echo "  no python3 on this machine, so the broken-module proof is unmeasured"
-elif ! "$PY" - <<PY
+elif ! { "$PY" - <<PY
 from pathlib import Path
 src = Path("$REPO/src/std/env.ri").read_text()
 old = 'self[key]? != nil'
@@ -121,7 +121,7 @@ if old not in src:
     raise SystemExit("patch site missing")
 Path("$WORK/patched/std/env.ri").write_text(src.replace(old, 'false', 1))
 PY
-then
+}; then
   echo "  the patch did not apply"
   status=1
 elif RIS_PATH="$WORK/patched${PSEP}$REPO/src${PSEP}$REPO/samples/ris" "$RIS" run "$REPO/test/cli/std_env_exercise.ri" >"$WORK/mut.out" 2>&1; then
@@ -140,7 +140,7 @@ case "$(uname -s)" in
     mkdir -p "$WORK/firstonly/std"
     if [ -z "$PY" ]; then
       echo "  no python3 on this machine, so the first-entry-only proof is unmeasured"
-    elif ! "$PY" - <<PY
+    elif ! { "$PY" - <<PY
 from pathlib import Path
 src = Path("$REPO/src/std/env.ri").read_text()
 old = '        unless offset == k_len && entry[k_len] == 61_u8\n          ptr[kept] = entry\n'
@@ -149,7 +149,7 @@ if src.count(old) != 1:
 new = old.replace('== 61_u8', '== 61_u8 && kept == index', 1)
 Path("$WORK/firstonly/std/env.ri").write_text(src.replace(old, new, 1))
 PY
-    then
+    }; then
       echo "  the first-entry-only patch did not apply"
       status=1
     elif RIS_PATH="$WORK/firstonly${PSEP}$REPO/src${PSEP}$REPO/samples/ris" "$RIS" run "$REPO/test/cli/std_env_exercise.ri" >"$WORK/firstonly.out" 2>&1; then
@@ -174,7 +174,7 @@ case "$(uname -s)" in
     mkdir -p "$WORK/liveeach/std"
     if [ -z "$PY" ]; then
       echo "  no python3 on this machine, so the live-table each proof is unmeasured"
-    elif ! "$PY" - <<PY
+    elif ! { "$PY" - <<PY
 from pathlib import Path
 src = Path("$REPO/src/std/env.ri").read_text()
 old = '''    names.each_with_index { |name, at| yield name, values[at] }
@@ -194,7 +194,7 @@ new = '''    at = 0
 '''
 Path("$WORK/liveeach/std/env.ri").write_text(src.replace(old, new, 1))
 PY
-    then
+    }; then
       echo "  the live-table each patch did not apply"
       status=1
     elif RIS_PATH="$WORK/liveeach${PSEP}$REPO/src${PSEP}$REPO/samples/ris" "$RIS" run "$REPO/test/cli/std_env_exercise.ri" >"$WORK/liveeach.out" 2>&1; then

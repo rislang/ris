@@ -176,7 +176,7 @@ else
     fail "a version 3 table resolved 0x1004 to $v3, not /src/a.c:42:7"
   fi
   mkdir -p "$WORK/v4only"
-  if ! "$PY" - "$REPO/src/std/debug.ri" "$WORK/v4only/debug.ri" <<'PY'
+  if ! { "$PY" - "$REPO/src/std/debug.ri" "$WORK/v4only/debug.ri" <<'PY'
 import sys
 t = open(sys.argv[1]).read()
 old = "(version >= 4 ? 16_i64 : 15_i64)"
@@ -184,7 +184,7 @@ if old not in t:
     raise SystemExit("the directory offset no longer reads the version")
 open(sys.argv[2], "w").write(t.replace(old, "16_i64", 1))
 PY
-  then
+  }; then
     fail "the version-4-only copy could not be made"
   elif ! v4only=$(line_reader_names "$WORK/v4only/debug.ri" v4only_reader); then
     fail "the version-4-only copy did not build: $v4only"
@@ -349,7 +349,7 @@ EOF
     "$WORK/probe-stripped" > "$WORK/stripped.out" 2> "$WORK/stripped.err"
     "$WORK/probe" > /dev/null 2> "$WORK/named.err"
     "$WORK/probe-nodebug" > "$WORK/nodebug.out" 2> "$WORK/nodebug.err"
-    if ! "$PY" - "$WORK/probe" "$WORK/stripped.out" "$WORK/stripped.err" "$WORK/named.err" "$WORK/nodebug.out" "$WORK/nodebug.err" <<'PY'
+    if ! { "$PY" - "$WORK/probe" "$WORK/stripped.out" "$WORK/stripped.err" "$WORK/named.err" "$WORK/nodebug.out" "$WORK/nodebug.err" <<'PY'
 import re, subprocess, sys
 program, out, raw, named, nodebug_out, nodebug = sys.argv[1:]
 def base_of(path):
@@ -389,7 +389,7 @@ if bad:
 print("  %d frames: each the function and line addr2line names for its address" % len(printed))
 print("  without debug information, each the symbol nm says holds it")
 PY
-    then
+    }; then
       fail "the resolver and binutils disagree"
     fi
   fi
@@ -533,14 +533,14 @@ PY
       echo "  $label: no python3, unmeasured"
       return
     fi
-    if ! OLD="$old" NEW="$new" "$PY" - "$REPO/src/std/debug.ri" "$WORK/broken/std/debug.ri" <<'PY'
+    if ! { OLD="$old" NEW="$new" "$PY" - "$REPO/src/std/debug.ri" "$WORK/broken/std/debug.ri" <<'PY'
 import os, sys
 t = open(sys.argv[1]).read()
 if t.count(os.environ["OLD"]) != 1:
     sys.exit("patch site missing or not one")
 open(sys.argv[2], "w").write(t.replace(os.environ["OLD"], os.environ["NEW"]))
 PY
-    then
+    }; then
       fail "the $label patch did not apply"
       return
     fi

@@ -253,14 +253,14 @@ else
         ;;
     esac
     rm -rf "$WORK/resumebreak" && mkdir -p "$WORK/resumebreak/std"
-    if ! OLD="$old" NEW="$new" "$PY" - "$REPO/src/std/$module.ri" "$WORK/resumebreak/std/$module.ri" <<'PY'
+    if ! { OLD="$old" NEW="$new" "$PY" - "$REPO/src/std/$module.ri" "$WORK/resumebreak/std/$module.ri" <<'PY'
 import os, sys
 src = open(sys.argv[1], encoding="utf-8").read()
 if src.count(os.environ["OLD"]) != 1:
     raise SystemExit("patch site missing or not unique")
 open(sys.argv[2], "w", encoding="utf-8", newline="\n").write(src.replace(os.environ["OLD"], os.environ["NEW"], 1))
 PY
-    then
+    }; then
       echo "  $label: the patch did not apply"
       status=1
       return

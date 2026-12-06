@@ -244,7 +244,7 @@ fix_proof() {
     return
   fi
   mkdir -p "$WORK/$name/std"
-  if ! "$PY" - "$REPO/src/std/$module.ri" "$WORK/$name/std/$module.ri" "$old" "$new" <<'PY'; then
+  if ! { "$PY" - "$REPO/src/std/$module.ri" "$WORK/$name/std/$module.ri" "$old" "$new" <<'PY'
 import sys
 from pathlib import Path
 src = Path(sys.argv[1]).read_text()
@@ -252,6 +252,7 @@ if sys.argv[3] not in src:
     raise SystemExit("patch site missing: " + sys.argv[3])
 Path(sys.argv[2]).write_text(src.replace(sys.argv[3], sys.argv[4], 1))
 PY
+  }; then
     echo "  the patch for $label did not apply"
     status=1
     return

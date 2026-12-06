@@ -174,7 +174,7 @@ PY
     echo "  FAIL: $(grep -c '^<' "$WORK/oracle.diff") of 1500 differ from Python's:"
     head -n 6 "$WORK/oracle.diff" | sed 's/^/    /'
     status=1
-  elif ! "$PY" - "$WORK/cases.txt" "$WORK/got.txt" <<'PY'
+  elif ! { "$PY" - "$WORK/cases.txt" "$WORK/got.txt" <<'PY'
 import sys
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives import hashes
@@ -194,7 +194,7 @@ for case, got in zip(open(sys.argv[1]).read().split("\n"), open(sys.argv[2]).rea
         print(f"    Python refuses {got[:60]}...")
 sys.exit(1 if bad else 0)
 PY
-  then
+  }; then
     echo "  FAIL: Python refuses signatures the exercise wrote"
     status=1
   else
@@ -303,7 +303,7 @@ open(sys.argv[1], "w", newline="\n").write("\n".join(cases) + "\n")
 open(sys.argv[2], "w", newline="\n").write("\n".join(peers) + "\n")
 PY
   "$WORK/p384-release" ecdh "$WORK/ecdh.txt" >"$WORK/ecdh-got.txt" 2>&1
-  if "$PY" - "$WORK/ecdh.txt" "$WORK/ecdh-peers.txt" "$WORK/ecdh-got.txt" <<'PY'
+  if { "$PY" - "$WORK/ecdh.txt" "$WORK/ecdh-peers.txt" "$WORK/ecdh-got.txt" <<'PY'
 import sys
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import ec
@@ -338,7 +338,7 @@ print(f"  {agreed} shared secrets as Python's both ways (its d and the peer's po
 print(f"  6 keys from the edges; {refused} points Python refuses refused")
 sys.exit(1 if wrong else 0)
 PY
-  then
+  }; then
     :
   else
     echo "  FAIL: the shared secrets differ from Python's"
@@ -423,7 +423,7 @@ echo "== Wycheproof's ECDH vectors for secp384r1 (ecpoint encoding)"
 WYCHEPROOF_URL="https://raw.githubusercontent.com/C2SP/wycheproof/main/testvectors_v1/ecdh_secp384r1_ecpoint_test.json"
 if [ -z "$PY" ]; then
   echo "  no python here to read Wycheproof's JSON, so its vectors go unrun"
-elif ! "$PY" - "$WYCHEPROOF_URL" "$WORK/wycheproof.txt" <<'PY' 2>"$WORK/wycheproof.err"
+elif ! { "$PY" - "$WYCHEPROOF_URL" "$WORK/wycheproof.txt" <<'PY' 2>"$WORK/wycheproof.err"
 import json, sys, urllib.request
 with urllib.request.urlopen(sys.argv[1], timeout=30) as answer:
     data = json.load(answer)
@@ -438,7 +438,7 @@ for group in data["testGroups"]:
         lines.append(f'{test["tcId"]} {test["result"]} {private_hex} {test["public"] or "-"} {test["shared"] or "-"}')
 open(sys.argv[2], "w", newline="\n").write("\n".join(lines) + "\n")
 PY
-then
+}; then
   echo "  Wycheproof's file could not be fetched or read here ($(tail -n 1 "$WORK/wycheproof.err")), so its vectors go unrun"
 else
   if "$WORK/p384-release" wycheproof "$WORK/wycheproof.txt" >"$WORK/wycheproof.out" 2>&1; then
@@ -490,7 +490,7 @@ else
 fi
 # openssl speed has no keygen line: Python's cryptography makes a key on
 # OpenSSL's own code, so its median stands in, Python's call included.
-if [ -n "$PY" ] && "$PY" - >"$WORK/keygen.out" 2>/dev/null <<'PY'
+if { [ -n "$PY" ] && "$PY" - >"$WORK/keygen.out" 2>/dev/null <<'PY'
 import statistics, time
 from cryptography.hazmat.primitives.asymmetric import ec
 took = []
@@ -500,7 +500,7 @@ for _ in range(1001):
     took.append(time.perf_counter() - started)
 print(f"  OpenSSL's keygen, through Python's cryptography: {statistics.median(took) * 1000:.3f} ms (median of 1,001)")
 PY
-then
+}; then
   cat "$WORK/keygen.out"
 else
   echo "  no python cryptography here, so OpenSSL's keygen goes untimed"
@@ -526,7 +526,7 @@ prove_broken() {
     echo "  no python3 on this machine, so the $1 proof is unmeasured"
     return
   fi
-  if ! OLD="$3" NEW="$4" OLD2="${5-}" NEW2="${6-}" "$PY" - <<PY
+  if ! { OLD="$3" NEW="$4" OLD2="${5-}" NEW2="${6-}" "$PY" - <<PY
 import os
 from pathlib import Path
 src = Path("$REPO/src/std/p384.ri").read_text(encoding="utf-8")
@@ -539,7 +539,7 @@ for old, new in pairs:
     src = src.replace(old, new, 1)
 Path("$WORK/patched/std/p384.ri").write_text(src, encoding="utf-8", newline="\n")
 PY
-  then
+  }; then
     echo "  the $1 patch did not apply"
     status=1
   elif RIS_PATH="$WORK/patched${PSEP}$REPO/src${PSEP}$REPO/samples/ris" "$RIS" run "$REPO/test/cli/std_p384_exercise.ri" >"$WORK/mut.out" 2>&1; then

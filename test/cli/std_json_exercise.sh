@@ -295,14 +295,14 @@ broken() { # broken <label> <phrase> <old> <new>
   fi
   rm -rf "$WORK/broken"
   mkdir -p "$WORK/broken/std"
-  if ! OLD="$3" NEW="$4" "$PY" - <<PY
+  if ! { OLD="$3" NEW="$4" "$PY" - <<PY
 import os
 src = open("$REPO/src/std/json.ri").read()
 if src.count(os.environ["OLD"]) < 1:
     raise SystemExit("patch site missing")
 open("$WORK/broken/std/json.ri", "w").write(src.replace(os.environ["OLD"], os.environ["NEW"], 1))
 PY
-  then
+  }; then
     echo "  $1: the patch did not apply"
     status=1
   elif RIS_PATH="$WORK/broken${PSEP}$REPO/src${PSEP}$REPO/samples/ris" "$RIS" run "$REPO/test/cli/std_json_exercise.ri" >"$WORK/broken.out" 2>&1; then

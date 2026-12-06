@@ -67,7 +67,7 @@ fi
 # read one to seven bytes at a time too ("pieces") or, being large, one
 # to seven bytes a piece with 64 KiB reads ("whole").
 mkdir -p "$WORK/fixtures/suite"
-if ! XZ="$(command -v xz || true)" "$PY" - "$WORK/fixtures" "$REPO/src/std/xz.ri" <<'PY'
+if ! { XZ="$(command -v xz || true)" "$PY" - "$WORK/fixtures" "$REPO/src/std/xz.ri" <<'PY'
 import lzma, os, random, subprocess, sys, zlib
 out, source = sys.argv[1], sys.argv[2]
 xz = os.environ.get("XZ")
@@ -153,7 +153,7 @@ put("big.crc", str(zlib.crc32(big)).encode())
 with open(os.path.join(out, "manifest.txt"), "w", newline="") as f:
     f.write("\n".join(manifest) + "\n")
 PY
-then
+}; then
   echo "the lzma oracle could not be written; nothing below would be measuring the module" >&2
   exit 2
 fi
@@ -244,7 +244,7 @@ unsupported-filter_flags-1.xz	xz: the last filter is not LZMA2
 unsupported-filter_flags-2.xz	xz: the last filter is not LZMA2
 unsupported-filter_flags-3.xz	xz: LZMA2 is not the last filter
 SUITE
-if ! XZ="$(command -v xz || true)" "$PY" - "$WORK/fixtures" <<'PY'
+if ! { XZ="$(command -v xz || true)" "$PY" - "$WORK/fixtures" <<'PY'
 import lzma, os, subprocess, sys
 d = sys.argv[1]
 xz = os.environ.get("XZ")
@@ -295,7 +295,7 @@ print(f"  {len(listed)} files of XZ Utils' suite, the good ones' bytes from pyth
 if refused:
     print(f"  python's liblzma refuses {', '.join(refused)}: xz's bytes are the answer there")
 PY
-then
+}; then
   echo "XZ Utils' suite could not be read by the oracle" >&2
   exit 2
 fi
@@ -412,7 +412,7 @@ mutate() { # mutate <label> <old> <new> <phrase>
   local label="$1" old="$2" new="$3" phrase="$4"
   rm -rf "$WORK/patched"
   mkdir -p "$WORK/patched/std"
-  if ! OLD="$old" NEW="$new" "$PY" - <<PY
+  if ! { OLD="$old" NEW="$new" "$PY" - <<PY
 import os
 from pathlib import Path
 src = Path("$REPO/src/std/xz.ri").read_text()
@@ -421,7 +421,7 @@ if old not in src:
     raise SystemExit("patch site missing: " + old)
 Path("$WORK/patched/std/xz.ri").write_text(src.replace(old, os.environ["NEW"], 1))
 PY
-  then
+  }; then
     echo "  $label: the patch did not apply"
     status=1
   elif ! RIS_PATH="$WORK/patched${PSEP}$REPO/src${PSEP}$REPO/samples/ris" "$RIS" build -o "$WORK/mut-$mutations.bin" "$REPO/test/cli/std_xz_exercise.ri" >"$WORK/mut.out" 2>&1; then

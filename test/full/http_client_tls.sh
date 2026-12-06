@@ -222,14 +222,14 @@ upgrade HTTP: the server answered 404 Not Found to an upgrade to websocket, not 
     tls_breaks() {
       local label="$1" module="$2" old="$3" new="$4" line="$5" broken want got
       rm -rf "$WORK/tlsbreak" && mkdir -p "$WORK/tlsbreak/std"
-      if ! OLD="$old" NEW="$new" "$PY" - "$REPO/src/std/$module" "$WORK/tlsbreak/std/$module" <<'PY'
+      if ! { OLD="$old" NEW="$new" "$PY" - "$REPO/src/std/$module" "$WORK/tlsbreak/std/$module" <<'PY'
 import os, sys
 src = open(sys.argv[1], encoding="utf-8").read()
 if src.count(os.environ["OLD"]) != 1:
     raise SystemExit("patch site missing or not unique")
 open(sys.argv[2], "w", encoding="utf-8", newline="\n").write(src.replace(os.environ["OLD"], os.environ["NEW"], 1))
 PY
-      then
+      }; then
         echo "  $label: the patch did not apply"
         status=1
         return

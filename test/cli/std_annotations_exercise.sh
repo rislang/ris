@@ -107,7 +107,7 @@ echo "== proving the checks can fail when the module is broken"
 mkdir -p "$WORK/patched/std"
 if [ -z "$PY" ]; then
   echo "  no python3 on this machine, so the broken-module proof is unmeasured"
-elif ! "$PY" - <<PY
+elif ! { "$PY" - <<PY
 from pathlib import Path
 src = Path("$REPO/src/std/annotations.ri").read_text()
 old = 'pub alias Flags = ::Flags'
@@ -115,7 +115,7 @@ if old not in src:
     raise SystemExit("patch site missing")
 Path("$WORK/patched/std/annotations.ri").write_text(src.replace(old, 'alias Flags = ::Flags', 1))
 PY
-then
+}; then
   echo "  the patch did not apply"
   status=1
 elif RIS_PATH="$WORK/patched${PSEP}$REPO/src${PSEP}$REPO/samples/ris" "$RIS" run "$REPO/test/cli/std_annotations_exercise.ri" >"$WORK/mut.out" 2>&1; then
@@ -130,7 +130,7 @@ echo "== dummy annotation types fail the identity checks"
 mkdir -p "$WORK/dummy/std"
 if [ -z "$PY" ]; then
   echo "  no python3 on this machine, so the dummy-annotation proof is unmeasured"
-elif ! "$PY" - <<PY
+elif ! { "$PY" - <<PY
 from pathlib import Path
 src = Path("$REPO/src/std/annotations.ri").read_text()
 for name in ("Deprecated", "Flags", "Link", "Experimental", "TargetFeature"):
@@ -140,7 +140,7 @@ for name in ("Deprecated", "Flags", "Link", "Experimental", "TargetFeature"):
     src = src.replace(old, f"pub annotation {name}\nend", 1)
 Path("$WORK/dummy/std/annotations.ri").write_text(src)
 PY
-then
+}; then
   echo "  the dummy patch did not apply"
   status=1
 elif RIS_PATH="$WORK/dummy${PSEP}$REPO/src${PSEP}$REPO/samples/ris" "$RIS" run "$REPO/test/cli/std_annotations_exercise.ri" >"$WORK/dummy.out" 2>&1; then

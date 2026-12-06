@@ -153,7 +153,7 @@ echo "== anchored matching against Python's re"
 # are ASCII.
 if [ -z "$PY" ]; then
   echo "  no python3 on this machine, so the comparison is unmeasured"
-elif ! "$PY" - "$WORK/cases.txt" "$WORK/expected.txt" <<'PY'
+elif ! { "$PY" - "$WORK/cases.txt" "$WORK/expected.txt" <<'PY'
 import random, re, sys
 rng = random.Random(20261014)
 patterns = ["a+", "a*b", "(a|ab)(c|bcd)?", "[^ ]+", r"\bab", r"\Bb", "a??b", "(?:é|a)+",
@@ -173,14 +173,14 @@ for _ in range(400):
 open(sys.argv[1], "w", encoding="utf-8").write("\n".join(cases) + "\n")
 open(sys.argv[2], "w").write("\n".join(expected) + "\n")
 PY
-then
+}; then
   echo "  the cases were not written"
   status=1
 elif ! "$WORK/scanner-plain" match_at "$WORK/cases.txt" >"$WORK/got.txt" 2>&1; then
   echo "  the exercise did not answer the cases"
   tail -3 "$WORK/got.txt" | sed 's/^/    /'
   status=1
-elif ! "$PY" - "$WORK/cases.txt" "$WORK/expected.txt" "$WORK/got.txt" <<'PY'
+elif ! { "$PY" - "$WORK/cases.txt" "$WORK/expected.txt" "$WORK/got.txt" <<'PY'
 import sys
 cases = open(sys.argv[1], encoding="utf-8").read().splitlines()
 want = open(sys.argv[2]).read().splitlines()
@@ -191,7 +191,7 @@ for i in bad[:5]:
 print(f"  {len(want)} pattern, text and offset triples, {len(bad)} differences")
 sys.exit(1 if bad or len(got) != len(want) else 0)
 PY
-then
+}; then
   status=1
 fi
 
@@ -205,7 +205,7 @@ if [ -z "$PY" ]; then
 elif ! "$WORK/scanner-plain" patterns >"$WORK/patterns.txt" 2>&1; then
   echo "  the patterns did not print"
   status=1
-elif ! "$PY" - "$WORK/patterns.txt" "$WORK/programs.txt" "$WORK/tokens.expected" <<'PY'
+elif ! { "$PY" - "$WORK/patterns.txt" "$WORK/programs.txt" "$WORK/tokens.expected" <<'PY'
 import random, re, sys
 rng = random.Random(7)
 table = [line.split("\t", 1) for line in open(sys.argv[1], encoding="utf-8").read().splitlines()]
@@ -252,14 +252,14 @@ for k, program in enumerate(programs):
 open(sys.argv[2], "w", encoding="utf-8", newline="").write("\x1e".join(programs))
 open(sys.argv[3], "w", newline="").write("\n".join(lines) + "\n")
 PY
-then
+}; then
   echo "  the programs were not written"
   status=1
 elif ! "$WORK/scanner-plain" tokens "$WORK/programs.txt" >"$WORK/tokens.got" 2>&1; then
   echo "  the exercise did not tokenize the programs"
   tail -3 "$WORK/tokens.got" | sed 's/^/    /'
   status=1
-elif ! "$PY" - "$WORK/tokens.expected" "$WORK/tokens.got" <<'PY'
+elif ! { "$PY" - "$WORK/tokens.expected" "$WORK/tokens.got" <<'PY'
 import sys
 want = open(sys.argv[1]).read().splitlines()
 got = open(sys.argv[2]).read().splitlines()
@@ -275,7 +275,7 @@ if want != got:
     sys.exit(1)
 print(f"  {programs} programs, {tokens} tokens and {errors} errors, the same as Python's")
 PY
-then
+}; then
   status=1
 fi
 
@@ -291,7 +291,7 @@ prove_broken() {
     echo "  no python3 on this machine, so the $1 proof is unmeasured"
     return
   fi
-  if ! OLD="$3" NEW="$4" "$PY" - <<PY
+  if ! { OLD="$3" NEW="$4" "$PY" - <<PY
 import os
 from pathlib import Path
 src = Path("$REPO/src/std/string_scanner.ri").read_text()
@@ -299,7 +299,7 @@ if os.environ["OLD"] not in src:
     raise SystemExit("patch site missing")
 Path("$WORK/patched/std/string_scanner.ri").write_text(src.replace(os.environ["OLD"], os.environ["NEW"], 1))
 PY
-  then
+  }; then
     echo "  the $1 patch did not apply"
     status=1
   elif RIS_PATH="$WORK/patched${PSEP}$REPO/src${PSEP}$REPO/samples/ris" "$RIS" run "$EXERCISE" >"$WORK/mut.out" 2>&1; then

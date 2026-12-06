@@ -184,7 +184,7 @@ open(sys.argv[1], "w").write("\n".join(cases) + "\n")
 open(sys.argv[2], "w").write("\n".join(want) + "\n")
 PY
   "$WORK/rsa-release" verify "$WORK/cases.txt" >"$WORK/got.txt" 2>&1
-  if ! "$PY" - "$WORK/want.txt" "$WORK/got.txt" "$WORK/cases.txt" <<'PY'
+  if ! { "$PY" - "$WORK/want.txt" "$WORK/got.txt" "$WORK/cases.txt" <<'PY'
 import sys
 want = open(sys.argv[1]).read().split()
 got = open(sys.argv[2]).read().splitlines()
@@ -200,7 +200,7 @@ if bad:
     sys.exit(1)
 print(f"  {len(want)} verdicts as Python's: {want.count('true')} signatures accepted, {want.count('false')} refused")
 PY
-  then
+  }; then
     status=1
   fi
 fi
@@ -274,7 +274,7 @@ cases.append(f"{path}|1024 bits, under the 2048 this signs with")
 open(sys.argv[3], "w").write("\n".join(cases) + "\n")
 PY
   "$WORK/rsa-release" sign "$WORK/sign.txt" >"$WORK/signed.txt" 2>&1
-  if ! "$PY" - "$WORK/sign.txt" "$WORK/signed.txt" <<'PY'
+  if ! { "$PY" - "$WORK/sign.txt" "$WORK/signed.txt" <<'PY'
 import sys
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives import hashes, serialization
@@ -310,7 +310,7 @@ if bad:
 v15 = sum(1 for c in cases if c.split()[1] == "v15")
 print(f"  {len(cases)} signatures over {', '.join(str(b) for b in sorted(sizes))}-bit keys: {v15} PKCS #1 v1.5 byte for byte cryptography's, {len(cases) - v15} PSS verified by it")
 PY
-  then
+  }; then
     status=1
   fi
   refusals=0
@@ -498,7 +498,7 @@ prove_broken() {
     echo "  no python3 on this machine, so the $1 proof is unmeasured"
     return
   fi
-  if ! OLD="$3" NEW="$4" "$PY" - <<PY
+  if ! { OLD="$3" NEW="$4" "$PY" - <<PY
 import os
 from pathlib import Path
 src = Path("$REPO/src/std/rsa.ri").read_text(encoding="utf-8")
@@ -506,7 +506,7 @@ if src.count(os.environ["OLD"]) != 1:
     raise SystemExit("patch site missing or not one")
 Path("$WORK/patched/std/rsa.ri").write_text(src.replace(os.environ["OLD"], os.environ["NEW"], 1), encoding="utf-8")
 PY
-  then
+  }; then
     echo "  the $1 patch did not apply"
     status=1
   elif RIS_PATH="$WORK/patched${PSEP}$REPO/src${PSEP}$REPO/samples/ris" "$RIS" run "$REPO/test/cli/std_rsa_exercise.ri" >"$WORK/mut.out" 2>&1; then

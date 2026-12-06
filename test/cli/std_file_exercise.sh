@@ -151,7 +151,7 @@ tempfile_broken() { # tempfile_broken <label> <dir> <phrase> <exclusive: yes|no>
     return
   fi
   mkdir -p "$WORK/$dir/std"
-  if ! EXCLUSIVE="$exclusive" "$PY" - "$REPO/src/std/file.ri" "$WORK/$dir/std/file.ri" <<'PY'
+  if ! { EXCLUSIVE="$exclusive" "$PY" - "$REPO/src/std/file.ri" "$WORK/$dir/std/file.ri" <<'PY'
 import os, sys
 src = open(sys.argv[1]).read()
 old = '      temp_token(path)'
@@ -168,7 +168,7 @@ if os.environ["EXCLUSIVE"] == "no":
     src = src.replace(old, "        Pointer(Void).new(0_u64), 4, 0x80, Pointer(Void).new(0_u64))", 1)
 open(sys.argv[2], "w").write(src)
 PY
-  then
+  }; then
     echo "  $label: the patch did not apply"
     status=1
   elif mkdir -p "$WORK/$dir-sandbox" &&
@@ -192,7 +192,7 @@ seek_broken() {
     return
   fi
   mkdir -p "$WORK/stale/std" "$WORK/stale-sandbox"
-  if ! "$PY" - "$REPO/src/std/file.ri" "$WORK/stale/std/file.ri" <<'PY'
+  if ! { "$PY" - "$REPO/src/std/file.ri" "$WORK/stale/std/file.ri" <<'PY'
 import sys
 src = open(sys.argv[1]).read()
 old = "    @read_pos = 0\n    @read_limit = 0\n    @eof = false\n    moved\n"
@@ -200,7 +200,7 @@ assert src.count(old) == 1
 src = src.replace(old, "    moved\n", 1)
 open(sys.argv[2], "w").write(src)
 PY
-  then
+  }; then
     echo "  a seek that keeps the read-ahead: the patch did not apply"
     status=1
   elif TMPDIR="$WORK/stale-sandbox" RIS_PATH="$WORK/stale${PSEP}$REPO/src${PSEP}$REPO/samples/ris" \
@@ -224,13 +224,13 @@ match_broken() { # match_broken <label> <dir> <old> <new> <phrase>
     return
   fi
   mkdir -p "$WORK/$2/std" "$WORK/$2-sandbox"
-  if ! OLD="$3" NEW="$4" "$PY" - "$REPO/src/std/file.ri" "$WORK/$2/std/file.ri" <<'PY'
+  if ! { OLD="$3" NEW="$4" "$PY" - "$REPO/src/std/file.ri" "$WORK/$2/std/file.ri" <<'PY'
 import os, sys
 src = open(sys.argv[1]).read()
 assert src.count(os.environ["OLD"]) == 1
 open(sys.argv[2], "w").write(src.replace(os.environ["OLD"], os.environ["NEW"], 1))
 PY
-  then
+  }; then
     echo "  $1: the patch did not apply"
     status=1
   elif TMPDIR="$WORK/$2-sandbox" RIS_PATH="$WORK/$2${PSEP}$REPO/src${PSEP}$REPO/samples/ris" \
@@ -275,7 +275,7 @@ esac
 mkdir -p "$WORK/patched/std"
 if [ -z "$PY" ]; then
   echo "  no python3 on this machine, so the broken-module proof is unmeasured"
-elif ! "$PY" - <<PY
+elif ! { "$PY" - <<PY
 from pathlib import Path
 src = Path("$REPO/src/std/file.ri").read_text()
 old = '    info(path).size\n  end'
@@ -283,7 +283,7 @@ if old not in src:
     raise SystemExit("patch site missing")
 Path("$WORK/patched/std/file.ri").write_text(src.replace(old, '    info(path).size + 1_i64\n  end', 1))
 PY
-then
+}; then
   echo "  the patch did not apply"
   status=1
 elif RIS_PATH="$WORK/patched${PSEP}$REPO/src${PSEP}$REPO/samples/ris" "$RIS" run "$REPO/test/cli/std_file_exercise.ri" -- "$WORK/sandbox" >"$WORK/mut.out" 2>&1; then
@@ -298,7 +298,7 @@ echo "== proving a truncating touch is caught"
 mkdir -p "$WORK/patched_touch/std"
 if [ -z "$PY" ]; then
   echo "  no python3 on this machine, so the broken-module proof is unmeasured"
-elif ! "$PY" - <<PY
+elif ! { "$PY" - <<PY
 from pathlib import Path
 src = Path("$REPO/src/std/file.ri").read_text()
 old = '    File.write(p, "") if info?(p).nil?'
@@ -306,7 +306,7 @@ if old not in src:
     raise SystemExit("touch patch site missing")
 Path("$WORK/patched_touch/std/file.ri").write_text(src.replace(old, '    File.write(p, "")', 1))
 PY
-then
+}; then
   echo "  the touch patch did not apply"
   status=1
 elif RIS_PATH="$WORK/patched_touch${PSEP}$REPO/src${PSEP}$REPO/samples/ris" "$RIS" run "$REPO/test/cli/std_file_exercise.ri" -- "$WORK/sandbox" >"$WORK/mut_touch.out" 2>&1; then
@@ -341,7 +341,7 @@ esac
 mkdir -p "$WORK/patched_time/std"
 if [ -z "$PY" ]; then
   echo "  no python3 on this machine, so the broken-module proof is unmeasured"
-elif ! TOUCH_SITE="$touch_site" "$PY" - <<PY
+elif ! { TOUCH_SITE="$touch_site" "$PY" - <<PY
 import os
 from pathlib import Path
 src = Path("$REPO/src/std/file.ri").read_text()
@@ -350,7 +350,7 @@ if old not in src:
     raise SystemExit(f"touch time patch site missing: {old!r}")
 Path("$WORK/patched_time/std/file.ri").write_text(src.replace(old, old.replace("time", "0_i64").replace("sec", "0_i64"), 1))
 PY
-then
+}; then
   echo "  the touch time patch did not apply"
   status=1
 elif RIS_PATH="$WORK/patched_time${PSEP}$REPO/src${PSEP}$REPO/samples/ris" "$RIS" run "$REPO/test/cli/std_file_exercise.ri" -- "$WORK/sandbox" >"$WORK/mut_time.out" 2>&1; then
@@ -369,7 +369,7 @@ mkdir -p "$WORK/patched_lines/std"
 cp -R "$REPO/src/std/." "$WORK/patched_lines/std/"
 if [ -z "$PY" ]; then
   echo "  no python3 on this machine, so the each_line proof is unmeasured"
-elif ! "$PY" - <<PY
+elif ! { "$PY" - <<PY
 from pathlib import Path
 path = Path("$WORK/patched_lines/std/file.ri")
 src = path.read_text()
@@ -378,7 +378,7 @@ if old not in src:
     raise SystemExit(f"each_line patch site missing: {old!r}")
 path.write_text(src.replace(old, "    io.close\n    File.read(path.to_s).lines.each { |line| yield line }\n", 1))
 PY
-then
+}; then
   echo "  the each_line patch did not apply"
   status=1
 elif RIS_PATH="$WORK/patched_lines${PSEP}$REPO/src${PSEP}$REPO/samples/ris" "$RIS" run "$REPO/test/cli/std_file_exercise.ri" -- "$WORK/sandbox" >"$WORK/mut_lines.out" 2>&1; then
@@ -723,7 +723,7 @@ case "$(uname -s)" in
         echo "  the locked-range programs did not build"
         sed -n '1,10p' "$WORK/locked_read.build" "$WORK/locked_write.build"
         status=1
-      elif ! "$PY" - "$locked" "$WORK/locked_read.exe" "$WORK/locked_write.exe" > "$WORK/locked.out" 2>&1 <<'PY'
+      elif ! { "$PY" - "$locked" "$WORK/locked_read.exe" "$WORK/locked_write.exe" > "$WORK/locked.out" 2>&1 <<'PY'
 import msvcrt, subprocess, sys
 path, reader, writer = sys.argv[1:4]
 with open(path, "wb") as f:
@@ -749,7 +749,7 @@ msvcrt.locking(held.fileno(), msvcrt.LK_UNLCK, 10)
 held.close()
 sys.exit(1 if bad else 0)
 PY
-      then
+      }; then
         cat "$WORK/locked.out"
         status=1
       else

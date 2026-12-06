@@ -145,7 +145,7 @@ if [ -z "$port" ]; then
   status=1
 elif [ -z "$PY" ]; then
   echo "  skipped: no working python3, so no Python client was run against the server"
-elif ! cat >"$WORK/ws-client.py" <<'PY'
+elif ! { cat >"$WORK/ws-client.py" <<'PY'
 import base64, hashlib, os, socket, ssl, struct, sys
 port = int(os.environ["PORT"])
 # Under TLS (wss://) when TLS_ROOTS names the root to trust: the socket
@@ -274,7 +274,7 @@ check(p.status.startswith(b"HTTP/1.1 426 ") and p.headers.get(b"sec-websocket-ve
 print("  the handshake, echoes, fragments around a ping, 64 and 16-bit lengths, the close; 1007, 1002 and 1009 faults; 426")
 sys.exit(1 if bad else 0)
 PY
-then
+}; then
   echo "  the Python client could not be written"
   status=1
 elif ! PORT="$port" timeout 120 "$PY" "$WORK/ws-client.py"; then
@@ -291,7 +291,7 @@ if [ -z "$port" ]; then
   echo "  skipped: no server"
 elif ! command -v node >/dev/null 2>&1 || [ "$(node -e 'process.stdout.write(typeof WebSocket)' 2>/dev/null)" != "function" ]; then
   echo "  skipped: no node with a WebSocket client (Node 22 and later have one)"
-elif ! cat >"$WORK/ws-node.js" <<'JS'
+elif ! { cat >"$WORK/ws-node.js" <<'JS'
 const port = process.env.PORT;
 // wss://localhost under TLS, its root given by NODE_EXTRA_CA_CERTS.
 const ws = new WebSocket(process.env.WS_URL || `ws://127.0.0.1:${port}/chat`, ["superchat", "chat"]);
@@ -320,7 +320,7 @@ ws.onclose = (e) => {
 };
 setTimeout(() => { console.log("  timed out"); process.exit(1); }, 30000);
 JS
-then
+}; then
   echo "  the Node client could not be written"
   status=1
 elif ! PORT="$port" timeout 60 node "$WORK/ws-node.js"; then
@@ -971,7 +971,7 @@ closed 1000 done'
     # Under src/std/, where runtime annotations such as
     # @[TaskClosureUnsafe] are allowed.
     mkdir -p "$WORK/bare/src/std"
-    if ! "$PY" - "$REPO/src/std/http.ri" "$WORK/bare/src/std/http.ri" <<'PY'
+    if ! { "$PY" - "$REPO/src/std/http.ri" "$WORK/bare/src/std/http.ri" <<'PY'
 import sys
 src = open(sys.argv[1], encoding="utf-8").read()
 old = "        conn.held { handed_over(socket, handler, leftover, res) }"
@@ -979,7 +979,7 @@ if src.count(old) != 1:
     raise SystemExit("patch site missing or not one")
 open(sys.argv[2], "w", encoding="utf-8").write(src.replace(old, "        conn.held { handed_over(conn.socket, handler, leftover, res) }"))
 PY
-    then
+    }; then
       echo "  the bare-socket patch did not apply"
       status=1
     elif ! RIS_PATH="$WORK/bare/src${PSEP}$REPO/src${PSEP}$REPO/samples/ris" "$RIS" build -o "$WORK/ws-bare" "$REPO/test/cli/std_websocket_exercise.ri" >"$WORK/bare.log" 2>&1; then
@@ -1028,7 +1028,7 @@ prove_broken() {
     status=1
     return
   fi
-  if ! OLD="$3" NEW="$4" "$PY" - <<PY
+  if ! { OLD="$3" NEW="$4" "$PY" - <<PY
 import os
 from pathlib import Path
 src = Path("$REPO/src/std/${MUTATE:-websocket.ri}").read_text()
@@ -1036,7 +1036,7 @@ if os.environ["OLD"] not in src:
     raise SystemExit("patch site missing")
 Path("$WORK/patched/std/${MUTATE:-websocket.ri}").write_text(src.replace(os.environ["OLD"], os.environ["NEW"], 1))
 PY
-  then
+  }; then
     echo "  the $label patch did not apply"
     status=1
   # Built first, then run: a patch that does not compile would also fail,

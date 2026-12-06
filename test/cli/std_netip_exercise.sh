@@ -654,7 +654,7 @@ RIS
   if ! "$RIS" run "$WORK/differ.ri" >"$WORK/differ.out" 2>&1; then
     echo "  the differences program did not run: $(tail -1 "$WORK/differ.out")"
     status=1
-  elif ! "$PY" - "$WORK/differ.out" <<'PY'
+  elif ! { "$PY" - "$WORK/differ.out" <<'PY'
 import ipaddress as I, sys
 got = open(sys.argv[1], encoding="utf-8").read().splitlines()
 def raises(f):
@@ -697,12 +697,12 @@ for (what, mine, python_differs), line in zip(cases, got + [""] * len(cases)):
         print(f"  {what}: iyi {mine!r}, python otherwise")
 sys.exit(1 if bad else 0)
 PY
-  then
+  }; then
     status=1
   fi
 
   # The registry table the exercise holds is Python's own answer.
-  if ! "$PY" - "$REPO/test/cli/std_netip_exercise.ri" <<'PY'
+  if ! { "$PY" - "$REPO/test/cli/std_netip_exercise.ri" <<'PY'
 import ipaddress, re, sys
 source = open(sys.argv[1], encoding="utf-8").read()
 table = source[source.index("== iana special-purpose registries"):source.index("check ip(pair[0]).global? == pair[1]")]
@@ -713,7 +713,7 @@ for a, g in bad:
 print(f"  the exercise's {len(rows)} registry rows are python's is_global")
 sys.exit(1 if bad or len(rows) < 50 else 0)
 PY
-  then
+  }; then
     status=1
   fi
 fi
@@ -817,14 +817,14 @@ prove_broken() {
     status=1
     return
   fi
-  if ! OLD="$3" NEW="$4" "$PY" - "$REPO/src/std/netip.ri" "$WORK/patched/std/netip.ri" <<'PY'
+  if ! { OLD="$3" NEW="$4" "$PY" - "$REPO/src/std/netip.ri" "$WORK/patched/std/netip.ri" <<'PY'
 import os, sys
 src = open(sys.argv[1], encoding="utf-8").read()
 if os.environ["OLD"] not in src:
     raise SystemExit("patch site missing: " + os.environ["OLD"])
 open(sys.argv[2], "w", encoding="utf-8").write(src.replace(os.environ["OLD"], os.environ["NEW"], 1))
 PY
-  then
+  }; then
     echo "  the $1 patch did not apply"
     status=1
     return

@@ -265,7 +265,7 @@ elif ! "$WORK/sha3_random" >"$WORK/sha3_random.out" 2>"$WORK/sha3_random.err"; t
   echo "  the random SHA-3 program failed"
   tail -3 "$WORK/sha3_random.err"
   status=1
-elif ! "$PY" - "$WORK/sha3_random.out" <<'PY'
+elif ! { "$PY" - "$WORK/sha3_random.out" <<'PY'
 import hashlib, sys, time
 M = (1 << 64) - 1
 class Mix:
@@ -309,7 +309,7 @@ hashlib.shake_128(b"").digest(4 << 20); t2 = time.perf_counter()
 print(f"  python's hashlib (OpenSSL), 4 MB: SHA3-256 {int((t1 - t0) * 1000)} ms, SHAKE128 read {int((t2 - t1) * 1000)} ms")
 sys.exit(1 if bad else 0)
 PY
-then
+}; then
   status=1
 else
   cat "$WORK/sha3_random.err"
@@ -373,7 +373,7 @@ elif ! "$WORK/crc64_random" >"$WORK/crc64_random.out" 2>&1; then
   echo "  the random CRC-64 program failed"
   tail -3 "$WORK/crc64_random.out"
   status=1
-elif ! "$PY" - "$WORK/crc64_random.out" <<'PY'
+elif ! { "$PY" - "$WORK/crc64_random.out" <<'PY'
 import lzma, struct, sys
 M = (1 << 64) - 1
 class Mix:
@@ -407,7 +407,7 @@ for k in range(3000):
 print(f"  {3000 - bad} of 3000 random cases agree with liblzma's CRC64, pieces split at random")
 sys.exit(1 if bad else 0)
 PY
-then
+}; then
   status=1
 fi
 
@@ -471,7 +471,7 @@ elif ! "$WORK/xxh64_random" >"$WORK/xxh64_random.out" 2>&1; then
   echo "  the random XXH64 program failed"
   tail -3 "$WORK/xxh64_random.out"
   status=1
-elif ! "$PY" - "$WORK/xxh64_random.out" <<'PY'
+elif ! { "$PY" - "$WORK/xxh64_random.out" <<'PY'
 import sys
 from compression import zstd
 M = (1 << 64) - 1
@@ -535,7 +535,7 @@ for k in range(3000):
 print(f"  {3000 - bad} of 3000 random cases agree with the reference, which zstd's checksums agree with, pieces split at random")
 sys.exit(1 if bad else 0)
 PY
-then
+}; then
   status=1
 fi
 
@@ -551,7 +551,7 @@ prove_broken() {
     echo "  no python3 on this machine, so the $1 proof is unmeasured"
     return
   fi
-  if ! OLD="$3" NEW="$4" "$PY" - <<PY
+  if ! { OLD="$3" NEW="$4" "$PY" - <<PY
 import os
 from pathlib import Path
 src = Path("$REPO/src/std/digest.ri").read_text()
@@ -559,7 +559,7 @@ if os.environ["OLD"] not in src:
     raise SystemExit("patch site missing")
 Path("$WORK/patched/std/digest.ri").write_text(src.replace(os.environ["OLD"], os.environ["NEW"], 1))
 PY
-  then
+  }; then
     echo "  the $1 patch did not apply"
     status=1
   elif RIS_PATH="$WORK/patched${PSEP}$REPO/src${PSEP}$REPO/samples/ris" "$RIS" run "$REPO/test/cli/std_digest_exercise.ri" >"$WORK/mut.out" 2>&1; then
@@ -643,7 +643,7 @@ cost_proof() { # cost_proof <label> <phrase> <old> <new>
     echo "  no python3 on this machine, so the $1 proof is unmeasured"
     return
   fi
-  if ! OLD="$3" NEW="$4" "$PY" - <<PY
+  if ! { OLD="$3" NEW="$4" "$PY" - <<PY
 import os
 from pathlib import Path
 src = Path("$REPO/src/std/digest.ri").read_text()
@@ -651,7 +651,7 @@ if os.environ["OLD"] not in src:
     raise SystemExit("patch site missing")
 Path("$WORK/costly/std/digest.ri").write_text(src.replace(os.environ["OLD"], os.environ["NEW"], 1))
 PY
-  then
+  }; then
     echo "  the $1 patch did not apply"
     status=1
   elif RIS_PATH="$WORK/costly${PSEP}$REPO/src${PSEP}$REPO/samples/ris" "$RIS" run "$REPO/test/cli/std_digest_exercise.ri" >"$WORK/costly.out" 2>&1; then
