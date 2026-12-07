@@ -285,6 +285,14 @@ while [ ${#queue[@]} -gt 0 ] || [ ${#pending[@]} -gt 0 ] ||
 done
 
 status=0
+# A failed script's first FAIL lines, then its tail: the tail alone can
+# be all passing lines (a CI log keeps no more), which hid the failure.
+show_failure() {
+  grep -m6 -E 'FAIL|ASSERTION|did not|panic:' "$1" | grep -v '^ *ok ' |
+    sed 's/^/    first: /'
+  tail -15 "$1" | sed 's/^/    /'
+}
+
 passed=0
 failed=0
 known=0
@@ -293,7 +301,7 @@ for s in "${scripts[@]}"; do
   if [ "$rc" -eq 124 ] || [ "$rc" -eq 137 ]; then
     failed=$((failed + 1))
     echo "FAILED   $s (timed out, ${secs}s): $LOGS/$s.log"
-    tail -15 "$LOGS/$s.log" | sed 's/^/    /'
+    show_failure "$LOGS/$s.log"
     status=1
   elif [ -n "${BROKEN[$s]:-}" ]; then
     if [ "$rc" -eq 0 ]; then
@@ -311,7 +319,7 @@ for s in "${scripts[@]}"; do
     failed=$((failed + 1))
     [ "$rc" -eq 124 ] && why="timed out" || why="exit $rc"
     echo "FAILED   $s ($why, ${secs}s): $LOGS/$s.log"
-    tail -15 "$LOGS/$s.log" | sed 's/^/    /'
+    show_failure "$LOGS/$s.log"
     status=1
   fi
 done

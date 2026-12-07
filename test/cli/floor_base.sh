@@ -23,8 +23,9 @@
 # collector (mmap, munmap, the stack base and dyld's image for root
 # discovery), the thread layer (pthread_*, sigaction, sigaltstack,
 # sysctlbyname, the one thread-local), errno's `__error` and the panic
-# path's backtrace are all its symbols.
-FLOOR_BASE_DARWIN="__error _tlv_bootstrap backtrace backtrace_symbols_fd clock_gettime_nsec_np exit kevent kqueue mmap mprotect munmap pipe pthread_create pthread_get_stackaddr_np pthread_kill pthread_self read sigaction sigaltstack sysctlbyname write _dyld_get_image_header _dyld_get_image_vmaddr_slide"
+# path's backtrace are all its symbols. `madvise` hands a dropped loop
+# round's side region back to the kernel (src/ris/region_none.ri).
+FLOOR_BASE_DARWIN="__error _tlv_bootstrap backtrace backtrace_symbols_fd clock_gettime_nsec_np exit kevent kqueue madvise mmap mprotect munmap pipe pthread_create pthread_get_stackaddr_np pthread_kill pthread_self read sigaction sigaltstack sysctlbyname write _dyld_get_image_header _dyld_get_image_vmaddr_slide"
 
 # Linux: the prelude issues raw syscalls and adds no symbol of its own; what
 # a program carries is what the C runtime's start files leave undefined.
@@ -35,6 +36,8 @@ FLOOR_OPTIONAL_LINUX="PROCEDURE_LINKAGE_TABLE_"
 FLOOR_BASE_LINUX="$FLOOR_OPTIONAL_LINUX"
 FLOOR_BASE_LINUX+=" ITM_deregisterTMCloneTable ITM_registerTMCloneTable"
 FLOOR_BASE_LINUX+=" _cxa_finalize _gmon_start__ _libc_start_main"
+# glibc's aarch64 crt1.o calls abort after __libc_start_main returns.
+if [ "$(uname -m)" = aarch64 ]; then FLOOR_BASE_LINUX+=" abort"; fi
 
 # Linux: `copy_to` copies a tape value with a variable-length
 # `llvm.memcpy`, which LLVM 23 spells as the libc's `memcpy`; CI's LLVM 20

@@ -211,7 +211,8 @@ else
     Darwin)
       # `_fstat64` is the runtime's read asking whether standard input is a
       # regular file, which kqueue never says has reached its end.
-      allowed='___error|__tlv_bootstrap|_backtrace|_backtrace_symbols_fd|_pipe|_pthread_create|_pthread_kill|_sigaction|_sigaltstack|_sysctlbyname|__dyld_get_image_header|__dyld_get_image_vmaddr_slide|_clock_gettime_nsec_np|_exit|_fstat64|_kevent|_kqueue|_malloc|_memset|_mmap|_mprotect|_munmap|_pipe|_pthread_get_stackaddr_np|_pthread_self|_read|_realloc|_write'
+      # `_madvise` frees a dropped loop round's side region.
+      allowed='___error|__tlv_bootstrap|_backtrace|_backtrace_symbols_fd|_pipe|_pthread_create|_pthread_kill|_sigaction|_sigaltstack|_sysctlbyname|__dyld_get_image_header|__dyld_get_image_vmaddr_slide|_clock_gettime_nsec_np|_exit|_fstat64|_kevent|_kqueue|_malloc|_memset|_madvise|_mmap|_mprotect|_munmap|_pipe|_pthread_get_stackaddr_np|_pthread_self|_read|_realloc|_write'
       added="$("$NM" -u exercise | sed -e 's/^ *//' | awk '{ print $NF }' |
         grep -E -cv "^($allowed)\$")"
       extra_libs="$(otool -L exercise | sed -n '2,$p' | awk '{ print $1 }' |
@@ -224,9 +225,12 @@ else
       fi
       ;;
     *)
+      # glibc's aarch64 crt1.o calls abort after __libc_start_main returns.
+      crt_extra=''
+      if [ "$(uname -m)" = aarch64 ]; then crt_extra='|abort'; fi
       added="$("$NM" -u exercise |
         sed -e 's/^ *[wU] *//' -e 's/@.*$//' |
-        grep -v -E '^(_ITM_deregisterTMCloneTable|_ITM_registerTMCloneTable|__cxa_finalize|__gmon_start__|__libc_start_main|_PROCEDURE_LINKAGE_TABLE_|mmap|mprotect)$' |
+        grep -v -E '^(_ITM_deregisterTMCloneTable|_ITM_registerTMCloneTable|__cxa_finalize|__gmon_start__|__libc_start_main|_PROCEDURE_LINKAGE_TABLE_|mmap|mprotect'"$crt_extra"')$' |
         grep -cv '^\s*$')"
       if [ "$added" -ne 0 ]; then
         echo "the runtime put $added undefined symbols back on the link line:"
