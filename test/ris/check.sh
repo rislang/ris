@@ -3971,6 +3971,10 @@ if ! bash test/cli/exercises_test.sh; then
   status=1
 fi
 
+if ! bash test/cli/full_report_test.sh; then
+  status=1
+fi
+
 # Every test/cli/*_exercise.sh, at most 8 at once; any failure fails.
 # The quick gate runs the mutation proofs of changed exercises only;
 # full.sh sets RIS_PROOFS=all.

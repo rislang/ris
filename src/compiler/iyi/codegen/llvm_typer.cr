@@ -638,7 +638,19 @@ module Iyi
     end
 
     def offset_of(type, element_index)
-      @layout.offset_of_element(type, element_index)
+      # LLVM reads past its offset table for an index out of range and
+      # answers garbage (once a pointer-sized "offset"): say so instead.
+      count = LibLLVM.count_struct_element_types(type).to_i
+      unless 0 <= element_index < count
+        raise "BUG: offset_of element #{element_index} of #{type}, " \
+              "which has #{count}"
+      end
+      offset = @layout.offset_of_element(type, element_index)
+      if offset > size_of(type)
+        raise "BUG: offset_of element #{element_index} of #{type} is " \
+              "#{offset}, past its size #{size_of(type)}"
+      end
+      offset
     end
 
     def align_of(type)

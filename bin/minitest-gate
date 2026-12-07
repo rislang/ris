@@ -19,4 +19,4 @@ ssh minitest "cd ~/$rel &&
   rm -rf .git && git init -q && git add -A >/dev/null &&
   git -c user.name=gate -c user.email=gate@localhost commit -qm gate &&
   $cmd 2>&1 | tee /tmp/minitest-gate-$gate.log |
-    grep -E '^(FAIL|PASS: all|check.sh:|full.sh:|slowest)' | head -20"
+    grep -E '^(FAIL|PASS|check.sh:|full.sh:|slowest|    )' | head -40"
