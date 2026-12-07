@@ -113,10 +113,27 @@ proof_job() {
     status=0
     # As a par.sh step: the helper fails its proof by setting status.
     eval "$(<"$dir/call")"
+    # A helper that starts its work in the background (std_http'"'"'s
+    # mutate) returned at once: the job ended, its WORK was removed under
+    # builds still writing ("rm: ... Directory not empty"), the builds
+    # piled up past a 4-CPU runner'"'"'s memory, and nothing judged them.
+    # The script'"'"'s proof_job_end waits for and judges its own; a job
+    # that leaves work running without one fails.
+    if declare -F proof_job_end >/dev/null; then
+      proof_job_end
+    elif [ -n "$(jobs -p)" ]; then
+      echo "proof_jobs: the proof left work running; the script needs" \
+        "a proof_job_end that waits for and judges it"
+      status=1
+    fi
+    wait
     [ "$status" -eq 0 ]
   ' "$(<"$dir/script")" "$dir"
   local rc=$?
   chmod -R u+rwx "$(<"$dir/work")" 2>/dev/null
   rm -rf "$(<"$dir/work")"
+  # Its private cache too: kept to the run's end, std_http's 130 jobs
+  # held 8 GB of a runner's disk.
+  rm -rf "$dir/cache"
   return $rc
 }

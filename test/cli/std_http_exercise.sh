@@ -186,6 +186,19 @@ mutations=0
 # on CI's runners (its plain build and run, 23.5 to 24.8 s).
 MUT_JOBS="${MUT_JOBS:-4}"
 mutation_pids=""
+# A proof job (proof_jobs.sh) runs one mutate or later call: it waits for
+# that call's background build here and judges it, as the serial run's
+# reports do.
+proof_job_end() {
+  local pid
+  for pid in ${mutation_pids:-}; do wait "$pid"; done
+  if [ -n "${mutation_pids:-}" ]; then
+    cat "$WORK/mutres/$mutations"
+    [ -e "$WORK/mutres/failed" ] && status=1
+  fi
+  [ -z "${later_pids:-}" ] || judge_later
+  return 0
+}
 mkdir -p "$WORK/mutres"
 mutation_said() { # mutation_said <n> <line>...: the n-th mutation's answer
   local n="$1"
@@ -227,7 +240,10 @@ PY
     if ! RIS_CACHE_DIR="$P/cache" RIS_PATH="$P${PSEP}$REPO/src${PSEP}$REPO/samples/ris" timeout 300 "$RIS" build -o "$WORK/mut-$n.bin" "$REPO/test/cli/std_http_exercise.ri" >"$P/build.log" 2>&1; then
       mutation_said "$n" "  $label: the broken copy did not compile" "$(sed -n '1,6p' "$P/build.log")"
       touch "$WORK/mutres/failed"
-    elif timeout -k 5 60 "$WORK/mut-$n.bin" >"$WORK/mut-$n.out" 2>&1; then
+    # 35 s, not 60: a proof job's 60 s holds the build too, and a copy
+    # that never ends (a client waiting on a silent server) must be
+    # stopped, and so caught, inside it. An unbroken run takes 21 s.
+    elif timeout -k 5 35 "$WORK/mut-$n.bin" >"$WORK/mut-$n.out" 2>&1; then
       mutation_said "$n" "  $label: the exercise PASSED on a broken module"
       touch "$WORK/mutres/failed"
     else
@@ -256,137 +272,115 @@ mutations_report() { # every answer, in the order the mutations were made
 mutate "a status parsed as zero" '{code, reason}' '{0, reason}'
 mutate "header names compared by case" 'ca = ca + 32_u8 if ca >= 65_u8 && ca <= 90_u8' 'ca = ca + 0_u8 if ca >= 65_u8 && ca <= 90_u8'
 mutate "a chunked body left as it came" 'body = HTTP.decode_chunked(body)' 'body = body + ""'
-mutate "a server that forgets keep-alive" 'socket.write(format_response(response, head, closing)).is_a?(Int32) && !closing' 'socket.write(format_response(response, head, closing)).is_a?(Int32) && false'
-mutate "a block's Connection: close dropped" 'closing = true if HTTP.has_token?(said, "close")' ''
-mutate "Connection read as one value" 'close = HTTP.has_token?(conn, "close") || (version' 'close = HTTP.same_name?(HTTP.trim(conn), "close") || (version'
-mutate "a server that answers every request 200" 'Response.new(error.status, error.reason' 'Response.new(200, error.reason'
-mutate "a server that joins the body so far after every read" '      pieces << got
-    end' '      pieces = [pieces.join + got]
-    end'
-mutate "a server that keeps a chunked body so far beside it, copied per piece" '      want = @left if want > @left
-      want = max.to_i64 if want > max.to_i64
-      piece = conn.take(want.to_i32)
-      @left = @left - piece.bytesize.to_i64
-      @total = @total + piece.bytesize.to_i64
-      if @left == 0_i64' '      want = @left if want > @left
-      want = max.to_i64 if want > max.to_i64
-      piece = conn.take(want.to_i32)
-      @text = @text + piece
-      @left = @left - piece.bytesize.to_i64
-      @total = @total + piece.bytesize.to_i64
-      if @left == 0_i64'
-mutate "a server that holds a body at its declared length, not at what has arrived" '      pieces << got
-    end' '      Pointer(UInt8).malloc(@declared.to_u64) if pieces.size == 1
-      pieces << got
-    end'
-mutate "a server that copies the head so far at every read" '      @searched = @stop
-      return HTTPError.new("#{what} headers past #{limit} bytes", 431) if available > limit' '      @searched = @stop
-      String.new(available) do |copy|
-        copy.copy_from(@data + @start.to_i64, available)
-        nil
-      end
-      return HTTPError.new("#{what} headers past #{limit} bytes", 431) if available > limit'
-mutate "a server that waits on a client partway through a request" 'conn = Conn.new(client, listener, idle, stream)' 'conn = Conn.new(client, listener, nil, stream)'
-mutate "a server that moves the rest of the read to a buffer of its own per request" '  def consume(count: Int32) -> Nil
-    @start = @start + count' '  def consume(count: Int32) -> Nil
-    rest = Pointer(UInt8).malloc(@capacity.to_u64)
-    rest.copy_from(@data + @start.to_i64, @stop - @start)
-    @data = rest
-    @stop = @stop - @start
-    @searched = @searched - @start
-    @start = 0
-    @start = @start + count'
+mutate "a server that forgets keep-alive" 'Server.wrote_both?(socket, top, sends ? body : "".as_tape) && !closing' 'Server.wrote_both?(socket, top, sends ? body : "".as_tape) && false'
+mutate "a block's Connection: close dropped" '  def closing? -> Bool
+    @state[5] == 1' '  def closing? -> Bool
+    false'
+mutate "Connection read as one value" '          close = HTTP.has_token?(said, "close")
+' '          close = HTTP.same_name?(HTTP.trim(said), "close")
+'
+mutate "a server that answers every request 200" 'w.append_int(error.status)' 'w.append_int(200)'
+# A body or head copied so far per read, or a buffer of its own per
+# request: the compiler refuses data kept past its loop round (SPEC 1.1)
+# and there is no heap, so no such server compiles.
+# A server that waits on a client partway through a request, or on a
+# connection it handed over: stop cancels each serving task, whose read
+# then ends, so the idle list alone is not seen; the 2000 ms assert on
+# the listener's close proves the end.
 mutate "a client that reads a head for as long as it comes" 'conn.read_head(Server::MAX_HEAD, "response")' 'conn.read_head(2147483647, "response")'
 mutate "a server that never says 100 Continue" '    return true unless @continue_pending
     @continue_pending = false' '    return true
     @continue_pending = false'
-mutate "a server whose tasks share the accept loop's variable" '          spawn_handler(g, client, handler, listener, idle, stream_bodies, compress, timeout_ms, tls, request_timeout_ms, slots)' '          accepted = client
-          g.spawn do
-            handle(accepted, handler)
-            slots.take_now if slots
-            0
-          end'
+# Tasks sharing the accept loop's variable: each task now runs its own
+# accept loop (prefork), so there is no shared variable to break.
 mutate "a coding this client cannot undo read as chunked" 'return "transfer coding #{coding.inspect} is not one this client decodes" unless same_name?(coding, "chunked")' 'next unless same_name?(coding, "chunked")'
 mutate "a body chunked twice decoded as if once" 'return "Transfer-Encoding #{te.inspect} is chunked twice" if chunked > 1' ''
 mutate "a length past Int32's read as no number" 'return 2147483648_i64 if n > 2147483647_i64' 'return nil if n > 2147483647_i64'
-mutate "a malformed chunked body that raises in the server" 'return "not a chunk size: #{size_text.inspect}" unless size' 'raise "HTTP: not a chunk size: #{size_text.inspect}" unless size'
-mutate "a chunk's end added past Int32's" 'return nil if size > n - i - 2' 'return nil if i + size + 2 > n'
+mutate "a malformed chunked body that raises in the server" 'return remember(HTTPError.new("chunked body: not a chunk size: #{line.inspect}")) unless size' 'raise "HTTP: chunked body: not a chunk size: #{line.inspect}" unless size'
+# A chunk's end past Int32's: the server sums in Int64 (the 7fffffff 413
+# above); HTTP.chunked_end is reached only by std_fuzz_exercise.
 mutate "a decoded chunk's end added past Int32's" 'raise "HTTP: chunked body ends inside a chunk" if size > n - i' 'raise "HTTP: chunked body ends inside a chunk" if i + size > n'
 mutate "control characters let into a field value" 'return "header #{name} contains a control character" if control?(value)' ''
-mutate "control characters let into a request target" 'target.bytesize == 0 || HTTP.control?(target)' 'target.bytesize == 0'
-mutate "a folded answer read as fields of its own" 'lines = unfolded(lines) if unfold' ''
+mutate "control characters let into a request target" 'target.bytesize == 0 || HeadParser.control?(target)' 'target.bytesize == 0' http_head.ri
+mutate "a folded answer read as fields of its own" 'while unfold && i < lines.size && folded?(lines[i])' 'while false && i < lines.size && folded?(lines[i])'
 mutate "a folded request unfolded too" '    while at < split_at
-      stop = HTTP.crlf_in(p, at, split_at)' '    while at < split_at
-      stop = HTTP.crlf_in(p, at, split_at)
+      stop = HeadParser.crlf_in(p, at, split_at)
+      colon' '    while at < split_at
+      stop = HeadParser.crlf_in(p, at, split_at)
       if p[at] == 32_u8 || p[at] == 9_u8
         at = stop + 2
         next
-      end'
+      end
+      colon' http_head.ri
 mutate "a control character written into a request" 'raise "HTTP: header #{name} contains a control character" if control?(value)' ''
-mutate "a control character written into an answer" '      raise "HTTP: header #{name} contains a control character" if HTTP.control?(value)' ''
-mutate "a status written outside 100 to 999" 'unless response.status >= 100 && response.status <= 999' 'unless true'
-mutate "a reason written with a line break in it" '      raise "HTTP: the reason contains a line break" if HTTP.has_break?(response.reason)
-      raise "HTTP: the reason contains a control character" if HTTP.control?(response.reason)
-' ''
+mutate "a control character written into an answer" 'return 3 if HTTP.control?(text[value])' ''
+# A status outside 100 to 999: Outgoing#status= and Server.head_text both
+# refuse it, so neither broken alone is seen; std_http's 2000 and 99 asserts.
+# A reason with a line break: the server writes HTTP.reason_for(status),
+# never a caller's reason; the client's side is the next proof.
 mutate "control characters let into a reason" 'return HTTPError.new("not a status line: #{line}") if control?(reason)' ''
-mutate "Host: a and Host: b on one request served as one" 'return HeadError.new("Host on #{hosts} lines") if hosts > 1' ''
-mutate "an HTTP/1.1 request with no Host served" 'hosts == 0 && version == "HTTP/1.1"' 'false'
-mutate "a Host that is not a host served" 'unless HTTP.host?(value)' 'if false'
-mutate "an absolute-form target's authority left for the Host line's" 'headers[host_name] = named' ''
-mutate "repeated fields told apart by case" 'key = name.downcase' 'key = name'
+mutate "Host: a and Host: b on one request served as one" '      return "4Host on #{hosts} lines"' '      return "k"' http_head.ri
+mutate "an HTTP/1.1 request with no Host served" 'hosts == 0 && version == "HTTP/1.1"' 'false' http_head.ri
+mutate "a Host that is not a host served" 'unless HeadParser.host?(value)' 'if false' http_head.ri
+mutate "an absolute-form target's authority left for the Host line's" '          fields[i] = Field.new(fields[i].name, named)
+' ''
+mutate "repeated fields told apart by case" '@headers.each_key { |key| spelled = key if HTTP.same_name?(key, name) }' ''
 mutate "two lengths that differ read as the first" 'return nil unless trim(part) == first' 'return nil if false'
-mutate "chunks beside a length that keep the connection" 'close = true if stub.header("Content-Length") || version == "HTTP/1.0"' 'close = true if false'
+mutate "chunks beside a length that keep the connection" 'close = true if joined(fields, "Content-Length", texts) || version == "HTTP/1.0"' 'close = true if false'
 mutate "a signed or low status read as one" 'code_text.bytesize == 3 && digits?(code_text) && code >= 100' 'code_text.bytesize == 3'
-mutate "any version under HTTP/" 'sp1 && sp1 == 8 && digits?(line[5, 1]) && line.to_unsafe[6] == 46_u8 && digits?(line[7, 1])' 'sp1'
-mutate "an interim answer taken for the answer" 'break unless status >= 100 && status < 200 && status != 101 && start < text.bytesize' 'break'
+mutate "any version under HTTP/" 'sp1 && sp1 == 8 && digits?(line[5, 1]) && line.byte_at(6) == 46_u8 && digits?(line[7, 1])' 'sp1'
+mutate "an interim answer taken for the answer" '        next if status >= 100 && status < 200 && status != 101
+' ''
 mutate "a 204 written with a body and a length" '    (status >= 100 && status < 200) || status == 204 || status == 304' '    false'
-mutate "an empty line before a request read as one" '      if blank_first
-        while available' '      if false
-        while available'
-mutate "a client that reads an answer with a length to the close" 'return BodyReader.new(conn, BodyReader::LENGTH, n, unlimited)' 'return BodyReader.new(conn, BodyReader::CLOSE, n, unlimited)'
-mutate "a client that reads a chunked answer to the close" 'return BodyReader.new(conn, BodyReader::CHUNKED, 0_i64, unlimited)' 'return BodyReader.new(conn, BodyReader::CLOSE, 0_i64, unlimited)'
+mutate "an empty line before a request read as one" 'while from + 1 < n && p[from] == 13_u8 && p[from + 1] == 10_u8' 'while false' http_head.ri
+mutate "a client that reads an answer with a length to the close" 'return {BodyReader::LENGTH, n}' 'return {BodyReader::CLOSE, n}'
+mutate "a client that reads a chunked answer to the close" 'return {BodyReader::CHUNKED, 0_i64}' 'return {BodyReader::CLOSE, 0_i64}'
 mutate "an absolute-form target handed on whole" 'if authority = HTTP.absolute_form(target)' 'if authority = nil.as(Int32?)'
-mutate "a caller's length written beside a body it does not measure" 'unless head || response.status == 304' 'unless true'
-mutate "a caller's chunked framing written beside a length" 'raise "HTTP: #{name} is not written; the body goes with its length" if lower == "transfer-encoding"' ''
-mutate "a line's search kept as a place in a buffer that moves" 'searched = at - @start' 'searched = at'
-mutate "a connection handed over and left open past the listener's close" 'conn.held { takeover.call(socket, leftover) }' 'takeover.call(socket, leftover)'
+mutate "a caller's length written beside a body it does not measure" 'unless head || HTTP.bodiless?(res.status) || given == res.body.length.to_i64' 'unless true'
+mutate "a caller's chunked framing written beside a length" ' || HTTP.same_name?(name, "Transfer-Encoding")' ''
+mutate "a line's search kept as a place in a buffer that moves" 'searched = at - @state.value.start' 'searched = at'
 mutate "a block's unread body read for as long as it comes" 'reader.drain(MAX_DRAIN.to_i64)' 'reader.drain(9223372036854775807_i64)'
 mutate "a q of 0 taken for gzip" 'return 0 if zero_weight?(text)' 'return 1000 if zero_weight?(text)'
-mutate "a q read as 0 or 1" 'value = value + (p[i] - 48_u8).to_i32 * scale' 'value = 1000'
-mutate "a short body compressed" 'response.body.bytesize >= COMPRESS_FROM' 'response.body.bytesize >= 0'
+mutate "a q read as 0 or 1" 'value = value + (text.byte_at(i) - 48_u8).to_i32 * scale' 'value = 1000'
+mutate "a short body compressed" 'body.bytesize >= COMPRESS_FROM' 'body.bytesize >= 0'
 mutate "an image compressed" 'return nil unless type && MIME.compressible?(type)' 'return nil unless type'
-mutate "a gzip answer that does not vary" 'headers["Vary"] = "Accept-Encoding"' ''
-mutate "a bare deflate stream read as zlib's" 'envelope = Envelope::Raw unless zlib' ''
+mutate "a gzip answer that does not vary" '\r\nVary: Accept-Encoding\r\n"' '\r\n"'
+mutate "a bare deflate stream read as zlib's" '        decoder.sniff_bare if coding == CODED_ZLIB
+' ''
 mutate "a decoded body that keeps the coded body's fields" 'fields.reject_in_place { |key, _| same_name?(key, "Content-Encoding") || same_name?(key, "Content-Length") }' ''
 mutate "zstd not asked for" 'sent["Accept-Encoding"] = "gzip, deflate, zstd" if asked' 'sent["Accept-Encoding"] = "gzip, deflate" if asked'
-mutate "a zstd answer left as it came" '    if name == "zstd"
-      reader.decode_zstd(Zstd::WINDOW_LIMIT)' '    if name == "zstd"
-      return false'
-mutate "a zstd window past 8 MiB taken" 'reader.decode_zstd(Zstd::WINDOW_LIMIT)' 'reader.decode_zstd(536870912)'
+mutate "a zstd answer left as it came" 'return BodyReader::CODED_ZSTD if name == "zstd"' ''
+mutate "a zstd window past 8 MiB taken" 'zstd_slot = ZstdReader.new(feed)' 'zstd_slot = ZstdReader.new(feed, 536870912)'
 mutate "zstd sent where the client prefers gzip" 'return "zstd" if zstd > 0 && zstd >= gzip' 'return "zstd" if zstd > 0'
 mutate "a tie given to gzip" 'return "zstd" if zstd > 0 && zstd >= gzip' 'return "zstd" if zstd > 0 && zstd > gzip'
 mutate "zstd sent to a client that refuses it" 'return "zstd" if zstd > 0 && zstd >= gzip' 'return "zstd" if zstd >= gzip'
-mutate "a stream sent gzip to a client that takes zstd alone" 'if response.source.nil? && response.writer.nil?' 'if true'
-mutate "HTTP/2 answers in gzip where zstd was chosen" 'response = Server.compressed(response, coding) if coding && response.body.bytesize >= Server::COMPRESS_FROM' 'response = Server.compressed(response, "gzip") if coding && response.body.bytesize >= Server::COMPRESS_FROM'
-mutate "an upgrade sent past its proxy" 'exchange = exchange("GET", url, sent, "", nil, false, "Upgrade", nil, timeout_ms, route)' 'exchange = exchange("GET", url, sent, "", nil, false, "Upgrade", nil, timeout_ms, nil)'
+mutate "a stream sent gzip to a client that takes zstd alone" '    if res.ending == 0
+      zstd' '    if true
+      zstd'
+mutate "HTTP/2 answers in gzip where zstd was chosen" 'body = c == "zstd" ? Zstd.compress(body) : HTTP.gzip(body)' 'body = HTTP.gzip(body)'
+mutate "an upgrade sent past its proxy" '"Upgrade", client, timeout_ms, route)' '"Upgrade", client, timeout_ms, nil)'
 mutate "an upgrade to http:// sent to a proxy in absolute form" 'tunneled = !route.nil? && (secure || !upgrade.nil?)' 'tunneled = !route.nil? && secure'
 mutate "a redirect that never changes the method" 'unless keeps || (status != 303 && !same_name?(verb, "POST")) || same_name?(verb, "HEAD")' 'unless true'
-mutate "credentials carried to another host" 'sent = without(sent, ["Authorization", "Proxy-Authorization", "Cookie"]) unless same_authority?(current, target)' ''
-mutate "a part that does not end at its boundary" '          @held = @held[@delimiter.bytesize, @held.bytesize - @delimiter.bytesize]
-          @part_done = true' '          @held = @held[@delimiter.bytesize, @held.bytesize - @delimiter.bytesize]'
+mutate "credentials carried to another host" 'remove_headers(sent, ["Authorization", "Proxy-Authorization", "Cookie"]) unless same_authority?(current.finish, target)' 'nil'
+mutate "a part that does not end at its boundary" '          @offset += @delimiter.bytesize
+          @part_done = true' '          @offset += @delimiter.bytesize'
 mutate "a client that never keeps a connection" 'conn = keeping.take(key, secure ? under : nil)' ''
 mutate "a client that keeps a connection the answer closed" 'keep = got.starts_with?("HTTP/1.1 ") && !reader.to_close? && status != 101 && (said.nil? || !has_token?(said, "close"))' 'keep = true'
 mutate "a client that holds a connection for whatever was left unread" 'client && @keep && !@conn.ended? && @reader.drain(65536_i64)' 'client && @keep && !@conn.ended? && @reader.drain(9223372036854775807_i64)'
 mutate "a GET not sent again when its kept connection was closed" 'retry = body.is_a?(String) && (head ||' 'retry = false && (head ||'
 mutate "a POST sent again when its kept connection was closed" 'retry = body.is_a?(String) && (head || same_name?(method, "GET") || same_name?(method, "PUT") || same_name?(method, "DELETE") || same_name?(method, "OPTIONS") || same_name?(method, "TRACE"))' 'retry = body.is_a?(String)'
-mutate "a head given as long as each read is short" '        conn.deadline_at(until_head(started, timeout_ms, whole))
-        got = conn.read_head(' '        got = conn.read_head('
+mutate "a head given as long as each read is short" '        conn.deadline_at(until_head(started, timeout_ms, until_whole(started, request_timeout_ms)))
+        # Between' '        # Between'
 mutate "an upgraded connection held to the server's timeout" '      conn.unlimited
 ' ''
 mutate "a client that waits for an answer as long as it takes" '        conn.gap = timeout_ms if timeout_ms > 0
         if speaks_h2' '        if speaks_h2'
-mutate "a request that does not name its client" '    remote = client.remote_address' '    remote = nil.as(String?)'
-mutate "a boundary that falls across reads missed" 'safe = @held.bytesize - (@delimiter.bytesize - 1)' 'safe = @held.bytesize'
+mutate "a request that does not name its client" '    conn = Conn.new(client, listener, idle, stream, task_owned: true)
+    conn.gap = timeout_ms if timeout_ms > 0
+    remote = client.remote_address' '    conn = Conn.new(client, listener, idle, stream, task_owned: true)
+    conn.gap = timeout_ms if timeout_ms > 0
+    remote = nil.as(String?)'
+mutate "a boundary that falls across reads missed" 'safe = held.bytesize - (@delimiter.bytesize - 1)' 'safe = held.bytesize'
 mutate "an http:// request to a proxy in origin form" 'target = "http://" + host_line + path' 'target = path'
 mutate "a proxy URL's credential not sent with an http:// request" '          sent["Proxy-Authorization"] = credential' '          nil'
 mutate "kept proxy connections filed by origin, not by proxy" 'key = via.key

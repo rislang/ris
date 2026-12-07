@@ -476,19 +476,25 @@ group do |g|
     mine = File.open(flock_path, "r+")
     mine.flock_exclusive.or_panic
     sleep(100)
+    File.write(flock_path, "released")
     mine.flock_unlock
     mine.close
     0
   end
+  # No clock: on a loaded runner the first task locked past a fixed
+  # 10 ms, and the second took a free lock. The second waits until the
+  # lock is held, then takes it; it must see what the holder wrote last.
   second = g.spawn do
-    sleep(10)
     theirs = File.open(flock_path, "r+")
-    started = Time.monotonic
+    while theirs.try_flock_exclusive
+      theirs.flock_unlock
+      sleep(1)
+    end
     theirs.flock_exclusive.or_panic
-    waited = (Time.monotonic - started).total_milliseconds
+    seen = File.read(flock_path)
     theirs.flock_unlock
     theirs.close
-    waited >= 50 ? "waited" : "taken after #{waited} ms"
+    seen == "released" ? "waited" : "taken while held, the file read #{seen.inspect}"
   end
   answer = second.value
   lock_order << (answer.is_a?(String) ? answer : "panicked")

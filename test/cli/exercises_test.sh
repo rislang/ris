@@ -99,6 +99,9 @@ broken() {
   case "$how" in
     fail) echo "$label: the exercise PASSED on a broken module"; status=1 ;;
     slow) sleep 5 ;;
+    # Work left running, unjudged (std_http's mutate before
+    # proof_job_end): the job fails instead of passing at once.
+    background) ( sleep 1; echo late > "$WORK/late" ) & ;;
     *) echo "$label: caught" ;;
   esac
 }
@@ -106,6 +109,7 @@ broken "one" ok
 broken "two" fail
 broken "three" slow
 broken "four" ok
+broken "five" background
 seen=after
 echo after > "$WORK/state"
 SH
@@ -119,13 +123,39 @@ grep -q '^ok  *std_ccc_exercise.sh' "$work/out5" &&
   grep -q '^FAILED  *std_ccc_exercise.sh proof "two" (exit' "$work/out5" &&
   grep -q '^FAILED  *std_ccc_exercise.sh proof "three" (timed out' \
     "$work/out5" &&
+  grep -q '^FAILED  *std_ccc_exercise.sh proof "five" (exit' "$work/out5" &&
+  grep -q 'proof left work running' "$work/out5" &&
   ! grep -q 'proof "one"\|proof "four"\|lost its state' "$work/out5" &&
-  grep -q '4 proofs (2 failed)' "$work/out5" ||
+  grep -q '5 proofs (3 failed)' "$work/out5" ||
   { cat "$work/out5"; echo 'FAILED: proof jobs misreported'; exit 1; }
 [ $(( $(date +%s) - t0 )) -lt 15 ] ||
   { echo 'FAILED: proof jobs did not run at once'; exit 1; }
 [ -z "$(ls -A "$work/test/cli/.work" 2>/dev/null)" ] ||
   { echo 'FAILED: proof jobs left their copies'; exit 1; }
+# A finished job's private cache (seed_cache) goes when it ends: kept to
+# the run's end, std_http's 130 jobs held 8 GB of a runner's disk.
+cat > "$work/test/cli/std_fff_exercise.sh" <<'SH'
+#!/usr/bin/env bash
+set -u
+WORK=$(mktemp -d "$(dirname "$0")/.work/XXXXXX")
+trap 'rm -rf "$WORK"' EXIT
+status=0
+seed_cache() { mkdir -p "$1" && echo object > "$1/o"; }
+cached() {
+  proof_defer "${FUNCNAME[0]}" "$@" 2>/dev/null && return 0 # proof_jobs.sh
+  local n
+  n=$(find "$JOBDIR" -type d -name cache | wc -l)
+  [ "$n" -eq 1 ] || { echo "$1: $n caches held"; status=1; }
+}
+cached one
+cached two
+cached three
+SH
+RIS="$work/bin/ris" EXERCISE_LOGS="$work/logs7" PROOF_JOBS=1 \
+  bash "$work/test/cli/exercises.sh" std_fff_exercise.sh \
+  > "$work/out7" 2>&1 ||
+  { cat "$work/out7"; echo 'FAILED: finished jobs kept their caches'; exit 1; }
+rm -f "$work/test/cli/std_fff_exercise.sh"
 # On 3 CPUs (macOS's runner) two scripts of PAR_JOBS=2 run at once: the
 # runner used to wait for both cores and ran a shard's scripts one by one.
 rm -f "$work/test/cli/std_ccc_exercise.sh"

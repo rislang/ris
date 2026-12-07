@@ -89,7 +89,10 @@ jobs:
           ulimit -s 65520
           rc=0
           bash test/ris/check.sh > check.log 2>&1 || rc=$?
-          grep -E '^(FAILED|FAIL|PASS)' check.log | cut -c1-400 || true
+          # A failure with the indented log tail check.sh prints under it.
+          awk '/^(FAILED|FAIL|PASS)/ {show = !/^PASS/; print; next}
+            show && /^ / {print; next} {show = 0}' check.log |
+            cut -c1-400 || true
           # A failure becomes an annotation, readable without a login.
           grep -E '^(FAILED|FAIL)' check.log | head -20 | cut -c1-300 |
             sed 's/^/::error::/' || true

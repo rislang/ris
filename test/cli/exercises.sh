@@ -235,6 +235,7 @@ run_proof() { # run_proof <job dir>
     chmod -R u+rwx "$(<"$j/work")" 2>/dev/null
     rm -rf "$(<"$j/work")"
   fi
+  rm -rf "$j/cache"
 }
 start=$(date +%s)
 # Killed at the gate's limit (check_parallel.py sends TERM first): the

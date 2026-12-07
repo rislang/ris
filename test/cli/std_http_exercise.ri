@@ -1093,6 +1093,7 @@ assert_str "refused: HTTP: content-length is the server's own line", answer { fo
 assert_str "refused: HTTP: Transfer-Encoding is the server's own line", answer { formatted(200, "hello", "Transfer-Encoding", "chunked", false, false) }, "and its Transfer-Encoding"
 assert_str "HTTP/1.1 200 OK\r\nContent-Length: 5\r\nConnection: keep-alive\r\n\r\nhello", formatted(200, "hello", "", "", false, false), "the body's own length"
 assert_str "HTTP/1.1 200 OK\r\nContent-Length: 99\r\nConnection: keep-alive\r\n\r\n", answer { res = Outgoing.new; res.length = 99_i64; ris_heap_text(Server.format_response(res, true, false)) }, "a HEAD's length is length="
+assert_str "refused: HTTP: length= 2 with a body of 5 bytes; length= is for a HEAD answer, or before stream or send", answer { res = Outgoing.new; res.length = 2_i64; res.body << "hello"; ris_heap_text(Server.format_response(res, false, false)) }, "a length= beside a body it does not measure is refused"
 puts "  Content-Length and Transfer-Encoding are the server's lines; a HEAD's length is length="
 
 # A field on several lines is one field, its values in order (RFC 9110
