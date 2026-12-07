@@ -183,9 +183,15 @@ if [ "$CERTS" -eq 0 ] || ! "$PY" -c 'from cryptography import x509' >/dev/null 2
 else
   "$WORK/asn1-plain" fields "$WORK"/der/*.der >"$WORK/fields.txt" 2>&1
   if ! { "$PY" - "$WORK/fields.txt" "$WORK"/der/*.der <<'PY'
-import os, sys, warnings
+import datetime, os, sys, warnings
 warnings.simplefilter("ignore")  # a negative serial is read with a warning
 from cryptography import x509
+# cryptography before 43 (Ubuntu noble's 41) has no *_utc: its naive
+# times are UTC.
+def utc(o, name):
+    if hasattr(o, name + "_utc"):
+        return getattr(o, name + "_utc")
+    return getattr(o, name).replace(tzinfo=datetime.timezone.utc)
 def names(n):
     return "|".join(f"{a.oid.dotted_string}={a.value}" for a in n)
 want = []
@@ -194,7 +200,7 @@ for f in sys.argv[2:]:
     s = c.serial_number
     want.append("\t".join([os.path.basename(f), "negative" if s < 0 else format(s, "x"),
                            c.signature_algorithm_oid.dotted_string,
-                           str(int(c.not_valid_before_utc.timestamp())), str(int(c.not_valid_after_utc.timestamp())),
+                           str(int(utc(c, "not_valid_before").timestamp())), str(int(utc(c, "not_valid_after").timestamp())),
                            names(c.subject), names(c.issuer)]))
 got = open(sys.argv[1], encoding="utf-8").read().splitlines()
 bad = [(w, g) for w, g in zip(want, got) if w != g]

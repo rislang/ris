@@ -87,8 +87,10 @@ jobs:
       # The checks' build cache from the last run of this shard: objects
       # are reused when a program's IR is unchanged, and a cold release
       # build of one exercise took 40-60 s of its 60 on a 4-CPU runner.
+      # Restore and save are two steps: actions/cache saves only after a
+      # green job, so a red shard never seeded the next run.
       - name: Check cache
-        uses: actions/cache@v4
+        uses: actions/cache/restore@v4
         with:
           path: .build/check-cache
           key: ris-check-${{ matrix.target.arch }}-${{ matrix.shard }}-${{ github.sha }}
@@ -267,6 +269,11 @@ jobs:
         run: bash test/cli/side_commit.sh
         env:
           RIS: ./bin/ris
+      - name: A text slot's side region ends with its loop round
+        if: matrix.shard == 'cli'
+        run: bash test/cli/text_side_leak.sh
+        env:
+          RIS: ./bin/ris
       - name: Proof base, the commit before the pushed range
         run: bash .github/proof-base.sh
         env:
@@ -286,6 +293,13 @@ jobs:
           RIS: ./bin/ris
           RIS_PROOFS: all
           SHARD: ${{ matrix.shard }}
+      # Saved red or green: the next run's builds start warm either way.
+      - name: Save the check cache
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: .build/check-cache
+          key: ris-check-${{ matrix.target.arch }}-${{ matrix.shard }}-${{ github.sha }}
 
   # The compiler is still a Crystal program built with this library.
   std-test:

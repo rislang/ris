@@ -578,16 +578,17 @@ class RisRegion
     @@text_copied_bytes &+= bytes
   end
 
-  # A lazy reservation needs a side-list boundary that already exists
-  # at its declaration, even before this tape has made its first side.
-  # So a tape's first text slot takes one empty side region; it returns to
-  # the spares with the tape and is reused, and counts as no transfer.
+  # A lazy reservation needs a side-list boundary made at its declaration:
+  # each text slot pushes one empty side region of its own. A reservation
+  # linked behind it is released with the slot's scope, and a scope begun
+  # since stops at the anchor. Reusing the home's existing newest side
+  # would anchor to a longer-lived region, so a loop round's reservation
+  # outlived the round and leaked once per round. The empty anchor comes
+  # from the spares and counts as no transfer.
   def self.text_anchor(home: UInt64) -> UInt64
     return 0_u64 if home == 0
-    side = IyiHeap.read64(home &+ OFF_SIDE)
-    return side unless side == 0
     side = acquire_side(0_u64)
-    IyiHeap.write64(side &+ OFF_PARENT, 0_u64)
+    IyiHeap.write64(side &+ OFF_PARENT, IyiHeap.read64(home &+ OFF_SIDE))
     IyiHeap.write64(home &+ OFF_SIDE, side)
     side
   end

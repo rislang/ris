@@ -2894,6 +2894,19 @@ module RisScopeMove
     # keeps the scratch, which the caller's scope frees.
     pool = IyiHeap.read64(state &+ 56_u64)
     return value if pool != 0 && scratch?(mark, pool)
+    # So does a String element whose bytes are in the scratch (a text
+    # slot's side reservation, or bytes past the mark): moving only the
+    # state block would release the bytes it views.
+    {% if T.type_vars.first == ::String %}
+      i = 0
+      count = value.size
+      while i < count
+        item = value[i]
+        return value if item.bytesize > 0 &&
+                        scratch?(mark, item.to_unsafe.address)
+        i += 1
+      end
+    {% end %}
     # The payload's reservation leaves the scratch's side chain, so the
     # reset keeps it, and joins the caller's.
     region = mark.region

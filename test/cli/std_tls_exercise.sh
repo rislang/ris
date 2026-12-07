@@ -1881,7 +1881,7 @@ load = lambda n: x509.load_pem_x509_certificate(open(f"{n}.pem", "rb").read())
 ca, good, revoked = load("ca"), load("good"), load("revoked")
 ca_key = serialization.load_pem_private_key(open("ca.key", "rb").read(), None)
 def entry(state, cert, revocation=""):
-    return "\t".join([state, cert.not_valid_after_utc.strftime("%y%m%d%H%M%SZ"), revocation, format(cert.serial_number, "X"),
+    return "\t".join([state, (getattr(cert, "not_valid_after_utc", None) or cert.not_valid_after).strftime("%y%m%d%H%M%SZ"), revocation, format(cert.serial_number, "X"),
                       "unknown", "/CN=" + cert.subject.rfc4514_string()[3:]]) + "\n"
 with open("index.txt", "w", newline="\n") as f:
     f.write(entry("V", good) + entry("R", revoked, (now - day).strftime("%y%m%d%H%M%SZ") + ",keyCompromise") + entry("V", load("must")))

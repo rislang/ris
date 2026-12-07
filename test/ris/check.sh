@@ -3979,7 +3979,10 @@ if RIS="$RIS" RIS_PROOFS="${RIS_PROOFS:-changed}" \
   echo "runs     exercises ($(tail -1 /tmp/ris-exercises.$$))"
 else
   echo "FAILED   exercises: $(tail -1 /tmp/ris-exercises.$$)"
-  grep '^FAILED' /tmp/ris-exercises.$$
+  # Each FAILED line and the log tail exercises.sh indents under it: the
+  # log itself stays on the runner, so CI showed only the line.
+  awk '/^FAILED/ { keep = 1; print; next } keep && /^    / { print; next }
+       { keep = 0 }' /tmp/ris-exercises.$$
   status=1
 fi
 rm -f /tmp/ris-exercises.$$

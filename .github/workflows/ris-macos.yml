@@ -31,8 +31,10 @@ jobs:
       # The checks' build cache from the last run of this shard: objects
       # are reused when a program's IR is unchanged, and a cold release
       # build of one exercise took 40-60 s of its 60 on a 4-CPU runner.
+      # Restore and save are two steps: actions/cache saves only after a
+      # green job, so a red shard never seeded the next run.
       - name: Check cache
-        uses: actions/cache@v4
+        uses: actions/cache/restore@v4
         with:
           path: .build/check-cache
           key: ris-check-macos-arm64-${{ matrix.shard }}-${{ github.sha }}
@@ -94,6 +96,12 @@ jobs:
           # The rest serve two connections at once; macOS serves one (7.1).
           RIS_CHECK_SKIP: >-
             scope_frees\.ri|file_copy_to\.ri|fibers/spares\.ri|tls_session_tickets\.ri|test/ris/answer_compress\.ri|test/ris/answer_tls\.ri|test/ris/answer_upgrade\.ri|test/ris/http_open\.ri|test/ris/sse_open\.ri|'std_http_stop\|ALL
+      - name: Save the check cache
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: .build/check-cache
+          key: ris-check-macos-arm64-${{ matrix.shard }}-${{ github.sha }}
       - uses: actions/upload-artifact@v5
         if: always() && matrix.shard != 'smoke'
         with:

@@ -19,7 +19,6 @@ LIMIT="${EXERCISE_TIMEOUT:-60}"
 T="TODO.md 1, exercises.sh item"
 declare -A BROKEN=(
   [std_autocert_exercise.sh]="$T: autocert_view returns scratch"
-  [std_curve25519_exercise.sh]="$T: 128 MiB per Array, mapping failed"
   [std_exercise.sh]="$T: LibPipe in std/io, gc artifact, list mutations"
   [std_fuzz_exercise.sh]="$T: rotted program"
   [std_iterator_exercise.sh]="$T: checker refuses iterator.ri:231"
@@ -280,6 +279,7 @@ for s in "${scripts[@]}"; do
   if [ "$rc" -eq 124 ] || [ "$rc" -eq 137 ]; then
     failed=$((failed + 1))
     echo "FAILED   $s (timed out, ${secs}s): $LOGS/$s.log"
+    tail -15 "$LOGS/$s.log" | sed 's/^/    /'
     status=1
   elif [ -n "${BROKEN[$s]:-}" ]; then
     if [ "$rc" -eq 0 ]; then
@@ -297,7 +297,7 @@ for s in "${scripts[@]}"; do
     failed=$((failed + 1))
     [ "$rc" -eq 124 ] && why="timed out" || why="exit $rc"
     echo "FAILED   $s ($why, ${secs}s): $LOGS/$s.log"
-    tail -5 "$LOGS/$s.log" | sed 's/^/    /'
+    tail -15 "$LOGS/$s.log" | sed 's/^/    /'
     status=1
   fi
 done

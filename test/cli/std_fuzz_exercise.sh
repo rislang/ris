@@ -117,8 +117,9 @@ def theirs(der):
         cert.subject
         cert.issuer
         cert.serial_number
-        cert.not_valid_before_utc
-        cert.not_valid_after_utc
+        # cryptography before 43 (Ubuntu noble's 41) has no *_utc.
+        getattr(cert, "not_valid_before_utc", None) or cert.not_valid_before
+        getattr(cert, "not_valid_after_utc", None) or cert.not_valid_after
         cert.signature_algorithm_oid
         cert.extensions
         cert.public_key()

@@ -849,8 +849,8 @@ grep -q "gone  kit: Box.macro def_twice(name)" relk.log || fail "the gone macro 
 relk "an enum member gone" "v2.0.0" '/^  Blue$/d'
 grep -q "gone  kit: member Color::Blue" relk.log || fail "the gone member was not named: $(cat relk.log)"
 relk "an alias retargeted" "v2.0.0" 's/Tuple(Int32, String)/Tuple(String, Int32)/'
-relk "a requirement new on a trait" "v2.0.0" 's/  abstract def area -> Int32/&\n  abstract def perimeter -> Int32/'
-grep -q "new   kit: Shape.abstract def perimeter -> Int32 - a requirement" relk.log ||
+relk "a requirement new on a trait" "v2.0.0" 's/  expect def area -> Int32/&\n  expect def perimeter -> Int32/'
+grep -q "new   kit: Shape.expect def perimeter -> Int32 - a requirement" relk.log ||
   fail "the new requirement was not named as one: $(cat relk.log)"
 relk "a defaulted parameter appended" "v1.1.0" 's/def scale(x: Int32)/def scale(x: Int32, by: Int32 = 2)/; s/  x \* 2/  x * by/'
 grep -q "grown kit: def scale(x: Int32) -> Int32 -> def scale(x: Int32, by: Int32 = 2) -> Int32" relk.log ||
