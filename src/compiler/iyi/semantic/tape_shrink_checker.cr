@@ -199,6 +199,20 @@ class Iyi::TapeShrinkChecker
     @parents[root]?.try { |parent| copied_root?(parent[0]) } || false
   end
 
+  # Where an opaque contract call last shrank this field's owner: a field
+  # read back without a recorded store was refilled by that callee, so
+  # it holds nothing from before the call (std/yaml's parse_all setting
+  # `@error`, as its summary's store would say).
+  @contract_refills = Hash(UInt64, Int32).new
+
+  private def refilled_at(root : UInt64) : Int32
+    at = @contract_refills[root]? || 0
+    if parent = @parents[root]?
+      at = Math.max(at, refilled_at(parent[0]))
+    end
+    at
+  end
+
   private def read_back(v : Value, type : Type?, env : Env) : Value
     return v unless type && @checking
     unresolved = v.roots.select do |r|
@@ -213,7 +227,7 @@ class Iyi::TapeShrinkChecker
         end
       end
     end
-    born = unresolved.min_of { |r| root_birth(r) }
+    born = unresolved.min_of { |r| Math.max(root_birth(r), refilled_at(r)) }
     return v if candidates.empty?
     Value.new((v.roots - unresolved + candidates).uniq,
       (v.views.reject { |view| unresolved.includes?(view.root) } +
@@ -1486,6 +1500,7 @@ class Iyi::TapeShrinkChecker
         end
         @uses.clear
         @shrinks.clear
+        @contract_refills.clear
         @returns = EMPTY
         @yield_values = [] of Value
         @yield_slots = Hash(UInt64, Value).new
@@ -1751,6 +1766,7 @@ class Iyi::TapeShrinkChecker
     @root_sets.clear
     @uses.clear
     @shrinks.clear
+    @contract_refills.clear
     @marks.clear
     @late_pairs.clear
     @returns = EMPTY
@@ -3972,6 +3988,15 @@ class Iyi::TapeShrinkChecker
                   end.uniq
                   call_result = merge(call_result,
                     Value.new([] of UInt64, fields.map { |f| view(f) }))
+                elsif paths = checked.results[i]?
+                  # Any other answer holds only the argument's fields the
+                  # contract names, not the whole argument, as a summary
+                  # answers (a `String?` header, an exchange's Hash):
+                  # what the callee cleared elsewhere is no part of it.
+                  fields = input.roots.flat_map do |root|
+                    paths.map { |path| path.reduce(root) { |r, name| field_root(r, name) } }
+                  end.uniq
+                  call_result = merge(call_result, Value.new([] of UInt64, fields.map { |f| view(f) }))
                 else
                   call_result = merge(call_result, input)
                 end
@@ -3981,6 +4006,25 @@ class Iyi::TapeShrinkChecker
             # shrinking, as a summarized call does: a view it hands back
             # is born after them, not before.
             contract_stores(checked, actuals, env, call_env, node)
+            # What the receiver's own fields view of its own storage the
+            # callee shrank is the callee's to refill, as its summary
+            # would replace it: a reader's entry naming its cleared
+            # `@pax` holds the new views, born after the call's shrinks.
+            own = receiver.roots.flat_map { |r| aliases(r, env) }.uniq
+            if !@text_only && !own.empty? &&
+               checked.parameters[0]?.try { |b| b & TapeCallGraph::Contract::SHRINK != 0 }
+              own.each { |r| @contract_refills[r] = @uses.size }
+              keys = call_env.slots.keys.select do |key|
+                contains_root?(own, key) &&
+                  call_env.slots[key].views.any? { |v| contains_root?(own, v.root) }
+              end
+              keys.each do |key|
+                contents = call_env.slots[key]
+                call_env.slots[key] = Value.new(contents.roots,
+                  contents.views.map { |v| contains_root?(own, v.root) ? view(v.root) : v },
+                  contents.procs, contents.unknown_proc)
+              end
+            end
           end
         elsif summary
           # A proc obtained from a summary can execute a body outside

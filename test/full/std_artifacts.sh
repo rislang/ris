@@ -52,7 +52,7 @@ one() {
       # builds release too).
       local mode=()
       case "$name" in
-        std_big_exercise | std_bzip2_exercise) mode=(--release) ;;
+        std_big_exercise | std_bzip2_exercise | std_tar_exercise) mode=(--release) ;;
       esac
       mkdir -p "$work/mods"
       if ! (cd "$work" &&
