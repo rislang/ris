@@ -280,6 +280,54 @@ close_round() {
   wait "$cpid" 2>/dev/null
   return "$code"
 }
+# The lingering close broken, in std/http or under it in std/tls: five
+# copies, built here beside the good rounds below (a cache of each own,
+# seeded from the shared one), then judged at the end: the case that
+# names the break, three runs, must fail - and the client's own close
+# where that is named. Moved here from test/cli/std_http_exercise.sh with
+# the close server they run against.
+close_mut_pids=""
+close_mut() { # close_mut <name> <module> <old> <new>: build the copy
+  local name="$1" module="$2" old="$3" new="$4"
+  [ "$h2_built" -eq 1 ] && [ -n "$PY" ] || return 0
+  (
+    rm -rf "$WORK/$name"
+    mkdir -p "$WORK/$name/std"
+    if OLD="$old" NEW="$new" "$PY" - "$REPO/src/std/$module" "$WORK/$name/std/$module" >"$WORK/$name.log" 2>&1 <<'PY'
+import os, sys
+src = open(sys.argv[1], encoding="utf-8").read()
+old = os.environ["OLD"]
+if src.count(old) != 1:
+    raise SystemExit("patch site missing or not unique: " + old)
+open(sys.argv[2], "w", encoding="utf-8", newline="\n").write(src.replace(old, os.environ["NEW"], 1))
+PY
+    then
+      seed_cache "$WORK/$name/cache" http2_exercise.ri
+      RIS_CACHE_DIR="$WORK/$name/cache" RIS_PATH="$WORK/$name${PSEP}$REPO/src${PSEP}$REPO/samples/ris" \
+        timeout 50 "$RIS" build -o "$WORK/$name.bin" "$REPO/test/cli/http2_exercise.ri" >"$WORK/$name.log" 2>&1
+    else
+      false
+    fi
+    echo $? >"$WORK/$name.built"
+  ) &
+  close_mut_pids="$close_mut_pids $!"
+}
+close_mut close_nolinger http.ri '    else
+      linger
+    end' '    else
+      @state.value.socket.close
+    end'
+close_mut close_nohalf http.ri '    socket.close_write
+' ''
+close_mut close_nodrain tls.ri '    drain unless @eof
+' ''
+close_mut close_notify tls.ri '    close_write
+    drain unless @eof' '    drain unless @eof'
+close_mut close_client_tls http.ri '    elsif stream = @state.value.stream
+      stream.close
+    else' '    elsif stream = @state.value.stream
+      close_now
+    else'
 # Five runs a case by default, CLOSE_RUNS= for more: closed at once, the
 # old server lost every run of every case but two in 50 (above), so five
 # catch it many times over, and each broken copy below fails the first of
@@ -411,6 +459,63 @@ if [ "$close_ready" -eq 1 ]; then
       status=1
     fi
   done
+fi
+
+# The broken copies: close_judge <label> <name> <plain|tls|-> <case>
+# <client|client-tls|->, each beside the others.
+mkdir -p "$WORK/closeres"
+close_judge() {
+  local label="$1" name="$2" over="$3" case_name="$4" client="$5" got said=""
+  if [ "$(cat "$WORK/$name.built" 2>/dev/null)" != 0 ]; then
+    printf '%s\n' "  FAIL: $label: the broken copy did not build" "$(sed -n '1,6p' "$WORK/$name.log" | sed 's/^/    /')"
+    return 1
+  fi
+  if [ "$over" != - ]; then
+    close_round "$name" "$WORK/$name.bin" 3 "$over" "$case_name" >"$WORK/$name.out" 2>&1
+    if grep -qF -- "FAIL: $case_name:" "$WORK/$name.out"; then
+      said="  $label: caught: $(grep -m1 -F -- "FAIL: $case_name:" "$WORK/$name.out" | sed 's/^ *FAIL: //' | cut -c1-150)"
+    else
+      printf '%s\n' "  FAIL: $label: the close cases did not fail at \"$case_name\"" "$(tail -4 "$WORK/$name.out" | sed 's/^/    /')"
+      return 1
+    fi
+  fi
+  if [ "$client" != - ]; then
+    got="$(client_close_round "$WORK/$name.bin" "${client#client}" "$name-c")"
+    if client_close_holds "$got"; then
+      echo "  FAIL: $label: the client's close held on a broken copy: $(printf '%s' "$got" | tr '\n' ' ')"
+      return 1
+    fi
+    said="${said:+$said
+}  $label: caught at the client's close: $(printf '%s' "$got" | tr '\n' ' ' | cut -c1-140)"
+  fi
+  printf '%s\n' "$said"
+}
+if [ "$close_ready" -eq 1 ]; then
+  wait $close_mut_pids
+  echo "== the lingering close broken: each copy must fail"
+  tls_ok=""
+  [ -s "$WORK/tls/p256.pem" ] && tls_ok=1
+  set -- \
+    "the linger removed: a close at once|close_nolinger|plain|http.client, Connection: close|client" \
+    "close_write skipped: the sending half never shut|close_nohalf|plain|Python reading as it sends, Connection: close|-" \
+    "TLS: the drain removed|close_nodrain|tls|http.client, Connection: close|-" \
+    "TLS: close_write skipped by close, so no close_notify|close_notify|tls|Python reading as it sends, Connection: close|-" \
+    "TLS: the client closing at once|close_client_tls|-|-|client-tls"
+  n=0
+  judge_pids=""
+  for spec in "$@"; do
+    n=$((n + 1))
+    IFS='|' read -r label name over case_name client <<<"$spec"
+    if [ -z "$tls_ok" ] && case "$over$client" in *tls*) true ;; *) false ;; esac; then
+      echo "  $label: skipped, no certificates" >"$WORK/closeres/$n"
+      continue
+    fi
+    { close_judge "$label" "$name" "$over" "$case_name" "$client" >"$WORK/closeres/$n" 2>&1 || touch "$WORK/closeres/failed"; } &
+    judge_pids="$judge_pids $!"
+  done
+  wait $judge_pids
+  for i in $(seq 1 "$n"); do cat "$WORK/closeres/$i"; done
+  [ -e "$WORK/closeres/failed" ] && status=1
 fi
 
 echo

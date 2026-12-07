@@ -139,6 +139,22 @@ for mode in plain release; do
   fi
 done
 
+# The gate runs a plain copy and broken copies at once: two copies side
+# by side must not read each other's files (a shared resolv.conf name
+# once handed one copy the other's server port).
+if [ -x "$WORK/dns-plain" ]; then
+  timeout -k 5 60 "$WORK/dns-plain" >"$WORK/twin1.out" 2>&1 & twin=$!
+  timeout -k 5 60 "$WORK/dns-plain" >"$WORK/twin2.out" 2>&1
+  t2=$?; wait "$twin"; t1=$?
+  if [ "$t1" -ne 0 ] || [ "$t2" -ne 0 ]; then
+    echo "  two copies at once fail (exits $t1, $t2):" \
+      "$(grep -h -m1 'ASSERTION' "$WORK"/twin?.out | head -1)"
+    status=1
+  else
+    echo "  two copies run side by side"
+  fi
+fi
+
 echo
 echo "== BIND reads the same HTTPS records: nsupdate parses them, dig prints them"
 # The zone below is RFC 9460 appendix D's records as the RFC writes them
@@ -404,9 +420,12 @@ else
   par cache_step breaks "an AliasMode chain without a bound" aliasbound HANG socket.ri \
     'if aliases > SvcbAnswer::MAX_ALIASES' \
     'if false'
+  # The shuffle goes too: shuffled, the unsorted records came out in
+  # order one run in six and the proof failed at another check.
   par cache_step breaks "ServiceMode records in the order they came" svcbpriority "ServiceMode records by priority" dns.ri \
     'while to > first && @records[to - 1].priority > record.priority' \
-    'while false'
+    'while false' \
+    dns.ri 'while index > first' 'while false'
   par cache_step breaks "another port asked at the host's own name" svcbport "another port asks _port._https.host" socket.ri \
     'asked = port == 443 ? relative : into.keep("_#{port}._https.#{relative}")' \
     'asked = relative'

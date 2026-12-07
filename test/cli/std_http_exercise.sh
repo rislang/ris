@@ -422,8 +422,8 @@ mutate "a NO_PROXY domain's port passed over" 'return false if pport.bytesize ==
 # the kinds side by side, MUT_JOBS at a time; their answers are printed in
 # the order the calls are written. A kind's servers write their ports to
 # files of its own (h2.port, h2tls.port, guarded.port, mtls.port, the
-# proxy's), every server takes a port the system gives it, and the
-# lingering close's copies are judged in this shell, as they were.
+# proxy's), and every server takes a port the system gives it. The
+# lingering close's copies live in test/full/http_close.sh.
 # Built and judged one after another, these 39 copies took 255 s after
 # the copies above had answered; built beside those, 159 s, 142 of them
 # in eleven copies each waiting out a timeout of the round it fails;
@@ -508,11 +508,6 @@ judge_later() { # every call later kept, made and answered as above
       [ "$(echo $running | wc -w)" -lt "$MUT_JOBS" ] && break
       sleep 0.2
     done
-  done
-  n=1
-  while [ "$n" -le "$later_n" ]; do
-    [ "$(judged_kind "$n")" = close_breaks ] && eval "$(cat "$WORK/later/$n")"
-    n=$((n + 1))
   done
   for pid in $kinds; do
     wait "$pid"
@@ -678,98 +673,6 @@ h2_frames_breaks "a broken body's 400 closed on at once" linger_body \
             return true' '            refuse(conn.transport, body)
             return false' \
   'a broken chunk, more sent after the answer'
-# The lingering close broken, in std/http or under it in std/tls: the case
-# that names the break, three runs, must fail - and the client's own close
-# where that is named. The copies are built as the others here are (later,
-# above) and run MUT_JOBS at a time, each against servers of its own; the
-# answers are printed in order once all have ended.
-# The close server (close_round) lives in test/full/http_close.sh now:
-# these copies have nothing to run against here, so each says "skipped".
-close_ready=0
-close_n=0
-close_pids=""
-mkdir -p "$WORK/closeres"
-close_judged() { # close_judged <n> <label> <name> <plain|tls|-> <case> <client|client-tls|->
-  local n="$1" label="$2" name="$3" over="$4" case_name="$5" client="$6" got said=""
-  if [ "$over" != - ]; then
-    close_round "$name" "$WORK/$name.bin" 3 "$over" "$case_name" >"$WORK/$name.out" 2>&1
-    if grep -qF -- "FAIL: $case_name:" "$WORK/$name.out"; then
-      said="  $label: caught: $(grep -m1 -F -- "FAIL: $case_name:" "$WORK/$name.out" | sed 's/^ *FAIL: //' | cut -c1-150)"
-    else
-      printf '%s\n' "  $label: the close cases did not fail at \"$case_name\"" "$(tail -4 "$WORK/$name.out" | sed 's/^/    /')" >"$WORK/closeres/$n"
-      touch "$WORK/closeres/failed"
-      return
-    fi
-  fi
-  if [ "$client" != - ]; then
-    got="$(client_close_round "$WORK/$name.bin" "${client#client}" "$name-c")"
-    if client_close_holds "$got"; then
-      printf '%s\n' "  $label: the client's close held on a broken copy: $(printf '%s' "$got" | tr '\n' ' ')" >"$WORK/closeres/$n"
-      touch "$WORK/closeres/failed"
-      return
-    fi
-    said="${said:+$said
-}  $label: caught at the client's close: $(printf '%s' "$got" | tr '\n' ' ' | cut -c1-140)"
-  fi
-  printf '%s\n' "$said" >"$WORK/closeres/$n"
-}
-close_breaks() { # close_breaks <label> <name> <module> <old> <new> <plain|tls|-> <case> [client|client-tls]
-  [ -n "$judging" ] || { later "$2" "$REPO/test/cli/http2_exercise.ri" "$3" "$4" "$5" close_breaks "$@"; return; }
-  local label="$1" name="$2" module="$3" old="$4" new="$5" over="$6" case_name="$7" client="${8:--}" pid running
-  close_n=$((close_n + 1))
-  if [ "$close_ready" -ne 1 ] || { case "$over$client" in *tls*) true ;; *) false ;; esac && [ ! -s "$WORK/tls/p256.pem" ]; }; then
-    echo "  $label: skipped with the close cases" >"$WORK/closeres/$close_n"
-    return
-  elif ! h2_patched "$name"; then
-    printf '%s\n' "  $label: the broken copy did not build" "$(sed -n '1,6p' "$WORK/$name.log" | sed 's/^/    /')" >"$WORK/closeres/$close_n"
-    touch "$WORK/closeres/failed"
-    return
-  fi
-  close_judged "$close_n" "$label" "$name" "$over" "$case_name" "$client" &
-  close_pids="$close_pids $!"
-  while :; do
-    running=""
-    for pid in $close_pids; do
-      kill -0 "$pid" 2>/dev/null && running="$running $pid"
-    done
-    close_pids="$running"
-    [ "$(echo $close_pids | wc -w)" -lt "$MUT_JOBS" ] && break
-    sleep 0.2
-  done
-}
-close_breaks_report() {
-  local pid n=1
-  for pid in $close_pids; do
-    wait "$pid"
-  done
-  while [ "$n" -le "$close_n" ]; do
-    cat "$WORK/closeres/$n"
-    n=$((n + 1))
-  done
-  [ -e "$WORK/closeres/failed" ] && status=1
-  return 0
-}
-close_breaks "the linger removed: a close at once" close_nolinger http.ri \
-  '    else
-      linger
-    end' '    else
-      @socket.close
-    end' plain 'http.client, Connection: close' client
-close_breaks "close_write skipped: the sending half never shut" close_nohalf http.ri \
-  '    socket.close_write
-' '' plain 'Python reading as it sends, Connection: close'
-close_breaks "TLS: the drain removed" close_nodrain tls.ri \
-  '    drain unless @eof
-' '' tls 'http.client, Connection: close'
-close_breaks "TLS: close_write skipped by close, so no close_notify" close_notify tls.ri \
-  '    close_write
-    drain unless @eof' '    drain unless @eof' tls 'Python reading as it sends, Connection: close'
-close_breaks "TLS: the client closing at once" close_client_tls http.ri \
-  '    elsif stream = @stream
-      stream.close
-    else' '    elsif stream = @stream
-      close_now
-    else' - - client-tls
 h2_frames_breaks "HEADERS on a closed stream passed over" h2_stale \
   '          mode = @reset_lately.includes?(id) ? IGNORED_BLOCK : STALE_BLOCK' '          mode = IGNORED_BLOCK' \
   'HEADERS on a closed stream'
@@ -902,11 +805,9 @@ proxy_breaks "an upgrade sent past its proxy" proxy_upgrade_direct \
 proxy_breaks "a ws:// handshake sent to the proxy in absolute form" proxy_upgrade_absolute \
   'tunneled = !route.nil? && (secure || !upgrade.nil?)' 'tunneled = !route.nil? && secure'
 
-# The copies above, then those whose calls later kept, judged now, then
-# the lingering close's, which judging started beside what came after it.
+# The copies above, then those whose calls later kept, judged now.
 mutations_report
 judge_later
-close_breaks_report
 echo
 if [ "$status" -eq 0 ]; then
   echo "the std/http exercise holds"

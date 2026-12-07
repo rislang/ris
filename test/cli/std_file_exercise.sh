@@ -14,8 +14,6 @@
 #     info on a nonexistent path, a path with a NUL in it, and real_path
 #     through a file; and, on Linux, that `exists?` of a FIFO answers.
 set -u
-# lib/proof_jobs.sh: these proofs run here, not as jobs:
-PROOFS_INLINE="its programs write at a WORK path built in"
 
 REPO="$(cd "$(dirname "$0")/../.." && pwd)"
 
@@ -145,6 +143,7 @@ echo "== proving the checks can fail when the module is broken"
 # create a hundred times and fails by name; with the create made the old
 # test-then-write as well, the upload goes through the symlink.
 tempfile_broken() { # tempfile_broken <label> <dir> <phrase> <exclusive: yes|no>
+  proof_defer "${FUNCNAME[0]}" "$@" 2>/dev/null && return 0 # proof_jobs.sh
   local label="$1" dir="$2" phrase="$3" exclusive="$4"
   if [ -z "$PY" ]; then
     echo "  $label: no python3 on this machine, so the proof is unmeasured"
@@ -187,6 +186,7 @@ PY
 # The read-ahead kept across a seek: the next read answers the bytes after
 # the old place.
 seek_broken() {
+  proof_defer "${FUNCNAME[0]}" "$@" 2>/dev/null && return 0 # proof_jobs.sh
   if [ -z "$PY" ]; then
     echo "  a seek that keeps the read-ahead: no python3 on this machine, so the proof is unmeasured"
     return
@@ -219,6 +219,7 @@ seek_broken
 # File.match?'s pattern language, each mechanism broken in a copy that
 # compiles: the check that names it has to fail.
 match_broken() { # match_broken <label> <dir> <old> <new> <phrase>
+  proof_defer "${FUNCNAME[0]}" "$@" 2>/dev/null && return 0 # proof_jobs.sh
   if [ -z "$PY" ]; then
     echo "  $1: no python3 on this machine, so the proof is unmeasured"
     return
@@ -423,6 +424,7 @@ PY
 # The exercise run on such a copy must fail at the check that names it:
 # exercise_broken <label> <dir> <std|prelude> <old> <new> <phrase>.
 exercise_broken() {
+  proof_defer "${FUNCNAME[0]}" "$@" 2>/dev/null && return 0 # proof_jobs.sh
   if [ -z "$PY" ]; then
     echo "  $1: no python3 on this machine, so the proof is unmeasured"
     return
@@ -621,6 +623,9 @@ fi
 # The refusals above on a copy without the line that makes each: the
 # program answers. refusal_broken <label> <dir> <std|prelude> <old> <new>
 # <expression>
+# lib/proof_jobs.sh: these proofs run here, not as jobs: their programs
+# write at a WORK path built in.
+PROOFS_INLINE="its programs write at a WORK path built in"
 refusal_broken() {
   proof_defer "${FUNCNAME[0]}" "$@" 2>/dev/null && return 0 # proof_jobs.sh
   if [ -z "$PY" ]; then

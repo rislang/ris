@@ -60,8 +60,18 @@ proof_defer() {
       cp -RP "$_pd_p" "$_pd_w/"
     } || return 1
   done
-  find "$_pd_w" -type f -links +1 -size -1024k -exec sh -c \
-    'for f; do cp -p "$f" "$f.pd" && mv -f "$f.pd" "$f"; done' _ {} +
+  # One process, not a cp and an mv per file: std_compress's 368
+  # fixtures and its caches' files cost seconds a proof that way.
+  find "$_pd_w" -type f -links +1 -size -1024k -print0 |
+    python3 -c '
+import os, shutil, sys
+for f in sys.stdin.buffer.read().split(b"\0"):
+    if f:
+        shutil.copy2(f, f + b".pd")
+        os.replace(f + b".pd", f)
+' 2>/dev/null ||
+    find "$_pd_w" -type f -links +1 -size -1024k -exec sh -c \
+      'for f; do cp -p "$f" "$f.pd" && mv -f "$f.pd" "$f"; done' _ {} +
   {
     # Every variable in one go; what bash keeps read-only fails to
     # assign when the job reads it back, quietly (proof_job).

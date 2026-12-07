@@ -207,32 +207,10 @@ else
   status=1
 fi
 
-echo
-echo "== the exercise's artifacts and other platforms"
-# Built from the module's artifacts, the exercise must print what it
-# printed from source (without a fixtures directory, so that no timing
-# is printed); and it typechecks for the four other platforms std is
-# held to.
-mkdir -p "$WORK/r1/mods"
-if (cd "$WORK/r1" && "$RIS" build --emit-rimod mods -o from-source "$REPO/test/cli/std_compress_exercise.ri" \
-      && "$RIS" build --use-rimod mods -o from-artifact "$REPO/test/cli/std_compress_exercise.ri") > "$WORK/r1/build.log" 2>&1 \
-   && "$WORK/r1/from-source" > "$WORK/r1/source.out" 2>&1 \
-   && "$WORK/r1/from-artifact" > "$WORK/r1/artifact.out" 2>&1 \
-   && cmp -s "$WORK/r1/source.out" "$WORK/r1/artifact.out" \
-   && grep -q "ALL CHECKS PASSED" "$WORK/r1/artifact.out"; then
-  echo "  from source and from its artifacts alike, $(wc -l < "$WORK/r1/artifact.out" | tr -d ' ') lines"
-else
-  echo "  FAIL: the exercise does not run the same from its artifacts"
-  grep -m3 -E 'Error|panic|ASSERTION' "$WORK/r1/build.log" "$WORK/r1/source.out" "$WORK/r1/artifact.out" 2>/dev/null | sed 's/^/    /'
-  status=1
-fi
-for target in x86_64-linux-gnu aarch64-linux-gnu x86_64-linux-musl; do
-  if ! "$RIS" build --no-codegen --target "$target" -o "$WORK/cross-$target" "$REPO/test/cli/std_compress_exercise.ri" > "$WORK/cross-$target.log" 2>&1; then
-    echo "  FAIL: $target: $(grep -m1 -E 'Error|BUG' "$WORK/cross-$target.log" | cut -c1-140)"
-    status=1
-  fi
-done
-echo "  typechecks for x86_64-linux-gnu, aarch64-darwin, x86_64-windows-msvc, aarch64-linux-gnu, x86_64-linux-musl"
+# From its artifacts and for aarch64 and musl the exercise is checked by
+# test/full/std_artifacts.sh (full gate): here those three builds, one an
+# --emit-rimod build that spins many threads, pushed the script past its
+# 60 s limit under the gate's load.
 if "$RIS" doc "$REPO/src/std/compress.ri" > "$WORK/doc.out" 2>&1 && grep -q "def self.compress(data: String, level: Int32 = 6)" "$WORK/doc.out"; then
   echo "  iyi doc reads the module, levels and all"
 else
@@ -510,87 +488,98 @@ grep "speed of iyi" "$WORK/compress-release.out" 2>/dev/null || { echo "  releas
 
 echo
 echo "== what a stream refuses, by name"
+# Every refusal is a branch of one program, picked by its name: one
+# build instead of 23 (23 builds took 17 s of the script's 60 under the
+# gate's load).
+REF_NAMES=() REF_LABELS=() REF_PHRASES=() REF_EXPRS=()
 refuses() { # refuses <label> <name> <phrase> <expression>
-  local label="$1" name="$2" phrase="$3" expression="$4"
-  printf 'module main\n\nimport std/compress::{Deflate, Zlib, Gzip, Deflater, Inflater, Envelope}\n\n\ndef bytes(values: Array(Int32)) -> String\n  String.new(values.size) do |dst|\n    i = 0\n    while i < values.size\n      dst[i] = values[i].to_u8\n      i = i + 1\n    end\n  end\nend\n\nputs (%s).bytesize\n' \
-    "$expression" > "$WORK/$name.ri"
-  if ! "$RIS" build -o "$WORK/$name" "$WORK/$name.ri" > "$WORK/$name.build" 2>&1; then
-    echo "  $label: the program did not build"
-    sed -n '1,8p' "$WORK/$name.build"
-    status=1
-    return
-  fi
-  "$WORK/$name" > "$WORK/$name.out" 2>&1
-  local code=$?
-  if [ "$code" -eq 0 ]; then
-    echo "  $label: it answered instead of refusing"
-    status=1
-    return
-  fi
-  if ! grep -q "$phrase" "$WORK/$name.out"; then
-    echo "  $label: refused, but not with '$phrase' (exit $code, $(wc -c < "$WORK/$name.out") bytes said)"
-    tail -2 "$WORK/$name.out"
-    status=1
-    return
-  fi
-  printf '  %s: exits %s at "%s"\n' "$label" "$code" \
-    "$(grep -m1 -o "$phrase.*" "$WORK/$name.out")"
+  REF_LABELS+=("$1") REF_NAMES+=("$2") REF_PHRASES+=("$3") REF_EXPRS+=("$4")
 }
-par cache_step refuses "a reserved block type" reserved "DEFLATE: block type 3 is reserved" \
+run_refusals() {
+  local src="$WORK/refusals.ri" i
+  printf 'module main\n\nimport std/compress::{Deflate, Zlib, Gzip, Deflater, Inflater, Envelope}\n\n\ndef bytes(values: Array(Int32)) -> String\n  String.new(values.size) do |dst|\n    i = 0\n    while i < values.size\n      dst[i] = values[i].to_u8\n      i = i + 1\n    end\n  end\nend\n\ncase Program.args[0]\n' >"$src"
+  for i in "${!REF_NAMES[@]}"; do
+    printf 'when "%s"\n  puts (%s).bytesize\n' "${REF_NAMES[$i]}" "${REF_EXPRS[$i]}" >>"$src"
+  done
+  printf 'end\n' >>"$src"
+  if ! "$RIS" build -o "$WORK/refusals" "$src" >"$WORK/refusals.build" 2>&1; then
+    echo "  the refusals program did not build"
+    sed -n '1,8p' "$WORK/refusals.build"
+    status=1
+    return
+  fi
+  for i in "${!REF_NAMES[@]}"; do
+    local label="${REF_LABELS[$i]}" name="${REF_NAMES[$i]}" phrase="${REF_PHRASES[$i]}"
+    "$WORK/refusals" "$name" >"$WORK/$name.out" 2>&1
+    local code=$?
+    if [ "$code" -eq 0 ]; then
+      echo "  $label: it answered instead of refusing"
+      status=1
+    elif ! grep -q "$phrase" "$WORK/$name.out"; then
+      echo "  $label: refused, but not with '$phrase' (exit $code, $(wc -c < "$WORK/$name.out") bytes said)"
+      tail -2 "$WORK/$name.out"
+      status=1
+    else
+      printf '  %s: exits %s at "%s"\n' "$label" "$code" \
+        "$(grep -m1 -o "$phrase.*" "$WORK/$name.out")"
+    fi
+  done
+}
+refuses "a reserved block type" reserved "DEFLATE: block type 3 is reserved" \
   'Deflate.decompress(bytes([0x07]))'
-par cache_step refuses "a stream that ends inside a block" short "DEFLATE: the stream ends inside a block" \
+refuses "a stream that ends inside a block" short "DEFLATE: the stream ends inside a block" \
   'Deflate.decompress(bytes([0x03]))'
-par cache_step refuses "a stored length that is not its complement" stored_len "DEFLATE: a stored block.s length does not match its complement" \
+refuses "a stored length that is not its complement" stored_len "DEFLATE: a stored block.s length does not match its complement" \
   'Deflate.decompress(bytes([0x01, 0x05, 0x00, 0x00, 0x00, 0x68]))'
-par cache_step refuses "a stored block cut short" stored_cut "DEFLATE: the stream ends inside a stored block" \
+refuses "a stored block cut short" stored_cut "DEFLATE: the stream ends inside a stored block" \
   'Deflate.decompress(bytes([0x01, 0x05, 0x00, 0xfa, 0xff, 0x68]))'
-par cache_step refuses "a zlib header that is not deflate" zlib_method "zlib: not a deflate stream (method 7)" \
+refuses "a zlib header that is not deflate" zlib_method "zlib: not a deflate stream (method 7)" \
   'Zlib.decompress(bytes([0x77, 0x9c, 0x03, 0x00, 0x00, 0x00, 0x00, 0x01]))'
-par cache_step refuses "a zlib header whose check fails" zlib_check "zlib: the header check failed" \
+refuses "a zlib header whose check fails" zlib_check "zlib: the header check failed" \
   'Zlib.decompress(bytes([0x78, 0x9d, 0x03, 0x00, 0x00, 0x00, 0x00, 0x01]))'
-par cache_step refuses "a zlib preset dictionary" zlib_dict "zlib: a preset dictionary is not supported" \
+refuses "a zlib preset dictionary" zlib_dict "zlib: a preset dictionary is not supported" \
   'Zlib.decompress(bytes([0x78, 0xbb, 0x03, 0x00, 0x00, 0x00, 0x00, 0x01]))'
-par cache_step refuses "a zlib checksum that does not match" zlib_sum "zlib: the checksum does not match (00000001, stream says 00000002)" \
+refuses "a zlib checksum that does not match" zlib_sum "zlib: the checksum does not match (00000001, stream says 00000002)" \
   'Zlib.decompress(bytes([0x78, 0x9c, 0x03, 0x00, 0x00, 0x00, 0x00, 0x02]))'
-par cache_step refuses "a zlib stream cut before its checksum" zlib_cut "zlib: the stream ends before its checksum" \
+refuses "a zlib stream cut before its checksum" zlib_cut "zlib: the stream ends before its checksum" \
   'Zlib.decompress(bytes([0x78, 0x9c, 0x03, 0x00, 0x00]))'
-par cache_step refuses "a gzip stream that is not one" gzip_magic "gzip: not a gzip stream" \
+refuses "a gzip stream that is not one" gzip_magic "gzip: not a gzip stream" \
   'Gzip.decompress(bytes([0x1f, 0x8c, 8, 0, 0, 0, 0, 0, 0, 0xff, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0]))'
-par cache_step refuses "a gzip checksum that does not match" gzip_crc "gzip: the checksum does not match" \
+refuses "a gzip checksum that does not match" gzip_crc "gzip: the checksum does not match" \
   'Gzip.decompress(bytes([0x1f, 0x8b, 8, 0, 0, 0, 0, 0, 0, 0xff, 3, 0, 1, 0, 0, 0, 0, 0, 0, 0]))'
-par cache_step refuses "a gzip length that does not match" gzip_len "gzip: the length does not match (0, stream says 5)" \
+refuses "a gzip length that does not match" gzip_len "gzip: the length does not match (0, stream says 5)" \
   'Gzip.decompress(bytes([0x1f, 0x8b, 8, 0, 0, 0, 0, 0, 0, 0xff, 3, 0, 0, 0, 0, 0, 5, 0, 0, 0]))'
-par cache_step refuses "a gzip name that never ends" gzip_name "gzip: the stream ends inside its header" \
+refuses "a gzip name that never ends" gzip_name "gzip: the stream ends inside its header" \
   'Gzip.decompress(bytes([0x1f, 0x8b, 8, 8, 0, 0, 0, 0, 0, 0xff, 0x61, 0x62, 0x63]))'
 # RFC 1952 2.3.1.2 makes a reserved flag an error, as zlib does.
-par cache_step refuses "a gzip header with a reserved flag" gzip_reserved "gzip: a reserved header flag is set (FLG 32)" \
+refuses "a gzip header with a reserved flag" gzip_reserved "gzip: a reserved header flag is set (FLG 32)" \
   'Gzip.decompress(bytes([0x1f, 0x8b, 8, 0x20, 0, 0, 0, 0, 0, 0xff, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0]))'
 # A dynamic block's codes may leave bit patterns unused only when the code
 # is one code of one bit; zlib and puff refuse every other incomplete set.
-par cache_step refuses "an incomplete literal/length code" lit_incomplete "DEFLATE: the literal/length code is incomplete" \
+refuses "an incomplete literal/length code" lit_incomplete "DEFLATE: the literal/length code is incomplete" \
   'Deflate.decompress(bytes([0x05, 0xc0, 0x01, 0x04, 0x00, 0x00, 0x00, 0x80, 0x20, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x13]))'
-par cache_step refuses "an incomplete code-length code" len_incomplete "DEFLATE: the code-length code is incomplete" \
+refuses "an incomplete code-length code" len_incomplete "DEFLATE: the code-length code is incomplete" \
   'Deflate.decompress(bytes([0x05, 0xc0, 0x01, 0x04, 0x00, 0x00, 0x00, 0xc0, 0x30, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x42]))'
-par cache_step refuses "an incomplete distance code" dist_incomplete "DEFLATE: the distance code is incomplete" \
+refuses "an incomplete distance code" dist_incomplete "DEFLATE: the distance code is incomplete" \
   'Deflate.decompress(bytes([0x0d, 0xc1, 0x01, 0x04, 0x00, 0x00, 0x00, 0x80, 0x20, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0xdf, 0x16]))'
-par cache_step refuses "a second gzip member cut short" gzip_member_cut "gzip: the stream is shorter than its header" \
+refuses "a second gzip member cut short" gzip_member_cut "gzip: the stream is shorter than its header" \
   'Gzip.decompress(bytes([0x1f, 0x8b, 0x08, 0x00, 0x00, 0x00, 0x00, 0x00, 0x02, 0xff, 0x4b, 0x4c, 0x02, 0x00, 0x6d, 0x48, 0x83, 0x9e, 0x02, 0x00, 0x00, 0x00, 0x1f, 0x8b, 0x08]))'
 # A stream refused by `Inflater` is a value the exercise checks; what is
 # left to panic is the caller's own mistake: a stream finished twice or
 # written after its end, and a read of no bytes.
-par cache_step refuses "a Deflater finished twice" deflater_twice "Deflater: finish was called twice" \
+refuses "a Deflater finished twice" deflater_twice "Deflater: finish was called twice" \
   '(d = Deflater.new(Envelope::Gzip); d.finish; d.finish)'
-par cache_step refuses "a Deflater written after its finish" deflater_after "Deflater: compress after finish" \
+refuses "a Deflater written after its finish" deflater_after "Deflater: compress after finish" \
   '(d = Deflater.new(Envelope::Zlib); d.finish; d.compress("more"))'
-par cache_step refuses "a read of no bytes" read_zero "Inflater: read wants at least one byte, not 0" \
+refuses "a read of no bytes" read_zero "Inflater: read wants at least one byte, not 0" \
   '(Inflater.new(Envelope::Raw, nil).read(0); "")'
-par cache_step refuses "a level past 9" level_high "Deflate: level 10 is not 0 to 9" \
+refuses "a level past 9" level_high "Deflate: level 10 is not 0 to 9" \
   'Gzip.compress("x", 10)'
-par cache_step refuses "a Deflater at level -1" level_low "Deflate: level -1 is not 0 to 9" \
+refuses "a Deflater at level -1" level_low "Deflate: level -1 is not 0 to 9" \
   '(Deflater.new(Envelope::Raw, -1); "")'
+run_refusals
 
 echo
-par_wait
 echo "== proving the checks can fail when the module is broken"
 mutate() {
   proof_defer "${FUNCNAME[0]}" "$@" 2>/dev/null && return 0 # proof_jobs.sh

@@ -26,6 +26,7 @@ import std/socket::{IPAddress, IPv4Address, IPv6Address, IyiSocket, Resolver, Dn
 import std/udp::{UdpSocket}
 import std/slice::{Bytes}
 import std/dir::{Dir}
+import std/process::{Process}
 
 def check(cond: Bool, msg: String) -> Nil
   raise "ASSERTION FAILED: #{msg}" unless cond
@@ -1181,9 +1182,11 @@ group do |g|
 
     # `Dir.tempdir`, not `/tmp`: Windows has no such directory, and the
     # files are read back by path, so they must land where this user writes.
+    # The pid in the names: the gate runs a plain copy and its broken
+    # copies at once, and a shared name let one read another's port.
     dir = Dir.tempdir
-    conf_path = "#{dir}/iyi-dns-exercise-resolv.conf"
-    hosts_path = "#{dir}/iyi-dns-exercise-hosts"
+    conf_path = "#{dir}/ris-dns-exercise-#{Process.pid}-resolv.conf"
+    hosts_path = "#{dir}/ris-dns-exercise-#{Process.pid}-hosts"
     File.write(conf_path, "nameserver 127.0.0.1:#{port}\nsearch test\noptions ndots:1 timeout:1 attempts:1\n")
     File.write(hosts_path, "192.0.2.60 filed.test\n")
     filed = Resolver.new

@@ -275,9 +275,12 @@ puts "  CRC-64 of the check value, of nothing, and in pieces, cut anywhere"
   sample = "0123456789abcdefghijklmnopqrstuvwxyz!?" * 60000
   best_sum = 0_i64
   best_crc = 0_i64
-  best_adler = 0_i64
   seen = 0_u32
-  3.times do |k|
+  # Adler-32's cost is the median of 15 rounds' own ratios: under the
+  # gate's load the best of 3 once read a per-byte Adler-32 under the
+  # limit, since the byte sum and Adler-32 met different loads.
+  adler_tenths = [] of Int64
+  15.times do |k|
     t0 = __iyi_monotonic_ns
     seen = seen ^ byte_sum(sample)
     t1 = __iyi_monotonic_ns
@@ -287,14 +290,16 @@ puts "  CRC-64 of the check value, of nothing, and in pieces, cut anywhere"
     t3 = __iyi_monotonic_ns
     best_sum = (t1 - t0).to_i64 if k == 0 || (t1 - t0).to_i64 < best_sum
     best_crc = (t2 - t1).to_i64 if k == 0 || (t2 - t1).to_i64 < best_crc
-    best_adler = (t3 - t2).to_i64 if k == 0 || (t3 - t2).to_i64 < best_adler
+    adler_tenths << (t3 - t2).to_i64 * 10 // ((t1 - t0).to_i64 + 1)
   end
   assert_true best_crc < best_sum * 6, "crc cost: #{best_crc * 10 // best_sum}/10 of a byte sum (#{seen})"
   # LLVM 23 on Zen 3: batched reductions take 1.0-1.8 byte sums,
   # per-byte reductions 2.8-4.1 (2.8 on 2026-10-31). Two separates them.
   adler_limit = {{flag?(:linux) && flag?(:x86_64) ? 2 : 4}}
-  cost = "adler cost: #{best_adler * 10 // best_sum}/10 of a byte sum"
-  assert_true best_adler < best_sum * adler_limit, cost
+  adler_tenths = adler_tenths.sort
+  median = adler_tenths[adler_tenths.size // 2]
+  cost = "adler cost: #{median}/10 of a byte sum"
+  assert_true median < adler_limit * 10, cost
   # Named without its measurements: `test/cli/std_exercise.sh` runs this from
   # source and from artifacts and compares what it prints.
   puts "  CRC-32 and Adler-32 within a few passes that add the bytes up"

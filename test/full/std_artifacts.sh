@@ -22,12 +22,58 @@
 set -u
 REPO="$(cd "$(dirname "$0")/../.." && pwd)"
 export RIS="${RIS:-$REPO/bin/ris}"
+# Each build gets two threads: by default an --emit-rimod build spins
+# some 90 CPU s on futexes for 13 s of wall time, and 20 such jobs at
+# once pushed std_http_exercise's job past its 60 s limit. Two threads
+# build as fast alone and use a quarter of the CPU.
+export RIS_BUILD_THREADS="${RIS_BUILD_THREADS:-2}"
 mkdir -p "$REPO/test/cli/.work"
 WORK="$(mktemp -d "$REPO/test/cli/.work/XXXXXX")"
 trap 'rm -rf "$WORK"' EXIT
 export REPO WORK
 JOBS="${ARTIFACT_JOBS:-20}"
 status=0
+# Every build below must cap its threads (see RIS_BUILD_THREADS).
+if grep -n '"$RIS"'' build' "$0" | grep -v -e '--threads' -e "grep -n"; then
+  echo "FAIL: a build above runs without --threads"
+  status=1
+fi
+
+# Runs an r1 job's two programs and compares what they print.
+run_r1() {
+  local name="$1" work="$WORK/r1/$1"
+  local s a
+  if [ "$name" = std_http_exercise ]; then
+    "$work/from-source" >"$work/source.out" 2>&1 &
+    local pid=$!
+    "$work/from-artifact" >"$work/artifact.out" 2>&1
+    a=$?
+    wait "$pid"
+    s=$?
+  else
+    "$work/from-source" >"$work/source.out" 2>&1
+    s=$?
+    "$work/from-artifact" >"$work/artifact.out" 2>&1
+    a=$?
+  fi
+  if [ "$s" -ne "$a" ]; then
+    local out="$work/source.out"
+    [ "$a" -ne 0 ] && out="$work/artifact.out"
+    echo "unconsumable $name: exits $a from its artifacts and $s" \
+      "from source; it ended: $(tail -n 3 "$out" | tr '\n' ' ' |
+      cut -c1-200)"
+    return
+  fi
+  # std_big prints timings and std_time the clock: for them the exit
+  # status is the whole promise (each raises on its own assertions).
+  case "$name" in std_big_exercise | std_time_exercise) return ;; esac
+  if ! cmp -s "$work/source.out" "$work/artifact.out"; then
+    echo "unconsumable $name: runs differently from its artifacts:" \
+      "$(diff "$work/source.out" "$work/artifact.out" | sed -n 2p |
+      cut -c1-140)"
+  fi
+}
+export -f run_r1
 
 # One unit of work, run by xargs: prints one line per failure only.
 # doc NAME | r1 NAME | cross TARGET NAME
@@ -56,7 +102,7 @@ one() {
       esac
       mkdir -p "$work/mods"
       if ! (cd "$work" &&
-          "$RIS" build "${mode[@]}" --emit-rimod mods -o from-source "$source") \
+          "$RIS" build --threads "$RIS_BUILD_THREADS" "${mode[@]}" --emit-rimod mods -o from-source "$source") \
           >"$work/emit.log" 2>&1; then
         local why
         why="$(grep -m1 -E 'Error|BUG' "$work/emit.log" | cut -c1-140)"
@@ -65,7 +111,7 @@ one() {
         echo "unconsumable $name: cannot write its artifacts: $why"
         return
       fi
-      (cd "$work" && "$RIS" build "${mode[@]}" --use-rimod mods -o from-artifact \
+      (cd "$work" && "$RIS" build --threads "$RIS_BUILD_THREADS" "${mode[@]}" --use-rimod mods -o from-artifact \
         "$source") >"$work/use.log" 2>&1
       local use=$?
       if [ "$use" -ne 0 ]; then
@@ -75,48 +121,24 @@ one() {
         echo "unconsumable $name: $(printf '%s' "$said" | cut -c1-140)"
         return
       fi
-      # std_http waits on real timeouts, some 16 s a run: its two runs
-      # go side by side (its servers take free ports), or the job's two
-      # builds and two runs pass the 60 s limit.
-      local s a
-      if [ "$name" = std_http_exercise ]; then
-        "$work/from-source" >"$work/source.out" 2>&1 &
-        local pid=$!
-        "$work/from-artifact" >"$work/artifact.out" 2>&1
-        a=$?
-        wait "$pid"
-        s=$?
-      else
-        "$work/from-source" >"$work/source.out" 2>&1
-        s=$?
-        "$work/from-artifact" >"$work/artifact.out" 2>&1
-        a=$?
-      fi
-      if [ "$s" -ne "$a" ]; then
-        local out="$work/source.out"
-        [ "$a" -ne 0 ] && out="$work/artifact.out"
-        echo "unconsumable $name: exits $a from its artifacts and $s" \
-          "from source; it ended: $(tail -n 3 "$out" | tr '\n' ' ' |
-          cut -c1-200)"
-        return
-      fi
-      # std_big prints timings and std_time the clock: for them the exit
-      # status is the whole promise (each raises on its own assertions).
-      case "$name" in std_big_exercise | std_time_exercise) return ;; esac
-      if ! cmp -s "$work/source.out" "$work/artifact.out"; then
-        echo "unconsumable $name: runs differently from its artifacts:" \
-          "$(diff "$work/source.out" "$work/artifact.out" | sed -n 2p |
-          cut -c1-140)"
-      fi ;;
+      # std_http waits on real timeouts, some 17 s a run: its two builds
+      # are one job (stage "build") and its two runs, side by side (its
+      # servers take free ports), another after the queue (stage "run"),
+      # or one job passes the 60 s limit under the gate's load.
+      [ "${3:-}" = build ] && return
+      run_r1 "$name"
+    ;;
+    r1run)
+      run_r1 "$2" ;;
     cross)
       local target="$2" name="$3" source="$REPO/test/cli/$3.ri"
       local work="$WORK/cross/$2/$3"
       mkdir -p "$work/mods"
-      if ! (cd "$work" && "$RIS" build --no-codegen --target "$target" \
+      if ! (cd "$work" && "$RIS" build --threads "$RIS_BUILD_THREADS" --no-codegen --target "$target" \
           --emit-rimod mods -o out "$source") >"$work/emit.log" 2>&1; then
         echo "unportable $target/$name: cannot write its artifacts:" \
           "$(grep -m1 -E 'Error|BUG' "$work/emit.log" | cut -c1-120)"
-      elif ! (cd "$work" && "$RIS" build --no-codegen --target "$target" \
+      elif ! (cd "$work" && "$RIS" build --threads "$RIS_BUILD_THREADS" --no-codegen --target "$target" \
           --use-rimod mods -o out2 "$source") >"$work/use.log" 2>&1; then
         echo "unportable $target/$name: $(grep -m1 -E 'Error|BUG' \
           "$work/use.log" | cut -c1-120)"
@@ -130,10 +152,14 @@ export -f one
 broken=" $(sed -n '/^declare -A BROKEN=(/,/^)/s/^ *\[\([a-z0-9_]*\)\.sh\].*/\1/p' \
   "$REPO/test/cli/exercises.sh" | tr '\n' ' ')"
 {
+  # The longest job (two builds and 17 s of real waits) starts first,
+  # before the queue fills the machine.
+  echo "r1 std_http_exercise build"
   for m in "$REPO"/src/std/*.ri; do echo "doc $(basename "$m" .ri)"; done
   for s in "$REPO"/test/cli/std_*_exercise.ri; do
     case "$broken" in *" $(basename "$s" .ri) "*) continue ;; esac
-    echo "r1 $(basename "$s" .ri)"
+    [ "$(basename "$s" .ri)" = std_http_exercise ] ||
+      echo "r1 $(basename "$s" .ri)"
     for t in aarch64-linux-gnu x86_64-linux-musl; do
       echo "cross $t $(basename "$s" .ri)"
     done
@@ -146,6 +172,10 @@ broken=" $(sed -n '/^declare -A BROKEN=(/,/^)/s/^ *\[\([a-z0-9_]*\)\.sh\].*/\1/p
     echo "unconsumable $*: worker exited $rc (60 s limit)"
   fi
 ' _ | tee "$WORK/failures"
+if [ -x "$WORK/r1/std_http_exercise/from-artifact" ]; then
+  timeout -k 2 60 bash -c 'one r1run std_http_exercise' ||
+    echo "unconsumable r1run std_http_exercise: exited $? (60 s limit)"
+fi | tee -a "$WORK/failures"
 
 for kind in unpackaged unconsumable unportable; do
   grep "^$kind " "$WORK/failures" | sed 's/^[a-z]* /  /'
@@ -164,8 +194,8 @@ fi
 site="$WORK/panic_site"
 mkdir -p "$site/mods"
 printf 'import std/deque::{Deque}\n\nvalues = Deque(Int32).new\nvalues.pop\n' >"$site/pop.ri"
-if (cd "$site" && "$RIS" build --emit-rimod mods -o from-source pop.ri &&
-    "$RIS" build --use-rimod mods -o from-artifact pop.ri) \
+if (cd "$site" && "$RIS" build --threads "$RIS_BUILD_THREADS" --emit-rimod mods -o from-source pop.ri &&
+    "$RIS" build --threads "$RIS_BUILD_THREADS" --use-rimod mods -o from-artifact pop.ri) \
     >"$site/build.log" 2>&1; then
   "$site/from-source" >"$site/source.out" 2>&1
   "$site/from-artifact" >"$site/artifact.out" 2>&1
