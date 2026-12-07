@@ -60,6 +60,9 @@ proof_defer() {
       cp -RP "$_pd_p" "$_pd_w/"
     } || return 1
   done
+  # A file of 1 MiB or more stays a link shared by every job: a proof
+  # that writes over such a name removes it first (rm -f), or jobs
+  # running at once write into one file (std_mail's codec_got.txt).
   # One process, not a cp and an mv per file: std_compress's 368
   # fixtures and its caches' files cost seconds a proof that way.
   find "$_pd_w" -type f -links +1 -size -1024k -print0 |

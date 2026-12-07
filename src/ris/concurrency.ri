@@ -249,19 +249,42 @@ fun __iyi_fiber_entry_address -> UInt64
   {% elsif flag?(:darwin) %}
     # Mach-O spells the relocation pair @PAGE/@PAGEOFF where ELF says
     # :lo12:, and prefixes every C-level name with an underscore.
-    asm("adrp x0, ___iyi_fiber_main@PAGE
-         add x0, x0, ___iyi_fiber_main@PAGEOFF
+    asm("adrp x0, ___iyi_fiber_start@PAGE
+         add x0, x0, ___iyi_fiber_start@PAGEOFF
          ret" :::: "volatile")
   {% elsif flag?(:riscv64) %}
-    asm("lla a0, __iyi_fiber_main
+    asm("lla a0, __iyi_fiber_start
          ret" :::: "volatile")
   {% else %}
-    asm("adrp x0, __iyi_fiber_main
-         add x0, x0, :lo12:__iyi_fiber_main
+    asm("adrp x0, __iyi_fiber_start
+         add x0, x0, :lo12:__iyi_fiber_start
          ret" :::: "volatile")
   {% end %}
   0_u64
 end
+
+# The swap returns into a fresh fiber through its link register, which
+# would then still hold the entry's own address when `__iyi_fiber_main`
+# saves it: a stack walk (std/debug) would take that for a caller and
+# read past the stack's top, a fault reported as a stack overflow. This
+# stub clears the link register first, so the walk ends at the entry, as
+# x86_64's zeroed return slot ends it.
+{% unless flag?(:x86_64) %}
+@[NoInline]
+@[Naked]
+fun __iyi_fiber_start -> Nil
+  {% if flag?(:darwin) %}
+    asm("mov x30, xzr
+         b ___iyi_fiber_main" :::: "volatile")
+  {% elsif flag?(:riscv64) %}
+    asm("li ra, 0
+         tail __iyi_fiber_main" :::: "volatile")
+  {% else %}
+    asm("mov x30, xzr
+         b __iyi_fiber_main" :::: "volatile")
+  {% end %}
+end
+{% end %}
 
 # ── The poller's syscalls ──────────────────────────────────────────────
 #

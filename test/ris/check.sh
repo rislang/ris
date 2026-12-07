@@ -3992,17 +3992,17 @@ fi
 # The quick gate runs the mutation proofs of changed exercises only;
 # full.sh sets RIS_PROOFS=all.
 if RIS="$RIS" RIS_PROOFS="${RIS_PROOFS:-changed}" \
-    bash test/cli/exercises.sh >/tmp/ris-exercises.$$ 2>&1; then
-  echo "runs     exercises ($(tail -1 /tmp/ris-exercises.$$))"
+    bash test/cli/exercises.sh >"${TMPDIR:-/tmp}"/ris-exercises.$$ 2>&1; then
+  echo "runs     exercises ($(tail -1 "${TMPDIR:-/tmp}"/ris-exercises.$$))"
 else
-  echo "FAILED   exercises: $(tail -1 /tmp/ris-exercises.$$)"
+  echo "FAILED   exercises: $(tail -1 "${TMPDIR:-/tmp}"/ris-exercises.$$)"
   # Each FAILED line and the log tail exercises.sh indents under it: the
   # log itself stays on the runner, so CI showed only the line.
   awk '/^FAILED/ { keep = 1; print; next } keep && /^    / { print; next }
-       { keep = 0 }' /tmp/ris-exercises.$$
+       { keep = 0 }' "${TMPDIR:-/tmp}"/ris-exercises.$$
   status=1
 fi
-rm -f /tmp/ris-exercises.$$
+rm -f "${TMPDIR:-/tmp}"/ris-exercises.$$
 
 # Measure the compiler alone, after the exercise workers have finished.
 if out=$(RIS="$RIS" bash test/cli/tape_check_timing.sh 2>&1); then

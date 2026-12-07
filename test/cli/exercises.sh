@@ -233,6 +233,23 @@ run_proof() { # run_proof <job dir>
   fi
 }
 start=$(date +%s)
+# Killed at the gate's limit (check_parallel.py sends TERM first): the
+# scripts and proofs still running, by name, or a CI log shows only that
+# the whole runner timed out.
+on_term() {
+  echo "exercises: stopped after $(( $(date +%s) - start ))s; still running:"
+  local pid kind what
+  for pid in "${!running[@]}"; do
+    read -r kind what <<<"${running[$pid]}"
+    if [ "$kind" = s ]; then
+      echo "    $what"; tail -3 "$LOGS/$what.log" 2>/dev/null | sed 's/^/      /'
+    else
+      echo "    proof $(cat "$what/label" 2>/dev/null) ($what)"
+    fi
+  done
+  exit 143
+}
+trap on_term TERM
 queue=("${scripts[@]}")
 jobs=()
 pending=()
