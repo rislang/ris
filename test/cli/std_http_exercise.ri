@@ -1350,17 +1350,29 @@ assert_true endless_sent.get < 256, "the client stopped taking an endless head: 
 puts "  a head past a megabyte is refused, not read for as long as it comes"
 
 # A client partway through a request: it sends *part*, and
-# `leave_later` closes it three seconds later.
+# `leave_later` closes it once *served* says `serve` returned, or three
+# seconds later if it never does: a pass waits for no fixed time.
 def partway(port: Int32, part: String) -> IyiSocket
   c = IyiSocket.connect("127.0.0.1", port).or_panic
   c.write(part).or_panic
   c
 end
 
-def leave_later(c: IyiSocket) -> Int32
-  sleep(3000)
+def leave_later(c: IyiSocket, &served: -> Bool) -> Int32
+  hold_until { served.call }
   c.close
   0
+end
+
+# Waits until *served* says `serve` returned, at most three seconds. A
+# block reads the caller's Atomic; an Atomic handed to a def is a copy
+# that never sees the set.
+def hold_until(&served: -> Bool) -> Nil
+  started = __iyi_monotonic_ns
+  while !served.call && __iyi_monotonic_ns - started < 3000_000_000_i64
+    sleep(5)
+  end
+  nil
 end
 
 # The listener's close ends `serve`, and every connection waiting on its
@@ -1375,9 +1387,11 @@ idle_port = idle_listener
 idle_closed = 0_i64
 idle_returned = 0_i64
 idle_sent = Atomic(Int32).new(0)
+idle_served = Atomic(Int32).new(0)
 group do |g|
   g.spawn do
     RisExerciseServer.answer(idle_listener, {1, "".as_tape}, RisHttpFactory)
+    idle_served.set(1)
     raise "timing queue full" unless RisBoard.post(RisHttpIdleReturned.new(__iyi_monotonic_ns))
     0
   end
@@ -1385,22 +1399,22 @@ group do |g|
   g.spawn do
     c = partway(idle_port, "G")
     idle_sent.add(1)
-    leave_later(c)
+    leave_later(c) { idle_served.get != 0 }
   end
   g.spawn do
     c = partway(idle_port, "GET /a HTTP/1.1\r\nHost: x\r\n")
     idle_sent.add(1)
-    leave_later(c)
+    leave_later(c) { idle_served.get != 0 }
   end
   g.spawn do
     c = partway(idle_port, "POST /a HTTP/1.1\r\nHost: x\r\nContent-Length: 10\r\n\r\nabc")
     idle_sent.add(1)
-    leave_later(c)
+    leave_later(c) { idle_served.get != 0 }
   end
   g.spawn do
     c = partway(idle_port, "POST /a HTTP/1.1\r\nHost: x\r\nTransfer-Encoding: chunked\r\n\r\n3\r\nabc\r\n")
     idle_sent.add(1)
-    leave_later(c)
+    leave_later(c) { idle_served.get != 0 }
   end
   g.spawn do
     keeper = IyiSocket.connect("127.0.0.1", idle_port).or_panic
@@ -1418,7 +1432,7 @@ group do |g|
     # partway client takes it only when that client leaves - 2.85 s, in
     # 1 round of 16 under load (the one-listener stop below shows it).
     RisExerciseServer.stop(RisHttpFactory)
-    sleep(3000)
+    hold_until { idle_served.get != 0 }
     keeper.close
     0
   end
@@ -1441,9 +1455,11 @@ puts "  the listener's close ends serve beside an idle keep-alive client, and be
 # kernel's hash did above, now and then, with 64 listeners.
 lone_port = RisExerciseServer.port
 lone_ms = 0_i64
+lone_served = Atomic(Int32).new(0)
 group do |g|
   g.spawn do
     RisExerciseServer.answer(lone_port, {1, "".as_tape}, RisHttpFactory, max_connections: 1)
+    lone_served.set(1)
     raise "timing queue full" unless RisBoard.post(RisHttpIdleReturned.new(__iyi_monotonic_ns))
     0
   end
@@ -1453,7 +1469,7 @@ group do |g|
     sleep(200)
     raise "timing queue full" unless RisBoard.post(RisHttpIdleClosed.new(__iyi_monotonic_ns))
     RisExerciseServer.stop(RisHttpFactory)
-    leave_later(c)
+    leave_later(c) { lone_served.get != 0 }
   end
 end
 lone_closed = RisBoard.take(RisHttpIdleClosed)
@@ -2356,9 +2372,11 @@ up_l = RisExerciseServer.port
 up_base = "http://127.0.0.1:#{up_l}"
 up_stopped = 0_i64
 up_returned = 0_i64
+up_served = Atomic(Int32).new(0)
 group do |g|
   g.spawn do
     RisExerciseServer.answer(up_l, {14, "".as_tape}, RisHttpFactory)
+    up_served.set(1)
     raise "timing queue full" unless RisBoard.post(RisHttpUpReturned.new(__iyi_monotonic_ns))
     0
   end
@@ -2388,7 +2406,7 @@ group do |g|
     # Posted, as the idle stop above: a /stop request hashed to the
     # listener of the task holding *stays* waits until it closes.
     RisExerciseServer.stop(RisHttpFactory)
-    sleep(3000)
+    hold_until { up_served.get != 0 }
     stays.socket.close
     0
   end

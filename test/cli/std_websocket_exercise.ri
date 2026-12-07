@@ -1534,16 +1534,17 @@ def section_over_http -> Nil
       # Each message's start a match into the end of the one before, which
       # is as long as that message's own tail: frames out of the order the
       # window took them in inflate wrong. One task owns the connection
-      # (SPEC 5.1), so it sends and reads in turn.
+      # (SPEC 5.1), so it sends and reads in turn. 64 KiB of noise is past
+      # the 32 KiB window, so only the message before holds the match.
       shared = noise(4096, 11)
       sent = [] of String
-      6.times { |k| sent << (shared + noise(2097152, 20 + k) + shared + noise(512 * (k + 1), 40 + k)).copy_to(Program.tape) }
+      6.times { |k| sent << (shared + noise(65536, 20 + k) + shared + noise(512 * (k + 1), 40 + k)).copy_to(Program.tape) }
       back = [] of String
       sent.each do |piece|
         ws.send_binary(piece).or_panic
         back << message(ws.receive).data.copy_to(Program.tape)
       end
-      assert_true back == sent, "six 2 MiB messages, each echoed whole"
+      assert_true back == sent, "six messages past the window, each echoed whole"
       assert_true ws.close.nil? && ws.closed? && ws.close_code == 1000, "the client's close over std/http"
       assert_str "yes", ris_ws_text(RisWsHeader), "the caller's header reached the server"
       assert_str "s15 c15", ris_ws_text(RisWsAgreed), "and the server agreed to permessage-deflate"
@@ -1617,7 +1618,7 @@ def section_over_http -> Nil
     end
     0
   end
-  puts "  protocol, permessage-deflate at both ends or neither, echo, a megabyte, 100 in order, six 2 MiB messages, the server's limit and close, a frame with the handshake, refusals"
+  puts "  protocol, permessage-deflate at both ends or neither, echo, a megabyte, 100 in order, six messages past the window, the server's limit and close, a frame with the handshake, refusals"
   nil
 end
 
