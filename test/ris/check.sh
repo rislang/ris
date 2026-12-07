@@ -3975,6 +3975,19 @@ if ! bash test/cli/full_report_test.sh; then
   status=1
 fi
 
+# LLVM caches a struct's layout by its pointer in the DataLayout that was
+# asked: the target machine's one layout, shared by every context, gave a
+# freed context's table to a new struct at the same address (a garbage
+# offsetof). A typer and the ABI ask a layout of their own.
+shared_layout=$(grep -rnE 'machine\.data_layout(\.|$)' src/compiler/iyi |
+  grep -v 'llvm_mod\.data_layout = ')
+if [ -z "$shared_layout" ]; then
+  echo "PASS     no struct layout asked of the shared target data"
+else
+  echo "FAILED   struct layout asked of the shared target data: $shared_layout"
+  status=1
+fi
+
 # Every test/cli/*_exercise.sh, at most 8 at once; any failure fails.
 # The quick gate runs the mutation proofs of changed exercises only;
 # full.sh sets RIS_PROOFS=all.

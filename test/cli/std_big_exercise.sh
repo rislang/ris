@@ -32,6 +32,9 @@
 # Exits non-zero if any check fails.
 
 set -u
+# Number crunching: one module per release build inlines across types
+# (split units ran it up to 2.7x slower); see exercises.sh.
+export RIS_RELEASE_SPLIT=0
 
 REPO="$(cd "$(dirname "$0")/../.." && pwd)"
 

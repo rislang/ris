@@ -12,6 +12,7 @@ cd "$(dirname "$0")/../.."
 # Reuse the quick gate's program builds in the integration scripts too.
 export RIS_CACHE_DIR="${RIS_CHECK_CACHE:-$PWD/.build/check-cache}"
 export RIS_CACHE_KEEP="${RIS_CACHE_KEEP:-1000}"
+export RIS_RELEASE_SPLIT="${RIS_RELEASE_SPLIT:-1}" # exercises.sh says why
 start=$SECONDS
 status=0
 # The quick gate with every mutation proof, not just the changed ones:

@@ -5,13 +5,19 @@ abstract class Iyi::ABI
   getter? windows : Bool
 
   def initialize(target_machine : LLVM::TargetMachine)
-    @target_data = target_machine.data_layout
+    # ris: its own, as LLVMTyper's is (a struct layout cached for a freed
+    # context's type answered for a new one at the same address).
+    @target_data = LLVM::TargetData.new(LibLLVM.create_target_data_layout(target_machine))
     triple = target_machine.triple
     # iyi: substring tests, not regexes: an unanchored `/apple/` never meant
     # more than `includes?`, and the compiler's own code must not be what
     # keeps pcre2 linked (zero-dep).
     @osx = triple.includes?("apple")
     @windows = triple.includes?("windows")
+  end
+
+  def finalize
+    LibLLVM.dispose_target_data(@target_data)
   end
 
   def self.from(target_machine : LLVM::TargetMachine) : self

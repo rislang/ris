@@ -358,7 +358,9 @@ if [ -n "$GNUTAR" ]; then
     if ! tar -tvf "$WORK/fixtures/$name" >"$WORK/gnu-t.out" 2>&1; then
       echo "  $name: tar -t refused it"; sed -n '1,6p' "$WORK/gnu-t.out"; status=1; continue
     fi
-    if ! tar -xpf "$WORK/fixtures/$name" -C "$dest" >"$WORK/gnu-x.out" 2>&1; then
+    # Not ownership: root under a user namespace (podman) cannot chown to
+    # big-ids.txt's uid 3000000, and the check below reads modes, not owners.
+    if ! tar --no-same-owner -xpf "$WORK/fixtures/$name" -C "$dest" >"$WORK/gnu-x.out" 2>&1; then
       echo "  $name: tar -x refused it"; sed -n '1,6p' "$WORK/gnu-x.out"; status=1; continue
     fi
     "$PY" - "$WORK/fixtures/out-round.expect" "$dest" "$name" <<'PY' || status=1

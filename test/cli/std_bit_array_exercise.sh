@@ -9,6 +9,9 @@
 # index writes, out-of-bounds toggle, first/last of an empty array, and
 # out-of-bounds fill start - each a panic with the module's sentence.
 set -u
+# Number crunching: one module per release build inlines across types
+# (split units ran it up to 2.7x slower); see exercises.sh.
+export RIS_RELEASE_SPLIT=0
 
 REPO="$(cd "$(dirname "$0")/../.." && pwd)"
 

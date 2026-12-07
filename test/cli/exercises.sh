@@ -89,6 +89,11 @@ esac
 # Keep every program's directory: at the default ten, builds evict
 # each other and compile cold.
 export RIS_CACHE_KEEP="${RIS_CACHE_KEEP:-1000}"
+# A --release build codegens one unit per type on every thread, and the
+# cache's object store hands each program the std objects another one
+# optimised (Compiler#object_store): one module per program took 43 s of
+# a cold 4-core CI shard's 60 s for std_acme and std_websocket.
+export RIS_RELEASE_SPLIT="${RIS_RELEASE_SPLIT:-1}"
 # Each script runs at most PAR_JOBS of its own steps at once (par.sh).
 export PAR_JOBS="${PAR_JOBS:-2}"
 # std_exercise.sh would run every std exercise again (std_siblings.sh):
@@ -193,6 +198,15 @@ JOBDIR="$(mktemp -d "$REPO/test/cli/.work/proofs.XXXXXX")" || exit 2
 export JOBDIR
 trap 'rm -rf "$JOBDIR"' EXIT
 
+# A script's own `timeout` (`timeout 300 "$RIS" build ...`) would make a
+# process group of its own, out of reach of the job's timeout below: a
+# job killed at its limit left that build running, writing into the WORK
+# its trap was deleting ("rm: ... Directory not empty") and taking a core
+# from the jobs after it. Inside a job every timeout stays in the job's
+# group (--foreground), so the job's limit ends all of it.
+timeout() { command timeout --foreground "$@"; }
+export -f timeout
+
 # One scheduler for both: a script takes PAR_JOBS cores, a proof job one,
 # PROOF_JOBS cores in all and at most JOBS scripts at once. Scripts go
 # first, longest first; a script's proofs join the queue when it ends, so
@@ -203,13 +217,13 @@ run_script() { # run_script <script> <skip>
   export RIS_SKIP_PROOFS
   export RIS_PROOF_JOBS="$JOBDIR/${s%.sh}"
   local t0=$(date +%s)
-  timeout -k 10 "$LIMIT" bash "test/cli/$s" >"$LOGS/$s.log" 2>&1
+  command timeout -k 10 "$LIMIT" bash "test/cli/$s" >"$LOGS/$s.log" 2>&1
   local rc=$?
   echo "$rc $(( $(date +%s) - t0 ))" >"$LOGS/$s.rc"
 }
 run_proof() { # run_proof <job dir>
   local j="$1" t0=$(date +%s)
-  timeout -k 10 "$LIMIT" bash -c 'proof_job "$1"' _ "$j" >"$j.log" 2>&1
+  command timeout -k 10 "$LIMIT" bash -c 'proof_job "$1"' _ "$j" >"$j.log" 2>&1
   local rc=$?
   echo "$rc $(( $(date +%s) - t0 ))" >"$j.rc"
   # A job past its limit leaves its copy of WORK behind.

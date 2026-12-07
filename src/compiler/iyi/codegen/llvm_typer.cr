@@ -47,9 +47,21 @@ module Iyi
 
       @structs = {} of String => LLVM::Type
 
-      machine = program.target_machine
-      @layout = machine.data_layout
+      # ris: a layout of its own, not the target machine's shared one. LLVM
+      # caches a struct's layout by its StructType pointer; a context that
+      # is freed (they are disposed on finalize) frees its types, a later
+      # context's struct can get the same address, and the shared layout
+      # answered with the dead struct's table: offsetof read past it, so a
+      # TlsTicketKeys field's "offset" was a heap address. This one lives
+      # and dies with this typer's context.
+      @layout = LLVM::TargetData.new(LibLLVM.create_target_data_layout(program.target_machine))
       @landing_pad_type = @llvm_context.struct([@llvm_context.void_pointer, @llvm_context.int32], "landing_pad")
+    end
+
+    getter layout : LLVM::TargetData
+
+    def finalize
+      LibLLVM.dispose_target_data(@layout)
     end
 
     def type_id_pointer

@@ -24,6 +24,20 @@ fi
 grep -Eq '^FAILED +std_big_exercise.sh \(timed out, [1-9][0-9]*s\)' \
   "$work/out"
 
+# A job past its limit ends with all it started: a script's own timeout
+# (`timeout 300 ris build`) used to make a process group the job's
+# timeout did not reach, and the build ran on, writing into the WORK
+# being deleted. The marker file names the orphan if one outlives the job.
+printf '#!/usr/bin/env bash\ntimeout 30 bash -c "sleep 3; touch %s/orphan"\n' \
+  "$work" > "$work/test/cli/std_big_exercise.sh"
+RIS="$work/bin/ris" EXERCISE_LOGS="$work/logs" EXERCISE_TIMEOUT=1 \
+  bash "$work/test/cli/exercises.sh" std_big_exercise.sh >/dev/null 2>&1 || true
+sleep 4
+if [ -e "$work/orphan" ]; then
+  echo "FAILED: a timed-out job's inner timeout outlived the job"
+  exit 1
+fi
+
 # Proof selection: the quick gate (RIS_PROOFS=changed) skips the proofs
 # of an exercise whose module equals main's; full.sh's pass
 # (RIS_PROOFS=unchanged) runs just those, with proofs.

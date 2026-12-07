@@ -112,6 +112,7 @@ module Iyi
     def cleanup(dir = compute_dir)
       entries = gather_cache_entries(dir)
       cleanup_dirs(entries)
+      cleanup_object_store(File.join(dir, OBJECT_STORE))
     end
 
     # Returns a filename that has prepended the cache directory.
@@ -216,6 +217,17 @@ module Iyi
       ENV["RIS_CACHE_KEEP"]?.try(&.to_i?).try { |n| n > 0 ? n : nil } || 10
     end
 
+    private def cleanup_object_store(store : String) : Nil
+      return unless Dir.exists?(store)
+      old = Time.utc - 7.days
+      Dir.each_child(store) do |name|
+        path = File.join(store, name)
+        info = File.info?(path)
+        File.delete?(path) if info && info.modification_time < old
+      end
+    rescue File::Error
+    end
+
     private def cleanup_dirs(entries)
       entries
         .select { |dir| Dir.exists?(dir) }
@@ -296,7 +308,10 @@ module Iyi
     # `clear_cache` still removes it. The root's files - `msvc-probe`,
     # `linker-probe`, the link templates - are not directories and the
     # rotation passes over them already.
-    NOT_BUILDS = {"mod"}
+    # ris: the object store (`Compiler#object_store`); `cleanup` drops the
+    # objects no build has taken for a week.
+    OBJECT_STORE = "objects"
+    NOT_BUILDS   = {"mod", OBJECT_STORE}
 
     private def gather_cache_entries(dir)
       Dir.children(dir).reject!(&.in?(NOT_BUILDS)).map! { |name| File.join(dir, name) }

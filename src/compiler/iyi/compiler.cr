@@ -519,7 +519,7 @@ module Iyi
       cleanup cross_compile dependency_printer dump_ll emit_base_filename
       emit_targets frame_pointers iyi_direct_link
       iyi_link_driver_only link_flags mattr mcmodel mcpu n_threads no_cleanup
-      program progress_tracker single_module stderr target_machine verbose
+      program progress_tracker single_module object_store release_split stderr target_machine verbose
     )
 
     # Everything that changes what the prelude analyses *to*. Macros branch on
@@ -2830,11 +2830,45 @@ module Iyi
     # Set maximum level of optimization.
     def release!
       @optimization_mode = OptimizationMode::O3
-      @single_module = true
+      # ris: RIS_RELEASE_SPLIT=1 keeps `flag?(:release)` and -O3 but codegens
+      # one unit per type, on every thread, each one reusable through the
+      # object store (`#object_store`). The checks set it: one module per
+      # program cost 43 s of a cold 4-core CI shard's 60 s per exercise, and
+      # every program optimised the same std types again.
+      @release_split = ENV["RIS_RELEASE_SPLIT"]? == "1"
+      @single_module = !@release_split
     end
 
+    @release_split = false
+
     def release?
-      @optimization_mode.o3? && @single_module
+      @optimization_mode.o3? && (@single_module || @release_split)
+    end
+
+    # ris: the cache's object store, shared by every program: an object
+    # named by the digest of its unit's bitcode and the codegen flags. Two
+    # programs whose unit for a type has the same bitcode get the same
+    # object, so std's types are optimised once per cache, not per program.
+    # nil when the build emits more than objects.
+    def object_store : String?
+      return nil unless @emit_targets.none?
+      @object_store ||= begin
+        dir = File.join(CacheDir.instance.dir, CacheDir::OBJECT_STORE)
+        Dir.mkdir_p(dir)
+        dir
+      end
+    rescue File::Error
+      nil
+    end
+
+    @object_store : String?
+
+    def object_store_key(bitcode : Bytes) : String
+      digest = ::Crystal::Digest::MD5.new
+      digest.update(current_bc_flags.to_slice)
+      digest.update(optimization_mode.suffix.to_slice)
+      digest.update(bitcode)
+      "#{digest.final.hexstring}-#{bitcode.size}"
     end
 
     private def new_program(sources)
@@ -2963,9 +2997,12 @@ module Iyi
       raise Error.new("file '#{Iyi.relative_filename(source.filename)}' is not a valid #{language} source file: #{ex.message}")
     end
 
+    private def current_bc_flags
+      "#{@codegen_target}|#{@mcpu}|#{@mattr}|#{@link_flags}|#{@mcmodel}"
+    end
+
     private def bc_flags_changed?(output_dir)
       bc_flags_changed = true
-      current_bc_flags = "#{@codegen_target}|#{@mcpu}|#{@mattr}|#{@link_flags}|#{@mcmodel}"
       bc_flags_filename = "#{output_dir}/bc_flags#{optimization_mode.suffix}"
       if File.file?(bc_flags_filename)
         previous_bc_flags = File.read(bc_flags_filename).strip
@@ -4011,8 +4048,14 @@ module Iyi
       def compile(isolate_context = false)
         if must_compile?
           isolate_module_context if isolate_context
+          stored = compiler.object_store.try do |store|
+            File.join(store, compiler.object_store_key(@memory_buffer.not_nil!.to_slice) + @object_extension)
+          end
           update_bitcode_cache
-          compile_to_object
+          unless stored && take_stored_object(stored)
+            compile_to_object
+            store_object(stored) if stored
+          end
         else
           @reused_previous_compilation = true
         end
@@ -4072,6 +4115,43 @@ module Iyi
         # Create the .bc file (for next compilations)
         File.write(bc_name, memory_buffer.to_slice)
         memory_buffer.dispose
+      end
+
+      # ris: the object another program (or an earlier build of this one)
+      # wrote for the same bitcode and flags; false when there is none or
+      # it is not an object.
+      private def take_stored_object(stored : String) : Bool
+        return false unless File.exists?(stored)
+        temporary = temporary_object_name
+        File.delete?(temporary)
+        begin
+          File.link(stored, temporary)
+        rescue File::Error
+          FileUtils.cp(stored, temporary)
+        end
+        File.rename(temporary, object_name)
+        if File.size(object_name) > 0 && object_file_intact?
+          File.touch(stored)
+          return true
+        end
+        File.delete?(object_name)
+        File.delete?(stored)
+        false
+      rescue File::Error
+        false
+      end
+
+      # Publishes the new object under its key; a link then a rename, so a
+      # reader never sees half a file.
+      private def store_object(stored : String) : Nil
+        temporary = "#{stored}.#{Process.pid}.#{object_id}.tmp"
+        begin
+          File.link(object_name, temporary)
+        rescue File::Error
+          FileUtils.cp(object_name, temporary)
+        end
+        File.rename(temporary, stored)
+      rescue File::Error
       end
 
       private def compile_to_object

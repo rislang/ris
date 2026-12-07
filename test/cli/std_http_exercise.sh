@@ -255,7 +255,7 @@ mutations_report() { # every answer, in the order the mutations were made
 }
 mutate "a status parsed as zero" '{code, reason}' '{0, reason}'
 mutate "header names compared by case" 'ca = ca + 32_u8 if ca >= 65_u8 && ca <= 90_u8' 'ca = ca + 0_u8 if ca >= 65_u8 && ca <= 90_u8'
-mutate "a chunked body left as it came" 'body = decode_chunked(body)' 'body = body + ""'
+mutate "a chunked body left as it came" 'body = HTTP.decode_chunked(body)' 'body = body + ""'
 mutate "a server that forgets keep-alive" 'socket.write(format_response(response, head, closing)).is_a?(Int32) && !closing' 'socket.write(format_response(response, head, closing)).is_a?(Int32) && false'
 mutate "a block's Connection: close dropped" 'closing = true if HTTP.has_token?(said, "close")' ''
 mutate "Connection read as one value" 'close = HTTP.has_token?(conn, "close") || (version' 'close = HTTP.same_name?(HTTP.trim(conn), "close") || (version'
@@ -347,7 +347,7 @@ mutate "a client that reads an answer with a length to the close" 'return BodyRe
 mutate "a client that reads a chunked answer to the close" 'return BodyReader.new(conn, BodyReader::CHUNKED, 0_i64, unlimited)' 'return BodyReader.new(conn, BodyReader::CLOSE, 0_i64, unlimited)'
 mutate "an absolute-form target handed on whole" 'if authority = HTTP.absolute_form(target)' 'if authority = nil.as(Int32?)'
 mutate "a caller's length written beside a body it does not measure" 'unless head || response.status == 304' 'unless true'
-mutate "a caller's chunked framing written beside a length" 'raise "HTTP: #{name} is not written; the body goes with its length" if HTTP.same_name?(name, "Transfer-Encoding")' ''
+mutate "a caller's chunked framing written beside a length" 'raise "HTTP: #{name} is not written; the body goes with its length" if lower == "transfer-encoding"' ''
 mutate "a line's search kept as a place in a buffer that moves" 'searched = at - @start' 'searched = at'
 mutate "a connection handed over and left open past the listener's close" 'conn.held { takeover.call(socket, leftover) }' 'takeover.call(socket, leftover)'
 mutate "a block's unread body read for as long as it comes" 'reader.drain(MAX_DRAIN.to_i64)' 'reader.drain(9223372036854775807_i64)'
@@ -683,6 +683,9 @@ h2_frames_breaks "a broken body's 400 closed on at once" linger_body \
 # where that is named. The copies are built as the others here are (later,
 # above) and run MUT_JOBS at a time, each against servers of its own; the
 # answers are printed in order once all have ended.
+# The close server (close_round) lives in test/full/http_close.sh now:
+# these copies have nothing to run against here, so each says "skipped".
+close_ready=0
 close_n=0
 close_pids=""
 mkdir -p "$WORK/closeres"
