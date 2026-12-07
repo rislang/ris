@@ -632,7 +632,9 @@ case "$(uname -s)" in
     # `lseek` is std/file's `pos`, which the exercise asks a file for to
     # prove std/io's `Memory#pos` answers the same type. `fstat64` is the
     # runtime's read asking whether standard input is a regular file.
-    allowed_symbols="$FLOOR_BASE_DARWIN accept bind chmod close connect fstat64 getsockname listen lseek open recv send setsockopt socket unlink"
+    # `fcntl` makes `IyiIO.pipe`'s ends close-on-exec and nonblocking;
+    # `bzero` is LLVM's spelling of a release build's zero-fill loop.
+    allowed_symbols="$FLOOR_BASE_DARWIN accept bind bzero chmod close connect fcntl fstat64 getsockname listen lseek open recv send setsockopt socket unlink"
     ;;
 esac
 if [ -n "$DUMPBIN" ]; then

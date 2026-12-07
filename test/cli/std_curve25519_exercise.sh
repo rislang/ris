@@ -67,7 +67,7 @@ build_and_run() {
     status=1
     return 1
   fi
-  "$WORK/$name" >"$WORK/$name.out" 2>&1
+  "$WORK/$name" ${CURVE_ARGS:-} >"$WORK/$name.out" 2>&1
   local exit_code=$?
   sed 's/^/  /' "$WORK/$name.out"
   if [ "$exit_code" -ne 0 ]; then
@@ -102,14 +102,14 @@ done
 # took about 25 seconds of the run on the machine this was written on.
 echo
 echo "== the release program, the 1,000,000 iterations included"
-build_and_run "release" curve-release --release >/dev/null
+CURVE_ARGS=million build_and_run "release" curve-release --release >/dev/null
 if ! grep -q "ALL CHECKS PASSED" "$WORK/curve-release.out" 2>/dev/null; then
   echo "release: ALL CHECKS PASSED missing"
   sed 's/^/  /' "$WORK/curve-release.out" | tail -3
   status=1
 elif [ -n "${RIS_SHARE_EXERCISE:-}" ]; then
-  # The gate's one plain program runs 1 and 1,000: the millionth takes
-  # 25 s and needs --release; a run of this script alone checks it.
+  # The gate's one shared program runs 1 and 1,000: the millionth takes
+  # 25 s, so only a run of this script alone asks for it.
   echo "  ALL CHECKS PASSED (the gate's plain program: 1,000 iterations)"
 elif ! grep -qF "1, 1,000 and 1,000,000 iterations" "$WORK/curve-release.out"; then
   echo "release: the 1,000,000-iteration vector did not run"

@@ -7,6 +7,10 @@ import tempfile
 
 RIS = Path(os.environ.get("RIS", "./bin/ris")).resolve()
 
+# Each `with` block below builds in its own directory and needs nothing
+# the others make, so they run four at a time: one after another they
+# took 28 s alone and past the 60 s limit in a loaded gate.
+CASES = r"""
 with tempfile.TemporaryDirectory(prefix="ris-iyimod-tape-") as directory:
     work = Path(directory)
     (work / "app").mkdir()
@@ -665,3 +669,27 @@ puts "#{instance_sizeof(TlsClient)} #{offsetof(TlsClient, @writer)}"
         outs.append(ran.stdout)
     assert outs[0] == outs[1], outs
     print("runs     iyimod_tape (an included module's fields keep their layout)")
+"""
+
+
+def run_case(start, text):
+    # Padded so a traceback names this file's own line.
+    exec(compile("\n" * start + text, __file__, "exec"), dict(globals()))
+
+
+if __name__ == "__main__":
+    import multiprocessing
+    from concurrent.futures import ProcessPoolExecutor
+    # CASES starts on the line after its opening quotes.
+    offset = open(__file__).read().split("CASES = r", 1)[0].count("\n")
+    lines = CASES.split("\n")
+    blocks, start = [], None
+    for i, line in enumerate(lines):
+        if line.startswith("with tempfile.TemporaryDirectory("):
+            if start is not None:
+                blocks.append((offset + start, "\n".join(lines[start:i])))
+            start = i
+    blocks.append((offset + start, "\n".join(lines[start:])))
+    with ProcessPoolExecutor(4, mp_context=multiprocessing.get_context("fork")) as pool:
+        for job in [pool.submit(run_case, at, text) for at, text in blocks]:
+            job.result()

@@ -78,8 +78,10 @@ assert_str shared_hex("a546e36bf0527c9d3b16154b82465edd62144c0ac1fc5a18506a2244b
 puts "  two vectors, the masked bit, a non-canonical u, the clamp"
 
 # RFC 7748 §5.2's iteration: k = X25519(k, u), u = the old k, from k = u =
-# 9. The millionth is a release build's only: about 25 seconds there on
-# the machine this was written on, and minutes in a plain build.
+# 9. The millionth is a release build's only, and only when asked with the
+# argument `million`: about 25 seconds there on the machine this was written
+# on, and minutes in a plain build. The gate's shared release program runs
+# 1,000, so it fits its 60 s.
 puts "\n== x25519 iterated (rfc 7748 section 5.2)"
 # k and u are refilled each round: what a round makes ends with it.
 nine = b("0900000000000000000000000000000000000000000000000000000000000000")
@@ -87,7 +89,8 @@ k = Array(UInt8).new(32)
 u = Array(UInt8).new(32)
 nine.each_byte { |byte| k << byte; u << byte }
 iterations = 0
-rounds = {{ flag?(:release) ? 1_000_000 : 1000 }}
+million = {{ flag?(:release) }} && Program.args.size > 0 && Program.args[0] == "million"
+rounds = million ? 1_000_000 : 1000
 while iterations < rounds
   r = X25519.shared(k.view, u.view).or_panic
   u.clear
@@ -97,15 +100,13 @@ while iterations < rounds
   iterations = iterations + 1
   assert_str "422c8e7a6227d7bca1350b3e2bb7279f7897b87bb6854b783c60e80311ae3079", hex(r), "rfc 7748 after one iteration" if iterations == 1
   assert_str "684cf59ba83309552800ef566f2f4d3c1c3887c49360e3875f2eb94d99532c51", hex(r), "rfc 7748 after 1,000 iterations" if iterations == 1000
-  {% if flag?(:release) %}
-    assert_str "7c3911e0ab2586fd864497297e575e6f3bc601c0883c30df5f4dd2d24f665424", hex(r), "rfc 7748 after 1,000,000 iterations" if iterations == 1_000_000
-  {% end %}
+  assert_str "7c3911e0ab2586fd864497297e575e6f3bc601c0883c30df5f4dd2d24f665424", hex(r), "rfc 7748 after 1,000,000 iterations" if iterations == 1_000_000
 end
-{% if flag?(:release) %}
+if million
   puts "  1, 1,000 and 1,000,000 iterations"
-{% else %}
-  puts "  1 and 1,000 iterations (1,000,000 in a release build)"
-{% end %}
+else
+  puts "  1 and 1,000 iterations (1,000,000 in a release build run with million)"
+end
 
 puts "\n== x25519 diffie-hellman (rfc 7748 section 6.1)"
 alice = b("77076d0a7318a57d3c16c17251b26645df4c2f87ebc0992ab177fba51db92c2a")

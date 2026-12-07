@@ -290,7 +290,11 @@ if len(cases) != len(got):
     bad.append((-1, f"{len(cases)} cases, {len(got)} answers"))
 for i, (case, sig) in enumerate(zip(cases, got)):
     path, scheme, h, msg = case.split(" ")
-    key = keys.setdefault(path, serialization.load_pem_private_key(open(path, "rb").read(), None))
+    # Loaded once a key: setdefault's argument would load (and check) it
+    # for every case, 20 s of the 60 this exercise has.
+    if path not in keys:
+        keys[path] = serialization.load_pem_private_key(open(path, "rb").read(), None)
+    key = keys[path]
     sizes.add(key.key_size)
     msg = bytes.fromhex(msg)
     try:

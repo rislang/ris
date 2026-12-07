@@ -571,10 +571,14 @@ PY
   # The rules of the whole function, not of the address: a row past it
   # applied. LLVM 23 can preserve beta and lose alpha instead: either
   # caller lost is this unwind defect, at lines 11 and 15 respectively.
+  # aarch64's LLVM writes no rows after the prologue (no epilogue CFI),
+  # so a row past the address carries the same rules there: x86_64 only.
+  if [ "$(uname -m)" != aarch64 ]; then
   prove_broken "a row past the address applied" "a frame at deep.ri:1[15]" \
     '          loc = loc &+ (op & 0x3f).to_u64 &* code_align
           return true if loc > target' \
     '          loc = loc &+ (op & 0x3f).to_u64 &* code_align'
+  fi
   # A caller's frame looked up by its return address, which after a call
   # that does not return is the next function's first byte.
   prove_broken "a return address looked up as itself" "a frame at deep.ri:11" \

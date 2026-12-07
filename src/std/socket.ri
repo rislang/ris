@@ -2243,14 +2243,24 @@ pub struct IyiSocket
   # A `sockaddr_un`: the family, then the path and its NUL. The room for
   # the path is the platform's - 104 bytes on darwin, 108 elsewhere - and a
   # longer one is refused rather than cut, since a cut path is another
-  # path.
+  # path. darwin's address starts with its length (`sun_len`), then a
+  # one-byte family, as `address_bytes` writes its own.
   def self.make_sockaddr_un(path: String) -> String
     size = path.bytesize
     raise "a unix socket path is empty" if size == 0
-    raise "a unix socket path is #{size} bytes, and the platform's limit is 107" if size >= 108
+    {% if flag?(:darwin) %}
+      raise "a unix socket path is #{size} bytes, and the platform's limit is 103" if size >= 104
+    {% else %}
+      raise "a unix socket path is #{size} bytes, and the platform's limit is 107" if size >= 108
+    {% end %}
     String.build(112) do |writer|
-      writer.push(AF_UNIX.to_u8)
-      writer.push(0_u8)
+      {% if flag?(:darwin) %}
+        writer.push(106_u8)
+        writer.push(AF_UNIX.to_u8)
+      {% else %}
+        writer.push(AF_UNIX.to_u8)
+        writer.push(0_u8)
+      {% end %}
       path.each_byte do |byte|
         raise "a unix socket path has a NUL byte" if byte == 0_u8
         writer.push(byte)

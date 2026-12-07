@@ -505,6 +505,13 @@ par cache_step refuses "a trailing colon" addr_trailing "a trailing colon" \
   "IyiSocket.parse_ipv6(\"1::2:\")"
 par cache_step refuses "a unix socket path past the platform's room" unix_long "is 300 bytes, and the platform's limit is" \
   "IyiSocket.listen_unix(\"/\" * 300).local_address"
+# darwin's sun_path holds 104 bytes with its NUL; a 105-byte path was
+# taken there by Linux's limit and cut by the kernel to another path.
+case "$(uname -s)" in
+  Darwin)
+    par cache_step refuses "a unix socket path past darwin's room" unix_darwin "is 105 bytes, and the platform's limit is 103" \
+      "IyiSocket.listen_unix(\"/\" * 105).local_address" ;;
+esac
 par cache_step refuses "a negative timeout" timeout_negative "negative timeout: -1" \
   "IyiSocket.listen(0).read_timeout_ms = -1"
 par cache_step refuses "an empty unix socket path" unix_empty "a unix socket path is empty" \

@@ -495,8 +495,11 @@ rimod_step() {
 mkdir -p "$WORK/r1/mods"
 if (cd "$WORK/r1" && "$RIS" build --emit-rimod mods -o from-source "$EXERCISE" \
   && "$RIS" build --use-rimod mods -o from-artifact "$EXERCISE") >"$WORK/r1/build.log" 2>&1; then
-  "$WORK/r1/from-source" >"$WORK/r1/source.out" 2>&1
-  "$WORK/r1/from-artifact" >"$WORK/r1/artifact.out" 2>&1
+  # darwin prints a caught panic's frames, each with its binary's name
+  # and a randomized address: the two runs differ there and nowhere else.
+  frames='^[0-9]+ +[^ ]+ +0x[0-9a-f]+ '
+  "$WORK/r1/from-source" 2>&1 | grep -Ev "$frames" >"$WORK/r1/source.out"
+  "$WORK/r1/from-artifact" 2>&1 | grep -Ev "$frames" >"$WORK/r1/artifact.out"
   if cmp -s "$WORK/r1/source.out" "$WORK/r1/artifact.out" && grep -q "ALL CHECKS PASSED" "$WORK/r1/artifact.out"; then
     echo "  built from its artifacts, the exercise prints what it prints from source"
   else
