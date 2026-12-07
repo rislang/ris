@@ -511,7 +511,7 @@ PY
 # build_oracle <binary> <dir>: the messages of the spec built by <binary>
 # into <dir>, and Python's verdict on them.
 build_oracle() {
-  rm -rf "$2/built"
+  rm -rf "$2/built" "$2/built.txt" "$2/built.err"
   mkdir -p "$2/built"
   "$1" build "$2/spec.txt" "$2/built" >"$2/built.txt" 2>"$2/built.err" || { echo "  the build stopped: $(tail -1 "$2/built.err")"; return 1; }
   "$PY" "$WORK/check_build.py" "$2"
@@ -832,6 +832,9 @@ prove_oracle() {
   if [ "$5" = build ]; then
     build_oracle "$WORK/mail-broken" "$WORK/oracle" >"$WORK/omut.out" 2>&1
   else
+    # Over 1 MiB, so a proof job's WORK shares it with the other jobs
+    # (proof_jobs.sh): removed first, or they write into one file.
+    rm -f "$WORK/codec_got.txt"
     "$WORK/mail-broken" codec "$WORK/codec_cases.txt" >"$WORK/codec_got.txt" 2>&1
     "$PY" "$WORK/check_codec.py" "$WORK" >"$WORK/omut.out" 2>&1
   fi

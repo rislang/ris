@@ -96,9 +96,27 @@ def run(header, block, scratch, index):
         out, _ = job.communicate(timeout=limit)
         code = job.returncode
     except subprocess.TimeoutExpired:
-        os.killpg(job.pid, signal.SIGKILL)
-        out, _ = job.communicate()
+        # TERM first, so exercises.sh names what it was running; then
+        # KILL to every process of the job's session: a `timeout` makes a
+        # process group of its own, which killpg missed, and its children
+        # kept the pipe open (a 300 s limit took 576 s on macOS).
+        os.killpg(job.pid, signal.SIGTERM)
+        try:
+            job.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            pass
+        subprocess.run(["pkill", "-KILL", "-s", str(job.pid)],
+                       stderr=subprocess.DEVNULL)
+        try:
+            out, _ = job.communicate(timeout=10)
+        except subprocess.TimeoutExpired:
+            job.kill()
+            out = ""
         out += f"FAILED   timeout after {limit}s: {name(block)}\n"
+        # The exercises' own log is a file the block reads at its end.
+        for log in sorted(tmp.glob("ris-exercises.*")):
+            out += "".join(f"    {line}\n" for line in
+                           log.read_text(errors="replace").splitlines()[-30:])
         code = 1
     TIMES.append((time.monotonic() - t0, name(block)))
     return code, out
