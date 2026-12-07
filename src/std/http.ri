@@ -3823,8 +3823,10 @@ pub class HTTPClient
   # still work, but their caller-owned transports cannot enter the pool.
   MAX_POOLED = 16
   @transports: Array(RisHttpClientExchange)
-  # The kept connections, a key's together: a few origins, scanned.
-  @idle: Array({String, Conn})
+  # The kept connections, a key's together: a few origins, scanned. A
+  # key is its start and size in @idle_keys, not a view of it: an answer
+  # holding a connection then holds nothing `close` clears.
+  @idle: Array({Int32, Int32, Conn})
   @idle_keys: String::Builder
   @limit: Int32
   @timeout_ms: Int32
@@ -3872,7 +3874,7 @@ pub class HTTPClient
     raise "HTTP: a timeout of #{@timeout_ms} ms" if @timeout_ms < 0
     raise "HTTP: a client keeps 0 to #{TlsSession::MAX_TICKETS} tickets an origin, not #{@origin_tickets}" if @origin_tickets < 0 || @origin_tickets > TlsSession::MAX_TICKETS
     raise "HTTP: a client keeps 0 or more tickets, not #{@tickets}" if @tickets < 0
-    @idle = [] of {String, Conn}
+    @idle = [] of {Int32, Int32, Conn}
     @idle_keys = String::Builder.new(256)
     @limit = idle
     transports = Array(RisHttpClientExchange).new(MAX_POOLED)
@@ -3982,7 +3984,7 @@ pub class HTTPClient
   # Every idle connection closed. The client may be used after; it opens
   # new ones.
   def close -> Nil
-    @idle.each { |kept| kept[1].close }
+    @idle.each { |kept| kept[2].close }
     @idle.clear
     @idle_keys.clear
   end
@@ -3997,8 +3999,8 @@ pub class HTTPClient
   protected def take(key: String, tls: TlsConfig? = nil) -> Conn?
     at = @idle.size - 1
     while at >= 0
-      if @idle[at][0] == key
-        conn = @idle.delete_at(at)[1]
+      if idle_key?(@idle[at], key)
+        conn = @idle.delete_at(at)[2]
         h2 = conn.h2
         under = conn.made_under
         if (h2 && !h2.usable?) || (tls && !(under && under.same?(tls)))
@@ -4069,14 +4071,18 @@ pub class HTTPClient
       return
     end
     count = 0
-    @idle.each { |kept| count = count + 1 if kept[0] == key }
+    @idle.each { |kept| count = count + 1 if idle_key?(kept, key) }
     if count >= @limit
       conn.close
       return
     end
     start = @idle_keys.bytesize
     @idle_keys << key
-    @idle << {@idle_keys.finish[start, key.bytesize], conn}
+    @idle << {start, key.bytesize, conn}
+  end
+
+  private def idle_key?(kept: {Int32, Int32, Conn}, key: String) -> Bool
+    kept[1] == key.bytesize && @idle_keys.finish[kept[0], kept[1]] == key
   end
 
   # The most configurations HTTPS records make an origin hold - a

@@ -3209,7 +3209,13 @@ class Iyi::TapeShrinkChecker
     checked.stores.each do |source, source_path, destination, destination_path|
       input = actuals[source]? || EMPTY
       output = actuals[destination]? || EMPTY
-      roots = source_roots(input).flat_map { |r| aliases(r, env) }.uniq
+      # An object's field path names its own field, not one of an object
+      # it keeps (a Part keeping its Multipart, std/http's next_part).
+      roots = if object_actual?(node, source) && !input.roots.empty?
+                input.roots.flat_map { |r| aliases(r, env) }.uniq
+              else
+                source_roots(input).flat_map { |r| aliases(r, env) }.uniq
+              end
       incoming_roots = contract_roots(roots, [source_path], env)
       # A local Array is a view of its allocation, as a summary
       # translates it: with only its roots the store went nowhere.
@@ -3218,6 +3224,14 @@ class Iyi::TapeShrinkChecker
       store(destinations, Value.new(incoming_roots, input.views), call_env,
         node, replace: false)
     end
+  end
+
+  # Whether a call's actual *index* (0: the receiver) is a class instance.
+  private def object_actual?(node : ASTNode, index : Int32) : Bool
+    return false if @text_only || !node.is_a?(Call)
+    actual = index == 0 ? node.obj : node.args[index - 1]?
+    type = one_class(actual.try(&.type?))
+    !type.nil? && class_instance?(type)
   end
 
   private def summary_marked?(target : Def) : Bool
@@ -3963,8 +3977,21 @@ class Iyi::TapeShrinkChecker
                 # Where the receiver points before this call: a store of
                 # one argument made it alias that argument (a parameter),
                 # and the next argument then went into the parameter.
-                self_destinations ||= receiver.roots.flat_map { |r| aliases(r, call_env) }.uniq
-                store(self_destinations, input, call_env, node, replace: false)
+                # A class instance keeps the input in itself, not in what
+                # it already keeps, and keeps it as a view: as roots in its
+                # slot the object would alias it, and the next store into
+                # it would go there too (a Part kept its Multipart, which
+                # kept a BodyReader of the caller's text: next_part's
+                # store into the Part went into that text, from
+                # std/http's artifact).
+                if (owner = one_class(node.obj.try(&.type?))) && class_instance?(owner)
+                  store(receiver.roots, Value.new([] of UInt64,
+                    input.views + input.roots.map { |r| view(r) },
+                    input.procs, input.unknown_proc), call_env, node, replace: false)
+                else
+                  self_destinations ||= receiver.roots.flat_map { |r| aliases(r, call_env) }.uniq
+                  store(self_destinations, input, call_env, node, replace: false)
+                end
               end
               if bits & TapeCallGraph::Contract::RESULT != 0
                 # Only a text answer is a view of those fields: a struct
@@ -4010,9 +4037,15 @@ class Iyi::TapeShrinkChecker
             # callee shrank is the callee's to refill, as its summary
             # would replace it: a reader's entry naming its cleared
             # `@pax` holds the new views, born after the call's shrinks.
-            own = receiver.roots.flat_map { |r| aliases(r, env) }.uniq
-            if !@text_only && !own.empty? &&
-               checked.parameters[0]?.try { |b| b & TapeCallGraph::Contract::SHRINK != 0 }
+            # So are an object argument's (a Part next_part refills).
+            own = [] of UInt64
+            checked.parameters.each_with_index do |bits, i|
+              next unless bits & TapeCallGraph::Contract::SHRINK != 0
+              next unless i == 0 || object_actual?(node, i)
+              own.concat((actuals[i]? || EMPTY).roots.flat_map { |r| aliases(r, env) })
+            end
+            own.uniq!
+            if !@text_only && !own.empty?
               own.each { |r| @contract_refills[r] = @uses.size }
               keys = call_env.slots.keys.select do |key|
                 contains_root?(own, key) &&
