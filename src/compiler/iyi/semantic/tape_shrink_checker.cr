@@ -199,6 +199,20 @@ class Iyi::TapeShrinkChecker
     @parents[root]?.try { |parent| copied_root?(parent[0]) } || false
   end
 
+  # Where an opaque contract call last shrank this field's owner: a field
+  # read back without a recorded store was refilled by that callee, so
+  # it holds nothing from before the call (std/yaml's parse_all setting
+  # `@error`, as its summary's store would say).
+  @contract_refills = Hash(UInt64, Int32).new
+
+  private def refilled_at(root : UInt64) : Int32
+    at = @contract_refills[root]? || 0
+    if parent = @parents[root]?
+      at = Math.max(at, refilled_at(parent[0]))
+    end
+    at
+  end
+
   private def read_back(v : Value, type : Type?, env : Env) : Value
     return v unless type && @checking
     unresolved = v.roots.select do |r|
@@ -213,7 +227,7 @@ class Iyi::TapeShrinkChecker
         end
       end
     end
-    born = unresolved.min_of { |r| root_birth(r) }
+    born = unresolved.min_of { |r| Math.max(root_birth(r), refilled_at(r)) }
     return v if candidates.empty?
     Value.new((v.roots - unresolved + candidates).uniq,
       (v.views.reject { |view| unresolved.includes?(view.root) } +
@@ -1486,6 +1500,7 @@ class Iyi::TapeShrinkChecker
         end
         @uses.clear
         @shrinks.clear
+        @contract_refills.clear
         @returns = EMPTY
         @yield_values = [] of Value
         @yield_slots = Hash(UInt64, Value).new
@@ -1751,6 +1766,7 @@ class Iyi::TapeShrinkChecker
     @root_sets.clear
     @uses.clear
     @shrinks.clear
+    @contract_refills.clear
     @marks.clear
     @late_pairs.clear
     @returns = EMPTY
@@ -3193,7 +3209,13 @@ class Iyi::TapeShrinkChecker
     checked.stores.each do |source, source_path, destination, destination_path|
       input = actuals[source]? || EMPTY
       output = actuals[destination]? || EMPTY
-      roots = source_roots(input).flat_map { |r| aliases(r, env) }.uniq
+      # An object's field path names its own field, not one of an object
+      # it keeps (a Part keeping its Multipart, std/http's next_part).
+      roots = if object_actual?(node, source) && !input.roots.empty?
+                input.roots.flat_map { |r| aliases(r, env) }.uniq
+              else
+                source_roots(input).flat_map { |r| aliases(r, env) }.uniq
+              end
       incoming_roots = contract_roots(roots, [source_path], env)
       # A local Array is a view of its allocation, as a summary
       # translates it: with only its roots the store went nowhere.
@@ -3202,6 +3224,14 @@ class Iyi::TapeShrinkChecker
       store(destinations, Value.new(incoming_roots, input.views), call_env,
         node, replace: false)
     end
+  end
+
+  # Whether a call's actual *index* (0: the receiver) is a class instance.
+  private def object_actual?(node : ASTNode, index : Int32) : Bool
+    return false if @text_only || !node.is_a?(Call)
+    actual = index == 0 ? node.obj : node.args[index - 1]?
+    type = one_class(actual.try(&.type?))
+    !type.nil? && class_instance?(type)
   end
 
   private def summary_marked?(target : Def) : Bool
@@ -3947,8 +3977,21 @@ class Iyi::TapeShrinkChecker
                 # Where the receiver points before this call: a store of
                 # one argument made it alias that argument (a parameter),
                 # and the next argument then went into the parameter.
-                self_destinations ||= receiver.roots.flat_map { |r| aliases(r, call_env) }.uniq
-                store(self_destinations, input, call_env, node, replace: false)
+                # A class instance keeps the input in itself, not in what
+                # it already keeps, and keeps it as a view: as roots in its
+                # slot the object would alias it, and the next store into
+                # it would go there too (a Part kept its Multipart, which
+                # kept a BodyReader of the caller's text: next_part's
+                # store into the Part went into that text, from
+                # std/http's artifact).
+                if (owner = one_class(node.obj.try(&.type?))) && class_instance?(owner)
+                  store(receiver.roots, Value.new([] of UInt64,
+                    input.views + input.roots.map { |r| view(r) },
+                    input.procs, input.unknown_proc), call_env, node, replace: false)
+                else
+                  self_destinations ||= receiver.roots.flat_map { |r| aliases(r, call_env) }.uniq
+                  store(self_destinations, input, call_env, node, replace: false)
+                end
               end
               if bits & TapeCallGraph::Contract::RESULT != 0
                 # Only a text answer is a view of those fields: a struct
@@ -3972,6 +4015,15 @@ class Iyi::TapeShrinkChecker
                   end.uniq
                   call_result = merge(call_result,
                     Value.new([] of UInt64, fields.map { |f| view(f) }))
+                elsif paths = checked.results[i]?
+                  # Any other answer holds only the argument's fields the
+                  # contract names, not the whole argument, as a summary
+                  # answers (a `String?` header, an exchange's Hash):
+                  # what the callee cleared elsewhere is no part of it.
+                  fields = input.roots.flat_map do |root|
+                    paths.map { |path| path.reduce(root) { |r, name| field_root(r, name) } }
+                  end.uniq
+                  call_result = merge(call_result, Value.new([] of UInt64, fields.map { |f| view(f) }))
                 else
                   call_result = merge(call_result, input)
                 end
@@ -3981,6 +4033,31 @@ class Iyi::TapeShrinkChecker
             # shrinking, as a summarized call does: a view it hands back
             # is born after them, not before.
             contract_stores(checked, actuals, env, call_env, node)
+            # What the receiver's own fields view of its own storage the
+            # callee shrank is the callee's to refill, as its summary
+            # would replace it: a reader's entry naming its cleared
+            # `@pax` holds the new views, born after the call's shrinks.
+            # So are an object argument's (a Part next_part refills).
+            own = [] of UInt64
+            checked.parameters.each_with_index do |bits, i|
+              next unless bits & TapeCallGraph::Contract::SHRINK != 0
+              next unless i == 0 || object_actual?(node, i)
+              own.concat((actuals[i]? || EMPTY).roots.flat_map { |r| aliases(r, env) })
+            end
+            own.uniq!
+            if !@text_only && !own.empty?
+              own.each { |r| @contract_refills[r] = @uses.size }
+              keys = call_env.slots.keys.select do |key|
+                contains_root?(own, key) &&
+                  call_env.slots[key].views.any? { |v| contains_root?(own, v.root) }
+              end
+              keys.each do |key|
+                contents = call_env.slots[key]
+                call_env.slots[key] = Value.new(contents.roots,
+                  contents.views.map { |v| contains_root?(own, v.root) ? view(v.root) : v },
+                  contents.procs, contents.unknown_proc)
+              end
+            end
           end
         elsif summary
           # A proc obtained from a summary can execute a body outside

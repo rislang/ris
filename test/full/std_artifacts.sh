@@ -52,7 +52,7 @@ one() {
       # builds release too).
       local mode=()
       case "$name" in
-        std_big_exercise | std_bzip2_exercise) mode=(--release) ;;
+        std_big_exercise | std_bzip2_exercise | std_tar_exercise) mode=(--release) ;;
       esac
       mkdir -p "$work/mods"
       if ! (cd "$work" &&
@@ -75,10 +75,23 @@ one() {
         echo "unconsumable $name: $(printf '%s' "$said" | cut -c1-140)"
         return
       fi
-      "$work/from-source" >"$work/source.out" 2>&1
-      local s=$?
-      "$work/from-artifact" >"$work/artifact.out" 2>&1
-      local a=$?
+      # std_http waits on real timeouts, some 16 s a run: its two runs
+      # go side by side (its servers take free ports), or the job's two
+      # builds and two runs pass the 60 s limit.
+      local s a
+      if [ "$name" = std_http_exercise ]; then
+        "$work/from-source" >"$work/source.out" 2>&1 &
+        local pid=$!
+        "$work/from-artifact" >"$work/artifact.out" 2>&1
+        a=$?
+        wait "$pid"
+        s=$?
+      else
+        "$work/from-source" >"$work/source.out" 2>&1
+        s=$?
+        "$work/from-artifact" >"$work/artifact.out" 2>&1
+        a=$?
+      fi
       if [ "$s" -ne "$a" ]; then
         local out="$work/source.out"
         [ "$a" -ne 0 ] && out="$work/artifact.out"

@@ -487,3 +487,181 @@ S.close
         out = subprocess.check_output([str(work / "out")], text=True)
         assert out == "true\n", out
     print("runs     iyimod_tape (a constant made by an artifact's def)")
+
+# A reader's entry holds its cleared `@pax`: from the artifact the
+# entry's slot kept the view born before the next call's clear and the
+# loop's second next_entry was refused (std/tar's TarReader).
+with tempfile.TemporaryDirectory(prefix="ris-iyimod-refill-") as directory:
+    work = Path(directory)
+    main = work / "main.ri"
+    main.write_text('''module main
+import std/tar::{TarReader, TarError}
+import std/io::{Memory}
+def listed(data: String) -> Array(String)
+  out = [] of String
+  source = Memory.new(data)
+  r = TarReader.new(source)
+  while true
+    e = r.next_entry
+    raise "refused: #{e.message}" if e.is_a?(TarError)
+    break unless e
+    body = e.read_all
+    raise "refused: #{body.message}" if body.is_a?(TarError)
+    out << e.name.copy_to(Program.tape)
+  end
+  out
+end
+puts listed("\\0" * 1024).size
+''')
+    for option in ("--emit-rimod", "--use-rimod"):
+        built = subprocess.run(
+            [str(RIS), "build", option, "mods", "-o", "out", str(main)],
+            cwd=work, text=True, stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT)
+        assert built.returncode == 0, (option, built.stdout[-800:])
+        out = subprocess.check_output([str(work / "out")], text=True)
+        assert out == "0\n", out
+    print("runs     iyimod_tape (a reader's entry refilled past a clear)")
+
+# A field read back after an opaque call that shrank its owner: the
+# callee refilled it (std/yaml's parse_all setting `@error`), so it holds
+# no view from before the call's clear of `@buffer`.
+with tempfile.TemporaryDirectory(prefix="ris-iyimod-readback-") as directory:
+    work = Path(directory)
+    main = work / "main.ri"
+    main.write_text('''module main
+import std/yaml::{TapeParser}
+def first_read(parser: TapeParser) -> Int32
+  docs = parser.parse_all
+  raise "refused with #{parser.error.inspect}" if docs.nil?
+  docs.size
+end
+p = TapeParser.new("a: 1\\n")
+puts first_read(p)
+''')
+    for option in ("--emit-rimod", "--use-rimod"):
+        built = subprocess.run(
+            [str(RIS), "build", option, "mods", "-o", "out", str(main)],
+            cwd=work, text=True, stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT)
+        assert built.returncode == 0, (option, built.stdout[-800:])
+        out = subprocess.check_output([str(work / "out")], text=True)
+        assert out == "1\n", out
+    print("runs     iyimod_tape (a field read back past an opaque clear)")
+
+# A value answer (a `String?` header, a Hash) holds only the fields its
+# contract names: merged as the whole receiver, an exchange's answer kept
+# views of fields a later call grew (std/http's client from artifacts).
+with tempfile.TemporaryDirectory(prefix="ris-iyimod-answer-") as directory:
+    work = Path(directory)
+    main = work / "main.ri"
+    main.write_text('''module main
+import std/http::{HTTP}
+if Program.args.size > 5
+  puts HTTP.get("http://127.0.0.1:9/").or_panic.body
+end
+puts "built"
+''')
+    for option in ("--emit-rimod", "--use-rimod"):
+        built = subprocess.run(
+            [str(RIS), "build", "--no-codegen", option, "mods", "-o", "out",
+             str(main)], cwd=work, text=True, stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT)
+        assert built.returncode == 0, (option, built.stdout[-800:])
+    print("runs     iyimod_tape (a value answer holds its named fields)")
+
+# A client's answer read after its close: kept connections were keyed by
+# views of `@idle_keys`, so from the artifact the answer held one and the
+# close was refused (std/acme's management_client).
+with tempfile.TemporaryDirectory(prefix="ris-iyimod-idle-") as directory:
+    work = Path(directory)
+    main = work / "main.ri"
+    main.write_text('''module main
+import std/http::{HTTPClient, Response}
+def fetch(url: String) -> Nil
+  c = HTTPClient.new
+  root = c.get(url)
+  c.close
+  puts root.as(Response).body if root.is_a?(Response)
+end
+fetch("http://127.0.0.1:9/") if Program.args.size > 5
+puts "built"
+''')
+    for option in ("--emit-rimod", "--use-rimod"):
+        built = subprocess.run(
+            [str(RIS), "build", "--no-codegen", option, "mods", "-o", "out",
+             str(main)], cwd=work, text=True, stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT)
+        assert built.returncode == 0, (option, built.stdout[-800:])
+    print("runs     iyimod_tape (an answer read past its client's close)")
+
+# An object keeps what a contract stores into it as a view: as roots, a
+# Part aliased its Multipart and that the caller's text, and next_part's
+# store into the Part was refused; what next_part stored in the Part the
+# round before is refilled, not live past its clear (std/http's parts).
+with tempfile.TemporaryDirectory(prefix="ris-iyimod-parts-") as directory:
+    work = Path(directory)
+    main = work / "main.ri"
+    main.write_text('''module main
+import std/http::{Multipart, Part, BodyReader}
+def count(data: String) -> Int32
+  parts = Multipart.new(BodyReader.text(String::Builder.new(64), data), "b")
+  slot = Part.new(parts)
+  n = 0
+  while true
+    part = parts.next_part(slot)
+    break if part.nil?
+    if part.is_a?(Part)
+      body = part.read_all
+      n += 1 if body.is_a?(String)
+    else
+      n += part.message.bytesize
+      break
+    end
+  end
+  n
+end
+puts count("--b\\r\\nContent-Disposition: form-data; name=\\"a\\"\\r\\n\\r\\nx\\r\\n--b--\\r\\n")
+''')
+    for option in ("--emit-rimod", "--use-rimod"):
+        built = subprocess.run(
+            [str(RIS), "build", option, "mods", "-o", "out", str(main)],
+            cwd=work, text=True, stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT)
+        assert built.returncode == 0, (option, built.stdout[-800:])
+        out = subprocess.check_output([str(work / "out")], text=True)
+        assert out == "1\n", out
+    print("runs     iyimod_tape (a Part refilled by an opaque next_part)")
+
+# A module's travelled body guesses no field: std/tls's
+# RisTlsConnectionState assigns `@alpn_protocol_size`, and the guess put
+# it first in TlsClient's layout, 8 bytes off the offsets the module's
+# object code reads: every HTTPS request from artifacts crashed.
+with tempfile.TemporaryDirectory(prefix="ris-iyimod-layout-") as directory:
+    work = Path(directory)
+    main = work / "main.ri"
+    main.write_text('''module main
+import std/tls::{TlsClient, TlsConfig}
+import std/socket::{IyiSocket}
+def made -> Nil
+  socket = IyiSocket.new(-1)
+  config = TlsConfig.new
+  tls = TlsClient.new(socket, "", config)
+  tls.configure(socket, "a", config, nil)
+end
+made
+puts "#{instance_sizeof(TlsClient)} #{offsetof(TlsClient, @writer)}"
+''')
+    outs = []
+    for option in ("--emit-rimod", "--use-rimod"):
+        built = subprocess.run(
+            [str(RIS), "build", option, "mods", "-o", "out", str(main)],
+            cwd=work, text=True, stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT)
+        assert built.returncode == 0, (option, built.stdout[-800:])
+        ran = subprocess.run([str(work / "out")], text=True,
+                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        assert ran.returncode == 0, (option, ran.returncode, ran.stdout)
+        outs.append(ran.stdout)
+    assert outs[0] == outs[1], outs
+    print("runs     iyimod_tape (an included module's fields keep their layout)")

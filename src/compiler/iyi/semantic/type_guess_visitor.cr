@@ -75,6 +75,7 @@ module Iyi
 
       @outside_def = true
       @inside_class_method = false
+      @travelled_def = false
     end
 
     def visit(node : Var)
@@ -351,6 +352,16 @@ module Iyi
         # Accept the value in case there are assigns there
         value.accept self
         return existing.type.as(Type)
+      end
+
+      # ris: a module's body from an artifact guesses no field. Its
+      # includers' headers declare every field in the producer's layout;
+      # a guess made here was declared first in each of them, and moved
+      # TlsClient's `@alpn_protocol_size` (std/tls's RisTlsConnectionState
+      # assigns it) ahead of the fields the module's object code reads.
+      if @travelled_def && owner.module?
+        value.accept self
+        return nil
       end
 
       # For non-generic class we can solve the type now
@@ -1246,10 +1257,12 @@ module Iyi
       end
 
       @inside_class_method = !!node.receiver
+      @travelled_def = node.iyi_body_travelled?
 
       node.body.accept self
 
       @inside_class_method = false
+      @travelled_def = false
 
       # iyi: the list is opened as a `class`, `struct` or `module` is
       # visited, and a `def` also has a trait, or an impl's target - a lib
