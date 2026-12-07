@@ -289,6 +289,7 @@ jobs:
       - name: Every mutation proof
         if: startsWith(matrix.shard, 'proofs')
         run: RIS_EXERCISES_SHARD="${SHARD#proofs }" bash test/cli/exercises.sh
+        timeout-minutes: 30
         env:
           RIS: ./bin/ris
           RIS_PROOFS: all

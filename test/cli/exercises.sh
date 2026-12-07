@@ -13,6 +13,10 @@ JOBS="${JOBS:-8}"
 # fails with its name and time. A slow exercise is a bug to fix, never a
 # longer limit; EXERCISE_TIMEOUT may only lower it (the runner's test).
 LIMIT="${EXERCISE_TIMEOUT:-60}"
+# The whole run's bound: past it the runner names the scripts and proofs
+# still running, stops them and fails, so a hang never eats a CI job's
+# limit silently. 0 turns it off.
+TOTAL="${EXERCISES_TOTAL:-1500}"
 
 # Exercises failing on a real std bug, each with its TODO.md reason
 # (item "test/cli/exercises.sh runs every exercise").
@@ -236,8 +240,14 @@ start=$(date +%s)
 # Killed at the gate's limit (check_parallel.py sends TERM first): the
 # scripts and proofs still running, by name, or a CI log shows only that
 # the whole runner timed out.
-on_term() {
-  echo "exercises: stopped after $(( $(date +%s) - start ))s; still running:"
+report_running() {
+  local f
+  echo "    exercises: stopped after $(( $(date +%s) - start ))s; finished:"
+  for f in "$LOGS"/*.rc; do
+    [ -f "$f" ] || continue
+    read -r _ secs <"$f" && echo "      ${secs}s ${f##*/}"
+  done | sort -k1,1nr | sed 's/\.rc$//'
+  echo "    still running:"
   local pid kind what
   for pid in "${!running[@]}"; do
     read -r kind what <<<"${running[$pid]}"
@@ -245,10 +255,20 @@ on_term() {
       echo "    $what"; tail -3 "$LOGS/$what.log" 2>/dev/null | sed 's/^/      /'
     else
       echo "    proof $(cat "$what/label" 2>/dev/null) ($what)"
+      tail -3 "$what.log" 2>/dev/null | sed 's/^/      /'
     fi
   done
-  exit 143
 }
+kill_tree() { # kill_tree <pid>: the process and all below it
+  local c
+  for c in $(pgrep -P "$1" 2>/dev/null); do kill_tree "$c"; done
+  kill -KILL "$1" 2>/dev/null
+}
+stop_running() {
+  local pid
+  for pid in "${!running[@]}"; do kill_tree "$pid"; done
+}
+on_term() { report_running; stop_running; exit 143; }
 trap on_term TERM
 queue=("${scripts[@]}")
 jobs=()
@@ -261,8 +281,11 @@ scripts_took=0
 while [ ${#queue[@]} -gt 0 ] || [ ${#pending[@]} -gt 0 ] ||
       [ ${#running[@]} -gt 0 ]; do
   while true; do
+    # A script starts while a core is free: on macOS's 3 CPUs "all
+    # PAR_JOBS cores free" ran one script at a time, and a shard's
+    # scripts took past the block's 300 s (run 47872645302).
     if [ ${#queue[@]} -gt 0 ] && [ "$scripts_running" -lt "$JOBS" ] &&
-       [ $((used + PAR_JOBS)) -le "$PROOF_JOBS" ]; then
+       [ "$used" -lt "$PROOF_JOBS" ]; then
       s="${queue[0]}"; queue=("${queue[@]:1}")
       skip=0
       [ "$PROOFS" = changed ] && ! proofs_needed "$s" && skip=1
@@ -271,8 +294,7 @@ while [ ${#queue[@]} -gt 0 ] || [ ${#pending[@]} -gt 0 ] ||
       running[$!]="s $s"
       used=$((used + PAR_JOBS)); scripts_running=$((scripts_running + 1))
     elif [ ${#pending[@]} -gt 0 ] && [ "$used" -lt "$PROOF_JOBS" ] &&
-         { [ ${#queue[@]} -eq 0 ] || [ "$scripts_running" -ge "$JOBS" ] ||
-           [ $((used + PAR_JOBS)) -gt "$PROOF_JOBS" ]; }; then
+         { [ ${#queue[@]} -eq 0 ] || [ "$scripts_running" -ge "$JOBS" ]; }; then
       j="${pending[0]}"; pending=("${pending[@]:1}")
       run_proof "$j" &
       running[$!]="j $j"
@@ -282,6 +304,10 @@ while [ ${#queue[@]} -gt 0 ] || [ ${#pending[@]} -gt 0 ] ||
     fi
   done
   sleep 0.2
+  if [ "$TOTAL" -gt 0 ] && [ $(( $(date +%s) - start )) -ge "$TOTAL" ]; then
+    echo "FAILED   the run, over its ${TOTAL}s bound (EXERCISES_TOTAL)"
+    report_running; stop_running; exit 124
+  fi
   for pid in "${!running[@]}"; do
     kill -0 "$pid" 2>/dev/null && continue
     wait "$pid" 2>/dev/null

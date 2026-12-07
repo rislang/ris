@@ -21,8 +21,11 @@ jobs:
       # Hosted macOS runs 5 jobs at once per account; the other 5 of 10
       # waited, and GitHub cancelled them ("not acquired by Runner ...
       # even after multiple attempts", run 47860046950). Five at a time,
-      # every shard gets a runner and reports.
-      max-parallel: 5
+      # every shard gets a runner and reports. Under GitHub's macOS
+      # capacity limits even 5 waited 15 min and 4 were cancelled
+      # (run 47872645302): three at a time, a job asks for a runner only
+      # when one is likely free.
+      max-parallel: 3
       matrix:
         shard: ["smoke", "1/8", "2/8", "3/8", "4/8", "5/8", "6/8", "7/8", "8/8",
                 heap]

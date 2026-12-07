@@ -126,6 +126,36 @@ grep -q '^ok  *std_ccc_exercise.sh' "$work/out5" &&
   { echo 'FAILED: proof jobs did not run at once'; exit 1; }
 [ -z "$(ls -A "$work/test/cli/.work" 2>/dev/null)" ] ||
   { echo 'FAILED: proof jobs left their copies'; exit 1; }
+# On 3 CPUs (macOS's runner) two scripts of PAR_JOBS=2 run at once: the
+# runner used to wait for both cores and ran a shard's scripts one by one.
+rm -f "$work/test/cli/std_ccc_exercise.sh"
+for m in ddd eee; do
+  printf '#!/bin/sh\nsleep 2\n' > "$work/test/cli/std_${m}_exercise.sh"
+done
+t0=$(date +%s)
+RIS="$work/bin/ris" EXERCISE_LOGS="$work/logs6" PROOF_JOBS=3 \
+  bash "$work/test/cli/exercises.sh" std_ddd_exercise.sh std_eee_exercise.sh \
+  > "$work/out6" 2>&1 || { cat "$work/out6"; exit 1; }
+[ $(( $(date +%s) - t0 )) -lt 4 ] ||
+  { echo 'FAILED: on 3 cores scripts ran one at a time'; exit 1; }
+
+# The run's own bound (EXERCISES_TOTAL): past it the runner names what
+# still runs, ends it and fails, so a hang never waits out a CI job.
+printf '#!/bin/sh\necho stuck here\nsleep 30\n' \
+  > "$work/test/cli/std_ddd_exercise.sh"
+t0=$(date +%s)
+if RIS="$work/bin/ris" EXERCISE_LOGS="$work/logs7" EXERCISES_TOTAL=2 \
+    bash "$work/test/cli/exercises.sh" std_ddd_exercise.sh std_eee_exercise.sh \
+    > "$work/out7" 2>&1; then
+  cat "$work/out7"; echo 'FAILED: a run past its bound passed'; exit 1
+fi
+[ $(( $(date +%s) - t0 )) -lt 8 ] &&
+  grep -q "over its 2s bound" "$work/out7" &&
+  grep -A3 'still running:' "$work/out7" | grep -q 'std_ddd_exercise.sh' &&
+  grep -q 'stuck here' "$work/out7" ||
+  { cat "$work/out7"; echo 'FAILED: the run bound did not name the hang'
+    exit 1; }
+rm -f "$work/test/cli/std_ddd_exercise.sh" "$work/test/cli/std_eee_exercise.sh"
 # bash 5.2's declare -f, which proof_defer writes a job's functions
 # with, moves a `then` into the heredoc of an if/elif/while condition
 # when the condition is not a function's first command. Such a
