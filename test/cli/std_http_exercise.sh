@@ -236,14 +236,17 @@ PY
     # Build first, then run: a patch that does not compile would also
     # "fail", and that proves nothing about whether the exercise catches
     # the break.
+    mut_t0=$SECONDS
     seed_cache "$P/cache"
     if ! RIS_CACHE_DIR="$P/cache" RIS_PATH="$P${PSEP}$REPO/src${PSEP}$REPO/samples/ris" timeout 300 "$RIS" build -o "$WORK/mut-$n.bin" "$REPO/test/cli/std_http_exercise.ri" >"$P/build.log" 2>&1; then
       mutation_said "$n" "  $label: the broken copy did not compile" "$(sed -n '1,6p' "$P/build.log")"
       touch "$WORK/mutres/failed"
-    # 35 s, not 60: a proof job's 60 s holds the build too, and a copy
-    # that never ends (a client waiting on a silent server) must be
-    # stopped, and so caught, inside it. An unbroken run takes 21 s.
-    elif timeout -k 5 35 "$WORK/mut-$n.bin" >"$WORK/mut-$n.out" 2>&1; then
+    # What the proof job's 60 s leaves after the build, less 10 s for
+    # the kill and the report, at most 35: a copy that never ends (a
+    # client waiting on a silent server) must be stopped, and so caught,
+    # inside it. A fixed 35 s ran to 60 under a loaded 4-CPU runner's
+    # slower builds. An unbroken run takes 21 s.
+    elif timeout -k 3 "$(left=$((47 - SECONDS + mut_t0)); [ "$left" -gt 35 ] && left=35; [ "$left" -lt 22 ] && left=22; echo "$left")" "$WORK/mut-$n.bin" >"$WORK/mut-$n.out" 2>&1; then
       mutation_said "$n" "  $label: the exercise PASSED on a broken module"
       touch "$WORK/mutres/failed"
     else

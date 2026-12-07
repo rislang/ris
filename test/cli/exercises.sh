@@ -331,9 +331,12 @@ done
 status=0
 # A failed script's first FAIL lines, then its tail: the tail alone can
 # be all passing lines (a CI log keeps no more), which hid the failure.
+# A panic line is often a refusal the script expects: the lines that say
+# a check failed come first, panics only when there are none.
 show_failure() {
-  grep -m6 -E 'FAIL|ASSERTION|did not|panic:' "$1" | grep -v '^ *ok ' |
-    sed 's/^/    first: /'
+  { grep -m8 -E 'FAIL|ASSERTION|did not|MISSING|PASSED|not formatted|exited [1-9]|expected|Error' "$1" ||
+      grep -m6 -E 'panic:' "$1"; } | grep -v '^ *ok ' |
+    sed 's/^/    first: /' | cut -c1-240
   tail -15 "$1" | sed 's/^/    /'
 }
 

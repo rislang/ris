@@ -61,7 +61,8 @@ module RisExerciseServer
           Server.answer("127.0.0.1", port, copied.value, handler,
             stream_bodies: stream_bodies, compress: compress,
             timeout_ms: timeout_ms, request_timeout_ms: request_timeout_ms,
-            max_connections: max_connections)
+            # macOS serves one connection at a time (SPEC 7.1).
+            max_connections: {% if flag?(:darwin) %}1{% else %}max_connections{% end %})
         end
         0
       end

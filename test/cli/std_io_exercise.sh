@@ -310,7 +310,9 @@ PY
     status=1
     return
   fi
-  if (RIS_PATH="$WORK/$dir${PSEP}$REPO/src${PSEP}$REPO/samples/ris" "$RIS" run "$REPO/test/cli/std_io_exercise.ri" >"$WORK/$dir.out" 2>&1); then
+  # Its files in its own directory: proof jobs run at once, and
+  # test/cli/ shared by all made one job's copy read another's file.
+  if (RIS_PATH="$WORK/$dir${PSEP}$REPO/src${PSEP}$REPO/samples/ris" "$RIS" run "$REPO/test/cli/std_io_exercise.ri" -- "$WORK/$dir" >"$WORK/$dir.out" 2>&1); then
     echo "  $label: the exercise PASSED with the module broken (it should have failed):"
     head -15 "$WORK/$dir.out" | sed 's/^/    /'
     status=1

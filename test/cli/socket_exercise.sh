@@ -20,7 +20,13 @@ case "$(uname -s)" in
 esac
 
 RIS="${RIS:-$REPO/bin/ris}"
-WORK="$(mktemp -d "${TMPDIR:-/tmp}/ris-socket.XXXXXX")"
+# On darwin under /tmp: its TMPDIR, /var/folders/..., and a runner's
+# job directories made the sandbox's unix socket paths 121 bytes, past
+# darwin's 103.
+case "$(uname -s)" in
+  Darwin) WORK="$(mktemp -d /tmp/ris-socket.XXXXXX)" ;;
+  *) WORK="$(mktemp -d "${TMPDIR:-/tmp}/ris-socket.XXXXXX")" ;;
+esac
 # A native compiler cannot resolve this shell's own path mapping: a search
 # path built from `pwd` is `/c/...` and finds no prelude at all, and a
 # scratch directory named `/tmp/tmp.X` is silently ignored on that path, so

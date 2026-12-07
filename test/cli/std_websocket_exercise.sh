@@ -997,6 +997,7 @@ PY
         echo "  an upgrade that hands over the bare socket under TLS is caught: $(grep -m1 -E 'FAIL|Error' "$WORK/bare-client.out" | sed 's/^ *//' | cut -c1-100)"
       fi
       kill "$bare_pid" 2>/dev/null
+      wait "$bare_pid" 2>/dev/null
     fi
     }
     bare_socket_proof

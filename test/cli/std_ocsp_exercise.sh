@@ -645,6 +645,15 @@ prove_copy() { # prove_copy <n> <dir> <label> <phrase>
     touch "$WORK/mutres/failed"
   fi
 }
+# A proof job (proof_jobs.sh) runs one prove_broken call: it waits for
+# that call's background copy here and judges it.
+proof_job_end() {
+  local pid
+  for pid in ${mutation_pids:-}; do wait "$pid"; done
+  [ -e "$WORK/mutres/${mutations:-0}" ] && cat "$WORK/mutres/$mutations"
+  [ -e "$WORK/mutres/failed" ] && status=1
+  return 0
+}
 prove_broken() {
   proof_defer "${FUNCNAME[0]}" "$@" 2>/dev/null && return 0 # proof_jobs.sh
   mutations=$((mutations + 1))
