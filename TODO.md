@@ -25,9 +25,14 @@ sections below and are listed here in order:
   These unresolved exercise failures were reproduced on 2026-12-04,
   besides the items below:
   - Every Array on the tape reserves 128 MiB of address space; about
-    500,000 retained (std_text_scale's 233,016 CSV rows) or made per
+    500,000 retained (std_text_scale had 233,016 CSV rows) or made per
     call and kept (X25519.shared: 40,019 mappings, 0 unmapped, at 1M
-    calls) exhaust it: "mapping failed". std_curve25519, std_text_scale.
+    calls) exhaust it: "mapping failed". std_curve25519. A Linux slice
+    is two map areas, so CI's max_map_count (65,530) fails near 32,000.
+    An Array(String) made while Program is active builds its SlicePool
+    at once: four reservations each, used or not (Array.new ->
+    RisArrayPool.children). Make the pool lazy, on the array's tape.
+    std_text_scale now keeps 3,641 wide rows and bounds its mappings.
   - Owner-local growth (SPEC 1.1, compiler; on main too): in a def of
     an owner class (one with an Array or builder field), a String grown
     in place - a local returned, or a parameter appended to - takes a

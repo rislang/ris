@@ -1008,13 +1008,16 @@ struct String
     items.join(separator)
   end
 
-  # Into one builder, as `Enumerable#join` is and for its reason.
+  # Into one builder, as `Enumerable#join` is and for its reason. Each
+  # item is written into the builder, as `Array#join` writes it: an
+  # `item.to_s` per round reserved a side region the round never gave
+  # back, one mapping per item (test/cli/std_text_scale_exercise.sh).
   def self.join(items, separator: String = "") -> String
     String.build do |io|
       first = true
       items.each do |item|
-        io << separator unless first
-        io << item.to_s
+        io.append(separator) unless first
+        io.append_value(item)
         first = false
       end
     end

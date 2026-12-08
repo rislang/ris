@@ -41,15 +41,27 @@ run_case() {
     status=1
     return
   fi
-  "$WORK/$name" >"$WORK/$name.out" 2>&1
+  RIS_TAPE_STATS=1 "$WORK/$name" >"$WORK/$name.out" 2>"$WORK/$name.stats"
   local code=$?
+  cat "$WORK/$name.stats" >>"$WORK/$name.out"
+  # A temporary per round never given back costs a mapping per item;
+  # CI's max_map_count (65530) then refuses one. The CSV rows retain
+  # about 14,600 slices by design (TODO.md 1).
+  local maps
+  maps=$(sed -n 's/.*ris tape: [0-9]* scopes, \([0-9]*\) mappings made.*/\1/p' "$WORK/$name.stats")
+  if [ -z "$maps" ] || [ "$maps" -gt 20000 ]; then
+    echo "  FAIL: $label made ${maps:-no reported} mappings (at most 20000)"
+    tail -3 "$WORK/$name.out" | sed 's/^/    /'
+    status=1
+    return
+  fi
   if [ "$code" -ne 0 ] || ! grep -q "$DONE" "$WORK/$name.out"; then
     echo "  FAIL: $label exited $code:"
     tail -3 "$WORK/$name.out" | sed 's/^/    /'
     status=1
     return
   fi
-  echo "  ok   $label: $(cat "$WORK/$name.out")"
+  echo "  ok   $label: $(grep "$DONE" "$WORK/$name.out") ($maps mappings)"
 }
 
 echo "== eight megabytes, plain and optimised"

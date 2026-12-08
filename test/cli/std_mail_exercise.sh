@@ -287,7 +287,7 @@ print(f"  python's email read {len(cases) - len(bad)} of {len(cases)} messages b
 sys.exit(1 if bad else 0)
 PY
 cat >"$WORK/gen_parse.py" <<'PY'
-import email, email.policy, hashlib, os, random, sys
+import email, email.policy, hashlib, os, random, re, sys
 from email.message import EmailMessage
 from email.headerregistry import Address, Group
 work = sys.argv[1]
@@ -362,6 +362,13 @@ for i in range(200):
             inner.set_content(text())
             m.add_attachment(inner, filename=fn) if rng.random() < 0.5 else m.add_attachment(inner)
     data = m.as_bytes(policy=policy)
+    # Python 3.15 may fold a group's closing ';' into an encoded word,
+    # `=?utf-8?q?=3B?=`. RFC 2047 5 allows an encoded word only where a
+    # phrase, comment or unstructured text stands, never for RFC 5322
+    # syntax such as a group's ';', so ris rightly refuses it. Python's
+    # bug, not the reader's: the head gets its plain ';' back.
+    end = data.find(b"\r\n\r\n") if b"\r\n\r\n" in data else data.find(b"\n\n")
+    data = re.sub(rb"=\?utf-8\?q\?=3B\?=", b";", data[:end], flags=re.I) + data[end:]
     open(os.path.join(work, "py", f"{count}.eml"), "wb").write(data)
     # What Python reads back from its own bytes is the answer.
     back = email.message_from_bytes(data, policy=email.policy.default)

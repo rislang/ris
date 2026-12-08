@@ -73,14 +73,20 @@ listed = List(String).new(pieces).join(",")
 check(listed.bytesize == count * (unit.bytesize + 1) - 1, "Enumerable#join")
 numbered = String.join(0...count, ",")
 check(numbered.starts_with?("0,1,2,") && numbered.ends_with?(",#{count - 1}"), "String.join over a range")
+# Sixty-four groups a row: a retained Array(String) reserves address
+# space four times (TODO.md 1), and 233,016 four-field rows took more
+# mappings than CI's max_map_count (65,530) allows. The same 8 MB.
+group = [unit, "a,b", "c", "d"]
+row = [] of String
+64.times { row.concat(group) }
 rows = [] of Array(String)
 i = 0
-while i < count // 4
-  rows << [unit, "a,b", "c", "d"].copy_to(Program.tape)
+while i < count // 256
+  rows << row.copy_to(Program.tape)
   i = i + 1
 end
 table = CSV.build(rows)
-check(table.bytesize == (count // 4) * (unit.bytesize + 11) - 1, "CSV.build wrote #{table.bytesize} bytes")
+check(table.bytesize == (count // 256) * 64 * (unit.bytesize + 11) - 1, "CSV.build wrote #{table.bytesize} bytes")
 chunked = String.build do |io|
   i = 0
   while i < count

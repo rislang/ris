@@ -88,6 +88,8 @@ class Iyi::TapeShrinkChecker
   # (or a call seed) so sibling fields never share an identity.
   @fields = Hash(Tuple(UInt64, String), UInt64).new
   @parents = Hash(UInt64, Tuple(UInt64, String)).new
+  # The reverse of @parents: a root's field roots, as they are made.
+  @children = Hash(UInt64, Array(UInt64)).new
   @next_root = 0_u64
   @yield_values = [] of Value
   @yield_slots = Hash(UInt64, Value).new
@@ -369,9 +371,7 @@ class Iyi::TapeShrinkChecker
       # must preserve the borrows held by the others.
       strong = replace && roots.size == 1 && !@folded_roots.includes?(root)
       if strong
-        env.slots.reject! do |key, _|
-          contains_root?([root], key)
-        end
+        drop_tree(env.slots, root)
       end
       env.slots[root] = strong ? v : merge(env.slots[root]? || EMPTY, v)
       copies.each do |path, contents|
@@ -386,6 +386,19 @@ class Iyi::TapeShrinkChecker
         end
         next unless fits
         env.slots[destination] = strong && !@folded_roots.includes?(destination) ? contents : merge(env.slots[destination]? || EMPTY, contents)
+      end
+    end
+  end
+
+  # Removes *root* and every field root under it from *slots*: what
+  # `slots.reject! { contains_root?([root], key) }` did, without walking
+  # every slot on each store (most of a long top level's check time).
+  private def drop_tree(slots : Hash(UInt64, Value), root : UInt64) : Nil
+    pending = [root]
+    while current = pending.pop?
+      slots.delete(current)
+      if children = @children[current]?
+        pending.concat(children)
       end
     end
   end
@@ -900,11 +913,18 @@ class Iyi::TapeShrinkChecker
   private def text_reset(roots : Array(UInt64), node : Call, env : Env,
                          cause : String)
     shrink(roots, node, cause, env)
+    # Every view of every variable and slot asks the same few roots: one
+    # ancestry walk per root, not per view (a long top level made this
+    # check most of a build: std_smtp_exercise, 35 s of 63).
+    covered = Hash(UInt64, Bool).new
+    within = ->(root : UInt64) {
+      covered.fetch(root) { covered[root] = contains_root?(roots, root) }
+    }
     env.vars.each do |name, v|
       next if name == "self" || name.starts_with?("__temp_") ||
               name.starts_with?("#") || name.starts_with?("@")
       use(Value.new([] of UInt64,
-        v.views.select { |view| contains_root?(roots, view.root) }),
+        v.views.select { |view| within.call(view.root) }),
         node, name)
     end
     env.slots.each do |slot, v|
@@ -925,12 +945,12 @@ class Iyi::TapeShrinkChecker
                      end
       unless own && !helper_input
         use(Value.new([] of UInt64,
-          v.views.select { |view| contains_root?(roots, view.root) }),
+          v.views.select { |view| within.call(view.root) }),
           node, root_name(slot))
       end
     end
     use(Value.new([] of UInt64,
-      @returns.views.select { |view| contains_root?(roots, view.root) }),
+      @returns.views.select { |view| within.call(view.root) }),
       node, "returned value")
     # A view made by the reset is born after the invalidation.
     use(EMPTY, node)
@@ -995,6 +1015,7 @@ class Iyi::TapeShrinkChecker
     @fields[{root, name}] ||= begin
       id = fresh
       @parents[id] = {root, name}
+      (@children[root] ||= [] of UInt64) << id
       id
     end
   end

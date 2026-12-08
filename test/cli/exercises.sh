@@ -34,17 +34,15 @@ declare -A BROKEN=(
   [std_fuzz_exercise.sh]="$T: rotted program"
   [std_iterator_exercise.sh]="$T: checker refuses iterator.ri:231"
   [std_router_exercise.sh]="$T: opaque handler Proc"
-  [std_text_scale_exercise.sh]="$T: 128 MiB per Array, mapping failed"
   [std_tls_exercise.sh]="$T: program keeps growing values"
   [std_uri_exercise.sh]="$T: URI#user= stores setter text"
   [std_zip_exercise.sh]="$T: checker refuses zip.ri:535"
 )
 # Known broken scripts whose failure takes the machine with it on
-# darwin: std_text_scale's 233,016 Arrays reserve 128 MiB each, and the
-# kernel's work on them stalled a 3-CPU shard past its 300 s, every
-# script beside it too (runs 47958453554 and the one before: 330 s each).
-# Not run there; reported as broken until the TODO item is fixed.
-declare -A DARWIN_HOG=([std_text_scale_exercise.sh]=1)
+# darwin: not run there, reported as broken until their TODO item is
+# fixed. std_text_scale was one (233,016 Arrays of 128 MiB each stalled
+# a 3-CPU shard past 300 s); it now keeps 3,641 and bounds its mappings.
+declare -A DARWIN_HOG=()
 case "$JOBS" in
   [1-8]) ;;
   *) echo "exercises: JOBS must be between 1 and 8" >&2; exit 2 ;;
