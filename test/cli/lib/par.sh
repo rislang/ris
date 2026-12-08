@@ -6,7 +6,8 @@
 #
 # A step runs in a subshell with its own WORK (a fresh directory holding
 # links to everything WORK held when it started), so the fixed scratch
-# names a helper writes cannot collide. A step fails when it sets
+# names a helper writes cannot collide: a file is copied, a binary or
+# directory linked. A step fails when it sets
 # status=1 or exits non-zero; par_wait then sets status=1. PAR_JOBS
 # steps run at once (default 4); exercises.sh runs several scripts too.
 # Each step also gets a private compiler cache seeded with the program's
@@ -51,6 +52,11 @@ par() {
       [ "$entry" = "$PAR_DIR" ] && continue
       if [ -n "${PAR_COPY:-}" ]; then
         cp -RL "$entry" "$own/" || exit 1
+      elif [ -f "$entry" ] && [ ! -x "$entry" ]; then
+        # A file a step may rewrite with `>` (edge.out, mut.out): a link
+        # wrote through to the one all steps shared, and two steps raced
+        # on it (std_complex's cis and zero proofs on macOS).
+        cp "$entry" "$own/" || exit 1
       else
         ln -s "$entry" "$own/"
       fi

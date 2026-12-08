@@ -205,4 +205,21 @@ if [ -n "$bad" ]; then
   echo "$bad"
   exit 1
 fi
+# Two par steps writing one scratch name that WORK held before them
+# each write their own copy: a link wrote through to the shared file,
+# and std_complex's cis and zero proofs read each other's output.
+(
+  WORK="$(mktemp -d)"; status=0
+  echo before >"$WORK/edge.out"
+  . "$repo/test/cli/lib/par.sh"
+  seed_cache() { mkdir -p "$1"; }
+  step() { echo "$1" >"$WORK/edge.out"; sleep 0.3
+           [ "$(cat "$WORK/edge.out")" = "$1" ] || echo "raced: $1"; }
+  par step one; par step two; par_wait
+  [ "$(cat "$WORK/edge.out")" = before ] || echo "raced: shared file"
+  rm -rf "$WORK"
+) >"$work/out_par" 2>&1
+if grep -q raced "$work/out_par"; then
+  cat "$work/out_par"; echo 'FAILED: par steps share a scratch file'; exit 1
+fi
 echo 'exercises runner: PASS'

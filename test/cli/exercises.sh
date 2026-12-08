@@ -32,6 +32,12 @@ declare -A BROKEN=(
   [std_uri_exercise.sh]="$T: URI#user= stores setter text"
   [std_zip_exercise.sh]="$T: checker refuses zip.ri:535"
 )
+# Known broken scripts whose failure takes the machine with it on
+# darwin: std_text_scale's 233,016 Arrays reserve 128 MiB each, and the
+# kernel's work on them stalled a 3-CPU shard past its 300 s, every
+# script beside it too (runs 47958453554 and the one before: 330 s each).
+# Not run there; reported as broken until the TODO item is fixed.
+declare -A DARWIN_HOG=([std_text_scale_exercise.sh]=1)
 case "$JOBS" in
   [1-8]) ;;
   *) echo "exercises: JOBS must be between 1 and 8" >&2; exit 2 ;;
@@ -220,6 +226,12 @@ run_script() { # run_script <script> <skip>
   export RIS_SKIP_PROOFS
   export RIS_PROOF_JOBS="$JOBDIR/${s%.sh}"
   local t0=$(date +%s)
+  if [ "$(uname -s)" = Darwin ] && [ -n "${DARWIN_HOG[$s]:-}" ] &&
+     [ -n "${BROKEN[$s]:-}" ]; then
+    echo "not run on darwin: its known failure stalls the machine" >"$LOGS/$s.log"
+    echo "125 0" >"$LOGS/$s.rc"
+    return
+  fi
   command timeout -k 10 "$LIMIT" bash "test/cli/$s" >"$LOGS/$s.log" 2>&1
   local rc=$?
   echo "$rc $(( $(date +%s) - t0 ))" >"$LOGS/$s.rc"
@@ -336,6 +348,9 @@ show_failure() {
   { grep -m8 -E 'FAIL|ASSERTION|did not|MISSING|[Mm]issing|PASSED|not formatted|exited [1-9]|expected|Error|disagree|no python3|otherwise|but not' "$1" ||
       grep -m6 -E 'panic:' "$1"; } | grep -v '^ *ok ' |
     sed 's/^/    first: /' | cut -c1-240
+  # What a disagreement or a diff names (std_toml's records, a release
+  # build printing otherwise): the count alone did not say which.
+  grep -m6 -E '^ *record [0-9]|^    [<>] ' "$1" | sed 's/^/    which: /' | cut -c1-240
   tail -15 "$1" | sed 's/^/    /'
 }
 
