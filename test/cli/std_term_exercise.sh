@@ -171,7 +171,7 @@ def stty_kernel_free(text):
 
 
 class Pty:
-    def __init__(self, mode, rows=24, cols=80):
+    def __init__(self, mode, rows=24, cols=80, stderr=None):
         self.master, self.slave = os.openpty()
         set_size(self.slave, rows, cols)
         # VMIN and VTIME away from a fresh pty's 1 and 0, which canonical
@@ -192,7 +192,8 @@ class Pty:
         # The leader's status file: the program's exit, once it has one.
         self.status = os.path.join(HERE, f"status-{next(RUNS)}")
         self.proc = subprocess.Popen([sys.executable, LEADER, self.status, PROGRAM, mode],
-                                     stdin=self.slave, stdout=self.slave, stderr=self.slave,
+                                     stdin=self.slave, stdout=self.slave,
+                                     stderr=self.slave if stderr is None else stderr,
                                      start_new_session=True, preexec_fn=controlling)
         self.seen = b""
 
@@ -418,6 +419,32 @@ if wanted("password"):
     code = p.finish()
     check("the password program exits 0", code == 0, f"exit {code}")
     p.restored("password")
+    p.close()
+
+if wanted("password-order"):
+    print("== read_password changes the mode before the prompt")
+    # Standard error is a full pipe, so the prompt's write blocks: the mode
+    # must be set already, or a user answering at once is echoed. Timing
+    # free: the program cannot get past the write until this side reads.
+    r, w = os.pipe()
+    os.set_blocking(w, False)
+    try:
+        while True:
+            os.write(w, b"x" * 4096)
+    except BlockingIOError:
+        pass
+    os.set_blocking(w, True)
+    p = Pty("password", stderr=w)
+    os.close(w)
+    off = False
+    end = time.monotonic() + 5.0
+    while time.monotonic() < end and not off:
+        off = not p.now()[3] & T.ECHO
+        time.sleep(0.02)
+    check("echo is off while the prompt's write is still blocked", off,
+          f"lflag {hex(p.now()[3])}")
+    os.close(r)  # the blocked write fails: the program ends
+    p.finish(3.0)
     p.close()
 
 if wanted("password-in-raw"):
@@ -676,7 +703,13 @@ par_proof prove_broken "a refusal that is not reported" "raw refuses a pipe and 
     {% end %}
 ' ''
 par_proof prove_broken "the prompt on standard output" "a password piped in is read" plain \
-  'STDERR.write(prompt) unless prompt.empty?' 'STDOUT.write(prompt) unless prompt.empty?'
+  'STDERR.write(prompt) unless prompt.empty?
+      return' 'STDOUT.write(prompt) unless prompt.empty?
+      return'
+par_proof prove_broken "the prompt before echo is off" "FAIL: echo is off while the prompt" password-order \
+  'line = with_mode(STDIN, PASSWORD, "turn echo off") do
+      STDERR.write(prompt) unless prompt.empty?' 'STDERR.write(prompt) unless prompt.empty?
+    line = with_mode(STDIN, PASSWORD, "turn echo off") do'
 par_proof prove_broken "raw mode that keeps ICANON" "FAIL: a byte arrives without a newline" raw \
   'clear(mode, 3, ECHO | ECHONL | ICANON | ISIG | IEXTEN)' 'clear(mode, 3, ECHO | ECHONL | ISIG | IEXTEN)'
 par_proof prove_broken "raw mode that keeps ISIG" "FAIL: Ctrl-C is byte 3, not a signal" raw \

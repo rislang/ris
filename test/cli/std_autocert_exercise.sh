@@ -120,6 +120,12 @@ if build autocert-plain; then
     echo "  FAIL: the plain build exited $code"
     status=1
   fi
+else
+  # Every step below builds this program again: with it refused they
+  # only repeat the refusal, past the 60 s on a slow runner (macOS).
+  par_wait
+  echo "the std/autocert exercise did not build"
+  exit 1
 fi
 
 echo

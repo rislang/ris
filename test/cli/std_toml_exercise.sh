@@ -165,6 +165,19 @@ def tag(v):
         return {k: tag(x) for k, x in v.items()}
     raise TypeError(type(v))
 
+# TOML 1.1 (tomllib in Python 3.14+) reads what 1.0 refuses: the \e and
+# \xHH escapes, times without seconds, a trailing comma or a line break
+# in an inline table. std/toml keeps 1.0: such a record is not a
+# disagreement when this tomllib is 1.1.
+def toml_1_1():
+    try:
+        tomllib.loads('a = "\\e"')
+        return True
+    except tomllib.TOMLDecodeError:
+        return False
+TOML_1_1 = toml_1_1()
+NEW_IN_1_1 = [b"\\e", b"\\x", b",}", b"07:32\n", b"07:32Z", b"{\n", b"\n}"]
+
 # The bytes as a file holds them: text that is not UTF-8 is refused by
 # the decoding, as tomllib.load refuses it.
 def load(hexed):
@@ -197,6 +210,8 @@ for n, line in enumerate(lines, 1):
             except (tomllib.TOMLDecodeError, UnicodeDecodeError):
                 pass
             else:
+                if TOML_1_1 and any(m in bytes.fromhex(rest) for m in NEW_IN_1_1):
+                    continue
                 bad += 1
                 print(f"    record {n}: tomllib reads what std/toml refuses: {bytes.fromhex(rest)[:160]!r}")
         elif kind == "OWN":

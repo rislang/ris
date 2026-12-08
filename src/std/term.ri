@@ -345,9 +345,16 @@ pub struct Term
   # Answers the line without its line ending, or nil at the end of the
   # input. Standard input that is not a terminal is read as it is.
   def self.read_password(prompt: String = "") -> String?
-    STDERR.write(prompt) unless prompt.empty?
-    return STDIN.read_line(chomp: true) unless tty?(STDIN)
-    line = with_mode(STDIN, PASSWORD, "turn echo off") { STDIN.read_line(chomp: true) }
+    # The prompt comes after the change: a user answering it at once must
+    # never see the first keys echoed.
+    unless tty?(STDIN)
+      STDERR.write(prompt) unless prompt.empty?
+      return STDIN.read_line(chomp: true)
+    end
+    line = with_mode(STDIN, PASSWORD, "turn echo off") do
+      STDERR.write(prompt) unless prompt.empty?
+      STDIN.read_line(chomp: true)
+    end
     STDERR.write("\n") unless line.is_a?(TermError)
     line.or_panic
   end

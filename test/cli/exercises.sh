@@ -345,12 +345,14 @@ status=0
 # A panic line is often a refusal the script expects: the lines that say
 # a check failed come first, panics only when there are none.
 show_failure() {
-  { grep -m8 -E 'FAIL|ASSERTION|did not|MISSING|[Mm]issing|PASSED|not formatted|exited [1-9]|expected|Error|disagree|no python3|otherwise|but not' "$1" ||
+  { grep -m8 -E 'FAIL|ASSERTION|did not|MISSING|[Mm]issing|PASSED|not formatted|exited [1-9]|expected|Error|disagree|no python3|otherwise|but not|was accepted|without saying|build failed' "$1" ||
       grep -m6 -E 'panic:' "$1"; } | grep -v '^ *ok ' |
     sed 's/^/    first: /' | cut -c1-240
   # What a disagreement or a diff names (std_toml's records, a release
-  # build printing otherwise): the count alone did not say which.
-  grep -m6 -E '^ *record [0-9]|^    [<>] ' "$1" | sed 's/^/    which: /' | cut -c1-240
+  # build printing otherwise, std_mail's messages Python reads otherwise):
+  # the count alone did not say which.
+  { grep -m6 -E '^    [<>] ' "$1"; grep -m6 -E '^ *record [0-9]' "$1"
+    grep -m9 -E '^  message [0-9]+:|^    (python|iyi) |of [0-9]+ messages' "$1"; } | sed 's/^/    which: /' | cut -c1-240
   tail -15 "$1" | sed 's/^/    /'
 }
 

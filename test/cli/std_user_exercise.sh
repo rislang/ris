@@ -207,6 +207,27 @@ done
 [ "$status" -eq 0 ] && echo "  sections reported"
 
 echo
+echo "== both platforms' lookups typecheck, whichever this one is"
+# darwin's libSystem path is compiled only there and Linux's file reader
+# only on Linux: a rule the compiler gained went unseen until a macOS
+# run refused the darwin path. Both at once, beside each other.
+targets="aarch64-apple-darwin aarch64-linux-gnu"
+for target in $targets; do
+  "$RIS" build --no-codegen --target "$target" -o "$WORK/cross-$target" \
+    "$REPO/test/cli/std_user_exercise.ri" >"$WORK/cross-$target.log" 2>&1 &
+  eval "pid_${target//-/_}=$!"
+done
+for target in $targets; do
+  pid="pid_${target//-/_}"
+  if wait "${!pid}"; then
+    echo "  $target typechecks"
+  else
+    echo "  FAIL: $target: $(grep -m1 -E 'Error|BUG' "$WORK/cross-$target.log")"
+    status=1
+  fi
+done
+
+echo
 echo "== the release program"
 build_and_run "release" user-release --release >/dev/null && echo "  passed"
 

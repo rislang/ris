@@ -247,13 +247,9 @@ pub struct User
     {% elsif flag?(:linux) %}
       group_ids(Group.parse(UserFiles.read(UserFiles::GROUP) || ""))
     {% else %}
-      ids = [group_id]
       base = UserFiles.decimal(group_id)
-      return ids if base.nil? || name.includes?("\0")
-      UserFiles.darwin_group_ids(name, base).each do |gid|
-        ids << gid unless ids.includes?(gid)
-      end
-      ids
+      return [group_id] if base.nil? || name.includes?("\0")
+      group_ids(Group.parse(UserFiles.darwin_group_lines(name, base)))
     {% end %}
   end
 
@@ -328,7 +324,11 @@ pub struct Group
         end
         found ? found.copy_to(RisCurrentTape.new) : nil
       {% else %}
-        UserFiles.darwin_group(name, 0_u32)
+        line = UserFiles.darwin_group_line(name, 0_u32)
+        return nil if line.nil?
+        members = [] of String
+        found = parse_line(line, members)
+        found ? found.copy_to(RisCurrentTape.new) : nil
       {% end %}
     {% end %}
   end
@@ -357,7 +357,11 @@ pub struct Group
         end
         found ? found.copy_to(RisCurrentTape.new) : nil
       {% else %}
-        UserFiles.darwin_group(nil, number)
+        line = UserFiles.darwin_group_line(nil, number)
+        return nil if line.nil?
+        members = [] of String
+        found = parse_line(line, members)
+        found ? found.copy_to(RisCurrentTape.new) : nil
       {% end %}
     {% end %}
   end
@@ -553,20 +557,38 @@ struct UserFiles
   {% end %}
 
   {% if flag?(:darwin) %}
+    # The three calls that take a name: a NUL-free String's bytes, read by
+    # libSystem up to its NUL and not kept.
+    @[TapeUnsafe("Hand an account name to libSystem's getpwnam_r")]
+    def self.pwnam(name: String, record: Void*, buffer: UInt8*, size: UInt64, result: Void**) -> Int32
+      LibC.getpwnam_r(name.to_unsafe, record, buffer, size, result)
+    end
+
+    @[TapeUnsafe("Hand a group name to libSystem's getgrnam_r")]
+    def self.grnam(name: String, record: Void*, buffer: UInt8*, size: UInt64, result: Void**) -> Int32
+      LibC.getgrnam_r(name.to_unsafe, record, buffer, size, result)
+    end
+
+    @[TapeUnsafe("Hand an account name to libSystem's getgrouplist")]
+    def self.grouplist(name: String, base: Int32, groups: Int32*, count: Int32*) -> Int32
+      LibC.getgrouplist(name.to_unsafe, base, groups, count)
+    end
+
     # ERANGE: the buffer is too small for the record's strings.
     ERANGE = 34
 
     # The account called *name*, or with uid *uid* when *name* is nil.
     # Any answer but a record - not found, or an error of the directory -
     # is nil.
+    @[TapeUnsafe("Hand a record and its buffer to libSystem's getpw*_r")]
     def self.darwin_user(name: String?, uid: UInt32) -> User?
       size = 4096
       while size <= 1048576
         record_room = uninitialized UInt8[72]
         record = pointerof(record_room).as(Pointer(UInt8))
-        buffer = Pointer(UInt8).malloc(size.to_u64)
+        buffer = Array(UInt8).new(size, 0_u8).to_unsafe
         result = Pointer(Void).new(0_u64)
-        code = name ? LibC.getpwnam_r(name.to_unsafe, record.as(Void*), buffer, size.to_u64, pointerof(result)) : LibC.getpwuid_r(uid, record.as(Void*), buffer, size.to_u64, pointerof(result))
+        code = name ? pwnam(name, record.as(Void*), buffer, size.to_u64, pointerof(result)) : LibC.getpwuid_r(uid, record.as(Void*), buffer, size.to_u64, pointerof(result))
         if code == ERANGE
           size = size * 2
           next
@@ -584,15 +606,18 @@ struct UserFiles
       nil
     end
 
-    # The group called *name*, or with gid *gid* when *name* is nil.
-    def self.darwin_group(name: String?, gid: UInt32) -> Group?
+    # The group called *name*, or with gid *gid* when *name* is nil, as
+    # its `/etc/group` line (`Group.parse_line` reads it as on Linux), or
+    # nil for any answer but a record.
+    @[TapeUnsafe("Hand a record and its buffer to libSystem's getgr*_r")]
+    def self.darwin_group_line(name: String?, gid: UInt32) -> String?
       size = 4096
       while size <= 1048576
         record_room = uninitialized UInt8[32]
         record = pointerof(record_room).as(Pointer(UInt8))
-        buffer = Pointer(UInt8).malloc(size.to_u64)
+        buffer = Array(UInt8).new(size, 0_u8).to_unsafe
         result = Pointer(Void).new(0_u64)
-        code = name ? LibC.getgrnam_r(name.to_unsafe, record.as(Void*), buffer, size.to_u64, pointerof(result)) : LibC.getgrgid_r(gid, record.as(Void*), buffer, size.to_u64, pointerof(result))
+        code = name ? grnam(name, record.as(Void*), buffer, size.to_u64, pointerof(result)) : LibC.getgrgid_r(gid, record.as(Void*), buffer, size.to_u64, pointerof(result))
         if code == ERANGE
           size = size * 2
           next
@@ -600,45 +625,51 @@ struct UserFiles
         return nil if code != 0 || result.address == 0_u64
         # struct group: gr_name 0, gr_passwd 8, gr_gid 16, gr_mem 24, a
         # NULL-terminated array of names.
-        members = [] of String
+        line = ""
+        line << c_text(record.as(Pointer(UInt8)*)[0]) << ":x:" << (record + 16_i64).as(UInt32*)[0] << ":"
         list = (record + 24_i64).as(Pointer(Pointer(UInt8))*)[0]
         if list.address != 0_u64
           index = 0
           while list[index].address != 0_u64
-            members << c_text(list[index])
+            line << "," if index > 0
+            line << c_text(list[index])
             index = index + 1
           end
         end
-        return Group.new(c_text(record.as(Pointer(UInt8)*)[0]), (record + 16_i64).as(UInt32*)[0].to_s, members)
+        return line
       end
       nil
     end
 
     # `getgrouplist` for *name* with primary group *base*: -1 and the count
     # it needs when the array is too small, which is grown and asked again.
-    def self.darwin_group_ids(name: String, base: UInt32) -> Array(String)
-      ids = [] of String
+    # The groups getgrouplist lists *name* in, written as group-file lines
+    # with *name* their one member, so `Group.parse` and
+    # `User#group_ids(groups)` read them as on Linux.
+    @[TapeUnsafe("Hand the id buffer to libSystem's getgrouplist")]
+    def self.darwin_group_lines(name: String, base: UInt32) -> String
       # darwin's getgrouplist takes the gid as an `int`: the same 32 bits
       # read signed, so `nobody`'s 4294967294 goes as -2. `to_i32` checked
       # the value and panicked on it.
       bits = base
       signed = pointerof(bits).as(Int32*).value
+      io = ""
       room = 64
       while room <= 65536
-        groups = Pointer(Int32).malloc(room.to_u64)
+        groups = Array(Int32).new(room, 0).to_unsafe
         count = room
-        if LibC.getgrouplist(name.to_unsafe, signed, groups, pointerof(count)) >= 0
+        if grouplist(name, signed, groups, pointerof(count)) >= 0
           index = 0
           while index < count
             id = groups[index]
-            ids << pointerof(id).as(UInt32*).value.to_s
+            io << "g:x:" << pointerof(id).as(UInt32*).value << ":" << name << "\n"
             index = index + 1
           end
-          return ids
+          break
         end
         room = count > room ? count : room * 2
       end
-      ids
+      io
     end
   {% end %}
 
