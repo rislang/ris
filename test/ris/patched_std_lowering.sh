@@ -4,8 +4,8 @@
 set -uo pipefail
 cd "$(dirname "$0")/../.."
 RIS=${RIS:-./bin/ris}
-mkdir -p tmp
-work=$(mktemp -d tmp/patched_std.XXXXXX)
+# Outside the tree: `ris check spec` reads the tree while this runs.
+work=$(mktemp -d "${TMPDIR:-/tmp}/patched_std.XXXXXX")
 trap 'rm -rf "$work"' EXIT
 mkdir -p "$work/patched/std"
 cp src/std/tar.ri "$work/patched/std/tar.ri"

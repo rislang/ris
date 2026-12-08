@@ -560,17 +560,17 @@ struct UserFiles
     # The three calls that take a name: a NUL-free String's bytes, read by
     # libSystem up to its NUL and not kept.
     @[TapeUnsafe("Hand an account name to libSystem's getpwnam_r")]
-    def self.pwnam(name: String, record: Void*, buffer: UInt8*, size: UInt64, result: Void**) -> Int32
+    private def self.pwnam(name: String, record: Void*, buffer: UInt8*, size: UInt64, result: Void**) -> Int32
       LibC.getpwnam_r(name.to_unsafe, record, buffer, size, result)
     end
 
     @[TapeUnsafe("Hand a group name to libSystem's getgrnam_r")]
-    def self.grnam(name: String, record: Void*, buffer: UInt8*, size: UInt64, result: Void**) -> Int32
+    private def self.grnam(name: String, record: Void*, buffer: UInt8*, size: UInt64, result: Void**) -> Int32
       LibC.getgrnam_r(name.to_unsafe, record, buffer, size, result)
     end
 
     @[TapeUnsafe("Hand an account name to libSystem's getgrouplist")]
-    def self.grouplist(name: String, base: Int32, groups: Int32*, count: Int32*) -> Int32
+    private def self.grouplist(name: String, base: Int32, groups: Int32*, count: Int32*) -> Int32
       LibC.getgrouplist(name.to_unsafe, base, groups, count)
     end
 
@@ -610,6 +610,7 @@ struct UserFiles
     # its `/etc/group` line (`Group.parse_line` reads it as on Linux), or
     # nil for any answer but a record.
     @[TapeUnsafe("Hand a record and its buffer to libSystem's getgr*_r")]
+    @[NoSpec("darwin only: proven by std_user_exercise.sh typechecks")]
     def self.darwin_group_line(name: String?, gid: UInt32) -> String?
       size = 4096
       while size <= 1048576
@@ -647,6 +648,7 @@ struct UserFiles
     # with *name* their one member, so `Group.parse` and
     # `User#group_ids(groups)` read them as on Linux.
     @[TapeUnsafe("Hand the id buffer to libSystem's getgrouplist")]
+    @[NoSpec("darwin only: proven by std_user_exercise.sh typechecks")]
     def self.darwin_group_lines(name: String, base: UInt32) -> String
       # darwin's getgrouplist takes the gid as an `int`: the same 32 bits
       # read signed, so `nobody`'s 4294967294 goes as -2. `to_i32` checked

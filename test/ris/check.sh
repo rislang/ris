@@ -565,6 +565,16 @@ else
   echo "FAILED   shrink_order: $out"; status=1
 fi
 
+# ris's own SPEC proofs: every public def proven, the lock current.
+out=$("$RIS" check spec 2>&1)
+rc=$?
+if [ "$rc" -eq 0 ]; then
+  echo "runs     ris check spec"
+else
+  echo "FAILED   ris check spec (exit $rc):"
+  printf '%s\n' "$out" | head -30 | sed 's/^/    /'; status=1
+fi
+
 out=$(RIS="$RIS" bash test/cli/colon_forms.sh 2>&1)
 if [ "$?" -eq 0 ]; then
   printf '%s\n' "$out"
