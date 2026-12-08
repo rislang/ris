@@ -8,6 +8,13 @@
 set -u
 REPO="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$REPO" || exit 2
+# darwin's runners have 3 slower cores: 8 scripts there, each building
+# two programs at once, pushed sound ones past 60 s (parallel, std_big,
+# std_smtp_peers). There a script runs per CPU.
+if [ -z "${JOBS:-}" ] && [ "$(uname -s)" = Darwin ]; then
+  JOBS=$(sysctl -n hw.ncpu 2>/dev/null || echo 3)
+  [ "$JOBS" -gt 8 ] && JOBS=8
+fi
 JOBS="${JOBS:-8}"
 # Every exercise gets the same 60 s (AGENTS.md, Time budget): one over it
 # fails with its name and time. A slow exercise is a bug to fix, never a
@@ -352,7 +359,8 @@ show_failure() {
   # build printing otherwise, std_mail's messages Python reads otherwise):
   # the count alone did not say which.
   { grep -m6 -E '^    [<>] ' "$1"; grep -m6 -E '^ *record [0-9]' "$1"
-    grep -m9 -E '^  message [0-9]+:|^    (python|iyi) |of [0-9]+ messages' "$1"; } | sed 's/^/    which: /' | cut -c1-240
+    grep -m9 -E '^  message [0-9]+:|^    (python|iyi) |of [0-9]+ messages' "$1"
+    grep -A14 -m1 -E '^  python [0-9.]+, message [0-9]+ head:' "$1"; } | sed 's/^/    which: /' | cut -c1-240
   tail -15 "$1" | sed 's/^/    /'
 }
 

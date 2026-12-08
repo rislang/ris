@@ -110,7 +110,10 @@ if build_and_run "release" toml-release --release; then
   if ! grep -q "ALL CHECKS PASSED" "$WORK/toml-release.out"; then
     echo "  release: missing pass sentinel"
     status=1
-  elif cmp -s "$WORK/toml-plain.out" "$WORK/toml-release.out"; then
+  # darwin prints a caught panic's frames, and the release build inlines
+  # some: the frames differ, the rest must not (see rimod_step).
+  elif cmp -s <(grep -Ev '^[0-9]+ +[^ ]+ +0x[0-9a-f]+ ' "$WORK/toml-plain.out") \
+      <(grep -Ev '^[0-9]+ +[^ ]+ +0x[0-9a-f]+ ' "$WORK/toml-release.out"); then
     echo "  passes, and prints every line and record the plain build prints"
   else
     echo "  passes, but prints otherwise than the plain build:"

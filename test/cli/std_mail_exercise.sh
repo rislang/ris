@@ -388,6 +388,14 @@ for w, g in itertools.zip_longest(want, got, fillvalue=""):
             print(f"  {current}:\n    python {w[:110]}\n    iyi    {g[:110]}")
 parts = sum(1 for w in want if w.startswith("part "))
 print(f"  {messages - len(wrong)} of {messages} messages python built ({parts} parts) read here as python reads them")
+if wrong:
+    # The bytes of the first message read otherwise, and the python that
+    # wrote them: a platform's python may fold headers its own way.
+    first = min(int(w.split()[1]) for w in wrong)
+    raw = open(os.path.join(work, "py", f"{first}.eml"), "rb").read()
+    print(f"  python {sys.version.split()[0]}, message {first} head:")
+    for line in raw.split(b"\r\n\r\n")[0].split(b"\n")[:14]:
+        print(f"    {line[:200]!r}")
 sys.exit(1 if wrong else 0)
 PY
 cat >"$WORK/gen_codec.py" <<'PY'

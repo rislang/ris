@@ -557,21 +557,30 @@ struct UserFiles
   {% end %}
 
   {% if flag?(:darwin) %}
-    # The three calls that take a name: a NUL-free String's bytes, read by
-    # libSystem up to its NUL and not kept.
+    # The three calls that take a name: a NUL-ended copy of a NUL-free
+    # String, read by libSystem up to its NUL and not kept.
     @[TapeUnsafe("Hand an account name to libSystem's getpwnam_r")]
     private def self.pwnam(name: String, record: Void*, buffer: UInt8*, size: UInt64, result: Void**) -> Int32
-      LibC.getpwnam_r(name.to_unsafe, record, buffer, size, result)
+      LibC.getpwnam_r(c_name(name).to_unsafe, record, buffer, size, result)
     end
 
     @[TapeUnsafe("Hand a group name to libSystem's getgrnam_r")]
     private def self.grnam(name: String, record: Void*, buffer: UInt8*, size: UInt64, result: Void**) -> Int32
-      LibC.getgrnam_r(name.to_unsafe, record, buffer, size, result)
+      LibC.getgrnam_r(c_name(name).to_unsafe, record, buffer, size, result)
     end
 
     @[TapeUnsafe("Hand an account name to libSystem's getgrouplist")]
     private def self.grouplist(name: String, base: Int32, groups: Int32*, count: Int32*) -> Int32
-      LibC.getgrouplist(name.to_unsafe, base, groups, count)
+      LibC.getgrouplist(c_name(name).to_unsafe, base, groups, count)
+    end
+
+    # *name* and a NUL: a String may view bytes with no NUL after them,
+    # and libSystem reads up to one.
+    @[NoSpec("darwin only: proven by std_user_exercise.sh typechecks")]
+    def self.c_name(name: String) -> Array(UInt8)
+      copy = Array(UInt8).new(name.bytesize + 1, 0_u8)
+      name.bytesize.times { |i| copy[i] = name[i] }
+      copy
     end
 
     # ERANGE: the buffer is too small for the record's strings.
