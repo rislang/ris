@@ -137,6 +137,7 @@ else
   # this module got wrong, and the check written for it has to be the one
   # that fails - a copy caught somewhere else proves nothing about it.
   prove_one() {
+    proof_defer "${FUNCNAME[0]}" "$@" 2>/dev/null && return 0 # proof_jobs.sh
   local label="$1" want path got
     rm -rf "$WORK/patched" && mkdir -p "$WORK/patched/std"
     if ! { PROOF="$label" "$PY" - <<PY

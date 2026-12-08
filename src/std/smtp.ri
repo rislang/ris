@@ -254,9 +254,11 @@ pub class SmtpClient
       problem = secure(config)
       return problem if problem
     end
+    start = @reply_lines.size
     greeting = reply
     return greeting if greeting.is_a?(SmtpError)
-    @greeting = greeting
+    # Kept as a view of the client's own lines: the checker sees a field.
+    @greeting = SmtpReply.new(greeting.code, @reply_lines[start, @reply_lines.size - start])
     return SmtpError.new("the server did not greet with 220", greeting.code, greeting.text) unless greeting.code == 220
     problem = hello
     return problem if problem

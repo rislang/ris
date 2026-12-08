@@ -1482,6 +1482,39 @@ lone_ms = (lone_returned.time - lone_closed.time) // 1000000_i64
 assert_true lone_ms < 2000, "a posted stop ends serve beside a partway client on its one listener, not #{lone_ms} ms later"
 puts "  a posted stop ends serve beside a partway client holding its one listener"
 
+# A worker whose block panics restarts; the listener it served stays open
+# meanwhile, so with one listener (macOS's, forced here everywhere) a
+# client that connects at once is queued and served, not refused: the
+# restart left the port without a listener for 5 ms, and connect read
+# "connection refused".
+panic_port = RisExerciseServer.port
+group do |g|
+  g.spawn do
+    RisExerciseServer.answer(panic_port, {2, "".as_tape}, RisHttpFactory, max_connections: 1)
+    0
+  end
+  RisExerciseServer.wait(RisHttpFactory)
+  5.times do
+    failing = IyiSocket.connect("127.0.0.1", panic_port).or_panic
+    failing.write("GET /fail HTTP/1.1\r\nHost: x\r\n\r\n").or_panic
+    assert_str "", read_to_close(failing), "a panicking block's connection reads only its close"
+    failing.close
+    next_one = IyiSocket.connect("127.0.0.1", panic_port)
+    assert_true !next_one.is_a?(SocketError), "a connect right after a panic, one listener, is not refused"
+    next_one = next_one.as(IyiSocket)
+    next_one.write("GET /nothing HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n").or_panic
+    assert_true HTTP.parse_response(read_to_close(next_one)).status == 204, "and served once its worker is back"
+    next_one.close
+  end
+  RisExerciseServer.stop(RisHttpFactory)
+end
+# The handler's record of each request, which later checks read afresh.
+loop do
+  seen = RisBoard.poll(RisHttpSeen)
+  break if seen.is_a?(Cancelled) || !seen[1]
+end
+puts "  one listener: a connect right after a panic is queued, not refused"
+
 puts "\n== the server, from a raw socket"
 # What the server does with the wire: keep-alive across requests, a
 # chunked request body, HEAD, a request that is not HTTP, and `Connection:
@@ -1579,11 +1612,6 @@ group do |g|
     assert_str "", read_to_close(failing), "a panicking block's connection reads only its close"
     failing.close
     steady.close
-    # macOS has one listener (SPEC 5.6): the panicked worker's restart
-    # leaves the port without one until it listens again, and says so.
-    {% if flag?(:darwin) %}
-      RisExerciseServer.wait(RisHttpFactory)
-    {% end %}
     # The client half of this module against the server half.
     r8 = HTTP.post("http://127.0.0.1:#{sport}/echo?z=9", "via client", {"User-Agent" => "iyi"}).or_panic
     assert_true r8.status == 200 && r8.body == "via client" && r8.header("X-Query") == "z=9", "HTTP.post against Server.serve"

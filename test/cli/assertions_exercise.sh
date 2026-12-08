@@ -204,6 +204,7 @@ patch_prelude() { # patch_prelude <dir> <sed script>
 }
 
 prove_fails() { # prove_fails <label> <dir> <phrase> <sed script>
+  proof_defer "${FUNCNAME[0]}" "$@" 2>/dev/null && return 0 # proof_jobs.sh
   local label="$1" dir="$2" phrase="$3" script="$4"
   patch_prelude "$dir" "$script" || { status=1; return; }
   if ! RIS_PATH="$WORK/$dir${PSEP}$REPO/src" "$RIS" build \

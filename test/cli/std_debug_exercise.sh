@@ -525,6 +525,7 @@ PY
   echo "== proving the checks can fail when the walk or the reader is broken"
   proofs=0
   prove_broken() { # prove_broken <label> <expected check> <old> <new> [build flags...]
+    proof_defer "${FUNCNAME[0]}" "$@" 2>/dev/null && return 0 # proof_jobs.sh
     local label="$1" expected="$2" old="$3" new="$4"
     shift 4
     proofs=$((proofs + 1))
@@ -594,7 +595,6 @@ PY
   # The name and line of the return address rather than the call.
   prove_broken "the resolver reading the return address" "frames 0 to 2 are gamma, beta and alpha" \
     'addresses << ((frames + i).value.address &- bias &- 1_u64)' 'addresses << ((frames + i).value.address &- bias)'
-  echo "  $proofs broken copies"
 fi
 
 echo

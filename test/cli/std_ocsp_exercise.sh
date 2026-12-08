@@ -624,7 +624,7 @@ MUT_JOBS="${MUT_JOBS:-4}"
 mutations=0
 mutation_pids=""
 mkdir -p "$WORK/mutres"
-prove_copy() { # prove_copy <n> <dir> <label> <phrase>
+prove_copy() { # no proof_defer: its caller defers; prove_copy <n> <dir> <label> <phrase>
   local n="$1" W="$2" label="$3" phrase="$4"
   export RIS_CACHE_DIR="$W/cache"
   seed_cache "$W/cache"

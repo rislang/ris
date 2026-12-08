@@ -326,7 +326,7 @@ caught=0
 # A proof on the exercise's own parts runs beside the others; one against
 # Pebble runs alone, as every Pebble proof shares its servers and ports.
 # A proof run beside the others counts its catch in a file.
-prove() {
+prove() { # no proof_defer: it hands each proof to prove_broken, which defers
   mutations=$((mutations + 1))
   case "$4" in
     local | cache | alpn) par_proof prove_broken "$@" ;;

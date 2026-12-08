@@ -250,7 +250,7 @@ par cache_step prove_fails "tr range not expanded" no_tr_range "string: tr range
 
 # The two the prelude owns: `Char#to_s` encodes and `String#each_char`
 # decodes. String#size counts bytes; each_char still decodes code points.
-prove_fails_prelude() { prove_fails "$@"; }
+prove_fails_prelude() { prove_fails "$@"; } # no proof_defer: prove_fails defers
 
 # 8. Multi-byte char to_s encoding broken, in the prelude
 # String#size counts bytes, including text made by the runtime.

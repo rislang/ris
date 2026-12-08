@@ -62,8 +62,7 @@ sections below and are listed here in order:
     std_big (karatsuba, parse/print split mutations), std_dns (SVCB
     order and alias bound proofs), std_fuzz (11 errors: views for
     Arrays, TLS config owners, Http::Server.handle private),
-    std_process (handlers in the child no longer caught), std_smtp
-    (read timeout patch).
+    std_process (handlers in the child no longer caught).
 
 * std on the tape, found porting the HTTP handlers (drift report in
   doc/drafts/server-answer-features.md). Done 2026-11-20: Pattern views

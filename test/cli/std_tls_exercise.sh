@@ -2394,7 +2394,7 @@ mutation_failed() { # the same, and the gate does not hold
 }
 # prove_copy <n> <dir> <label> <phrase> <old> <new> [mode]: the n-th copy,
 # patched into <dir>/patched, built and run; in a subshell of its own.
-prove_copy() {
+prove_copy() { # no proof_defer: its caller defers
   local n="$1" W="$2" label="$3" phrase="$4" mode="${7:-trace}" rc
   CW="$W"
   export RIS_CACHE_DIR="$W/cache"

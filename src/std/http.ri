@@ -2554,15 +2554,6 @@ class RisAnswerSink
   end
 end
 
-# A startup failure is data, not a child Error which cancels its observer
-# before it can distinguish failed setup from a request panic.
-@[OnTape]
-struct RisHttpStartFailure
-  getter error: SocketError
-
-  def initialize(@error)
-  end
-end
 
 @[OnTape]
 pub struct Server
@@ -2982,9 +2973,10 @@ pub struct Server
     {% end %}
     raise "HTTP: timeout_ms must be nonnegative" if timeout_ms < 0
     raise "HTTP: request_timeout_ms must be nonnegative" if request_timeout_ms < 0
-    # Each task holds a listener and a client, and a stock soft limit of
-    # 1024 would stop the default pool before it listens.
-    descriptors = count.to_u64 &* 2 &+ 64
+    # Each task holds a listener, its worker's copy and a client, and a
+    # stock soft limit of 1024 would stop the default pool before it
+    # listens.
+    descriptors = count.to_u64 &* 3 &+ 64
     unless IyiSocket.ensure_descriptors(descriptors)
       raise "HTTP: max_connections #{count} needs #{descriptors} descriptors, " \
             "above this process's hard limit. Pass a lower max_connections " \
@@ -2998,22 +2990,27 @@ pub struct Server
       # the group: a def that spawned and returned would free it first.
       count.times do
         workers.spawn do
+          # The supervisor holds the listener, and each worker a copy of
+          # it: a worker that panics or is cancelled closes only its copy,
+          # so the port keeps a listener and its queue while the next
+          # starts (with one listener, as on macOS, nothing is refused).
+          listener = IyiSocket.listen_result(host, port, reuse_port: true)
+          listen_failed(listener) if listener.is_a?(SocketError)
+          lfd = listener.fd
+          lfamily = listener.family
           while !IyiScheduler.current.cancelled
-            outcome = group do |own|
+            group do |own|
               task = own.spawn do
-                run_worker(image.read(typeof({host.as_tape, port, config})), factory, stream_bodies,
-                  compress, timeout_ms, request_timeout_ms)
+                run_worker(image.read(typeof({host.as_tape, port, config})), lfd, lfamily,
+                  factory, stream_bodies, compress, timeout_ms, request_timeout_ms)
               end
               task.value
             end
-            if outcome.is_a?(RisHttpStartFailure)
-              listen_failed(outcome.error)
-            else
-              # A request may cancel its own worker as well as panic. Keep
-              # its place populated unless the pool itself was cancelled.
-              sleep(5) unless IyiScheduler.current.cancelled
-            end
+            # A request may cancel its own worker as well as panic. Keep
+            # its place populated unless the pool itself was cancelled.
+            sleep(5) unless IyiScheduler.current.cancelled
           end
+          listener.close
           0
         end
       end
@@ -3029,6 +3026,7 @@ pub struct Server
   end
 
   private def self.run_worker(settings: Tuple(String, Int32, C),
+                              lfd: Int32, lfamily: Int32,
                               factory: F.class,
                               stream_bodies: Bool, compress: Bool,
                               timeout_ms: Int32,
@@ -3038,10 +3036,7 @@ pub struct Server
     handler = F.new(config)
     # On Linux the listener turns readable only for a peer that sent
     # bytes, so the idle yield never ends a connection for a bare connect.
-    listener = IyiSocket.listen_result(host, port, reuse_port: true, task_owned: true)
-    if listener.is_a?(SocketError)
-      return RisHttpStartFailure.new(listener)
-    end
+    listener = IyiSocket.share_listener(lfd, lfamily)
     defer listener.close
     handler.listening(port) if handler.responds_to?(:listening)
     idle = IdleConns.new

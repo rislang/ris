@@ -483,6 +483,7 @@ mutations=0
 # (Python's answers), `fixture` (the lookups reading the fixture) or
 # `fallback` (a uid no file has, named by $USER).
 prove_broken() {
+  proof_defer "${FUNCNAME[0]}" "$@" 2>/dev/null && return 0 # proof_jobs.sh
   local label="$1" phrase="$2" how="$3"
   shift 3
   mutations=$((mutations + 1))
@@ -604,7 +605,6 @@ else
   # The fallback's group id the uid.
   prove_broken "the fallback's gid the uid" "current falls back to the kernel's ids, \$USER and \$HOME" fallback \
     'User.new(name, uid.to_s, gid.to_s, "", ENV["HOME"]? || "", "")' 'User.new(name, uid.to_s, uid.to_s, "", ENV["HOME"]? || "", "")'
-  echo "  $mutations mutations"
 fi
 
 echo

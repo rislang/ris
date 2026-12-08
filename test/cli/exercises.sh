@@ -27,7 +27,6 @@ declare -A BROKEN=(
   [std_fuzz_exercise.sh]="$T: rotted program"
   [std_iterator_exercise.sh]="$T: checker refuses iterator.ri:231"
   [std_router_exercise.sh]="$T: opaque handler Proc"
-  [std_smtp_exercise.sh]="$T: rotted read timeout patch"
   [std_text_scale_exercise.sh]="$T: 128 MiB per Array, mapping failed"
   [std_tls_exercise.sh]="$T: program keeps growing values"
   [std_uri_exercise.sh]="$T: URI#user= stores setter text"

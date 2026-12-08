@@ -314,6 +314,7 @@ mutations=0
 # is `python` (Python's answers, unpinned), `pinned` (held to $PIN with
 # the count Python sees there) or `online` (Python's online count).
 prove_broken() {
+  proof_defer "${FUNCNAME[0]}" "$@" 2>/dev/null && return 0 # proof_jobs.sh
   local label="$1" phrase="$2" how="$3"
   shift 3
   mutations=$((mutations + 1))

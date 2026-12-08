@@ -56,6 +56,7 @@ done
 # $1 label, $2 directory, $3 the phrase the failing check prints, $4 awk
 # program over float.ri, which owns both printer and parser.
 prove_fails() {
+  proof_defer "${FUNCNAME[0]}" "$@" 2>/dev/null && return 0 # proof_jobs.sh
   local label="$1" dir="$2" phrase="$3" script="$4"
   mkdir -p "$WORK/$dir/ris"
   cp -R "$REPO/src/ris/." "$WORK/$dir/ris/"
