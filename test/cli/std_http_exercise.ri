@@ -1579,6 +1579,11 @@ group do |g|
     assert_str "", read_to_close(failing), "a panicking block's connection reads only its close"
     failing.close
     steady.close
+    # macOS has one listener (SPEC 5.6): the panicked worker's restart
+    # leaves the port without one until it listens again, and says so.
+    {% if flag?(:darwin) %}
+      RisExerciseServer.wait(RisHttpFactory)
+    {% end %}
     # The client half of this module against the server half.
     r8 = HTTP.post("http://127.0.0.1:#{sport}/echo?z=9", "via client", {"User-Agent" => "iyi"}).or_panic
     assert_true r8.status == 200 && r8.body == "via client" && r8.header("X-Query") == "z=9", "HTTP.post against Server.serve"

@@ -811,6 +811,7 @@ echo "== proving the checks can fail when the module is broken"
 # module with <old> replaced, at the check that names <phrase>.
 mutations=0
 prove_broken() {
+  proof_defer "${FUNCNAME[0]}" "$@" 2>/dev/null && return 0 # proof_jobs.sh
   mutations=$((mutations + 1))
   rm -rf "$WORK/patched"
   mkdir -p "$WORK/patched/std"

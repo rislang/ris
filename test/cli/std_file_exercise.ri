@@ -113,6 +113,19 @@ end
 assert_true walked == 18000 && walked_bytes == 18000 * 108, "each_line gave 18000 lines of 108 bytes, without their \\r\\n"
 file_bytes = File.size(big_path).to_u64
 assert_true walk_peak - walk_before < file_bytes // 2_u64, "each_line streams: the tape rose #{walk_peak - walk_before} bytes for a #{file_bytes}-byte file"
+# The tape's top misses a whole-file read on darwin, where its text lands
+# off the tape: emptying the file after the first line shows the same.
+# A reader that streams meets the end at its next refill; one that read
+# the file first still gives all 18000 lines. Windows does not let an open
+# file be cut, so the check runs on POSIX.
+{% unless flag?(:win32) %}
+  cut_walked = 0
+  File.each_line(big_path) do |l|
+    File.truncate(big_path, 0_i64) if cut_walked == 0
+    cut_walked = cut_walked + 1
+  end
+  assert_true cut_walked < 9000, "each_line streams: #{cut_walked} lines came after the file was emptied at its first"
+{% end %}
 File.delete(big_path)
 # A `\r` that ends the file ends no line, and is kept as `each_line` and
 # the other library keep it.

@@ -166,78 +166,6 @@ done
 # Negative failure proofs
 # ---------------------------------------------------------------------------
 
-echo
-echo "== negative proof: broken leap-year rule is caught"
-if [ -z "$PY" ]; then
-  echo "  skipped: no working python3, so the broken copy could not be made"
-else
-  mkdir -p "$WORK/patched_leap/std"
-  cp "$REPO/src/std/time.ri" "$WORK/patched_leap/std/time.ri"
-  "$PY" -c "
-with open('$WORK/patched_leap/std/time.ri') as f:
-    content = f.read()
-broken = content.replace('|| (year % 400 == 0)', '&& false')
-with open('$WORK/patched_leap/std/time.ri', 'w') as f:
-    f.write(broken)
-"
-  if (RIS_PATH="$WORK/patched_leap${PSEP}$REPO/src${PSEP}$REPO/samples/ris" "$RIS" run "$REPO/test/cli/std_time_exercise.ri" >"$WORK/leap-fail.out" 2>&1); then
-    echo "  the exercise PASSED with a broken leap-year rule (it should have failed):"
-    head -15 "$WORK/leap-fail.out" | sed 's/^/    /'
-    status=1
-  else
-    leap_exit=$?
-    echo "  the broken leap-year rule was caught (exit $leap_exit)"
-  fi
-fi
-
-echo
-echo "== negative proof: broken civil roundtrip is caught"
-if [ -z "$PY" ]; then
-  echo "  skipped: no working python3, so the broken copy could not be made"
-else
-  mkdir -p "$WORK/patched_rt/std"
-  cp "$REPO/src/std/time.ri" "$WORK/patched_rt/std/time.ri"
-  "$PY" -c "
-with open('$WORK/patched_rt/std/time.ri') as f:
-    content = f.read()
-broken = content.replace('def to_unix -> Int64\n    @seconds', 'def to_unix -> Int64\n    @seconds + 1_i64')
-with open('$WORK/patched_rt/std/time.ri', 'w') as f:
-    f.write(broken)
-"
-  if (RIS_PATH="$WORK/patched_rt${PSEP}$REPO/src${PSEP}$REPO/samples/ris" "$RIS" run "$REPO/test/cli/std_time_exercise.ri" >"$WORK/rt-fail.out" 2>&1); then
-    echo "  the exercise PASSED with broken roundtrip (it should have failed):"
-    head -15 "$WORK/rt-fail.out" | sed 's/^/    /'
-    status=1
-  else
-    rt_exit=$?
-    echo "  the broken civil roundtrip was caught (exit $rt_exit)"
-  fi
-fi
-
-echo
-echo "== negative proof: broken RFC 3339 timezone offset is caught"
-if [ -z "$PY" ]; then
-  echo "  skipped: no working python3, so the broken copy could not be made"
-else
-  mkdir -p "$WORK/patched_tz/std"
-  cp "$REPO/src/std/time.ri" "$WORK/patched_tz/std/time.ri"
-  "$PY" -c "
-with open('$WORK/patched_tz/std/time.ri') as f:
-    content = f.read()
-broken = content.replace('utc_sec = local_sec - offset_sec', 'utc_sec = local_sec')
-with open('$WORK/patched_tz/std/time.ri', 'w') as f:
-    f.write(broken)
-"
-  if (RIS_PATH="$WORK/patched_tz${PSEP}$REPO/src${PSEP}$REPO/samples/ris" "$RIS" run "$REPO/test/cli/std_time_exercise.ri" >"$WORK/tz-fail.out" 2>&1); then
-    echo "  the exercise PASSED with broken timezone offset handling (it should have failed):"
-    head -15 "$WORK/tz-fail.out" | sed 's/^/    /'
-    status=1
-  else
-    tz_exit=$?
-    echo "  the broken RFC 3339 timezone offset was caught (exit $tz_exit)"
-  fi
-fi
-
 # Each of these breaks one part of `Time::Format` in a copy of the module
 # and proves the exercise fails against it. The copy is compared with the
 # original first: a replacement that matches nothing would leave the module
@@ -265,6 +193,17 @@ open(os.environ['DST'], 'w').write(content.replace(old, os.environ['NEW']))
     echo "  $label: caught ($(grep -m1 -o 'ASSERTION FAILED: .\{0,90\}' "$WORK/$name-fail.out" || sed -n '1p' "$WORK/$name-fail.out"))"
   fi
 }
+
+echo
+echo "== negative proofs: broken rules of the calendar are caught"
+# Proof jobs, as the ones below: run inline, each built the exercise again
+# and took the script past its 60 s on a 3-CPU machine.
+par_proof format_break_caught "a broken leap-year rule" leap \
+  '|| (year % 400 == 0)' '&& false'
+par_proof format_break_caught "a broken civil roundtrip" rt \
+  $'def to_unix -> Int64\n    @seconds' $'def to_unix -> Int64\n    @seconds + 1_i64'
+par_proof format_break_caught "a broken RFC 3339 timezone offset" tz \
+  'utc_sec = local_sec - offset_sec' 'utc_sec = local_sec'
 
 echo
 echo "== negative proofs: broken parts of Time::Format are caught"

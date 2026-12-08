@@ -334,7 +334,7 @@ status=0
 # A panic line is often a refusal the script expects: the lines that say
 # a check failed come first, panics only when there are none.
 show_failure() {
-  { grep -m8 -E 'FAIL|ASSERTION|did not|MISSING|PASSED|not formatted|exited [1-9]|expected|Error' "$1" ||
+  { grep -m8 -E 'FAIL|ASSERTION|did not|MISSING|[Mm]issing|PASSED|not formatted|exited [1-9]|expected|Error|disagree|no python3|otherwise|but not' "$1" ||
       grep -m6 -E 'panic:' "$1"; } | grep -v '^ *ok ' |
     sed 's/^/    first: /' | cut -c1-240
   tail -15 "$1" | sed 's/^/    /'
