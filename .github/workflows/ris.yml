@@ -47,26 +47,35 @@ jobs:
         # a quarter of the blocks took 220-410 s, so eighths.
         shard: ["1/8", "2/8", "3/8", "4/8", "5/8", "6/8", "7/8", "8/8",
                 heap, cli]
-        # Every mutation proof once per push, on one target, in eight parts:
-        # a quarter took 540 s on 4 CPUs. The shards run only those of
-        # exercises the push changed.
+        # Every mutation proof once per push, on one target, in twelve
+        # parts: an eighth ran past the 1500 s bound on 4 CPUs once the
+        # std_http and std_ocsp proofs were judged again. The shards run
+        # only those of exercises the push changed.
         include:
           - target: {arch: x86_64, runner: ubuntu-24.04}
-            shard: "proofs 1/8"
+            shard: "proofs 1/12"
           - target: {arch: x86_64, runner: ubuntu-24.04}
-            shard: "proofs 2/8"
+            shard: "proofs 2/12"
           - target: {arch: x86_64, runner: ubuntu-24.04}
-            shard: "proofs 3/8"
+            shard: "proofs 3/12"
           - target: {arch: x86_64, runner: ubuntu-24.04}
-            shard: "proofs 4/8"
+            shard: "proofs 4/12"
           - target: {arch: x86_64, runner: ubuntu-24.04}
-            shard: "proofs 5/8"
+            shard: "proofs 5/12"
           - target: {arch: x86_64, runner: ubuntu-24.04}
-            shard: "proofs 6/8"
+            shard: "proofs 6/12"
           - target: {arch: x86_64, runner: ubuntu-24.04}
-            shard: "proofs 7/8"
+            shard: "proofs 7/12"
           - target: {arch: x86_64, runner: ubuntu-24.04}
-            shard: "proofs 8/8"
+            shard: "proofs 8/12"
+          - target: {arch: x86_64, runner: ubuntu-24.04}
+            shard: "proofs 9/12"
+          - target: {arch: x86_64, runner: ubuntu-24.04}
+            shard: "proofs 10/12"
+          - target: {arch: x86_64, runner: ubuntu-24.04}
+            shard: "proofs 11/12"
+          - target: {arch: x86_64, runner: ubuntu-24.04}
+            shard: "proofs 12/12"
     runs-on: ${{ matrix.target.runner }}
     timeout-minutes: 60
     container:
