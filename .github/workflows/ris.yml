@@ -172,6 +172,11 @@ jobs:
         run: bash test/cli/spec_blocks_lock.sh
         env:
           RIS: ./bin/ris
+      - name: every proof helper starts with proof_defer
+        if: matrix.shard == 'heap'
+        run: bash test/cli/proof_defer_exercise.sh
+        env:
+          RIS: ./bin/ris
       - name: module clauses share the spec tools
         if: matrix.shard == 'heap'
         run: bash test/cli/spec_modules.sh
