@@ -5,7 +5,8 @@ class Iyi::TapeShrinkChecker
   alias Guards = Array(Tuple(UInt64, Bool))
   # An index view (Array::Link) survives growth but not a shrink.
   record View, root : UInt64, born : Int32, guards : Guards = Guards.new,
-    index : Bool = false
+    index : Bool = false, argument : Bool = false
+  # `argument` marks only the temporary handle loan from argument_value.
   # Roots name storage handles; views retain the storage a value borrows.
   # Holder slots carry those borrows separately so replacement can kill them.
   record Value, roots : Array(UInt64), views : Array(View),
@@ -2847,8 +2848,11 @@ class Iyi::TapeShrinkChecker
     own = result.roots == [node.object_id]
     # A summarized class result also views its own allocation. That is
     # fresh storage, not a borrow from an input that would exclude it.
+    # A tuple or struct can forward a callee's result instead; its own
+    # root must not rebind the storage its fields return to this scratch.
     return result unless result.views.empty? ||
-                         (own && result.views.all? { |v| v.root == node.object_id })
+                         (own && node.type?.try { |t| class_instance?(t) } &&
+                          result.views.all? { |v| v.root == node.object_id })
     return result unless result.roots.empty? || own
     type = node.type?
     return result unless type && TapeChecker.tape_in(@program, type) && !flat_result?(type)
@@ -2858,6 +2862,10 @@ class Iyi::TapeShrinkChecker
         TapeScopeChecker.parts(t.body).nil? && TapeScopeChecker.one_call?(t.body) &&
         !TapeRules.runtime?(@program, t.location)
     end
+    # A socket handle (from `accept`) keeps its state on program storage:
+    # it is made nowhere, so it is no scratch even when its helper
+    # allocates. Other tape structs a helper builds stay this scratch's.
+    return result if socket_handle?(type)
     if own
       # An explicit copy keeps its chosen owner through a helper.
       return result if copied_root?(node.object_id) && !current_copy?(node.object_id)
@@ -2879,6 +2887,12 @@ class Iyi::TapeShrinkChecker
     note_fresh(node.object_id)
     @handed << node.object_id
     Value.new([node.object_id], [] of View)
+  end
+
+  # A socket, alone or in its union: its state is program storage.
+  private def socket_handle?(type : Type) : Bool
+    type = type.remove_typedef
+    socket_union?(type) || type_name(type) == "Std::Socket::IyiSocket"
   end
 
   @handed = Set(UInt64).new
@@ -3372,7 +3386,7 @@ class Iyi::TapeShrinkChecker
       contains_root?(input.roots, root) ? contents.roots : [] of UInt64
     end.select { |root| storage_type?(field_type(root)) }
     Value.new(input.roots,
-      (input.views + borrowed.map { |root| view(root) }).uniq,
+      (input.views + borrowed.map { |root| view(root).copy_with(argument: true) }).uniq,
       input.procs, input.unknown_proc)
   end
 
@@ -4363,14 +4377,24 @@ class Iyi::TapeShrinkChecker
          (class_instance?(arg_type) || value_holder?(arg_type))
         slots = value_holder?(arg_type) ? (argument_slots || env.slots) : env.slots
         held = slots.compact_map { |key, contents| contents.views if !contents.views.empty? && contains_root?(arg.roots, key) }.flatten.to_set
-        # argument_value lends these handles as synthetic views. Their
-        # birth time precedes the call; match the storage, not that time.
+        # argument_value lends these handles as synthetic views. Only
+        # discharge one when the call returns a new view of that storage.
+        # Otherwise consuming the holder keeps its fields live across
+        # the call, including reads on a callee loop's next round.
+        # Real views already on the argument are never discharged here.
         handles = slots.flat_map do |key, contents|
           contains_root?(arg.roots, key) ? contents.roots : [] of UInt64
         end.select { |root| storage_type?(field_type(root)) }.to_set
         remaining = arg.views.reject do |borrow|
-          held.includes?(borrow) || handles.includes?(borrow.root) ||
-            contains_root?(arg.roots, borrow.root)
+          if class_instance?(arg_type)
+            held.includes?(borrow) || contains_root?(arg.roots, borrow.root)
+          else
+            borrow.argument && handles.includes?(borrow.root) &&
+              call_result.views.any? do |returned|
+                returned.root == borrow.root ||
+                  slots[returned.root]?.try(&.roots.includes?(borrow.root))
+              end
+          end
         end
         arg = Value.new(arg.roots, remaining, arg.procs, arg.unknown_proc)
       end
