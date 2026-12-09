@@ -1,0 +1,27 @@
+module struct_builder_shrink_live_view
+
+@[OnTape]
+struct Context
+  def initialize(@page: String::Builder)
+  end
+
+  def write -> String
+    @page << "temporary"
+    @page.truncate(0)
+    @page << "kept"
+    @page.finish
+  end
+end
+
+def render(context: Context) -> String
+  context.write
+end
+
+page = String::Builder.new
+context = Context.new(page)
+page << "old"
+view = page.finish
+text = render(context)
+puts view
+raise "bad text" unless text == "kept"
+puts text

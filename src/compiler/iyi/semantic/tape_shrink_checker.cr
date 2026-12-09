@@ -3978,6 +3978,11 @@ class Iyi::TapeShrinkChecker
     targets = @graph.targets(node)
     # What the receiver's fields held before the call: a callee that
     # clears and refills them drops these from the caller's slots.
+    # A summary can replace slots. Keep the handles lent by struct
+    # arguments before applying those stores, for their consumed use.
+    argument_slots = if !@text_only && node.args.any? { |arg| value_holder?(arg.type?) }
+                       env.slots.dup
+                     end
     held_before = [] of View
     if !@text_only && !receiver.roots.empty? && targets && !targets.empty?
       env.slots.each do |key, contents|
@@ -4348,17 +4353,24 @@ class Iyi::TapeShrinkChecker
       end
     end
     use(consumed, node)
-    # A class instance passed to a summarized call is consumed the same
-    # way: what its own fields hold is the callee's to order against its
+    # A holder passed to a summarized call is consumed the same way:
+    # what its fields hold is the callee's to order against its
     # shrinks (an exchange that clears its last answer for the next).
     # A view the caller keeps elsewhere is still used where it is read.
     args.each_with_index do |arg, i|
       if summarized && !@text_only && !arg.roots.empty? &&
          (arg_type = one_class(node.args[i]?.try(&.type?))) &&
-         class_instance?(arg_type)
-        held = env.slots.compact_map { |key, contents| contents.views if !contents.views.empty? && contains_root?(arg.roots, key) }.flatten.to_set
+         (class_instance?(arg_type) || value_holder?(arg_type))
+        slots = value_holder?(arg_type) ? (argument_slots || env.slots) : env.slots
+        held = slots.compact_map { |key, contents| contents.views if !contents.views.empty? && contains_root?(arg.roots, key) }.flatten.to_set
+        # argument_value lends these handles as synthetic views. Their
+        # birth time precedes the call; match the storage, not that time.
+        handles = slots.flat_map do |key, contents|
+          contains_root?(arg.roots, key) ? contents.roots : [] of UInt64
+        end.select { |root| storage_type?(field_type(root)) }.to_set
         remaining = arg.views.reject do |borrow|
-          held.includes?(borrow) || contains_root?(arg.roots, borrow.root)
+          held.includes?(borrow) || handles.includes?(borrow.root) ||
+            contains_root?(arg.roots, borrow.root)
         end
         arg = Value.new(arg.roots, remaining, arg.procs, arg.unknown_proc)
       end
