@@ -2694,6 +2694,11 @@ class Iyi::TapeShrinkChecker
         # Unknown is refused: what a non-flat value holds must come from
         # a parameter, `self` or program data.
         next if from_caller?(source)
+        # RESULT dispatches an Array member of a union to array too.
+        # Its state/payload move (or keep their pool), just as for a bare
+        # Array. Exempt only the returned handle, never its element views.
+        next if complete.roots.includes?(source) &&
+                @root_types[source]?.try { |t| type_name(t.remove_typedef).starts_with?("Array(") }
         # Text a call made, in a union RESULT moves down whole (an error
         # or its sentence): it leaves as a String does.
         next if @made_texts.includes?(source) && type && moved_type?(type.remove_typedef)

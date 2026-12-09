@@ -1,0 +1,20 @@
+@[OnTape]
+struct Bad
+  include Error
+  def message -> String
+    "bad"
+  end
+end
+class Format
+  getter name: String
+  def initialize(@name: String)
+  end
+end
+
+def escaping(bad: Bool) -> Array(Format) | Bad
+  result = [] of Format
+  return Bad.new if bad
+  result << Format.new("scratch")
+  result
+end
+puts escaping(false)

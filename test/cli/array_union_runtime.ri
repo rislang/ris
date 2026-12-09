@@ -1,0 +1,26 @@
+class Format
+  getter name: String
+  def initialize(@name: String)
+  end
+end
+HTML = Format.new("html")
+@[OnTape]
+struct Bad
+  include Error
+  def message -> String
+    "bad"
+  end
+end
+
+100.times do
+  mark = __iyi_scope_mark(true)
+  data = [] of Format
+  data << HTML
+  # A runtime branch keeps the RESULT argument genuinely union typed.
+  answer = Program.args.empty? ? data : Bad.new
+  result = __iyi_scope_result(mark, answer)
+  20.times { String::Builder.new(128).append("overwrite scratch") }
+  raise "lost array" unless result.is_a?(Array(Format)) &&
+                            result[0].name == "html"
+end
+puts "PASS: runtime RESULT moves Array(Format) union"

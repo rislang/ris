@@ -1,0 +1,43 @@
+class Format
+  getter name: String
+  def initialize(@name: String)
+  end
+end
+HTML = Format.new("html")
+@[OnTape]
+struct Bad
+  include Error
+  def message -> String
+    "bad"
+  end
+end
+
+def values(bad: Bool) -> Array(Format) | Bad
+  result = [] of Format
+  return Bad.new if bad
+  result << HTML
+  result
+end
+
+def texts(bad: Bool) -> Array(String) | Bad
+  result = [] of String
+  return Bad.new if bad
+  result << "html"
+  result
+end
+
+100.times do
+  formats = values(false)
+  strings = texts(false)
+  # Reuse scratch before reading either result.
+  20.times { String::Builder.new(128).append("overwrite scratch") }
+  raise "formats" unless formats.is_a?(Array(Format)) &&
+                         formats.size == 1 && formats[0].name == "html"
+  raise "strings" unless strings.is_a?(Array(String)) &&
+                         strings.size == 1 && strings[0] == "html"
+  error = values(true)
+  text_error = texts(true)
+  raise "error" unless error.is_a?(Bad) && error.message == "bad"
+  raise "text error" unless text_error.is_a?(Bad)
+end
+puts "PASS: Array union results and errors survive scratch reuse"
