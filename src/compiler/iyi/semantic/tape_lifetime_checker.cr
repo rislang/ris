@@ -37,7 +37,8 @@ class Iyi::TapeLifetimeChecker < Iyi::Visitor
 
   getter graph : TapeCallGraph
 
-  def initialize(@program : Program, @graph : TapeCallGraph)
+  def initialize(@program : Program, @graph : TapeCallGraph,
+                 @roots : TapeShrinkChecker)
   end
 
   def visit(node : Def)
@@ -197,6 +198,7 @@ class Iyi::TapeLifetimeChecker < Iyi::Visitor
       return false
     end
     if @scope && node.target.is_a?(Var) && !program_copy?(node.value) &&
+       !@roots.program_store?(node) &&
        (type = node.value.type?) && TapeChecker.tape_in(@program, type)
       name = node.target.as(Var).name
       unless scope_var?(name)

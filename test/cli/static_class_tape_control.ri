@@ -1,0 +1,14 @@
+module static_class_tape_control
+
+class Kept
+  getter text: String
+
+  def initialize(@text: String)
+  end
+end
+
+KEPT = Kept.new("kept")
+
+found = nil.as(Kept?)
+found = KEPT
+puts found ? found.text : "missing"

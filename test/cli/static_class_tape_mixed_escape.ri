@@ -1,0 +1,19 @@
+module static_class_tape_mixed_escape
+
+class Kept
+  getter text: String
+
+  def initialize(@text: String)
+  end
+end
+
+KEPT = Kept.new("kept")
+
+found = nil.as(Kept?)
+tape do
+  entries = {1 => KEPT, 2 => Kept.new("scratch")}
+  if cached = entries[1]?
+    found = cached
+  end
+end
+puts found ? found.text : "missing"

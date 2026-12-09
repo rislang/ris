@@ -1,0 +1,14 @@
+module static_class_tape_escape
+
+class Kept
+  getter text: String
+
+  def initialize(@text: String)
+  end
+end
+
+found = nil.as(Kept?)
+tape do
+  found = Kept.new("scratch")
+end
+puts found ? found.text : "missing"

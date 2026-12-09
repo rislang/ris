@@ -763,7 +763,27 @@ class Iyi::TapeShrinkChecker
     end
   end
 
+  # Only proved program roots exempt an outer assignment from the lexical
+  # lifetime rule. Repeated visits (branches/rounds) must all prove it.
+  @program_stores = Hash(UInt64, Bool).new
+  @collect_program_stores = false
+
+  def program_store?(node : ASTNode) : Bool
+    @program_stores[node.object_id]? || false
+  end
+
   private def bind(target : Var, v : Value, env : Env, node : ASTNode)
+    if @collect_program_stores
+      complete = stored(v, env)
+      roots = (complete.roots + complete.views.map(&.root)).flat_map do |r|
+        resolved_roots(r, env)
+      end
+      program = !roots.empty? && roots.all? do |root|
+        ancestry(root).any? { |r| @global_ids.includes?(r) }
+      end
+      id = node.object_id
+      @program_stores[id] = @program_stores.fetch(id, true) && program
+    end
     @dead.delete(target.name)
     # Scalar-only locals can never be read as storage. Keeping their
     # declaration roots made branches and loop fixed points copy and join
@@ -1716,6 +1736,18 @@ class Iyi::TapeShrinkChecker
     end
   end
 
+  # Reuse solved holder/call provenance without issuing scope refusals;
+  # the lexical checker retains its diagnostics for unproved stores.
+  def collect_program_stores(node : ASTNode)
+    @collect_program_stores = true
+    @graph.defs.each_value do |target|
+      check(target.body, seed_env(target, summary(target).not_nil!.seeds),
+        target, provenance_only: true)
+    end
+    check(node, provenance_only: true)
+    @collect_program_stores = false
+  end
+
   def run(node : ASTNode)
     @graph.defs.each_value do |target|
       # The generated helper consumes the field after its rebinding.
@@ -1786,7 +1818,8 @@ class Iyi::TapeShrinkChecker
     end
   end
 
-  private def check(body : ASTNode, env = Env.new, owner : Def? = nil)
+  private def check(body : ASTNode, env = Env.new, owner : Def? = nil,
+                    provenance_only = false)
     @relevant_names = relevant_variables(body)
     @root_sets.clear
     @uses.clear
@@ -1796,7 +1829,7 @@ class Iyi::TapeShrinkChecker
     @late_pairs.clear
     @returns = EMPTY
     @kept_returns = EMPTY
-    @checking = true
+    @checking = !provenance_only
     @construction_roots = owner && TapeScopeChecker.constructor?(owner) ?
       (env["self"]? || EMPTY).roots : [] of UInt64
     @unproved.clear
@@ -1833,6 +1866,7 @@ class Iyi::TapeShrinkChecker
       end
     end
     last = value(body, env)
+    return if provenance_only
     result = merge(last, @returns)
     if owner && !TapeScopeChecker.constructor?(owner)
       if marked

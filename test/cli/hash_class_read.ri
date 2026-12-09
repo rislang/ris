@@ -1,0 +1,19 @@
+module hash_class_read
+
+class Cached
+  getter text: String
+
+  def initialize(@text: String)
+  end
+end
+
+CACHED = Cached.new("kept")
+
+entries = {1 => CACHED}
+found = nil.as(Cached?)
+tape do
+  if cached = entries[1]?
+    found = cached
+  end
+end
+puts found ? found.text : "missing"
