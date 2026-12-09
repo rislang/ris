@@ -832,7 +832,11 @@ class Iyi::TapeShrinkChecker
     return [root] unless seen.add?(root)
     type = root_type(root).try(&.remove_typedef)
     contents = env.slots[root]?
-    if contents && type && class_instance?(type) && !storage_type?(type)
+    # An opaque by-value holder forwards its fields from the source
+    # holder. Resolve that source before following a growing field:
+    # copying the holder does not give its reservations a new lifetime.
+    if contents && type && !storage_type?(type) &&
+       (class_instance?(type) || value_holder?(type))
       borrowed = contents.roots.reject do |source|
         contains_root?([source], root)
       end

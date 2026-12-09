@@ -1,0 +1,57 @@
+@[OnTape]
+struct Attr
+  getter name: String
+  getter value: String
+  def initialize(@name: String, @value: String)
+  end
+end
+@[OnTape]
+struct Dom
+  @joined: String::Builder
+  @attrs: Array(Attr)
+  def initialize(@attrs: Array(Attr))
+    @joined = String::Builder.new(0)
+  end
+  def push_attr_copy(index: Int32) -> Nil
+    attr = @attrs[index]
+    @attrs << Attr.new(attr.name, attr.value)
+  end
+  def add -> Nil
+    @joined.append("value")
+    scratch = String::Builder.new(0)
+    scratch.append("value")
+    @attrs << Attr.new(scratch.finish, scratch.finish)
+  end
+  def verify -> Nil
+    raise "bad" unless @attrs.size == 3 && @attrs[2].name == "value" &&
+      @attrs[2].value == "value"
+  end
+end
+attrs = [] of Attr
+attrs << Attr.new("name", "value")
+dom = Dom.new(attrs)
+@[OnTape]
+struct Parser
+  @joined: Array(UInt8)
+  def initialize(@dom: Dom)
+    @joined = [] of UInt8
+  end
+  def run -> Nil
+    i = 0
+    while i < 2
+      if i == 0
+        @dom.add
+      else
+        @dom.push_attr_copy(1)
+      end
+      i += 1
+    end
+  end
+end
+def parse_into(dom: Dom) -> Nil
+  parser = Parser.new(dom)
+  parser.run
+end
+parse_into(dom)
+dom.verify
+puts "PASS: attribute views survive"
