@@ -1154,6 +1154,7 @@ class Iyi::TapeShrinkChecker
       [root]
     elsif allocation && summary.result.roots.includes?(root)
       @copied_roots << allocation if copied_root?(root)
+      @current_copies << allocation if current_copy?(root)
       [allocation]
     elsif @text_only && allocation && @text_copies.includes?(root)
       # A fresh copy stored inside a returned holder is independent too.
@@ -2840,10 +2841,14 @@ class Iyi::TapeShrinkChecker
   # made here, so it cannot leave unchecked (unknown is refused).
   private def handed_on(node : ASTNode, result : Value) : Value
     return result unless @checking && !@text_only && !@tape_blocks.empty?
-    return result unless node.is_a?(Call) && result.views.empty?
+    return result unless node.is_a?(Call)
     # The call's own root, with no slot views behind it: a struct whose
     # fields the summary does not name is no plain value either.
     own = result.roots == [node.object_id]
+    # A summarized class result also views its own allocation. That is
+    # fresh storage, not a borrow from an input that would exclude it.
+    return result unless result.views.empty? ||
+                         (own && result.views.all? { |v| v.root == node.object_id })
     return result unless result.roots.empty? || own
     type = node.type?
     return result unless type && TapeChecker.tape_in(@program, type) && !flat_result?(type)
@@ -2854,8 +2859,18 @@ class Iyi::TapeShrinkChecker
         !TapeRules.runtime?(@program, t.location)
     end
     if own
-      # Only a call that allocates can have put fresh storage in it.
-      @handed << node.object_id if targets.any? { |t| @graph.allocates?(t.body) }
+      # An explicit copy keeps its chosen owner through a helper.
+      return result if copied_root?(node.object_id) && !current_copy?(node.object_id)
+      # Class construction is a primitive, with no allocation effect.
+      # Count it as fresh storage too, including forwarding helpers.
+      if makes_instance?(node) || targets.any? { |t| @graph.allocates?(t.body) }
+        @handed << node.object_id
+        # Handing the result on does not extend the caller's scratch.
+        # The existing root still belongs to the block making the call,
+        # just like a constructor's result (SPEC 3.6).
+        @root_scopes[node.object_id] ||= @scopes.dup
+        note_fresh(node.object_id)
+      end
       return result
     end
     @root_scopes[node.object_id] = @scopes.dup
