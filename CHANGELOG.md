@@ -7,7 +7,9 @@ changed and why. An agent never edits the spec without one. Entries
 before 2026-10-31 name the spec by its old name, TAPE_SPEC.md; entries
 before 2026-11-11 were in SPEC_CHANGELOG.md.
 
-## Unreleased
+## 0.3.0-alpha.1 (2026-12-17)
+
+An alpha: ris changes, ships, is tested, and changes again (RELEASES.md).
 
 Breaking syntax: one module system (SPEC 7.8). `trait` is `module`,
 `abstract def` is `expect def`, and an own type takes a module with

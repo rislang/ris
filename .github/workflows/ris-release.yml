@@ -287,6 +287,9 @@ jobs:
         run: |
           tag="${GITHUB_REF_NAME}"
           (cd dist && sha256sum *.tar.gz > SHA256SUMS && cat SHA256SUMS)
-          gh release create "$tag" --title "ris ${tag#ris-v}" --latest \
+          # A preview (0.3.0-alpha.1) is a prerelease: install_ris.sh's
+          # "latest" stays on the last full release.
+          case "$tag" in *-*) kind=--prerelease ;; *) kind=--latest ;; esac
+          gh release create "$tag" --title "ris ${tag#ris-v}" "$kind" \
             --notes "ris ${tag#ris-v}: install with install_ris.sh (README.md)." \
             dist/*.tar.gz dist/SHA256SUMS
