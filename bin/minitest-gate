@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Run a gate on minitest the same way every time: the tree as it would
 # be after merge (a fresh one-commit repo, so only changed proofs run in
-# the quick gate), a release compiler, at most 16 jobs.
+# the quick gate), a release compiler, at most 16 jobs, 20 for the full
+# gate's mutation proofs: with 16 it took 880 to 918 s of its 900.
 #   bin/minitest-gate [quick|full]
 set -euo pipefail
 gate=${1:-quick}
@@ -10,7 +11,7 @@ rel=${here#"$HOME"/}
 rsync -a --delete --exclude .build --exclude .git "$here/" "minitest:$rel/"
 case $gate in
   quick) cmd="RIS_PROOFS_BASE=HEAD timeout 600 bash test/ris/check.sh" ;;
-  full) cmd="timeout 1100 bash test/ris/full.sh" ;;
+  full) cmd="PROOF_JOBS=20 timeout 1100 bash test/ris/full.sh" ;;
   *) echo "minitest-gate: quick or full" >&2; exit 2 ;;
 esac
 ssh -o ServerAliveInterval=15 minitest "cd ~/$rel &&
@@ -19,4 +20,4 @@ ssh -o ServerAliveInterval=15 minitest "cd ~/$rel &&
   rm -rf .git && git init -q && git add -A >/dev/null &&
   git -c user.name=gate -c user.email=gate@localhost commit -qm gate &&
   $cmd 2>&1 | tee /tmp/minitest-gate-$gate.log |
-    grep -E '^(FAIL|PASS|check.sh:|full.sh:|slowest|    )' | head -40"
+    grep -E '^(FAIL|PASS|check.sh:|full.sh:|slowest|    )' | head -200"

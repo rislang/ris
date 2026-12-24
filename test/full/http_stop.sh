@@ -187,12 +187,13 @@ else
     printf '%s\n' "$STOP_EXPECTED" | sed 's/^/    want: /'
     status=1
   fi
-  # stop_breaks <label> <module> <old> <new> <line>: the program over a
-  # copy of <module> with <old> made <new> must fail at <line>: say
+  # stop_breaks <label> <module> <old> <new> <line>...: the program over a
+  # copy of <module> with <old> made <new> must fail at each <line>: say
   # "FAIL <line>:" itself, or answer the gate's line starting with <line>
   # otherwise than the modules do.
   stop_breaks() {
-    local label="$1" module="$2" old="$3" new="$4" line="$5" want got
+    local label="$1" module="$2" old="$3" new="$4" line want got all
+    shift 4
     rm -rf "$WORK/stopbreak" && mkdir -p "$WORK/stopbreak/std"
     if ! { OLD="$old" NEW="$new" "$PY" - "$REPO/src/std/$module" "$WORK/stopbreak/std/$module" <<'PY'
 import os, sys
@@ -212,18 +213,20 @@ PY
       status=1
       return
     fi
-    want="$(printf '%s\n' "$STOP_EXPECTED" | grep -m1 "^$line")"
-    [ -n "$want" ] || line="FAIL $line"
     # Read whole first: a grep that stops at its line would close the pipe
     # under the rest of the run, Python's print among it.
-    got="$(stop_run "$WORK/stop-broken")"
-    got="$(printf '%s\n' "$got" | grep -m1 "^$line")"
-    if [ -n "$got" ] && [ "$got" != "$want" ]; then
-      echo "  $label: caught at \"$line\": $got"
-    else
-      echo "  $label: not caught at \"$line\" (it answered \"$got\")"
-      status=1
-    fi
+    all="$(stop_run "$WORK/stop-broken")"
+    for line in "$@"; do
+      want="$(printf '%s\n' "$STOP_EXPECTED" | grep -m1 "^$line")"
+      [ -n "$want" ] || line="FAIL $line"
+      got="$(printf '%s\n' "$all" | grep -m1 "^$line")"
+      if [ -n "$got" ] && [ "$got" != "$want" ]; then
+        echo "  $label: caught at \"$line\": $got"
+      else
+        echo "  $label: not caught at \"$line\" (it answered \"$got\")"
+        status=1
+      fi
+    done
   }
   par stop_breaks "a record written on a socket closed under the connection" tls.ri \
     '    return tls_error("the socket under the connection is closed") if @socket.closed?
@@ -231,9 +234,8 @@ PY
   # "closed? blind to the socket under the connection" is not proven
   # here: the upgrades' last writes answer "closed" with `@closed` alone.
   par stop_breaks "a stop that sends no close_notify" tls.ri \
-    'sent = send_protected(TlsRecords::ALERT, [1_u8, 0_u8])' 'sent = nil.as(TlsError?)' "kept connection"
-  par stop_breaks "a stop that sends no close_notify, as a std/tls client reads it" tls.ri \
-    'sent = send_protected(TlsRecords::ALERT, [1_u8, 0_u8])' 'sent = nil.as(TlsError?)' "the waiting std/tls client, on the stop"
+    'sent = send_protected(TlsRecords::ALERT, [1_u8, 0_u8])' 'sent = nil.as(TlsError?)' "kept connection" \
+    "the waiting std/tls client, on the stop"
 fi
 
 echo

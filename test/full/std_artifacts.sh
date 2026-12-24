@@ -121,7 +121,8 @@ one() {
         echo "unconsumable $name: $(printf '%s' "$said" | cut -c1-140)"
         return
       fi
-      # std_http waits on real timeouts, some 17 s a run: its two builds
+      # std_http waits on real timeouts, some 17 s a run, and std_acme
+      # builds for 20 s: the two builds of each ($STAGED)
       # are one job (stage "build") and its two runs, side by side (its
       # servers take free ports), another after the queue (stage "run"),
       # or one job passes the 60 s limit under the gate's load.
@@ -147,19 +148,23 @@ one() {
 }
 export -f one
 
+# Exercises whose builds and runs are two jobs.
+STAGED="std_http_exercise std_acme_exercise"
 # An exercise on exercises.sh's BROKEN list fails from source too: its
 # artifacts prove nothing until it is fixed and taken off that list.
 broken=" $(sed -n '/^declare -A BROKEN=(/,/^)/s/^ *\[\([a-z0-9_]*\)\.sh\].*/\1/p' \
   "$REPO/test/cli/exercises.sh" | tr '\n' ' ')"
 {
-  # The longest job (two builds and 17 s of real waits) starts first,
-  # before the queue fills the machine.
-  echo "r1 std_http_exercise build"
+  # The longest jobs (two builds, then real waits: 17 s in http, 5 in
+  # acme) start first, before the queue fills the machine.
+  for name in $STAGED; do echo "r1 $name build"; done
   for m in "$REPO"/src/std/*.ri; do echo "doc $(basename "$m" .ri)"; done
   for s in "$REPO"/test/cli/std_*_exercise.ri; do
     case "$broken" in *" $(basename "$s" .ri) "*) continue ;; esac
-    [ "$(basename "$s" .ri)" = std_http_exercise ] ||
-      echo "r1 $(basename "$s" .ri)"
+    case " $STAGED " in
+      *" $(basename "$s" .ri) "*) ;;
+      *) echo "r1 $(basename "$s" .ri)" ;;
+    esac
     for t in aarch64-linux-gnu x86_64-linux-musl; do
       echo "cross $t $(basename "$s" .ri)"
     done
@@ -172,10 +177,11 @@ broken=" $(sed -n '/^declare -A BROKEN=(/,/^)/s/^ *\[\([a-z0-9_]*\)\.sh\].*/\1/p
     echo "unconsumable $*: worker exited $rc (60 s limit)"
   fi
 ' _ | tee "$WORK/failures"
-if [ -x "$WORK/r1/std_http_exercise/from-artifact" ]; then
-  timeout -k 2 60 bash -c 'one r1run std_http_exercise' ||
-    echo "unconsumable r1run std_http_exercise: exited $? (60 s limit)"
-fi | tee -a "$WORK/failures"
+for name in $STAGED; do
+  [ -x "$WORK/r1/$name/from-artifact" ] || continue
+  timeout -k 2 60 bash -c 'one r1run "$1"' _ "$name" ||
+    echo "unconsumable r1run $name: exited $? (60 s limit)" &
+done | tee -a "$WORK/failures"
 
 for kind in unpackaged unconsumable unportable; do
   grep "^$kind " "$WORK/failures" | sed 's/^[a-z]* /  /'

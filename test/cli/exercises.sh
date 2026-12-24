@@ -191,7 +191,8 @@ fi
 
 # Each mutation proof is a job of its own (lib/proof_jobs.sh): a script
 # writes its proofs down, and they run after it, each with the same
-# limit, on PROOF_JOBS cores (CPUs, at most 16) shared with the scripts.
+# limit, on PROOF_JOBS cores (CPUs, at most 16; up to 20 when asked for)
+# shared with the scripts.
 . "$REPO/test/cli/lib/proof_jobs.sh"
 export -f proof_defer proof_job
 # The default is the machine's CPUs, at most 16: on a 4-CPU runner 16
@@ -201,8 +202,8 @@ cpus=$(nproc 2>/dev/null || getconf _NPROCESSORS_ONLN 2>/dev/null ||
 [ "$cpus" -gt 16 ] && cpus=16
 [ "$cpus" -lt "$PAR_JOBS" ] && cpus=$PAR_JOBS
 PROOF_JOBS="${PROOF_JOBS:-$cpus}"
-if ! [[ "$PROOF_JOBS" =~ ^[1-9][0-9]*$ ]] || [ "$PROOF_JOBS" -gt 16 ]; then
-  echo "exercises: PROOF_JOBS must be between 1 and 16" >&2
+if ! [[ "$PROOF_JOBS" =~ ^[1-9][0-9]*$ ]] || [ "$PROOF_JOBS" -gt 20 ]; then
+  echo "exercises: PROOF_JOBS must be between 1 and 20" >&2
   exit 2
 fi
 # Beside the scripts' WORK (test/cli/.work), so a job's copy of it is
