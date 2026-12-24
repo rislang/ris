@@ -1,0 +1,14 @@
+module test/ris/refused/task_socket_early
+# A task's own socket has its state on the running tape: a def with an
+# early return has a scope of its own, and the state ends with it.
+import std/socket::{IyiSocket}
+
+def handed(listener: IyiSocket, fd: Int32) -> IyiSocket?
+  return nil if fd < 0
+  listener.adopt(fd)
+end
+
+listener = IyiSocket.listen("127.0.0.1", 0)
+own = IyiSocket.share_listener(listener.fd, listener.family)
+client = handed(own, 77)
+puts client.fd if client

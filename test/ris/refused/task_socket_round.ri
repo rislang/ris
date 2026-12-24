@@ -1,0 +1,17 @@
+module test/ris/refused/task_socket_round
+# Made in a loop's round, kept past it.
+import std/socket::{IyiSocket}
+
+def last(listener: IyiSocket) -> Int32
+  kept: IyiSocket? = nil
+  i = 70
+  while i < 78
+    kept = listener.adopt(i)
+    i += 1
+  end
+  kept ? kept.fd : -1
+end
+
+listener = IyiSocket.listen("127.0.0.1", 0)
+own = IyiSocket.share_listener(listener.fd, listener.family)
+puts last(own)

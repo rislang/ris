@@ -1,0 +1,57 @@
+module test/ris/task_socket
+# A task's own socket: its state is on the running tape, so a def that is
+# one call (a choice of two, too) hands it on and it stays readable. A
+# program's socket leaves any def. The refused forms are
+# refused/task_socket_*.ri.
+import std/socket::{IyiSocket, SocketError}
+
+def one(listener: IyiSocket, fd: Int32) -> IyiSocket
+  listener.adopt(fd)
+end
+
+def choice(listener: IyiSocket, fd: Int32) -> IyiSocket?
+  fd < 0 ? nil : listener.adopt(fd)
+end
+
+def ready(listener: IyiSocket,
+          fd: Int32) -> IyiSocket | Cancelled | SocketError | Nil
+  fd < 0 ? listener.accept_ready : listener.adopt(fd)
+end
+
+def program(fd: Int32) -> IyiSocket?
+  return nil if fd < 0
+  IyiSocket.new(fd)
+end
+
+def listening -> IyiSocket
+  made = IyiSocket.listen("127.0.0.1", 0)
+  made.read_timeout_ms = 5
+  made
+end
+
+def read(client: IyiSocket?) -> Int32
+  pad = Array(Int32).new(64) { |i| 7000 + i }
+  client ? client.fd + pad[0] - 7000 : -1
+end
+
+listener = listening
+own = IyiSocket.share_listener(listener.fd, listener.family)
+puts read(one(own, 77))
+puts read(choice(own, 78))
+last = ready(own, 79)
+puts read(last.is_a?(IyiSocket) ? last : nil)
+puts read(program(80))
+i = 81
+while i < 83
+  round = own.adopt(i)
+  puts read(round)
+  i += 1
+end
+# What a program's listener takes is the program's: kept past its round.
+kept = Array(IyiSocket).new
+while kept.size < 2
+  kept << listener.adopt(83 + kept.size)
+end
+puts read(kept[0]) + read(kept[1])
+own.close
+listener.close

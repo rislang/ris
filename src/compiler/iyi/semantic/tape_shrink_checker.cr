@@ -2889,10 +2889,103 @@ class Iyi::TapeShrinkChecker
     Value.new([node.object_id], [] of View)
   end
 
-  # A socket, alone or in its union: its state is program storage.
+  # A socket, alone or in its union: its state is program storage, or
+  # the running tape's when a task owns it (`task_socket`).
   private def socket_handle?(type : Type) : Bool
     type = type.remove_typedef
     socket_union?(type) || type_name(type) == "Std::Socket::IyiSocket"
+  end
+
+  # A task's own socket (`accept`, `adopt`, `share_listener`) keeps its
+  # state on the running tape, in the scope that makes the call: unlike a
+  # connected or a program's socket it is made here, and ends here.
+  private def task_socket(node : ASTNode, result : Value, env : Env) : Value
+    return result unless @checking && !@text_only && !@tape_blocks.empty?
+    return result unless node.is_a?(Call) && makes_task_socket?(node)
+    return result if program_listener?(node, env)
+    return result if result.roots.includes?(node.object_id) && @handed.includes?(node.object_id)
+    @root_scopes[node.object_id] ||= @scopes.dup
+    @root_types[node.object_id] = node.type
+    @root_births[node.object_id] ||= @uses.size
+    note_fresh(node.object_id)
+    @handed << node.object_id
+    merge(result, Value.new([node.object_id], [] of View))
+  end
+
+  # Whether *node* asks a socket this scope sees is the program's: a local
+  # with no storage behind it, as `IyiSocket.listen` answers. What it
+  # accepts is the program's too. A task's own listener has a root, and a
+  # parameter's or a field's owner is not known here.
+  private def program_listener?(node : Call, env : Env) : Bool
+    return false unless (obj = node.obj).is_a?(Var)
+    return false unless obj.type?.try { |t| socket_handle?(t) }
+    listener = env[obj.name]?
+    !!listener && listener.roots.empty? && listener.views.empty?
+  end
+
+  @task_socket_makers = Hash(UInt64, Bool).new
+
+  # Whether *node* may answer a socket made with `task_owned`, itself or
+  # down its callees' answers. *off* names the locals known to be false.
+  def makes_task_socket?(node : Call, off = Set(String).new) : Bool
+    return false unless node.type?.try { |t| socket_handle?(t) }
+    # The argument *task_owned*, where the call passes one.
+    owned = node.named_args.try(&.find { |a| a.name == "task_owned" }).try(&.value)
+    unless owned
+      @graph.targets(node).try &.each do |target|
+        index = target.args.index { |a| a.external_name == "task_owned" }
+        owned ||= node.args[index]? if index
+      end
+    end
+    if owned
+      return false if owned.is_a?(BoolLiteral) && !owned.value
+      return !(owned.is_a?(Var) && off.includes?(owned.name))
+    end
+    return false if node.name == "new"
+    @graph.targets(node).try(&.any? { |t| def_makes_task_socket?(t) }) || false
+  end
+
+  private def def_makes_task_socket?(target : Def) : Bool
+    id = target.object_id
+    known = @task_socket_makers[id]?
+    return known unless known.nil?
+    @task_socket_makers[id] = false
+    return false if target.is_a?(External)
+    scan = TaskSocketScan.new(self)
+    target.body.accept scan
+    @task_socket_makers[id] = scan.found
+  end
+
+  class TaskSocketScan < Visitor
+    getter found = false
+    @off = Set(String).new
+
+    def initialize(@checker : TapeShrinkChecker)
+    end
+
+    # A default argument's local (`task_owned = false`).
+    def visit(node : Assign)
+      target, value = node.target, node.value
+      @off << target.name if target.is_a?(Var) && value.is_a?(BoolLiteral) && !value.value
+      !@found
+    end
+
+    def visit(node : Call)
+      if expanded = node.expanded
+        expanded.accept self
+        return false
+      end
+      @found ||= @checker.makes_task_socket?(node, @off)
+      !@found
+    end
+
+    def visit(node : Def)
+      false
+    end
+
+    def visit(node : ASTNode)
+      !@found
+    end
   end
 
   @handed = Set(UInt64).new
@@ -3449,6 +3542,7 @@ class Iyi::TapeShrinkChecker
     result = growing_text(node, result, env)
     result = handed_on(node, result)
     result = board_taken(node, result)
+    result = task_socket(node, result, env)
     if (fields = @condition_storage) && storage?(node)
       result.roots.each do |root|
         if parent = @parents[root]?

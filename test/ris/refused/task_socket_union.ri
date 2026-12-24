@@ -1,0 +1,14 @@
+module test/ris/refused/task_socket_union
+# As task_socket_early, in the union `accept_ready` answers.
+import std/socket::{IyiSocket, SocketError}
+
+def handed(listener: IyiSocket,
+           fd: Int32) -> IyiSocket | Cancelled | SocketError | Nil
+  return listener.accept_ready if fd < 0
+  listener.adopt(fd)
+end
+
+listener = IyiSocket.listen("127.0.0.1", 0)
+own = IyiSocket.share_listener(listener.fd, listener.family)
+client = handed(own, 77)
+puts client.fd if client.is_a?(IyiSocket)
