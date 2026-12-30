@@ -9,7 +9,7 @@ What comes from where:
 * **Ruby**: code that reads like prose; blocks, `each`, `map`, `do … end`.
 * **Crystal**: static types, nil-safety, native code through LLVM.
 * **iyi**: fast modular rebuilds; `check`, `fix`, `lsp`, `mcp` for agents.
-* **Rust**: `pub`, `impl`, errors as return values.
+* **Rust**: `pub`, errors as return values.
 * **Go**: imports by URL (`github.com/…`), one `fmt`, fibers; messages
   through RisBoard.
 * **Goose**: tape memory, in place of a GC.

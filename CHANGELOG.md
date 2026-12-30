@@ -7,7 +7,7 @@ changed and why. An agent never edits the spec without one. Entries
 before 2026-10-31 name the spec by its old name, TAPE_SPEC.md; entries
 before 2026-11-11 were in SPEC_CHANGELOG.md.
 
-## 0.3.0-alpha.1 (2026-12-17)
+## 0.3.0-alpha.1 (2026-12-30)
 
 An alpha: ris changes, ships, is tested, and changes again (RELEASES.md).
 
