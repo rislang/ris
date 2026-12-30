@@ -76,9 +76,6 @@ TOOLS = {
     # WEIGHTS `test/cli/std_siblings.sh` deals its shards by; the logs are a
     # run's, downloaded, so there is nothing in a checkout to point it at.
     "sibling_times.py",
-    # `python3 test/speed/exercise_cost.py OUT` records what each exercise,
-    # compiler call and proof costs; it measures and never fails one.
-    "exercise_cost.py",
     # `bash test/cli/bounded_gate.sh MINUTES GATE [ARGS...]` runs another
     # gate under a time limit; it is a wrapper, with no answer of its own.
     "bounded_gate.sh",

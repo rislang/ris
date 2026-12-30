@@ -6,13 +6,6 @@ ris, take it to iyi with `git cherry-pick`; strike entries once merged.
 A Ris* type goes to iyi as Iyi*; ris renames it when the merge brings it
 back.
 
-* The exercise scheduler sizes the script queue from the CPU count.
-  Coordinators, par children and codegen share CPU slots; waiting parents
-  yield theirs. Par counts its own steps, not unrelated servers. The
-  per-proof time limits are unchanged. A completed timeout kills its
-  remaining process group before returning slots. Gates:
-  test/cli/exercises_test.sh and test/cli/worker_pool_test.sh.
-
 Exceptions to the Ris* rule: `Pool(T)` and `SlicePool(T)` (with their
 `Pool::Handle`, `SlicePool::Run` and `SlicePool::List`) keep the names
 SPEC 6.1 and 7.1 give them. They are tape types iyi will not take, and
