@@ -100,8 +100,12 @@ proof_job() {
   local dir="$1"
   bash -c '
     dir="$1"
+    _pj_slot="${RIS_WORKER_SLOT:-}" _pj_job="${RIS_WORKER_JOB:-}"
     cd "$(<"$dir/cwd")" 2>/dev/null || cd "$(dirname "$0")/../.." || exit 2
     . "$dir/state.sh" 2>/dev/null
+    # Captured script state names its coordinator slot. This proof owns
+    # a different slot, acquired by run_proof, and must keep that one.
+    export RIS_WORKER_SLOT="$_pj_slot" RIS_WORKER_JOB="$_pj_job"
     unset RIS_PROOF_JOBS
     # A private cache seeded from the shared one (seed_cache.sh), as
     # par.sh gives each step: patched builds of one program would take

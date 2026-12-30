@@ -5,12 +5,14 @@ set -euo pipefail
 unset RIS_PROOFS RIS_PROOFS_BASE RIS_CACHE_DIR RIS_EXERCISES_SHARD \
   RIS_CHECK_SHARD EXERCISE_TIMEOUT JOBS PROOF_JOBS
 repo=$(cd "$(dirname "$0")/../.." && pwd)
+bash "$repo/test/cli/worker_pool_test.sh"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 mkdir -p "$work/test/cli" "$work/bin"
 cp "$repo/test/cli/exercises.sh" "$work/test/cli/"
 mkdir -p "$work/test/cli/lib"
 cp "$repo/test/cli/lib/proof_jobs.sh" "$work/test/cli/lib/"
+cp "$repo/test/cli/lib/worker_pool.sh" "$work/test/cli/lib/"
 printf '#!/bin/sh\necho ris-test\n' > "$work/bin/ris"
 chmod +x "$work/bin/ris"
 printf '#!/bin/sh\nsleep 2\nexit 1\n' \
@@ -28,8 +30,10 @@ grep -Eq '^FAILED +std_big_exercise.sh \(timed out, [1-9][0-9]*s\)' \
 # (`timeout 300 ris build`) used to make a process group the job's
 # timeout did not reach, and the build ran on, writing into the WORK
 # being deleted. The marker file names the orphan if one outlives the job.
-printf '#!/usr/bin/env bash\ntimeout 30 bash -c "sleep 3; touch %s/orphan"\n' \
-  "$work" > "$work/test/cli/std_big_exercise.sh"
+{
+  printf '#!/usr/bin/env bash\ntimeout 30 bash -c '
+  printf '%q\n' "trap '' TERM; sleep 3; touch \"$work/orphan\""
+} > "$work/test/cli/std_big_exercise.sh"
 RIS="$work/bin/ris" EXERCISE_LOGS="$work/logs" EXERCISE_TIMEOUT=1 \
   bash "$work/test/cli/exercises.sh" std_big_exercise.sh >/dev/null 2>&1 || true
 sleep 4
@@ -92,6 +96,13 @@ echo before > "$WORK/state"
 broken() {
   proof_defer "${FUNCNAME[0]}" "$@" 2>/dev/null && return 0 # proof_jobs.sh
   local label="$1" how="$2"
+  local owner pid
+  read -r owner pid < "$RIS_WORKER_SLOT"
+  if [[ "$RIS_WORKER_JOB" != proof-* ]] ||
+      [ "$owner" != "$RIS_WORKER_JOB" ]; then
+    echo "$label: lost its proof CPU slot: $RIS_WORKER_JOB ($owner)"
+    status=1; return
+  fi
   if [ "$(cat "$WORK/state")" != before ] || [ "$seen" != before ]; then
     echo "$label: lost its state"; status=1; return
   fi
@@ -222,4 +233,46 @@ fi
 if grep -q raced "$work/out_par"; then
   cat "$work/out_par"; echo 'FAILED: par steps share a scratch file'; exit 1
 fi
+# A coordinator spends much of its life with no parallel steps running.
+# Size the script queue from the CPU pool. Twelve independent scripts
+# must reach a barrier on 32 CPUs;
+# the old fixed eight-script queue times out before reaching it.
+rm -f "$work"/test/cli/*_exercise.sh
+printf '#!/bin/sh\necho 32\n' > "$work/bin/nproc"
+chmod +x "$work/bin/nproc"
+mkdir -p "$work/started" "$work/args"
+printf '#!/bin/sh\nprintf "%%s\\n" "$@"\n' > "$work/bin/ris"
+for i in $(seq 1 12); do
+  cat > "$work/test/cli/pool_${i}_exercise.sh" <<'SH'
+#!/usr/bin/env bash
+"$RIS" build 'source with spaces.ri' > "$POOL_ARGS/${0##*/}.build"
+"$RIS" run source.ri -- --arg > "$POOL_ARGS/${0##*/}.run"
+"$RIS" env RIS_PATH > "$POOL_ARGS/${0##*/}.env"
+touch "$POOL_STARTED/${0##*/}"
+while [ "$(find "$POOL_STARTED" -type f | wc -l)" -lt 12 ]; do
+  sleep 0.02
+done
+SH
+done
+if ! env -u JOBS -u PAR_JOBS -u PROOF_JOBS \
+    PATH="$work/bin:$PATH" POOL_STARTED="$work/started" \
+    POOL_ARGS="$work/args" \
+    RIS="$work/bin/ris" EXERCISE_LOGS="$work/logs_pool" \
+    EXERCISE_TIMEOUT=3 bash "$work/test/cli/exercises.sh" \
+    > "$work/out_pool" 2>&1; then
+  tail -8 "$work/out_pool"
+  echo 'FAILED: idle parallel-step slots blocked independent scripts'
+  exit 1
+fi
+for verb in build run env; do
+  case "$verb" in
+    build) set -- build --threads 2 'source with spaces.ri' ;;
+    run) set -- run --threads 2 source.ri -- --arg ;;
+    env) set -- env RIS_PATH ;;
+  esac
+  printf '%s\n' "$@" > "$work/want_args"
+  cmp "$work/want_args" "$work/args/pool_1_exercise.sh.$verb" || {
+    echo "FAILED: the worker compiler changed $verb arguments"; exit 1;
+  }
+done
 echo 'exercises runner: PASS'
