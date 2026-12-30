@@ -114,7 +114,7 @@ class Iyi::Program
         tape_shrink = TapeShrinkChecker.new(self, tape_graph)
         Prof.span("tape: shrink solve") { tape_shrink.solve }
         Prof.span("tape: TapeRecursionChecker") { TapeRecursionChecker.new(self, tape_graph).run(tape_root) }
-        tape_shrink.collect_program_stores(tape_root)
+        tape_shrink.program_store_root = tape_root
         Prof.span("tape: TapeLifetimeChecker") { tape_root.accept TapeLifetimeChecker.new(self, tape_graph, tape_shrink) }
         Prof.span("tape: shrink run") { tape_shrink.run(tape_root) }
         if TapeShrinkChecker.text_resets?(tape_graph, tape_root)

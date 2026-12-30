@@ -769,7 +769,16 @@ class Iyi::TapeShrinkChecker
   @program_stores = Hash(UInt64, Bool).new
   @collect_program_stores = false
 
+  # Where to collect `@program_stores` from, until someone asks.
+  property program_store_root : ASTNode?
+
+  # The collection walks every def once more (a fifth of the tape check),
+  # so it waits for a store the lexical rule would refuse.
   def program_store?(node : ASTNode) : Bool
+    if root = @program_store_root
+      @program_store_root = nil
+      collect_program_stores(root)
+    end
     @program_stores[node.object_id]? || false
   end
 
@@ -1740,7 +1749,7 @@ class Iyi::TapeShrinkChecker
 
   # Reuse solved holder/call provenance without issuing scope refusals;
   # the lexical checker retains its diagnostics for unproved stores.
-  def collect_program_stores(node : ASTNode)
+  private def collect_program_stores(node : ASTNode)
     @collect_program_stores = true
     @graph.defs.each_value do |target|
       check(target.body, seed_env(target, summary(target).not_nil!.seeds),

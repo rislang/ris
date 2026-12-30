@@ -198,10 +198,9 @@ class Iyi::TapeLifetimeChecker < Iyi::Visitor
       return false
     end
     if @scope && node.target.is_a?(Var) && !program_copy?(node.value) &&
-       !@roots.program_store?(node) &&
        (type = node.value.type?) && TapeChecker.tape_in(@program, type)
       name = node.target.as(Var).name
-      unless scope_var?(name)
+      unless scope_var?(name) || @roots.program_store?(node)
         node.raise "`#{name}` is a variable of the code around this #{tape_scope_name}, and is assigned `#{type}` here: its storage ends with the scope, so the variable would outlive it" + ownership_hint(type)
       end
     end
