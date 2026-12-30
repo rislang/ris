@@ -1,0 +1,17 @@
+module test/ris/refused/task_socket_helper
+# The socket comes through a helper that is one call.
+import std/socket::{IyiSocket}
+
+def taken(listener: IyiSocket, fd: Int32) -> IyiSocket
+  listener.adopt(fd)
+end
+
+def handed(listener: IyiSocket, fd: Int32) -> IyiSocket
+  client = taken(listener, fd)
+  client.read_timeout_ms = 5
+  client
+end
+
+listener = IyiSocket.listen("127.0.0.1", 0)
+own = IyiSocket.share_listener(listener.fd, listener.family)
+puts handed(own, 77).fd

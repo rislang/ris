@@ -1,19 +1,18 @@
 # ris: rubyist in stack memory with agents
 
-Programs always run without a collector on Linux x86_64 or aarch64, or macOS
-arm64 (built from source; an HTTP server there takes one connection at a time).
-Heap allocation traps; use tape values and copy_to for retained data.
+ris is a Ruby-like, statically typed language that compiles to native code.
+It has no garbage collector and no heap: data lives on tapes, memory that is
+bump-allocated and freed at once when its scope ends.
 
-ris is a Ruby-like language whose data lives on tape memory, with no GC,
-built on [iyi](https://github.com/iyilang/iyi), a fork of Crystal. Source:
-[github.com/rislang/ris](https://github.com/rislang/ris).
+It is built on [iyi](https://github.com/iyilang/iyi), a fork of Crystal.
+What comes from where:
 * **Ruby**: code that reads like prose; blocks, `each`, `map`, `do … end`.
 * **Crystal**: static types, nil-safety, native code through LLVM.
 * **iyi**: fast modular rebuilds; `check`, `fix`, `lsp`, `mcp` for agents.
 * **Rust**: `pub`, `impl`, errors as return values.
 * **Go**: imports by URL (`github.com/…`), one `fmt`, fibers; messages
   through RisBoard.
-* **Goose**: tape memory, bump-allocated and freed at once, with no GC.
+* **Goose**: tape memory, in place of a GC.
 
 ## Install
 ```sh
@@ -24,7 +23,8 @@ ris init hello ~/src/hello && cd ~/src/hello && ris run hello.ri
 ```
 Linux x86_64 and aarch64 (glibc 2.36+, Raspberry Pi OS 64-bit), macOS arm64;
 on Windows use WSL2. Run the script again to update. If it says the system
-linker is missing, run the command it prints.
+linker is missing, run the command it prints. On macOS an HTTP server takes
+one connection at a time.
 
 Next: [LEARN.md](LEARN.md). For an agent, register `ris mcp` as an MCP
 server (Claude Code: `claude mcp add ris -- ris mcp`).
@@ -103,5 +103,5 @@ ris 0.2 is a prototype; internals keep iyi's names so iyi merges. Thanks to
 Serdar Dogruyol ([iyi](https://github.com/iyilang/iyi)), Wouter van Oortmerssen
 ([Goose](https://github.com/aardappel/goose)), **Crystal** (Ary Borenszweig,
 Juan Wajnerman, Brian Cardiff, Manas and community) and **Ruby** (Yukihiro
-Matsumoto). [LICENSE](LICENSE): Apache 2.0. Windows: WSL2 for now. Developed
-with Claude Opus 5.5, ChatGPT Codex Sol 6.1.
+Matsumoto). [LICENSE](LICENSE): Apache 2.0. Developed with Claude
+Opus 5.5, ChatGPT Codex Sol 6.1.

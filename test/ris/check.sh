@@ -152,6 +152,17 @@ fi
 
 expect byte_char_equal 'A String index is a UInt8 byte'
 expect kept_struct_returned 'that holds more than texts'
+# A task's own socket has its state on the running tape (SPEC 1.9, 3.2).
+expect task_socket_early 'cannot return a value made in this def'
+expect task_socket_union 'cannot return a value made in this def'
+expect task_socket_helper 'cannot return a value made in this def'
+expect task_socket_round 'where it outlives the loop round'
+out=$("$RIS" run test/ris/task_socket.ri 2>&1)
+if [ "$out" = "$(printf '%s\n' 77 78 79 80 81 82 167)" ]; then
+  echo "runs     task_socket"
+else
+  echo "FAILED   task_socket: $out"; status=1
+fi
 # Def signatures (SPEC 7.7): what `-> T` and `fail` refuse.
 expect def_fail_unlisted 'RangeError, which is not an Error member of the def'"'"'s `-> Int32 | ParseError` (ParseError)'
 expect def_fail_no_error '`fail` needs an Error member in the def'"'"'s return type'

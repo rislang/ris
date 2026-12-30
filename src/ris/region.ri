@@ -38,6 +38,8 @@ class RisRegion
   @@spares: UInt64 = 0_u64
   @[ThreadLocal]
   @@side_spare: UInt64 = 0_u64
+  # Side spares other than arena slices: those are kept without a limit,
+  # and counting them here would leave no room for the rest.
   @[ThreadLocal]
   @@side_spares: UInt64 = 0_u64
   SPARES = 64_u64
@@ -795,7 +797,7 @@ class RisRegion
           else
             IyiHeap.write64(previous &+ OFF_PARENT, following)
           end
-          @@side_spares = @@side_spares &- 1_u64
+          @@side_spares = @@side_spares &- 1_u64 unless length == arena_length
           IyiHeap.write64(spare &+ OFF_PARENT, 0_u64)
           return spare
         end
@@ -934,7 +936,7 @@ class RisRegion
         end
         IyiHeap.write64(region &+ OFF_PARENT, @@side_spare)
         @@side_spare = region
-        @@side_spares = @@side_spares &+ 1_u64
+        @@side_spares = @@side_spares &+ 1_u64 unless length == arena_length
         return
       end
     {% end %}
