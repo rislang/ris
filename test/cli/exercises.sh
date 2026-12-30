@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Runs every test/cli/*_exercise.sh, at most JOBS at once (one per two CPUs),
+# Runs every test/cli/*_exercise.sh, at most JOBS at once (8 by default),
 # and fails if any fails. A script on BROKEN still runs: its failure is
 # reported as known-broken, and its pass fails the gate until it is taken
 # off the list.
@@ -8,10 +8,14 @@
 set -u
 REPO="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$REPO" || exit 2
-cpus=$(nproc 2>/dev/null || getconf _NPROCESSORS_ONLN 2>/dev/null ||
-  sysctl -n hw.ncpu 2>/dev/null || echo 4)
-[ "$cpus" -gt 32 ] && cpus=32
-JOBS="${JOBS:-$(((cpus + 1) / 2))}"
+# darwin's runners have 3 slower cores: 8 scripts there, each building
+# two programs at once, pushed sound ones past 60 s (parallel, std_big,
+# std_smtp_peers). There a script runs per CPU.
+if [ -z "${JOBS:-}" ] && [ "$(uname -s)" = Darwin ]; then
+  JOBS=$(sysctl -n hw.ncpu 2>/dev/null || echo 3)
+  [ "$JOBS" -gt 8 ] && JOBS=8
+fi
+JOBS="${JOBS:-8}"
 # Every exercise gets the same 60 s (AGENTS.md, Time budget): one over it
 # fails with its name and time. A slow exercise is a bug to fix, never a
 # longer limit; EXERCISE_TIMEOUT may only lower it (the runner's test).
@@ -40,8 +44,8 @@ declare -A BROKEN=(
 # a 3-CPU shard past 300 s); it now keeps 3,641 and bounds its mappings.
 declare -A DARWIN_HOG=()
 case "$JOBS" in
-  [1-9]|1[0-6]) ;;
-  *) echo "exercises: JOBS must be between 1 and 16" >&2; exit 2 ;;
+  [1-8]) ;;
+  *) echo "exercises: JOBS must be between 1 and 8" >&2; exit 2 ;;
 esac
 if ! [[ "$LIMIT" =~ ^[1-9][0-9]*$ ]] || [ "$LIMIT" -gt 60 ]; then
   echo "exercises: EXERCISE_TIMEOUT must be 1 to 60 seconds" >&2
@@ -57,32 +61,6 @@ fi
 LOGS="${EXERCISE_LOGS:-$(mktemp -d)}"
 mkdir -p "$LOGS" || exit 2
 LOGS="$(cd "$LOGS" && pwd)"
-
-# A build borrows a second CPU for codegen only if a slot is free.
-# Otherwise each build asks for eight threads outside the CPU budget.
-# Other verbs and the caller's explicit --threads argument pass through.
-compiler=$RIS
-RIS="$LOGS/ris-worker"
-{
-  printf '#!/usr/bin/env bash\ncompiler=%q\n' "$compiler"
-  cat <<'SH'
-case "${1:-}" in
-  build|run)
-    verb=$1; shift
-    threads=1
-    RIS_WORKER_SLOT=""
-    if declare -F worker_try_take >/dev/null && worker_try_take; then
-      threads=2
-      trap worker_give EXIT
-    fi
-    "$compiler" "$verb" --threads "$threads" "$@"
-    exit $? ;;
-  *) exec "$compiler" "$@" ;;
-esac
-SH
-} > "$RIS"
-chmod +x "$RIS" || exit 2
-export RIS
 
 if [ $# -gt 0 ]; then
   scripts=("$@")
@@ -130,7 +108,7 @@ export RIS_CACHE_KEEP="${RIS_CACHE_KEEP:-1000}"
 # optimised (Compiler#object_store): one module per program took 43 s of
 # a cold 4-core CI shard's 60 s for std_acme and std_websocket.
 export RIS_RELEASE_SPLIT="${RIS_RELEASE_SPLIT:-1}"
-# A script can use two independent steps; only active work takes slots.
+# Each script runs at most PAR_JOBS of its own steps at once (par.sh).
 export PAR_JOBS="${PAR_JOBS:-2}"
 # std_exercise.sh would run every std exercise again (std_siblings.sh):
 # this runner already runs each of them.
@@ -213,17 +191,19 @@ fi
 
 # Each mutation proof is a job of its own (lib/proof_jobs.sh): a script
 # writes its proofs down, and they run after it, each with the same
-# limit, on PROOF_JOBS cores (CPUs, at most 32) shared with the scripts.
+# limit, on PROOF_JOBS cores (CPUs, at most 16; up to 20 when asked for)
+# shared with the scripts.
 . "$REPO/test/cli/lib/proof_jobs.sh"
 export -f proof_defer proof_job
-. "$REPO/test/cli/lib/worker_pool.sh"
-export -f worker_take worker_try_take worker_give worker_cleanup
-# The default is the machine's CPUs, at most 32: on a 4-CPU runner 16
+# The default is the machine's CPUs, at most 16: on a 4-CPU runner 16
 # overcommitted it fourfold and sound scripts ran past their 60 s.
+cpus=$(nproc 2>/dev/null || getconf _NPROCESSORS_ONLN 2>/dev/null ||
+  sysctl -n hw.ncpu 2>/dev/null || echo 4)
+[ "$cpus" -gt 16 ] && cpus=16
 [ "$cpus" -lt "$PAR_JOBS" ] && cpus=$PAR_JOBS
 PROOF_JOBS="${PROOF_JOBS:-$cpus}"
-if ! [[ "$PROOF_JOBS" =~ ^[1-9][0-9]*$ ]] || [ "$PROOF_JOBS" -gt 32 ]; then
-  echo "exercises: PROOF_JOBS must be between 1 and 32" >&2
+if ! [[ "$PROOF_JOBS" =~ ^[1-9][0-9]*$ ]] || [ "$PROOF_JOBS" -gt 20 ]; then
+  echo "exercises: PROOF_JOBS must be between 1 and 20" >&2
   exit 2
 fi
 # Beside the scripts' WORK (test/cli/.work), so a job's copy of it is
@@ -231,8 +211,6 @@ fi
 mkdir -p "$REPO/test/cli/.work" || exit 2
 JOBDIR="$(mktemp -d "$REPO/test/cli/.work/proofs.XXXXXX")" || exit 2
 export JOBDIR
-export RIS_WORKER_POOL="$JOBDIR/workers" RIS_WORKER_SLOTS="$PROOF_JOBS"
-mkdir -p "$RIS_WORKER_POOL" || exit 2
 trap 'rm -rf "$JOBDIR"' EXIT
 
 # A script's own `timeout` (`timeout 300 "$RIS" build ...`) would make a
@@ -253,25 +231,20 @@ run_script() { # run_script <script> <skip>
   RIS_SKIP_PROOFS=""; [ "$2" = 1 ] && RIS_SKIP_PROOFS=1
   export RIS_SKIP_PROOFS
   export RIS_PROOF_JOBS="$JOBDIR/${s%.sh}"
-  export RIS_WORKER_JOB="script-$BASHPID" RIS_WORKER_SLOT=""
-  worker_take
   local t0=$(date +%s)
   if [ "$(uname -s)" = Darwin ] && [ -n "${DARWIN_HOG[$s]:-}" ] &&
      [ -n "${BROKEN[$s]:-}" ]; then
     echo "not run on darwin: its known failure stalls the machine" >"$LOGS/$s.log"
     echo "125 0" >"$LOGS/$s.rc"
-    worker_cleanup
     return
   fi
-  run_limited bash "test/cli/$s" >"$LOGS/$s.log" 2>&1
+  command timeout -k 10 "$LIMIT" bash "test/cli/$s" >"$LOGS/$s.log" 2>&1
   local rc=$?
   echo "$rc $(( $(date +%s) - t0 ))" >"$LOGS/$s.rc"
 }
 run_proof() { # run_proof <job dir>
-  export RIS_WORKER_JOB="proof-$BASHPID" RIS_WORKER_SLOT=""
-  worker_take
   local j="$1" t0=$(date +%s)
-  run_limited bash -c 'proof_job "$1"' _ "$j" >"$j.log" 2>&1
+  command timeout -k 10 "$LIMIT" bash -c 'proof_job "$1"' _ "$j" >"$j.log" 2>&1
   local rc=$?
   echo "$rc $(( $(date +%s) - t0 ))" >"$j.rc"
   # A job past its limit leaves its copy of WORK behind.
@@ -280,16 +253,6 @@ run_proof() { # run_proof <job dir>
     rm -rf "$(<"$j/work")"
   fi
   rm -rf "$j/cache"
-}
-run_limited() {
-  command timeout -k 10 "$LIMIT" "$@" &
-  local pid=$! rc
-  wait "$pid"; rc=$?
-  # The monitored shell can exit on TERM before a child does. End the
-  # whole group even then, before returning its CPU slots to the pool.
-  kill -KILL -- "-$pid" 2>/dev/null || true
-  worker_cleanup
-  return "$rc"
 }
 start=$(date +%s)
 # Killed at the gate's limit (check_parallel.py sends TERM first): the

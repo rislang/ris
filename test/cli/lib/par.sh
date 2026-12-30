@@ -19,14 +19,6 @@ PAR_DONE=0
 PAR_PIDS=()
 PAR_DIR=""
 
-par_running() {
-  local pid n=0
-  for pid in "${PAR_PIDS[@]}"; do
-    kill -0 "$pid" 2>/dev/null && n=$((n + 1))
-  done
-  echo "$n"
-}
-
 par() {
   # A step that is a mutation proof only writes its job down under
   # exercises.sh (proof_jobs.sh): no worker, links or cache for that.
@@ -46,21 +38,12 @@ par() {
   if [ -z "$PAR_DIR" ]; then
     PAR_DIR="$(mktemp -d "$WORK/par.XXXXXX")" || return 1
   fi
-  while [ "$(par_running)" -ge "${PAR_JOBS:-4}" ]; do
-    # Waiting does not occupy a CPU. In a full pool our children need
-    # this slot before they can finish and make room for the next step.
-    declare -F worker_give >/dev/null && worker_give
+  while [ "$(jobs -rp | wc -l)" -ge "${PAR_JOBS:-4}" ]; do
     wait -n 2>/dev/null || true
-    declare -F worker_take >/dev/null && worker_take
   done
   PAR_N=$((PAR_N + 1))
   local n=$PAR_N
   (
-    if declare -F worker_take >/dev/null; then
-      RIS_WORKER_SLOT=""
-      worker_take
-      trap worker_give EXIT
-    fi
     local own="$PAR_DIR/w$n"
     mkdir -p "$own"
     local entry
@@ -90,7 +73,6 @@ par() {
 
 par_wait() {
   local n
-  declare -F worker_give >/dev/null && worker_give
   for ((n = 1; n <= PAR_N; n++)); do
     wait "${PAR_PIDS[$n]}" || status=1
     cat "$PAR_DIR/$n.out"
@@ -100,7 +82,6 @@ par_wait() {
   PAR_N=0
   PAR_PIDS=()
   PAR_DIR=""
-  if declare -F worker_take >/dev/null; then worker_take; fi
 }
 
 # A mutation proof: under exercises.sh a job of its own

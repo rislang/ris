@@ -4016,7 +4016,7 @@ else
   status=1
 fi
 
-# Every test/cli/*_exercise.sh, sharing the CPU pool; any failure fails.
+# Every test/cli/*_exercise.sh, at most 8 at once; any failure fails.
 # The quick gate runs the mutation proofs of changed exercises only;
 # full.sh sets RIS_PROOFS=all.
 if RIS="$RIS" RIS_PROOFS="${RIS_PROOFS:-changed}" \
