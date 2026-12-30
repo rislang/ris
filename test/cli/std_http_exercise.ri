@@ -1684,6 +1684,8 @@ group do |g|
     # without the `100 Continue`, curl waits a second before every upload
     # past a megabyte.
     ex = IyiSocket.connect("127.0.0.1", sport).or_panic
+    # A server that never says it fails here, not after the default 60 s.
+    ex.read_timeout_ms = 5000
     ex.write("POST /echo HTTP/1.1\r\nHost: x\r\nExpect: 100-continue\r\nContent-Length: 4\r\n\r\n").or_panic
     told = ex.read(64).or_panic
     assert_str "HTTP/1.1 100 Continue\r\n\r\n", told, "Expect: 100-continue is answered before the body"
@@ -2280,13 +2282,14 @@ slow_l = RisExerciseServer.port
 slow_port = slow_l
 group do |g|
   g.spawn do
-    RisExerciseServer.answer(slow_l, {12, "".as_tape}, RisHttpFactory, timeout_ms: 1000)
+    RisExerciseServer.answer(slow_l, {12, "".as_tape}, RisHttpFactory, timeout_ms: 500)
     0
   end
   RisExerciseServer.wait(RisHttpFactory)
   g.spawn do
-    # The four clients at once: one after another they waited ten
-    # seconds of real time.
+    # The four clients at once: one after another they waited five
+    # seconds of real time. Every wait is half what it was (the
+    # section took 3 s of each of the script's runs and proofs).
     group do |clients|
       clients.spawn do
         silent = IyiSocket.connect("127.0.0.1", slow_port).or_panic
@@ -2294,41 +2297,41 @@ group do |g|
         assert_true closed_on?(silent), "a client that sends nothing is closed"
         silent_ms = (__iyi_monotonic_ns - started) // 1000000_i64
         silent.close
-        assert_true silent_ms >= 900 && silent_ms < 2800, "after the timeout: #{silent_ms} ms"
+        assert_true silent_ms >= 450 && silent_ms < 2300, "after the timeout: #{silent_ms} ms"
         0
       end
       clients.spawn do
-        # A byte every 100 ms: every pause a tenth of the limit, the head never
+        # A byte every 50 ms: every pause a tenth of the limit, the head never
         # done within it. At a limit of 400 a runner that stalled one pause
         # past it closed the connection by the gap alone, and a server with no
         # deadline on the head passed.
         loris = IyiSocket.connect("127.0.0.1", slow_port).or_panic
         # A write the closed connection refuses ends it early; a server
-        # that never closes takes every byte, nearly five seconds of them.
+        # that never closes takes every byte, most of a second of them.
         loris_open = true
         "GET / HTTP/1.1\r\nHost: x\r\nX-Slow: abcdefghijklmn".each_char do |ch|
           loris_open = false unless loris_open && loris.write(ch.to_s).is_a?(Int32)
-          sleep(100) if loris_open
+          sleep(50) if loris_open
         end
         # Its end: answered only by a server that waited for it.
         loris.write("\r\n\r\n") if loris_open
         loris.read_timeout_ms = 3000
         loris_heard = drain(loris)
         loris.close
-        assert_str "", loris_heard, "a head sent a byte every 100 ms is closed, not answered"
+        assert_str "", loris_heard, "a head sent a byte every 50 ms is closed, not answered"
         0
       end
       clients.spawn do
         # In pieces, but inside the limit, it is answered.
         quick = IyiSocket.connect("127.0.0.1", slow_port).or_panic
         quick.write("GET /a HTTP/1.1\r\n").or_panic
-        sleep(100)
+        sleep(50)
         quick.write("Host: x\r\n").or_panic
-        sleep(100)
+        sleep(50)
         quick.write("\r\n").or_panic
         assert_true HTTP.parse_response(read_response(quick)).body == "ok", "a head in pieces inside the limit is answered"
         # And the kept connection, idle past the limit, is closed.
-        sleep(1300)
+        sleep(650)
         assert_true closed_on?(quick), "a kept connection idle past the limit is closed"
         quick.close
         0
@@ -2338,7 +2341,7 @@ group do |g|
         up = Upgraded.new
         up_problem = up.connect("http://127.0.0.1:#{slow_port}/chat", "echo")
         raise up_problem.inspect if up_problem
-        sleep(1300)
+        sleep(650)
         up.socket.write("late").or_panic
         heard = gather(up.socket, up.leftover, 9, "")
         up.socket.close
@@ -2360,7 +2363,7 @@ group do |g|
   RisExerciseServer.wait(RisHttpFactory)
   g.spawn do
     waiting = IyiSocket.connect("127.0.0.1", none_l).or_panic
-    sleep(700)
+    sleep(350)
     waiting.write("GET /stop HTTP/1.1\r\nHost: x\r\n\r\n").or_panic
     assert_true HTTP.parse_response(read_response(waiting)).body == "ok", "timeout_ms: 0 keeps an idle connection"
     waiting.close
@@ -2387,11 +2390,11 @@ group do |g|
   end
   g.spawn do
     started = __iyi_monotonic_ns
-    hung = HTTP.request("GET", mute_base + "/", timeout_ms: 300)
+    hung = HTTP.request("GET", mute_base + "/", timeout_ms: 200)
     hung_ms = (__iyi_monotonic_ns - started) // 1000000_i64
     assert_true hung.is_a?(SocketError) && hung.timed_out?, "a request no answer comes to is a timeout"
-    assert_true hung_ms >= 250 && hung_ms < 2000, "after the timeout: #{hung_ms} ms"
-    hung_client = HTTPClient.new(timeout_ms: 300)
+    assert_true hung_ms >= 150 && hung_ms < 2000, "after the timeout: #{hung_ms} ms"
+    hung_client = HTTPClient.new(timeout_ms: 200)
     kept_hung = hung_client.get(mute_base + "/")
     assert_true kept_hung.is_a?(SocketError) && kept_hung.timed_out?, "and through an HTTPClient: #{kept_hung.inspect}"
     raise "mute board full" unless RisBoard.post(RisHttpMuteDone.new)

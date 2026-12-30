@@ -498,6 +498,7 @@ echo
 echo "== proving the checks can fail when the module is broken"
 # Each broken copy is built, then run over the fixtures; it must fail at
 # the check that names <phrase>.
+# In release: 3 s more to build, and the fixtures are most of a proof.
 mutations=0
 par_count() { mutations=$((mutations + 1)); par "$@"; }
 mutate() { # mutate <label> <old> <new> <phrase> [<file>]
@@ -517,7 +518,7 @@ PY
   }; then
     echo "  $label: the patch did not apply"
     status=1
-  elif ! RIS_PATH="$WORK/patched${PSEP}$REPO/src${PSEP}$REPO/samples/ris" "$RIS" build -o "$WORK/mut-$mutations.bin" "$REPO/test/cli/std_zstd_exercise.ri" >"$WORK/mut.out" 2>&1; then
+  elif ! RIS_PATH="$WORK/patched${PSEP}$REPO/src${PSEP}$REPO/samples/ris" "$RIS" build --release -o "$WORK/mut-$mutations.bin" "$REPO/test/cli/std_zstd_exercise.ri" >"$WORK/mut.out" 2>&1; then
     echo "  $label: the broken copy did not compile"
     sed -n '1,6p' "$WORK/mut.out"
     status=1

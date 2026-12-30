@@ -188,24 +188,69 @@ while not s.done:
 PY
     tls_pid=$!
   }
-  if ! "$RIS" build -o "$WORK/tls_client" "$WORK/tls_client.ri" > "$WORK/tls_client.build" 2>&1; then
+  # patch_std <dir> <module> <old> <new>...: a copy of std/<module> in
+  # <dir>/std with each <old> (found once) replaced by its <new>.
+  patch_std() {
+    local dir="$1" module="$2"
+    shift 2
+    mkdir -p "$dir/std"
+    "$PY" - "$REPO/src/std/$module" "$dir/std/$module" "$@" <<'PY'
+import sys
+src = open(sys.argv[1], encoding="utf-8").read()
+pairs = sys.argv[3:]
+for old, new in zip(pairs[::2], pairs[1::2]):
+    if src.count(old) != 1:
+        raise SystemExit(f"patch site missing or not unique: {old.strip()}")
+    src = src.replace(old, new, 1)
+open(sys.argv[2], "w", encoding="utf-8", newline="\n").write(src)
+PY
+  }
+  # Three checks taken out of one copy, each seen on a part of its own
+  # line: the pool's configuration check ("other roots"), the scheme's
+  # part in the redirect's credential check (auth= on "downgrade") and
+  # the jar's Secure check (s=1 in cookie= on "downgrade"). And a copy
+  # that sends https:// in the clear. The three programs build at once:
+  # a build is most of this test's time.
+  patched=1
+  patch_std "$WORK/broken" http.ri \
+    '        if (h2 && !h2.usable?) || (tls && !(under && under.same?(tls)))' \
+    '        if h2 && !h2.usable?' \
+    '    return false unless sa == sb' '    nil' || patched=0
+  patch_std "$WORK/broken" cookie.ri \
+    '      next if cookie.secure && !secure' '      nil' || patched=0
+  patch_std "$WORK/clear" http.ri \
+    '          if secure
+' '          if false
+' || patched=0
+  "$RIS" build -o "$WORK/tls_client" "$WORK/tls_client.ri" > "$WORK/tls_client.build" 2>&1 &
+  b1=$!
+  RIS_PATH="$WORK/broken${PSEP}$RIS_PATH" "$RIS" build -o "$WORK/tls_broken" "$WORK/tls_client.ri" > "$WORK/tls_broken.build" 2>&1 &
+  b2=$!
+  RIS_PATH="$WORK/clear${PSEP}$RIS_PATH" "$RIS" build -o "$WORK/tls_clear" "$WORK/tls_client.ri" > "$WORK/tls_clear.build" 2>&1 &
+  b3=$!
+  # run <program>: its answer against a server of its own, the port
+  # written PORT.
+  run() {
+    serve_tls
+    tport=$(await_port "$WORK/tls_server.out" "$tls_pid")
+    timeout 30 "$1" "$tport" "$WORK/tls/root.pem" "$WORK/tls/other.pem" 2>&1 | sed "s/$tport/PORT/g"
+    kill "$tls_pid" 2>/dev/null
+    wait "$tls_pid" 2>/dev/null
+  }
+  expected="gzip true true
+hop 200 GET https://localhost:PORT/landed
+kept 1 made, 1 reused
+other roots HTTP: tls: the server's certificate is not trusted: x509: no certificate here issued CN=http gate root, the issuer of CN=localhost (bad_certificate)
+a new configuration, the same roots: 3 made, 2 reused
+downgrade http://localhost:PORT/heard plain auth=- proxy-auth=- cookie=p=1
+other HTTP: tls: the server's certificate is not trusted: x509: CN=localhost is not valid for 127.0.0.1: it names localhost (bad_certificate)
+upgrade HTTP: the server answered 404 Not Found to an upgrade to websocket, not 101 Switching Protocols"
+  if ! wait "$b1"; then
     echo "  the client did not build"
     sed -n '1,8p' "$WORK/tls_client.build"
     status=1
   else
-    serve_tls
-    tport=$(await_port "$WORK/tls_server.out" "$tls_pid")
-    said=$(timeout 60 "$WORK/tls_client" "$tport" "$WORK/tls/root.pem" "$WORK/tls/other.pem" 2>&1)
-    kill "$tls_pid" 2>/dev/null
-    wait "$tls_pid" 2>/dev/null
-    expected="gzip true true
-hop 200 GET https://localhost:$tport/landed
-kept 1 made, 1 reused
-other roots HTTP: tls: the server's certificate is not trusted: x509: no certificate here issued CN=http gate root, the issuer of CN=localhost (bad_certificate)
-a new configuration, the same roots: 3 made, 2 reused
-downgrade http://localhost:$tport/heard plain auth=- proxy-auth=- cookie=p=1
-other HTTP: tls: the server's certificate is not trusted: x509: CN=localhost is not valid for 127.0.0.1: it names localhost (bad_certificate)
-upgrade HTTP: the server answered 404 Not Found to an upgrade to websocket, not 101 Switching Protocols"
+    said=$(run "$WORK/tls_client")
     if [ "$said" = "$expected" ]; then
       echo "  gzip over TLS 1.3, a 303 on https://, a kept connection used twice, a host the certificate does not name, an upgrade over https:// answered 404"
       echo "  a kept connection not reused under other roots, nor under a new configuration of the same roots"
@@ -216,74 +261,47 @@ upgrade HTTP: the server answered 404 Not Found to an upgrade to websocket, not 
       printf '%s\n' "$expected" | sed 's/^/    want: /'
       status=1
     fi
-    # tls_breaks <label> <module> <old> <new> <line>: the client over a copy
-    # of std/<module> with <old> replaced must answer the line starting
-    # with <line> otherwise than the module does.
-    tls_breaks() {
-      local label="$1" module="$2" old="$3" new="$4" line="$5" broken want got
-      rm -rf "$WORK/tlsbreak" && mkdir -p "$WORK/tlsbreak/std"
-      if ! { OLD="$old" NEW="$new" "$PY" - "$REPO/src/std/$module" "$WORK/tlsbreak/std/$module" <<'PY'
-import os, sys
-src = open(sys.argv[1], encoding="utf-8").read()
-if src.count(os.environ["OLD"]) != 1:
-    raise SystemExit("patch site missing or not unique")
-open(sys.argv[2], "w", encoding="utf-8", newline="\n").write(src.replace(os.environ["OLD"], os.environ["NEW"], 1))
-PY
-      }; then
-        echo "  $label: the patch did not apply"
-        status=1
-        return
-      fi
-      if ! RIS_PATH="$WORK/tlsbreak${PSEP}$RIS_PATH" "$RIS" build -o "$WORK/tls_broken" "$WORK/tls_client.ri" > "$WORK/tls_broken.build" 2>&1; then
-        echo "  $label: the broken copy did not build"
-        status=1
-        return
-      fi
-      serve_tls
-      tport=$(await_port "$WORK/tls_server.out" "$tls_pid")
-      broken=$(timeout 60 "$WORK/tls_broken" "$tport" "$WORK/tls/root.pem" "$WORK/tls/other.pem" 2>&1)
-      kill "$tls_pid" 2>/dev/null
-      wait "$tls_pid" 2>/dev/null
-      want="$(printf '%s\n' "$expected" | sed "s/$tport/PORT/g" | grep -m1 "^$line")"
-      got="$(printf '%s\n' "$broken" | sed "s/$tport/PORT/g" | grep -m1 "^$line")"
-      if [ -n "$got" ] && [ "$got" != "$want" ]; then
-        echo "  $label: caught at \"$line\": $(printf '%s' "$got" | cut -c1-100)"
+  fi
+  if [ "$patched" = 0 ]; then
+    echo "  a patch did not apply"
+    status=1
+  elif ! wait "$b2"; then
+    echo "  the broken copy did not build"
+    sed -n '1,8p' "$WORK/tls_broken.build"
+    status=1
+  else
+    broken=$(run "$WORK/tls_broken")
+    # caught <label> <line> <part>: the broken copy's <line> differs from
+    # the module's and holds <part>.
+    caught() {
+      local want got
+      want=$(printf '%s\n' "$expected" | grep -m1 "^$2")
+      got=$(printf '%s\n' "$broken" | grep -m1 "^$2")
+      if [ -n "$got" ] && [ "$got" != "$want" ] && [[ "$got" == *"$3"* ]]; then
+        echo "  $1: caught at \"$2\": $(printf '%s' "$got" | cut -c1-100)"
       else
-        echo "  $label: not caught at \"$line\" (it answered \"$got\")"
+        echo "  $1: not caught at \"$2\" (it answered \"$got\")"
         status=1
       fi
     }
-    tls_breaks "a kept connection handed out under another configuration" http.ri \
-      '        if (h2 && !h2.usable?) || (tls && !(under && under.same?(tls)))' '        if h2 && !h2.usable?' "other roots"
-    tls_breaks "a credential carried from https:// to http:// at one host and port" http.ri \
-      '    return false unless sa == sb' '    nil' "downgrade"
-    tls_breaks "a Secure cookie sent over http://" cookie.ri \
-      '      next if cookie.secure && !secure' '      nil' "downgrade"
-    # And the proof: https:// written in the clear does not answer so.
-    mkdir -p "$WORK/clear/std"
-    sed 's/^          if secure$/          if false/' "$REPO/src/std/http.ri" > "$WORK/clear/std/http.ri"
-    if cmp -s "$REPO/src/std/http.ri" "$WORK/clear/std/http.ri"; then
-      echo "  the patch that sends https:// in the clear changed nothing, so it proves nothing"
-      status=1
-    elif ! RIS_PATH="$WORK/clear${PSEP}$RIS_PATH" "$RIS" build -o "$WORK/tls_clear" "$WORK/tls_client.ri" > "$WORK/tls_clear.build" 2>&1; then
-      echo "  the client over the clear-text copy did not build"
+    caught "a kept connection handed out under another configuration" "other roots" "other roots answered"
+    caught "a credential carried from https:// to http:// at one host and port" "downgrade" "auth=Bearer t "
+    caught "a Secure cookie sent over http://" "downgrade" "s=1"
+  fi
+  # And the proof: https:// written in the clear does not answer so.
+  if [ "$patched" = 1 ] && ! wait "$b3"; then
+    echo "  the client over the clear-text copy did not build"
+    status=1
+  elif [ "$patched" = 1 ]; then
+    clear=$(run "$WORK/tls_clear")
+    if [ "$clear" = "$expected" ]; then
+      echo "  https:// sent in the clear answered the same, so the section does not test TLS"
       status=1
     else
-      serve_tls
-      tport=$(await_port "$WORK/tls_server.out" "$tls_pid")
-      clear=$(timeout 60 "$WORK/tls_clear" "$tport" "$WORK/tls/root.pem" "$WORK/tls/other.pem" 2>&1)
-      kill "$tls_pid" 2>/dev/null
-      wait "$tls_pid" 2>/dev/null
-      if [ "$clear" = "$expected" ]; then
-        echo "  https:// sent in the clear answered the same, so the section does not test TLS"
-        status=1
-      else
-        echo "  https:// sent in the clear is caught: $(printf '%s' "$clear" | head -1 | cut -c1-90)"
-      fi
+      echo "  https:// sent in the clear is caught: $(printf '%s' "$clear" | head -1 | cut -c1-90)"
     fi
   fi
 fi
-
 
 echo
 # Stop, resumption and HTTPS records: test/full/http_*.sh.

@@ -76,6 +76,9 @@ TOOLS = {
     # WEIGHTS `test/cli/std_siblings.sh` deals its shards by; the logs are a
     # run's, downloaded, so there is nothing in a checkout to point it at.
     "sibling_times.py",
+    # `python3 test/speed/exercise_cost.py OUT` records what each exercise,
+    # compiler call and proof costs; it measures and never fails one.
+    "exercise_cost.py",
     # `bash test/cli/bounded_gate.sh MINUTES GATE [ARGS...]` runs another
     # gate under a time limit; it is a wrapper, with no answer of its own.
     "bounded_gate.sh",
@@ -153,6 +156,12 @@ def reached(every):
             for sibling in every:
                 if sibling.startswith("std_") and sibling.endswith("_exercise.sh"):
                     note(sibling, os.path.relpath(every[name], ROOT) + " (discovered)")
+
+        # `exercises.sh` runs every `*_exercise.sh`: check.sh and CI call it.
+        if name == "exercises.sh" and "in test/cli/*_exercise.sh" in body:
+            for sibling in every:
+                if sibling.endswith("_exercise.sh"):
+                    note(sibling, "test/cli/exercises.sh (discovered)")
 
     for extra in ("Makefile", "Makefile.win"):
         path = os.path.join(ROOT, extra)

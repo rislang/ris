@@ -492,6 +492,7 @@ if ! "$PY" "$WORK/corpus.py" "$WORK/fixtures"; then
 fi
 
 . "$REPO/test/cli/lib/shared_program.sh"
+. "$REPO/test/cli/lib/par.sh"
 
 build_and_run() {
   local label="$1" name="$2"
@@ -708,10 +709,16 @@ echo "== the exercise's artifacts and other platforms"
 # printed from source (without a work directory, so that no timing is
 # printed); and it typechecks for the four other platforms std is held to.
 mkdir -p "$WORK/r1/mods"
+both_run() { # the two programs at once, five seconds each
+  "$WORK/r1/from-source" > "$WORK/r1/source.out" 2>&1 &
+  local source_pid=$!
+  "$WORK/r1/from-artifact" > "$WORK/r1/artifact.out" 2>&1
+  local artifact_rc=$?
+  wait "$source_pid" && [ "$artifact_rc" -eq 0 ]
+}
 if (cd "$WORK/r1" && "$RIS" build --emit-rimod mods -o from-source "$REPO/test/cli/std_png_exercise.ri" \
       && "$RIS" build --use-rimod mods -o from-artifact "$REPO/test/cli/std_png_exercise.ri") > "$WORK/r1/build.log" 2>&1 \
-   && "$WORK/r1/from-source" > "$WORK/r1/source.out" 2>&1 \
-   && "$WORK/r1/from-artifact" > "$WORK/r1/artifact.out" 2>&1 \
+   && both_run \
    && cmp -s "$WORK/r1/source.out" "$WORK/r1/artifact.out" \
    && grep -q "ALL CHECKS PASSED" "$WORK/r1/artifact.out"; then
   echo "  from source and from its artifacts alike, $(wc -l < "$WORK/r1/artifact.out" | tr -d ' ') lines"
@@ -771,26 +778,27 @@ refuses() { # refuses <label> <name> <phrase> <statements>
   fi
   printf '  %s: exits %s at "%s"\n' "$label" "$code" "$phrase"
 }
-refuses "samples that do not fill the image" short_samples "Image: 2x2 RGB at 8 bits is 12 bytes of samples, not 3" \
+par refuses "samples that do not fill the image" short_samples "Image: 2x2 RGB at 8 bits is 12 bytes of samples, not 3" \
   'Image.new(2, 2, Layout::RGB, 8, "abc")'
-refuses "a 12-bit sample" depth12 "Image: a sample is 8 or 16 bits, not 12" \
+par refuses "a 12-bit sample" depth12 "Image: a sample is 8 or 16 bits, not 12" \
   'Image.new(1, 1, Layout::Gray, 12, "ab")'
-refuses "an empty image" empty "Image: a width and height are at least 1, not 0x5" \
+par refuses "an empty image" empty "Image: a width and height are at least 1, not 0x5" \
   'Image.new(0, 5, Layout::Gray, 8, "")'
-refuses "a transparent color with alpha" key_alpha "Image: a transparent color is for a Gray or RGB image, which has no alpha; this one is RGBA" \
+par refuses "a transparent color with alpha" key_alpha "Image: a transparent color is for a Gray or RGB image, which has no alpha; this one is RGBA" \
   'Image.new(1, 1, Layout::RGBA, 8, "abcd", [1, 2, 3])'
-refuses "a transparent sample past the depth" key_range "Image: a transparent sample is 0 to 255, not 256" \
+par refuses "a transparent sample past the depth" key_range "Image: a transparent sample is 0 to 255, not 256" \
   'Image.new(1, 1, Layout::Gray, 8, "a", [256])'
-refuses "a sample outside the image" outside "Image: no sample 0 at (5, 0) in a 2x2 Gray image" \
+par refuses "a sample outside the image" outside "Image: no sample 0 at (5, 0) in a 2x2 Gray image" \
   'Image.new(2, 2, Layout::Gray, 8, "abcd").sample(5, 0, 0)'
-refuses "an index past the palette" index_past "Png: index 3 at pixel 1 is past the palette's 2 entries" \
+par refuses "an index past the palette" index_past "Png: index 3 at pixel 1 is past the palette's 2 entries" \
   'Png.encode_indexed(2, 1, "\u0000\u0003", [{0, 0, 0, 255}, {1, 1, 1, 255}])'
-refuses "an empty palette" empty_palette "Png: a palette has 1 to 256 entries, not 0" \
+par refuses "an empty palette" empty_palette "Png: a palette has 1 to 256 entries, not 0" \
   'Png.encode_indexed(1, 1, "\u0000", [] of {Int32, Int32, Int32, Int32})'
-refuses "a keyword with a space at its end" keyword "Png: \"Title \" is not a keyword: 1 to 79 printable Latin-1 characters, no space at either end or two together" \
+par refuses "a keyword with a space at its end" keyword "Png: \"Title \" is not a keyword: 1 to 79 printable Latin-1 characters, no space at either end or two together" \
   'Png.encode(Image.new(1, 1, Layout::Gray, 8, "a"), texts: [{"Title ", "x"}])'
-refuses "not a PNG file, or_panic" not_png "png: not a PNG file: the 8-byte signature is not there" \
+par refuses "not a PNG file, or_panic" not_png "png: not a PNG file: the 8-byte signature is not there" \
   'Png.decode("GIF89a").or_panic'
+par_wait
 
 echo
 echo "== proving the checks can fail when the module is broken"
