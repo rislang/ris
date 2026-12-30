@@ -3996,6 +3996,13 @@ if ! bash test/cli/full_report_test.sh; then
   status=1
 fi
 
+# CI's heap shard ran this alone, so a new script failed there first.
+if out=$(python3 test/cli/gates_reachable.py 2>&1); then
+  echo "PASS     every gate is reached by something that runs it"
+else
+  echo "FAILED   gates_reachable: $out"; status=1
+fi
+
 # LLVM caches a struct's layout by its pointer in the DataLayout that was
 # asked: the target machine's one layout, shared by every context, gave a
 # freed context's table to a new struct at the same address (a garbage

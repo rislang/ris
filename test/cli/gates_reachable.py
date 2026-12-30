@@ -154,6 +154,12 @@ def reached(every):
                 if sibling.startswith("std_") and sibling.endswith("_exercise.sh"):
                     note(sibling, os.path.relpath(every[name], ROOT) + " (discovered)")
 
+        # `exercises.sh` runs every `*_exercise.sh`: check.sh and CI call it.
+        if name == "exercises.sh" and "in test/cli/*_exercise.sh" in body:
+            for sibling in every:
+                if sibling.endswith("_exercise.sh"):
+                    note(sibling, "test/cli/exercises.sh (discovered)")
+
     for extra in ("Makefile", "Makefile.win"):
         path = os.path.join(ROOT, extra)
         if os.path.isfile(path):
