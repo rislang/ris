@@ -264,9 +264,12 @@
               n = n + 1
             end
             finished.add(1_i64)
+            # With a rest between adds: three cores adding without one
+            # kept the fourth from its own on aarch64, for over 15 s.
             while finished.count < together
               racer.bump
               n = n + 1
+              64.times { IyiThread.spin_pause }
             end
             made.add(n)
             0

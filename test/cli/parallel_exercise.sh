@@ -75,7 +75,7 @@ for build in plain release; do
   fi
   # The run takes seconds: the watchdog names a stuck property well before
   # the script's own 60 s limit kills the step silently.
-  timeout -k 5 25 "./exercise-$build" --watch=15000 > "answers-$build.txt" 2>&1
+  timeout -k 5 28 "./exercise-$build" --watch=20000 > "answers-$build.txt" 2>&1
   code=$?
   if [ "$code" -ne 0 ] || ! grep -q 'every property held' "answers-$build.txt"; then
     echo "the exercise failed (exit $code):"; cat "answers-$build.txt"; exit 1
@@ -149,7 +149,8 @@ case "$(uname -s)" in
     ;;
   Darwin)
     [ -n "$NM" ] || { echo "no nm here, so the symbol floor is not measured"; exit 1; }
-    runtime='___error __dyld_get_image_header __dyld_get_image_vmaddr_slide __tlv_bootstrap _backtrace _backtrace_symbols_fd _clock_gettime_nsec_np _exit _kevent _kqueue _mmap _mprotect _munmap _pthread_create _pthread_get_stackaddr_np _pthread_self _sigaction _sigaltstack _sysctlbyname _write'
+    # `_madvise` frees a dropped loop round's side region.
+    runtime='___error __dyld_get_image_header __dyld_get_image_vmaddr_slide __tlv_bootstrap _backtrace _backtrace_symbols_fd _clock_gettime_nsec_np _exit _kevent _kqueue _madvise _mmap _mprotect _munmap _pthread_create _pthread_get_stackaddr_np _pthread_self _sigaction _sigaltstack _sysctlbyname _write'
     thread='_close _pipe _pthread_kill _read'
     pool='_environ'
     allowed="$(printf '%s\n' $runtime $thread $pool | sort -u)"
