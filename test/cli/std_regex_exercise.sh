@@ -235,26 +235,25 @@ fi
 
 echo
 echo "== what a pattern refuses, by name"
-refuses() { # refuses <label> <name> <phrase> <pattern>
+# One program compiles the pattern it is given; a build per pattern, 26 of
+# them, took most of the script's 60 s on a macOS runner.
+refusal_probe() { # refusal_probe <name>
+  cat > "$WORK/$1.ri" <<'RIS'
+module main
+
+import std/regex::{Regex}
+
+puts Regex.compile(Program.args[0]).find("a").inspect
+RIS
+  "$RIS" build -o "$WORK/$1" "$WORK/$1.ri" > "$WORK/$1.build" 2>&1 && return 0
+  echo "  $1: the program did not build"
+  sed -n '1,8p' "$WORK/$1.build"
+  status=1
+  return 1
+}
+refuses() { # refuses <label> <name> <phrase> <pattern> [<probe>]
   local label="$1" name="$2" phrase="$3" pattern="$4"
-  if [ -z "$PY" ]; then
-    echo "  $label: skipped, no working python3 to write the probe program with"
-    return 0
-  fi
-  PATTERN="$pattern" "$PY" - "$WORK/$name.ri" <<'PY'
-import os, sys
-pat = os.environ["PATTERN"].replace("\\", "\\\\").replace('"', '\\"')
-# UTF-8 by name: Windows' default is the ANSI code page, which wrote `[é]`
-# as the single byte 0xE9 and made a source file the compiler refuses.
-open(sys.argv[1], "w", encoding="utf-8").write('module main\n\nimport std/regex::{Regex}\n\nputs Regex.compile("%s").find("a").inspect\n' % pat)
-PY
-  if ! "$RIS" build -o "$WORK/$name" "$WORK/$name.ri" > "$WORK/$name.build" 2>&1; then
-    echo "  $label: the program did not build"
-    sed -n '1,8p' "$WORK/$name.build"
-    status=1
-    return
-  fi
-  "$WORK/$name" > "$WORK/$name.out" 2>&1
+  "$WORK/${5:-refusal}" "$pattern" > "$WORK/$name.out" 2>&1
   local code=$?
   if [ "$code" -eq 0 ]; then
     echo "  $label: it answered instead of refusing"
@@ -269,32 +268,34 @@ PY
   fi
   printf '  %s: exits %s at "%s"\n' "$label" "$code" "$(grep -m1 -oF "$phrase" "$WORK/$name.out")"
 }
-par cache_step refuses "lookahead" look_ahead "regex: lookaround is refused" '(?=a)'
-par cache_step refuses "lookbehind" look_behind "regex: lookaround is refused" '(?<=a)b'
-par cache_step refuses "a backreference" backref "regex: backreferences are refused" '(a)\1'
-par cache_step refuses "a possessive quantifier" possessive "regex: possessive quantifiers are refused" 'a*+'
-par cache_step refuses "an unknown inline flag" inline_flag "regex: unknown inline flag 'z'" '(?z)abc'
-par cache_step refuses "a flag group naming no flag" inline_empty "regex: an inline flag group names no flag" '(?)abc'
-par cache_step refuses "an atomic group" atomic "regex: atomic groups are refused" '(?>a)'
-par cache_step refuses "a Unicode class the UCD does not name" pclass "regex: unknown Unicode class 'Klingon'" '\p{Klingon}'
-par cache_step refuses "\\C, one byte" any_byte "regex: \\C is refused" 'a\Cb'
-par cache_step refuses "a group name used twice" name_twice "regex: duplicate group name 'a'" '(?<a>x)(?<a>y)'
-par cache_step refuses "a count out of order" count_order "regex: repeat range out of order" 'a{2,1}'
-par cache_step refuses "a count past 1000" count_big "regex: repeat count past 1000" 'a{1001}'
-par cache_step refuses "a range out of order" range_order "regex: range out of order" '[z-a]'
-par cache_step refuses "a range starting with a class" range_class "regex: a class cannot start a range" '[\d-z]'
-par cache_step refuses "an escaped character past ASCII" escape_utf8 "regex: unknown escape" '\é'
-par cache_step refuses "an unknown escape" escape_q "regex: unknown escape '\\q'" '\q'
-par cache_step refuses "a trailing backslash" trailing "regex: trailing '\\'" '\'
-par cache_step refuses "an unmatched (" open_paren "regex: unmatched '('" '('
-par cache_step refuses "an unmatched )" close_paren "regex: unmatched ')'" ')'
-par cache_step refuses "nothing to repeat" repeat_nothing "regex: nothing to repeat" '*a'
-par cache_step refuses "an unterminated class" class_open "regex: unterminated class" '[a'
-par cache_step refuses "\\x without its digits" hex_short "regex: \\x needs two hex digits" '\x4'
-par cache_step refuses "a count with nothing to repeat" count_nothing "regex: nothing to repeat" '{2}'
-par cache_step refuses "a count after a quantifier" count_twice "regex: nothing to repeat" 'a*{2}'
-par cache_step refuses "an empty group name" name_empty "regex: not a group name" '(?<>a)'
-par cache_step refuses "nested counts past 1000" count_nested "regex: repeat count past 1000" '(a{1000}){2}'
+if refusal_probe refusal; then
+  refuses "lookahead" look_ahead "regex: lookaround is refused" '(?=a)'
+  refuses "lookbehind" look_behind "regex: lookaround is refused" '(?<=a)b'
+  refuses "a backreference" backref "regex: backreferences are refused" '(a)\1'
+  refuses "a possessive quantifier" possessive "regex: possessive quantifiers are refused" 'a*+'
+  refuses "an unknown inline flag" inline_flag "regex: unknown inline flag 'z'" '(?z)abc'
+  refuses "a flag group naming no flag" inline_empty "regex: an inline flag group names no flag" '(?)abc'
+  refuses "an atomic group" atomic "regex: atomic groups are refused" '(?>a)'
+  refuses "a Unicode class the UCD does not name" pclass "regex: unknown Unicode class 'Klingon'" '\p{Klingon}'
+  refuses "\\C, one byte" any_byte "regex: \\C is refused" 'a\Cb'
+  refuses "a group name used twice" name_twice "regex: duplicate group name 'a'" '(?<a>x)(?<a>y)'
+  refuses "a count out of order" count_order "regex: repeat range out of order" 'a{2,1}'
+  refuses "a count past 1000" count_big "regex: repeat count past 1000" 'a{1001}'
+  refuses "a range out of order" range_order "regex: range out of order" '[z-a]'
+  refuses "a range starting with a class" range_class "regex: a class cannot start a range" '[\d-z]'
+  refuses "an escaped character past ASCII" escape_utf8 "regex: unknown escape" '\é'
+  refuses "an unknown escape" escape_q "regex: unknown escape '\\q'" '\q'
+  refuses "a trailing backslash" trailing "regex: trailing '\\'" '\'
+  refuses "an unmatched (" open_paren "regex: unmatched '('" '('
+  refuses "an unmatched )" close_paren "regex: unmatched ')'" ')'
+  refuses "nothing to repeat" repeat_nothing "regex: nothing to repeat" '*a'
+  refuses "an unterminated class" class_open "regex: unterminated class" '[a'
+  refuses "\\x without its digits" hex_short "regex: \\x needs two hex digits" '\x4'
+  refuses "a count with nothing to repeat" count_nothing "regex: nothing to repeat" '{2}'
+  refuses "a count after a quantifier" count_twice "regex: nothing to repeat" 'a*{2}'
+  refuses "an empty group name" name_empty "regex: not a group name" '(?<>a)'
+  refuses "nested counts past 1000" count_nested "regex: repeat count past 1000" '(a{1000}){2}'
+fi
 
 par_wait
 echo
@@ -412,8 +413,8 @@ fi
 echo
 echo "== proving the checks can fail when the module is broken"
 # With <phrase>, the broken exercise must fail there, at the check that
-# proves the fix. With <pattern>, the fix is a refusal: the probe `refuses`
-# builds, on the broken copy, must answer <pattern> instead.
+# proves the fix. With <pattern>, the fix is a refusal: the probe,
+# built on the broken copy, must answer <pattern> instead.
 mutate() { # mutate <label> <old> <new> [<phrase> [<pattern>]]
   proof_defer "${FUNCNAME[0]}" "$@" 2>/dev/null && return 0 # proof_jobs.sh
   local label="$1" old="$2" new="$3" phrase="${4:-}" pattern="${5:-}"
@@ -436,7 +437,7 @@ PY
     echo "  $label: the patch did not apply"
     status=1
   elif [ -n "$pattern" ]; then
-    if (export RIS_PATH="$WORK/patched${PSEP}$REPO/src${PSEP}$REPO/samples/ris"; refuses "$label" mutated_refusal "$phrase" "$pattern") >"$WORK/mut.out" 2>&1 &&
+    if (export RIS_PATH="$WORK/patched${PSEP}$REPO/src${PSEP}$REPO/samples/ris"; refusal_probe mutated && refuses "$label" mutated_refusal "$phrase" "$pattern" mutated) >"$WORK/mut.out" 2>&1 &&
        grep -q "it answered instead of refusing" "$WORK/mut.out"; then
       echo "  $label: caught, /$pattern/ answered"
     else
