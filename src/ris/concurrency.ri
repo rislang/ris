@@ -1218,15 +1218,19 @@ end
 # stopped holding this one stops nothing. The order, where both are taken,
 # is this one first.
 #
-# The runtime lock's word and turns (`IyiRuntimeLock`, `IyiThread.lock_turn`):
-# a free lock goes to whoever is running, and a spinner that saw no release
-# in its 128 turns counts itself, so a newcomer lets it go first once. Both
-# halves are needed. A plain test-and-set starved on aarch64, where `yield`
-# is no pause: six senders retrying a full board's post took it back the
-# instant they let it go, and the one taker that could empty the board
-# never got it. A ticket lock, which came next, hands a free lock to a
-# thread that may hold no core: with other work on the machine every turn
-# waited out a timeslice, and a second of board traffic took a minute.
+# Whoever is running takes a free lock, but a spinner past WAITED turns
+# counts itself on the word, and while one is counted a newcomer leaves a
+# free lock alone for its first PATIENCE turns. Both halves are needed. A
+# plain test-and-set starved on aarch64, where `yield` is no pause: six
+# senders retrying a full board's post took it back the instant they let
+# it go, and the one taker that could empty the board never got it. A
+# ticket lock, which came next, hands a free lock to a thread that may
+# hold no core: with other work on the machine every turn waited out a
+# timeslice, and a second of board traffic took a minute. A counted
+# spinner on its core takes the lock within the newcomers' patience, and
+# one off its core costs them no more than that.
+#
+# Bit 0 holds it; the bits above count the spinners, by 2.
 class IyiSchedLock
   @@word: UInt64 = 0_u64
   # The state of the thread holding it, so a panic raised inside a
@@ -1238,22 +1242,36 @@ class IyiSchedLock
     Pointer(Atomic(UInt64)).new(pointerof(@@word).address)
   end
 
-  # Whether the lock, last read as *seen*, was taken on this turn: a counted
-  # spinner (*spins* negative) uncounts itself in the same step.
-  private def self.take?(seen: UInt64, spins: Int64) -> Bool
-    return false if seen & 1_u64 != 0_u64
-    return word.value.compare_and_set(seen, seen &- 1_u64)[1] if spins < 0
-    return false if spins == 0 && seen & 0xFFFE_u64 != 0_u64
-    IyiAtomic.rmw(:or, pointerof(@@word), 1_u64, :sequentially_consistent, false) & 1_u64 == 0_u64
-  end
+  # In turns, some 1-3 us of patience: x86's `pause` is tens of cycles, the
+  # others' hint about one.
+  {% if flag?(:x86_64) %}
+    PATIENCE =  64
+    WAITED   = 256
+  {% else %}
+    PATIENCE = 1024
+    WAITED   = 2048
+  {% end %}
 
+  # Every 128th turn gives the core away: a holder preempted is what a
+  # spinner waits for by then.
   def self.lock -> Nil
     return unless IyiScheduler.shared?
-    spins = 0_i64
-    since = 0_u64
-    until take?(seen = word.value.get, spins)
+    word = self.word
+    turns = 0
+    counted = false
+    while true
+      seen = word.value.get
+      if seen & 1_u64 == 0_u64 && (seen == 0_u64 || turns >= PATIENCE)
+        break if IyiAtomic.rmw(:or, pointerof(@@word), 1_u64,
+                   :sequentially_consistent, false) & 1_u64 == 0_u64
+      end
+      turns = turns == 1073741824 ? PATIENCE : turns &+ 1
+      if turns == WAITED && !counted
+        word.value.add(2_u64)
+        counted = true
+      end
       {% if !flag?(:gc_boehm) %}
-        spins, since = IyiThread.lock_turn(word, seen, spins, since)
+        IyiThread.yield_cpu if turns & 127 == 0
       {% end %}
       {% if flag?(:x86_64) %}
         asm("pause" :::: "volatile")
@@ -1265,13 +1283,14 @@ class IyiSchedLock
         {% end %}
       {% end %}
     end
+    word.value.sub(2_u64) if counted
     @@holder = IyiScheduler.state_id
   end
 
   def self.unlock -> Nil
     return unless IyiScheduler.shared?
     @@holder = 0_u64
-    word.value.add(0xFFFF_u64)
+    word.value.sub(1_u64)
   end
 
   # Whether this thread holds it.
