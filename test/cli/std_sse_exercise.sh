@@ -72,21 +72,8 @@ if ! grep -q "ALL CHECKS PASSED" "$WORK/sse-plain.out" 2>/dev/null; then
   status=1
 fi
 
-# The release build is independent of the plain executable's peer checks
-# and mutation builds. Its status is joined before the final verdict.
-(
-  status=0
-  echo
-  echo "== the same program with optimisation on (--release)"
-  build_and_run "release" sse-release --release >/dev/null
-  if ! grep -q "ALL CHECKS PASSED" "$WORK/sse-release.out" 2>/dev/null; then
-    echo "release: missing pass sentinel"
-    status=1
-  fi
-  echo "$status" > "$WORK/release.rc"
-) > "$WORK/release.log" 2>&1 &
-release_pid=$!
-
+# The release program is std_sse_release_exercise.sh: its build alone is
+# 50 CPU seconds, and both passed 60 s on a 3-core macOS runner.
 echo
 echo "== what a stream refuses before it is written"
 # Each refusal uses the plain build in a fresh process.
@@ -590,9 +577,6 @@ proof prove_broken "any Content-Type read as a stream" "text/plain fails the con
   'unless type && SSE.event_stream?(type)' 'if false'
 proofs_done
 
-wait "$release_pid" || status=1
-cat "$WORK/release.log"
-[ "$(cat "$WORK/release.rc" 2>/dev/null)" = 0 ] || status=1
 
 echo
 if [ "$status" -eq 0 ]; then

@@ -94,6 +94,15 @@ run_case() {
   return 0
 }
 
+# The release program is built and run beside the plain one: each waits
+# out its own timeouts for some 5 s. Joined below, under its own heading.
+(
+  status=0
+  run_case "release" socket-exercise-release --release
+  exit "$status"
+) >"$WORK/release.log" 2>&1 &
+release_pid=$!
+
 echo "== the socket exercise, plain build"
 run_case "plain" socket-exercise
 if ! grep -q "all checks passed" "$WORK/socket-exercise.out" 2>/dev/null; then
@@ -118,7 +127,8 @@ done
 
 echo
 echo "== the same program with optimisation on (--release)"
-run_case "release" socket-exercise-release --release
+wait "$release_pid" || status=1
+cat "$WORK/release.log"
 if ! grep -q "all checks passed" "$WORK/socket-exercise-release.out" 2>/dev/null; then
   echo "  MISSING: the optimised build did not reach the end"
   status=1
@@ -443,7 +453,7 @@ esac
 
 par_wait
 echo
-echo "== what is not a port, and what is not an address"
+echo "== what is not a port, what is not an address, and a closed socket"
 
 # A panicking program has no next line to assert on, so these are driven
 # here. `listen(70000)` used to pack the port into sixteen bits without
@@ -452,75 +462,94 @@ echo "== what is not a port, and what is not an address"
 # arithmetic rather than naming the address it could not resolve; it read
 # `"010.1.1.1"` as 10.1.1.1 where glibc reads 8.1.1.1 (octal); and its
 # sentence did not inspect the host, so `" 1.2.3.4"` looked valid.
+#
+# One program holds every case, chosen by its argument: a build for each
+# took a second or two, twenty times over.
+REFUSAL_NAMES=()
+REFUSAL_LABELS=()
+REFUSAL_PHRASES=()
+printf 'module main\n\nimport std/socket::{IyiSocket}\n\ncase Program.args[0]\n' \
+  >"$WORK/refusals.ri"
 refuses() { # refuses <label> <name> <phrase> <expression>
-  local label="$1" name="$2" phrase="$3" expression="$4"
-  printf 'module main\n\nimport std/socket::{IyiSocket}\n\n\nputs (%s).to_s\n' \
-    "$expression" > "$WORK/$name.ri"
-  if ! "$RIS" build -o "$WORK/$name" "$WORK/$name.ri" > "$WORK/$name.build" 2>&1; then
-    echo "  $label: the program did not build"
-    sed -n '1,8p' "$WORK/$name.build"
-    status=1
-    return
-  fi
-  "$WORK/$name" > "$WORK/$name.out" 2>&1
-  local code=$?
-  if [ "$code" -eq 0 ]; then
-    echo "  $label: it answered instead of refusing"
-    status=1
-    return
-  fi
-  if ! grep -q "$phrase" "$WORK/$name.out"; then
-    echo "  $label: refused, but not with '$phrase'"
-    tail -2 "$WORK/$name.out"
-    status=1
-    return
-  fi
-  printf '  %s: exits %s at "%s"\n' "$label" "$code" \
-    "$(grep -m1 -o "$phrase.*" "$WORK/$name.out")"
+  REFUSAL_LABELS+=("$1")
+  REFUSAL_NAMES+=("$2")
+  REFUSAL_PHRASES+=("$3")
+  printf 'when "%s"\n  puts (%s).to_s\n' "$2" "$4" >>"$WORK/refusals.ri"
 }
 
-par cache_step refuses "a port past sixteen bits" port_big "is not a port" \
+# Runs every case written down so far, each in a process of its own.
+refusals_run() {
+  printf 'else\n  puts "no such case"\nend\n' >>"$WORK/refusals.ri"
+  if ! "$RIS" build -o "$WORK/refusals" "$WORK/refusals.ri" \
+       >"$WORK/refusals.build" 2>&1; then
+    echo "  the refusals' program did not build"
+    sed -n '1,12p' "$WORK/refusals.build"
+    status=1
+    return
+  fi
+  local i label name phrase code
+  for i in "${!REFUSAL_NAMES[@]}"; do
+    label="${REFUSAL_LABELS[$i]}"
+    name="${REFUSAL_NAMES[$i]}"
+    phrase="${REFUSAL_PHRASES[$i]}"
+    "$WORK/refusals" "$name" >"$WORK/$name.out" 2>&1
+    code=$?
+    if [ "$code" -eq 0 ]; then
+      echo "  $label: it answered instead of refusing: $(cat "$WORK/$name.out")"
+      status=1
+    elif ! grep -q "$phrase" "$WORK/$name.out"; then
+      echo "  $label: refused, but not with '$phrase'"
+      tail -2 "$WORK/$name.out"
+      status=1
+    else
+      printf '  %s: exits %s at "%s"\n' "$label" "$code" \
+        "$(grep -m1 -o "$phrase.*" "$WORK/$name.out")"
+    fi
+  done
+}
+
+refuses "a port past sixteen bits" port_big "is not a port" \
   "IyiSocket.listen(70000, 1).local_port"
-par cache_step refuses "a negative port" port_neg "is not a port" \
+refuses "a negative port" port_neg "is not a port" \
   "IyiSocket.listen(-1, 1).local_port"
-par cache_step refuses "an address with too many digits" addr_long "cannot resolve address" \
+refuses "an address with too many digits" addr_long "cannot resolve address" \
   "IyiSocket.connect(\"999999999999.1.1.1\", 80).or_panic.closed?"
-par cache_step refuses "an octet past 255" addr_octet "cannot resolve address" \
+refuses "an octet past 255" addr_octet "cannot resolve address" \
   "IyiSocket.connect(\"256.1.1.1\", 80).or_panic.closed?"
-par cache_step refuses "an octet with a leading zero" addr_octal "cannot resolve address: \"010.1.1.1\": an octet with a leading zero" \
+refuses "an octet with a leading zero" addr_octal "cannot resolve address: \"010.1.1.1\": an octet with a leading zero" \
   "IyiSocket.connect(\"010.1.1.1\", 80).or_panic.closed?"
-par cache_step refuses "a one-digit leading zero" addr_octal_short "cannot resolve address: \"01.2.3.4\"" \
+refuses "a one-digit leading zero" addr_octal_short "cannot resolve address: \"01.2.3.4\"" \
   "IyiSocket.connect(\"01.2.3.4\", 80).or_panic.closed?"
-par cache_step refuses "a host with a leading space, shown inspected" addr_space "cannot resolve address: \" 1.2.3.4\"" \
+refuses "a host with a leading space, shown inspected" addr_space "cannot resolve address: \" 1.2.3.4\"" \
   "IyiSocket.parse_ip(\" 1.2.3.4\").b0"
-par cache_step refuses "a host with a trailing space, shown inspected" addr_tspace "cannot resolve address: \"1.2.3.4 \"" \
+refuses "a host with a trailing space, shown inspected" addr_tspace "cannot resolve address: \"1.2.3.4 \"" \
   "IyiSocket.parse_ip(\"1.2.3.4 \").b0"
-par cache_step refuses "an IPv6 address given to the IPv4 parser, named as such" addr_v6 "cannot resolve address: \"::1\": an IPv6 address, which \`parse_ipv6\` reads" \
+refuses "an IPv6 address given to the IPv4 parser, named as such" addr_v6 "cannot resolve address: \"::1\": an IPv6 address, which \`parse_ipv6\` reads" \
   "IyiSocket.parse_ip(\"::1\").b0"
 # `localhost` is matched without regard to case and with one trailing
 # dot, the way a name written fully qualified has it; two are not a name.
-par cache_step refuses "localhost with two trailing dots" addr_two_dots "cannot resolve address: \"localhost..\"" \
+refuses "localhost with two trailing dots" addr_two_dots "cannot resolve address: \"localhost..\"" \
   "IyiSocket.parse_ip(\"localhost..\").b0"
-par cache_step refuses "an IPv6 zone" addr_zone "cannot resolve address: \"fe80::1%eth0\": a zone" \
+refuses "an IPv6 zone" addr_zone "cannot resolve address: \"fe80::1%eth0\": a zone" \
   "IyiSocket.parse_ipv6(\"fe80::1%eth0\")"
-par cache_step refuses "seven IPv6 groups and no gap" addr_seven "7 groups, not eight" \
+refuses "seven IPv6 groups and no gap" addr_seven "7 groups, not eight" \
   "IyiSocket.parse_ipv6(\"1:2:3:4:5:6:7\")"
-par cache_step refuses "a gap with eight groups beside it" addr_nine "stands for nothing" \
+refuses "a gap with eight groups beside it" addr_nine "stands for nothing" \
   "IyiSocket.parse_ipv6(\"1:2:3:4::5:6:7:8\")"
-par cache_step refuses "a trailing colon" addr_trailing "a trailing colon" \
+refuses "a trailing colon" addr_trailing "a trailing colon" \
   "IyiSocket.parse_ipv6(\"1::2:\")"
-par cache_step refuses "a unix socket path past the platform's room" unix_long "is 300 bytes, and the platform's limit is" \
+refuses "a unix socket path past the platform's room" unix_long "is 300 bytes, and the platform's limit is" \
   "IyiSocket.listen_unix(\"/\" * 300).local_address"
 # darwin's sun_path holds 104 bytes with its NUL; a 105-byte path was
 # taken there by Linux's limit and cut by the kernel to another path.
 case "$(uname -s)" in
   Darwin)
-    par cache_step refuses "a unix socket path past darwin's room" unix_darwin "is 105 bytes, and the platform's limit is 103" \
+    refuses "a unix socket path past darwin's room" unix_darwin "is 105 bytes, and the platform's limit is 103" \
       "IyiSocket.listen_unix(\"/\" * 105).local_address" ;;
 esac
-par cache_step refuses "a negative timeout" timeout_negative "negative timeout: -1" \
+refuses "a negative timeout" timeout_negative "negative timeout: -1" \
   "IyiSocket.listen(0).read_timeout_ms = -1"
-par cache_step refuses "an empty unix socket path" unix_empty "a unix socket path is empty" \
+refuses "an empty unix socket path" unix_empty "a unix socket path is empty" \
   "IyiSocket.connect_unix(\"\").or_panic.closed?"
 # A port somebody listens on is theirs, whichever address either side
 # names. On Windows a bind to 127.0.0.1:P went through while 0.0.0.0:P
@@ -532,9 +561,9 @@ par cache_step refuses "an empty unix socket path" unix_empty "a unix socket pat
 case "$(uname -s)" in
   Darwin) echo "  a port held on another address: darwin lets a more specific bind through, by BSD's design; not asked" ;;
   *)
-    par cache_step refuses "a port held on every address, bound on one" port_held_any "cannot bind socket to 127.0.0.1:[0-9]*: [a-z]" \
+    refuses "a port held on every address, bound on one" port_held_any "cannot bind socket to 127.0.0.1:[0-9]*: [a-z]" \
       "IyiSocket.listen(\"127.0.0.1\", IyiSocket.listen(\"0.0.0.0\", 0).local_port).local_port"
-    par cache_step refuses "a port held on one address, bound on every one" port_held_one "cannot bind socket to 0.0.0.0:[0-9]*: [a-z]" \
+    refuses "a port held on one address, bound on every one" port_held_one "cannot bind socket to 0.0.0.0:[0-9]*: [a-z]" \
       "IyiSocket.listen(\"0.0.0.0\", IyiSocket.listen(\"127.0.0.1\", 0).local_port).local_port"
     ;;
 esac
@@ -542,54 +571,31 @@ esac
 # and the refusal was "error 10049", a number with no sentence.
 case "$(uname -s)" in
   MINGW* | MSYS* | CYGWIN* | Windows_NT)
-    par cache_step refuses "a connect to the wildcard address" connect_any "not an address this host can use" \
+    refuses "a connect to the wildcard address" connect_any "not an address this host can use" \
       "IyiSocket.connect(\"0.0.0.0\", IyiSocket.listen(\"0.0.0.0\", 0).local_port).or_panic.closed?"
     ;;
 esac
-par cache_step refuses "a port asked of a unix socket" unix_port "a unix socket has no port" \
+refuses "a port asked of a unix socket" unix_port "a unix socket has no port" \
   "IyiSocket.listen_unix(\"$WORK/port.sock\").local_port"
-par cache_step refuses "a dotted tail past six groups" addr_tail "a dotted tail after more than six groups" \
+refuses "a dotted tail past six groups" addr_tail "a dotted tail after more than six groups" \
   "IyiSocket.parse_ipv6(\"1:2:3:4:5:6:7:1.2.3.4\")"
-
-par_wait
-echo
-echo "== a closed socket says so"
 
 # `close` sets the descriptor to -1 and `closed?` knows it, but each call on
 # a closed socket blamed the syscall ("cannot read from socket"), and
 # `write("")` had nothing to send and answered 0.
-refuses_after_close() { # refuses_after_close <label> <name> <statements on a closed connection c and listener l>
-  local label="$1" name="$2" body="$3"
-  printf 'module main\n\nimport std/socket::{IyiSocket}\n\n\nl = IyiSocket.listen(0)\nc = IyiSocket.connect("127.0.0.1", l.local_port).or_panic\nc.close\nl.close\n%s\n' \
-    "$body" > "$WORK/$name.ri"
-  if ! "$RIS" build -o "$WORK/$name" "$WORK/$name.ri" > "$WORK/$name.build" 2>&1; then
-    echo "  $label: the program did not build"
-    sed -n '1,8p' "$WORK/$name.build"
-    status=1
-    return
-  fi
-  "$WORK/$name" > "$WORK/$name.out" 2>&1
-  local code=$?
-  if [ "$code" -eq 0 ]; then
-    echo "  $label: it answered instead of refusing: $(cat "$WORK/$name.out")"
-    status=1
-    return
-  fi
-  if ! grep -q "socket is closed" "$WORK/$name.out"; then
-    echo "  $label: refused, but not with 'socket is closed'"
-    tail -2 "$WORK/$name.out"
-    status=1
-    return
-  fi
-  printf '  %s: exits %s at "socket is closed"\n' "$label" "$code"
+refuses_after_close() { # refuses_after_close <label> <name> <statement on a closed connection c and listener l>
+  REFUSAL_LABELS+=("$1")
+  REFUSAL_NAMES+=("$2")
+  REFUSAL_PHRASES+=("socket is closed")
+  printf 'when "%s"\n  l = IyiSocket.listen(0)\n  c = IyiSocket.connect("127.0.0.1", l.local_port).or_panic\n  c.close\n  l.close\n  %s\n' \
+    "$2" "$3" >>"$WORK/refusals.ri"
 }
-par cache_step refuses_after_close "a read after close" closed_read 'puts c.read(10).or_panic.inspect'
-par cache_step refuses_after_close "a write after close" closed_write 'puts c.write("x").or_panic'
-par cache_step refuses_after_close "an empty write after close" closed_write_empty 'puts c.write("").or_panic'
-par cache_step refuses_after_close "local_port after close" closed_port 'puts c.local_port'
-par cache_step refuses_after_close "accept after close" closed_accept 'puts l.accept.or_panic.closed?'
-
-par_wait
+refuses_after_close "a read after close" closed_read 'puts c.read(10).or_panic.inspect'
+refuses_after_close "a write after close" closed_write 'puts c.write("x").or_panic'
+refuses_after_close "an empty write after close" closed_write_empty 'puts c.write("").or_panic'
+refuses_after_close "local_port after close" closed_port 'puts c.local_port'
+refuses_after_close "accept after close" closed_accept 'puts l.accept.or_panic.closed?'
+refusals_run
 echo
 if [ "$status" -eq 0 ]; then
   echo "Sockets: connect, accept, message exchange, short reads, closed peer,"

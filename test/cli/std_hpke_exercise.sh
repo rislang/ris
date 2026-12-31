@@ -101,6 +101,13 @@ build_and_run() {
   return 0
 }
 
+# Fetched while the programs build; read and judged further down.
+CFRG="https://raw.githubusercontent.com/cfrg/draft-irtf-cfrg-hpke/5f503c564da00b0687b3de75f1dfbdfc4079ad31/test-vectors.json"
+if [ -n "$PY" ] && command -v curl >/dev/null 2>&1; then
+  curl -sSfL --max-time 40 -o "$WORK/test-vectors.json" "$CFRG" 2>"$WORK/curl.log" &
+  curl_pid=$!
+fi
+
 echo "== the std/hpke exercise, program build, the vendored RFC 9180 vectors"
 build_and_run "plain" hpke-plain
 if ! grep -q "ALL CHECKS PASSED" "$WORK/hpke-plain.out" 2>/dev/null; then
@@ -178,11 +185,10 @@ echo "== every vector of the CFRG's test-vectors.json, every encryption"
 # JSON: a Windows checkout may have its line ends rewritten), and with no
 # encryption left out, which the exercise checks one by one. Offline, or
 # without curl or python, the vendored subset above is what was checked.
-CFRG="https://raw.githubusercontent.com/cfrg/draft-irtf-cfrg-hpke/5f503c564da00b0687b3de75f1dfbdfc4079ad31/test-vectors.json"
 FETCHED=0
 if [ -z "$PY" ] || ! command -v curl >/dev/null 2>&1; then
   echo "  no curl or python here, so only the vendored subset was checked"
-elif ! curl -sSfL --max-time 60 -o "$WORK/test-vectors.json" "$CFRG" 2>"$WORK/curl.log"; then
+elif ! wait "$curl_pid"; then
   echo "  the file could not be fetched ($(tail -1 "$WORK/curl.log")), so only the vendored subset was checked"
 elif ! "$PY" -c 'import hashlib, sys; sys.exit(hashlib.sha256(open(sys.argv[1], "rb").read()).hexdigest() != "61fc662f01996cd06d713dacf5e133167bd309a1f329442d53f1e21a47b3ede6")' "$WORK/test-vectors.json"; then
   echo "  FAIL test-vectors.json: not the sha256 test/cli/std_hpke_fixture/NOTICE records"
@@ -233,16 +239,6 @@ PY
 fi
 
 echo
-echo "== against the Python HPKE, both ways"
-# Five rounds of each of the 144 suites and modes (test/cli/std_hpke_oracle.py
-# says what a round asks), random inputs drawn there.
-if [ "$HAVE_CRYPTOGRAPHY" -eq 1 ]; then
-  "$PY" "$REPO/test/cli/std_hpke_oracle.py" drive "$WORK/hpke-release" 5 || status=1
-else
-  echo "  no python with cryptography here, so it goes unasked"
-fi
-
-echo
 echo "== what seal and open take"
 # Recorded, not held to a figure: the time is the machine's as much as the
 # code's. The best of five runs of 200, --release, in microseconds.
@@ -251,6 +247,14 @@ if "$WORK/hpke-release" cost >"$WORK/cost.out" 2>&1; then
 else
   echo "  the timing did not run: $(tail -1 "$WORK/cost.out")"
   status=1
+fi
+
+# The 144 suites and modes against the Python HPKE take some 10 s: begun
+# here, beside the refusals and the documentation, and joined after them.
+if [ "$HAVE_CRYPTOGRAPHY" -eq 1 ]; then
+  "$PY" "$REPO/test/cli/std_hpke_oracle.py" drive "$WORK/hpke-release" 5 \
+    >"$WORK/drive.out" 2>&1 &
+  drive_pid=$!
 fi
 
 echo
@@ -372,6 +376,17 @@ if "$RIS" check format "$REPO/src/std/hpke.ri" "$REPO/test/cli/std_hpke_exercise
 else
   sed 's/^/  /' "$WORK/format.log" | tail -5
   status=1
+fi
+
+echo
+echo "== against the Python HPKE, both ways"
+# Five rounds of each of the 144 suites and modes (test/cli/std_hpke_oracle.py
+# says what a round asks), random inputs drawn there.
+if [ "$HAVE_CRYPTOGRAPHY" -eq 1 ]; then
+  wait "$drive_pid" || status=1
+  cat "$WORK/drive.out"
+else
+  echo "  no python with cryptography here, so it goes unasked"
 fi
 
 echo
