@@ -7,6 +7,12 @@ changed and why. An agent never edits the spec without one. Entries
 before 2026-10-31 name the spec by its old name, TAPE_SPEC.md; entries
 before 2026-11-11 were in SPEC_CHANGELOG.md.
 
+## 0.3.0-alpha.2 (2026-12-31)
+
+Fixed: a program with parallel tasks stalled when other work shared its
+cores. The scheduler's lock gave its turn to a thread off its core; a
+second of board traffic could take a minute. 0.2.0 has the bug too.
+
 ## 0.3.0-alpha.1 (2026-12-30)
 
 An alpha: ris changes, ships, is tested, and changes again (RELEASES.md).
