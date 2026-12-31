@@ -1881,7 +1881,7 @@ want='100000 true
 1000 true
 600000 true'
 if [ "$lines" = "$want" ] && [ -n "$taken" ] && [ "$taken" -lt 65536 ] &&
-   printf '%s\n' "$out" | grep -qx 'ris heap: 0 allocations, 0 bytes'; then
+   grep -qx 'ris heap: 0 allocations, 0 bytes' <<<"$out"; then
   echo "runs     http_conn_growth (keep-alive growth in place, $taken B program)"
 else
   echo "FAILED   http_conn_growth: $out"; status=1
@@ -1894,9 +1894,9 @@ if out=$("$RIS" build test/ris/http_keepalive_scope.ri -o "$exe" 2>&1); then
   few=$(RIS_HEAP_STATS=1 RIS_TAPE_STATS=1 timeout 120 "$exe" 200 2>&1)
   many=$(RIS_HEAP_STATS=1 RIS_TAPE_STATS=1 timeout 300 "$exe" 5000 2>&1)
   maps() { printf '%s\n' "$1" | sed -n 's/^ris tape: .* \([0-9]*\) mappings made.*/\1/p'; }
-  if printf '%s\n' "$few" | grep -qx '200 true' &&
-     printf '%s\n' "$many" | grep -qx '5000 true' &&
-     printf '%s\n' "$many" | grep -qx 'ris heap: 0 allocations, 0 bytes' &&
+  if grep -qx '200 true' <<<"$few" &&
+     grep -qx '5000 true' <<<"$many" &&
+     grep -qx 'ris heap: 0 allocations, 0 bytes' <<<"$many" &&
      [ -n "$(maps "$few")" ] && [ "$(maps "$few")" = "$(maps "$many")" ]; then
     echo "runs     http_keepalive_scope ($(maps "$many") mappings for 200 and 5000 requests)"
   else
@@ -1929,10 +1929,10 @@ if out=$("$RIS" build test/ris/http_answer_scope.ri -o "$exe" 2>&1); then
     low='Pass a lower max_connections (not checked here)'
   fi
   maps() { printf '%s\n' "$1" | sed -n 's/^ris tape: .* \([0-9]*\) mappings made.*/\1/p'; }
-  if printf '%s\n' "$low" | grep -qF 'Pass a lower max_connections' &&
-     printf '%s\n' "$few" | grep -qx '200 true' &&
-     printf '%s\n' "$many" | grep -qx '5000 true' &&
-     printf '%s\n' "$many" | grep -qx 'ris heap: 0 allocations, 0 bytes' &&
+  if grep -qF 'Pass a lower max_connections' <<<"$low" &&
+     grep -qx '200 true' <<<"$few" &&
+     grep -qx '5000 true' <<<"$many" &&
+     grep -qx 'ris heap: 0 allocations, 0 bytes' <<<"$many" &&
      [ -n "$(maps "$few")" ] && [ "$(maps "$few")" = "$(maps "$many")" ]; then
     echo "runs     http_answer_scope ($(maps "$many") mappings for 200 and 5000 requests)"
   else
