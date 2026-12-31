@@ -183,17 +183,21 @@ end
 # whose top limb is 2^31 or 2^32 - 1, and the largest quotient,
 # b 2^32 - 1 over b.
 def shift_divmod(a: BigInt, b: BigInt) -> {BigInt, BigInt}
-  q = 0_i64
-  r = a
-  k = 32
-  while k >= 0
-    if r >= (b << k)
-      r = (r - (b << k)).copy_to(Program.tape)
-      q = q | (1_i64 << k)
-    end
-    k = k - 1
+  limbs = Array(UInt64).new
+  q = subtract_shifts(limbs, a, b, 0_i64, 32)
+  {BigInt.new(q), BigInt.new(1, limbs)}.copy_to(Program.tape)
+end
+
+# A call per bit, so each bit's scratch is freed (`square_and_multiply`).
+def subtract_shifts(limbs: Array(UInt64), r: BigInt, b: BigInt, q: Int64, k: Int32) -> Int64
+  if k < 0
+    r.limbs.each { |limb| limbs << limb }
+    q
+  elsif r >= (b << k)
+    subtract_shifts(limbs, r - (b << k), b, q | (1_i64 << k), k - 1)
+  else
+    subtract_shifts(limbs, r, b, q, k - 1)
   end
-  {BigInt.new(q), r}.copy_to(Program.tape)
 end
 
 quotient_cases = PowCases.new(0x2545F4914F6CDD1D_u64)
@@ -324,18 +328,30 @@ puts "    round trips: 200-digit decimal and 100-digit hex verified byte for byt
 # The square-and-multiply with a division per step that `pow_mod` was
 # for every modulus: the reference the Montgomery path is held to, and the
 # "before" of the timings below.
+#
+# One call per exponent bit, not a loop: a call's scratch is freed with
+# it, where a loop had to copy each round's values to Program.tape, freed
+# only at exit. Those kept 350,000 arrays, 5 GB on darwin's 16 KiB pages.
 def square_and_multiply(base: BigInt, exp: BigInt, mod: BigInt) -> BigInt
-  return BigInt.zero.copy_to(Program.tape) if mod == 1
+  BigInt.new(1, power_limbs(base, exp, mod))
+end
+
+def power_limbs(base: BigInt, exp: BigInt, mod: BigInt) -> Array(UInt64)
+  limbs = Array(UInt64).new
   b = base % mod
   b = b + mod if b.negative?
-  result = BigInt.one
-  e = exp
-  while !e.zero?
-    result = ((result * b) % mod).copy_to(Program.tape) if e.odd?
-    e = (e >> 1).copy_to(Program.tape)
-    b = ((b * b) % mod).copy_to(Program.tape) if !e.zero?
+  multiply_bits(limbs, BigInt.one % mod, b, exp, mod)
+  limbs
+end
+
+def multiply_bits(limbs: Array(UInt64), result: BigInt, b: BigInt, e: BigInt, mod: BigInt) -> Nil
+  if e.zero?
+    result.limbs.each { |limb| limbs << limb }
+  elsif e.odd?
+    multiply_bits(limbs, (result * b) % mod, (b * b) % mod, e >> 1, mod)
+  else
+    multiply_bits(limbs, result, (b * b) % mod, e >> 1, mod)
   end
-  result.copy_to(Program.tape)
 end
 
 class PowCases
