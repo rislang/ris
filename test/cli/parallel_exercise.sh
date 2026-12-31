@@ -153,8 +153,12 @@ case "$(uname -s)" in
     runtime='___error __dyld_get_image_header __dyld_get_image_vmaddr_slide __tlv_bootstrap _backtrace _backtrace_symbols_fd _clock_gettime_nsec_np _exit _kevent _kqueue _madvise _mmap _mprotect _munmap _pthread_create _pthread_get_stackaddr_np _pthread_self _sigaction _sigaltstack _sysctlbyname _write'
     thread='_close _pipe _pthread_kill _read'
     pool='_environ'
-    allowed="$(printf '%s\n' $runtime $thread $pool | sort -u)"
+    # The aarch64 back end spells a zeroing memset it does not inline
+    # `bzero`, so every --release binary asks for it, `hello` included.
     for bin in exercise-plain exercise-release; do
+      cleared=''
+      [ "$bin" = exercise-release ] && cleared='_bzero'
+      allowed="$(printf '%s\n' $runtime $thread $pool $cleared | sort -u)"
       found="$("$NM" -u "$bin" | sed -e 's/^ *//' | awk '{ print $NF }' | sort -u)"
       extra="$(comm -13 <(echo "$allowed") <(echo "$found"))"
       if [ -n "$extra" ]; then
@@ -163,7 +167,7 @@ case "$(uname -s)" in
         exit 1
       fi
     done
-    echo "  the runtime's names, a thread's ($(echo $thread)) and $pool, and nothing else, plain and release"
+    echo "  the runtime's names, a thread's ($(echo $thread)) and $pool, _bzero in release, and nothing else"
     ;;
   *)
     [ -n "$NM" ] || { echo "no nm here, so the symbol floor is not measured"; exit 1; }
