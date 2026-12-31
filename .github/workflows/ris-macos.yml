@@ -15,7 +15,59 @@ concurrency:
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
+  # The compiler once per source, for every shard: each of the 14 built its
+  # own, 8.5 minutes beside 2 of checks (run 52977093637).
+  compiler:
+    runs-on: macos-15
+    timeout-minutes: 60
+    name: "macos arm64, the compiler"
+    outputs:
+      key: ${{ steps.compiler.outputs.cache-primary-key }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Restore the compiler
+        id: compiler
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            .build/ris
+            .build/syntax_roundtrip_test
+            src/llvm/ext/llvm_ext.o
+          key: ris-compiler-macos-arm64-${{ hashFiles('src/**/*.cr', 'src/compiler/**', 'src/VERSION', 'src/IYI_VERSION', 'src/llvm/ext/*.cc', 'lib/**/*.cr', 'test/**/*.cr', 'Makefile') }}
+      - name: Crystal, coreutils and LLVM 23
+        run: |
+          brew install bash crystal coreutils llvm pkgconf
+          echo "$(brew --prefix)/opt/coreutils/libexec/gnubin" >> "$GITHUB_PATH"
+          echo "LLVM_CONFIG=$(brew --prefix llvm)/bin/llvm-config" >> "$GITHUB_ENV"
+      - name: Build ris
+        if: steps.compiler.outputs.cache-hit != 'true'
+        run: |
+          set +e
+          $LLVM_CONFIG --version
+          crystal --version
+          make ris release=1 > build.log 2>&1
+          rc=$?
+          echo "make rc=$rc"
+          tail -60 build.log | cut -c1-400
+          ls -la .build || true
+          exit $rc
+      - name: Build the syntax roundtrip test
+        if: steps.compiler.outputs.cache-hit != 'true'
+        run: make .build/syntax_roundtrip_test > build-roundtrip.log 2>&1 || { tail -40 build-roundtrip.log; exit 1; }
+      - name: Save the compiler
+        if: steps.compiler.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            .build/ris
+            .build/syntax_roundtrip_test
+            src/llvm/ext/llvm_ext.o
+          key: ${{ steps.compiler.outputs.cache-primary-key }}
+
   check:
+    needs: compiler
     strategy:
       fail-fast: false
       # Hosted macOS runs 5 jobs at once per account; the other 5 of 10
@@ -53,22 +105,21 @@ jobs:
           brew install bash crystal coreutils llvm pkgconf
           echo "$(brew --prefix)/opt/coreutils/libexec/gnubin" >> "$GITHUB_PATH"
           echo "LLVM_CONFIG=$(brew --prefix llvm)/bin/llvm-config" >> "$GITHUB_ENV"
-      - name: Build ris
+      - name: Restore the compiler
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            .build/ris
+            .build/syntax_roundtrip_test
+            src/llvm/ext/llvm_ext.o
+          key: ${{ needs.compiler.outputs.key }}
+          fail-on-cache-miss: true
+      # The checkout is newer than the restored files, and make goes by
+      # time: one stamp for all, or it builds the compiler again.
+      - name: The compiler is up to date
         run: |
-          set +e
-          $LLVM_CONFIG --version
-          crystal --version
-          make ris release=1 > build.log 2>&1
-          rc=$?
-          echo "make rc=$rc"
-          tail -60 build.log | cut -c1-400
-          ls -la .build || true
-          exit $rc
-      - name: Build the syntax roundtrip test
-        # One more compiler-sized build: on a loaded runner it took over the
-        # 300 s a check gets; check.sh's make then finds it built.
-        if: matrix.shard != 'smoke' && matrix.shard != 'heap'
-        run: make .build/syntax_roundtrip_test > build-roundtrip.log 2>&1 || { tail -40 build-roundtrip.log; exit 1; }
+          touch -t "$(date +%Y%m%d%H%M.%S)" .build/ris .build/syntax_roundtrip_test src/llvm/ext/llvm_ext.o
+          make -q ris release=1
       - name: Hello, a program with tasks, release mode
         if: matrix.shard == 'smoke'
         run: |

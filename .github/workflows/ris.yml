@@ -29,11 +29,70 @@ concurrency:
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
+  # The compiler once per target and source, for every shard: each of the 32
+  # built its own, ten minutes beside one or two of checks (run 52977093720).
+  compiler:
+    strategy:
+      fail-fast: false
+      matrix:
+        target:
+          - arch: x86_64
+            runner: ubuntu-24.04
+          - arch: aarch64
+            runner: ubuntu-24.04-arm
+    runs-on: ${{ matrix.target.runner }}
+    timeout-minutes: 60
+    container:
+      image: crystallang/crystal:1.21.0-build
+      # check.sh serves many sockets. The stack is for the compiler: its tape
+      # checkers recurse past 8 MB on test/ris/std_small_tape.ri.
+      # Privileged so ci-setup.sh can raise vm.max_map_count to Ubuntu's
+      # 1048576: the runner's lower limit fails std_big ("mapping failed").
+      options: >-
+        --privileged
+        --ulimit nofile=65536:65536
+        --ulimit stack=67108864:67108864
+    name: "The compiler, ${{ matrix.target.arch }}"
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Restore the compiler
+        id: compiler
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            .build/ris
+            .build/ris-daemon
+            .build/syntax_roundtrip_test
+            src/llvm/ext/llvm_ext.o
+          key: ris-compiler-${{ matrix.target.arch }}-${{ hashFiles('src/**/*.cr', 'src/compiler/**', 'src/VERSION', 'src/IYI_VERSION', 'src/llvm/ext/*.cc', 'lib/**/*.cr', 'test/**/*.cr', 'Makefile', '.github/ci-setup.sh') }}
+      - name: LLVM 23 and the checks' tools
+        if: steps.compiler.outputs.cache-hit != 'true'
+        run: bash .github/ci-setup.sh
+      - name: Build ris and its daemon
+        if: steps.compiler.outputs.cache-hit != 'true'
+        run: make -j2 ris ris-daemon release=1
+      - name: Build the syntax roundtrip test
+        if: steps.compiler.outputs.cache-hit != 'true'
+        run: make .build/syntax_roundtrip_test
+      - name: Save the compiler
+        if: steps.compiler.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            .build/ris
+            .build/ris-daemon
+            .build/syntax_roundtrip_test
+            src/llvm/ext/llvm_ext.o
+          key: ${{ steps.compiler.outputs.cache-primary-key }}
+
   # check.sh in eight parts per target, each its own runner: the blocks in
   # four shards and the heap gate alone (check_parallel.py). On one 4-CPU
   # runner the whole suite took 14 minutes. The CLI steps run with the heap
   # gate and in a fifth part, cli: in one they took over 30 minutes on arm.
   check:
+    needs: compiler
     strategy:
       fail-fast: false
       matrix:
@@ -106,15 +165,23 @@ jobs:
           restore-keys: ris-check-${{ matrix.target.arch }}-${{ matrix.shard }}-
       - name: LLVM 23 and the checks' tools
         run: bash .github/ci-setup.sh
-      - name: Build ris
-        run: make ris release=1
-      - name: Build the syntax roundtrip test
-        # One more compiler-sized build: on a loaded runner it took over the
-        # 300 s a check gets; check.sh's make then finds it built.
-        if: >-
-          matrix.shard != 'cli' && matrix.shard != 'heap' &&
-          !startsWith(matrix.shard, 'proofs')
-        run: make .build/syntax_roundtrip_test > build-roundtrip.log 2>&1 || { tail -40 build-roundtrip.log; exit 1; }
+      - name: Restore the compiler
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            .build/ris
+            .build/ris-daemon
+            .build/syntax_roundtrip_test
+            src/llvm/ext/llvm_ext.o
+          key: ris-compiler-${{ matrix.target.arch }}-${{ hashFiles('src/**/*.cr', 'src/compiler/**', 'src/VERSION', 'src/IYI_VERSION', 'src/llvm/ext/*.cc', 'lib/**/*.cr', 'test/**/*.cr', 'Makefile', '.github/ci-setup.sh') }}
+          fail-on-cache-miss: true
+      # The checkout is newer than the restored files, and make goes by
+      # time: one stamp for all, or it builds the compiler again.
+      - name: The compiler is up to date
+        run: |
+          touch -t "$(date +%Y%m%d%H%M.%S)" .build/ris .build/ris-daemon \
+            .build/syntax_roundtrip_test src/llvm/ext/llvm_ext.o
+          make -q ris ris-daemon release=1
       - name: Daemon and plain builds agree
         if: matrix.shard == 'heap'
         run: |
