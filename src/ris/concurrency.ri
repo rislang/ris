@@ -1218,61 +1218,71 @@ end
 # stopped holding this one stops nothing. The order, where both are taken,
 # is this one first.
 #
-# Whoever is running takes a free lock, but a spinner past WAITED turns
-# counts itself on the word, and while one is counted a newcomer leaves a
-# free lock alone for its first PATIENCE turns. Both halves are needed. A
-# plain test-and-set starved on aarch64, where `yield` is no pause: six
-# senders retrying a full board's post took it back the instant they let
-# it go, and the one taker that could empty the board never got it. A
-# ticket lock, which came next, hands a free lock to a thread that may
-# hold no core: with other work on the machine every turn waited out a
-# timeslice, and a second of board traffic took a minute. A counted
-# spinner on its core takes the lock within the newcomers' patience, and
-# one off its core costs them no more than that.
-#
-# Bit 0 holds it; the bits above count the spinners, by 2.
+# A ticket lock whose turn must be claimed. Taken in the order it was asked
+# for, since a race for a free lock starved on aarch64: six senders
+# retrying a full board's post won it from the one taker that could empty
+# the board, which got it once in 100 us, however long they stood back.
+# But a ticket's thread may hold no core, and waiting for it is waiting
+# out a timeslice: with other work on the machine a second of board
+# traffic took a minute. So a turn left unclaimed for PATIENCE looks, some
+# microsecond, is passed over by the next ticket (for twice that by the
+# one after it, and so on), and the thread passed over draws a new one.
 class IyiSchedLock
-  @@word: UInt64 = 0_u64
+  # The next ticket to hand out, and the ticket now served, shifted by one:
+  # bit 0 says its thread has claimed the turn and holds the lock.
+  @@next: UInt64 = 0_u64
+  @@turn: UInt64 = 0_u64
   # The state of the thread holding it, so a panic raised inside a
   # critical section lets it go on its way out rather than spinning on it
   # forever in its own cleanup (`release_held`).
   @@holder: UInt64 = 0_u64
 
-  private def self.word -> Pointer(Atomic(UInt64))
-    Pointer(Atomic(UInt64)).new(pointerof(@@word).address)
-  end
-
-  # In turns, some 1-3 us of patience: x86's `pause` is tens of cycles, the
-  # others' hint about one.
+  # x86's `pause` is tens of cycles, the others' hint about one.
   {% if flag?(:x86_64) %}
-    PATIENCE =  64
-    WAITED   = 256
+    PATIENCE = 64_u64
   {% else %}
-    PATIENCE = 1024
-    WAITED   = 2048
+    PATIENCE = 1024_u64
   {% end %}
 
-  # Every 128th turn gives the core away: a holder preempted is what a
-  # spinner waits for by then.
+  private def self.next_word -> Pointer(Atomic(UInt64))
+    Pointer(Atomic(UInt64)).new(pointerof(@@next).address)
+  end
+
+  private def self.turn_word -> Pointer(Atomic(UInt64))
+    Pointer(Atomic(UInt64)).new(pointerof(@@turn).address)
+  end
+
+  # Every 128th look at a held lock gives the core away: a holder
+  # preempted is what a spinner waits for by then. A look at an unclaimed
+  # turn never does: on a shared core that is the timeslice again.
   def self.lock -> Nil
     return unless IyiScheduler.shared?
-    word = self.word
-    turns = 0
-    counted = false
+    turn = turn_word
+    ticket = next_word.value.add(1_u64)
+    held = 0
+    looks = 0_u64
+    last = 0_u64
     while true
-      seen = word.value.get
-      if seen & 1_u64 == 0_u64 && (seen == 0_u64 || turns >= PATIENCE)
-        break if IyiAtomic.rmw(:or, pointerof(@@word), 1_u64,
-                   :sequentially_consistent, false) & 1_u64 == 0_u64
+      seen = turn.value.get
+      served = seen.unsafe_shr(1_u64)
+      if served > ticket
+        # Passed over while off its core.
+        ticket = next_word.value.add(1_u64)
+        looks = 0_u64
+      elsif seen & 1_u64 == 0_u64
+        looks = 0_u64 if served != last
+        last = served
+        if looks >= (ticket &- served) &* PATIENCE
+          break if turn.value.compare_and_set(seen,
+                     ticket.unsafe_shl(1_u64) | 1_u64)[1]
+        end
+        looks = looks &+ 1_u64
+      else
+        held = held &+ 1
+        {% if !flag?(:gc_boehm) %}
+          IyiThread.yield_cpu if held & 127 == 0
+        {% end %}
       end
-      turns = turns == 1073741824 ? PATIENCE : turns &+ 1
-      if turns == WAITED && !counted
-        word.value.add(2_u64)
-        counted = true
-      end
-      {% if !flag?(:gc_boehm) %}
-        IyiThread.yield_cpu if turns & 127 == 0
-      {% end %}
       {% if flag?(:x86_64) %}
         asm("pause" :::: "volatile")
       {% else %}
@@ -1283,21 +1293,21 @@ class IyiSchedLock
         {% end %}
       {% end %}
     end
-    word.value.sub(2_u64) if counted
     @@holder = IyiScheduler.state_id
   end
 
+  # The claimed bit carried into the ticket: the next one is served.
   def self.unlock -> Nil
     return unless IyiScheduler.shared?
     @@holder = 0_u64
-    word.value.sub(1_u64)
+    turn_word.value.add(1_u64)
   end
 
   # Whether this thread holds it.
   def self.held_here? -> Bool
     return false unless IyiScheduler.shared?
     id = IyiScheduler.state_id
-    id != 0_u64 && word.value.get & 1_u64 != 0_u64 && @@holder == id
+    id != 0_u64 && turn_word.value.get & 1_u64 != 0_u64 && @@holder == id
   end
 
   # Let go, when this thread holds it: a panic on its way to the task's
