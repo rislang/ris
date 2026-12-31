@@ -73,9 +73,9 @@ for build in plain release; do
   if ! timeout -k 5 600 "$RIS" build $flag "$REPO/test/cli/parallel_exercise.ri" -o "exercise-$build" > "build-$build.log" 2>&1; then
     echo "build failed:"; tail -20 "build-$build.log"; exit 1
   fi
-  # The plain run takes seconds: a stuck property shows its answers so far
-  # before the job's own limit kills the step silently.
-  timeout -k 5 120 "./exercise-$build" > "answers-$build.txt" 2>&1
+  # The run takes seconds: the watchdog names a stuck property well before
+  # the script's own 60 s limit kills the step silently.
+  timeout -k 5 25 "./exercise-$build" --watch=15000 > "answers-$build.txt" 2>&1
   code=$?
   if [ "$code" -ne 0 ] || ! grep -q 'every property held' "answers-$build.txt"; then
     echo "the exercise failed (exit $code):"; cat "answers-$build.txt"; exit 1
@@ -85,6 +85,27 @@ for build in plain release; do
   fi
   grep -v '^ris: panic: parallel boom' "answers-$build.txt" | sed 's/^/  /'
 done
+
+# ── The scheduler's lock beside other work ───────────────────────────────
+# One core shared with four busy loops: a lock that hands its turn to a
+# thread holding no core waits out a timeslice per turn, and this second
+# of board traffic took a minute (a ticket lock, 0.2.0 to 0.3.0-alpha.1).
+if [ "$(uname -s)" = Linux ] && command -v taskset >/dev/null 2>&1; then
+  step "the board keeps moving on a core shared with other work"
+  core="$(taskset -cp $$ | sed 's/.*: *//; s/[-,].*//')"
+  hogs=()
+  for _ in 1 2 3 4; do
+    timeout 30 taskset -c "$core" sh -c 'while :; do :; done' &
+    hogs+=($!)
+  done
+  timeout -k 5 25 taskset -c "$core" ./exercise-release channels --watch=20000 > loaded.txt 2>&1
+  code=$?
+  kill "${hogs[@]}" 2>/dev/null
+  wait "${hogs[@]}" 2>/dev/null
+  if [ "$code" -ne 0 ]; then
+    echo "the board stalled beside other work (exit $code):"; cat loaded.txt; exit 1
+  fi
+fi
 
 # ── 2. The floor ──────────────────────────────────────────────────────────
 # What the pool costs each platform, by name. Its workers are the

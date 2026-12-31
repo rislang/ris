@@ -1218,39 +1218,42 @@ end
 # stopped holding this one stops nothing. The order, where both are taken,
 # is this one first.
 #
-# A ticket lock: taken in the order it was asked for. A test-and-set lock
-# starved on aarch64, where `yield` is no pause: six senders retrying a
-# full board's post took it back the instant they let it go, and the one
-# taker that could empty the board never got it (a livelock, every thread
-# in `lock`). A ticket holds a turn however fast the others come back.
+# The runtime lock's word and turns (`IyiRuntimeLock`, `IyiThread.lock_turn`):
+# a free lock goes to whoever is running, and a spinner that saw no release
+# in its 128 turns counts itself, so a newcomer lets it go first once. Both
+# halves are needed. A plain test-and-set starved on aarch64, where `yield`
+# is no pause: six senders retrying a full board's post took it back the
+# instant they let it go, and the one taker that could empty the board
+# never got it. A ticket lock, which came next, hands a free lock to a
+# thread that may hold no core: with other work on the machine every turn
+# waited out a timeslice, and a second of board traffic took a minute.
 class IyiSchedLock
-  # The next ticket to hand out, and the ticket now served.
-  @@next: UInt64 = 0_u64
-  @@serving: UInt64 = 0_u64
+  @@word: UInt64 = 0_u64
   # The state of the thread holding it, so a panic raised inside a
   # critical section lets it go on its way out rather than spinning on it
   # forever in its own cleanup (`release_held`).
   @@holder: UInt64 = 0_u64
 
-  private def self.next_word -> Pointer(Atomic(UInt64))
-    Pointer(Atomic(UInt64)).new(pointerof(@@next).address)
+  private def self.word -> Pointer(Atomic(UInt64))
+    Pointer(Atomic(UInt64)).new(pointerof(@@word).address)
   end
 
-  private def self.serving_word -> Pointer(Atomic(UInt64))
-    Pointer(Atomic(UInt64)).new(pointerof(@@serving).address)
+  # Whether the lock, last read as *seen*, was taken on this turn: a counted
+  # spinner (*spins* negative) uncounts itself in the same step.
+  private def self.take?(seen: UInt64, spins: Int64) -> Bool
+    return false if seen & 1_u64 != 0_u64
+    return word.value.compare_and_set(seen, seen &- 1_u64)[1] if spins < 0
+    return false if spins == 0 && seen & 0xFFFE_u64 != 0_u64
+    IyiAtomic.rmw(:or, pointerof(@@word), 1_u64, :sequentially_consistent, false) & 1_u64 == 0_u64
   end
 
-  # Past 128 turns a waiter gives its core away, since a holder (or the
-  # next ticket's owner) preempted is what it waits for then.
   def self.lock -> Nil
     return unless IyiScheduler.shared?
-    ticket = next_word.value.add(1_u64)
-    serving = serving_word
-    spins = 0
-    until serving.value.get == ticket
-      spins = spins &+ 1
+    spins = 0_i64
+    since = 0_u64
+    until take?(seen = word.value.get, spins)
       {% if !flag?(:gc_boehm) %}
-        IyiThread.yield_cpu if spins & 127 == 0
+        spins, since = IyiThread.lock_turn(word, seen, spins, since)
       {% end %}
       {% if flag?(:x86_64) %}
         asm("pause" :::: "volatile")
@@ -1268,15 +1271,14 @@ class IyiSchedLock
   def self.unlock -> Nil
     return unless IyiScheduler.shared?
     @@holder = 0_u64
-    serving_word.value.add(1_u64)
+    word.value.add(0xFFFF_u64)
   end
 
   # Whether this thread holds it.
   def self.held_here? -> Bool
     return false unless IyiScheduler.shared?
     id = IyiScheduler.state_id
-    id != 0_u64 && serving_word.value.get != next_word.value.get &&
-      @@holder == id
+    id != 0_u64 && word.value.get & 1_u64 != 0_u64 && @@holder == id
   end
 
   # Let go, when this thread holds it: a panic on its way to the task's
