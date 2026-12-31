@@ -78,7 +78,7 @@ def websocket(work):
     try:
         wait_port(number)
         # Reuse the independent RFC 7692 peer from the functional gate.
-        shell = (ROOT / "test/cli/std_websocket_exercise.sh").read_text()
+        shell = (ROOT / "test/cli/std_websocket_peers_exercise.sh").read_text()
         source = shell.split('<<\'PY\'\nimport base64, hashlib, os, random,',
                              1)[1]
         source = "import base64, hashlib, os, random," + source

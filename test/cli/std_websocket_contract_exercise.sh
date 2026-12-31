@@ -94,7 +94,7 @@ else
   echo "  FAIL: iyi doc src/std/websocket.ri"
   status=1
 fi
-if "$RIS" check format "$REPO/src/std/websocket.ri" "$REPO/test/cli/std_websocket_exercise.ri" > "$WORK/format.log" 2>&1; then
+if "$RIS" check format "$REPO/src/std/websocket.ri" "$REPO/test/cli/std_websocket_exercise.ri" "$REPO/test/cli/std_websocket_peers_exercise.ri" > "$WORK/format.log" 2>&1; then
   echo "  the module and its exercise are formatted"
 else
   echo "  not formatted: $(grep -m1 produced "$WORK/format.log")"

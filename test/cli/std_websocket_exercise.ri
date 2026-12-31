@@ -4,11 +4,7 @@
 # Run via:
 #     ./bin/ris run test/cli/std_websocket_exercise.ri
 #
-# With the argument `serve [CHAIN KEY]` it is an echo server for the peers
-# test/cli/std_websocket_exercise.sh runs against it - under TLS (`wss://`)
-# with a chain and key: it prints its port, echoes every message, and
-# stops at the text "stop". With `connect PORT [ROOTS]` it is the client
-# the script's Python server talks to, over `wss://` with roots.
+# The programs of its independent peers are std_websocket_peers_exercise.ri.
 
 module bench/std_websocket_exercise
 
@@ -134,40 +130,6 @@ struct RisWsProxy
   end
 end
 
-class RisWs1Handler
-  @tls: TlsServerConfig?
-  @identity: TlsIdentity
-
-  def initialize(config: {String, String})
-    identity = TlsIdentity.new
-    @identity = identity
-    tls = TlsServerConfig.new(identity)
-    @tls = nil
-    unless config[0].empty?
-      if problem = identity.read_pem(config[0], config[1])
-        raise problem.message
-      end
-      @tls = tls
-    end
-  end
-
-  def listening(port: Int32) -> Nil
-    RisExerciseServer.ready(RisWs1Handler)
-  end
-
-  def tls_config -> TlsServerConfig?
-    @tls
-  end
-
-  def call(req: Incoming, res: Outgoing) -> Nil
-    WebSocket.upgrade(req, res, ["chat", "superchat"])
-  end
-
-  def take_over(socket: IyiSocket | TlsStream, leftover: String, res: Outgoing) -> Nil
-    WebSocket.serve(socket, leftover, res) { |ws| echo(ws, RisWs1Handler) }
-  end
-end
-
 class RisWs2Handler
   # Which upgrade `call` answered, for `take_over` to run (a worker
   # serves one connection at a time): 1 /small, 2 /bye, 3 /greet, else
@@ -246,15 +208,6 @@ import std/socket::{IyiSocket, SocketError}
 import std/tls::{TlsIdentity, TlsConfig, TlsServerConfig}
 import std/x509::{RisCertificateStore, Certificate}
 import std/file::{File}
-
-# A PEM text's certificates, kept in *store*; a text that does not read
-# panics with the reason.
-def pem_certs(store: RisCertificateStore, text: String) -> Array(Certificate)
-  if problem = store.read_pem(text)
-    raise problem.message
-  end
-  store.kept_certificates
-end
 
 def assert_true(cond: Bool, msg: String) -> Nil
   raise "ASSERTION FAILED: #{msg}" unless cond
@@ -733,7 +686,7 @@ class RisDeflatePair
   end
 end
 
-# --- the echo server the script's peers talk to ---------------------------
+# --- the echo server the clients below talk to ----------------------------
 
 def echo(ws: WebSocket, handler: H.class) -> Nil forall H
   while true
@@ -818,55 +771,6 @@ def shuttle(from: IyiSocket, to: IyiSocket) -> Bool
   return true if piece.is_a?(SocketError) && piece.timed_out?
   return false unless piece.is_a?(String) && piece.bytesize > 0
   to.write(piece).is_a?(Int32)
-end
-
-# The server for the script's peers: under TLS when a chain and key are
-# given (`wss://`).
-def serve(chain: String, key: String) -> Nil
-  listener = RisExerciseServer.port
-  RisExerciseServer.answer(listener, {chain, key}, RisWs1Handler, print_port: true)
-  puts "stopped"
-end
-
-# --- the client the script's Python server talks to -----------------------
-
-# The client for the script's Python server: `wss://localhost` with the
-# roots given, `ws://127.0.0.1` without.
-def connect(port: String, roots: String?) -> Nil
-  url = "ws://127.0.0.1:#{port}/chat?x=1"
-  config = TlsConfig.new
-  pem_store_1 = RisCertificateStore.new
-  if roots
-    config.roots = pem_certs(pem_store_1, File.read(roots))
-    url = "wss://localhost:#{port}/chat?x=1"
-  end
-  client = HTTPClient.new(tls: config)
-  ws = WebSocket.new
-  ws.connect(url, {"X-Test" => "1"}, ["chat", "superchat"], client: client).or_panic
-  puts "protocol #{ws.protocol || "-"}"
-  3.times do
-    got = ws.receive.or_panic
-    case got
-    in Message
-      puts said(got)
-      (got.text? ? ws.send(got.data) : ws.send_binary(got.data)).or_panic
-    in Nil
-      puts "ended early"
-    end
-  end
-  ws.send("é and ✓").or_panic
-  puts said(ws.receive)
-  puts "closed #{ws.close_code} #{ws.close_reason}"
-end
-
-if Program.args.size > 0
-  args = Program.args
-  if args[0] == "serve"
-    serve(args.size > 2 ? File.read(args[1]).as_tape : "".as_tape, args.size > 2 ? File.read(args[2]).as_tape : "".as_tape)
-  elsif args[0] == "connect"
-    connect(args[1], args.size > 2 ? args[2] : nil)
-  end
-  exit 0
 end
 
 puts "== handshake"
